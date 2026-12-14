@@ -72,3 +72,36 @@
 - 四层阅读阶梯不再写死在工具链里：`book.toml [chapters] ladder` 声明本书用哪四个层名，`book_quality` 逐章要求齐全；声明为空即该判据不适用，报告里写 `n/a` 而不是 `0/4`——目录约定属于书，判定属于工具链。
 （开发中；发布时整段迁入 `docs/archive/`。）
 
+## [0.9-dev]（已归档：plan-71…75、rf-378…387）
+
+- **生成块按章声明**（`plan-75`）：`chapters.py --insert-markers` 以前是「骨架给什么就插什么」——一次给 4 个章各插 11–12 块，带来 46 张表、407 处源码坐标、954 处行内代码，而正文只涨 2.0%，附录也会被建议插包表与入口表。`book.toml` 新增 `[chapters.generated_blocks]`：列出的章只插这里点名的块，空列表＝该章不插（附录 A／B 声明为空：包表与入口表是主责章节正文的重复），没列出的章不声明、沿用骨架全量；声明了骨架没有的块名以 2 拒绝。
+
+- **重复句判据也读合并稿**（`rf-385`）：`style.py` 的重复句按手稿读，一句在单个文件里重复、或重复的是生成块为每张图重写的表头与说明句时都不算，而读者拿到的是 PDF 里的合并稿。`audit/book_quality.py` 新增 `merged_duplicates()`：同一份读数（同一去重键、同一 `prose.dup_bad` 上限），合并稿的重复句比进 `merged_duplicate_ratio` 一项，超限即判红并在报文里点名合并稿与句数；没构建过的书没有合并稿，那一项按「缺读数」跳过，不当成干净的 0。
+
+- **摘录重定位从原跨度出发**（`rf-386`）：`manuscript/excerpt.py --repair` 以前从文件头贪心找第一处匹配，一处 12 行的摘录能被改成跨四百多行的引用，改完还得人工再摸一遍行号。现在它先只在原跨度前后 `NEAR_WINDOW` 行里找候选、找不到才通读文件，且候选跨度与旧跨度行数必须相等；一处修不动时进程退 1（那一处不改，其余摘录照旧重定位）。
+
+- **重记产物基线必须写理由**（`rf-387`）：`stability --update-baseline` 把容差带重新画一次是评审动作，但门禁分不清「有意的形变」与「被放过的退化」。现在它要求同时给 `--reason`（写明这次形变来自哪次内容决定），理由连同评审人、时间、提交号写进基线的 `reviewed` 块；缺理由退 2 且不改文件，只给 `--reason` 也不写（它只有一个去处），漂移时的处置行直接给出带理由的完整命令。
+
+- **源码屏第 4 行：预览事实块标记怎么补**（`plan-74`）：13 个正文文件里只有 5 个带 `<!-- generated:* -->`，其余 8 个在源码变更后无法被 `--refresh-facts` 刷新，而唯一的出路是 `--force` 整篇重写。能力其实一直在 `ingest/chapters.py --insert-markers` 里（落点由 `factblocks.suggest_anchor()` 按小节标题算，写入前备份），缺的是入口：现在源码屏第 4 行（`k`）跑的就是它的**预览**，逐章给出「标记 n/m｜缺哪些」与每个块的落点；`--apply` 仍只在 CLI 上逐章、逐块应用——附录里插包表没有意义，一次按键写 4 块是错的。
+
+- **文档跟上一轮的菜单与归档改动**（`plan-73` 结项）：`DESIGN-TUI.md` 的菜单树按现状重写（主菜单 7 行、字母键 A/M/E/F/B/C/T、源码屏 G/R/L、质量屏四行、书籍管理多出归档一行），`how-to-use-tui.md` 补归档两屏的按键，`how-to-use-cli.md` 补五个 `archive-*` 动作，并把 `analyze` 的说明改准：默认是「缺文件的章写骨架、已有文件的标记块就地重算」，`--refresh-facts` 才是「只重算、缺文件跳过」。
+
+- **归档副本可列可删了，三个入口都有**（`plan-73`）：`data/archive/<书>/<日期>/` 是每天构建留下的一份手稿与产物副本（gitignored、45 天自动清理），此前只能去文件管理器里数。现在：`bookctl archive-list` 列出日期、含手稿还是产物、文件数、占用与保留天数，`archive-delete --archive-date 2026-12-07` 把一份移进`<archive>/.trash/<日期>-<时间>/`（移而不是删，手动 mv 即可恢复）；TUI 在「书籍管理 › 归档副本」（`5 › 4`）一屏一行、`x` 删除并先问一次；Web 页新增「归档副本」表与同一个删除按钮（`GET /api/archives`、`POST /api/archives/delete`），删掉的副本等在 `<archive>/.trash/` 里，另一个 `.trash` 与快照的回收站**不是同一处**（一个在 `data/archive`、一个在 `data/snapshots`）。归档回收站也自己管：`archive-trash-list` 列出目录名与原日期、`archive-restore --archive-date <目录名>` 按原日期放回（日期已被占用就拒绝）、`archive-empty-trash` 彻底删除；TUI 的归档屏多一行「回收站：恢复 / 清空」，进去 Enter 恢复、`x` 清空；Web 三个接口同形。目录与策略的走读在新模块 `lib/_archive.py`，写方 `manuscript/archive.py`与管理方 `core/archives.py` 分属两层、共用这一份。
+
+- **长句比只留一处判据，并且真的会跑**（`rf-382`）：`prose.chapter_long_ratio_max`（全局 64%）与逐章记录值（`baselines/prose_chapters.json`）判同一件事，而松的那个说了算——实测最差章 23.2%，上限要到 2.8 倍才响；两个执行点又都不在 `make.py` 的步骤表里（记分板只读 `composite`、不看退出码），于是 ch3 的长句比从记录 14.7% 漂到 14.9% 也没人知道。上限删掉（三处：`style.json`、`lib/_defaults/style.json`、`config-schema.json`），`prose_quality.py` 新增 `--ratchet` 只判逐章记录，`make.py` 的 verify 组新增 `prose_ratchet` 步；综合分仍归记分板。ch3 的一处长句用 `manuscript/split_long.py` 切开，比值 14.6%（≤ 记录 14.7%）。
+
+- **内容体积的下限只认配置**（`rf-383`）：门禁用 `base.json [toolchain] content_floor_ratio`，界面读数却读基线文件里的同一份快照，两边可以静默分叉；同块的 `page_ratio`/`size_ratio` 记了从没被读回。现在 `_volume.py` 与 `content_volume.compare()` 都读配置，两条写基线的路径不再落 `thresholds`，旧基线里的这个块按遗留忽略。
+
+- **`book.toml` 两段注释改成实际规则**（`rf-384`）：`[chapters.packages]` 不再声称「每个源包恰好一章」——只描述被分析的包，匹配是精确包名、不向前缀继承（所以 `org.h2.store` 归第 10 章、`org.h2.store.fs` 归第 9 章互不牵扯）；`[quality] chapter_lines` 不再写死实测区间，指到 `book_quality` 的运行打印。`style.json` 的 `thresholds`/`limits` 各加一句 `_note` 说明这些数是本书尺度、打包默认在 `lib/_defaults/`。
+
+- **文档漂移判据补齐两处看得见的空洞**（`rf-380`、`rf-381`）：`doc_drift` 比的是管理目录里的文件集合与测试套件的文件名，比不到「`folder.md` 自己写的用例总数」与「`src/python/` 的模块有没有行」——实测前者写着 244／9 而实际 294／8，后者有 17 个模块（`audit/placeholders.py`、`lib/_mdfigures.py`、`manuscript/rewrite.py` 等）没有行。新增 `SUITE_COUNT` 与 `MODULE_MAP` 两条判据（`audit/doc_registry.py`，由 `doc_drift` 汇总）：总数与实测不符即判红并同时点名两侧（没有总数不判），每个模块必须在文件夹地图里被点名（裸名或带目录前缀都算）。`folder.md` 的 17 行已补，总数改为 294／8。
+
+- **格式 churn 的判据改成按语法判**（`rf-378`）：`scripts/check-churn.sh` 原来只认 `git diff -w` 前后同一路径——一次格式化同时会把单引号改成双引号、把实参拆行，`-w` 仍报这处差异，于是这类 churn 一个都点不出来。新增 `lib/_churn.py`：`.py` 在空白判据之外再问一句「两版语法树是否逐字相等」（`ast.dump`），相等就是格式化、没有人做过决定；Markdown 仍走空白判据。判据从 `check_runner.py` 抽出（该文件由 1000 行、正好等于 `style.json [limits] sources` 上限回到 979 行）。抽出后当场在工作区点名了 8 个 AST 等价文件，已按 `git checkout --` 复原。
+
+- **兜底阈值不得与打包默认值分歧**（`rf-379`）：`_config.THRESHOLDS.get(key, n)` 的第二个参数是同一事实的第二份声明，而「一本书什么都不声明时得到什么」只在 `lib/_defaults/` 一处。`chapters_min_cross_refs` 已分歧（默认 2、兜底 1）：声明键缺失时门禁会静默按更松的数判。兜底值已对齐（今日判定零变化），`style_schema.py` 新增 `COPIES` 判据：源码里的 `THRESHOLDS.get(键, 数字)` 必须等于打包默认值，分歧即判红并点名两侧；打包默认里没有的键是代码自己的量纲默认值，不在判据范围。比对基准是 `lib/_defaults/` 而不是检出自己的 `data/config/style.json`——后者是这本书的覆盖，拿它当基准会把这本书的尺度焐进通用工具链。
+
+- **与快照比对：选哪一份就比它承载的那一侧**（`plan-72`）：`core/snapshot_compare.py` 从快照自己的形态定侧——手稿快照只比手稿、产物快照只比产物、成对的两侧都比——量测仍是 `audit/compare.py` 的，落盘仍是 `make.py compare` 的，没有第二份读数。`make.py compare` 增 `--side`（只量一侧，两侧都没读数时以 2 拒绝并点名哪一侧）与 `--report`（默认 `compare-<标签>.md`，重跑覆盖同一份，不再按分钟散落多份）。动作表加 `compare-snapshot`（`--snapshot-label`）；TUI 快照屏每行 Enter 即比对，整份报告进上下滚动的查看器并回报保存路径；Web `POST /api/snapshots/compare` 同页返回报告正文与 `report` 路径（拒绝答 409）。
+
+- **快照在三个入口都能列、建、删了**（`plan-71` 第二片，收口）：TUI 新增「快照」屏——列当前书的快照并标「手稿／产物」「成对／单边」「同批／不同批」与文件字节，三种建法各一行（同名被拒时问要不要覆盖），`d` 把光标那一份移进回收站，`t` 进「快照回收站」屏（恢复 / 清空，清空问一次）。`core/snapshots.py` 新增 `find()`，标签→快照的匹配（完整标签优先、`june` 认 `2026-12-15-june`、多义即拒绝）从此只有一处，删除也走它；「成对／单边」「同批」用词的唯一定义也在这一层，动作表与 TUI 都从这里取。`app/web.py` 的快照类型表改读 `core/menu.SNAPSHOT_KINDS`，页面上的 kind 与 CLI 动作不再各写一份。
+
+- **快照能列、能建、能删了**（`plan-71` 第一片）：`core/snapshots.py` 负责全部逻辑——列出当前书的快照并标明「成对／单边」「两半是否同一个 batch」，只建手稿、只建产物、成对建，删除只移进 `data/snapshots/.trash/<标签>-<时间>/`（可恢复，不 `rmtree`）。同名标签默认拒绝，`--force` 覆盖（旧的先进 `.trash`）、`--suffix` 取 `<标签>-2`。`app/{cli,tui,web}` 只解析参数与渲染，判断一律在 core；核心不允许 `input()`，非交互环境不阻塞。
