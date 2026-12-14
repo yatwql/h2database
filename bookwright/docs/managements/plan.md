@@ -4,14 +4,14 @@
 > 版本：v0.9-dev
 > 定位：在办事项的**时机档与逐项验收**——每项现状 / 动作 / 验收 / 事实位只在这里；
 > 不记设计细节（看 `technical.md`），也不存问题台账（看 `review-findings.md`）。
-> **编号源**：`plan-next = 73`（新增计划项取此编号，写入后更新为 +1；已用最大 plan-72，
+> **编号源**：`plan-next = 74`（新增计划项取此编号，写入后更新为 +1；已用最大 plan-73，
 > 递增保证唯一，归档不回收。编号与 `review-findings.md` 的 `rf-*` 是两套，互不占用）
 
 ---
 
 ## 概述
 
-在办 5 项：P1 空、P2 空、P3 空、P4 5 项（**plan-4**、**plan-6**、**plan-12** 先决门槛不在本仓；**plan-43**、**plan-50** 先决门槛是「`diagram_form` 是否切 `image`」的决定，暂缓）
+在办 6 项：P1 空、P2 1 项（**plan-73** 归档副本：列与删）、P3 空、P4 5 项（**plan-4**、**plan-6**、**plan-12** 先决门槛不在本仓；**plan-43**、**plan-50** 先决门槛是「`diagram_form` 是否切 `image`」的决定，暂缓）
 单项的范围、验收与事实位只在本文维护；系统怎么搭见 `technical.md`，怎么验证见
 `testplan.md`。
 
@@ -32,6 +32,26 @@
 ### P2 — 下一阶段就绪（条件满足即开工）
 
 入选标准：价值明确、成本可控，前置条件可判定。
+
+#### `plan-73` 归档副本：列与删（CLI／TUI／Web）
+**状态**：进行中。已落地的：`lib/_archive.py` 的目录走读与 `.trash` 搬移、`core/archives.py` 的两个动词、
+`archive-list`／`archive-delete` 与 `--archive-date`、书架屏第 4 行与新屏、`GET /api/archives` 与
+`POST /api/archives/delete` 及页面两张表、`test_core_archives.py`。仍开的：TUI／Web 的用例、手册里的入口说明。
+
+**现状**：`data/archive/<书>/<日期>/` 有 13 份、281 MB，由 `make.py build` 每天写一份并按
+`base.json [archive] retention_days`（45 天）清理；三个入口此前都没有归档入口，operator 只能去文件管理器里数。
+
+**动作**：按 `docs/plan/archive-manager/` 推进——`lib/_archive.py`（策略与走读，写方与管理方共用）→
+`core/archives.py`（列／删）→ 动作表与 `--archive-date` → TUI 一屏（一日期一行，`x` 移进回收站）→
+Web 两个接口与表 → 用例与手册。
+
+**验收**：三处入口都能列出日期、含手稿还是产物、文件数、占用与保留天数；都能把某一份移进
+`<archive>/.trash/<日期>-<时间>/`（移而不是删）；日期不存在时报错而不是静默成功；`.trash` 不出现在列表里。
+
+**前置**：无（`base.json [archive]` 与 `manuscript/archive.py` 已存在，此前只是没有管理入口）。
+
+**事实位**：`docs/plan/archive-manager/`；目录与策略在 `lib/_archive.py`，写方在 `manuscript/archive.py`；
+`base.json [archive]` 是保留天数与目录的唯一来源。
 
 ### P3 — 预期实施，有空时安排
 
