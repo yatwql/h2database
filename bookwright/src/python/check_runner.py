@@ -117,7 +117,7 @@ MODES = {
     "p1": ("merge gate", ("build", "lint", "gates", "artifact-gates", "tests")),
     "p2": (
         "release gate",
-        ("build", "lint", "gates", "tests", "slow", "order", "deliver", "artifact-gates"),
+        ("build", "lint", "gates", "tests", "slow", "cover", "order", "deliver", "artifact-gates"),
     ),
 }
 # Tests that spawn a runner process: correct at commit time, too slow to scope.
@@ -532,6 +532,10 @@ def _command(
             # this run's `tests`; `order` itself never waits for it
             command = [*command, f"--junitxml={tests_junit_path()}"]
         return command
+    if step == "cover":
+        # one measured run at release: `make.py cover` runs the suite under coverage
+        # and then renders `docs/managements/test-coverage.md` from the same data
+        return [PY, os.path.join(PY_ROOT, "make.py"), "cover"]
     if step == "slow":
         # only the slow objects: they are what `tests` left out at this tier, so the
         # pair covers the suite without either pass re-running the other's work
