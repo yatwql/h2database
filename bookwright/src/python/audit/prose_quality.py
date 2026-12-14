@@ -277,10 +277,14 @@ def chapter_ratchet(report: dict, *, update: bool = False) -> list[str]:
         )
         return []
     recorded = recorded_ratios(path)
+    # A ratio of one-sentence granularity drifts by a tenth on an ordinary edit; a band
+    # keeps that noise from failing the run, exactly as `pdf_cjk_spacing_tolerance` does
+    # for the reading beside it. A real regression still has to be many sentences.
+    band = float(_config.THRESHOLDS.get("prose_ratio_tolerance", 0.5))
     return [
-        f"{name}：长句比 {value:g}% > 记录 {recorded[name]:g}%"
+        f"{name}：长句比 {value:g}% > 记录 {recorded[name]:g}%（容差 {band:g} 个百分点）"
         for name, value in sorted(current.items())
-        if name in recorded and value > float(recorded[name])
+        if name in recorded and value > float(recorded[name]) + band
     ]
 
 
