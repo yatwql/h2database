@@ -120,8 +120,8 @@ SCREENS: dict[str, list[tuple[str, str, str]]] = {
     # 这一屏判「这本书」，不判工具链：工具链自己的健康度由 scripts/check-*.sh 与交付
     # 流程负责，把它放进作者面前的菜单，等于让作者为工具的发布签字。
     "quality": [
-        ("1", "content-audit", "检查图的编号与引用（约 2 秒）"),
-        ("2", "content-check", "检查全书内容（全部内容判据）"),
+        ("1", "content-audit", "检查手稿中图的编号与引用"),
+        ("2", "content-check", "检查手稿中全文内容"),
         ("3", "artifact-check", "核对产物是否过期（不重建）"),
         (BACK_KEY, BACK_ACTION, "返回主菜单"),
     ],
