@@ -123,9 +123,9 @@ class SnapshotScreenTest(unittest.TestCase):
         self.assertEqual(
             [row[1] for row in rows[:3]],
             [
-                self.menu.SNAPSHOT_CREATE_PREFIX + "manuscript",
-                self.menu.SNAPSHOT_CREATE_PREFIX + "artifacts",
                 self.menu.SNAPSHOT_CREATE_PREFIX + "pair",
+                self.menu.SNAPSHOT_CREATE_PREFIX + "artifacts",
+                self.menu.SNAPSHOT_CREATE_PREFIX + "manuscript",
             ],
         )
 
@@ -181,7 +181,7 @@ class SnapshotScreenTest(unittest.TestCase):
         """1/2/3 answer to M/D/B, and the row shows it: the list renumbers, the letters do not."""
         with mock.patch.object(self.rows_module.snapshots, "list_snapshots", return_value=RECORDS):
             text = self.tui.menu_text(self.menu.SNAPSHOTS_SCREEN)
-        for shown in ("1/M", "2/D", "3/B"):
+        for shown in ("1/B", "2/D", "3/M"):
             self.assertIn(shown, text)
 
     def test_each_letter_freezes_the_kind_it_stands_for(self):
@@ -205,7 +205,7 @@ class SnapshotScreenTest(unittest.TestCase):
     # -- freezing one -----------------------------------------------------
     def test_a_creation_row_runs_the_kind_it_names_with_the_label_that_was_typed(self):
         with mock.patch.object(self.rows_module.snapshots, "list_snapshots", return_value=RECORDS):
-            code, _out = self.press("5", "3", "3", "\x00", "0", "0", "q", typed=["june"])
+            code, _out = self.press("5", "3", "1", "\x00", "0", "0", "q", typed=["june"])
         self.assertEqual(code, 0)
         self.assertEqual(self.calls, ["snapshot-pair"])
         self.assertEqual(self.kwargs[0]["label"], "june")
@@ -215,7 +215,7 @@ class SnapshotScreenTest(unittest.TestCase):
             code, out = self.press(
                 "5",
                 "3",
-                "1",
+                "3",
                 "\x00",
                 "0",
                 "0",
