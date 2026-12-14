@@ -86,12 +86,14 @@ class ExcerptToolTest(FixtureCase):
         self.assertEqual(self.tool.check(path), [])
 
     def test_repair_retargets_the_citation_and_marks_the_gap(self):
+        # the head promises seven lines and the body shows four of them elsewhere, so the
+        # retarget moves it to those lines without widening or narrowing what it claims
         path = self.manuscript(
-            "```java\n// Thing.java:7-9\nclass Thing {\n"
+            "```java\n// Thing.java:1-7\nclass Thing {\n"
             "    void run() {\n        size++;\n    }\n```\n"
         )
         self.assertEqual(len(self.tool.check(path)), 1)
-        self.assertEqual(self.tool.repair(path), 1)
+        self.assertEqual(self.tool.repair(path), (1, 0))
         self.assertEqual(self.tool.check(path), [])
         with open(path, encoding="utf-8") as fh:
             text = fh.read()
@@ -100,7 +102,7 @@ class ExcerptToolTest(FixtureCase):
 
     def test_a_shown_line_that_is_not_in_the_file_is_not_retargeted(self):
         path = self.manuscript("```java\n// Thing.java:7-9\nvoid stop() {}\n```\n")
-        self.assertEqual(self.tool.repair(path), 0)
+        self.assertEqual(self.tool.repair(path), (0, 1))
         self.assertTrue(self.tool.check(path))
 
     def test_a_blank_line_inside_the_span_compares_equal(self):
@@ -115,7 +117,7 @@ class ExcerptToolTest(FixtureCase):
         """The head names no line span, so there is no citation here to check or move."""
         path = self.manuscript("```java\n// org/demo/Thing.java:run\n        size++;\n```\n")
         self.assertEqual(self.tool.check(path), [])
-        self.assertEqual(self.tool.repair(path), 0)
+        self.assertEqual(self.tool.repair(path), (0, 0))
 
 
 class ExcerptEdgeTest(FixtureCase):
@@ -184,7 +186,7 @@ class ExcerptEdgeTest(FixtureCase):
         path = self.manuscript(
             "```java\n// Thing.java:7-9\nvoid run() {\n        size++;\n    }\n```\n"
         )
-        self.assertEqual(self.tool.repair(path), 0)
+        self.assertEqual(self.tool.repair(path), (0, 0))
 
     def test_repair_marks_a_gap_between_shown_lines(self):
         path = self.manuscript(
@@ -192,7 +194,7 @@ class ExcerptEdgeTest(FixtureCase):
             "    void run() {\n        size++;\n    }\n```\n"
         )
         self.assertEqual(len(self.tool.check(path)), 1)
-        self.assertEqual(self.tool.repair(path), 1)
+        self.assertEqual(self.tool.repair(path), (1, 0))
         with open(path, encoding="utf-8") as fh:
             text = fh.read()
         self.assertIn("// ...", text)
@@ -225,10 +227,104 @@ class ExcerptEdgeTest(FixtureCase):
             self.assertEqual(self.tool.main(["--repair", path]), 0)
         self.assertIn("repaired 1", out.getvalue())
 
+    def test_repair_mode_exits_one_when_an_excerpt_cannot_be_retargeted(self):
+        """A repair that left something behind is not a clean run, and says so."""
+        path = self.manuscript("```java\n// Thing.java:7-9\nvoid stop() {}\n```\n")
+        before = open(path, encoding="utf-8").read()
+        out = io.StringIO()
+        with redirect_stdout(out):
+            self.assertEqual(self.tool.main(["--repair", path]), 1)
+        self.assertIn("cannot retarget", out.getvalue())
+        self.assertIn("could not retarget 1 excerpt(s)", out.getvalue())
+        self.assertEqual(open(path, encoding="utf-8").read(), before)
+
     def test_no_arguments_is_a_usage_error(self):
         with self.assertRaises(SystemExit):
             with redirect_stdout(io.StringIO()):
                 self.tool.main([])
+
+
+OPEN_METHOD = [
+    "    static Store open(String name) {",
+    "        return new Store(name);",
+    "    }",
+]
+
+
+def store_source(at: tuple[int, ...], total: int) -> str:
+    """A synthetic source of `total` lines, holding `OPEN_METHOD` at each 1-based start."""
+    rows = [f"    int field{index};" for index in range(1, total + 1)]
+    for start in at:
+        rows[start - 1 : start - 1 + len(OPEN_METHOD)] = OPEN_METHOD
+    return "\n".join(rows) + "\n"
+
+
+class RepairRetargetTest(FixtureCase):
+    """A retarget starts next to the cited span, and keeps the length the head promised."""
+
+    def setUp(self):
+        super().setUp()
+        self.tree = os.path.join(self.tmp.name, "src")
+        os.makedirs(os.path.join(self.tree, "org", "demo"), exist_ok=True)
+        self.tool = self.module("excerpt")
+        self.tool._config.source_tree = lambda *_args: self.tree
+
+    def source(self, text: str) -> None:
+        path = os.path.join(self.tree, "org", "demo", "Store.java")
+        with open(path, "w", encoding="utf-8") as fh:
+            fh.write(text)
+
+    def manuscript(self, head: str, body: list[str]) -> str:
+        text = "```java\n" + head + "\n" + "".join(row + "\n" for row in body) + "```\n"
+        path = os.path.join(self.root, "data", "manuscript", "ch1-test.md")
+        with open(path, "w", encoding="utf-8") as fh:
+            fh.write(text)
+        return path
+
+    def read(self, path: str) -> str:
+        with open(path, encoding="utf-8") as fh:
+            return fh.read()
+
+    def test_a_line_shown_twice_is_retargeted_to_the_copy_near_the_span(self):
+        self.source(store_source((4, 44), 60))
+        path = self.manuscript("// Store.java:40-42", OPEN_METHOD)
+        with redirect_stdout(io.StringIO()):
+            self.assertEqual(self.tool.repair(path), (1, 0))
+        text = self.read(path)
+        self.assertIn("// Store.java:44-46", text)
+        self.assertNotIn("// Store.java:4-6", text)
+        self.assertEqual(self.tool.check(path), [])
+
+    def test_a_copy_outside_the_window_is_found_in_the_whole_file(self):
+        self.source(store_source((6,), 120))
+        path = self.manuscript("// Store.java:90-92", OPEN_METHOD)
+        with redirect_stdout(io.StringIO()):
+            self.assertEqual(self.tool.repair(path), (1, 0))
+        text = self.read(path)
+        self.assertIn("// Store.java:6-8", text)
+        self.assertEqual(self.tool.check(path), [])
+
+    def test_a_retarget_that_would_change_the_span_length_is_refused(self):
+        self.source(store_source((6,), 120))
+        path = self.manuscript("// Store.java:60-71", OPEN_METHOD)
+        before = self.read(path)
+        out = io.StringIO()
+        with redirect_stdout(out):
+            self.assertEqual(self.tool.repair(path), (0, 1))
+        self.assertEqual(self.read(path), before)
+        self.assertIn("without changing its length", out.getvalue())
+
+    def test_a_body_whose_lines_are_missing_is_left_alone_and_reported(self):
+        self.source(store_source((4,), 60))
+        path = self.manuscript(
+            "// Store.java:40-42", ["    static Store close() {", *OPEN_METHOD[1:]]
+        )
+        before = self.read(path)
+        out = io.StringIO()
+        with redirect_stdout(out):
+            self.assertEqual(self.tool.repair(path), (0, 1))
+        self.assertEqual(self.read(path), before)
+        self.assertIn("shown lines are not in the file", out.getvalue())
 
 
 class SuffixLangTest(unittest.TestCase):

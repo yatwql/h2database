@@ -150,7 +150,9 @@ class LadderDeclarationTest(FixtureCase):
     def test_a_chapter_carrying_every_declared_layer_passes(self):
         self.declare_ladder("骨架", "入口")
         for name in ("ch1-test.md", "ch2-test.md"):
-            self.append_to_chapter(name, "## 1.8 骨架\n\n详见第2章。\n\n## 1.9 入口\n\n详见第2章。\n")
+            self.append_to_chapter(
+                name, "## 1.8 骨架\n\n详见第2章。\n\n## 1.9 入口\n\n详见第2章。\n"
+            )
         module = self.module("book_quality")
         self.assertNotIn("chapter_ladder", " ".join(module.failures(module.measure())))
 
@@ -218,6 +220,60 @@ class SentencePoolTest(FixtureCase):
         before = self.sentences()
         self.append_to_chapter("ch1-test.md", "\n这一段是真散文，应当被数成一句。\n")
         self.assertEqual(self.sentences(), before + 1)
+
+
+class MergedProseDuplicateTest(FixtureCase):
+    """The duplicate-sentence ceiling reads the merged document as well as the chapters.
+
+    The chapter reading counts a sentence repeated across files, so the header a generated
+    block writes again for every figure inside one file counts for nothing there — while
+    the reader of the merged document meets every copy of it.
+    """
+
+    REPEATED = (
+        "这一段说明文字在合并稿里被重复写了好几遍，它代表生成块逐图重复的那行表头与说明。",
+        "这一句同样在合并稿里反复出现，读者翻过两页就会看到字面完全一样的句子。",
+        "第三句也是重复的候选，它足够长，所以去重之后仍然算得上一句可比较的话。",
+    )
+    DISTINCT = (
+        "第一句只出现一次，它是合并稿里正常的一段叙述，没有第二处副本。",
+        "第二句也只出现一次，讲的是另一件事，与前后两句都不构成重复。",
+        "第三句把话题换到别处，读者从头读到尾只会在这里见到它，别处没有。",
+    )
+
+    def write_merged(self, *sentences: str) -> None:
+        """Materialise the merged document the build would write."""
+        self.write(os.path.join("dist", "test-book.md"), "\n\n".join(sentences) + "\n")
+
+    def problems(self) -> list[str]:
+        module = self.module("book_quality")
+        return module.failures(module.measure())
+
+    def reported(self, name: str, problems: list[str]) -> list[str]:
+        """The findings the check of that name wrote: the name up to its colon."""
+        return [p for p in problems if p.split(":", 1)[0] == name]
+
+    def test_a_merged_document_past_the_ceiling_fails_and_names_the_merged_document(self):
+        self.write_merged(*self.REPEATED, *self.REPEATED)
+        problems = self.problems()
+        failed = self.reported("merged_duplicate_ratio", problems)
+        self.assertTrue(failed, problems)
+        self.assertIn("合并稿", failed[0])
+
+    def test_both_readings_are_green_when_neither_place_repeats(self):
+        self.write_merged(*self.DISTINCT)
+        problems = self.problems()
+        self.assertEqual(self.reported("merged_duplicate_ratio", problems), [])
+        self.assertEqual(self.reported("duplicate_ratio", problems), [])
+
+    def test_a_merged_document_that_was_not_built_is_skipped_and_the_report_says_so(self):
+        self.assertFalse(os.path.exists(self.dist("test-book.md")))
+        self.assertEqual(self.reported("merged_duplicate_ratio", self.problems()), [])
+        module = self.module("book_quality")
+        buffer = io.StringIO()
+        with redirect_stdout(buffer):
+            module.main([])
+        self.assertIn("重复句（合并稿）：test-book.md 未生成，跳过", buffer.getvalue())
 
 
 class ExerciseFloorTest(FixtureCase):
