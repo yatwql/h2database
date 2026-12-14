@@ -718,6 +718,15 @@ class Config(BookVersions, PathPlan):
         """Chapter file -> source packages it must digest (stage-1 mapping)."""
         return dict(self.chapters_spec().get("packages", {}))
 
+    def chapter_generated_blocks(self) -> dict[str, list[str]]:
+        """Chapter file -> the generated blocks that chapter may carry.
+
+        A chapter missing from the table declares nothing and keeps every block the
+        skeleton offers; an empty list is a declaration as well, and means none.
+        """
+        table = self.chapters_spec().get("generated_blocks") or {}
+        return {k: list(v) for k, v in table.items()}
+
     def chapter_titles(self) -> dict[str, list[str]]:
         """Chapter file -> ordered section titles contributed by that file."""
         return {k: list(v) for k, v in self.chapters_spec().get("titles", {}).items()}

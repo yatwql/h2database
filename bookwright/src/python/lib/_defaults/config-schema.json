@@ -252,6 +252,7 @@
   "book.toml": [
    "chapters.blurbs",
    "chapters.coverage",
+   "chapters.generated_blocks",
    "chapters.numbering",
    "chapters.packages",
    "chapters.titles",

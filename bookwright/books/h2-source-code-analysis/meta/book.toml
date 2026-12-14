@@ -150,6 +150,13 @@ per_chapter = ["guide", "summary", "pitfalls", "exercises", "further"]
 "ch10-locking-concurrency.md" = [10]
 "ch11-12-guide-summary.md" = [11, 12]
 
+[chapters.generated_blocks]
+# 按章声明允许插入的生成块：列出的章只插这里点名的块，空列表＝该章不插任何生成块；
+# 没列在这里的章不声明，沿用「骨架给什么就插什么」。附录是跨章引用与版本对照，
+# 生成块（包表、入口表、失败路径、不变量）在附录里重复主责章节的正文，故声明为空。
+"appendix-a-case-studies.md" = []
+"appendix-b-version-changes.md" = []
+
 [llm]
 # 源码 → 手稿时是否让 LLM 起草导读/小结（事实、坐标、表格始终确定性）
 ingest_prose = false

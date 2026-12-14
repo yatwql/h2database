@@ -18,8 +18,10 @@ Nothing here names a book: the keys are artifact kinds, and the metrics come fro
 from __future__ import annotations
 
 import argparse
+import datetime
 import json
 import os
+import subprocess
 import sys
 
 _sys = sys
@@ -28,6 +30,7 @@ _sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from lib import _artifacts, _baseline, _config, _errors, metrics  # noqa: E402
 
 BASELINE = "stability.json"
+GIT_TIMEOUT = 10
 # Pages, bytes, text volume, and — for a PDF — the typography that decides them: a
 # page count moves when the body size or the leading moves, and a build that quietly
 # loosens both (measured on this book: 738 → 831 pages while the prose went 5.7 → 9.7 pt)
@@ -153,7 +156,9 @@ def compare(current: dict[str, dict], recorded: dict[str, dict]) -> list[str]:
     for kind, values in sorted(current.items()):
         before = recorded.get(kind)
         if not before:
-            problems.append(f"{kind}: 基线里没有这一项，先 --update-baseline 记录一次")
+            problems.append(
+                f'{kind}: 基线里没有这一项，先 --update-baseline --reason "..." 记录一次'
+            )
             continue
         moved = []
         for metric in TRACKED:
@@ -174,12 +179,53 @@ def compare(current: dict[str, dict], recorded: dict[str, dict]) -> list[str]:
     return problems
 
 
-def write_baseline(current: dict[str, dict]) -> str:
+def _git(*args: str) -> str:
+    """A read-only git reading, or '' when git or the answer is not there.
+
+    Naming the reviewer and the commit is what makes a re-recording auditable later, but
+    it is not the point of the flag: a checkout without git (a shipped copy, a container)
+    still records a shape, it just records one without provenance.
+    """
+    try:
+        proc = subprocess.run(
+            ["git", *args],
+            cwd=_config.TOOLCHAIN_ROOT,
+            capture_output=True,
+            text=True,
+            check=False,
+            timeout=GIT_TIMEOUT,
+        )
+    except (OSError, subprocess.SubprocessError):  # no git: record without provenance
+        return ""
+    return proc.stdout.strip() if proc.returncode == 0 else ""
+
+
+def _reviewed(reason: str) -> dict:
+    """Who accepted the new shape, when, on what commit, and why.
+
+    `--update-baseline` is a review decision: a tolerance band that was left is being
+    re-drawn, and the next reader of this file has to be able to tell a deliberate
+    re-drawing (a batch of figures, a font decision) from a regression someone waved
+    through. The reason is the only field that carries that judgement, so it is required
+    rather than optional.
+    """
+    return {
+        "by": _git("config", "user.name"),
+        "at": datetime.datetime.now(datetime.UTC).strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "commit": _git("rev-parse", "--short", "HEAD"),
+        "reason": reason,
+    }
+
+
+def write_baseline(current: dict[str, dict], reason: str = "") -> str:
     """Record the shapes under the shared envelope, so the baseline inventory can read it."""
     path = baseline_path()
+    payload: dict = {"artifacts": current}
+    if reason:
+        payload["reviewed"] = _reviewed(reason)
     _baseline.save_at(
         path,
-        {"artifacts": current},
+        payload,
         gate="stability",
         kind="records",
         keyed_by="artifact-kind",
@@ -187,17 +233,50 @@ def write_baseline(current: dict[str, dict]) -> str:
         "`cjk` count the rendered text character by character with fenced blocks (figures and "
         "code) included, so a batch of figures moves them and the volume genuinely grows; to "
         "judge whether the prose itself grew, read the prose-only `prose_chars` of the `.md` "
-        "measurement instead. A metric that leaves its band is reported; `--update-baseline` "
-        "accepts a new shape.",
+        "measurement instead. A metric that leaves its band is reported; `--update-baseline "
+        "--reason ...` accepts a new shape and records why.",
     )
     return path
+
+
+def reason_problem(update: bool, reason: str) -> str:
+    """Why this pair of arguments cannot run, or '' when they can.
+
+    `--reason` has exactly one destination: the `reviewed` block that a re-recording
+    writes. Given alone it would print nothing and record nothing, and the person who
+    typed it would go on believing the judgement is on file. Missing, a re-recording is
+    indistinguishable from a regression someone waved through: the next reader sees only
+    a number that moved.
+    """
+    if reason and not update:
+        return (
+            "--reason 只能与 --update-baseline 一起用："
+            "理由写进重记基线的 reviewed 块，只读比对不写任何东西。"
+        )
+    if update and not reason:
+        return (
+            '--update-baseline 需要 --reason "<为什么这次形变是有意的>"：'
+            "重记基线是一次评审动作，记录里要写明形变来自哪次内容决定，"
+            "否则下一次读基线的人分不清「有意重画」与「放过的退化」。"
+        )
+    return ""
 
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=(__doc__ or "").splitlines()[0])
     parser.add_argument("--update-baseline", action="store_true")
+    parser.add_argument(
+        "--reason",
+        default="",
+        help="with --update-baseline: why this shape is the accepted one (recorded in the file)",
+    )
     parser.add_argument("--json", action="store_true")
     args = parser.parse_args(argv if argv is not None else sys.argv[1:])
+
+    problem = reason_problem(args.update_baseline, args.reason.strip())
+    if problem:
+        print(f"error: {problem}", file=sys.stderr)
+        return 2
 
     moving: list[str] = []
     current = measure(moving)
@@ -207,8 +286,11 @@ def main(argv: list[str] | None = None) -> int:
     if args.update_baseline or not recorded:
         # a book that has never recorded a shape has nothing to be judged against: the
         # first run records one, so a new book is never blocked for being new
-        path = write_baseline(current)
-        print(f"stability baseline {'更新' if recorded else '记录'} → {path}")
+        path = write_baseline(current, args.reason.strip())
+        state = "更新" if recorded else "记录"
+        print(f"stability baseline {state} → {path}")
+        if args.reason.strip():
+            print(f"  理由：{args.reason.strip()}")
         return 0
     problems = compare(current, read_baseline())
     if args.json:
@@ -223,8 +305,12 @@ def main(argv: list[str] | None = None) -> int:
     for line in problems:
         print(f"  - {line}")
     # a band that fails has to say how to accept the new shape: the person meeting it has
-    # the numbers and nothing else, and the flag is not guessable from the reading
-    print(f"  若形变是有意的：{sys.executable} {os.path.abspath(__file__)} --update-baseline")
+    # the numbers and nothing else, and the flag is not guessable from the reading — nor is
+    # the reason it now asks for
+    print(
+        f"  若形变是有意的：{sys.executable} {os.path.abspath(__file__)} "
+        '--update-baseline --reason "<这次形变来自哪次内容决定>"'
+    )
     return 1
 
 

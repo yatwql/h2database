@@ -87,7 +87,7 @@ LEDGER_DOCS = ("changelog.md", "review-findings.md")
 # testplan headings that own the gate-level axis; everywhere else the level is
 # repeated, and a repeated level drifts from the one that is checked
 LEVEL_SECTIONS = ("2.1", "2.2")
-CHAPTER_TABLES = ("packages", "titles", "numbering", "coverage")
+CHAPTER_TABLES = ("packages", "titles", "numbering", "coverage", "generated_blocks")
 
 
 PLAN_DIR = "plan"

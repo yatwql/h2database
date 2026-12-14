@@ -17,6 +17,10 @@ containing what is shown. This command makes both mechanical:
 
 The verification rules are the ones `audit/content_depth.py` enforces, so a repaired block
 cannot disagree with the gate that judges it.
+
+Exit codes: 0 ok, and every drifted excerpt was retargeted (`--repair`); 1 `--check`
+found a problem, or `--repair` met an excerpt it could not retarget and left its citation
+as it was; 2 bad usage.
 """
 
 from __future__ import annotations
@@ -33,6 +37,12 @@ from lib import _config, _errors, _excerpt, _fsutil, _mdutil
 HEAD_RE = _mdutil.excerpt_head_re(tuple(_config.source_suffixes()))
 FENCE_RE = _mdutil.FENCE_OPEN_RE
 ELISION = "// ..."
+
+# How far from the cited start a retarget looks before it searches the whole file. Drift is
+# a tree that gained or lost lines around the excerpt, so the lines are still near the span
+# that cites them; a copy found further off is another copy of the same statement, and
+# citing that one is what moves a span hundreds of lines away from the prose.
+NEAR_WINDOW = 40
 
 
 def locate(name: str) -> str:
@@ -155,15 +165,71 @@ def check(path: str) -> list[str]:
     return problems
 
 
-def repair(path: str) -> int:
+def _match_forward(codes: list[str], source: list[str], anchor: int) -> list[int]:
+    """Positions of the shown lines from `anchor` on; empty when one of them is missing."""
+    positions: list[int] = []
+    cursor = anchor
+    for code in codes:
+        while cursor < len(source) and source[cursor] != code:
+            cursor += 1
+        if cursor == len(source):
+            return []
+        positions.append(cursor)
+        cursor += 1
+    return positions
+
+
+def _retarget(
+    codes: list[str], source: list[str], start: int, end: int | None
+) -> tuple[list[int], str]:
+    """(positions, reason) for a drifted body: the copy nearest the cited start, else the file.
+
+    Reading from the first line of the file finds the first copy of the first shown line, and
+    a line that recurs — a closing brace, an import, a comment opener — then drags the
+    citation far from the code the prose is about. So the copies within `NEAR_WINDOW` lines
+    of the cited start are tried first, nearest first, and the rest of the file only when the
+    window holds no usable copy.
+
+    A body that cites a span also has to land on a span of the same length: the head promises
+    `end - start + 1` lines, and a longer span cites lines the block does not show. A body
+    with no declared span (`end` is None) has no length to keep.
+    """
+    if not codes:
+        return [], "shown lines are not in the file"
+    length = None if end is None else end - start + 1
+    anchors = [index for index, line in enumerate(source) if line == codes[0]]
+    if not anchors:
+        return [], "shown lines are not in the file"
+    origin = start - 1
+    window = set(range(max(0, origin - NEAR_WINDOW), origin + NEAR_WINDOW + 1))
+    near = sorted((index for index in anchors if index in window), key=lambda i: abs(i - origin))
+    matched = False
+    for anchor in near + [index for index in anchors if index not in window]:
+        positions = _match_forward(codes, source, anchor)
+        if not positions:
+            continue
+        matched = True
+        if length is None or positions[-1] - positions[0] + 1 == length:
+            return positions, ""
+    if not matched:
+        return [], "shown lines are not in the file"
+    return [], "the span cannot move without changing its length"
+
+
+def repair(path: str) -> tuple[int, int]:
     """Retarget drifted excerpts to the span that holds their lines, marking gaps.
 
-    The prose and the annotations stay; only the citation and the elisions change. A line
-    that cannot be found anywhere in the source is left alone and reported — that is a
-    content problem, not a citation problem.
+    Returns ``(retargeted, unretargeted)``. The prose and the annotations stay; only the
+    citation and the elisions change. A line that cannot be found anywhere in the source is
+    left alone and counted — that is a content problem, not a citation problem. So is a
+    body whose lines exist but not inside a span of the cited length: rewriting the head
+    there would widen the promise the block makes, and a reader cannot tell which of the
+    new lines the excerpt shows. A run that leaves one of those behind cannot report itself
+    as done, so the count reaches the caller and the exit code.
     """
     lines = _fsutil.read_lines(path)
     changed = 0
+    stuck = 0
     for index, line in enumerate(lines):
         head = _span_head(line)
         if not head:
@@ -175,17 +241,10 @@ def repair(path: str) -> int:
             continue
         source = [row.strip() for row in _fsutil.read_lines(locate(name))]
         codes = [code_of(row) for row in body if code_of(row)]
-        positions, cursor, found = [], 0, True
-        for code in codes:
-            while cursor < len(source) and source[cursor] != code:
-                cursor += 1
-            if cursor == len(source):
-                found = False
-                break
-            positions.append(cursor)
-            cursor += 1
-        if not found or not positions:
-            print(f"  cannot retarget {name}: shown lines are not in the file")
+        positions, reason = _retarget(codes, source, start, end)
+        if reason:
+            print(f"  cannot retarget {name}: {reason}")
+            stuck += 1
             continue
         rebuilt: list[str] = []
         previous = None
@@ -205,7 +264,7 @@ def repair(path: str) -> int:
         changed += 1
     if changed:
         _fsutil.write_text(path, "\n".join(lines) + "\n")
-    return changed
+    return changed, stuck
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -215,12 +274,19 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--file", help="source file, relative to the analysed tree")
     parser.add_argument("--lines", help="line or span, e.g. 382 or 382-401")
     parser.add_argument("--check", metavar="MANUSCRIPT", help="verify a manuscript file")
-    parser.add_argument("--repair", metavar="MANUSCRIPT", help="retarget drifted excerpts")
+    parser.add_argument(
+        "--repair",
+        metavar="MANUSCRIPT",
+        help="retarget drifted excerpts (exit 1 when one cannot be moved)",
+    )
     args = parser.parse_args(argv)
 
     if args.repair:
-        changed = repair(args.repair)
+        changed, stuck = repair(args.repair)
         print(f"repaired {changed} excerpt(s)")
+        if stuck:
+            print(f"could not retarget {stuck} excerpt(s); their citations are unchanged")
+            return 1
         return 0
     if args.check:
         problems = check(args.check)

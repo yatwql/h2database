@@ -22,6 +22,7 @@ import json
 import os
 import re
 import sys
+from collections import Counter
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
@@ -29,10 +30,10 @@ from lib import _baseline, _config, _errors, _fsutil, _mdutil, _sentences, write
 
 # What this gate reads, for `audit/judgement_map.py`: 长行按物理行数，均句按合并后的句子读；两者共用同一份正文归约.
 READS = {
-    "unit": 'line / sentence',
-    "marks": '—',
-    "baseline": 'chapter-lines',
-    "writer": '--update-baseline',
+    "unit": "line / sentence",
+    "marks": "—",
+    "baseline": "chapter-lines",
+    "writer": "--update-baseline",
 }
 
 # The growth ratchet's file. `base.json [baselines]` does not name it, so `path_for`
@@ -154,6 +155,47 @@ def _duplicate_limit() -> float:
     return float((_config.STYLE_POLICY.get("prose") or {}).get("dup_bad", 20))
 
 
+def _duplicate_keys(sentences: list[str]) -> list[str]:
+    """The key each sentence is deduplicated by; the same trim for every reading.
+
+    Two sentences are the same sentence when their words are: the key drops punctuation
+    and stops at 40 characters, so a sentence renamed in its tail still counts once. A key
+    of 20 characters or fewer is too short to be evidence of repetition.
+    """
+    keys: list[str] = []
+    for sentence in sentences:
+        key = _mdutil.TERM_KEY_RE.sub("", sentence)[:40]
+        if len(key) > 20:
+            keys.append(key)
+    return keys
+
+
+def merged_duplicates() -> dict | None:
+    """The duplicated-sentence reading of the merged document, or `None` if not built.
+
+    `duplicate_ratio` reads the chapter files, so a sentence repeated *inside* one file —
+    the header a generated block writes again for every figure — counts for nothing
+    there, while a reader of the merged document meets every one of them. One artifact is
+    one file, so the same formula counts a key that repeats within it: repeated keys over
+    distinct keys, judged by the same ceiling (`prose.dup_bad`) as the manuscript reading.
+
+    A build that has not run yet leaves no merged document. That is a missing reading, not
+    a clean one, so the report says so instead of passing quietly.
+    """
+    path = _config.merged_md()
+    if not os.path.isfile(path):
+        return None
+    sentences = _measured_sentences(_fsutil.read_text(path))
+    counts = Counter(_duplicate_keys(sentences))
+    repeated = sum(1 for count in counts.values() if count > 1)
+    return {
+        "name": os.path.basename(path),
+        "sentences": len(sentences),
+        "duplicate_sentences": repeated,
+        "duplicate_ratio": round(100 * repeated / max(1, len(counts)), 1),
+    }
+
+
 def _prose_for_long_lines(line: str) -> bool:
     """Whether an overlong line is prose: the wrapper and this gate read one rule."""
     return _mdutil.long_line_prose(line)
@@ -189,10 +231,8 @@ def measure() -> dict:
         prose_lines += [line for line in text.split("\n") if _prose_for_long_lines(line)]
         file_sentences = _measured_sentences(text)
         sentences += file_sentences
-        for sentence in file_sentences:
-            key = _mdutil.TERM_KEY_RE.sub("", sentence)[:40]
-            if len(key) > 20:
-                dup_index.setdefault(key, set()).add(name)
+        for key in _duplicate_keys(file_sentences):
+            dup_index.setdefault(key, set()).add(name)
         per_file[name] = {
             "lines": len(file_lines),
             "coords": _mdutil.coord_count(text),
@@ -223,6 +263,7 @@ def measure() -> dict:
             "table_rows": sum(v["max_table_rows"] for v in per_file.values()),
         },
         "per_file": per_file,
+        "merged": merged_duplicates(),
     }
 
 
@@ -243,6 +284,14 @@ def failures(report: dict) -> list[str]:
         totals["duplicate_ratio"] <= _duplicate_limit(),
         f"{totals['duplicate_ratio']}% > {_duplicate_limit()}%",
     )
+    merged = report.get("merged")
+    if merged is not None:
+        check(
+            "merged_duplicate_ratio",
+            merged["duplicate_ratio"] <= _duplicate_limit(),
+            f"合并稿 {merged['name']} 重复句比 {merged['duplicate_ratio']}%"
+            f"（{merged['duplicate_sentences']} 句）> {_duplicate_limit()}%",
+        )
     check(
         "avg_sentence_chars",
         totals["avg_sentence_chars"] <= _avg_sentence_limit(q),
@@ -361,6 +410,17 @@ def main(argv: list[str] | None = None) -> int:
         f"重复句 {t['duplicate_sentences']}（{t['duplicate_ratio']}%）"
     )
     print(f"超长行 > {t['long_line_chars']} 字{configured}，共 {t['long_lines']} 行")
+    merged = report.get("merged")
+    if merged is None:
+        print(
+            f"重复句（合并稿）：{os.path.basename(_config.merged_md())} 未生成，"
+            "跳过（build 后再判）"
+        )
+    else:
+        print(
+            f"重复句（合并稿）：{merged['duplicate_sentences']}"
+            f"（{merged['duplicate_ratio']}%）← {merged['name']}"
+        )
     print(
         f"章长区间 {lines_min}-{lines_max} 非空行/文件"
         f"{'（书声明）' if declared else '（默认值：书未声明 chapter_lines）'}"
