@@ -385,7 +385,8 @@ LLM 客户端、版式与字体、基线与快照的存储。脚本一律经 `_c
 
 | 脚本 | 何时用 |
 | --- | --- |
-| `core/docs_archive.py [--version X.Y] --topic <迭代目录>… [--dry-run]` | 把已完成的内容移进 `docs/archive/` 下以版本命名的目录：只给 `--topic` 时迁迭代目录、不动台账（开发中日常）；给 `--version` 时是整版归档，该版本台账一并迁出；`--dry-run` 先看动作，重复执行无副作用 |
+| `core/docs_archive.py --topic <迭代目录>… [--item plan-N/rf-N] [--dry-run]` | 开发中归档：迭代目录、台账行与点名的变更条目一起迁进 `docs/archive/<版本>/`（`--no-ledger` 只迁目录） |
+| `core/docs_archive.py --version X.Y [--topic …] [--dry-run]` | 发版归档：把还留在主文档的整段（变更段、已修复表、已完成表快照）收口进归档，再打标签 |rchive/` 下以版本命名的目录：只给 `--topic` 时迁迭代目录、不动台账（开发中日常）；给 `--version` 时是整版归档，该版本台账一并迁出；`--dry-run` 先看动作，重复执行无副作用 |
 | `manuscript/snapshot.py import <zip或目录> <标签> --date YYYY-MM-DD` | 把历史手稿冻结为只读快照，供体量基线与对照使用 |
 | `manuscript/snapshot.py link <标签> <标签>…` | 把同一次定稿的手稿快照与产物快照记成互助关联（两边的 `manifest.json` 各写一份），`verify` 会校验它是否双向、是否存在 |
 | `manuscript/snapshot.py import-artifacts <目录> <标签> --date YYYY-MM-DD` | 手稿已丢失时冻结**成品**（HTML/Markdown/EPUB/PDF）；只按哈希校验，不解码二进制 |
