@@ -43,6 +43,9 @@ class MedianTest(unittest.TestCase):
         with self.history(*[{"mode": "p0", "seconds": value} for value in (30, 10, 20)]):
             self.assertEqual(menu._mode_range("p0"), (10, 30))
 
+    def test_the_quantile_of_an_empty_sample_is_zero(self):
+        self.assertEqual(menu._quantile([], 0.5), 0.0)
+
 
 class EstimateTest(unittest.TestCase):
     def test_a_known_action_falls_back_to_its_default_range(self):
@@ -61,6 +64,10 @@ class EstimateTest(unittest.TestCase):
     def test_an_unknown_action_has_no_estimate(self):
         with mock.patch.object(menu, "_mode_range", return_value=None):
             self.assertIsNone(menu.estimate("nope"))
+
+    def test_the_full_run_falls_back_when_one_half_has_no_history(self):
+        with mock.patch.object(menu, "_mode_range", side_effect=[None, (40, 55)]):
+            self.assertEqual(menu.estimate("deliver-all"), menu.ESTIMATES["deliver-all"])
 
 
 class AliasesTest(unittest.TestCase):
@@ -107,6 +114,10 @@ class AliasesTest(unittest.TestCase):
         self.assertFalse(menu.needs_confirmation("build"))
         self.assertTrue(menu.is_llm("llm-ask"))
         self.assertFalse(menu.is_llm("build"))
+
+    def test_default_yes_reports_whether_the_action_is_declared(self):
+        self.assertTrue(menu.default_yes("deliver-all"))
+        self.assertFalse(menu.default_yes("check"))
 
     def test_an_outcome_cannot_be_edited_after_the_fact(self):
         import dataclasses

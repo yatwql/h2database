@@ -148,6 +148,12 @@ class SpellingTest(unittest.TestCase):
     def test_a_composite_numeral_reads_as_its_value(self):
         self.assertEqual(dict(self.mod.quantities("占二十五块。")), {"25": 1})
 
+    def test_a_section_word_scales_the_numerals_before_it(self):
+        self.assertEqual(self.mod.chinese_number("十亿"), 10**9)
+
+    def test_a_character_that_is_not_a_numeral_is_ignored(self):
+        self.assertEqual(self.mod.chinese_number("x十"), 10)
+
     def test_digits_scaled_by_a_section_word_are_one_quantity(self):
         self.assertEqual(dict(self.mod.quantities("共 50 万条记录。")), {"500000": 1})
         lost = self.mod.losses(
@@ -285,6 +291,22 @@ class ComparisonRunTest(unittest.TestCase):
         self.assertIn("不在 git 仓库", out)
         self.assertNotIn("没有手稿改动", out)
 
+    def test_a_root_naming_the_meta_directory_is_read_as_its_book(self):
+        code, out = self.run_main("--root", os.path.join(self.root, "meta"))
+        self.assertEqual(code, 0, out)
+        self.assertIn("没有手稿改动", out)
+
+    def test_no_root_reads_the_active_book_manuscript(self):
+        code, out = self.run_main()
+        self.assertEqual(code, 0, out)
+        self.assertIn("没有手稿改动", out)
+
+    def test_a_book_without_a_manuscript_directory_is_refused(self):
+        shutil.rmtree(os.path.join(self.root, "data", "manuscript"))
+        code, out = self.run_main("--root", self.root)
+        self.assertEqual(code, 2, out)
+        self.assertIn("不是手稿目录", out)
+
     def test_a_relative_root_is_read_from_the_callers_directory(self):
         self.rewrite(TWO_SENTENCES, TWO_SENTENCES + "这一句是新加的观察。")
         untouched = _fixture.digest(REAL_CHAPTER)
@@ -325,6 +347,31 @@ class GitFailureTest(unittest.TestCase):
                 self.mod._git("log")
         self.assertIn("超时", str(raised.exception))
 
+    def test_a_git_call_that_cannot_start_is_named(self):
+        with mock.patch.object(self.mod, "repo_root", return_value="/repo"):
+            with mock.patch.object(self.mod.subprocess, "run", side_effect=OSError("no git")):
+                with self.assertRaises(self.mod.CannotCompare) as raised:
+                    self.mod._git("show", "x")
+        self.assertIn("无法执行 git", str(raised.exception))
+
+    def test_a_git_call_that_times_out_is_named(self):
+        with mock.patch.object(self.mod, "repo_root", return_value="/repo"):
+            with mock.patch.object(
+                self.mod.subprocess, "run", side_effect=self.mod.subprocess.SubprocessError("slow")
+            ):
+                with self.assertRaises(self.mod.CannotCompare) as raised:
+                    self.mod._git("show", "x")
+        self.assertIn("超时", str(raised.exception))
+
+    def test_a_path_git_does_not_hold_at_the_revision_is_none(self):
+        with mock.patch.object(self.mod, "_git", side_effect=self.mod.CannotCompare("absent")):
+            self.assertIsNone(self.mod.at_revision("data/manuscript/ch1-test.md", "HEAD"))
+
+    def test_a_file_new_since_the_revision_is_reported_as_new(self):
+        with mock.patch.object(self.mod, "at_revision", return_value=None):
+            row = self.mod.compare("data/manuscript/new.md", REAL_CHAPTER, "HEAD")
+        self.assertEqual(row, {"path": "data/manuscript/new.md", "new": True})
+
     def test_a_failed_git_call_is_named_with_its_stderr(self):
         found = mock.Mock(returncode=1, stdout="", stderr="fatal: bad revision")
         with mock.patch.object(self.mod.subprocess, "run", return_value=found):
@@ -351,6 +398,16 @@ class PathspecTest(unittest.TestCase):
     def test_a_directory_that_is_not_a_book_is_refused(self):
         with self.assertRaises(self.mod.CannotCompare):
             self.mod.manuscript_pathspec(self.tmp.name)
+
+    def test_a_pathspec_on_another_drive_is_refused(self):
+        root = _fixture.build_book(os.path.join(self.tmp.name, "book"))
+        with mock.patch.object(self.mod, "repo_root", return_value=root):
+            with mock.patch.object(
+                self.mod.os.path, "commonpath", side_effect=ValueError("different drives")
+            ):
+                with self.assertRaises(self.mod.CannotCompare) as raised:
+                    self.mod.manuscript_pathspec(root)
+        self.assertIn("不在 git 仓库", str(raised.exception))
 
 
 if __name__ == "__main__":

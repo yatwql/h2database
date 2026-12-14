@@ -9,6 +9,8 @@ import os
 import sys
 import unittest
 from contextlib import redirect_stdout
+from types import SimpleNamespace
+from unittest import mock
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
@@ -65,6 +67,21 @@ class ProblemsTest(unittest.TestCase):
 
     def test_nothing_staged_is_no_problem(self):
         self.assertEqual(DOMAIN.problems([]), [])
+
+
+class StagedTest(unittest.TestCase):
+    """`staged` is the only reader of git's staged list, and git may say no."""
+
+    def test_staged_returns_the_non_blank_lines_git_reports(self):
+        result = SimpleNamespace(returncode=0, stdout="bookwright/a.py\n\nbookwright/b.md\n")
+        with mock.patch.object(DOMAIN.subprocess, "run", return_value=result) as run:
+            self.assertEqual(DOMAIN.staged("repo"), ["bookwright/a.py", "bookwright/b.md"])
+        self.assertIn("-C", run.call_args.args[0])
+
+    def test_a_failing_git_command_yields_no_staged_paths(self):
+        result = SimpleNamespace(returncode=128, stdout="")
+        with mock.patch.object(DOMAIN.subprocess, "run", return_value=result):
+            self.assertEqual(DOMAIN.staged(), [])
 
 
 class CliTest(unittest.TestCase):

@@ -80,6 +80,18 @@ class ActionDispatchTest(unittest.TestCase):
         self.assertEqual(code, 2)
         self.assertIn("down", text)
 
+    def test_llm_ask_says_so_when_the_cost_cannot_be_estimated(self):
+        with (
+            mock.patch.object(
+                self.actions, "estimate_line", side_effect=self.actions._llm.LLMError("未定价")
+            ),
+            mock.patch.object(self.actions._llm, "complete", return_value="回答"),
+        ):
+            code, text = self.actions.run("llm-ask", prompt="问")
+        self.assertEqual(code, 0)
+        self.assertIn("无法估价（未定价）", text)
+        self.assertIn("回答", text)
+
     def test_the_child_environment_carries_the_selection(self):
         with mock.patch.dict(self.actions._SELECTION, {"book": "/b", "edition": "abridged"}):
             env = self.actions.child_env()
@@ -90,8 +102,10 @@ class ActionDispatchTest(unittest.TestCase):
         # the assertion is about what child_env *adds*: an ambient BOOK_ROOT (a fixture
         # book another case bound) is inherited, not written, and made this case pass or
         # fail on the order the modules ran in
-        with mock.patch.dict(os.environ, {}, clear=False), \
-                mock.patch.dict(self.actions._SELECTION, {"book": "", "edition": ""}):
+        with (
+            mock.patch.dict(os.environ, {}, clear=False),
+            mock.patch.dict(self.actions._SELECTION, {"book": "", "edition": ""}),
+        ):
             os.environ.pop("BOOK_ROOT", None)
             os.environ.pop("BOOK_EDITION", None)
             env = self.actions.child_env()
@@ -407,23 +421,22 @@ class HeartbeatTest(unittest.TestCase):
         self.assertEqual(code, 0)
         self.assertTrue(any("仍在执行" in line for line in lines), lines)
 
-
     def test_deliver_all_hands_the_progress_callback_on(self):
         seen: list[object] = []
 
         def fake(on_line=None):
             seen.append(on_line)
-            return 0, 'ok'
+            return 0, "ok"
 
         with mock.patch.object(self.actions, "deliver_all", side_effect=fake):
-            code, text = self.actions.run('deliver-all', on_progress=print)
-        self.assertEqual((code, text), (0, 'ok'))
+            code, text = self.actions.run("deliver-all", on_progress=print)
+        self.assertEqual((code, text), (0, "ok"))
         self.assertEqual(seen, [print])
 
     def test_elapsed_time_spells_out_its_unit(self):
-        self.assertEqual(self.actions._clock(40), '40 秒')
-        self.assertEqual(self.actions._clock(100), '1 分 40 秒')
-        self.assertEqual(self.actions._clock(3900), '1 小时 5 分')
+        self.assertEqual(self.actions._clock(40), "40 秒")
+        self.assertEqual(self.actions._clock(100), "1 分 40 秒")
+        self.assertEqual(self.actions._clock(3900), "1 小时 5 分")
 
 
 class ReportingHelpersTest(unittest.TestCase):
@@ -550,8 +563,6 @@ class DispatchRoutingTest(unittest.TestCase):
         self.assertIn("unknown action", text)
 
 
-
-
 class StreamHelpersTest(unittest.TestCase):
     """Streaming, unbuffering and the heartbeat, each callable on its own."""
 
@@ -653,6 +664,46 @@ class LlmBridgeTest(unittest.TestCase):
             [call.args[0] for call in make.call_args_list], ["check", "test", "doctor"]
         )
 
+    def test_content_check_runs_only_the_content_category(self):
+        with mock.patch.object(self.actions, "_make", return_value=(0, "ok")) as make:
+            self.assertEqual(self.actions.content_check(on_line=print), (0, "ok"))
+        make.assert_called_once_with(
+            "check", "--category", "content", "--keep-going", on_line=print
+        )
+
+    def test_artifact_check_runs_only_the_artifact_category(self):
+        with mock.patch.object(self.actions, "_make", return_value=(0, "ok")) as make:
+            self.assertEqual(self.actions.artifact_check(on_line=print), (0, "ok"))
+        make.assert_called_once_with(
+            "check", "--category", "artifact", "--keep-going", on_line=print
+        )
+
+    def test_content_audit_runs_only_the_content_contract(self):
+        with mock.patch.object(self.actions, "_make", return_value=(0, "ok")) as make:
+            self.assertEqual(self.actions.content_audit(on_line=print), (0, "ok"))
+        make.assert_called_once_with("check", "--only", "content_contract", on_line=print)
+
+    def test_run_binds_the_named_book_for_the_duration_of_the_action(self):
+        cfg = object()
+        sentinel = object()
+        seen = {}
+
+        def handler():
+            seen["active"] = self.actions._config.current()
+            return (0, "ok")
+
+        with (
+            mock.patch.dict(self.actions.DISPATCH, {"status": handler}),
+            mock.patch.object(self.actions._config, "Config", return_value=cfg) as config_cls,
+            mock.patch.object(self.actions._config, "_ACTIVE", sentinel),
+            mock.patch.dict(self.actions._SELECTION, {"book": "", "edition": ""}),
+        ):
+            code, text = self.actions.run("status", book="/books/x", edition="abridged")
+            self.assertIs(self.actions._config._ACTIVE, sentinel)
+        self.assertEqual((code, text), (0, "ok"))
+        config_cls.assert_called_once_with("/books/x", "abridged")
+        self.assertIs(seen["active"], cfg)
+
 
 class SnapshotActionBridgeTest(unittest.TestCase):
     """The snapshot actions: the table renders what the service returns, and nothing more."""
@@ -709,6 +760,16 @@ class SnapshotActionBridgeTest(unittest.TestCase):
             self.assertEqual(code, 2)
             self.assertIn("error:", text)
 
+    def test_emptying_the_trash_reports_a_service_error_as_code_two(self):
+        with mock.patch.object(
+            self.actions.snapshots,
+            "empty_trash",
+            side_effect=self.actions.snapshots.SnapshotError("回收站坏了"),
+        ):
+            code, text = self.actions.run("snapshot-empty-trash")
+        self.assertEqual(code, 2)
+        self.assertIn("回收站坏了", text)
+
     def test_emptying_the_trash_reports_what_went(self):
         self.assertEqual(self.actions.run("snapshot-artifacts", label="june")[0], 0)
         self.assertEqual(self.actions.run("snapshot-delete", label="june")[0], 0)
@@ -726,6 +787,7 @@ class SnapshotActionBridgeTest(unittest.TestCase):
         self.assertEqual(detail["report"], "")
         self.assertEqual(detail["sides"], ())
 
+
 class ArchiveActionsTest(unittest.TestCase):
     """The five archive verbs: what each one prints, and what it passes on."""
 
@@ -733,16 +795,42 @@ class ArchiveActionsTest(unittest.TestCase):
         self.actions = _fixture.load_module(BOOK_ROOT, "actions")
 
     def test_the_listing_prints_a_row_per_copy_and_names_the_trash(self):
-        one = {"date": "2026-12-01", "kinds": ["dist", "manuscript"], "files": 2,
-               "bytes": 2 * 1048576, "retention_days": 45}
-        with mock.patch.object(self.actions.archives, "list_archives", return_value=[one]), \
-                mock.patch.object(self.actions.archives, "trash", return_value=[{"path": "/a/.trash/x"}]):
+        one = {
+            "date": "2026-12-01",
+            "kinds": ["dist", "manuscript"],
+            "files": 2,
+            "bytes": 2 * 1048576,
+            "retention_days": 45,
+        }
+        with (
+            mock.patch.object(self.actions.archives, "list_archives", return_value=[one]),
+            mock.patch.object(
+                self.actions.archives, "trash", return_value=[{"path": "/a/.trash/x"}]
+            ),
+        ):
             code, text = self.actions.archive_list()
         self.assertEqual(code, 0)
         self.assertIn("2026-12-01", text)
         self.assertIn("产物 + 手稿", text)
         self.assertIn("2.0 MB", text)
         self.assertIn("回收站里还有 1 份", text)
+
+    def test_the_listing_without_a_trash_reports_only_copies(self):
+        one = {
+            "date": "2026-12-01",
+            "kinds": ["dist"],
+            "files": 1,
+            "bytes": 1048576,
+            "retention_days": 45,
+        }
+        with (
+            mock.patch.object(self.actions.archives, "list_archives", return_value=[one]),
+            mock.patch.object(self.actions.archives, "trash", return_value=[]),
+        ):
+            code, text = self.actions.archive_list()
+        self.assertEqual(code, 0)
+        self.assertIn("2026-12-01", text)
+        self.assertNotIn("回收站里还有", text)
 
     def test_an_empty_archive_says_so_and_does_not_fail(self):
         with mock.patch.object(self.actions.archives, "list_archives", return_value=[]):
@@ -751,7 +839,9 @@ class ArchiveActionsTest(unittest.TestCase):
         self.assertIn("还没有归档副本", text)
 
     def test_an_unreadable_archive_tree_is_code_two(self):
-        with mock.patch.object(self.actions.archives, "list_archives", side_effect=OSError("权限不足")):
+        with mock.patch.object(
+            self.actions.archives, "list_archives", side_effect=OSError("权限不足")
+        ):
             code, text = self.actions.archive_list()
         self.assertEqual(code, 2)
         self.assertIn("权限不足", text)
@@ -760,7 +850,12 @@ class ArchiveActionsTest(unittest.TestCase):
         with mock.patch.object(
             self.actions.archives,
             "delete",
-            return_value={"date": "2026-12-01", "moved_to": "/a/.trash/d", "trash": "a/.trash", "remaining": 3},
+            return_value={
+                "date": "2026-12-01",
+                "moved_to": "/a/.trash/d",
+                "trash": "a/.trash",
+                "remaining": 3,
+            },
         ):
             code, text = self.actions.archive_delete("2026-12-01")
         self.assertEqual(code, 0)
@@ -769,14 +864,21 @@ class ArchiveActionsTest(unittest.TestCase):
 
     def test_delete_refuses_a_date_that_is_not_there(self):
         with mock.patch.object(
-            self.actions.archives, "delete", side_effect=self.actions.archives.ArchiveError("没有这一份")
+            self.actions.archives,
+            "delete",
+            side_effect=self.actions.archives.ArchiveError("没有这一份"),
         ):
             code, text = self.actions.archive_delete("2020-01-01")
         self.assertEqual(code, 2)
         self.assertIn("没有这一份", text)
 
     def test_the_trash_listing_prints_rows_and_the_two_commands(self):
-        gone = {"entry": "2026-12-01-20261202-101010", "date": "2026-12-01", "files": 1, "bytes": 1048576}
+        gone = {
+            "entry": "2026-12-01-20261202-101010",
+            "date": "2026-12-01",
+            "files": 1,
+            "bytes": 1048576,
+        }
         with mock.patch.object(self.actions.archives, "trash", return_value=[gone]):
             code, text = self.actions.archive_trash_list()
         self.assertEqual(code, 0)
@@ -792,14 +894,18 @@ class ArchiveActionsTest(unittest.TestCase):
     def test_each_archive_verb_is_reachable_through_run(self):
         cases = {
             "archive-list": ("list_archives", []),
-            "archive-delete": ("delete", {"date": "d", "moved_to": "m", "trash": "t", "remaining": 0}),
+            "archive-delete": (
+                "delete",
+                {"date": "d", "moved_to": "m", "trash": "t", "remaining": 0},
+            ),
             "archive-trash-list": ("trash", []),
             "archive-restore": ("restore", {"entry": "e", "date": "2026-12-01"}),
             "archive-empty-trash": ("empty_trash", []),
         }
         for action, (service, value) in cases.items():
-            with self.subTest(action=action), mock.patch.object(
-                self.actions.archives, service, return_value=value
+            with (
+                self.subTest(action=action),
+                mock.patch.object(self.actions.archives, service, return_value=value),
             ):
                 code, text = self.actions.run(action, date="2026-12-01")
             self.assertEqual(code, 0, text)
@@ -811,7 +917,9 @@ class ArchiveActionsTest(unittest.TestCase):
             code, text = self.actions.archive_restore("e")
         self.assertEqual((code, "已恢复" in text), (0, True))
         with mock.patch.object(
-            self.actions.archives, "restore", side_effect=self.actions.archives.ArchiveError("没有 e")
+            self.actions.archives,
+            "restore",
+            side_effect=self.actions.archives.ArchiveError("没有 e"),
         ):
             self.assertEqual(self.actions.archive_restore("e")[0], 2)
         with mock.patch.object(self.actions.archives, "empty_trash", return_value=["a", "b"]):
@@ -819,9 +927,13 @@ class ArchiveActionsTest(unittest.TestCase):
         self.assertEqual(code, 0)
         self.assertIn("2 份", text)
         with mock.patch.object(
-            self.actions.archives, "empty_trash", side_effect=self.actions.archives.ArchiveError("越界")
+            self.actions.archives,
+            "empty_trash",
+            side_effect=self.actions.archives.ArchiveError("越界"),
         ):
             self.assertEqual(self.actions.archive_empty_trash()[0], 2)
+
+
 class AnalyzeMarkersTest(unittest.TestCase):
     """The preview action: `chapters.py --insert-markers`, never `--apply`."""
 

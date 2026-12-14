@@ -226,7 +226,7 @@ STEPS: list[Step] = [
     ("file_length", "audit/file_length.py", (), "verify"),
     ("script_contract", "audit/script_contract.py", (), "verify"),
     ("traces", "audit/traces.py", (), "verify"),
-    ("coverage_doc", "audit/coverage_report.py", (), "toolchain"),
+    ("coverage_doc", "audit/coverage_report.py", (), "cover"),
     ("judgement_map", "audit/judgement_map.py", ("--check",), "verify"),
     ("doc_drift", "audit/doc_drift.py", (), "verify"),
     ("web_routes", "audit/web_routes.py", (), "verify"),

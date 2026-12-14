@@ -327,6 +327,9 @@ PHASES = {
         (("build",),),
         (("deliver",), ("lint", "gates")),
         (("tests",), ("order",), ("slow",), ("artifact-gates",)),
+        # coverage runs the whole suite under measurement: it gets its own phase and
+        # lane, so no other pytest session snapshots `dist/` beside it
+        (("cover",),),
     )
 }
 

@@ -122,7 +122,7 @@ def cuts_of(lines: list[str], limit: int, terms: list[str]) -> list[tuple[int, i
             continue
         lead = len(piece) - len(piece.lstrip())
         spot = spots[start + lead + offset]
-        if spot is not None:
+        if spot is not None:  # pragma: no branch - a cut mark is never a join space
             found.append(spot)
     return found
 

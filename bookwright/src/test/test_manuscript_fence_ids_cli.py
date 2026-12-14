@@ -95,6 +95,20 @@ class MoveTest(unittest.TestCase):
         self.assertTrue(report["moved"])
         self.assertEqual(self.book.mod.check("ch1-test.md")[0], 0)
 
+    def test_moving_a_fence_before_its_current_neighbour_changes_nothing(self):
+        adjacent = "# 第1章 测试章节\n\n```text\n甲\n```\n```text\n乙\n```\n"
+        self.book.put(adjacent)
+        with redirect_stdout(io.StringIO()):
+            self.book.mod.main(["--write", "--chapter", "ch1-test.md"])
+        text = self.book.take()
+        first = text.split("<!-- 围栏 ")[1].split(" -->")[0]
+        second = text.split("<!-- 围栏 ")[2].split(" -->")[0]
+        code, report = self.book.mod.move("ch1-test.md", first, second, True)
+        self.assertEqual(code, 0)
+        self.assertFalse(report["moved"])
+        self.assertEqual(report["problem"], "位置没变")
+        self.assertEqual(self.book.take(), text)
+
 
 class ArgumentRefusalTest(unittest.TestCase):
     """Every malformed combination exits 2, before any file is touched."""

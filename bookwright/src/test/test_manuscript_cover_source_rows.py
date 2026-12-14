@@ -128,6 +128,38 @@ class SourceInfoRowsTest(Base):
         self.assertNotIn("source_lines", self.facts())
         self.assertNotIn("source_total", self.facts())
 
+    def test_a_listed_chapter_missing_on_disk_is_skipped_by_the_count(self):
+        os.remove(self.path("data", "manuscript", "ch2-test.md"))
+        code, out = self.run_script("manuscript/cover.py")
+        self.assertEqual(code, 0, out)
+        lines = 0
+        for root, _dirs, names in os.walk(self.path("data", "manuscript")):
+            for name in names:
+                if name.endswith(".md"):
+                    with open(os.path.join(root, name), encoding="utf-8") as fh:
+                        lines += len(fh.read().splitlines())
+        self.assertEqual(self.facts()["book_lines"], f"{lines:,}")
+
+    def test_no_inventory_and_no_source_config_leaves_the_size_tokens_unresolved(self):
+        os.remove(self.path("data", "state", "source-inventory.json"))
+        path = self.path("data", "config", "base.json")
+        with open(path, encoding="utf-8") as fh:
+            data = json.load(fh)
+        del data["sources"]["src_main"]
+        with open(path, "w", encoding="utf-8") as fh:
+            json.dump(data, fh)
+        book_toml = self.path("data", "book", "book.toml")
+        with open(book_toml, encoding="utf-8") as fh:
+            text = fh.read()
+        with open(book_toml, "w", encoding="utf-8") as fh:
+            fh.write(text.replace('test_root = "tools/test-tree"\n', ""))
+        code, out = self.run_script("manuscript/cover.py")
+        self.assertEqual(code, 0, out)
+        facts = self.facts()
+        self.assertNotIn("source_files", facts)
+        self.assertNotIn("source_lines", facts)
+        self.assertNotIn("source_total", facts)
+
     def test_a_missing_test_tree_leaves_the_test_tokens_unresolved(self):
         path = self.path("data/book/book.toml")
         with open(path, encoding="utf-8") as fh:
@@ -162,14 +194,24 @@ class SourceChangedDateTest(unittest.TestCase):
             ["init", "-q"],
             ["add", "-A"],
             [
-                "-c", "user.name=cover",
-                "-c", "user.email=cover@example.invalid",
-                "-c", "commit.gpgsign=false",
-                "commit", "-q", "-m", "fixture",
+                "-c",
+                "user.name=cover",
+                "-c",
+                "user.email=cover@example.invalid",
+                "-c",
+                "commit.gpgsign=false",
+                "commit",
+                "-q",
+                "-m",
+                "fixture",
             ],
         ):
             done = subprocess.run(
-                ["git", "-C", self.repo, *args], capture_output=True, text=True, env=env, check=False
+                ["git", "-C", self.repo, *args],
+                capture_output=True,
+                text=True,
+                env=env,
+                check=False,
             )
             self.assertEqual(done.returncode, 0, f"git {args}: {done.stderr.strip()}")
         self.module = _fixture.load_module(_fixture.BOOK_ROOT, "cover")
@@ -184,6 +226,20 @@ class SourceChangedDateTest(unittest.TestCase):
         os.makedirs(unreachable)
         with mock.patch.object(self.module._config, "source_tree", return_value=unreachable):
             self.assertEqual(self.module._source_changed_date(), "")
+
+    def test_a_missing_source_config_answers_nothing(self):
+        with mock.patch.object(
+            self.module._config,
+            "source_tree",
+            side_effect=self.module._config.ConfigError("missing"),
+        ):
+            self.assertEqual(self.module._source_changed_date(), "")
+
+    def test_a_git_command_that_cannot_start_answers_nothing(self):
+        tree = os.path.join(self.repo, "src", "main")
+        with mock.patch.object(self.module._config, "source_tree", return_value=tree):
+            with mock.patch.object(self.module.subprocess, "run", side_effect=OSError("no git")):
+                self.assertEqual(self.module._source_changed_date(), "")
 
 
 class ContentsBlockTest(Base):

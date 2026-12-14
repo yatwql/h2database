@@ -69,6 +69,18 @@ class ArtifactSnapshotTest(unittest.TestCase):
             import_artifacts(os.path.join(self.tmp.name, "nope"), "ref4", "2026-06-15"), 2
         )
 
+    def test_merged_digest_is_empty_when_the_artifacts_directory_is_missing(self):
+        target = os.path.join(self.root, "data", "snapshots", "no-artifacts")
+        os.makedirs(target)
+        self.assertEqual(_snapshot._merged_digest(target), "")
+
+    def test_merged_digest_ignores_files_that_are_not_markdown(self):
+        target = os.path.join(self.root, "data", "snapshots", "binary-only")
+        os.makedirs(os.path.join(target, "artifacts"))
+        with open(os.path.join(target, "artifacts", "book.pdf"), "wb") as handle:
+            handle.write(b"%PDF-1.4")
+        self.assertEqual(_snapshot._merged_digest(target), "")
+
     def test_a_subdirectory_in_the_source_is_not_frozen(self):
         os.makedirs(os.path.join(self.source, "images"))
         self.assertEqual(import_artifacts(self.source, "ref5", "2026-06-15"), 0)
@@ -150,6 +162,36 @@ class CompanionsTest(unittest.TestCase):
         with open(path, "w", encoding="utf-8") as handle:
             json.dump(manifest, handle, ensure_ascii=False)
         self.assertEqual(verify("accepted"), 1)
+
+    def test_an_artifacts_batch_with_a_different_merged_digest_fails_verification(self):
+        import_artifacts(self.source, "accepted", "2026-12-04")
+        self.manuscript_snapshot()
+        self.assertEqual(link("accepted", "manuscript"), 0)
+        path = os.path.join(_snapshot.snapshot_dir("2026-12-04", "accepted"), "manifest.json")
+        with open(path, encoding="utf-8") as handle:
+            manifest = json.load(handle)
+        manifest["batch"]["merged_sha256"] = "0" * 64
+        with open(path, "w", encoding="utf-8") as handle:
+            json.dump(manifest, handle, ensure_ascii=False)
+        self.assertEqual(verify("accepted"), 1)
+
+    def test_a_manuscript_batch_that_matches_its_files_passes_verification(self):
+        import_artifacts(self.source, "accepted", "2026-12-04")
+        self.manuscript_snapshot()
+        self.assertEqual(link("accepted", "manuscript"), 0)
+        self.assertEqual(verify("manuscript"), 0)
+
+    def test_a_manuscript_batch_with_a_different_files_digest_fails_verification(self):
+        import_artifacts(self.source, "accepted", "2026-12-04")
+        self.manuscript_snapshot()
+        self.assertEqual(link("accepted", "manuscript"), 0)
+        path = os.path.join(_snapshot.snapshot_dir("2026-12-04", "manuscript"), "manifest.json")
+        with open(path, encoding="utf-8") as handle:
+            manifest = json.load(handle)
+        manifest["batch"]["manuscript_sha256"] = "0" * 64
+        with open(path, "w", encoding="utf-8") as handle:
+            json.dump(manifest, handle, ensure_ascii=False)
+        self.assertEqual(verify("manuscript"), 1)
 
     def test_a_missing_companion_fails_verification(self):
         import_artifacts(self.source, "alone", "2026-12-04")

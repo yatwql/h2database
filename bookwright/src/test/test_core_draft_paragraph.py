@@ -256,6 +256,14 @@ class MultiChapterDraftTest(unittest.TestCase):
         self.assertEqual(facts["anchors"], ["A.java:3"])
         self.assertEqual(facts["symbols"], ["Widget.run"])
 
+    def test_a_repeated_symbol_is_listed_once_and_the_scan_continues(self):
+        lines = ["先 `Widget.run()` 再 `Widget.run()`", "然后 `Other.go()`"]
+        self.assertEqual(self.mod.symbols(lines, limit=2), ["Widget.run", "Other.go"])
+
+    def test_symbols_stop_at_the_limit(self):
+        lines = ["`Widget.run()` 与 `Other.go()`"]
+        self.assertEqual(self.mod.symbols(lines, limit=1), ["Widget.run"])
+
 
 def no_anchor_reply() -> str:
     """A paragraph of the right length about the right subject that names nothing."""

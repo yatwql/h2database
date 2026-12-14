@@ -43,6 +43,9 @@ class CutTest(unittest.TestCase):
     def test_a_sentence_without_a_clause_mark_is_left_alone(self):
         self.assertEqual(SPLIT.best_cut("这是一句没有任何分句标点的话" * 3, []), -1)
 
+    def test_a_wrapped_block_is_joined_with_the_space_the_break_stood_for(self):
+        self.assertEqual(SPLIT.block_text(["two", "words"]), "two words")
+
     def test_a_declared_term_is_not_cut_in_two(self):
         term = "待优化的过滤器数组"
         sentence = (
@@ -82,6 +85,16 @@ class FileTest(unittest.TestCase):
         self.assertFalse(SPLIT.rewritable(["- " + LONG]))
         self.assertTrue(SPLIT.rewritable([LONG]))
 
+    def test_a_non_prose_line_ends_the_block(self):
+        text = "短句。\n# 标题\n"
+        self.write(text)
+        self.assertEqual(SPLIT.split_file(self.path, 80), (text, 0))
+
+    def test_a_list_item_block_is_left_alone_by_a_run(self):
+        text = "- " + LONG + "\n"
+        self.write(text)
+        self.assertEqual(SPLIT.split_file(self.path, 40), (text, 0))
+
 
 class CliTest(unittest.TestCase):
     """`--max-chars` decides what is cut; `--write` is the only exit that writes."""
@@ -117,6 +130,15 @@ class CliTest(unittest.TestCase):
         self.write("# 标题\n\n短句。\n")
         with redirect_stdout(io.StringIO()):
             self.assertEqual(self.mod.main(["--chapter", "ch1-test.md"]), 0)
+
+    def test_no_chapter_names_every_chapter_in_reading_order(self):
+        names = [os.path.basename(path) for path in self.mod.chapter_files(None)]
+        self.assertIn("ch1-test.md", names)
+        self.assertNotIn("cover.md", names)
+
+    def test_an_unknown_chapter_is_refused(self):
+        with self.assertRaises(SystemExit):
+            self.mod.chapter_files("no-such.md")
 
 
 if __name__ == "__main__":

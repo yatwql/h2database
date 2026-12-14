@@ -435,7 +435,9 @@ class SnapshotTrashTest(_SnapshotCase):
         self.assertGreater(entry["files"], 0)
         self.assertTrue(entry["entry"].startswith(f"{DAY}-keep-"))
         self.assertTrue(os.path.isdir(entry["path"]))
-        self.assertEqual(os.path.dirname(entry["path"]), os.path.join(self.snapshots, self.service.TRASH))
+        self.assertEqual(
+            os.path.dirname(entry["path"]), os.path.join(self.snapshots, self.service.TRASH)
+        )
         self.assertNotEqual(entry["path"], gone["path"])
         self.assertFalse(os.path.exists(gone["path"]))
 
@@ -492,6 +494,92 @@ class SnapshotTrashTest(_SnapshotCase):
                 self.service.restore(entry["entry"])
 
 
+class SnapshotServiceEdgesTest(_SnapshotCase):
+    """The refusals and fallbacks the happy paths never reach."""
+
+    def test_child_env_carries_the_active_edition(self):
+        cfg = mock.Mock(root="/books/one", edition="abridged")
+        with mock.patch.object(self.service._config, "current", return_value=cfg):
+            env = self.service._child_env()
+        self.assertEqual(env["BOOK_ROOT"], "/books/one")
+        self.assertEqual(env["BOOK_EDITION"], "abridged")
+
+    def test_files_of_an_unknown_label_is_zero(self):
+        with mock.patch.object(self.service, "list_snapshots", return_value=[]):
+            self.assertEqual(self.service._files_of("missing"), 0)
+
+    def test_find_without_a_label_is_refused(self):
+        with self.assertRaises(self.service.SnapshotError) as caught:
+            self.service.find("  ")
+        self.assertIn("没有指定快照标签", str(caught.exception))
+
+    def test_find_accepts_a_bare_suffix_that_names_one_snapshot(self):
+        records = [{"label": f"{DAY}-june", "files": 3}]
+        with mock.patch.object(self.service, "list_snapshots", return_value=records):
+            self.assertEqual(self.service.find("june"), records[0])
+
+    def test_find_refuses_a_name_that_matches_several_snapshots(self):
+        records = [{"label": f"{DAY}-june"}, {"label": "2026-06-16-june"}]
+        with mock.patch.object(self.service, "list_snapshots", return_value=records):
+            with self.assertRaises(self.service.SnapshotError) as caught:
+                self.service.find("june")
+        self.assertIn("同时对上 2 份快照", str(caught.exception))
+
+    def test_list_trash_reports_an_unreadable_trash_directory(self):
+        os.makedirs(os.path.join(self.snapshots, self.service.TRASH))
+        with mock.patch.object(self.service.os, "listdir", side_effect=OSError("denied")):
+            with self.assertRaises(self.service.SnapshotError) as caught:
+                self.service.list_trash()
+        self.assertIn("无法读取回收站", str(caught.exception))
+
+    def test_a_plain_file_in_the_trash_is_skipped(self):
+        trash = os.path.join(self.snapshots, self.service.TRASH)
+        os.makedirs(trash)
+        with open(os.path.join(trash, "note.txt"), "w", encoding="utf-8") as fh:
+            fh.write("not a snapshot")
+        self.assertEqual(self.service.list_trash(), [])
+
+    def test_restore_refuses_a_label_that_matches_several_trashed_snapshots(self):
+        entries = [
+            {"entry": "2026-06-15-june-20260615-101010", "label": "2026-06-15-june"},
+            {"entry": "2026-06-16-june-20260616-101010", "label": "2026-06-16-june"},
+        ]
+        with mock.patch.object(self.service, "list_trash", return_value=entries):
+            with self.assertRaises(self.service.SnapshotError) as caught:
+                self.service.restore("june")
+        self.assertIn("回收站里有 2 份名为 june", str(caught.exception))
+
+    def test_a_restore_that_cannot_move_is_reported_as_a_service_error(self):
+        record = {
+            "entry": "2026-06-15-keep-20260615-101010",
+            "name": "2026-06-15-keep",
+            "label": "2026-06-15-keep",
+            "path": "/trash/entry",
+        }
+        with (
+            mock.patch.object(self.service, "list_trash", return_value=[record]),
+            mock.patch.object(self.service.shutil, "move", side_effect=OSError("磁盘满")),
+            self.assertRaises(self.service.SnapshotError) as caught,
+        ):
+            self.service.restore("2026-06-15-keep-20260615-101010")
+        self.assertIn("无法把", str(caught.exception))
+
+    def test_empty_trash_refuses_an_entry_outside_the_trash(self):
+        record = {"entry": "escape", "path": "/etc/outside"}
+        with mock.patch.object(self.service, "list_trash", return_value=[record]):
+            with self.assertRaises(self.service.SnapshotError) as caught:
+                self.service.empty_trash()
+        self.assertIn("拒绝删除回收站之外的路径", str(caught.exception))
+
+    def test_empty_trash_reports_a_directory_it_cannot_remove(self):
+        entry = os.path.join(self.snapshots, self.service.TRASH, "2026-06-15-keep-20260615-101010")
+        os.makedirs(entry)
+        with mock.patch.object(self.service.shutil, "rmtree", side_effect=OSError("权限不足")):
+            with self.assertRaises(self.service.SnapshotError) as caught:
+                self.service.empty_trash()
+        self.assertIn("无法删除", str(caught.exception))
+
+
 class SnapshotTrashCliTest(unittest.TestCase):
     """The three trash actions through `app/cli.py`: list, restore, empty."""
 
@@ -513,14 +601,10 @@ class SnapshotTrashCliTest(unittest.TestCase):
 
     def test_a_deleted_snapshot_is_listed_then_restored_then_gone_again(self):
         self.assertEqual(self.cli("snapshot-artifacts", "--snapshot-label", "june").returncode, 0)
-        self.assertEqual(
-            self.cli("snapshot-delete", "--snapshot-label", "june").returncode, 0
-        )
+        self.assertEqual(self.cli("snapshot-delete", "--snapshot-label", "june").returncode, 0)
         listed = self.cli("snapshot-trash-list")
         self.assertIn("june", listed.stdout)
-        self.assertEqual(
-            self.cli("snapshot-restore", "--snapshot-label", "june").returncode, 0
-        )
+        self.assertEqual(self.cli("snapshot-restore", "--snapshot-label", "june").returncode, 0)
         self.assertIn("june", self.cli("snapshot-list").stdout)
         self.assertIn("回收站是空的", self.cli("snapshot-trash-list").stdout)
 

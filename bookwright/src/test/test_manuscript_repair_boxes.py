@@ -100,6 +100,61 @@ class RepairTest(RepairCase):
         self.assertEqual(changes, [])
         self.assertEqual(refused, [f"行 1：{self.mod.REFUSED}"])
 
+    def test_a_candidate_that_would_pass_over_a_neighbour_box_is_skipped(self):
+        drawn = ["┌───┐┌───┐", "│   ││   │", "└───────┘└───┘"]
+        fixed, changes, _refused = self.mod.repair(drawn)[:3]
+        self.assertEqual(fixed[2], "└───┘└───┘")
+        self.assertEqual(changes, ["行 1：底边 9→5"])
+
+    def test_a_candidate_whose_bottom_would_cross_a_neighbour_box_is_skipped(self):
+        drawn = ["┌────┐", "│    │┌──┐", "└──────┘└──┘"]
+        fixed, changes, _refused = self.mod.repair(drawn)[:3]
+        self.assertEqual(fixed[2], "└────┘└──┘")
+        self.assertEqual(changes, ["行 1：底边 8→6"])
+
+    def test_a_bottom_row_that_blocks_the_dash_edit_is_rebuilt_from_the_top(self):
+        drawn = ["┌────┐", "│    │", "└────│┘"]
+        fixed, changes, refused = self.mod.repair(drawn)
+        self.assertNotIn(self.mod.REFUSED, " ".join(refused))
+        self.assertEqual(changes, ["行 1：底边 7→6"])
+        self.assertEqual(fixed[2], "└────┘┘")
+
+    def test_a_candidate_that_cannot_move_or_rebuild_is_skipped(self):
+        drawn = ["┌────┐", "│    │", "└────x┘"]
+        fixed, changes, _refused = self.mod.repair(drawn)[:3]
+        self.assertEqual(fixed[0], "┌─────┐")
+        self.assertEqual(changes, ["行 1：顶边 6→7"])
+
+    def test_a_candidate_that_does_not_reduce_the_ragged_count_is_skipped(self):
+        drawn = ["┌───┐", "│   │", "└────┘"]
+        boxes = self.mod.boxgraph.boxes(drawn)
+        with mock.patch.object(self.mod, "_candidates", return_value=[4]):
+            with mock.patch.object(self.mod.boxgraph, "boxes", side_effect=[boxes, boxes, boxes]):
+                _fixed, changes, refused = self.mod.repair(drawn)
+        self.assertEqual(changes, [])
+        self.assertEqual(refused, [f"行 1：{self.mod.REFUSED}"])
+
+    def test_a_candidate_that_turns_an_aligned_box_open_is_skipped(self):
+        drawn = ["┌───┐", "│   │", "└────┘"]
+        real = self.mod.boxgraph.boxes(drawn)
+        aligned = self.mod.boxgraph.Box(
+            top=3, left=0, right=2, bottom=4, bottom_left=0, bottom_right=2, kind="closed"
+        )
+        opened = self.mod.boxgraph.Box(top=3, left=0, right=2, kind="open")
+        with mock.patch.object(self.mod, "_candidates", return_value=[4]):
+            with mock.patch.object(
+                self.mod.boxgraph,
+                "boxes",
+                side_effect=[[real[0], aligned], [real[0], aligned], [opened, opened]],
+            ):
+                _fixed, changes, refused = self.mod.repair(drawn)
+        self.assertEqual(changes, [])
+        self.assertEqual(refused, [f"行 1：{self.mod.REFUSED}"])
+
+    def test_the_default_root_comes_from_the_active_config(self):
+        with mock.patch("lib._lazy.config", types.SimpleNamespace(BOOK_DIR="/tmp/a-book")):
+            self.assertEqual(self.mod._config_dir(), "/tmp/a-book")
+
     def test_a_refused_box_beside_a_repaired_one_is_counted(self):
         """`--json`'s `refused` counts the notes `repair` wrote, not a second spelling."""
         with tempfile.TemporaryDirectory() as book:

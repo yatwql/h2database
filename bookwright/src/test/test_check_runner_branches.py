@@ -426,6 +426,7 @@ class LanesTest(unittest.TestCase):
                 (("build",),),
                 (("deliver",), ("lint", "gates")),
                 (("tests",), ("order",), ("slow",), ("artifact-gates",)),
+                (("cover",),),
             ),
         )
 
@@ -498,21 +499,21 @@ class CrossTierReuseTest(unittest.TestCase):
         # tier's own work
         self.assertEqual(
             self.release_steps(previous),
-            ["build", "slow", "order", "deliver", "artifact-gates"],
+            ["build", "slow", "cover", "order", "deliver", "artifact-gates"],
         )
 
     def test_a_p1_that_only_linted_answers_only_that(self):
         previous = self.p1("lint")
         self.assertEqual(
             self.release_steps(previous),
-            ["build", "gates", "tests", "slow", "order", "deliver", "artifact-gates"],
+            ["build", "gates", "tests", "slow", "cover", "order", "deliver", "artifact-gates"],
         )
 
     def test_a_p1_with_another_marker_is_not_the_same_selection(self):
         previous = dict(self.p1("build", "lint", "gates", "tests"), marker="tier_fast")
         self.assertEqual(
             self.release_steps(previous),
-            ["build", "lint", "gates", "tests", "slow", "order", "deliver", "artifact-gates"],
+            ["build", "lint", "gates", "tests", "slow", "cover", "order", "deliver", "artifact-gates"],
         )
 
     def test_a_narrowed_release_borrows_nothing(self):

@@ -172,6 +172,18 @@ class BaselineInventoryTest(FixtureCase):
         self.assertIn("readability.json", found[0])
         self.assertIn("gate.reading", found[0])
 
+    def test_a_row_with_its_own_problem_is_not_checked_for_a_duplicate_reading(self):
+        module = self.module("baselines")
+        rows = [
+            {"file": "x.json", "problem": "bad json"},
+            {"file": "a.json", "gate": "g"},
+            {"file": "b.json", "gate": "g"},
+        ]
+        found = module.reading_problems(rows)
+        self.assertEqual(len(found), 1)
+        self.assertIn("b.json", found[0])
+        self.assertNotIn("x.json", found[0])
+
     def test_the_two_readings_of_one_gate_are_told_apart(self):
         self.put(
             "readability.json",
@@ -204,6 +216,17 @@ class BaselineInventoryTest(FixtureCase):
         self.assertEqual(len(found), 1)
         self.assertIn("并不读它", found[0])
 
+    def test_a_reader_source_that_cannot_be_read_is_reported(self):
+        module = self.module("baselines")
+        with mock.patch.dict(
+            module.KNOWN, {"captions.json": ("audit/captions.py", "图注")}, clear=True
+        ):
+            with mock.patch.object(module, "reader_path", return_value="/x/captions.py"):
+                with mock.patch.object(module._fsutil, "read_text", side_effect=OSError("denied")):
+                    found = module.reader_problems()
+        self.assertEqual(len(found), 1)
+        self.assertIn("读不出", found[0])
+
     def test_a_reader_that_names_its_file_passes(self):
         module = self.module("baselines")
         with mock.patch.dict(
@@ -228,6 +251,13 @@ class BaselineInventoryTest(FixtureCase):
         self.assertEqual(len(found), 1)
         self.assertIn("没有这个文件", found[0])
 
+    def test_a_missing_baseline_directory_has_no_unregistered_files(self):
+        module = self.module("baselines")
+        known = {}
+        with mock.patch.dict(module.KNOWN, known, clear=True):
+            found = module.catalog_problems(os.path.join(self.root, "data", "absence"))
+        self.assertEqual(found, [])
+
     def test_a_legacy_registry_name_needs_no_file(self):
         # an old filename was renamed; the row stays so a reader knows what it was
         module = self.module("baselines")
@@ -242,6 +272,11 @@ class BaselineInventoryTest(FixtureCase):
         self.assertEqual(len(found), 1)
         self.assertIn("base.json [baselines].ghost", found[0])
         self.assertIn("ghost.json", found[0])
+
+    def test_a_fallback_metadata_key_is_skipped(self):
+        module = self.module("baselines")
+        with mock.patch.object(module, "configured_files", lambda: {"_comment": "note"}):
+            self.assertEqual(module.fallback_problems(self.baselines()), [])
 
     def test_a_fallback_entry_naming_a_file_that_exists_passes(self):
         self.put("ghost.json", {"accepted": ["x"]})
@@ -291,12 +326,22 @@ class MeasureTest(unittest.TestCase):
     """`--measure`: which records predate what they describe, and nothing is written."""
 
     def rows(self, updated="2026-12-12", stale=None):
-        return [{"file": "a.json", "shape": "counts", "count": 1, "updated": updated,
-                 "owner": "audit/readability.py", "purpose": "p", "legacy": False,
-                 "stale": [] if stale is None else stale}]
+        return [
+            {
+                "file": "a.json",
+                "shape": "counts",
+                "count": 1,
+                "updated": updated,
+                "owner": "audit/readability.py",
+                "purpose": "p",
+                "legacy": False,
+                "stale": [] if stale is None else stale,
+            }
+        ]
 
     def test_only_the_records_older_than_their_subject_are_named(self):
         import importlib
+
         mod = importlib.import_module("manuscript.baselines")
         out = mod.measure_note(self.rows(stale=["内容"]))
         self.assertIn("a.json", out)
@@ -304,11 +349,13 @@ class MeasureTest(unittest.TestCase):
 
     def test_a_record_written_after_the_change_says_nothing_is_due(self):
         import importlib
+
         mod = importlib.import_module("manuscript.baselines")
         self.assertIn("没有要重记的", mod.measure_note(self.rows()))
 
     def test_the_signal_names_content_and_gate_separately(self):
         import importlib
+
         mod = importlib.import_module("manuscript.baselines")
         with mock.patch.object(mod, "last_change", side_effect=lambda path: "2026-12-20"):
             marks = mod.staleness(self.rows(updated="2026-12-12"))
@@ -316,19 +363,46 @@ class MeasureTest(unittest.TestCase):
 
     def test_an_unchanged_subject_leaves_the_record_alone(self):
         import importlib
+
         mod = importlib.import_module("manuscript.baselines")
         with mock.patch.object(mod, "last_change", return_value="2026-12-01"):
             marks = mod.staleness(self.rows(updated="2026-12-12"))
         self.assertEqual(marks["a.json"], [])
 
+    def test_last_change_reads_the_date_git_reports(self):
+        import importlib
+
+        mod = importlib.import_module("manuscript.baselines")
+        done = mock.Mock(returncode=0, stdout="2026-01-02\n")
+        with mock.patch.object(mod.subprocess, "run", return_value=done):
+            self.assertEqual(mod.last_change("a.json"), "2026-01-02")
+
+    def test_last_change_answers_nothing_when_git_fails(self):
+        import importlib
+
+        mod = importlib.import_module("manuscript.baselines")
+        done = mock.Mock(returncode=1, stdout="2026-01-02\n")
+        with mock.patch.object(mod.subprocess, "run", return_value=done):
+            self.assertEqual(mod.last_change("a.json"), "")
+
+    def test_last_change_answers_nothing_when_git_cannot_run(self):
+        import importlib
+
+        mod = importlib.import_module("manuscript.baselines")
+        with mock.patch.object(mod.subprocess, "run", side_effect=OSError("no git")):
+            self.assertEqual(mod.last_change("a.json"), "")
+
     def test_measuring_never_writes(self):
         import importlib
+
         mod = importlib.import_module("manuscript.baselines")
-        with mock.patch.object(mod, "last_change", return_value="2026-12-20"), \
-             mock.patch.object(mod, "_fsutil", mock.Mock(wraps=mod._fsutil)) as fs:
+        with (
+            mock.patch.object(mod, "last_change", return_value="2026-12-20"),
+            mock.patch.object(mod, "_fsutil", mock.Mock(wraps=mod._fsutil)) as fs,
+        ):
             mod.measure_note(self.rows())
         fs.write_text.assert_not_called()
 
+
 if __name__ == "__main__":
     unittest.main()
-

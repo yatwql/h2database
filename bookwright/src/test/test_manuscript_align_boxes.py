@@ -136,6 +136,47 @@ class DrawingTest(unittest.TestCase):
         self.assertEqual(self.mod.shift_right_wall(row, 5, 0), row)
         self.assertEqual(self.mod.shift_left_wall(row, 0, 0), row)
 
+    def test_a_right_wall_pushed_right_through_a_text_gap_takes_the_space_with_it(self):
+        self.assertEqual(self.mod.shift_right_wall("│ a│ b", 3, 1), "│ a │b")
+
+    def test_a_right_wall_pushed_right_with_no_gap_space_is_refused(self):
+        self.assertIsNone(self.mod.shift_right_wall("│ a│b", 3, 1))
+
+    def test_a_right_wall_pulled_left_with_no_cell_space_is_refused(self):
+        self.assertIsNone(self.mod.shift_right_wall("│x│ y", 2, -1))
+
+    def test_a_left_wall_pushed_right_through_space_leaves_the_cell_in_place(self):
+        self.assertEqual(self.mod.shift_left_wall("│  a", 0, 1), " │ a")
+
+    def test_a_left_wall_pulled_left_with_no_leading_space_is_refused(self):
+        self.assertIsNone(self.mod.shift_left_wall("x│ a", 1, -1))
+
+    def test_a_row_shared_by_two_boxes_is_moved_once_and_then_seen_as_done(self):
+        body = [
+            "┌──────┐",
+            "│      │",
+            "┌──────┐",
+            "│ aa    │",
+            "└──────┘",
+            "└──────┘",
+        ]
+        laid, readings = self.mod.align_fence(body, "x", 0)
+        self.assertEqual(laid[3], "│ aa   │")
+        self.assertEqual([(item.row, item.fixable) for item in readings], [(4, True), (4, True)])
+
+    def test_two_boxes_whose_columns_alternate_leave_the_row_refused_at_the_pass_bound(self):
+        body = [
+            "┌────────┐",
+            "│ a      │",
+            " ┌──────┐ ",
+            "│ text   │",
+            " └──────┘ ",
+            "└────────┘",
+        ]
+        laid, readings = self.mod.align_fence(body, "x", 0)
+        self.assertEqual(laid, body)
+        self.assertEqual([item.reason for item in readings], [self.mod.NO_ROOM])
+
     def test_a_row_missing_the_other_wall_is_not_guessed(self):
         body = ["┌────┐", "│ ab", "└────┘"]
         box = self.mod.boxgraph.boxes(body)[0]

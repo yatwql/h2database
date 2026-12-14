@@ -177,6 +177,27 @@ class ArchiveHelpersTest(unittest.TestCase):
         self.assertIn("## 概述", rest)
         self.assertIn("## 归档", rest)
 
+    def test_a_plan_block_for_another_version_is_skipped(self):
+        text = (
+            "# 计划\n"
+            "### 本版本已完成（9.9）\n| plan-0 | 旧 |\n"
+            "### 本版本已完成（0.1）\n| plan-1 | 新 |\n"
+        )
+        rest, block = self.mod.split_plan_block(text, "0.1")
+        self.assertIn("plan-0", rest)
+        self.assertNotIn("plan-0", block)
+        self.assertIn("plan-1", block)
+
+    def test_a_plan_without_any_finished_block_is_reported(self):
+        with self.assertRaises(self.mod.ArchiveError):
+            self.mod.split_plan_block("# 计划\n\n## 概述\n在办。\n", "0.1")
+
+    def test_collect_items_ignores_paths_that_are_not_files(self):
+        self.assertEqual(self.mod.collect_items(["/nonexistent-path-for-archive-test"]), set())
+
+    def test_a_topic_directory_that_cannot_be_listed_yields_no_ids(self):
+        self.assertEqual(self.mod._topic_items("/nonexistent-docs-root", ["missing-topic"]), set())
+
     def test_the_index_is_added_once(self):
         line = self.mod.index_line("archived_changelog.0.1.md", "v0.1", "0.1")
         once = self.mod.ensure_index("# x\n", [line])
@@ -195,6 +216,82 @@ class ArchiveFlowTest(unittest.TestCase):
     def read(self, *parts: str) -> str:
         with open(os.path.join(self.tmp, *parts), encoding="utf-8") as fh:
             return fh.read()
+
+    def test_a_missing_docs_directory_is_reported(self):
+        missing = os.path.join(self.tmp, "no-such-docs")
+        plan = self.mod.build_plan("0.1", missing, [], "2026-11-22")
+        self.assertTrue(any("文档目录不存在" in error for error in plan.errors), plan.errors)
+
+    def test_a_missing_section_on_a_first_run_is_refused(self):
+        path = os.path.join(self.tmp, "managements", "changelog.md")
+        with open(path, "w", encoding="utf-8") as fh:
+            fh.write("# 变更日志\n\n## 归档\n")
+        plan = self.mod.build_plan("0.1", self.tmp, [], "2026-11-22")
+        with self.assertRaises(self.mod.ArchiveError):
+            self.mod.apply_plan(plan, [])
+
+    def test_a_first_run_without_the_finished_plan_block_is_refused(self):
+        path = os.path.join(self.tmp, "managements", "plan.md")
+        with open(path, "w", encoding="utf-8") as fh:
+            fh.write("# 实施与维护计划\n\n## 概述\n在办。\n")
+        plan = self.mod.build_plan("0.1", self.tmp, [], "2026-11-22")
+        with self.assertRaises(self.mod.ArchiveError):
+            self.mod.apply_plan(plan, [])
+
+    def test_appending_rows_already_recorded_changes_nothing(self):
+        path = os.path.join(self.tmp, "rows.md")
+        heading = "### 本版本已完成（0.1）"
+        rows = ["| plan-1 | 项 | 验收 |"]
+        header = "| # | 项 | 验收 |\n| --- | --- | --- |"
+        self.mod._append_rows(path, heading, rows, header, "2026-11-22", "0.1")
+        with open(path, encoding="utf-8") as fh:
+            once = fh.read()
+        self.mod._append_rows(path, heading, rows, header, "2026-11-22", "0.1")
+        with open(path, encoding="utf-8") as fh:
+            self.assertEqual(fh.read(), once)
+
+    def test_rows_append_to_an_existing_heading_before_the_next_section(self):
+        path = os.path.join(self.tmp, "rows.md")
+        with open(path, "w", encoding="utf-8") as fh:
+            fh.write(
+                "# 记录\n\n### 本版本已完成（0.1）\n\n"
+                "| # | 项 | 验收 |\n| --- | --- | --- |\n"
+                "| plan-1 | 旧 | 已验 |\n\n## 归档\n"
+            )
+        self.mod._append_rows(
+            path,
+            "### 本版本已完成（0.1）",
+            ["| plan-2 | 新 | 待验 |"],
+            "| # | 项 | 验收 |\n| --- | --- | --- |",
+            "2026-11-22",
+            "0.1",
+        )
+        with open(path, encoding="utf-8") as fh:
+            text = fh.read()
+        self.assertLess(text.index("plan-1"), text.index("plan-2"))
+        self.assertLess(text.index("plan-2"), text.index("## 归档"))
+
+    def test_a_second_run_appends_the_new_plan_block_to_the_snapshot(self):
+        snapshot = os.path.join(self.tmp, "archive", "v0.1", "archived_plan.0.1.md")
+        os.makedirs(os.path.dirname(snapshot), exist_ok=True)
+        with open(snapshot, "w", encoding="utf-8") as fh:
+            fh.write("# 旧记录\n> 涵盖版本：0.1\n> 归档时间：2026-11-01\n")
+        plan = self.mod.build_plan("0.1", self.tmp, [], "2026-11-22")
+        self.mod.apply_plan(plan, [])
+        archived = self.read("archive", "v0.1", "archived_plan.0.1.md")
+        self.assertIn("旧记录", archived)
+        self.assertIn("plan-1", archived)
+
+    def test_a_second_run_keeps_a_plan_block_already_in_the_snapshot(self):
+        os.makedirs(os.path.join(self.tmp, "archive", "v0.1"), exist_ok=True)
+        _rest, block = self.mod.split_plan_block(PLAN, "0.1")
+        snapshot = os.path.join(self.tmp, "archive", "v0.1", "archived_plan.0.1.md")
+        with open(snapshot, "w", encoding="utf-8") as fh:
+            fh.write("# 旧记录\n> 涵盖版本：0.1\n> 归档时间：2026-11-22\n\n" + block.strip() + "\n")
+        before = self.read("archive", "v0.1", "archived_plan.0.1.md")
+        plan = self.mod.build_plan("0.1", self.tmp, [], "2026-11-22")
+        self.mod.apply_plan(plan, [])
+        self.assertEqual(self.read("archive", "v0.1", "archived_plan.0.1.md"), before)
 
     def test_dry_run_writes_nothing(self):
         plan = self.mod.build_plan("0.1", self.tmp, [], "2026-11-22")
@@ -287,8 +384,7 @@ class DocsArchiveInFlightTest(unittest.TestCase):
     def test_a_topics_only_run_leaves_the_live_ledgers_alone(self):
         seed_archived_version(self.tmp)
         before = {
-            name: live_ledger(self.tmp, name)
-            for name in ("changelog", "plan", "review-findings")
+            name: live_ledger(self.tmp, name) for name in ("changelog", "plan", "review-findings")
         }
         plan = self.mod.build_plan("0.9", self.tmp, ["demo"], "2026-12-13", cut_ledgers=False)
         self.assertEqual(plan.errors, [])
@@ -302,7 +398,9 @@ class DocsArchiveInFlightTest(unittest.TestCase):
 
     def test_a_topics_only_plan_names_only_the_iteration_directory(self):
         steps = "\n".join(
-            self.mod.build_plan("0.9", self.tmp, ["demo"], "2026-12-13", cut_ledgers=False).describe()
+            self.mod.build_plan(
+                "0.9", self.tmp, ["demo"], "2026-12-13", cut_ledgers=False
+            ).describe()
         )
         self.assertIn("移动迭代目录 demo", steps)
         self.assertNotIn("迁出变更日志", steps)
@@ -332,6 +430,14 @@ class DocsArchiveInFlightTest(unittest.TestCase):
         with redirect_stdout(buffer):
             self.assertEqual(self.mod.main(["--docs", self.tmp]), 2)
         self.assertIn("error:", buffer.getvalue())
+
+    def test_a_topic_already_filed_under_the_version_is_not_an_error(self):
+        archived = os.path.join(self.tmp, "archive", "v0.9", "demo")
+        os.makedirs(os.path.dirname(archived), exist_ok=True)
+        shutil.move(os.path.join(self.tmp, "plan", "demo"), archived)
+        plan = self.mod.build_plan("0.9", self.tmp, ["demo"], "2026-12-13")
+        self.assertEqual(plan.errors, [])
+        self.assertIn("已在归档中", "\n".join(plan.describe()))
 
     def test_the_current_version_drops_the_development_suffix(self):
         with mock.patch.object(self.mod._config, "tool_version", return_value="1.2-dev"):
