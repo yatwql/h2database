@@ -105,3 +105,23 @@
 - **快照在三个入口都能列、建、删了**（`plan-71` 第二片，收口）：TUI 新增「快照」屏——列当前书的快照并标「手稿／产物」「成对／单边」「同批／不同批」与文件字节，三种建法各一行（同名被拒时问要不要覆盖），`d` 把光标那一份移进回收站，`t` 进「快照回收站」屏（恢复 / 清空，清空问一次）。`core/snapshots.py` 新增 `find()`，标签→快照的匹配（完整标签优先、`june` 认 `2026-12-15-june`、多义即拒绝）从此只有一处，删除也走它；「成对／单边」「同批」用词的唯一定义也在这一层，动作表与 TUI 都从这里取。`app/web.py` 的快照类型表改读 `core/menu.SNAPSHOT_KINDS`，页面上的 kind 与 CLI 动作不再各写一份。
 
 - **快照能列、能建、能删了**（`plan-71` 第一片）：`core/snapshots.py` 负责全部逻辑——列出当前书的快照并标明「成对／单边」「两半是否同一个 batch」，只建手稿、只建产物、成对建，删除只移进 `data/snapshots/.trash/<标签>-<时间>/`（可恢复，不 `rmtree`）。同名标签默认拒绝，`--force` 覆盖（旧的先进 `.trash`）、`--suffix` 取 `<标签>-2`。`app/{cli,tui,web}` 只解析参数与渲染，判断一律在 core；核心不允许 `input()`，非交互环境不阻塞。
+
+- **章节标题不再写实现手段**：ch7 7.5「全链路 ASCII 序列图」→「全链路调用序列」，ch8 8.7「ASCII 优化流程图」→「优化全流程」，第 5 章九个同名「流程图」小节各按图注改写，两章的本章结构与回顾句同步；`ASCII` 是画法，不是那一节的主题。写作规则写进 `how-to-write.md` §3.4，缺的标题判据记为 `rf-373`。
+
+- **归档不再要求版本已发布**：`core/docs_archive.py` 原来 `--version` 必填，按项归档只能手工 `git mv`——任何 `--topic` 调用都会连带迁走活文档的 `[0.9]` 变更段与「本版本已修复（0.9）」整节。现在只给 `--topic` 就是开发中的日常形状：迭代目录迁进当前版本目录（缺省版本取 `TOOL_VERSION` 去掉 `-dev`，`0.9-dev` → `v0.9`），三份台账一个字不动，只刷新「## 归档」索引；`--version` 单独仍是整版归档（`--dry-run` 的动作清单与改前逐字相同），`--version --topic` 照旧。帮助文案、模块说明、`docs/archive/README.md` 的用法块与两处脚本表改成这个口径；归档侧没有、也不加「版本必须已发布」的判据（`rf-371`）。
+
+- **手册写出的阈值现在有判据**：`audit/doc_drift.py` 的 `check_manual_values` 把 `docs/manuals/` 里为某个配置键写出的数值与配置解析出的值逐键比对（读法与跳过规则在 `lib/_docvalues.py`），不一致即判红并点名两侧（`file:line key=epub_size_ratio doc=0.9 config=0.85`）。数值只在两种位置算「写出」：表格里整格只有代码字体数字的值列（与键列按位置配对），和 `（默认 N）` 括号；带单位的超时、区间、公式操作数与没有数值的提及都跳过。打包缺省与书的覆盖各算一侧，手册标「默认」时可等于打包缺省，所以盖掉缺省的键不必改手册。一次全局 `0.9`→`0.9-dev` 替换曾把 `epub_size_ratio` 写成 `0.9-dev5`、把 `layout_body_min_ratio` 写成 `0.9-dev`，两条当时都是绿的，现在各有用例判红（`rf-372`）。
+
+- **测试夹具各写一套改为共用基类**：`test_manuscript_figures.py` 的三处临时目录 + `build_book` + `write` + `refresh_config` 样板收进无 `test_` 方法的 `ManuscriptCase`；自造的 `_figures_module()` 删除，代价是 `_fixture.resolve_script(script, sub=None)`／`load_module(root, name, sub=None)` 多了一个按目录限定的入口——`figures.py` 同时存在于 `audit/` 与 `manuscript/`，按基名搜会先命中审计那个；`test_render_to_pdf.py` 的 `ToPdfCase` 改继承 `_cases.Base`，只留写 `base.json` 那一步（`rf-367`）。
+
+- **`TJ` 里的 `null` 操作数不再让交付崩掉**：`render/pdf_marker_text.py` 的非文字判据由「列出 pikepdf 能给的标量」改成正向的 `isinstance(item, pikepdf.Object)`，pikepdf 把 PDF `null` 解成 `None` 而 `bytes(None)` 抛 `TypeError`；`str`／`bytes` 不进文字路径——没有用例把它们当文字项，放进去反而改变现有行为（`rf-369`）。
+
+## [0.9-dev]（已归档：plan-64/65/68、rf-364…373）
+
+- **覆盖率分母不再算 CLI，判定只落在改动文件**：`pyproject.toml` 的 `[tool.coverage.report] exclude_lines` 排除整段模块级 `main()` 与 `if __name__ == "__main__":` 守卫，语句从 30,703 降到 27,895，4 个「只有 CLI 没测」的文件转满分，`fence_ids` 89.9% → 96.6%；`make.py cover` 新增 `--only <路径>`／`--changed`，但**不新开第二种量测**：仍是那一次整条快档套件，只收窄逐文件下限与棘轮看哪些文件，空改动集明确跳过并打印理由。这一步接在**推送**而不是提交：一次完整量测是分钟级，放进提交门禁会推翻 `check_runner` 的分档设计，所以由它在「非 `--staged` 且改动集含 `src/python/**`」时加一步 `cover-changed`（实测 165s），`pre-commit` 不变。基线按门禁实际使用的快档重记，`note` 改由记录时的档位生成，默认 `make.py cover` 现在退出 0（`rf-364`）。`plan-65`。
+
+- **交付记录移出 `dist/`**：`render/artifact_manifest.py` 把正文摘要与产物尺寸写进 `state/artifacts.json`，`dist/` 只剩五份产物（工具可用时另有 `epubcheck.json`）。「还没交付过」的判据改成只看 `delivered()`：记录活在 `state/`、会活过 `rm -rf dist`，再拿记录去判缺产物就会红出一串「交付记录里有 X，dist 里没有」。`plan-68`。
+
+- **覆盖率欠账结项**：`plan-64` 列的 18 个低于门槛的文件全部到线，`make.py cover` 的逐文件下限转 PASS。四个只有 CLI 的工具把判定逻辑提成纯函数、`main()` 只留参数与打印，`figure_provenance` 由 80% 到 100%（五条 action 出口、台账形状的拒绝、源码树索引与候选判定的边界分支各有用例）；计划外的 8 个文件同法补齐。`fence_ids` 89.9%、`pdf_part_scale` 86.7% 记进基线，按各自的数棘轮。默认 `make.py cover` 的棘轮仍报 10 条 `< baseline`——基线是 `--full` 记的，默认只跑快档（`rf-364`，另案）。
+
+- **`TJ` 数组里的页眉标记从未被剥离**：判据先是 `not hasattr(item, "get_object")`（对每个操作数都为真），后是按类型认却漏了 pikepdf 解 PDF real 得到的 `Decimal`（`bytes(Decimal("-0.5"))` 抛 `TypeError`，`to_pdf` 的调用点无守卫，带小数的 `TJ` 调整会让整次交付崩掉）。改成把 pikepdf 能给出的标量全列上，`TJ` 数组的逐项改写由此真正生效（`rf-365`）。
