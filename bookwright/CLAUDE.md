@@ -68,12 +68,12 @@
 
 ## 验证花费（这一层的事，文档里没有）
 
-跑之前先算预算，别拿全套代替一次编辑。档位的选择依据在 testplan §1.2，这里只补纪律。
+跑之前先算预算，别拿全套代替一次编辑。档位怎么选、每档跑什么只在 `testplan.md` §1.2 与
+`check_runner.MODES`，这里只补纪律。
 
 提交与推送都不必自己选档：两个钩子都跑 `--mode auto`（提交时只看暂存区），按 diff 的类别（文档 / 书籍内容 / 配置 /
 测试 / 工具链 / 混合）挑那一档。手稿改动只跑内容门禁，不跑单元套件；改工具链代码才跑 p0，
-混合或基础设施退回 p1。想指定档位时用 `scripts/check.sh <档位>`，档位名与每档跑哪些步骤以
-`src/python/check_runner.py` 的 `MODES` 表为准，什么时候选哪一档见 `docs/managements/testplan.md` §1.2。
+混合或基础设施退回 p1。想指定档位时用 `scripts/check.sh <档位>`。
 
 - **先量再跑**：`.venv/bin/python src/python/check_runner.py --estimate` 给出各档最近一次实测秒数，
   加一遍就是这一轮的预算。一轮只跑一个重活；同一 `HEAD`、干净工作区、窗口内已通过的档会被复用，
@@ -142,10 +142,8 @@
 
 ## 提交按域拆开
 
-一次提交只落在一个域里：工具链代码（`src/python/`、`scripts/`、`.githooks/`）、工具链测试（`src/test/`）、
-工具链配置（`data/config/`、`data/language/`、`data/templates/`、`lib/_defaults/`）、工具链文档（`docs/`、
-`README.md`、本文件）、书籍（`books/<书标识>/`）、基础设施（`.github/`、依赖清单）。
-`core/commit_domain.py` 在 `pre-commit` 里按暂存路径判，跨域即拒绝；变更日志与文件夹地图随任何域同行。
+一次提交只落在一个域里。六个域与各自的路径只在 `testplan.md` §1.2 的表里；`core/commit_domain.py`
+在 `pre-commit` 里按同一张表判暂存路径，跨域即拒绝；变更日志与文件夹地图随任何域同行。
 
 **每个域跑哪一档、能跳过什么，唯一权威是 `docs/managements/testplan.md` §1.3**——那里还有三条顺序纪律（便宜先跑、昂贵构建只跑一次、台账改完先校验形状）——本文件只留这一条规则。
 书籍域永远单独成条：改稿、重记这本书的基线、改这本书的流程，都不与工具链改动混在同一次提交里。
@@ -154,5 +152,5 @@
 
 - `dev` 是开发分支：日常提交都落在这里；`master` 只接发布合并（发布时合并、打标签）。
 - 版本号只认 `src/python/lib/_version.py` 的 `TOOL_VERSION`；清单名与标签随它走，本文件的版本头与
-  其它文档一样由 `versions` 门禁比对（写错即红，不靠人记）。变更日志的当前段写正在开发的下一版，
-  发布时按它的号迁出。
+  其它文档一样由 `versions` 门禁比对（写错即红，不靠人记）。变更日志按「完成即归档」走：当前段只留在办，
+  已完成条目随其台账行迁进 `docs/archive/v<版本>/`，发布时从归档汇编本版变更段（口径见 `docs/archive/README.md`）。
