@@ -52,7 +52,8 @@
   "coverage_min_per_file": 72,
   "diagram_form": "ascii",
   "pdf_part_scale_min": 0.95,
-  "baseline_drift_pct": 20
+  "baseline_drift_pct": 20,
+  "prose_ratio_tolerance": 0.5
  },
  "logging": {
   "level": "INFO",

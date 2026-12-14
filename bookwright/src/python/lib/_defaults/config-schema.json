@@ -22,6 +22,7 @@
    "toolchain.book_vocabulary": "lib/_bookdecl.py",
    "toolchain.code_share_max_pct": "audit/code_density.py",
    "toolchain.content_floor_ratio": "audit/content_volume.py",
+   "toolchain.prose_ratio_tolerance": "audit/prose_quality.py",
    "toolchain.content_profile": "audit/content_volume.py",
    "toolchain.coverage_fail_under": "audit/health.py",
    "toolchain.coverage_min_per_file": "lib/_coverage.py",

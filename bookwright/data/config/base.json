@@ -79,7 +79,8 @@
   "layout_print_code_min_px": 6,
   "layout_print_fit_blocks": 1,
   "diagram_form": "ascii",
-  "baseline_drift_pct": 20
+  "baseline_drift_pct": 20,
+  "prose_ratio_tolerance": 0.5
  },
  "logging": {
   "level": "INFO",
