@@ -148,3 +148,41 @@ def change_line(current: str, previous: str) -> tuple[str, bool]:
         return "源码清单：与上次一致（源码树无变化，事实块不应变）", False
     moved = summary(diff(old, new))
     return f"源码清单：已变化（{moved}{tail}）", True
+
+_UPDATED: dict[str, str] = {}
+
+
+def updated_at(path: str) -> str:
+    """The day the analyzed tree last changed, as ``YYYY-MM-DD``.
+
+    The header shows it so a reader can tell "this book describes a tree from last week"
+    from "the tree moved under the book". A checkout answers with its newest commit —
+    that is the real edit time, not the clone time — and anything else falls back to the
+    directory's own mtime. Cached per path: the header redraws on every keypress.
+    """
+    if not path:
+        return ""
+    if path in _UPDATED:
+        return _UPDATED[path]
+    day = ""
+    try:
+        import subprocess  # local: a header does not pay for an import it never needs
+
+        done = subprocess.run(
+            ["git", "-C", path, "log", "-1", "--format=%cs"],
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            check=False,
+        )
+        if done.returncode == 0:
+            day = (done.stdout or "").strip()
+    except OSError:  # no git: fall through to the mtime
+        day = ""
+    if not day and os.path.isdir(path):
+        try:
+            day = datetime.date.fromtimestamp(os.path.getmtime(path)).isoformat()
+        except OSError:
+            day = ""
+    _UPDATED[path] = day
+    return day

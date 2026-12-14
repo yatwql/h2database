@@ -80,8 +80,10 @@ def _c(text: str, code: str) -> str:
 def _header_facts(info: dict) -> list[tuple[str, str]]:
     """Label/value pairs: labels are muted, values near-white."""
     source = info["source_dir"] or "(未配置)"
+    updated = str(info.get("source_updated") or "")
+    stamp = f"{info['source_version']} · 更新 {updated}" if updated else info["source_version"]
     return [
-        ("源码", f"{source}  {_c('(' + info['source_version'] + ')', PALETTE['hint'])}"),
+        ("源码", f"{source}  {_c('(' + stamp + ')', PALETTE['hint'])}"),
         ("手稿", info["manuscript"]),
         ("产物", info["dist"]),
         (
