@@ -9,6 +9,8 @@
 
 ## [0.9-dev]
 
+- **「配置与状态」屏六行也改成同一句式**：`查看书籍、配置与 LLM 状态`、`向 LLM 提一个问题（计入用量）`、`修改配置项（书名、目录、日志级别）`、`LLM provider：先用哪一家`、`检查依赖与环境`、`重算手稿里的表格与坐标（正文不动）`。原来两行是名词堆（「书籍 / 配置 / LLM 状态」「依赖与环境」），一行用「provider」当主语（「用配置的 provider 提问」），一行把内部名「事实块」摆在标题上。`how-to-use-tui.md` 的菜单树同步重写——它原来还写着「质量 1 check 2 test」，与实际三个入口都不符。
+
 ## [0.9-dev]
 
 - **长句比只留一处判据，并且真的会跑**（`rf-382`）：`prose.chapter_long_ratio_max`（全局 64%）与逐章记录值（`baselines/prose_chapters.json`）判同一件事，而松的那个说了算——实测最差章 23.2%，上限要到 2.8 倍才响；两个执行点又都不在 `make.py` 的步骤表里（记分板只读 `composite`、不看退出码），于是 ch3 的长句比从记录 14.7% 漂到 14.9% 也没人知道。上限删掉（三处：`style.json`、`lib/_defaults/style.json`、`config-schema.json`），`prose_quality.py` 新增 `--ratchet` 只判逐章记录，`make.py` 的 verify 组新增 `prose_ratchet` 步；综合分仍归记分板。ch3 的一处长句用 `manuscript/split_long.py` 切开，比值 14.6%（≤ 记录 14.7%）。

@@ -126,12 +126,12 @@ SCREENS: dict[str, list[tuple[str, str, str]]] = {
         (BACK_KEY, BACK_ACTION, "返回主菜单"),
     ],
     "config": [
-        ("1", "status", "书籍 / 配置 / LLM 状态"),
-        ("2", "llm-ask", "用配置的 provider 提问"),
-        ("3", OPEN_PREFIX + SETTINGS_SCREEN, "修改配置项（书名、目录、日志级别…）"),
-        ("4", OPEN_PREFIX + PROVIDERS_SCREEN, "LLM provider 优先级"),
-        ("5", "doctor", "依赖与环境"),
-        ("6", "analyze-refresh", "刷新事实块（只改可重算的表，正文不动）"),
+        ("1", "status", "查看书籍、配置与 LLM 状态"),
+        ("2", "llm-ask", "向 LLM 提一个问题（计入用量）"),
+        ("3", OPEN_PREFIX + SETTINGS_SCREEN, "修改配置项（书名、目录、日志级别）"),
+        ("4", OPEN_PREFIX + PROVIDERS_SCREEN, "LLM provider：先用哪一家"),
+        ("5", "doctor", "检查依赖与环境"),
+        ("6", "analyze-refresh", "重算手稿里的表格与坐标（正文不动）"),
         (BACK_KEY, BACK_ACTION, "返回主菜单"),
     ],
 }
