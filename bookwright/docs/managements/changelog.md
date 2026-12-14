@@ -9,6 +9,8 @@
 
 ## [0.9-dev]
 
+- **文档漂移判据补齐两处看得见的空洞**（`rf-380`、`rf-381`）：`doc_drift` 比的是管理目录里的文件集合与测试套件的文件名，比不到「`folder.md` 自己写的用例总数」与「`src/python/` 的模块有没有行」——实测前者写着 244／9 而实际 294／8，后者有 17 个模块（`audit/placeholders.py`、`lib/_mdfigures.py`、`manuscript/rewrite.py` 等）没有行。新增 `SUITE_COUNT` 与 `MODULE_MAP` 两条判据（`audit/doc_registry.py`，由 `doc_drift` 汇总）：总数与实测不符即判红并同时点名两侧（没有总数不判），每个模块必须在文件夹地图里被点名（裸名或带目录前缀都算）。`folder.md` 的 17 行已补，总数改为 294／8。
+
 - **格式 churn 的判据改成按语法判**（`rf-378`）：`scripts/check-churn.sh` 原来只认 `git diff -w` 前后同一路径——一次格式化同时会把单引号改成双引号、把实参拆行，`-w` 仍报这处差异，于是这类 churn 一个都点不出来。新增 `lib/_churn.py`：`.py` 在空白判据之外再问一句「两版语法树是否逐字相等」（`ast.dump`），相等就是格式化、没有人做过决定；Markdown 仍走空白判据。判据从 `check_runner.py` 抽出（该文件由 1000 行、正好等于 `style.json [limits] sources` 上限回到 979 行）。抽出后当场在工作区点名了 8 个 AST 等价文件，已按 `git checkout --` 复原。
 
 - **兜底阈值不得与打包默认值分歧**（`rf-379`）：`_config.THRESHOLDS.get(key, n)` 的第二个参数是同一事实的第二份声明，而「一本书什么都不声明时得到什么」只在 `lib/_defaults/` 一处。`chapters_min_cross_refs` 已分歧（默认 2、兜底 1）：声明键缺失时门禁会静默按更松的数判。兜底值已对齐（今日判定零变化），`style_schema.py` 新增 `COPIES` 判据：源码里的 `THRESHOLDS.get(键, 数字)` 必须等于打包默认值，分歧即判红并点名两侧；打包默认里没有的键是代码自己的量纲默认值，不在判据范围。比对基准是 `lib/_defaults/` 而不是检出自己的 `data/config/style.json`——后者是这本书的覆盖，拿它当基准会把这本书的尺度焐进通用工具链。

@@ -8,6 +8,8 @@ Each fact is declared once and must point at something real:
   CHAPTER  a chapter file name mentioned in a document is not a manuscript file
   CONFIG   a book.toml table names a chapter the chapter list does not carry
   LEVEL    a gate level is declared outside the testplan tables that own it
+  MODULE   a module under `src/python/` is named nowhere in the folder map (`doc_registry`)
+  TOTAL    the suite count `folder.md` states is not the count it has (`doc_registry`)
 
 Version agreement is not checked here: `version_consistency` owns it.
 
@@ -29,6 +31,7 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
+from audit import doc_registry as _registry
 from lib import _config, _docfiles, _docvalues, _errors, _fsutil, _mdutil
 from lib import layout as _layout
 
@@ -920,6 +923,7 @@ def main(argv: list[str] | None = None) -> int:
         + check_levels(files)
         + check_manual_scope()
         + check_managements()
+        + _registry.findings()
         + check_numbering(files)
         + check_deliver(files)
         + check_prefixes(files)

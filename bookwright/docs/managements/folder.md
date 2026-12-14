@@ -129,6 +129,7 @@ bookwright/docs/managements/        # 管理文档；总索引在 bookwright/REA
 | `cli.py` | Command-line entry point for the books toolchain. |
 | `keys.py` | Single-key terminal input for the interactive menu. |
 | `tui.py` | Terminal UI: two menu levels, live configuration and a compact dashboard. |
+| `tui_snapshots.py` | 快照屏的三块：三种建法各一行、当前书的快照列表、以及回收站里的恢复／清空；动作与路径判定都在 `core/snapshots.py`，这里只排字。 |
 | `web.py` | Web entry point: a single page plus a JSON API over the shared actions. |
 
 ### `src/python/audit` 
@@ -136,19 +137,24 @@ bookwright/docs/managements/        # 管理文档；总索引在 bookwright/REA
 | 文件 | 作用 |
 | --- | --- |
 | `balance.py` | Balance metrics for the manuscript: how evenly the body files divide. |
+| `asset_orphans.py` | 孤儿图片资产：资产目录里没有任何图片行认领的文件。 |
 | `book_quality.py` | Book-level quality metrics for a generated manuscript. |
+| `book_layout.py` | 一本书的目录只放这本书自己的文件，别的东西一律点名。 |
 | `captions.py` | Figure caption audit. |
 | `check_architecture.py` | Enforce the toolchain architecture constraints from docs/managements/technical.md. |
 | `chapter_kpi.py` | One row per chapter: the densities, exercises, term-definition rate and average sentence, each from the reading that owns it. |
 | `claims.py` | Strong assertions must carry evidence. |
+| `code_density.py` | 代码密度：一章的分析是否落在真实符号上，以及有没有用代码块凑数。 |
 | `compare.py` | Compare a manuscript and its artifacts against an earlier snapshot — content and page. |
 | `comprehension.py` | Reader-side gate: the rates that say a section can be followed, judged with a ratchet. |
 | `config_schema.py` | Configuration registry gate: every key has a home and a reader. |
 | `content_depth.py` | Content-depth checks that structure and prose metrics cannot see. |
+| `content_contract.py` | 手稿自己的契约：图号、图源、引文与一种拼法，互相之间不许打架。 |
 | `content_volume.py` | Content-volume gate: the manuscript may grow, never silently shrink. |
 | `crossrefs.py` | Audit cross-references: every `详见第X章《...》` resolves, and no chapter is thin. |
 | `diagrams.py` | Audit ASCII diagrams inside ```text fenced blocks. |
 | `doc_archive.py` | Archive layout gate: one directory per released version, three ledgers inside. |
+| `doc_registry.py` | 文件夹地图与源码树对账：`src/python/` 的每个模块都在地图里被点名（`MODULE`），地图自己写的用例总数等于 `src/test/` 的实测数（`TOTAL`）。 |
 | `doc_drift.py` | Detect drift between documentation, configuration and the repository. |
 | `editorial.py` | Editorial profile audit: does the manuscript actually carry the agreed elements? |
 | `epub_diff.py` | Compare two EPUB builds, or check one build on its own. |
@@ -165,8 +171,10 @@ bookwright/docs/managements/        # 管理文档；总索引在 bookwright/REA
 | `llm_policy.py` | Enforce where the LLM may be used ("用在刀刃上"). |
 | `order_dependence.py` | Find tests that only pass in one order: run the suite twice, compare. |
 | `pdf_invariants.py` | Check the built PDF against invariants that must hold for any book. |
+| `pdf_part_scale.py` | 印刷时这一章被压到 1:1 以下多少才装得下：逐章读数，按记录值棘轮。 |
 | `perf_baseline.py` | Delivery-speed baseline: keep step timings and flag regressions. |
 | `plan_coverage.py` | Plan coverage gate: no design directory without an owner, no item without a design. |
+| `placeholders.py` | 图体空壳：`text` 围栏画的是图，还是一个没填内容的模板框。 |
 | `portability.py` | Portability probes: the toolchain must survive a non-UTF-8 environment. |
 | `prose_quality.py` | Prose-level quality scoring for a technical book. |
 | `readability.py` | Readability checks for the manuscript; box closure is a gate, row-level wall columns are a reading. |
@@ -184,6 +192,7 @@ bookwright/docs/managements/        # 管理文档；总索引在 bookwright/REA
 | `health.py` | Test and structure health: the numbers behind the coverage ratchet. |
 | `test_redundancy.py` | Test-suite hygiene: redundant, assertion-free and shadowed test cases. |
 | `traces.py` | Reject process/history traces in documentation and code comments. |
+| `unfenced_samples.py` | 围栏之外的样例块：本该在 `text` 围栏里的键值／表格样例被排成了正文。 |
 | `typecheck.py` | Run the static type checker over the toolchain (optional gate). |
 | `version_consistency.py` | Keep the three versions coherent: tool, analyzed source, document. |
 
@@ -194,6 +203,7 @@ bookwright/docs/managements/        # 管理文档；总索引在 bookwright/REA
 | `__init__.py` |  |
 | `actions.py` | Shared actions for the CLI, TUI and Web entry points. |
 | `apply_proposal.py` | Apply a drafted paragraph only after three checks pass — the valve for LLM output. |
+| `commit_domain.py` | 一次提交只落在一个域里：跨域即拒绝并点名两侧的文件。 |
 | `docs_archive.py` | Move finished material into ``docs/archive``: while it finishes, or whole. |
 | `draft_paragraph.py` | Draft one paragraph with the model and leave it as a proposal — never as manuscript. |
 | `fetch_source.py` | Clone the configured source repository into ``books/<书标识>/srcref/``. |
@@ -242,15 +252,18 @@ bookwright/docs/managements/        # 管理文档；总索引在 bookwright/REA
 | `svgfigures.py` | 图的第二个渲染器：把 ASCII 图渲染成自足的 SVG 文本（一行一个 `<text>` 运行，CJK 记两格）。 |
 | `_paths.py` | `[paths]` 的解析与越界判定（书根内或树内），`PathPlan` 由 `Config` 继承。 |
 | `figurekit.py` | 确定性图示文本：由测量值画出 ASCII 框线与节点，可 diff、可门禁。 |
+| `boxgraph.py` | 把图读成盒子而不是读取角字符：位置、宽度与包含关系都在这一层。 |
 | `figurequality.py` | 图片判据：图注状态、块长阈值、印刷可读性、两形态可切换，以及手稿的图注/围栏配对；`manuscript/diagram_assets.py` 只是它们的命令。 |
 | `fenceids.py` | 每块 `text` 围栏的稳定 id：有图注的用图号，没有图注的用内容寻址 slug；写入、校验、随图号同步、按 id 搬动，搬动不改变 id 集合与图注归属。 |
 | `manuscript/figure_provenance.py` | 图出处的战役工具：`--report` 逐章数有/无出处，`--propose` 列出能从图注/导语/小节推出的候选，`--apply` 只写唯一的那些（多候选留给人），`--check`/`--write` 核并重写台账里的图注行/围栏行号 |
 | `audit/figure_members.py` | 图点名的标识符在源码树里存在吗：默认读 `name(`、`Type.member`、八字符以上的驼峰名，逐个查树的标识符词表并按章计数（排行工具）；`--wide` 换成宽判据——围栏里任一驼峰词（反引号与否、是不是调用都算），树里没有的分成「树中有标识符以它开头」（盒子比名字窄，`truncated`）与「不存在」（`absent`）两类，按 `baselines/figure-wide.json` 每文件棘轮，是内容门禁 `figure_wide` |
+| `figure_facts.py` | 图里的字段／方法／注解是否还等于它声称的源码声明（缺成员判红，`省略：` 行是可评审的明示省略）。 |
 | `pdf_layout.py` | 从 PDF 量版式：正文字号、行距、栏宽与密度，与产出方无关。 |
 | `reader.py` | 读者侧度量：每章六个「读得下去吗」的代理指标，回答存在性门禁回答不了的问题。 |
 | `status.py` | 一次运行的人类可读小结：哪一步、多久、产出了什么。 |
 | `_artifacts.py` | 产物种类从文件名读：哪一份是印刷版只在这里判（`-print` 后缀），artifact 块、对比报告与稳定性门禁共用。 |
 | `_changes.py` | 一次改动碰了哪些路径：索引（`staged_files`）、工作区（`changed_files`）、推送范围（`pushed_files`），以及工具链的 `repo_root()`；提交钩子只看索引，所以未暂存的改动不会把这一条提交拖进更宽的档。 |
+| `_churn.py` | 格式 churn：整个 diff 只是格式化器的产物——空白差异（`git diff -w`）之外，`.py` 再问一句两版语法树是否逐字相等（`ast.dump`），于是引号归化也算 churn；手改、换导入、改数字都会破相等。`check_runner --churn` 与 `scripts/check-churn.sh` 只用它。 |
 | `_baseline.py` | Reviewed acceptances for a gate's known findings. |
 | `_bookdecl.py` | 一本书声明的三样东西（章节名、模板句、图号）及各自的配置读法；架构门禁与改写工具经它判，不各写一份。 |
 | `_book_versions.py` | The book's versions and the dates its parts last changed. |
@@ -259,6 +272,10 @@ bookwright/docs/managements/        # 管理文档；总索引在 bookwright/REA
 | `manuscript/split_long.py` | 拆长句：把一个段落按判据的接法合起来，在子句边界处把「，」「、」「；」改成句号，每句只改一个字；冒号不切（`comprehension` 认它是定义标记），术语首现句不切，列表项／图注／围栏不动。 |
 | `lib/_defaults/content-process.md` | 新书的**内容整改流程**模板：`bookctl new` 把它写成 `<书>/meta/content-process.md`，那份文件归书自己改（先跑哪几步、跑哪些门禁），工具链文档不再替某本书规定顺序。 |
 | `audit/judgement_map.py` | 判据读物表：每条判手稿正文的门禁在模块顶部声明 `READS`（读的单位、认作标记的字符、记录值基线、重记写入器），本模块汇成 `technical.md` §4.5 的表；缺声明或表与代码不一致即红。 |
+| `_docvalues.py` | 手册里写出的配置数值：从 `docs/manuals/` 的表格单元格与「（默认 N）」括号里读出键与值，键的规范名与跳过规则也在这里；`doc_drift` 的 `check_manual_values` 用它逐键比对。 |
+| `_source_digest.py` | 被分析源码树的内容身份：逐文件 `<相对路径>:<字节数>:<sha256>` 排序后再取哈希，声明版本相同不等于字节相同，读数靠它认。 |
+| `figurenames.py` | 图里点名的名字与回答它的源码树：成员存在性、图注 `源：` 行要核的那些类型、以及写图之前先查一遍——三处问的是同一棵树。 |
+| `figurenumbers.py` | 一章的图作为一个序列的编号，以及引用它们的正文：插入／删除一张图会挪动后面每一个号，所以改号与改正又引是同一越。 |
 | `_sentences.py` | Sentence reading: the boundary from the language pack, the prose reduction (`_mdutil.prose_line`), and the paragraph rejoin `prose_sentences()` applies before splitting — one reading for every gate that measures sentences. |
 | `render/artifact_manifest.py` | 交付记录与新鲜度判据：交付时把正文摘要与每份产物写进 `state/artifacts.json`，`--check` 比对摘要，产物来自别的正文或记录缺失即点名；`dist/` 里没有产物就没有可判的东西，不算失败。 |
 | `_browser.py` | One place that launches the browser the renderers need. |
@@ -298,10 +315,13 @@ bookwright/docs/managements/        # 管理文档；总索引在 bookwright/REA
 | `frontmatter.py` | Split the merged manuscript into its cover block and its body. |
 | `layout.py` | Layout parameters as one validated object. |
 | `metrics.py` | Measure a manuscript and its artifacts the same way twice, so two of them can be compared. |
+| `_compare.py` | 比对命令本体：量一份快照、打印、再落一份报告。 |
 | `pdf_layout.py` | Typography measured from a PDF: body size, leading, column, density. |
 | `pdf_pages.py` | Every page's text layer, in page order, from as many processes as fit. |
+| `_mdfigures.py` | 一张图只有一个图源：图片行，或它背后的 ASCII 兜底。 |
 | `reader.py` | Reader-side metrics: six proxies for "can a reader follow this", per chapter. |
 | `status.py` | One human-readable account of what a run actually did. |
+| `write_checks.py` | 一次手稿写入必须满足的形状，以及唯一那个执行这些形状的入口。 |
 
 ### `src/python/manuscript` 
 
@@ -322,6 +342,9 @@ bookwright/docs/managements/        # 管理文档；总索引在 bookwright/REA
 | `diagram_assets.py` | 图片型图源的写入与对账：`--chapter --figure --svg` 从围栏生成资产，`--check` 报告缺资产或与围栏不一致；`--regenerate --form ascii` 写声明行时同源打印建议图注。 |
 | `figures.py` | 图的三句话从声明行派生：`--derive <图号>` 读围栏的 `示意：`／`源：` 行与小节标题，打印图注、引用句、图簇桥接句草案，每份先过对应门禁的同一条谓词；只派生，不写手稿，没有声明行就说明理由拒绝。 |
 | `snapshot.py` | Manage read-only historical manuscript snapshots. |
+| `compare_prose.py` | 证明一次改动没有让书损失它本来有的东西。 |
+| `repair_boxes.py` | 把画歪的框线边推回它自己的墙，别的不动。 |
+| `rewrite.py` | 一次命令背后的四类手稿改写，各自带写后必须过的门禁。 |
 | `terms.py` | Add glossary reference note to each chapter's guide block. |
 
 ### `src/python/render` 
@@ -351,6 +374,7 @@ bookwright/docs/managements/        # 管理文档；总索引在 bookwright/REA
 | `print_profile.py` | The print edition's own typography: chapter banners and TOC dot leaders. |
 | `to_epub.py` | Generate the **EPUB** delivery from the merged HTML. |
 | `to_html.py` | Robust markdown to HTML converter - handles paired fences correctly. |
+| `inline_md.py` | 行内的 markdown → HTML：图、链接、行内代码、强调；围栏／表格／列表／引用与段落的 `<p>` 仍归 `to_html.py`，这里不判断结构。 |
 | `to_pdf.py` | Generate the PDF delivery from the merged HTML using Playwright/Chromium. |
 | `toc_pages.py` | Write the printed page numbers back into the HTML table of contents. |
 | `verify_epub.py` | Structural verification of the generated EPUB. |
@@ -372,7 +396,7 @@ bookwright/docs/managements/        # 管理文档；总索引在 bookwright/REA
 
 夹具与工具以 `_` 开头，其余是测试模块；目的取模块 docstring 首行。
 
-共 244 个测试模块、9 个夹具/工具模块。
+共 294 个测试模块、8 个夹具/工具模块。
 
 ### 夹具与工具
 
