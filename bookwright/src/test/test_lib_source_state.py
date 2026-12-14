@@ -146,6 +146,35 @@ class ChangeLineTest(unittest.TestCase):
         self.assertTrue(changed)
         self.assertIn("不可读", line)
 
+class UpdatedAtTest(unittest.TestCase):
+    """首页「源码」那一行要能看出这棵树是什么时候动的。"""
+
+    def setUp(self):
+        self.mod = __import__("lib._source_state", fromlist=["x"])
+        self.mod._UPDATED.clear()
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+
+    def test_a_checkout_answers_with_its_newest_commit_day(self):
+        done = mock.Mock(returncode=0, stdout="2026-12-14\n")
+        with mock.patch("subprocess.run", return_value=done):
+            self.assertEqual(self.mod.updated_at(self.tmp.name), "2026-12-14")
+
+    def test_a_plain_directory_falls_back_to_its_mtime(self):
+        with mock.patch("subprocess.run", side_effect=OSError("no git")):
+            day = self.mod.updated_at(self.tmp.name)
+        self.assertRegex(day, r"^\d{4}-\d{2}-\d{2}$")
+
+    def test_the_answer_is_cached_so_the_header_can_redraw(self):
+        done = mock.Mock(returncode=0, stdout="2026-12-01\n")
+        with mock.patch("subprocess.run", return_value=done) as run:
+            self.mod.updated_at(self.tmp.name)
+            self.mod.updated_at(self.tmp.name)
+        self.assertEqual(run.call_count, 1)
+
+    def test_an_unconfigured_tree_has_no_day(self):
+        self.assertEqual(self.mod.updated_at(""), "")
+
 
 if __name__ == "__main__":
     unittest.main()

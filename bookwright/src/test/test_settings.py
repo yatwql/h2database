@@ -181,6 +181,14 @@ class TestTuiSurface(SettingsCase):
         self.assertIn("手稿", text)
         self.assertIn("LLM", text)
 
+    def test_the_source_line_names_the_day_the_tree_moved(self):
+        """「这本书描述的是上周的树」要看得出来，所以源码行带更新日。"""
+        tui = _fixture.load_module(self.root, "tui")
+        self.assertIn("source_updated", tui.settings.summary())
+        with mock.patch.object(tui.settings._source_state, "updated_at", return_value="2026-12-01"):
+            text = tui.header()
+        self.assertIn("更新 2026-12-01", text)
+
     def test_the_frequent_actions_sit_on_the_first_level(self):
         tui = _fixture.load_module(self.root, "tui")
         text = tui.menu_text("main")
