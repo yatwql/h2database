@@ -768,7 +768,13 @@ def run(
     key = resolve_mode(mode, staged)
     label, all_steps, domains, plan_marker = mode_plan(key, staged)
     # seconds, not minutes; and never from inside a coverage run, or the suite nests
-    covered = not staged and not os.environ.get("COVERAGE_RUN")
+    # a gate started inside a test (`BOOK_TEST_MODE=1`) or inside an existing coverage
+    # run must not append a second whole-suite measurement
+    covered = (
+        not staged
+        and not os.environ.get("COVERAGE_RUN")
+        and not os.environ.get("BOOK_TEST_MODE")
+    )
     covered = covered and not (only or skip) and covers_source()
     selection = {"only": only, "skip": skip, "marker": marker}
     tracked = _record.tracked_files(repo_root())

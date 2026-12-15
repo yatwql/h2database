@@ -150,7 +150,7 @@ def coverage(
         check=False,
     )
     session_logs = tempfile.mkdtemp(prefix=f"{_config.app_name()}-cover-")
-    env = dict(os.environ, BOOK_LOG_DIR=session_logs)
+    env = dict(os.environ, BOOK_LOG_DIR=session_logs, COVERAGE_RUN="1")
     try:
         run = _proc.run_in_own_group(
             # --branch: a line can run while its false path never does; the

@@ -26,4 +26,6 @@ HINT="$REPO_ROOT/bookwright/src/python/lib/_push_hint.py"
 if [ -f "$HINT" ]; then
   "$PYTHON" "$HINT" || true
 fi
-exec "$PYTHON" "$RUNNER" --mode auto
+# Push-time steps get a longer bound than a commit step: `cover --changed` measures the
+# whole fast suite, and a mixed push runs every gate. BOOK_PUSH_TIMEOUT_S overrides it.
+exec "$PYTHON" "$RUNNER" --mode auto --timeout "${BOOK_PUSH_TIMEOUT_S:-3600}"
