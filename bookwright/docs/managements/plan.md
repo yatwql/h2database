@@ -11,7 +11,7 @@
 
 ## 概述
 
-在办 6 项：P1 空、P2 1 项（**plan-79**）、P3 空、P4 5 项（**plan-4**、**plan-6**、**plan-12** 先决门槛不在本仓；**plan-43**、**plan-50** 先决门槛是「`diagram_form` 是否切 `image`」的决定，暂缓）
+在办 5 项：P1 空、P2 空、P3 空、P4 5 项（**plan-4**、**plan-6**、**plan-12** 先决门槛不在本仓；**plan-43**、**plan-50** 先决门槛是「`diagram_form` 是否切 `image`」的决定，暂缓）
 单项的范围、验收与事实位只在本文维护；系统怎么搭见 `technical.md`，怎么验证见
 `testplan.md`。
 
@@ -32,19 +32,6 @@
 ### P2 — 下一阶段就绪（条件满足即开工）
 
 入选标准：价值明确、成本可控，前置条件可判定。
-
-#### `plan-79` 覆盖率量测与测试步骤合并
-**状态**：进行中。
-
-**现状**：带 `src/python/**` 改动的推送先跑 `tests`，再追加 `cover-changed`（串行约 215 秒，跑完整 fast 套件）；并行覆盖率方案尚未落地（完整套件下会丢失部分 worker 数据，不可用）。
-
-**动作**：按 `docs/plan/coverage-measure/` 重新评估可行方案（优先修正并行 coverage 数据收集或把 `tests` 与覆盖率量测合并为一次运行），保持 junit 报告与只判变更文件的棘轮口径。
-
-**验收**：推送带源码改动时套件只跑一遍（或覆盖率量测并行且完整套件覆盖率与串行一致）；`order` 可借用的 junit 仍在；覆盖率判定与基线不变；用例与文档同步。
-
-**前置**：无（现有覆盖率依赖与 junit 步骤已在仓库）。
-
-**事实位**：`docs/plan/coverage-measure/`；实现见 `src/python/lib/_coverage.py`、`src/python/check_runner.py`。
 
 ### P3 — 预期实施，有空时安排
 
@@ -121,7 +108,10 @@
 
 ## 已完成
 
-本版本的已完成条目已归档：见 [`archived_plan.0.9.md`](../archive/v0.9/archived_plan.0.9.md)。
+| # | 项 | 验收 |
+| --- | --- | --- |
+
+本版本更早的已完成条目见 [`archived_plan.0.9.md`](../archive/v0.9/archived_plan.0.9.md)。
 
 ## 归档
 - [`archived_plan.0.1.md`](../archive/v0.1/archived_plan.0.1.md) — 0.1
@@ -132,4 +122,5 @@
 - [`archived_plan.0.6.md`](../archive/v0.6/archived_plan.0.6.md) — 0.6
 - [`archived_plan.0.7.md`](../archive/v0.7/archived_plan.0.7.md) — 0.7
 - [`archived_plan.0.8.md`](../archive/v0.8/archived_plan.0.8.md) — 0.8
+- [`archived_plan.0.9.md`](../archive/v0.9/archived_plan.0.9.md) — 0.9
 - [`archived_plan.0.9.md`](../archive/v0.9/archived_plan.0.9.md) — 0.9

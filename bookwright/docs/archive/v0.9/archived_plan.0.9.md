@@ -1,5 +1,5 @@
 > 涵盖版本：0.9
-> 归档时间：2026-12-12
+> 归档时间：2026-12-15
 # 实施与维护计划
 
 > 软件：bookwright — 源码分析成书工具 v0.9-dev
@@ -145,3 +145,9 @@
 | plan-73 | 归档副本：列与删（CLI／TUI／Web） | 已完成 · `lib/_archive.py`（策略与走读，写方 `manuscript/archive.py` 共用）、`core/archives.py`（列／删／回收站恢复／清空）、`archive-*` 五个动作与 `--archive-date`、TUI「书籍管理 › 书籍归档文件管理」（`x` 删除、`t` 回收站、Enter 恢复）、`GET/POST /api/archives*`；用例 `test_core_archives.py` 覆盖清单、`.trash` 不算日期目录、移而不删、恢复冲突、清空；事实位 `docs/archive/v0.9/archive-manager/` |
 | plan-72 | 与快照比对：选哪一份就比它承载的那一侧 | 已完成 · `core/snapshot_compare.py` 按快照的 `kind`／`holds` 选侧（手稿／产物／成对两侧），`make.py compare` 的 `--side` 只量那一侧、`--report` 定下文件（默认 `compare-<标签>.md`，重跑覆盖同一份），无一侧可比时以 2 拒绝并说明；动作表 `compare-snapshot` 带 `--snapshot-label`；TUI 快照屏每行 Enter 比对、报告进上下滚动的查看器并回报文件路径；Web `POST /api/snapshots/compare` 同页回整份报告与 `report` 路径（拒绝为 409）。用例 `test_core_snapshot_compare.py` 12 条、`test_make_commands.py` 的 compare 组 4 条、`test_app_web.py` 2 条、`test_app_tui_snapshots.py` 比对与查看器各若干。主题文档：`docs/archive/v0.9/snapshot-compare/` |
 | plan-71 | 快照管理：CLI／TUI／Web 三处都能列、建、删 | 已完成 · `core/snapshots.py` 承担全部判断（列／建手稿／建产物／成对／删除进 `.trash`／回收站的列与恢复与清空），`core/actions.py` 的动作表是唯一入口；CLI 用 `--snapshot-label`／`--force`／`--suffix`，TUI 新增「快照」屏（列、三种建法、`d` 删除、Enter 比对、`t` 回收站）与「快照回收站」屏（恢复／清空），Web 有列／建／删／恢复／清空的六条路由；`find()` 是标签→快照的唯一解析处。用例 `test_core_snapshots.py`＋`test_app_tui_snapshots.py`（19 条）＋`test_app_web.py` 的六条路由。主题文档：`docs/archive/v0.9/snapshot-ops/` |
+
+### 本版本已完成（0.9）
+
+| # | 项 | 验收 |
+| --- | --- | --- |
+| plan-79 | 覆盖率量测与测试步骤合并 | 已完成 · 覆盖率量测改由 `pytest-cov` 分派到 xdist worker（`-n --dist loadfile`，worker 数取 `test_workers`），会话结束合并各 worker 数据；完整快档逐文件读数与串行一致（227 个文件 0 差异），无 `pytest-cov` 时退回串行 `coverage run`；`tests` 的 junit 与只判变更文件的棘轮口径不变 |

@@ -1,5 +1,5 @@
 > 涵盖版本：0.9
-> 归档时间：2026-12-12
+> 归档时间：2026-12-15
 ## [0.9]
 
 - **并行成了 POSIX 能力，Windows 走串行**：`_parallel.test_workers()`／`page_workers()` 在 Windows 返回 1，`check_runner` 因此不拼 `-n`；`lib/_proc` 的进程组按平台分支（POSIX 会话 + `killpg`，Windows `creationflags` + `proc.kill()`）。只能上 Windows 才能验的三条记在 `testplan.md` §1.4。
@@ -217,3 +217,8 @@
 ## [0.9-dev]（已归档：全维度分析报告，2026-12-15）
 
 - **内建产物与手稿全维度分析报告**（`plan-83`）：`audit/content_report.py` 输出产物维度、手稿逐章质量、日志/验证摘要与其他发现的 Markdown/JSON 报告；`content-report` 动作接入 CLI（含 `--json`）、Web（`/api/reports/content` 与独立可滚动报告区）、TUI（质量屏 5，完整报告进可上下滚动查看器）。
+
+## [0.9-dev]（已归档）
+
+
+- **覆盖率量测并行化**：`make.py cover` 的量测改由 `pytest-cov` 分派到 xdist worker（`-n --dist loadfile`，worker 数取 `test_workers`），会话结束合并各 worker 数据；完整快档逐文件读数与串行一致，没有 `pytest-cov` 时退回串行 `coverage run`。`tests` 的 junit 报告与只判变更文件的棘轮口径不变。（`plan-79`）
