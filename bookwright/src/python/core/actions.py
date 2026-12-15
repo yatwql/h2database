@@ -65,6 +65,7 @@ ACTIONS = {
     "settings": "查看可修改的配置项",
     "content-audit": "检查手稿中图的编号与引用：图号顺序、图注章号、图注与图源、未被引用与悬空引用",
     "content-check": "检查手稿中全文内容：本书 content 类全部判据（用当前合并稿）",
+    "content-report": "产物与手稿的全维度分析报告",
     "artifact-check": "核对产物是否过期（不重建）：已生成的 PDF / EPUB / 印刷版与当前正文对不上就点名",
     "snapshot-list": "列出当前书的快照：单边／成对、是否同批、文件与字节",
     "snapshot-manuscript": "冻结当前手稿为一个快照（<标签>-manuscript）",
@@ -414,6 +415,15 @@ def content_audit(on_line=None) -> tuple[int, str]:
     return _make("check", "--only", "content_contract", on_line=on_line)
 
 
+CONTENT_REPORT_SCRIPT = "audit/content_report.py"
+
+
+def content_report(json: bool = False, on_line=None) -> tuple[int, str]:
+    """产物与手稿的全维度分析报告：Markdown（默认）或 `--json` 的结构化结果。"""
+    args = ["--json"] if json else []
+    return _run(CONTENT_REPORT_SCRIPT, *args, on_line=on_line)
+
+
 def test(on_line=None) -> tuple[int, str]:
     return _make("test", on_line=on_line)
 
@@ -579,7 +589,9 @@ def archive_list() -> tuple[int, str]:
     lines = ["  " + "  ".join(text.ljust(widths[i]) for i, text in enumerate(row)) for row in rows]
     gone = archives.trash()
     if gone:
-        lines.append(f"\n回收站里还有 {len(gone)} 份（{archives._shown(os.path.dirname(gone[0]['path']))}）")
+        lines.append(
+            f"\n回收站里还有 {len(gone)} 份（{archives._shown(os.path.dirname(gone[0]['path']))}）"
+        )
     return 0, "\n".join(lines) + "\n"
 
 
@@ -605,7 +617,9 @@ def archive_trash_list() -> tuple[int, str]:
         return 0, "归档回收站是空的\n"
     rows = [("目录", "原日期", "文件", "占用")]
     for record in records:
-        rows.append((record["entry"], record["date"], str(record["files"]), _megabytes(record["bytes"])))
+        rows.append(
+            (record["entry"], record["date"], str(record["files"]), _megabytes(record["bytes"]))
+        )
     widths = [max(len(row[i]) for row in rows) for i in range(len(rows[0]))]
     lines = ["  " + "  ".join(text.ljust(widths[i]) for i, text in enumerate(row)) for row in rows]
     lines.append("\n恢复：archive-restore --archive-date <目录名>；彻底删掉：archive-empty-trash")
@@ -733,6 +747,7 @@ DISPATCH = {
     "check": check,
     "content-audit": content_audit,
     "content-check": content_check,
+    "content-report": content_report,
     "artifact-check": artifact_check,
     "test": test,
     "deliver": deliver,
@@ -838,6 +853,13 @@ def _dispatch(action: str, **kwargs) -> tuple[int, str]:
         return archive_list()
     if action == "llm-ask":
         return llm_ask(kwargs.get("prompt", ""), kwargs.get("scenario", "summary"))
+    if action == "content-report":
+        LOG.info("action %s start (pid=%d, parent=%d)", action, os.getpid(), os.getppid())
+        code, text = content_report(
+            json=bool(kwargs.get("json")), on_line=kwargs.get("on_progress")
+        )
+        LOG.info("action %s done rc=%s (%d chars, pid=%d)", action, code, len(text), os.getpid())
+        return code, text
     if action in ("build", "check", "test", "deliver", "print"):
         code, text = _dispatch_build(action, kwargs.get("on_progress"))
         if action in ARTIFACT_ACTIONS:

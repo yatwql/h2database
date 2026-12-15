@@ -456,6 +456,7 @@ TICK_SECONDS = 10
 # it beats a spinner that says nothing for two minutes.
 LOG_LINE = re.compile(r"^\S+ \S+ \w+\s+[\w.]+\s+(.*)$")
 
+
 def _run_with_progress(action: str, label: str, force: bool) -> menu.Outcome:
     """Run the action and print the child's own output as it happens.
 
@@ -619,9 +620,7 @@ def viewer(text: str, title: str = "", reader=None) -> None:
         clear_screen()
         window = lines[top : top + height]
         head = f" {title}  {top + 1}-{min(top + height, len(lines))}/{len(lines)}"
-        footer = (
-            f" {_key('↑/↓')} 滚动 · {_key('空格')} 翻页 · {_key('q')} 关闭"
-        )
+        footer = f" {_key('↑/↓')} 滚动 · {_key('空格')} 翻页 · {_key('q')} 关闭"
         sys.stdout.write(
             "\n".join([_c(head, PALETTE["group"]), "", *window, "", _c(footer, PALETTE["hint"])])
             + "\n"
@@ -643,10 +642,19 @@ def viewer(text: str, title: str = "", reader=None) -> None:
 
 def compare_snapshot(label: str) -> str:
     """Compare with one snapshot: say it started, then show the report it saved."""
-    return tui_snapshots.compare(
-        label, actions.snapshot_compare_detail, _paint, viewer, _say
-    )
+    return tui_snapshots.compare(label, actions.snapshot_compare_detail, _paint, viewer, _say)
 
+
+def content_report() -> str:
+    """Run the built-in analysis and show its complete Markdown in the viewer."""
+    _say("⠿ 正在汇总产物与手稿全维度分析报告…")
+    started = time.perf_counter()
+    code, text = actions.run("content-report")
+    elapsed = time.perf_counter() - started
+    if code != 0:
+        return _paint(code, text.strip() or f"分析报告失败（退出码 {code}）")
+    viewer(text, "产物与手稿全维度分析")
+    return _paint(0, f"分析报告已查看（用时 {elapsed:.0f} 秒）")
 
 
 def handle(action: str, label: str, screen: str) -> tuple[bool, str, str]:
@@ -676,6 +684,8 @@ def handle(action: str, label: str, screen: str) -> tuple[bool, str, str]:
         return False, screen, restore_snapshot(action[len(menu.SNAPSHOT_RESTORE_PREFIX) :])
     if action == menu.SNAPSHOT_EMPTY_TRASH_ACTION:
         return False, screen, empty_trash()
+    if action == "content-report":
+        return False, screen, content_report()
     if action == "analyze-llm":
         # Overwriting written prose is the only way this action reaches the
         # provider on a finished book, so ask first and default to "no".

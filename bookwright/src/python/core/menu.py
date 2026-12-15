@@ -145,6 +145,7 @@ SCREENS: dict[str, list[tuple[str, str, str]]] = {
         # 比对是这一屏唯一借自快照的动作：它出的是读数，不是新副本。选哪一份仍由
         # 快照屏那几行决定，所以这里只把人送过去，不复制那一层的标签规则。
         ("4", OPEN_PREFIX + SNAPSHOTS_SCREEN, "与快照比对（在快照屏选一份）"),
+        ("5", "content-report", "产物与手稿全维度分析"),
         (BACK_KEY, BACK_ACTION, "返回主菜单"),
     ],
     "config": [
@@ -175,7 +176,9 @@ def groups_for(screen: str) -> list[tuple[str, tuple[str, ...]]]:
 
 # screens whose rows come from live data instead of SCREENS
 
-PARENT: dict[str, str] = dict.fromkeys((SOURCE_SCREEN, "quality", "config", ARCHIVES_SCREEN), "main")
+PARENT: dict[str, str] = dict.fromkeys(
+    (SOURCE_SCREEN, "quality", "config", ARCHIVES_SCREEN), "main"
+)
 PARENT.update(
     {
         "library": "main",

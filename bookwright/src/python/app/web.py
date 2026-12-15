@@ -7,6 +7,7 @@ Routes:
   GET  /                    minimal HTML console (buttons per action)
   GET  /api/status          JSON: book + LLM status
   POST /api/run             JSON {"action": "...", "prompt": "..."} -> {"code", "output"}
+  POST /api/reports/content JSON {"book", "edition"} -> {"code", "output"} (full report)
   GET  /api/snapshots       JSON: the current book's snapshots -> {"snapshots": [...]}
   POST /api/snapshots       JSON {"kind", "label", "force", "suffix"} -> {"code", "output"}
   POST /api/snapshots/delete    JSON {"label"} -> {"code", "output"} (names the trash path)
@@ -51,6 +52,7 @@ PAGE = """<!DOCTYPE html>
 <style>body{font-family:system-ui;margin:2rem;max-width:52rem}
 button{margin:.2rem;padding:.4rem .8rem}pre{background:#f5f5f5;padding:1rem;
 white-space:pre-wrap}h2{font-size:1.1rem;margin:2rem 0 .5rem}
+#report-out{max-height:40rem;overflow:auto;border:1px solid #ddd}
 table{border-collapse:collapse}th,td{padding:.2rem .6rem;text-align:left;
 border-bottom:1px solid #eee}</style></head>
 <body><h1>__APP__ · __BOOK__</h1>
@@ -60,6 +62,10 @@ border-bottom:1px solid #eee}</style></head>
 <p id="actions"></p>
 <p><input id="prompt" size="50" placeholder="llm-ask 的提示词">
 <button onclick="run('llm-ask')">llm-ask</button></p>
+<h2>内容报告</h2>
+<p><button onclick="contentReport()" style="font-weight:700"
+title="生成产物与手稿的全维度分析报告">生成内容报告</button></p>
+<pre id="report-out">内容报告：就绪</pre>
 <h2>快照</h2>
 <p><input id="snap-label" size="28" placeholder="标签（留空按日期）">
 <button onclick="createSnapshot('manuscript')" title="只冻结手稿">手稿</button>
@@ -108,6 +114,18 @@ async function run(action) {
       edition: document.getElementById('edition').value})});
   const data = await response.json();
   out.textContent = `[退出码 ${data.code}]\\n${data.output}`;
+}
+async function contentReport() {
+  const out = document.getElementById('report-out');
+  out.textContent = '生成内容报告 …';
+  try {
+    const data = await snapshotPost('/api/reports/content', {
+      book: document.getElementById('book').value,
+      edition: document.getElementById('edition').value});
+    out.textContent = `[退出码 ${data.code}]\\n${data.output}`;
+  } catch (err) {
+    out.textContent = `内容报告请求失败：${err}`;
+  }
 }
 const KIND_TEXT = {manuscript: '手稿', artifacts: '产物', pair: '成对'};
 const BATCH_TEXT = {true: '同批', false: '不同批'};
@@ -314,6 +332,8 @@ class Handler(server.BaseHTTPRequestHandler):
     def do_POST(self) -> None:
         if self.path == "/api/run":
             self._post_run()
+        elif self.path == "/api/reports/content":
+            self._post_content_report()
         elif self.path == "/api/snapshots":
             self._post_snapshot()
         elif self.path == "/api/snapshots/delete":
@@ -451,6 +471,27 @@ class Handler(server.BaseHTTPRequestHandler):
         elapsed = time.perf_counter() - started
         block = status.render(code == 0, action, elapsed, code)
         text = f"{text}\n{block}" if text.strip() else block
+        self._json(200, {"code": code, "output": text})
+
+    def _post_content_report(self) -> None:
+        """Run the content report in the guarded place and answer with the whole text."""
+        payload = self._body()
+        if payload is None:
+            return
+        book = str(payload.get("book", "") or "")
+        if book and not _config.config_file_of(book):
+            self._json(400, {"code": 2, "output": f"没有找到 book.toml：{book}"})
+            return
+        try:
+            with ACTION_LOCK:
+                code, text = actions.run(
+                    "content-report",
+                    book=book,
+                    edition=str(payload.get("edition", "") or ""),
+                )
+        except Exception as exc:
+            self._json(500, {"code": 1, "output": f"{type(exc).__name__}: {exc}"})
+            return
         self._json(200, {"code": code, "output": text})
 
     def log_message(self, format: str, *args) -> None:

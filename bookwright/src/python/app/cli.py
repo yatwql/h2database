@@ -61,6 +61,11 @@ def _parser() -> argparse.ArgumentParser:
         help="archive-delete: which dated archive to move into the trash (YYYY-MM-DD)",
     )
     parser.add_argument(
+        "--json",
+        action="store_true",
+        help="content-report: print the structured JSON report instead of Markdown",
+    )
+    parser.add_argument(
         "--book",
         default="",
         help="book root to work on (default: BOOK_ROOT, then the "
@@ -89,6 +94,8 @@ def _flag_errors(args) -> str:
         return "error: --snapshot-label 只能用于快照动作"
     if args.archive_date and args.action not in actions.ARCHIVE_ACTIONS:
         return "error: --archive-date 只能用于归档动作"
+    if args.json and args.action != "content-report":
+        return "error: --json 只能用于 content-report 动作"
     return ""
 
 
@@ -160,6 +167,8 @@ def main(argv: list[str] | None = None) -> int:
         kwargs = {"force": args.force, "refresh": args.refresh_facts}
     elif args.action in actions.ARCHIVE_ACTIONS:
         kwargs = {"date": args.archive_date}
+    elif args.action == "content-report":
+        kwargs = {"json": args.json}
     elif args.action in actions.SNAPSHOT_ACTIONS:
         kwargs = {"label": args.snapshot_label, "force": args.force, "suffix": args.suffix}
     code, text = actions.run(args.action, **kwargs, **selection)
