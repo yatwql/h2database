@@ -168,7 +168,7 @@ python bookwright/src/python/check_runner.py --mode p0 --skip slow --timeout 600
   （判的是哪棵树）、`started_at`、每步 `argv`、pytest 的 `counts`（passed/failed/skipped）、
   以及 `log_offset/log_len`（直接跳到该次运行在日记里的那一段）
 - `.json` 里带 `machine` 段（python/平台/CPU/locale/仓库路径），排查"本机能过 CI 不能过"先看它
-- `--only` / `--skip` 选步骤，`--timeout` 是每步超时（默认 1800 秒，超时记为 124）；它是运行器
+- `--only` / `--skip` 选步骤，`--timeout` 是每步超时（默认 1800 秒，推送钩子传 3600 秒，可用 `BOOK_PUSH_TIMEOUT_S` 覆盖；超时记为 124）；它是运行器
   自己的上限，比工具链的 `step_timeout_s`／`test_timeout_s` 宽一层（那两个管步骤内部）
 - 测试步骤按档位自动带 marker：P0=`tier_fast`、P1=`not tier_slow`、P2=全量；
   `--marker "<expr>"` 可覆盖，环境缺 pytest 时退回 `make.py test`
