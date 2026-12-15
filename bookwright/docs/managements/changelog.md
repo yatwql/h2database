@@ -9,7 +9,10 @@
 
 ## [0.9-dev]
 
-当前没有未归档的变更：已完成的内容随其台账行迁进 [`archived_changelog.0.9.md`](../archive/v0.9/archived_changelog.0.9.md)，发布时按 `TOOL_VERSION` 从归档汇编本版变更段。
+- **内容报告与快照比对共用维度层**：报告读数全部来自 `lib/metrics.py`（快照比对同一批键），产物读页数/字体/版式/文本层/图片/链接/表格，手稿读结构/句长/图注长度带与前置动词/图片形态/坐标/密度；`metrics` 补上图注与图片形态维度，快照比对同步得到；字体字典读取下沉 `lib/pdf_fonts.py`，交付判据与报告共用；CLI/Web/TUI 与 Agent 的 `--json` 读同一份结构。（`plan-85`、`rf-392`）
+- **文档同步**：技术文档与 CLI/TUI/Web 手册补上内容报告的产物与手稿维度、Agent 的 `--json` 入口与 `lib/metrics.py` / `lib/pdf_fonts.py` 的共用关系。
+
+当前其余没有未归档的变更：已完成的内容随其台账行迁进 [`archived_changelog.0.9.md`](../archive/v0.9/archived_changelog.0.9.md)，发布时按 `TOOL_VERSION` 从归档汇编本版变更段。
 
 ## 归档
 - [`archived_changelog.0.1.md`](../archive/v0.1/archived_changelog.0.1.md) — 0.1

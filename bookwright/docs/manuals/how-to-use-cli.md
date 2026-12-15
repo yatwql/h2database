@@ -19,8 +19,8 @@ bookwright/scripts/bookctl archive-delete --archive-date 2026-12-07   # 移进 <
 bookwright/scripts/bookctl archive-trash-list # 归档回收站：目录名、原日期、删除时间
 bookwright/scripts/bookctl archive-restore --archive-date <目录名>    # 按原日期放回（日期被占用就拒绝）
 bookwright/scripts/bookctl archive-empty-trash                        # 彻底删除回收站里的副本
-bookwright/scripts/bookctl content-report     # 产物与手稿全维度分析报告（Markdown）
-bookwright/scripts/bookctl content-report --json  # 同一份报告的结构化 JSON
+bookwright/scripts/bookctl content-report     # 全维度分析报告：产物字体/版式/文本层/图片/链接/表格 + 手稿句长/图注/坐标/密度
+bookwright/scripts/bookctl content-report --json  # 同一份报告的结构化 JSON（Web 与 Agent 读它；读数与快照比对同源）
 bookwright/scripts/bookctl check               # 全部质量门禁
 bookwright/scripts/bookctl test --full         # 含 chromium/pandoc 的完整测试
 bookwright/scripts/bookctl deliver             # PDF + EPUB

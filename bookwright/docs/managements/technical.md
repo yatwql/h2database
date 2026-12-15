@@ -312,7 +312,8 @@
 | `_llm` | LLM 客户端：provider 路由、密钥只读环境变量 | 只有 `app` 与 ingest 散文场景可导入 |
 | `_baseline` | 已评审问题清单的读写与差集；统一信封（`schema/gate/kind/keyed_by`）只在 `save_at` 拼一次 | 键由调用方定义；新增即失败，消失即提示收缩；文件按门禁命名，由 `base.json [baselines]` 声明；`render/verify_pdf.py` 的 CJK 空格比与字体记录也走它（读旧体 → 写自己的 `editions` 键 → `load_at`/`save_at`），信封不再有第二份 |
 | `figurekit` | 图形排版：依赖图（`depends_on` 边 + 计数）、调用链（带出处）、块封装 | 纯函数、排序固定 → 字节一致；宽度用 `_mdutil.display_width`，与检查侧同一把尺 |
-| `metrics` | 度量：手稿结构/引用/密度与产物（PDF/EPUB/HTML/MD）的页数、字符、字体、表格 | 两侧同一套计数，形状取自 `_mdutil` 与 `[sources].suffixes`，不含任何书名；`audit/compare.py` 只差值与排版 |
+| `metrics` | 度量：手稿结构/引用/密度/图注长度带与前置动词/图片形态，产物（PDF/EPUB/HTML/MD）的页数、字体、版式、文本层、图片、链接、表格 | 两侧同一套计数，形状取自 `_mdutil` 与 `[sources].suffixes`，不含任何书名；`audit/compare.py` 只差值与排版，`audit/content_report.py` 只聚合与呈现，Agent 用 `--json` 读同一结构 |
+| `pdf_fonts` | PDF 字体字典的唯一读取方：字体族、嵌入标识、Type3 字形 | `render/verify_pdf.py` 的交付判据与 `metrics.pdf()` 共用；新增或改字体判定只改这一处 |
 | `_config_schema` | 配置键登记表：文件 → 键 → 读者；开放表与忽略键 | `docs/managements/configuration.md` 是规则，`_defaults/config-schema.json` 是登记本体；`audit/config_schema.py` 判未登记/无读者/重复 |
 | `_facts` | 身份事实：书籍版本、更新日期、被分析树的版本；内容概要表（章节/附录行）；`fill()` 回填 `{{token}}` | 手稿只写引用（封面与前置页），合并稿与产物才有值；概要用章节 H1 + `[chapters.blurbs]` 生成，行名与标题不再手抄 |
 | `_volume` | 手稿离体积下限有多远：书序文件清单、当前行数、`headroom()` | 测量归这里，判定归 `audit/content_volume.py`；按书序去重的手稿清单只有这一份，门禁只做委托 |
@@ -530,7 +531,7 @@ gs 的临时文件是同目录的隐藏名（`.＜pdf＞.gs.tmp`），中断不�
 | 工程 | `check_architecture.py`、`config_schema.py`、`script_contract.py`、`file_length.py`、`traces.py`、`doc_drift.py`、`version_consistency.py`、`llm_policy.py`、`portability.py`、`typecheck.py`、`test_redundancy.py`、`perf_baseline.py`、`gate_trace.py`、`order_dependence.py` | 依赖方向、入口契约、文件长度预算与超长函数棘轮、过程痕迹、文档与仓库一致、三版本一致、LLM 边界、跨平台、类型、测试质量、性能基线、门禁登记、顺序依赖（慢档） |
 | 产物 | `pdf_part_scale.py` | 每一章的分片在交付 PDF 里被印到多小：读数从产物自己的页面变换量出（不是渲染前的预测），低于 `[toolchain] pdf_part_scale_min` 且不在逐文件基线里即失败；状态文件与当前 PDF 的 `size`/`mtime` 不符时整条不判并说明 |
 | 读者 | `comprehension.py` | 读者侧代理指标（首句结论/摘录解释/图示引用/术语首现/段落单一主题/前置知识），只报数 |
-| 比对 | `compare.py` | 两个状态的手稿与产物全维度比对（度量，不判定）；两侧都由 `lib/metrics.py` 测量 |
+| 比对 | `compare.py` | 两个状态的手稿与产物全维度比对（度量，不判定）；两侧都由 `lib/metrics.py` 测量，与内容报告同一批维度 |
 | 起草 | `core/draft_paragraph.py` | 按读者侧读数挑章，把事实交给模型，回稿过契约后写成提案（不写手稿） |
 | 落稿 | `core/apply_proposal.py` | LLM 起草的提案经三道闸（契约、事实位、读者侧复测）后才写手稿；替换粒度是**一段**，不整节 |
 | 评审 | `core/review_paragraph.py` | 只读：把一节正文与该章读者侧读数交给模型；提示语要求只报语义 findings（论证跳跃、无据断言、例子不达意、术语裸奔、衔接断裂），取舍只看引用——逐字在正文里就保留，引用不到即丢弃；结论写 `books/<书标识>/tmp/llm/review/`，不碰手稿与判据 |
