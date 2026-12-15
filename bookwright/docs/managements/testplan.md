@@ -89,8 +89,8 @@ CI（`.github/workflows/bookwright.yml`）自动执行 lint + 单元测试 + 门
 五条纪律把这张表变成省时间的：
 
 1. **跨域就拆提交**，`pre-commit` 直接拒绝——不是提醒，是拦住，因为混提交之后每个档都得跑满。
-2. **同一 `HEAD`、干净工作区、窗口内已通过的步骤会被复用**（`check_runner` 的复用），
-   所以改一个域只跑一次，已绿的步骤不会被重复跑。
+2. **同一输入内容（整档/步骤指纹）、窗口内已通过的整档与步骤会被复用**（`check_record`/`check_runner` 的复用；旧记录退回同一 `HEAD` + 干净工作区），
+   所以改一个域只跑一次，已绿的步骤不会被重复跑；产物依赖步骤与没有 junit 报告的 `tests` 不复用。
 3. **失败只重跑那一条**：`test_report.py last` 给出只含失败模块的 rerun 命令，整套重跑不给新信息。
 4. **便宜的先跑，昂贵的只跑一次**：单章/单用例 → 四问 → 内容门禁全集；`make.py deliver`、`make.py print`各要两三分钟的渲染，只在前面都绿之后跑一次。改了步骤表先跑 `--only architecture,script_contract` 与 `test_toolchain_contract`——组没同步这类错，静态判据一秒就抓到，不必等一次全链路。
 5. **台账改完先校验形状**：`audit/plan_coverage.py` 会比对每行单元格数与表头，一行把内容挪进隔壁列即报；手写或脚本改 `review-findings.md`／`plan.md` 之后跑一次。

@@ -110,6 +110,8 @@
 
 | # | 项 | 验收 |
 | --- | --- | --- |
+| plan-78 | 推送按域分批 | 已完成 · `.githooks/pre-push` 混合推送提示可拆分域与窄档，手册补按域分批推送；用例与文档门禁通过 |
+| plan-76 | 检查复用改为内容指纹与分步复用 | 已完成 · `check_record` 记录整档/步骤内容指纹并支持同输入通过步骤借用；`check_runner` 接入且保持旧记录回退；用例通过 |
 | plan-63 | 验证顺序纪律：便宜的先跑，昂贵的只跑一次 | 已完成 · `testplan.md` §1.3 的纪律 4、5：单章／单用例 → 四问 → 内容门禁全集，`make.py deliver`／`make.py print` 只在前面全绿后跑一次；改步骤表先跑 `--only architecture,script_contract` 与 `test_toolchain_contract`；台账改完跑 `plan_coverage` 校验行形状。`CLAUDE.md` 指向这一节。 |
 | plan-62 | 内容整改的流程与判据读物表 | 已完成 · 判正文的八条门禁在模块顶部声明 `READS`，`audit/judgement_map.py` 汇成 `technical.md` §4.5 的表并进 `make.py check`；`rewrite.py`／`wrap_lines.py`／`split_long.py` 写完打印「先跑 `scripts/check-content-edit.sh`」；`how-to-write §6.0` 与 `testplan §1.3` 写明先四问再全集。用例 `test_audit_judgement_map.py` 六条。 |
 | plan-61 | 补 ch9 的证据洼地并恢复符号下限 | 已完成 · 9.2／9.4／9.5／9.6／9.7 各补一段带坐标的讲解：页头 `type` 位域与 `check` 的三项异或、`getPagePosition()` 的回填与 64 位页指针拼装、undo log 就是 MVStore 的 map（状态位与负 `mapId` 的提交标记）、两条保存阈值与后台线程入口、紧缩预算的忙闲两档、两份 header 的属性表与变长整数、恢复的快慢两条路。主题文档：`docs/plan/ch9-evidence/` |

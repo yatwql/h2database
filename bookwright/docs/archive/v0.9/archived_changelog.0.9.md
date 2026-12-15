@@ -176,6 +176,8 @@
 
 ## [0.9-dev]（已归档：完成即归档，2026-12-15）
 
+- **检查复用改为内容指纹与分步复用**（`plan-76`）：`check_record` 记录整档与步骤的内容指纹，`check_runner` 用同输入指纹复用整档与窗口内通过步骤；旧记录退回 `HEAD` 比较，`build`/`artifact-gates`/`deliver`/`order` 不跨轮借用，`tests` 仅在 junit 报告仍在时借用；`pre-commit` 暂存区产生的记录提交后可在 `pre-push` 复用。
+- **推送按域分批**（`plan-78`）：`.githooks/pre-push` 在混合推送时打印可拆分域与对应窄档；手册补按提交顺序逐段推与先窄域后代码两种做法。
 - **归档文档去除历史复盘痕迹**：`docs/archive/` 下 13 份文档清理了复盘、轮次、批次、Phase、试错/回退、相对时间等过程叙事与创建日期元数据，保留技术结论、状态事实与追踪编号。
 
 - **测试覆盖到 100%（语句与分支）**：`app`、`lib`、`audit`、`other`、`core`、`manuscript`、`render`、`ingest` 八层全部到 100%，全量 `29810/29810` 语句、`10638/10638` 分支。补齐 `release.py` 缺变更日志时的 `ToolError` 捕获，删掉 `_mdfigures`、`figurequality`、`to_html`、`to_pdf` 的死分支；新增 `test_lib_coverage_edges`、`test_audit_coverage_edges`、`test_branch_edges` 及 render/app 的分支用例，`test-coverage.md` 与 `folder.md` 计数同步；覆盖率报告的红线下限回退值与打包默认对齐（90→88）。随后去掉为拿分支覆盖加的 `no branch` 抑制：`to_html` 的封面表与围栏收尾改为无死分支写法，`to_pdf` 复用首轮定位结果、`pdf_text_layer` 去掉恒真判断。

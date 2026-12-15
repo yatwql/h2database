@@ -183,3 +183,21 @@ bookwright/scripts/check-fast.sh      # 格式、结构门禁、全量单元套�
 一次提交只改一个域：工具链代码、工具链测试、工具链配置、工具链文档、书籍（`books/<书标识>/`）、基础设施。
 `pre-commit` 会按暂存路径检查，跨域直接拒绝——想看每个域该跑哪一档，见 `scripts/check.sh` 的档位说明；
 书籍内容怎么改、先跑哪几步，写在 `books/<书标识>/meta/content-process.md`。
+
+修复门禁或提交流程本身被慢门禁卡住时，可用受控的一次性快提：
+`BOOK_FAST_COMMIT=1 git commit -m "…"` 先跑 `quick --staged --skip tests-changed`（提交域检查仍执行），
+并把待补验记录写到 `bookwright/logs/verify-pending.json`；随后必须用 `scripts/check-full.sh` 补完整验证。
+这是过程修复的例外通道，日常提交仍走 `pre-commit` 自动档位。
+
+## 按域分批推送
+
+`pre-push` 看的是**整段推送范围**（`@{u}...HEAD`）：一次 `git push` 带上多个域的提交时，
+`--mode auto` 只能为整段选最宽的一档（混域或基础设施退回 `p1`），各域提交前已经跑过的窄档分摊不了。
+同一分支把提交按域排好后，可以按域分批推，让每次推送的范围只落在一个域里：
+
+- **按提交顺序逐段推**：先用 `git push <remote> <该段末提交的 sha>:<远端分支>` 推第一段，再推下一段，最后推完剩余提交；每段的 `@{u}...HEAD` 只含该段提交。
+- **先推窄域提交再推代码提交**：把文档、测试、配置、书籍域的提交排在代码提交之前，窄域段先推，工具链代码提交最后推。
+
+混合推送时 `pre-push` 会打印可拆分的域与各自对应的 `--mode`，照它拆即可；单域推送或只有基础设施域时不会提示。
+每档要跑多少秒用 `python bookwright/src/python/check_runner.py --estimate` 查（读的是各档最近一次从头跑到尾的实测秒数）；
+哪个域走哪一档、该域提交前必跑哪些步骤，见 `testplan.md` §1.2–§1.3，这里不复述步骤表。

@@ -267,6 +267,7 @@ bookwright/docs/managements/        # 管理文档；总索引在 bookwright/REA
 | `status.py` | 一次运行的人类可读小结：哪一步、多久、产出了什么。 |
 | `_artifacts.py` | 产物种类从文件名读：哪一份是印刷版只在这里判（`-print` 后缀），artifact 块、对比报告与稳定性门禁共用。 |
 | `_changes.py` | 一次改动碰了哪些路径：索引（`staged_files`）、工作区（`changed_files`）、推送范围（`pushed_files`），以及工具链的 `repo_root()`；提交钩子只看索引，所以未暂存的改动不会把这一条提交拖进更宽的档。 |
+| `_push_hint.py` | 推送按域分批的提示：用 `check_runner.domain_of` 归类推送范围，混合了至少两个可拆分的域时打印各域对应的窄档，单域或只有基础设施域时不出声。 |
 | `_churn.py` | 格式 churn：整个 diff 只是格式化器的产物——空白差异（`git diff -w`）之外，`.py` 再问一句两版语法树是否逐字相等（`ast.dump`），于是引号归化也算 churn；手改、换导入、改数字都会破相等。`check_runner --churn` 与 `scripts/check-churn.sh` 只用它。 |
 | `_archive.py` | 一本书的归档副本在哪、一份里有什么：`data/archive/<书>/<日期>/{manuscript,dist}` 的策略与目录走读；写方 `manuscript/archive.py` 与管理方 `core/archives.py` 分属两层、互不导入，所以共用这一份。删除只把日期目录移进同级的 `.trash/<日期>-<时间>/`。 |
 | `core/archives.py` | 归档副本的两个动词：`list_archives()`（日期、含手稿还是产物、文件、字节、保留天数）与 `delete(date)`（移进 `.trash`，日期不存在就报错）。三个入口都调它，谁都不自己拼路径。 |
@@ -402,7 +403,7 @@ bookwright/docs/managements/        # 管理文档；总索引在 bookwright/REA
 
 夹具与工具以 `_` 开头，其余是测试模块；目的取模块 docstring 首行。
 
-共 303 个测试模块、8 个夹具/工具模块。
+共 304 个测试模块、8 个夹具/工具模块。
 
 ### 夹具与工具
 
@@ -614,6 +615,7 @@ bookwright/docs/managements/        # 管理文档；总索引在 bookwright/REA
 | `test_manuscript_compare_prose.py` | 改写前后的比对：拆句不掉标识符、丢对冲词与限定词算损失、段落少句算损失、代码围栏不参与比对、读数与门禁同口径，以及比对跑不起来时不报通过（版本不存在、根目录不是书、书不在仓库里）。 |
 | `test_manuscript_wrap_lines.py` | 折行工具的四个不变量：去掉换行后与原文逐字相同、每片不超宽、续行顶格、断点只落在「，」「、」之后且不在行内代码／粗体／链接里；句号不作断点，列表项与表格／围栏／图注交给写作者。 |
 | `test_lib_changes.py` | 改动分类的三份输入：索引、工作区（含未跟踪）、推送范围；git 失败或缺 git 时返回空，不把「读不到」当成「没有改动」。 |
+| `test_lib_push_hint.py` | 混合推送的窄档提示：文案点出可拆分的域与对应 `--mode`，单域／基础设施／空范围不出声，各域档位与 `check_runner.auto_mode()` 钉在一起，钩子先提示再调 `--mode auto`。 |
 | `test_lib_churn.py` | 格式 churn 的两道判据：空白差异，与 Python 语法树逐字相等（引号归一化算 churn、真实改动不算、新文件不算、非 Python 仍走空白判据）。 |
 | `test_core_commit_domain.py` | 提交域：代码／测试／配置／文档四个域各归各位、`_defaults` 算配置、书自成一域、未知路径点名为「其他」、两个域被拒且点名文件、变更日志与文件夹地图可随行。 |
 | `test_audit_judgement_map.py` | 判据读物表：每个判正文的门禁都声明了 `READS`、表里能查到 gate 与单位、文档里的表与模块一致、没有声明的模块读作缺口、声明在不导入模块的情况下读得出。 |
