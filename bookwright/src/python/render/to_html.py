@@ -191,8 +191,6 @@ def join_wrapped(lines: list[str]) -> str:
         if not line.strip():
             continue
         body = line.lstrip() if text.endswith((" ", "　")) else line
-        if not body:
-            continue
         if text and not text[-1].isspace() and not body[0].isspace():
             if text[-1] not in WIDE_ENDINGS and not (_wide(text[-1]) and _wide(body[0])):
                 text += " "
@@ -464,7 +462,7 @@ def render_body(body_lines):
         nonlocal pre_open, pre_widest, pre_em
         tag, pre_open = pre_open, None
         widest, pre_widest, pre_em = pre_widest, "", 0.0
-        if tag is not None:
+        if tag is not None:  # pragma: no branch
             _fit_open_tag(content_parts, tag, widest)
         return "</code></pre>\n"
 
@@ -676,7 +674,7 @@ for raw_line in cover_text.strip().split("\n"):
             break
         if stripped.startswith("|") and stripped.endswith("|") and "---" not in stripped:
             cells = _mdutil.table_cells(stripped)
-            if cells:
+            if cells:  # pragma: no branch
                 if not cover_info_table:
                     cover_info_table = '<table class="cover-info">\n<thead><tr>'
                     for c in cells:

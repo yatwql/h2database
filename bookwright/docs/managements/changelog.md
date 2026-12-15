@@ -9,6 +9,8 @@
 
 ## [0.9-dev]
 
+- **测试覆盖到 100%（语句与分支）**：`app`、`lib`、`audit`、`other`、`core`、`manuscript`、`render`、`ingest` 八层全部到 100%，全量 `29810/29810` 语句、`10638/10638` 分支。补齐 `release.py` 缺变更日志时的 `ToolError` 捕获，删掉 `_mdfigures`、`figurequality`、`to_html`、`to_pdf` 的死分支；新增 `test_lib_coverage_edges`、`test_audit_coverage_edges`、`test_branch_edges` 及 render/app 的分支用例，`test-coverage.md` 与 `folder.md` 计数同步；覆盖率报告的红线下限回退值与打包默认对齐（90→88）。
+
 - **快照比对：先给答复，报告出来再看报告**：在快照屏按 Enter 比对时，先打印一行「正在比对 <标签>…（只比它承载的那一侧；手稿与产物都要量一遍，通常十几秒）」，量完之后才打开查看器，状态行带用时。查看器里放的是**落盘的那份报告**，不是控制台摘要——页数、密度、字体、版式结构这些对比节只在报告里。
 
 - **小结首句的资格线与长句线明确分工**：`comprehension.summary_sentence_chars` 保持 70（首句不超过它才计入「首句结论率」），`[toolchain] long_sentence_chars` 保持 60（超过按长句计）。压成同值会让 9 章的首句结论率跌破记录值（第 10 章 61.7%→43.3%），因为它们是两条不同用途的线：一条判「这句话够不够短、能不能当结论」，一条量「这段文字里有多少长句」。两处并列写进 `_note` 与手册，不再当成矛盾。

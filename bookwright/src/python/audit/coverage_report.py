@@ -102,9 +102,9 @@ def _totals_block(totals: dict) -> list[str]:
     branches = int(totals.get("num_branches") or 0)
     covered_branches = int(totals.get("covered_branches") or 0)
     try:
-        threshold = float(_config.THRESHOLDS.get("coverage_fail_under", 90))
+        threshold = float(_config.THRESHOLDS.get("coverage_fail_under", 88))
     except (TypeError, ValueError):
-        threshold = 90.0
+        threshold = 88.0
     share = 100.0 * covered_branches / branches if branches else 0.0
     return [
         f"| 语句覆盖 | {covered} / {statements}（{_pct(totals):.1f}%） |",
@@ -153,8 +153,8 @@ def render(data: dict, floors: dict[str, float], suites: dict[str, collections.C
     lines = [
         "# 测试覆盖率",
         "",
-        "> 软件：bookwright — 源码分析成书工具 v0.9-dev",
-        "> 版本：v0.9-dev",
+        f"> 软件：{_config.app_title()}",
+        f"> 版本：v{_config.versions()['tool']}",
         "> 定位：**覆盖率的读数与分解**——由 `make.py cover` 生成，只陈述当前这一次量测；",
         "> 判据与级别见 `testplan.md`，实现结构见 `technical.md`。",
         "",

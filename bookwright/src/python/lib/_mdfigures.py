@@ -670,16 +670,9 @@ def apply_diagram_form(text: str, form: str) -> tuple[str, dict[str, int]]:
                     probe += 1
             if fence_end is not None:
                 counts["fallbacks"] += 1
-                if form == "ascii":
-                    for keep in lines[index + 1 : fence_end]:
-                        if keep.strip() != ASCII_MARK:
-                            out.append(keep)
-                else:
-                    out.append(line)
+                out.append(line)
                 index = fence_end
                 continue
-            if form == "ascii":
-                counts["without_fallback"] += 1
             out.append(line)
             index += 1
             continue

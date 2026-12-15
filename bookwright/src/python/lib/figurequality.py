@@ -299,8 +299,6 @@ def adjacent_pairs() -> list[dict]:
                 or lines[cursor].strip() == _mdfigures.ASCII_MARK
             ):
                 cursor += 1
-            if cursor >= len(lines):
-                continue
             following = caption_re.match(lines[cursor].strip())
             if not following:
                 continue
