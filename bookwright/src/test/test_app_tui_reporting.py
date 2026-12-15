@@ -157,3 +157,36 @@ class MenuEstimateTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class SharedFormattingTest(unittest.TestCase):
+    """CLI, Web and TUI consume the same canonical progress lines."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.root = _fixture.build_book(self.tmp.name)
+        self.tui = _fixture.load_module(self.root, "tui")
+
+    def test_finished_make_output_uses_the_shared_artifact_lines(self):
+        raw = (
+            "=== make build: 4 step(s) ===\n"
+            "  .. cover_stats\n"
+            "  ok   cover_stats (0.13s)\n"
+            "  .. rebuild_merged\n"
+            "  ok   rebuild_merged (0.07s)\n"
+            "  .. to_html\n"
+            "  ok   to_html (0.50s)\n"
+            "  .. archive\n"
+            "  ok   archive (0.06s)\n"
+            "OK\n"
+        )
+        out = self.tui.progress.format_output("build", raw)
+        self.assertNotIn("=== make", out)
+        self.assertNotIn("archive", out)
+        self.assertEqual(out.count("Markdown：完成"), 1)
+        self.assertIn("构建产物 1/2 · Markdown（第 2/2 步：合并 Markdown 正文）：开始", out)
+        self.assertIn("构建产物 2/2 · HTML：完成（共 1 步，0.50s）", out)
+
+    def test_plain_text_without_make_markers_is_preserved(self):
+        self.assertEqual(self.tui.progress.format_output("build", "done"), "done")
