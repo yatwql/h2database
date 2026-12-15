@@ -948,9 +948,9 @@ def split_fences(text: str) -> list[str]:
     return chunks
 
 
-_CJK_RANGE = r"\u4e00-\u9fff"
+CJK_RANGE = r"\u4e00-\u9fff"
 # zero-width assertions so back-to-back boundaries all get a space
-_CJK_LATIN = re.compile(f"(?<=[{_CJK_RANGE}])(?=[A-Za-z0-9])|(?<=[A-Za-z0-9])(?=[{_CJK_RANGE}])")
+_CJK_LATIN = re.compile(f"(?<=[{CJK_RANGE}])(?=[A-Za-z0-9])|(?<=[A-Za-z0-9])(?=[{CJK_RANGE}])")
 # Chinese numbering and reference idioms stay tight: 第3章 / §6.2 / 图 X-Y / 附录 A
 _IDIOM = re.compile(
     r"第\d+[章节题条个张]|§\d+(?:\.\d+)*|图 [A-Z0-9]+-\d+|表 [A-Z0-9]+-\d+|附录 [A-Z]"

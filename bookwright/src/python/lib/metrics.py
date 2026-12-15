@@ -19,7 +19,7 @@ import os
 import re
 import zipfile
 
-from lib import _fsutil, _mdutil, _sentences, pdf_layout
+from lib import _fsutil, _mdfigures, _mdutil, _sentences, pdf_fonts, pdf_layout
 from lib._lazy import config as _config
 
 FENCE_RE = re.compile(r"^\s*`{3}(\w*)")
@@ -48,6 +48,43 @@ def _blocks(lines: list[str]) -> tuple[list[bool], list[bool]]:
         if FENCE_RE.match(raw) and (index == 0 or not mask[index - 1]):
             opening[index] = True
     return mask, opening
+
+
+def _caption_shape(text: str, lines: list[str], mask: list[bool], figures: dict) -> dict:
+    """Caption length band, verb statistics and figure-form counts for one file."""
+    caption_re = figures["caption"]
+    caption_titles: list[str] = []
+    figure_refs = 0
+    for index, raw in enumerate(lines):
+        if mask[index]:
+            continue
+        match = caption_re.match(raw.strip())
+        if match:
+            caption_titles.append(match.group(2).strip())
+        else:
+            # a caption names its own figure; only the prose counts as a reference
+            figure_refs += len(figures["reference"].findall(raw))
+    lengths = [len(title) for title in caption_titles]
+    preset = (_config.CAPTIONS.get("presets") or {}).get("normal") or {
+        "min_chars": 6,
+        "max_chars": 35,
+    }
+    verbs = tuple(_config.CAPTIONS.get("leading_verbs") or ())
+    return {
+        "caption_min": min(lengths, default=0),
+        "caption_max": max(lengths, default=0),
+        "caption_count": len(lengths),
+        "caption_avg": round(sum(lengths) / len(lengths), 1) if lengths else 0,
+        "caption_out_of_band": sum(
+            1 for length in lengths if not preset["min_chars"] <= length <= preset["max_chars"]
+        ),
+        "caption_no_verb": sum(
+            1 for title in caption_titles if verbs and title[:2] not in verbs
+        ),
+        "figure_refs": figure_refs,
+        "image_figures": sum(1 for line in lines if _mdutil.IMAGE_FIGURE_RE.match(line)),
+        "ascii_markers": text.count(_mdfigures.ASCII_MARK),
+    }
 
 
 def manuscript(path: str) -> dict:
@@ -150,6 +187,7 @@ def manuscript(path: str) -> dict:
     out.update(_table_shape(lines, mask))
     out.update(_fence_shape(lines, mask))
     out.update(_inline_shape(text))
+    out.update(_caption_shape(text, lines, mask, figures))
     out["chapters"] = _chapter_rows(lines, mask, ref_re)
     return out
 
@@ -262,18 +300,7 @@ def _pdf_faces(reader) -> dict[str, dict]:
         for key in resources.get("/Font") or {}:
             face = resources["/Font"][key].get_object()
             subtype = str(face.get("/Subtype", "?"))
-            try:
-                descriptor = (
-                    face["/DescendantFonts"][0].get_object().get("/FontDescriptor")
-                    if subtype == "/Type0"
-                    else face.get("/FontDescriptor")
-                )
-                embedded = bool(descriptor) and any(
-                    marker in descriptor.get_object()
-                    for marker in ("/FontFile", "/FontFile2", "/FontFile3")
-                )
-            except (KeyError, IndexError, AttributeError, TypeError):
-                embedded = False
+            embedded = bool(pdf_fonts.font_is_embedded(face))
             faces[str(face.get("/BaseFont", "?"))] = {"subtype": subtype, "embedded": embedded}
     return faces
 
@@ -659,6 +686,7 @@ def markdown(path: str) -> dict:
             1 for i, raw in enumerate(lines) if not mask[i] and raw.strip().startswith("|")
         ),
         "figures": len(_mdutil.figure_shapes()["line"].findall(text)),
+        "image_figures": sum(1 for line in lines if _mdutil.IMAGE_FIGURE_RE.match(line)),
         "coords": len(ref_re.findall(text)),
         "symbols": len(_mdutil.SYMBOL_RE.findall(text)),
         "classes": len(_mdutil.CLASS_RE.findall(text)),

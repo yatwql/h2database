@@ -40,7 +40,7 @@ READS = {
 RULES = _config.STYLE_POLICY.get("style_rules") or {}
 HEADING_RE = _mdutil.HEADING_LINE_RE
 LINK_RE = re.compile(r"\[([^\]]+)\]\([^)]*\)")
-CJK = r"\u4e00-\u9fff"
+CJK = _mdutil.CJK_RANGE
 CJK_LATIN_RE = re.compile(rf"[{CJK}][A-Za-z0-9]|[A-Za-z0-9][{CJK}]")
 LIST_ITEM_RE = re.compile(r"^\s*(?:[-*+]|\d+\.)\s+(.*)$")
 # Chinese typography keeps these tight: 第3章 / 图 X-Y / §6.2 / 附录 A

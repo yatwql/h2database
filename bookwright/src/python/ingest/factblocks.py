@@ -27,10 +27,10 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import re
 from typing import TypedDict
 
-from lib import _config, _errors, _fsutil
+from lib import _config, _errors, _facts, _fsutil
 
 GENERATED_OPEN = "<!-- generated:{} -->"
-GENERATED_CLOSE = "<!-- /generated -->"
+GENERATED_CLOSE = _facts.CONTENTS_END
 GENERATED_OPEN_RE = re.compile(r"^<!--\s*generated:([\w.:-]+)\s*-->$")
 GENERATED_CLOSE_RE = re.compile(r"^<!--\s*/generated\s*-->$")
 BACKUP_SUBDIR = "generated-backup"

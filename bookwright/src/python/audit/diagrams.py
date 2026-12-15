@@ -59,7 +59,7 @@ _IMAGE_RE = _mdutil.IMAGE_FIGURE_RE
 
 
 _ALT_FORBIDDEN = "()[]"
-_FALLBACK_MARK = "<!-- ascii-fallback -->"
+_FALLBACK_MARK = _mdfigures.ASCII_MARK
 
 
 def misplaced_markers(pattern: str | None = None) -> list[Violation]:
