@@ -189,3 +189,7 @@
 - **小结首句的资格线与长句线明确分工**：`comprehension.summary_sentence_chars` 保持 70（首句不超过它才计入「首句结论率」），`[toolchain] long_sentence_chars` 保持 60（超过按长句计）。压成同值会让 9 章的首句结论率跌破记录值（第 10 章 61.7%→43.3%），因为它们是两条不同用途的线：一条判「这句话够不够短、能不能当结论」，一条量「这段文字里有多少长句」。两处并列写进 `_note` 与手册，不再当成矛盾。
 
 - **TUI 首页的源码行带上更新日**：`源码 /path (2.5.259-SNAPSHOT · 更新 2026-12-14)`。日期读 `state/source-inventory.json` 的 `updated_at`（digest 运行时记下），旧清单没有该字段时退回清单文件 mtime，不再问 git（同一仓库里工具链自身的提交会把它顶成当天）；按路径在进程内缓存，首页重绘不重复取。有它才能一眼看出「这本书描述的是上周的树」。
+
+## [0.9-dev]（已归档：配置拆分，2026-12-15）
+
+- **拆分 `lib/_config.py`**（`plan-80`）：书目发现与策略加载下沉到 `lib/_config_load.py`，`_config.py` 由 998 行降到 890 行；`Config` 与活动书门面、`_IMPORT_ROOT`/`ConfigError`/`candidate_books` 语义保持不变。

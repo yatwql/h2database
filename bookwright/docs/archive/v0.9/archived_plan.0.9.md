@@ -110,6 +110,7 @@
 
 | # | 项 | 验收 |
 | --- | --- | --- |
+| plan-80 | 拆分 `lib/_config.py` | 已完成 · 书目发现与策略加载下沉到 `lib/_config_load.py`，`_config.py` 978→890 行；`ConfigError` 同一对象、门面 patch 点保持，配置/隔隔离/契约用例通过 |
 | plan-78 | 推送按域分批 | 已完成 · `.githooks/pre-push` 混合推送提示可拆分域与窄档，手册补按域分批推送；用例与文档门禁通过 |
 | plan-76 | 检查复用改为内容指纹与分步复用 | 已完成 · `check_record` 记录整档/步骤内容指纹并支持同输入通过步骤借用；`check_runner` 接入且保持旧记录回退；用例通过 |
 | plan-63 | 验证顺序纪律：便宜的先跑，昂贵的只跑一次 | 已完成 · `testplan.md` §1.3 的纪律 4、5：单章／单用例 → 四问 → 内容门禁全集，`make.py deliver`／`make.py print` 只在前面全绿后跑一次；改步骤表先跑 `--only architecture,script_contract` 与 `test_toolchain_contract`；台账改完跑 `plan_coverage` 校验行形状。`CLAUDE.md` 指向这一节。 |

@@ -287,6 +287,7 @@ bookwright/docs/managements/        # 管理文档；总索引在 bookwright/REA
 | `render/artifact_manifest.py` | 交付记录与新鲜度判据：交付时把正文摘要与每份产物写进 `state/artifacts.json`，`--check` 比对摘要，产物来自别的正文或记录缺失即点名；`dist/` 里没有产物就没有可判的东西，不算失败。 |
 | `_browser.py` | One place that launches the browser the renderers need. |
 | `_config.py` | Single source of truth for one book's layout and toolchain policy. |
+| `_config_load.py` | 书目发现（根解析、容器书目、checkout 回落）与策略文件加载/合并；`_config.py` 转出这些名字并保留 `Config` 与活动书门面。 |
 | `_config_schema.py` | The configuration registry: which key belongs to which file, and who reads it. |
 | `_books.py` | 书根判据（标准/铺平/容器三种布局）、容器里的书目发现与「唯一一本书」的选取。 |
 | `_coverage.py` | The coverage gate: measure the fast suite, then ratchet every file's own number. |
@@ -403,7 +404,7 @@ bookwright/docs/managements/        # 管理文档；总索引在 bookwright/REA
 
 夹具与工具以 `_` 开头，其余是测试模块；目的取模块 docstring 首行。
 
-共 304 个测试模块、8 个夹具/工具模块。
+共 305 个测试模块、8 个夹具/工具模块。
 
 ### 夹具与工具
 
