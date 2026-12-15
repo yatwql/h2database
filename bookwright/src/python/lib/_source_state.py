@@ -132,10 +132,16 @@ def change_line(current: str, previous: str) -> tuple[str, bool]:
     if not os.path.isfile(previous):
         return "源码清单：首次 ingest（无上次记录可比）", True
     try:
-        same = _fsutil.read_text(previous) == _fsutil.read_text(current)
+        _fsutil.read_text(previous)
+        _fsutil.read_text(current)
     except OSError:
         return "源码清单：上次记录不可读，按已变化处理", True
     old, new = load(previous), load(current)
+    # `updated_at` records when the digest ran, not what it saw: two readings of the
+    # same tree differ in that field, so the pre-identity comparison ignores it.
+    same = {k: v for k, v in old.items() if k != "updated_at"} == {
+        k: v for k, v in new.items() if k != "updated_at"
+    }
     when = _stamp(previous)
     tail = f"，上次分析 {when}" if when else ""
     before, after = content_identity(old), content_identity(new)
@@ -153,36 +159,20 @@ _UPDATED: dict[str, str] = {}
 
 
 def updated_at(path: str) -> str:
-    """The day the analyzed tree last changed, as ``YYYY-MM-DD``.
+    """The day the source inventory was recorded, as ``YYYY-MM-DD``.
 
     The header shows it so a reader can tell "this book describes a tree from last week"
-    from "the tree moved under the book". A checkout answers with its newest commit —
-    that is the real edit time, not the clone time — and anything else falls back to the
-    directory's own mtime. Cached per path: the header redraws on every keypress.
+    from "the tree moved under the book". The inventory records the day the digest ran
+    (``updated_at``); records written before that field existed fall back to the file's
+    own mtime. It never asks git, so commits to the toolchain in the same repository
+    do not move the source date. Cached per path: the header redraws on every keypress.
     """
     if not path:
         return ""
     if path in _UPDATED:
         return _UPDATED[path]
-    day = ""
-    try:
-        import subprocess  # local: a header does not pay for an import it never needs
-
-        done = subprocess.run(
-            ["git", "-C", path, "log", "-1", "--format=%cs"],
-            capture_output=True,
-            text=True,
-            encoding="utf-8",
-            check=False,
-        )
-        if done.returncode == 0:
-            day = (done.stdout or "").strip()
-    except OSError:  # no git: fall through to the mtime
-        day = ""
-    if not day and os.path.isdir(path):
-        try:
-            day = datetime.date.fromtimestamp(os.path.getmtime(path)).isoformat()
-        except OSError:
-            day = ""
+    day = str(load(path).get("updated_at") or "")
+    if not day:
+        day = _stamp(path)
     _UPDATED[path] = day
     return day

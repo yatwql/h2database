@@ -317,7 +317,9 @@ def summary() -> dict:
         "log_level": get("log.level") if "log.level" in spec_table() else "",
         "llm_provider": get("llm.provider"),
         "source_dir": _source_dir(),
-        "source_updated": _source_state.updated_at(_source_dir()),
+        "source_updated": _source_state.updated_at(
+            _config.state_path("source-inventory.json")
+        ),
         "llm_spend": spend_summary(),
         "volume_margin": volume_summary(),
         "tool_version": _config.versions()["tool"],
