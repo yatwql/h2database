@@ -70,17 +70,25 @@ def _caption_shape(text: str, lines: list[str], mask: list[bool], figures: dict)
         "max_chars": 35,
     }
     verbs = tuple(_config.CAPTIONS.get("leading_verbs") or ())
+    vague = tuple(_config.CAPTIONS.get("vague_trailing") or ())
+    no_verb = 0
+    out_of_band = 0
+    for title in caption_titles:
+        length = len(title)
+        if not preset["min_chars"] <= length <= preset["max_chars"]:
+            out_of_band += 1
+            continue
+        if any(title.endswith(tail) and length - len(tail) <= 4 for tail in vague):
+            continue
+        if verbs and title[:2] not in verbs:
+            no_verb += 1
     return {
         "caption_min": min(lengths, default=0),
         "caption_max": max(lengths, default=0),
         "caption_count": len(lengths),
         "caption_avg": round(sum(lengths) / len(lengths), 1) if lengths else 0,
-        "caption_out_of_band": sum(
-            1 for length in lengths if not preset["min_chars"] <= length <= preset["max_chars"]
-        ),
-        "caption_no_verb": sum(
-            1 for title in caption_titles if verbs and title[:2] not in verbs
-        ),
+        "caption_out_of_band": out_of_band,
+        "caption_no_verb": no_verb,
         "figure_refs": figure_refs,
         "image_figures": sum(1 for line in lines if _mdutil.IMAGE_FIGURE_RE.match(line)),
         "ascii_markers": text.count(_mdfigures.ASCII_MARK),

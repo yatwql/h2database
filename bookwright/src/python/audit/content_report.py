@@ -188,14 +188,24 @@ def _derived(
         findings.append(f"日志含 {logs['errors']} 条 ERROR")
     if logs["warnings"]:
         findings.append(f"日志含 {logs['warnings']} 条 WARNING")
-    if captions["out_of_band"]:
-        findings.append(f"图注长度越出正常带的 {captions['out_of_band']} 条")
+    accepted = _baseline("captions").get("accepted") or []
+    accepted_verbs = sum(1 for entry in accepted if entry.endswith("::NO_VERB"))
+    accepted_length = sum(
+        1 for entry in accepted if entry.endswith(("::TOO_SHORT", "::TOO_LONG"))
+    )
+    new_verbs = max(0, captions["no_verb"] - accepted_verbs)
+    new_lengths = max(0, captions["out_of_band"] - accepted_length)
+    if new_lengths:
+        findings.append(f"图注长度越出正常带（基线外）{new_lengths} 条")
+    if new_verbs:
+        findings.append(f"图注缺前置动词（基线外）{new_verbs} 条")
     merged = next((item for item in products if item["name"] == "Markdown"), {})
     hidden = (merged.get("metrics") or {}).get("image_figures", 0)
     manuscript_images = sum(row["image_figures"] for row in chapters)
-    if manuscript_images and not hidden:
+    if manuscript_images and not hidden and figurequality.configured_form() != "ascii":
         findings.append(
-            f"手稿有 {manuscript_images} 行图片引用，合并稿里是 0 行（ascii 形态不渲染图片）"
+            f"手稿有 {manuscript_images} 行图片引用，合并稿里是 0 行"
+            f"（配置形态 {figurequality.configured_form()} 不渲染图片）"
         )
     if not findings:
         findings.append("未发现缺失产物、缺失手稿、字体或日志问题")
@@ -206,8 +216,8 @@ def _derived(
         suggestions.append("检查字体栈：未嵌入字体在别的机器上会换字形")
     if logs["warnings"] or logs["errors"]:
         suggestions.append(f"复核 logs/{_config.app_name()}.log 中的 WARNING/ERROR 条目")
-    if captions["out_of_band"]:
-        suggestions.append("按 `captions.py` 的报告逐条修改越界图注，再写回手稿")
+    if new_lengths or new_verbs:
+        suggestions.append("按 `captions.py` 的报告逐条修改基线外的图注，再写回手稿")
     return findings, suggestions
 
 
