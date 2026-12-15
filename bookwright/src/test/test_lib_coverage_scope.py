@@ -71,6 +71,51 @@ class ScopeTest(unittest.TestCase):
         self.assertEqual(judged, expected)
 
 
+class MeasuredCommandTest(unittest.TestCase):
+    """How the measured run is split: the suite, once, into one `.coverage` file."""
+
+    def modules(self, *available):
+        return mock.patch.object(
+            _coverage.importlib.util,
+            "find_spec",
+            side_effect=lambda name: object() if name in available else None,
+        )
+
+    def test_pytest_cov_shards_the_suite_the_way_tests_does(self):
+        with (
+            self.modules("pytest", "pytest_cov", "xdist"),
+            mock.patch.object(_coverage._parallel, "test_workers", return_value=4),
+        ):
+            command = _coverage.measured_command(["-m", "tier_fast"], "src/test")
+        self.assertEqual(command[0], _coverage.PY)
+        self.assertIn("--cov=src/python", command)
+        self.assertIn("--cov-branch", command)
+        self.assertEqual(command[command.index("-n") + 1], "4")
+        self.assertEqual(command[command.index("--dist") + 1], "loadfile")
+        self.assertEqual(command[-1], "src/test")
+
+    def test_a_single_worker_keeps_the_run_in_one_process(self):
+        with (
+            self.modules("pytest", "pytest_cov", "xdist"),
+            mock.patch.object(_coverage._parallel, "test_workers", return_value=1),
+        ):
+            command = _coverage.measured_command([], "src/test")
+        self.assertNotIn("-n", command)
+        self.assertIn("--cov=src/python", command)
+
+    def test_without_pytest_cov_the_run_is_a_serial_coverage_run(self):
+        with self.modules("pytest"):
+            command = _coverage.measured_command([], "src/test")
+        self.assertEqual(command[:3], [_coverage.PY, "-m", "coverage"])
+        self.assertNotIn("--cov=src/python", command)
+
+    def test_without_pytest_the_suite_is_discovered_under_coverage(self):
+        with self.modules():
+            command = _coverage.measured_command([], "src/test")
+        self.assertIn("unittest", command)
+        self.assertIn("discover", command)
+
+
 class NarrowedJudgingTest(unittest.TestCase):
     """The two per-file mechanisms, and the run that feeds them."""
 

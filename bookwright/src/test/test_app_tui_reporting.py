@@ -155,10 +155,6 @@ class MenuEstimateTest(unittest.TestCase):
         self.assertGreater(high, low)
 
 
-if __name__ == "__main__":
-    unittest.main()
-
-
 class SharedFormattingTest(unittest.TestCase):
     """CLI, Web and TUI consume the same canonical progress lines."""
 
@@ -190,3 +186,7 @@ class SharedFormattingTest(unittest.TestCase):
 
     def test_plain_text_without_make_markers_is_preserved(self):
         self.assertEqual(self.tui.progress.format_output("build", "done"), "done")
+
+
+if __name__ == "__main__":
+    unittest.main()

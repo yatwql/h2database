@@ -274,8 +274,9 @@ class MakeDriverTest(unittest.TestCase):
             redirect_stdout(io.StringIO()),
         ):
             self.make.coverage(**kwargs)
-        # the first call erases stale data; the one that names the tier is the measured run
-        return next(command for command in calls if "run" in command)
+        # the first call erases stale data; the measured run is the one that names the
+        # suite (serial `coverage run` or the pytest-cov sharded command)
+        return next(command for command in calls if command[-1].endswith("test"))
 
     def test_coverage_default_measures_the_fast_tier_only(self):
         self.assertIn("tier_fast", self._cover())
