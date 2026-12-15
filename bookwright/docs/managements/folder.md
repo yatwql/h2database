@@ -185,7 +185,7 @@ bookwright/docs/managements/        # 管理文档；总索引在 bookwright/REA
 | `requirement_trace.py` | Trace each requirement to the check that proves it. |
 | `review_packet.py` | Build a scoped review packet: only the failures, only the lines around them. |
 | `scorecard.py` | Six-dimension release scorecard. |
-| `content_report.py` | 产物与手稿全维度分析报告：聚合 artifacts.json、dist 产物、手稿 baselines 与日志，输出 Markdown/JSON 表格（CLI/Web/TUI 共用）。 |
+| `content_report.py` | 产物与手稿全维度分析报告：读数全部来自 `lib/metrics.py`（与快照比对同一套维度），只做聚合与呈现——总览、产物总览/逐产物详情、逐章手稿质量、图注与图例状态、日志与发现；Markdown/JSON 两形（CLI/Web/TUI/Agent 共用）。 |
 | `script_contract.py` | Verify every tool script honours the shared CLI contract. |
 | `smart.py` | Smart audit: count diagrams per ### sub-chapter, aggregating from #### children. |
 | `source_refs.py` | Source freshness check — detect stale ClassName.java:lineno references in documentation. |
@@ -324,10 +324,11 @@ bookwright/docs/managements/        # 管理文档；总索引在 bookwright/REA
 | `fonts.py` | Resolve a font stack from the fonts this machine actually has. |
 | `frontmatter.py` | Split the merged manuscript into its cover block and its body. |
 | `layout.py` | Layout parameters as one validated object. |
-| `metrics.py` | Measure a manuscript and its artifacts the same way twice, so two of them can be compared. |
+| `metrics.py` | 快照比对与内容报告共用的维度层：手稿（结构、句长、图注长度/动词/图片形态、坐标、密度）与产物（页数、字体、版式、文本层、图片、链接、表格）各一份读数，两边引用同一批键。 |
 | `_compare.py` | 比对命令本体：量一份快照、打印、再落一份报告。 |
 | `pdf_layout.py` | Typography measured from a PDF: body size, leading, column, density. |
 | `pdf_pages.py` | Every page's text layer, in page order, from as many processes as fit. |
+| `pdf_fonts.py` | Font dictionaries of one PDF: families, embedded flags, Type3 glyphs — read once, by the delivery judge and the content report together. |
 | `_mdfigures.py` | 一张图只有一个图源：图片行，或它背后的 ASCII 兜底。 |
 | `reader.py` | Reader-side metrics: six proxies for "can a reader follow this", per chapter. |
 | `status.py` | One human-readable account of what a run actually did. |
@@ -406,7 +407,7 @@ bookwright/docs/managements/        # 管理文档；总索引在 bookwright/REA
 
 夹具与工具以 `_` 开头，其余是测试模块；目的取模块 docstring 首行。
 
-共 308 个测试模块、8 个夹具/工具模块。
+共 309 个测试模块、8 个夹具/工具模块。
 
 ### 夹具与工具
 
@@ -630,6 +631,7 @@ bookwright/docs/managements/        # 管理文档；总索引在 bookwright/REA
 | `test_manuscript_rewrite.py` | 四种改写各一条子命令：拆句提案在子句边界上切、跨行／从句／受保护片段各报自己的理由、`--take` 才落盘且第二遍无动作；裸图号改回唯一写法且与 `content_contract` 读同一批变体、枚举引用与断掉的图片行各报一类；图注只在图的门禁不认它时才由声明行推出，合规则的图注不动；模板围栏只定位不落笔；四条子命令声明的门禁都是 `make.py` 的真步骤。 |
 | `test_manuscript_rewrite_parity.py` | 同夹具同答案：正文块的切法与 `content_contract` 的段落解析一致，图注形状与 `captions` 的四条规则同结论。 |
 | `test_lib_pdf_pages.py` | The whole-document page walk: same text, same order, from more than one process. |
+| `test_lib_pdf_fonts.py` | Font dictionaries: embedded programs (direct and descendant), Type3 fonts and their glyphs, subset prefixes stripped from families. |
 | `test_lib_perfhistory.py` | The timing history is a file format: one JSON line per run, newest last. |
 | `test_lib_proc.py` | One bounded child run: the group is started, and a timeout takes the grandchildren too. |
 | `test_lib_stages.py` | Stage lines: the renderer prints them, the step runner reads and sums them back. |

@@ -222,4 +222,5 @@
 
 
 - **覆盖率量测并行化**：`make.py cover` 的量测改由 `pytest-cov` 分派到 xdist worker（`-n --dist loadfile`，worker 数取 `test_workers`），会话结束合并各 worker 数据；完整快档逐文件读数与串行一致，没有 `pytest-cov` 时退回串行 `coverage run`。`tests` 的 junit 报告与只判变更文件的棘轮口径不变。（`plan-79`）
+- **内容报告与快照比对共用维度层**：报告读数全部来自 `lib/metrics.py`（快照比对同一批键），产物读页数/字体/版式/文本层/图片/链接/表格，手稿读结构/句长/图注长度带与前置动词/图片形态/坐标/密度；`metrics` 补上图注与图片形态维度，快照比对同步得到；字体字典读取下沉 `lib/pdf_fonts.py`，交付判据与报告共用；CLI/Web/TUI 与 Agent 的 `--json` 读同一份结构。（`plan-85`、`rf-392`）
 - **核心进度模块去重与用例守卫归位**：`tui.py` 去掉与 `core/progress.py` 重复的 `LOG_LINE`，删除无读者的 `tui_progress.py` 兼容壳；`test_app_tui_reporting.py` 的用例类回到 `__main__` 守卫之前。（`rf-390`）

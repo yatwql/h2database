@@ -1,5 +1,5 @@
 > 涵盖版本：0.9
-> 归档时间：2026-12-15
+> 归档时间：2026-12-16
 # 实施与维护计划
 
 > 软件：bookwright — 源码分析成书工具 v0.9-dev
@@ -151,3 +151,4 @@
 | # | 项 | 验收 |
 | --- | --- | --- |
 | plan-79 | 覆盖率量测与测试步骤合并 | 已完成 · 覆盖率量测改由 `pytest-cov` 分派到 xdist worker（`-n --dist loadfile`，worker 数取 `test_workers`），会话结束合并各 worker 数据；完整快档逐文件读数与串行一致（227 个文件 0 差异），无 `pytest-cov` 时退回串行 `coverage run`；`tests` 的 junit 与只判变更文件的棘轮口径不变 |
+| plan-85 | 全维度分析报告与快照比对共用维度层 | 已完成 · 内容报告读数全部来自 `lib/metrics.py`（与快照比对同一批键）：产物读页数/字体/版式/文本层/图片/链接/表格，手稿读结构/句长/图注长度带与前置动词/图片形态/坐标/密度；`metrics` 补上图注与图片形态维度，快照比对同步得到；字体字典读取下沉 `lib/pdf_fonts.py`；CLI/Web/TUI 与 Agent 的 `--json` 读同一份结构；设计与动作见 `docs/plan/report-dimensions/` |
