@@ -305,6 +305,25 @@ class PushCoverageTest(unittest.TestCase):
             self.runner.run("quick", archive=False)
         self.assertNotIn(self.runner.COVERAGE_STEP, steps)
 
+    def test_a_gate_started_inside_a_test_adds_no_coverage_step(self):
+        """`run_step` sets `BOOK_TEST_MODE` for the suite; a nested runner must not measure."""
+        steps = []
+
+        def fake(step, *_args, **_kwargs):
+            steps.append(step)
+            return {"step": step, "code": 0}
+
+        with (
+            mock.patch.object(self.runner, "covers_source", return_value=True),
+            mock.patch.dict(self.runner.os.environ, {"BOOK_TEST_MODE": "1"}),
+            mock.patch.object(self.runner, "run_step", side_effect=fake),
+            mock.patch.object(self.runner._record, "borrowed_from_tier", return_value=()),
+            mock.patch.object(self.runner, "_repeated_run", return_value={}),
+            redirect_stdout(io.StringIO()),
+        ):
+            self.runner.run("quick", archive=False)
+        self.assertNotIn(self.runner.COVERAGE_STEP, steps)
+
     def test_the_step_comes_after_the_tier_own_steps(self):
         self.assertEqual(
             self.runner.scoped_steps(("lint", "tests"), True),
