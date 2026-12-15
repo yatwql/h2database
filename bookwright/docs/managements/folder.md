@@ -213,6 +213,7 @@ bookwright/docs/managements/        # 管理文档；总索引在 bookwright/REA
 | `draft_paragraph.py` | Draft one paragraph with the model and leave it as a proposal — never as manuscript. |
 | `fetch_source.py` | Clone the configured source repository into ``books/<书标识>/srcref/``. |
 | `ledger.py` | Write the file-length ledger: the numbers a person should not be transcribing. |
+| `progress.py` | 三端共享的构建进度格式化：统一「构建产物」词汇、产物总步数与当前步骤描述、多步骤完成合并，并把 make 原始输出转成 CLI/Web/TUI 共用文本。 |
 | `menu.py` | Menu model and run reporting for the interactive channels. |
 | `review_merge.py` | Put the model's findings next to the gates' findings for one chapter. |
 | `review_paragraph.py` | Cross-review one written section with the model, and keep only findings it can prove. |
