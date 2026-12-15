@@ -907,13 +907,18 @@ def main(argv: list[str] | None = None) -> int:
 
     if args.command == "cover":
         # The bound is the caller's (`coverage_timeout`); `--only` names source paths here.
-        return coverage(
+        code = coverage(
             full=args.full,
             update_baseline=args.update_baseline,
             judge=args.only or "",
             timeout=coverage_timeout(args.full),
             changed=args.changed,
         )
+        if code:
+            return code
+        # One measured run, two outputs: the report is rendered from the data the
+        # coverage step just wrote, never from a second run of the suite.
+        return _run_tool("audit/coverage_report.py")
     if args.command == "snapshot":
         return snapshot_pair(args.snapshot_label, args.snapshot_date)
     if args.command == "mutation":
