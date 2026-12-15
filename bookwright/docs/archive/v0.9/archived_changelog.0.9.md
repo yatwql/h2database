@@ -201,3 +201,7 @@
 ## [0.9-dev]（已归档：长句比整改，2026-12-15）
 
 - **手稿长句比棘轮整改**（`plan-81`）：用 `manuscript/split_long.py --max-chars 60` 拆分 `ch10-locking-concurrency.md` 3 句、`ch6-1-data-structures.md` 2 句，只改分句标点为句号；两章长句比 23.4%→22.4%、19.0%→18.8%，回到记录值以内，`prose_quality --ratchet` 全章通过。
+
+## [0.9-dev]（已归档：风格警告清理，2026-12-15）
+
+- **手稿 advisory 风格警告清理**（`plan-82`）：改正 appendix-a、ch10、ch6-1 的 8 条 `structure.py` warning（内联代码、禁用语、弱动词、重复连接词），`structure.py` 风格检查 0 warnings。

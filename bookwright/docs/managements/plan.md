@@ -11,7 +11,7 @@
 
 ## 概述
 
-在办 8 项：P1 空、P2 2 项（**plan-79**、**plan-83**）、P3 1 项（**plan-82**）、P4 5 项（**plan-4**、**plan-6**、**plan-12** 先决门槛不在本仓；**plan-43**、**plan-50** 先决门槛是「`diagram_form` 是否切 `image`」的决定，暂缓）
+在办 7 项：P1 空、P2 2 项（**plan-79**、**plan-83**）、P3 空、P4 5 项（**plan-4**、**plan-6**、**plan-12** 先决门槛不在本仓；**plan-43**、**plan-50** 先决门槛是「`diagram_form` 是否切 `image`」的决定，暂缓）
 单项的范围、验收与事实位只在本文维护；系统怎么搭见 `technical.md`，怎么验证见
 `testplan.md`。
 
@@ -60,19 +60,6 @@
 **事实位**：`docs/plan/coverage-measure/`；实现见 `src/python/lib/_coverage.py`、`src/python/check_runner.py`。
 
 ### P3 — 预期实施，有空时安排
-
-#### `plan-82` 手稿结构/style advisory 警告清理
-**状态**：待办。
-
-**现状**：`structure.py` 报 8 条 advisory warning（中英混合内联代码、弱动词构造等），不阻塞但属文风欠账。
-
-**动作**：按 `docs/plan/style-warnings/` 逐条修订措辞与行内代码标记，不动事实、图号与源码坐标。
-
-**验收**：`structure.py` warning 收敛到 0（或剩余均登记接受），手稿相关门禁无回归。
-
-**前置**：无。
-
-**事实位**：`docs/plan/style-warnings/`；读数入口 `audit/structure.py`。
 
 ### P4 — 先决门槛未过，暂缓
 

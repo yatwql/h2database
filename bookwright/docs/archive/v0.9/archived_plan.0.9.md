@@ -110,6 +110,7 @@
 
 | # | 项 | 验收 |
 | --- | --- | --- |
+| plan-82 | 手稿结构/style advisory 警告清理 | 已完成 · 逐条修订 appendix-a、ch10、ch6-1 的 8 条 warning（内联代码、禁用语、弱动词、重复连接词）；`structure.py` 0 warnings |
 | plan-81 | 手稿长句比棘轮超限整改 | 已完成 · `split_long.py` 定点拆分 ch10/ch6-1 长句（共 5 句，只切分句标点）；ch10 23.4%→22.4%、ch6-1 19.0%→18.8%，`prose_quality --ratchet` 全章通过 |
 | plan-77 | 混合变更按域组合检查档位 | 已完成 · `auto_mode` 对已知多域取各域步骤并集（代码域用 `p0`，步骤按名去重）；`staged`/单域/基础设施仍保持原判据，`run()` 接入混合计划 |
 | plan-80 | 拆分 `lib/_config.py` | 已完成 · 书目发现与策略加载下沉到 `lib/_config_load.py`，`_config.py` 978→890 行；`ConfigError` 同一对象、门面 patch 点保持，配置/隔隔离/契约用例通过 |
