@@ -404,7 +404,7 @@ bookwright/docs/managements/        # 管理文档；总索引在 bookwright/REA
 
 夹具与工具以 `_` 开头，其余是测试模块；目的取模块 docstring 首行。
 
-共 305 个测试模块、8 个夹具/工具模块。
+共 304 个测试模块、8 个夹具/工具模块。
 
 ### 夹具与工具
 
@@ -609,7 +609,6 @@ bookwright/docs/managements/        # 管理文档；总索引在 bookwright/REA
 | `test_lib_punctuation.py` | 四份中文标点集合归语言包：句末／子句／行末三类都从 `punctuation` 段读，换一份语言包取值跟着变；站点与判据读同一个来源。 |
 | `test_lib_metrics.py` | Measurements that a quality comparison quotes: one manuscript, one artifact. |
 | `test_lib_coverage_scope.py` | 覆盖率门禁的收窄判定：`cover --only`／`--changed` 只收窄逐文件下限与棘轮看哪些文件，量测仍是整条快档套件；三种路径写法归同一键、空改动集明确跳过、重记基线写全树、note 记实际档位。 |
-| `test_lib_coverage_parallel.py` | 覆盖率并行量测：xdist 与 coverage 并行数据的插件启动/合并、worker 数与串行回退、`--changed` 判定口径不变。 |
 | `test_lib_num_and_mdfigures.py` | 数值强制的默认值，以及「一条图源只属于一条图注」的取舍：ascii 丢图片行保留中间正文、image 丢围栏保留图片、非图引用不动。 |
 | `test_lib_boxgraph.py` | 把围栏读成框而不是角字：同一行多个框、三上两下、嵌套、缺底边、底边错列、底边偏窄、无框图形，以及行墙错列（按显示列判、先定归属：兄弟框/嵌套/连接行/树形行不算这个框的行）。 |
 | `test_manuscript_repair_boxes.py` | 把歪掉的框边推回它自己的墙列：短了补、长了收、角后内容不被吃掉、墙列不一致时留给人、干净图无动作；词内列不作候选（两行同名取更长者），会切断名字的边改取整词边界；`--apply` 把修好的围栏写回手稿（第二遍无动作、只报拒修的围栏），文本报告逐条点名它改了什么。 |
