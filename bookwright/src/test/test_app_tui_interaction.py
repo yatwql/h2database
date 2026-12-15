@@ -476,10 +476,10 @@ class TuiInteractionTest(unittest.TestCase):
 
     def test_a_step_line_names_the_artifact_not_the_script(self):
         cases = {
-            "  .. to_pdf": "标准版 PDF：开始",
-            "  ok   to_pdf (12.34s)": "标准版 PDF：完成（12.34s）",
-            "  .. verify_print": "印刷版 PDF · 校验：开始",
-            "=== make deliver: 6 step(s) ===": "交付：6 步",
+            "  .. to_pdf": "构建产物 4/5 · 标准版 PDF（第 1/2 步：生成标准版 PDF）：开始",
+            "  ok   to_pdf (12.34s)": "构建产物 4/5 · 标准版 PDF（第 1/2 步：生成标准版 PDF）：完成（12.34s）",
+            "  .. verify_print": "构建产物 5/5 · 印刷版 PDF（第 2/2 步：校验印刷版 PDF）：开始",
+            "=== make deliver: 6 step(s) ===": "",
         }
         for raw, expected in cases.items():
             with self.subTest(line=raw):
@@ -489,11 +489,13 @@ class TuiInteractionTest(unittest.TestCase):
         # Markdown is cover_stats then rebuild_merged; two `完成` lines read as two files
         done = self.tui._Completion()
         self.assertIsNone(done.feed("  ok   cover_stats (0.13s)"))
-        self.assertEqual(done.feed("  ok   rebuild_merged (0.07s)"), "Markdown：完成（0.20s）")
+        self.assertEqual(done.feed("  ok   rebuild_merged (0.07s)"), "构建产物 1/5 · Markdown：完成（共 2 步，0.20s）")
 
     def test_a_single_step_artifact_still_reports_its_own_time(self):
         done = self.tui._Completion()
-        self.assertEqual(done.feed("  ok   to_epub (2.51s)"), "EPUB：完成（2.51s）")
+        self.assertEqual(
+            done.feed("  ok   to_html (2.51s)"), "构建产物 2/5 · HTML：完成（共 1 步，2.51s）"
+        )
 
     def test_a_garbled_duration_does_not_break_the_run(self):
         done = self.tui._Completion()
@@ -552,8 +554,8 @@ class TuiInteractionTest(unittest.TestCase):
             redirect_stdout(buffer),
         ):
             text = self.tui.run_entry("build", "手稿 → Markdown + HTML")
-        self.assertIn("正在重建 Markdown 与 HTML", buffer.getvalue())
-        self.assertIn("已重建：合并 Markdown 与 HTML", text)
+        self.assertIn("正在构建 Markdown 与 HTML", buffer.getvalue())
+        self.assertIn("已构建：合并 Markdown 与 HTML", text)
 
     def test_a_long_run_says_it_is_still_alive_every_tick(self):
         """The header promises progress every ten seconds; a slow step must deliver it."""
@@ -578,7 +580,7 @@ class TuiInteractionTest(unittest.TestCase):
             redirect_stdout(buffer),
         ):
             self.tui.run_entry("deliver-all", "全部产物")
-        self.assertIn("仍在进行", buffer.getvalue())
+        self.assertIn("仍在构建", buffer.getvalue())
 
     def test_a_failed_run_says_the_artifacts_were_not_updated(self):
         outcome = self.menu.Outcome(

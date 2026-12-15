@@ -54,11 +54,11 @@ class ProgressLinesTest(unittest.TestCase):
 
     def test_a_repeated_stage_is_printed_once(self):
         out = self.run_with(["  .. to_pdf", "  .. to_pdf"])
-        self.assertEqual(out.count("标准版 PDF：开始"), 1)
+        self.assertEqual(out.count("标准版 PDF（第 1/2 步：生成标准版 PDF）：开始"), 1)
 
     def test_a_blank_line_is_ignored(self):
         out = self.run_with(["   ", "  .. to_pdf"])
-        self.assertEqual(out.strip().count("标准版 PDF：开始"), 1)
+        self.assertEqual(out.strip().count("标准版 PDF（第 1/2 步：生成标准版 PDF）：开始"), 1)
 
     def test_a_log_line_loses_its_timestamp(self):
         out = self.run_with(["2026-01-01 00:00:00 INFO x Rendered 20 chapter part(s)"])
@@ -67,8 +67,8 @@ class ProgressLinesTest(unittest.TestCase):
 
     def test_a_failure_closes_the_artifact_line(self):
         out = self.run_with(["  .. to_pdf", "  FAIL to_pdf (rc=1)"])
-        self.assertIn("标准版 PDF：开始", out)
-        self.assertIn("标准版 PDF：失败（rc=1）", out)
+        self.assertIn("第 1/2 步：生成标准版 PDF）：开始", out)
+        self.assertIn("失败（rc=1）", out)
 
     def test_developer_detail_stays_out_of_the_terminal(self):
         out = self.run_with(["h2-source-code-analysis.md   2.34 MB   2026-11-26"])
@@ -76,7 +76,7 @@ class ProgressLinesTest(unittest.TestCase):
 
     def test_the_run_ends_with_one_verdict_line(self):
         out = self.run_with(["  .. to_pdf"])
-        self.assertIn("✅ 完成 2 份产物", out)
+        self.assertIn("✅ 共构建 2 份产物", out)
 
     def test_a_finished_run_lists_what_it_produced(self):
         sizes = [("标准版 PDF", "920 页 / 7.49 MB"), ("EPUB", "0.63 MB")]
@@ -108,12 +108,16 @@ class StepFailureLineTest(unittest.TestCase):
     def test_a_failed_step_is_reported_with_its_reason(self):
         tui = _fixture.load_module(_fixture.build_book(tempfile.mkdtemp()), "tui")
         done = tui._Completion()
-        self.assertEqual(done.feed("  FAIL to_epub (timeout)"), "EPUB：失败（timeout）")
+        self.assertEqual(
+            done.feed("  FAIL to_epub (timeout)"),
+            "构建产物 3/5 · EPUB（第 1/3 步：生成 EPUB）：失败（timeout）",
+        )
 
     def test_the_stage_line_names_the_artifact_that_failed(self):
         tui = _fixture.load_module(_fixture.build_book(tempfile.mkdtemp()), "tui")
         self.assertEqual(
-            tui._stage_text("  FAIL verify_pdf (exit 1)"), "标准版 PDF · 校验：失败（exit 1）"
+            tui._stage_text("  FAIL verify_pdf (exit 1)"),
+            "构建产物 4/5 · 标准版 PDF（第 2/2 步：校验标准版 PDF）：失败（exit 1）",
         )
 
 
