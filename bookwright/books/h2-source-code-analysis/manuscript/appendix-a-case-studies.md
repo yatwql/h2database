@@ -29,7 +29,7 @@ Parser、Optimizer、TableFilter、B-Tree、Page Cache 与 FileStore 八个层�
 
 如图 A-1 所示，全链路泳道图给出整体形貌；后续 A-2 至 A-6 各自聚焦一个
 子阶段。读者若只想了解整体，可只读 §A.1.1 与 §A.1.8。若想深入某一步，
-可沿 `详见 §X.Y` 跳转回原章节。
+可沿 §X.Y 的指路跳转回原章节。
 
 **图 A-1: 串联 SELECT 八泳道执行轨迹**
 
@@ -702,7 +702,7 @@ TableFilter 把过滤条件下推给索引。B-Tree 的 Page Pointer 把逻辑�
 其他会话可见。
 
 为了让叙事可被源码逐行追溯，案例使用如下脚本作为运行实例。所有 §X.Y 反向
-引用、`ClassName.java:行号`、字段名均以仓库当前主分支 (`org/h2/...`) 为
+引用、`ClassName.java` 的行号、字段名均以仓库当前主分支 (`org/h2/...`) 为
 准；与案例 A 一致，文中不再重复打印每一行 SQL 的 AST/计划，而是聚焦在
 TransactionStore 状态、`MVMap` 根引用、Undo Log、可见性翻转与 Chunk 持久
 化这一条主线上。
@@ -1272,7 +1272,7 @@ A.2 的"提交全链路"推广为"crash + recovery 全链路"。
 本案例关注的是"启动路径"：从 `MVStore.open()` 到对外开放写入之间。恢复子系统经过的 8 个流水线步骤。每一步都需要在"前向推进"与"回退到上一已知良好状态"之间做出明确决策。决策依据则来自磁盘上的校验信息以及 Undo Log map 名后缀（详见 §9.7.1）。
 
 为了让讨论具体化，本案例使用如下运行示例：一个 H2 数据库在崩溃前已经成功提交了 3 个事务（生成 Chunk 1、Chunk 2、Chunk 3）。最新的 File Header 双副本指向 Chunk 3。第 4 个事务正在写入：Chunk 4 的 Header 与若干 Page 已经落盘，
-但写到 Chunk 4 Footer 的最后 64 字节时操作系统断电。Footer 中的 Fletcher-32 字段尚未更新；同时 File Header 副本仍然停留在指向 Chunk 3 的旧版本上。我们将以这一实例贯穿全篇，明确每个分支的决策点。
+但写到 Chunk 4 Footer 的最后 64 字节时操作系统断电。Footer 中的 Fletcher-32 字段尚未更新；同时 File Header 副本仍然停留在指向 Chunk 3 的旧版本上。下文以这一实例贯穿全篇，明确每个分支的决策点。
 
 ### A.3.1 崩溃发生场景：第 4 个事务写到一半
 
@@ -1339,7 +1339,7 @@ A.2 的"提交全链路"推广为"crash + recovery 全链路"。
 如图 A-13 所示，进程内存中的 `committingTransactions` BitSet、`undoLogs[]` 数组、所有 RootReference 链以及 dirty page 表都被无差别清除；恢复子系统能够利用的输入只有磁盘上残留的字节流（详见 §9.7.6）。
 Chunk 4 的"半成品"特征是本案例两个分支的分水岭：File Header 仍然指向 Chunk 3。因此正常路径会先把 Chunk 3 当作起点；而 Chunk 4 的 Header 已经落盘，但 Footer 校验失败。因此异常路径会被触发——后续步骤将在同一棵决策树上把这两条分支收敛回一致状态。
 
-需要强调的一点是：H2 不依赖传统 WAL 进行重做。它依赖的是"最新一个完整 Chunk"的快照语义（详见 §9.4.2）。这意味着崩溃后丢失的最大粒度是"一个 Chunk 中所有 commit 的变更"。本案例中第 4 个事务的所有效果都将被丢弃。
+需要强调的一点是：H2 不依赖传统 WAL 重做事务。它依赖的是"最新一个完整 Chunk"的快照语义（详见 §9.4.2）。这意味着崩溃后丢失的最大粒度是"一个 Chunk 中所有 commit 的变更"。本案例中第 4 个事务的所有效果都将被丢弃。
 但这并不违反 ACID——T4 在 SQL 客户端那一侧从未收到 `COMMIT OK` 响应。
 
 为了让恢复决策更清晰，下面把崩溃发生前后磁盘上的"承诺位"摘录如下。承诺位即决定一段字节是否被恢复流程视为"已存在"的关键校验字段：
@@ -1630,7 +1630,7 @@ B-Tree 根重建后，`TransactionStore.open()` 被调用。它在 metaMap 中�
 原 UPDATE 的记录被 PUT 回旧值。这一步与 SQL 层的 ROLLBACK 命令走的是完全相同的代码路径——区别只在于 ROLLBACK 由用户线程触发，而恢复期的回滚由 `TransactionStore.open()` 在打开数据库时自动触发（详见 §9.7.4 阶段 5）。
 
 值得注意的是：在异常分支下，整个 Chunk 4 都被丢弃。这意味着 T4 的 undo log 事实上**根本没有写入磁盘**（它原本就在 Chunk 4 中），因此扫描 metaMap 时根本不会发现 `.undoLog.4`。本案例中 T4 的回滚动作其实是"零操作"——A.3.7 所描述的回滚流程，
-是在另一种崩溃场景下（Chunk 4 落盘成功、但 commit 阶段崩溃）触发的。我们仍然完整描述这条路径。以便读者理解恢复决策矩阵的两个相邻单元（详见 §9.7.7 中"事务写入 undo log 后崩溃"和"commit() 期间崩溃"两行）。
+是在另一种崩溃场景下（Chunk 4 落盘成功、但 commit 阶段崩溃）触发的。下文仍然完整描述这条路径。以便读者理解恢复决策矩阵的两个相邻单元（详见 §9.7.7 中"事务写入 undo log 后崩溃"和"commit() 期间崩溃"两行）。
 
 如果后缀是 `-`（COMMITTED），恢复路径会走 `commit(t, recovery=true)` 而非 rollback：CommitDecisionMaker 把 VersionedValueUncommitted 转换为 VersionedValue，
 去掉 operationId。这一动作是**幂等**的——崩溃前如果已经部分提交过。重做不会破坏一致性（详见 §9.7.6 末尾的"未决问题与解决方案"段落）。
