@@ -26,7 +26,7 @@ import time
 
 from lib import _config, _llm, _log
 
-from core import archives, snapshots
+from core import archives, progress, snapshots
 from core import snapshot_compare as compare_service
 
 PY_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -751,6 +751,7 @@ DISPATCH = {
 
 # Actions whose renderer step takes switches; forwarded to `analyze` as-is.
 ANALYZE_ACTIONS = frozenset({"analyze", "analyze-llm", "analyze-refresh", "analyze-markers"})
+ARTIFACT_ACTIONS = frozenset({"build", "deliver", "print", "deliver-all"})
 
 
 def run(action: str, **kwargs) -> tuple[int, str]:
@@ -838,10 +839,14 @@ def _dispatch(action: str, **kwargs) -> tuple[int, str]:
     if action == "llm-ask":
         return llm_ask(kwargs.get("prompt", ""), kwargs.get("scenario", "summary"))
     if action in ("build", "check", "test", "deliver", "print"):
-        return _dispatch_build(action, kwargs.get("on_progress"))
+        code, text = _dispatch_build(action, kwargs.get("on_progress"))
+        if action in ARTIFACT_ACTIONS:
+            text = progress.format_output(action, text)
+        return code, text
     if action == "deliver-all":
         # the longest action: without a callback the caller sees silence for minutes
-        return deliver_all(on_line=kwargs.get("on_progress"))
+        code, text = deliver_all(on_line=kwargs.get("on_progress"))
+        return code, progress.format_output(action, text)
     if action in ANALYZE_ACTIONS:
         LOG.info("action %s start", action)
         code, text = analyze(

@@ -22,18 +22,28 @@ import unicodedata
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from core import actions, menu, settings
+from core import actions, menu, progress, settings
+from core.progress import (
+    STEP_FAIL as STEP_FAIL,
+)
+from core.progress import (
+    STEP_OK as STEP_OK,
+)
+from core.progress import (
+    STEP_START as STEP_START,
+)
+from core.progress import (
+    _alive_text,
+)
+from core.progress import (
+    _Completion as _Completion,
+)
+from core.progress import (
+    _stage_text as _stage_text,
+)
 from lib import _config, _errors, _fsutil, _source_state, status
 
 from app import keys, tui_archives, tui_snapshots
-from app.tui_progress import (
-    STEP_FAIL,
-    STEP_OK,
-    STEP_START,
-    _alive_text,
-    _Completion,
-    _stage_text,
-)
 
 _fsutil.pin_stdout_utf8()
 
@@ -453,25 +463,15 @@ def _run_with_progress(action: str, label: str, force: bool) -> menu.Outcome:
     without polling. Consecutive repeats are collapsed so a spinner-free progress
     list stays readable.
     """
-    seen: set[str] = set()
+    lines = progress.ProgressLines(action)
     last = [""]
     began = [time.perf_counter()]
     stop = threading.Event()
 
-    completion = _Completion(menu.ORDERED_ARTIFACTS.get(action))
-
     def show(line: str) -> None:
-        if STEP_START.match(line):
-            text = completion.start(line)
-        elif STEP_OK.match(line) or STEP_FAIL.match(line):
-            # a multi-step artifact waits for its last step; do not fall back to the
-            # single-step completion text or the earlier step prints `完成` twice
-            text = completion.feed(line) or ""
-        else:
-            text = _stage_text(line)
-        if not text or text == last[0] or text in seen:
+        text = lines.feed(line)
+        if not text:
             return
-        seen.add(text)
         last[0] = text
         stamp = _duration(time.perf_counter() - began[0])
         sys.stdout.write(f"   [{stamp:>5}] {_c(text[:100], PALETTE['hint'])}\n")
