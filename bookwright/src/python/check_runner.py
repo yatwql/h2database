@@ -60,8 +60,7 @@ def book_root() -> str:
 def repo_relative(path: str) -> str:
     """`path` relative to the checkout, or itself when the two share no drive.
 
-    Windows raises `ValueError` for a path on `D:` measured from `C:`, and every caller
-    here only wants a readable name — a crash over "how do I print this" is not worth it.
+    Windows raises `ValueError` across drives; every caller only wants a readable name.
     """
     try:
         return os.path.relpath(path, repo_root()).replace(os.sep, "/")
@@ -144,6 +143,9 @@ MODE_DOMAINS = {
     "code": ("code",),
     "tests": ("tests",),
 }
+# Mixed-domain order, derived from the same table; `code` pays p0, the rest their own mode.
+DOMAIN_ORDER = tuple(domain for domains in MODE_DOMAINS.values() for domain in domains)
+MIXED_MODE = "mixed"
 
 
 # A changed path selects the gates and tests that can actually be wrong. The
@@ -236,11 +238,7 @@ def _inside_another_book(path: str) -> bool:
     infrastructure — that classification is what pulls every gate into a run.
     """
     target = os.path.realpath(path if os.path.isabs(path) else os.path.join(repo_root(), path))
-    active = os.path.realpath(book_root())
-    for root in _config.candidate_books(active):
-        real = os.path.realpath(root)
-        if real == active:
-            continue
+    for real in _record.other_book_roots(book_root()):
         if target == real or target.startswith(real + os.sep):
             return True
     return False
@@ -463,11 +461,8 @@ def _command(
 ) -> list[str] | None:
     """Shell command for one step (None means the step is skipped with a note)."""
     if step == "lint":
-        # The pinned ruff in bookwright/.venv is the authority; a ruff from PATH may be
-        # a different version with different rules (same reason the toolchain runs
-        # on .venv only). The config is passed explicitly: ruff discovers it from the
-        # working directory, and this runs from the repository root, so without it
-        # the gate silently linted with ruff's defaults instead of the book's rules.
+        # The pinned ruff in bookwright/.venv and its config are the authority: a ruff
+        # from PATH or from the repo root judges with other rules.
         config = ["--config", os.path.join(_config.TOOLCHAIN_ROOT, "pyproject.toml")]
         if importlib.util.find_spec("ruff") is not None:
             return [PY, "-m", "ruff", "check", *config, src_rel(), test_rel()]
@@ -478,13 +473,10 @@ def _command(
         return None
     if step == "lint-changed":
         files = [path for path in scoped_changes(domains) if path.endswith(".py")]
-        if not files:
+        if not files or importlib.util.find_spec("ruff") is None:
             return None
-        if importlib.util.find_spec("ruff") is not None:
-            # the lint configuration belongs to the toolchain, not to the book it serves
-            config = ["--config", os.path.join(_config.TOOLCHAIN_ROOT, "pyproject.toml")]
-            return [PY, "-m", "ruff", "check", *config, *files]
-        return None
+        config = ["--config", os.path.join(_config.TOOLCHAIN_ROOT, "pyproject.toml")]
+        return [PY, "-m", "ruff", "check", *config, *files]
     if step == "gates-changed":
         gates = gates_for_change(scoped_changes(domains))
         if not gates:
@@ -495,39 +487,19 @@ def _command(
         if not modules:
             return None
         tests_dir = repo_relative(os.path.join(book_root(), "src", "test"))
-        # Same tier filter as p0: a scoped run must stay in the fast tier,
-        # otherwise it can pull in the slow suites that spawned this selection.
-        return [
-            PY,
-            "-m",
-            "pytest",
-            "-q",
-            "-m",
-            "tier_fast",
-            *(os.path.join(tests_dir, f"{name}.py") for name in modules),
-        ]
+        # Same tier filter as p0: a scoped run must stay in the fast tier.
+        files = [os.path.join(tests_dir, f"{name}.py") for name in modules]
+        return [PY, "-m", "pytest", "-q", "-m", "tier_fast", *files]
     if step == "build":
         return [PY, os.path.join(PY_ROOT, "make.py"), "build"]
     if step == "fast-gates":
         return [PY, os.path.join(PY_ROOT, "make.py"), "check", "--only", FAST_GATES]
     if step == "gates":
-        return [
-            PY,
-            os.path.join(PY_ROOT, "make.py"),
-            "check",
-            "--keep-going",
-            "--skip",
-            DELIVERY_GATES,
-        ]
+        check = [PY, os.path.join(PY_ROOT, "make.py"), "check", "--keep-going"]
+        return [*check, "--skip", DELIVERY_GATES]
     if step == "artifact-gates":
-        return [
-            PY,
-            os.path.join(PY_ROOT, "make.py"),
-            "check",
-            "--keep-going",
-            "--only",
-            DELIVERY_GATES,
-        ]
+        check = [PY, os.path.join(PY_ROOT, "make.py"), "check", "--keep-going"]
+        return [*check, "--only", DELIVERY_GATES]
     if step == "tests":
         command = tests_command(marker)
         if command and command[1:3] == ["-m", "pytest"]:
@@ -546,21 +518,11 @@ def _command(
         # expensive steps have; the next round is ranked from it
         return [PY, "-m", "pytest", test_rel(), "-q", "-m", "tier_slow", "--durations=10"]
     if step == "order":
-        # test-order dependence: both passes are the probe's own, run at the same time,
-        # so this step does not wait for `tests` to hand it a report. A finished report
-        # (`junit`, from a `tests` step an earlier tier already ran) is still the
-        # normal-order pass: same pytest, same selection, nothing re-run
-        # No `-n` here, unlike `tests`: the probe asks what earlier modules leave behind
-        # in the process they ran in. Split the suite across workers and each worker gets
-        # a slice, so a leak between two modules that land on different workers is not
-        # observable and the reverse pass compares two different partitions instead of the
-        # reverse order — a cheaper probe that measures something else.
-        command = [
-            PY,
-            os.path.join(PY_ROOT, "audit", "order_dependence.py"),
-            "--marker",
-            MODE_MARKERS["p2"],
-        ]
+        # test-order dependence: both passes are the probe's own, and no `-n` — it asks
+        # what earlier modules leave behind in one process. A finished report (`junit`,
+        # from an earlier `tests`) is still the normal-order pass: nothing re-run.
+        probe = os.path.join(PY_ROOT, "audit", "order_dependence.py")
+        command = [PY, probe, "--marker", MODE_MARKERS["p2"]]
         return [*command, "--normal-junit", junit] if junit else command
     if step == "deliver":
         return [PY, os.path.join(PY_ROOT, "make.py"), "deliver"]
@@ -578,12 +540,46 @@ def resolve_mode(mode: str, staged: bool = False) -> str:
     key = ALIASES.get(mode, mode).lower()
     if key == "auto":
         key = auto_mode(staged)
-    if key not in MODES:
+    if key not in MODES and key != MIXED_MODE:
         raise SystemExit(
             f"error: unknown mode {mode!r}; expected auto|docs|manuscript|config|"
             "tests|code|quick|p0|p1|p2"
         )
     return key
+
+
+def domain_mode(domain: str) -> str:
+    """The mode one domain pays: `code` pays p0, the rest their own scoped tier."""
+    return "p0" if domain == "code" else domain
+
+
+def change_domains(staged: bool = False) -> set[str]:
+    """The domains the current change set touches (empty when nothing changed)."""
+    changed = staged_files() if staged else [*pushed_files(), *changed_files()]
+    return {domain_of(path) for path in changed}
+
+
+def mixed_steps(domains: tuple[str, ...]) -> tuple[str, ...]:
+    """Each domain's tier steps as one deduplicated union, in `MODE_DOMAINS` order."""
+    steps: list[str] = []
+    for domain in DOMAIN_ORDER:
+        if domain in domains:
+            for step in MODES[domain_mode(domain)][1]:
+                if step not in steps:
+                    steps.append(step)
+    return tuple(steps)
+
+
+def mode_plan(
+    key: str, staged: bool = False
+) -> tuple[str, tuple[str, ...], tuple[str, ...] | None, str]:
+    """Label, steps, domain scope and default marker for a resolved mode key."""
+    if key != MIXED_MODE:
+        label, steps = MODES[key]
+        return label, steps, MODE_DOMAINS.get(key), MODE_MARKERS.get(key, "")
+    domains = tuple(domain for domain in DOMAIN_ORDER if domain in change_domains(staged))
+    marker = MODE_MARKERS["p0"] if "code" in domains else ""
+    return "mixed-domain edit", mixed_steps(domains), domains, marker
 
 
 def auto_mode(staged: bool = False) -> str:
@@ -595,24 +591,19 @@ def auto_mode(staged: bool = False) -> str:
     can break everything. The rule is to run the widest tier the diff justifies and no
     wider — a push that carried only prose should not pay for the unit suite.
 
-    Anything mixed, unclassified, or infrastructure (workflows, dependencies, scripts)
-    falls back to `p1`: minutes of gates are cheap next to guessing wrong about the
-    toolchain.
+    A push across several known domains gets the union of their steps (`MIXED_MODE`);
+    unclassified or infrastructure still falls back to `p1`, and a staged commit keeps
+    the single-domain rule — cross-domain commits are refused by the hook before this.
     """
-    changed = staged_files() if staged else [*pushed_files(), *changed_files()]
-    if not changed:
+    domains = change_domains(staged)
+    if not domains:
         return "p1"
-    domains = {domain_of(path) for path in changed}
     if len(domains) > 1:
-        return "p1"
+        if staged or not domains.issubset(DOMAIN_ORDER):
+            return "p1"
+        return MIXED_MODE
     (domain,) = domains
-    return {
-        "docs": "docs",
-        "manuscript": "manuscript",
-        "config": "config",
-        "tests": "tests",
-        "code": "p0",
-    }.get(domain, "p1")
+    return domain_mode(domain) if domain in DOMAIN_ORDER else "p1"
 
 
 def covers_source() -> bool:
@@ -701,9 +692,8 @@ def churn_files() -> list[str]:
 def _append_log(path: str, text: str) -> None:
     """Append to the run log; a missing directory is recreated, not fatal.
 
-    The report is diagnostic: if it cannot be written the tier result still
-    stands, so this never raises. The lanes append to the same journal, so the write
-    holds the lock that keeps one step's section out of another's.
+    The report is diagnostic, so this never raises; the lanes lock keeps one step's
+    section from interleaving with another's.
     """
     try:
         _fsutil.ensure_dir(path)
@@ -715,10 +705,17 @@ def _append_log(path: str, text: str) -> None:
 
 
 def _fingerprint(
-    key: str, step: str = "", command: list[str] | None = None, tracked: list[str] | None = None
+    key: str,
+    step: str = "",
+    command: list[str] | None = None,
+    tracked: list[str] | None = None,
+    scope: tuple[str, ...] | None = None,
 ) -> str:
     files = tracked if tracked is not None else _record.tracked_files(repo_root())
-    domains = _record.STEP_FINGERPRINT_DOMAINS.get(step) if step else MODE_DOMAINS.get(key)
+    if step:
+        domains = _record.STEP_FINGERPRINT_DOMAINS.get(step)
+    else:
+        domains = scope if scope is not None else MODE_DOMAINS.get(key)
     return _record.scope_fingerprint(
         repo_root(), files, domains, domain_of, " ".join(command or ())
     )
@@ -769,6 +766,7 @@ def run(
     window returns that run instead of starting another.
     """
     key = resolve_mode(mode, staged)
+    label, all_steps, domains, plan_marker = mode_plan(key, staged)
     # seconds, not minutes; and never from inside a coverage run, or the suite nests
     covered = not staged and not os.environ.get("COVERAGE_RUN")
     covered = covered and not (only or skip) and covers_source()
@@ -779,24 +777,22 @@ def run(
         force,
         selection,
         (COVERAGE_STEP,) if covered else (),
-        _fingerprint(key, "", [], tracked),
+        _fingerprint(key, "", [], tracked, domains),
     )
     if previous:
         return previous
-    label, all_steps = MODES[key]
     if key == "quick":
         timeout = min(timeout, 300.0)
     steps = select_steps(all_steps, only, skip)
     steps = scoped_steps(steps, covered)
-    active_marker = marker or MODE_MARKERS.get(key, "")
-    domains = MODE_DOMAINS.get(key)
+    active_marker = marker or plan_marker
     fingerprints = {
         step: _fingerprint(key, step, _command(step, active_marker, domains) or [], tracked)
         for step in steps
     }
     wanted = steps
     borrowed = _record.borrowed_from_tier(
-        key, steps, force, selection, MODE_MARKERS.get(key, ""), SUBSUMES.get(key, ())
+        key, steps, force, selection, plan_marker, SUBSUMES.get(key, ())
     )
     steps = tuple(step for step in steps if step not in borrowed)
     cached = _record.same_input_steps(
@@ -843,8 +839,8 @@ def run(
         steps,
         lambda step: run_step(step, log_path, timeout, active_marker, domains, borrowed_junit),
     )
-    merged = {row["step"]: row for row in [*results, *cached.values()]}
-    results = [merged[step] for step in wanted if step in merged]
+    by_step = {**dict(zip(steps, results, strict=False)), **cached}
+    results = [by_step[step] for step in wanted if step in by_step]
     elapsed = round(time.perf_counter() - started, 2)
     failed = [r for r in results if r["code"] != 0]
     summary = {
@@ -859,7 +855,7 @@ def run(
         ),
         "marker": active_marker,
         "machine": machine_info(),
-        "fingerprint": _fingerprint(key, "", [], tracked),
+        "fingerprint": _fingerprint(key, "", [], tracked, domains),
         "step_fingerprints": fingerprints,
         "git": _record.git_state(repo_root()),
         "log": log_path if archive else "",

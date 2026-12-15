@@ -13,6 +13,10 @@ Both mechanisms can be narrowed to the files a change set touched (`--only`, `--
 the measured run stays the whole fast suite, because a per-file number measured from a
 slice of the suite is not a number — the selection decides what gets *judged*, not what
 gets *measured*.
+
+The measured run is split across xdist workers by the same rule `tests` uses, and each
+worker writes a parallel data file; the gate combines them before it reads a number, so
+splitting the suite changes the wall clock and not the measurement.
 """
 
 from __future__ import annotations
@@ -24,8 +28,9 @@ import shutil
 import subprocess
 import sys
 import tempfile
+from typing import Any
 
-from lib import _baseline, _changes, _errors, _fsutil, _num, _proc
+from lib import _baseline, _changes, _errors, _fsutil, _num, _parallel, _proc
 from lib._lazy import config as _config
 
 # The packaged default for `[toolchain] coverage_fail_under` (`lib/_defaults/base.json`):
@@ -40,16 +45,121 @@ COVERAGE_MIN_FILE_DEFAULT = 72
 # pandoc versions differ), and a point or two of that is measurement noise.
 COVERAGE_FILE_TOLERANCE_DEFAULT = 2.5
 
+# The source tree the measured run counts: one value for the serial command and for the
+# collector each xdist worker starts.
+COVERAGE_SOURCE = "src/python"
+# The module a pytest worker loads as a plugin (`PYTEST_PLUGINS`), and the variable that
+# marks a measured run's workers: the worker starts a collector only with both and
+# clears the mark so the tests it runs do not start one in the processes they spawn.
+COVERAGE_PLUGIN = "lib._coverage"
+COVER_AUTOSTART_ENV = "BOOK_COVER_AUTOSTART"
+
 PY = sys.executable
 
 # The directory the steps are launched from (`src/python`), one level above this file's
 # own layer: the test suite sits beside it, not inside it.
 TOOLS_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+# Coverage data names paths relative to the tree the measured run starts in; keep that
+# spelling independent of whichever book a caller happens to have active.
+_TOOLCHAIN_ROOT = os.path.dirname(os.path.dirname(TOOLS_DIR))
 
 
 def coverage_baseline_path() -> str:
     """Where the per-file coverage floor lives, per `base.json [baselines]`."""
     return _baseline.path_for("coverage")
+
+
+def coverage_data_file() -> str:
+    """The base data file the gate's reports read (`COVERAGE_FILE` or `.coverage`).
+
+    Absolute, so it does not follow a test that changes the working directory, and the
+    same variable the coverage commands of the measured run honour.
+    """
+    configured = os.environ.get("COVERAGE_FILE") or ".coverage"
+    if not os.path.isabs(configured):
+        configured = os.path.join(_TOOLCHAIN_ROOT, configured)
+    return os.path.normpath(configured)
+
+
+def coverage_workers() -> int:
+    """Processes the measured suite may be split across; 1 means the serial run.
+
+    The same decision `check_runner.tests_command` applies to the `tests` step: the
+    `test_workers` knob (or `BOOK_TEST_WORKERS` for one run) through
+    `lib/_parallel.test_workers`, and only when pytest and xdist are installed.
+    """
+    if importlib.util.find_spec("pytest") is None:
+        return 1
+    if importlib.util.find_spec("xdist") is None:
+        return 1
+    setting = os.environ.get("BOOK_TEST_WORKERS") or _config.THRESHOLDS.get("test_workers", 0)
+    return _parallel.test_workers(setting)
+
+
+def parallel_data_env(env: dict[str, str]) -> dict[str, str]:
+    """Mark `env` so xdist workers load this module as a plugin and collect coverage.
+
+    The worker imports the plugin by name (`PYTEST_PLUGINS`) from the measured run's
+    child, so the toolchain's `src/python` is made importable there too; both entries
+    are added to whatever the caller's environment already carries for that variable.
+    """
+    plugins = [name.strip() for name in env.get("PYTEST_PLUGINS", "").split(",") if name.strip()]
+    if COVERAGE_PLUGIN not in plugins:
+        plugins.append(COVERAGE_PLUGIN)
+    env["PYTEST_PLUGINS"] = ",".join(plugins)
+    paths = [part for part in env.get("PYTHONPATH", "").split(os.pathsep) if part]
+    if TOOLS_DIR not in paths:
+        paths.insert(0, TOOLS_DIR)
+    env["PYTHONPATH"] = os.pathsep.join(paths)
+    env[COVER_AUTOSTART_ENV] = "1"
+    return env
+
+
+def combine_parallel_data(data_file: str) -> None:
+    """Fold the parallel data files beside `data_file` into it."""
+    from coverage import Coverage
+
+    Coverage(data_file=data_file).combine()
+
+
+# The collector a pytest worker started in `pytest_configure`, saved at session end.
+_WORKER_COVERAGE: Any = None
+
+
+def pytest_configure(config) -> None:
+    """Start coverage inside an xdist worker when this is a measured run.
+
+    `coverage run` measures the process it starts, and xdist runs every test in a
+    worker process of its own: without a collector there the measured run would see only
+    the controller. The worker writes a parallel data file the gate combines before it
+    reads a number; unmarked sessions and the controller process do nothing.
+    """
+    global _WORKER_COVERAGE
+    if os.environ.get("PYTEST_XDIST_WORKER") is None:
+        return
+    if os.environ.get(COVER_AUTOSTART_ENV) != "1":
+        return
+    import coverage
+
+    collector = coverage.Coverage(
+        branch=True,
+        source=[COVERAGE_SOURCE],
+        data_file=coverage_data_file(),
+        data_suffix=True,
+    )
+    collector.start()
+    _WORKER_COVERAGE = collector
+    os.environ.pop(COVER_AUTOSTART_ENV, None)
+
+
+def pytest_sessionfinish(session, exitstatus) -> None:
+    """Stop the worker's collector and write its parallel data file."""
+    global _WORKER_COVERAGE
+    if _WORKER_COVERAGE is None:
+        return
+    _WORKER_COVERAGE.stop()
+    _WORKER_COVERAGE.save()
+    _WORKER_COVERAGE = None
 
 
 def slow_tier(full: bool = False) -> bool:
@@ -107,8 +217,11 @@ def coverage(
     # pytest runs the same suite the gates run (it finishes); unittest discover
     # under coverage deadlocks on the threaded fixtures, which is how this gate
     # sat silent instead of reporting a number.
+    workers = coverage_workers()
+    split = workers > 1
+    workers_argv = ["-n", str(workers), "--dist", "loadfile"] if split else []
     inner = (
-        ["-m", "pytest", "-q", *marker, tests]
+        ["-m", "pytest", "-q", *workers_argv, *marker, tests]
         if importlib.util.find_spec("pytest")
         else ["-m", "unittest", "discover", "-s", tests, "-t", tests]
     )
@@ -121,33 +234,45 @@ def coverage(
     # refuse the whole file, so the per-file floor judges numbers it cannot read.
     subprocess.run(
         [PY, "-m", "coverage", "erase"],
-        cwd=_config.TOOLCHAIN_ROOT,
+        cwd=_TOOLCHAIN_ROOT,
         capture_output=True,
         check=False,
     )
     session_logs = tempfile.mkdtemp(prefix=f"{_config.app_name()}-cover-")
     env = dict(os.environ, BOOK_LOG_DIR=session_logs)
+    command = [PY, "-m", "coverage", "run", "--branch", f"--source={COVERAGE_SOURCE}"]
+    if split:
+        # each worker writes its own data file into this run's own directory, so a
+        # leftover file from another run cannot leak into the merged numbers
+        command.append("--parallel-mode")
+        env["COVERAGE_FILE"] = os.path.join(session_logs, ".coverage")
+        parallel_data_env(env)
     try:
-        run = _proc.run_in_own_group(
-            # --branch: a line can run while its false path never does; the
-            # ratchet is only meaningful when both are counted.
-            [PY, "-m", "coverage", "run", "--branch", "--source=src/python", *inner],
-            timeout=timeout,
-            cwd=_config.TOOLCHAIN_ROOT,
-            env=env,
-        )
-    except subprocess.TimeoutExpired:
-        print(f"coverage run timed out after {timeout}s")
-        return 2
+        try:
+            run = _proc.run_in_own_group(
+                # --branch: a line can run while its false path never does; the
+                # ratchet is only meaningful when both are counted.
+                [*command, *inner],
+                timeout=timeout,
+                cwd=_TOOLCHAIN_ROOT,
+                env=env,
+            )
+        except subprocess.TimeoutExpired:
+            print(f"coverage run timed out after {timeout}s")
+            return 2
+        if run.returncode != 0:
+            print(run.stdout[-2000:])
+            print(run.stderr[-1000:])
+            return run.returncode
+        if split:
+            combine_parallel_data(env["COVERAGE_FILE"])
+            if os.path.exists(env["COVERAGE_FILE"]):
+                shutil.copyfile(env["COVERAGE_FILE"], coverage_data_file())
     finally:
         shutil.rmtree(session_logs, ignore_errors=True)
-    if run.returncode != 0:
-        print(run.stdout[-2000:])
-        print(run.stderr[-1000:])
-        return run.returncode
     report = subprocess.run(
         [PY, "-m", "coverage", "report", "--skip-covered", f"--fail-under={threshold}"],
-        cwd=_config.TOOLCHAIN_ROOT,
+        cwd=_TOOLCHAIN_ROOT,
         capture_output=True,
         text=True,
         check=False,
@@ -159,6 +284,8 @@ def coverage(
         f"threshold {threshold}% -> "
         f"{'PASS' if report.returncode == 0 else 'FAIL'}"
     )
+    if split:
+        print(f"  measured across {workers} workers, parallel coverage data combined")
     if narrowed is not None:
         print(
             f"  judging {len(narrowed)} file(s) of this change set "
@@ -203,11 +330,11 @@ def source_key(path: str) -> str:
     a file that no longer exists keeps its spelling and matches nothing.
     """
     if os.path.isabs(path):
-        return os.path.relpath(path, _config.TOOLCHAIN_ROOT).replace(os.sep, "/")
-    for base in (_config.TOOLCHAIN_ROOT, _changes.repo_root(), os.getcwd()):
+        return os.path.relpath(path, _TOOLCHAIN_ROOT).replace(os.sep, "/")
+    for base in (_TOOLCHAIN_ROOT, _changes.repo_root(), os.getcwd()):
         candidate = os.path.join(base, path)
         if os.path.exists(candidate):
-            return os.path.relpath(candidate, _config.TOOLCHAIN_ROOT).replace(os.sep, "/")
+            return os.path.relpath(candidate, _TOOLCHAIN_ROOT).replace(os.sep, "/")
     return path.replace(os.sep, "/")
 
 
@@ -221,7 +348,7 @@ def changed_sources() -> set[str]:
     root = _changes.repo_root()
     tools = os.path.relpath(TOOLS_DIR, root).replace(os.sep, "/") + "/"
     return {
-        os.path.relpath(os.path.join(root, path), _config.TOOLCHAIN_ROOT).replace(os.sep, "/")
+        os.path.relpath(os.path.join(root, path), _TOOLCHAIN_ROOT).replace(os.sep, "/")
         for path in [*_changes.pushed_files(), *_changes.changed_files()]
         if path.startswith(tools) and path.endswith(".py")
     }
@@ -277,7 +404,7 @@ def thin_files(
     try:
         raw = subprocess.run(
             [PY, "-m", "coverage", "json", "-o", "-"],
-            cwd=_config.TOOLCHAIN_ROOT,
+            cwd=_TOOLCHAIN_ROOT,
             capture_output=True,
             text=True,
             check=False,
@@ -303,7 +430,7 @@ def _coverage_json() -> dict:
     """The coverage data of the last run, as the same JSON the gates read."""
     raw = subprocess.run(
         [PY, "-m", "coverage", "json", "-o", "-"],
-        cwd=_config.TOOLCHAIN_ROOT,
+        cwd=_TOOLCHAIN_ROOT,
         capture_output=True,
         text=True,
         check=False,

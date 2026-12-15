@@ -85,6 +85,27 @@ def git_state(root: str) -> dict:
     }
 
 
+_OTHER_BOOKS: dict[str, tuple[str, ...]] = {}
+
+
+def other_book_roots(active: str) -> tuple[str, ...]:
+    """Real paths of the other books beside ``active``, cached per process.
+
+    `domain_of` asks this for every tracked path; rebuilding the candidate list
+    reads every book's configuration each time, which made fingerprints seconds.
+    """
+    key = os.path.realpath(active)
+    cached = _OTHER_BOOKS.get(key)
+    if cached is None:
+        cached = tuple(
+            real
+            for real in (os.path.realpath(path) for path in _config.candidate_books(active))
+            if real != key
+        )
+        _OTHER_BOOKS[key] = cached
+    return cached
+
+
 def tracked_files(root: str) -> list[str]:
     """Repo-relative files git tracks, so a fingerprint can pick its own scope."""
     try:
