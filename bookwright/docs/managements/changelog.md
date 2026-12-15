@@ -9,6 +9,8 @@
 
 ## [0.9-dev]
 
+- **归档文档去除历史复盘痕迹**：`docs/archive/` 下 13 份文档清理了复盘、轮次、批次、Phase、试错/回退、相对时间等过程叙事与创建日期元数据，保留技术结论、状态事实与追踪编号。
+
 - **测试覆盖到 100%（语句与分支）**：`app`、`lib`、`audit`、`other`、`core`、`manuscript`、`render`、`ingest` 八层全部到 100%，全量 `29810/29810` 语句、`10638/10638` 分支。补齐 `release.py` 缺变更日志时的 `ToolError` 捕获，删掉 `_mdfigures`、`figurequality`、`to_html`、`to_pdf` 的死分支；新增 `test_lib_coverage_edges`、`test_audit_coverage_edges`、`test_branch_edges` 及 render/app 的分支用例，`test-coverage.md` 与 `folder.md` 计数同步；覆盖率报告的红线下限回退值与打包默认对齐（90→88）。随后去掉为拿分支覆盖加的 `no branch` 抑制：`to_html` 的封面表与围栏收尾改为无死分支写法，`to_pdf` 复用首轮定位结果、`pdf_text_layer` 去掉恒真判断。
 
 - **`make.py cover` 恢复文档契约**：跑完覆盖率量测后重新渲染 `docs/managements/test-coverage.md`（此前只量不渲染，`folder.md`／`testplan.md` 描述的两份输出只落了一份；失败时仍保留上一份报告，不覆盖）。

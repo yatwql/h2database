@@ -84,7 +84,7 @@
 
 - **源码屏第 4 行：预览事实块标记怎么补**（`plan-74`）：13 个正文文件里只有 5 个带 `<!-- generated:* -->`，其余 8 个在源码变更后无法被 `--refresh-facts` 刷新，而唯一的出路是 `--force` 整篇重写。能力其实一直在 `ingest/chapters.py --insert-markers` 里（落点由 `factblocks.suggest_anchor()` 按小节标题算，写入前备份），缺的是入口：现在源码屏第 4 行（`k`）跑的就是它的**预览**，逐章给出「标记 n/m｜缺哪些」与每个块的落点；`--apply` 仍只在 CLI 上逐章、逐块应用——附录里插包表没有意义，一次按键写 4 块是错的。
 
-- **文档跟上一轮的菜单与归档改动**（`plan-73` 结项）：`DESIGN-TUI.md` 的菜单树按现状重写（主菜单 7 行、字母键 A/M/E/F/B/C/T、源码屏 G/R/L、质量屏四行、书籍管理多出归档一行），`how-to-use-tui.md` 补归档两屏的按键，`how-to-use-cli.md` 补五个 `archive-*` 动作，并把 `analyze` 的说明改准：默认是「缺文件的章写骨架、已有文件的标记块就地重算」，`--refresh-facts` 才是「只重算、缺文件跳过」。
+- **文档跟此前的菜单与归档改动**（`plan-73` 结项）：`DESIGN-TUI.md` 的菜单树按现状重写（主菜单 7 行、字母键 A/M/E/F/B/C/T、源码屏 G/R/L、质量屏四行、书籍管理多出归档一行），`how-to-use-tui.md` 补归档两屏的按键，`how-to-use-cli.md` 补五个 `archive-*` 动作，并把 `analyze` 的说明改准：默认是「缺文件的章写骨架、已有文件的标记块就地重算」，`--refresh-facts` 才是「只重算、缺文件跳过」。
 
 - **归档副本可列可删了，三个入口都有**（`plan-73`）：`data/archive/<书>/<日期>/` 是每天构建留下的一份手稿与产物副本（gitignored、45 天自动清理），此前只能去文件管理器里数。现在：`bookctl archive-list` 列出日期、含手稿还是产物、文件数、占用与保留天数，`archive-delete --archive-date 2026-12-07` 把一份移进`<archive>/.trash/<日期>-<时间>/`（移而不是删，手动 mv 即可恢复）；TUI 在「书籍管理 › 归档副本」（`5 › 4`）一屏一行、`x` 删除并先问一次；Web 页新增「归档副本」表与同一个删除按钮（`GET /api/archives`、`POST /api/archives/delete`），删掉的副本等在 `<archive>/.trash/` 里，另一个 `.trash` 与快照的回收站**不是同一处**（一个在 `data/archive`、一个在 `data/snapshots`）。归档回收站也自己管：`archive-trash-list` 列出目录名与原日期、`archive-restore --archive-date <目录名>` 按原日期放回（日期已被占用就拒绝）、`archive-empty-trash` 彻底删除；TUI 的归档屏多一行「回收站：恢复 / 清空」，进去 Enter 恢复、`x` 清空；Web 三个接口同形。目录与策略的走读在新模块 `lib/_archive.py`，写方 `manuscript/archive.py`与管理方 `core/archives.py` 分属两层、共用这一份。
 

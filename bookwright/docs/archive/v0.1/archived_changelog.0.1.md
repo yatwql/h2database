@@ -17,18 +17,18 @@
 - `plan.md` §2 正式目录：补全 `appendix-a-case-studies.md` / `appendix-b-version-changes.md` / `back/glossary.md`（C） / `back/index.md`（D） / `back/references.md`（E）五行注释
 - `README.md` 目录结构图：删除"`back/` 书籍后件"占位行，按 C/D/E 三行展开
 #### Changed — 0.1 措辞漂移修复
-- `requirements.md` 头部状态："已交付（0.1 + EPUB 输出形态）" → "已交付（0.1 工业级里程碑 + 0.1 EPUB 输出形态）"
-- `plan.md` §1 当前状态："目前处于 0.1 推进阶段" → "已发布 0.1 工业级里程碑，并在 0.1 扩展了 EPUB 交付形态"
+- `requirements.md` 头部状态："已交付（0.1 + EPUB 输出形态）" → "已交付（0.1 工业级目标 + 0.1 EPUB 输出形态）"
+- `plan.md` §1 当前状态："目前处于 0.1 推进阶段" → "已发布 0.1 工业级目标，并在 0.1 扩展了 EPUB 交付形态"
 - `plan.md` §1 第三条："PDF 按需生成" → "PDF / 印刷级 PDF / EPUB 按需生成"
-- `plan.md` §4 阶段进展："0.1 – 0.1（0.1 推进中）" 拆为两条：0.1–0.1（Phase A–F） + 0.1（独立小节，对应附录拆分 + HTML UX + 后件升级 + 管理文档归一）
+- `plan.md` §4 阶段进展："0.1 – 0.1（0.1 推进中）" 拆为两条：0.1–0.1（阶段 A–F） + 0.1（独立小节，对应附录拆分 + HTML UX + 后件升级 + 管理文档归一）
 - `testplan.md` §4.3 EPUB："0.1 起" → "0.1 起"
 - `testplan.md` §4.3 末尾"按 plan §4.6 / §4.8" → "与印刷级 PDF 一致"（消除虚引用）
 - `testplan.md` §7 候选升级清单："0.1+ 评估" → "0.1+ 评估"
-- `testplan.md` §7 门禁演进史新增 0.1 EPUB 视觉验证行（人工，不接入 final_check.py）
+- `testplan.md` §7 门禁说明新增 0.1 EPUB 视觉验证行（人工，不接入 final_check.py）
 #### Changed — README.md 文档表更精确
-- `testplan.md` 权威内容："质量门禁、拒绝标准" → "P0/P1/P2 门禁分级、交付形态门禁、门禁演进史、拒绝标准"
-- `changelog.md` 权威内容追补"含 0.1 工业级里程碑总览"
-- `review-findings.md` 权威内容明确包含 R7-1..R7-17、R8-1 范围
+- `testplan.md` 权威内容："质量门禁、拒绝标准" → "P0/P1/P2 门禁分级、交付形态门禁、门禁说明、拒绝标准"
+- `changelog.md` 权威内容追补"含 0.1 工业级目标总览"
+- `review-findings.md` 权威内容明确包含 问题7-1..问题7-17、问题8-1 范围
 - `style-guide.md` 权威内容补"图注动宾、图簇桥接、延伸思考、端到端案例叙事"以匹配 §12-§14 实际范围
 #### Pipeline 状态
 - `final_check.py`：106/106 ✅
@@ -66,8 +66,8 @@
 - 本批不引入 final_check 新检查项（plan §4.8 "新检查全部从 P2 起步"；按需交付物走人工视觉验证）
 ---
 ### 2026-06-15
-### 工业级技术书籍质量提升 — 总体里程碑（Phase A → H）
-> 自 0.1（2026-06-11）以来累计 8 个阶段、~30 个实施单元；最终一里程碑由 Phase H（U20-U21）合上：把 v5.x 引入的所有新检查统一纳入 P0/P1/P2 门禁框架，发布 0.1。
+### 工业级技术书籍质量提升 — 总体目标（阶段 A → H）
+> 自 0.1（2026-06-11）以来累计 8 个阶段、~30 个实施单元；最终目标由 阶段 H（U20-U21）合上：把 v5.x 引入的所有新检查统一纳入 P0/P1/P2 门禁框架，发布 0.1。
 #### Highlights — 0.1 → 0.1 对照
 | 维度 | 0.1 基线 | 0.1 实测 | Δ |
 |------|-----------|-----------|---|
@@ -80,19 +80,19 @@
 | `final_check.py` 检查项 | 88/88 | 106/106 | **+18 项** |
 | 章节均衡 max_min_ratio | 3.748 | 3.044（已超 0.1 软目标 2.7 的容差范围；plan §4.9 豁免不阻塞 0.1） | 改善 18.8% |
 | 工具脚本数 | 17 | 24（含 0.1 新建：balance_check, _audit_captions, _audit_figure_clusters, _audit_exercises, _audit_index_xrefs, pdf_print_grade, source_freshness_check 等） | **+7** |
-#### Phase A → H 路线图
+#### 阶段 A → H 路线图
 | 阶段 | 版本 | 主要交付 |
 |------|------|----------|
-| Phase A | 0.1 | 度量基线工具 `balance_check.py`，固化 baseline-0.1.json |
-| Phase B | 0.1 | ch7-8 拆分（8,085 行 → 3,642 + 4,443）；max_min_ratio 3.748 → 3.044 |
-| Phase C | 0.1 | 前后件深度化：preface / copyright / how-to-read / glossary / index 三档层级化 |
-| Phase D | 0.1 | 附录 A：端到端案例研究（SELECT / COMMIT / Recovery 三案例） |
-| Phase E | 0.1 | 图注动宾结构（strict 0 违规）+ 图簇桥接（33 簇全部含桥接句） |
-| Phase F | 0.1 | 章末延伸思考（14 章节槽 56 题，难度 emoji + 提示行 + 锚点回顾行） |
+| 阶段 A | 0.1 | 度量基线工具 `balance_check.py`，固化 baseline-0.1.json |
+| 阶段 B | 0.1 | ch7-8 拆分（8,085 行 → 3,642 + 4,443）；max_min_ratio 3.748 → 3.044 |
+| 阶段 C | 0.1 | 前后件深度化：preface / copyright / how-to-read / glossary / index 三档层级化 |
+| 阶段 D | 0.1 | 附录 A：端到端案例研究（SELECT / COMMIT / Recovery 三案例） |
+| 阶段 E | 0.1 | 图注动宾结构（strict 0 违规）+ 图簇桥接（33 簇全部含桥接句） |
+| 阶段 F | 0.1 | 章末延伸思考（14 章节槽 56 题，难度 emoji + 提示行 + 锚点回顾行） |
 | — | 0.1 | 附录 A/B 拆分；管理文档归一；HTML 视觉/交互修复（intro-mode / 收起展开 / 事件委托 / JS 语法 bug 修复 / 后件升级为附录 C/D/E） |
-| Phase G | 0.1 | 印刷级 PDF（章首装饰、TOC 虚线、独立产出 `*-print.pdf`） |
-| Phase H | 0.1 | 门禁分级 P0/P1/P2 + `final_check.py --gate-level` 入口 + 门禁演进史 + 0.1 全量回归发布 |
-#### Added — Phase H 工具能力（U20）
+| 阶段 G | 0.1 | 印刷级 PDF（章首装饰、TOC 虚线、独立产出 `*-print.pdf`） |
+| 阶段 H | 0.1 | 门禁分级 P0/P1/P2 + `final_check.py --gate-level` 入口 + 门禁说明 + 0.1 全量回归发布 |
+#### Added — 阶段 H 工具能力（U20）
 - `books/src/python/final_check.py`：
   - 顶部新增 `argparse` 解析 `--gate-level p0|p1|p2`；默认 p2 = 全量
   - 引入模块级 `SECTION_LEVEL` 与 `section(level, name)` 辅助函数；`check()` 通过 `gate(SECTION_LEVEL)` 跳过当前级别外的检查项
@@ -104,13 +104,13 @@
   - `--gate-level p2`（默认） → 106/106 通过（再加图注 / 图簇 / 延伸思考 / 写作风格）
 #### Changed — testplan.md 升级为门禁框架（U20）
 - §2 重构为「2.1 门禁分级 + 2.2 各检查项及其级别」两小节，所有检查项明确标注 P0/P1/P2 列
-- 新增 §7 门禁演进史，记录每项检查的"起始级别 → 当前级别"演进、升级判定规则、当前 P2 候选升级清单
+- 新增 §7 门禁说明，记录每项检查的"起始级别 → 当前级别"演进、升级判定规则、当前 P2 候选升级清单
 - 索引层级（0.1 起 P2 试运营）经 0.1 / 0.1 两版本周期 0 误报后正式升级 P1
 - 图注动宾、图簇桥接、延伸思考保留 P2，待下一工具迭代周期评估
 #### Changed — 版本号同步（U21）
 - `cover.md`：0.1 → **0.1**
 - `management/requirements.md`：0.1 → **0.1**；状态从"已交付，0.1 维护与增强中"改为"已交付"
-- `management/plan.md`：0.1 → **0.1**；阶段进展段追加 0.1（Phase H 收尾）行
+- `management/plan.md`：0.1 → **0.1**；阶段进展段追加 0.1（阶段 H 收尾）行
 - `management/testplan.md`：0.1 → **0.1**
 - `management/style-guide.md`：0.1 → **0.1**
 #### Pipeline 状态（0.1 发布）
@@ -126,12 +126,12 @@
 - 英文版翻译（P4）
 - CI 集成（P4）
 - 印刷级 PDF：per-chapter running header + `verify_pdf.py --print-grade` 自动化（plan U19 推迟项；待 paged.js 或同等方案到位后接入）
-#### Closed — 第7轮审查
-- review-findings.md R7-1..R7-15 全部关闭；"当前未解决问题"段更新为 0.1 已交付，后续仅追加新发现
-- 0.1 发布后该轮闭环；下一次正式审查启动时（如 0.1+）开第8轮
+#### Closed — 审查
+- review-findings.md 问题7-1..问题7-15 全部关闭；"当前未解决问题"段更新为 0.1 已交付，后续仅追加新发现
+- 0.1 发布后该轮闭环；下一次正式审查启动时（如 0.1+）开检查
 ---
 ### 2026-06-15
-### Phase G 起步：印刷级 PDF 渲染管道
+### 阶段 G 起步：印刷级 PDF 渲染管道
 > 0.1 计划的第七阶段交付，对应 U19 实施单元。本阶段独立于日常 PDF 流水线，按用户决策点 4.6"印刷级 PDF 增量推进，不阻塞 MD/HTML 流水线"——印刷级 PDF 是并行产出而非替换。
 #### Added — 新工具
 - **`books/src/python/pdf_print_grade.py`**（新建，~250 行）：印刷级 PDF 渲染管道
@@ -145,18 +145,18 @@
 - **孤标题保护**：`h2/h3/h4 { page-break-after: avoid }` 避免页底落单
 #### Changed — 测试计划新增 §4.2
 - `books/docs/managements/testplan.md`：
-  - §4 拆分为 §4.1 标准 PDF（日常）+ §4.2 印刷级 PDF（0.1 / Phase G 起，可选交付）
+  - §4 拆分为 §4.1 标准 PDF（日常）+ §4.2 印刷级 PDF（0.1 / 阶段 G 起，可选交付）
   - §4.2 列出 7 项印刷级要求（独立文件 / 章首独立成页 / TOC 虚线 / 页眉页脚 / Outline 可点击 / 文件大小 ≤ 标准 1.5 倍 / 视觉验证清单）
   - 验证命令：`python books/src/python/pdf_print_grade.py`
 #### Changed — 版本号同步至 0.1
 - `cover.md`：0.1 → 0.1
 - `management/requirements.md`：0.1 → 0.1
-- `management/plan.md`：0.1 → 0.1；阶段进展段追加"0.1（Phase G 起步）"行
+- `management/plan.md`：0.1 → 0.1；阶段进展段追加"0.1（阶段 G 起步）"行
 - `management/testplan.md`：0.1 → 0.1
 - `management/style-guide.md`：0.1 → 0.1（含 §10 文档版本号）
-#### Notes — Phase G 当前覆盖与剩余工作
+#### Notes — 阶段 G 当前覆盖与剩余工作
 - 已交付：章首装饰页 / TOC 虚线 / 印刷级页眉页脚 / 章节 Outline / 与日常 PDF 独立产出
-- 推迟到 Phase H（U20-U21）一并处理：
+- 推迟到 阶段 H（U20-U21）一并处理：
   - 完整的"Per-chapter running header"（动态显示当前章名）—— 需要 paged.js named-string 或类似机制；Chromium-Playwright 不直接支持，按 plan §4.6 的"印刷级增量推进"策略分批
   - `verify_pdf.py --print-grade` 子命令、`generate_pdf.py --print-grade` 同等接口（plan U19 列出但本批未实现），保留以独立脚本形式提供
 - 本批不引入 final_check.py 新检查项（plan §4.8"新检查全部从 P2 起步"；印刷级 PDF 走人工视觉验证起步）
@@ -197,7 +197,7 @@
 #### Changed — 移除过期统计与冗余信息
 - `plan.md`：
   - 目录树补 `front/` `back/` `appendix-a-case-studies.md` `appendix-b-version-changes.md` `plan/`；删除"`glossary.md (47 条)`""`index.md (86 条)`""`tools/ 共 17 个脚本`"等过期内嵌数字（统一指向 cover.md / final_check.py）
-  - 阶段表精简：移除 Phase 1–11 详细列表，归并为"0.1–0.1"与"0.1–0.1"两段叙述；详情指向 `changelog.md` 与 `plan/2026-06-15-001-*.md`
+  - 阶段表精简：移除 Phase 1–11 详细列表，归并为"0.1–0.1"与"0.1–0.1"两段叙述；详情指向 `changelog.md` 与 `plan/历史计划-*.md`
   - 维护策略中的"每月运行一次 source_freshness_check.py"调整为"在 H2 上游版本升级或源码大改后运行"，避免与实际维护节奏脱钩
 - `requirements.md`：
   - 交付物表新增"附录"行（A/B）与"前/后件"行；管理文档行展开为目录引用，避免与 README.md 重复列举具体文件名
@@ -207,8 +207,8 @@
 - `README.md` 文档表新增 `style-guide.md` `baseline-*.json` `captions-baseline-*.json`；`archive/` 描述补"历史审计快照"
 - 目录结构图：补 `appendix-a-case-studies.md` `appendix-b-version-changes.md` `plan/` `style-guide.md` `baseline-*.json`；说明文字与 plan.md 对齐
 #### Changed — review-findings.md 阶段进度同步
-- 0.1 阶段问题清单从 R7-1..R7-3（占位）扩充为 R7-1..R7-8，覆盖 Phase A（0.1）至附录 A/B 拆分（0.1）的全部已关闭问题
-- "当前未解决问题"段：截至 0.1 → 截至 0.1；Phase A-B 已完成 → Phase A-F + 附录 A/B 拆分均已完成
+- 0.1 阶段问题清单从 问题7-1..问题7-3（占位）扩充为 问题7-1..问题7-8，覆盖 阶段 A（0.1）至附录 A/B 拆分（0.1）的全部已关闭问题
+- "当前未解决问题"段：截至 0.1 → 截至 0.1；阶段 A-B 已完成 → 阶段 A-F + 附录 A/B 拆分均已完成
 #### Moved — 历史审计文档归档
 - `phase3-audit.md`（0.1 时期阶段三术语/引导块/延展阅读审计快照）→ `archive/phase3-audit-0.1.md`
   - 该文档基线为 0.1，其问题已在 v4.x → 0.1 期间全部关闭，归档以避免与当前管理文档混淆
@@ -276,7 +276,7 @@
 #### Added — 桌面收起/展开切换（最终设计：整条 TOC 表头即为切换按钮）
 - `books/src/python/generate_html.py`：
   - 标记演进：
-    - 初版：在 `#sidebar` 顶部右上放置 24×24 的 `‹` 收起按钮（`#sidebar-collapse`），不够显眼
+    - 设计：在 `#sidebar` 顶部右上放置 24×24 的 `‹` 收起按钮（`#sidebar-collapse`），不够显眼
     - 终版：原 `<h2>TOC</h2>` 表头改为 `<button id="sidebar-toggle">` 整条 flex 行，左侧 `‹` 旋转 chevron + 右侧 `TOC · 目录` 文字标签；整条横栏可点击，hover 时高亮变青蓝色，明确传达"可点击"语义；收起后 chevron 自动旋转 180°（视觉与浮动展开按钮 `›` 一致）
   - 视口左上保留浮动 `<button id="sidebar-expand">›</button>`（默认 `display:none`，收起后才浮现）作为读者从全屏阅读状态唤回 TOC 的入口
   - CSS：
@@ -301,7 +301,7 @@
 - HTML：616 TOC entries，2,192 fence lines；已注入 `intro-mode` 类与 IntersectionObserver；桌面端可通过 `TOC · 目录` 表头条 / `›` 浮动按钮 / `[` 键三种方式切换 TOC 收起/展开（状态写入 localStorage，27 处 `sidebar-toggle/expand/collapsed` 标识已写入 HTML）
 ---
 ### 2026-06-15
-### 工业级技术书籍质量提升 — Phase F：延伸思考
+### 工业级技术书籍质量提升 — 阶段 F：延伸思考
 > 0.1 计划的第六阶段交付，对应 U17 / U18 两个实施单元。
 #### Added — 工具链
 - **`books/src/python/_audit_exercises.py`**（新建，U17）：章末延伸思考小节审计器。逐章扫描 `## N.X 延伸思考` 小节、放置位置（必须在 `本章小结` 与 `延展阅读` 之间）、题数、题型 emoji（🟢/🔵/🟠）、难度星级（★/★★/★★★）、提示行、回顾行的 `§X.Y` 锚点完整性。支持 `--target` 单文件、`--json` 机读、`--template` 输出 4 题模板。
@@ -367,11 +367,11 @@
 - 总源引用 197 → 197 ✅
 - 现有正文段落与代码引用未被任何修改触动 ✅
 #### 后续阶段
-- 0.1：Phase G — 印刷级 PDF（U19）
-- 0.1：Phase H — 门禁升级与全量回归（U20-U21）
+- 0.1：阶段 G — 印刷级 PDF（U19）
+- 0.1：阶段 H — 门禁升级与全量回归（U20-U21）
 ---
 ### 2026-06-15
-### 工业级技术书籍质量提升 — Phase E：图质量升级
+### 工业级技术书籍质量提升 — 阶段 E：图质量升级
 > 0.1 计划的第五阶段交付，对应 U14 / U15 / U16 三个实施单元。
 #### Added — 工具链
 - **`books/src/python/_audit_captions.py`**（新建，U14）：图注质量审计器。三档阈值（strict/normal/loose）；按 `NO_VERB / TOO_SHORT / TOO_LONG / VAGUE` 四类标注违规；支持 `--target <glob>` 限定单文件、`--json` 机读输出、`--diff <baseline.json>` 对照修复进度。代码块内的形似行通过逐行 fence 跟踪显式跳过。
@@ -428,12 +428,12 @@
 - 图号集合（0.1 → 0.1）：完全一致 ✅
 - 0.1 已交付的图都"看起来"在原位（仅 Title 文本改写）
 #### 后续阶段
-- 0.1：Phase F — 延伸思考（U17-U18）
-- 0.1：Phase G — 印刷级 PDF（U19）
-- 0.1：Phase H — 门禁升级与全量回归（U20-U21）
+- 0.1：阶段 F — 延伸思考（U17-U18）
+- 0.1：阶段 G — 印刷级 PDF（U19）
+- 0.1：阶段 H — 门禁升级与全量回归（U20-U21）
 ---
 ### 2026-06-15
-### 工业级技术书籍质量提升 — Phase D：端到端案例研究附录
+### 工业级技术书籍质量提升 — 阶段 D：端到端案例研究附录
 > 0.1 计划的第四阶段交付，对应 U9 / U10 / U11 / U12 / U13 五个实施单元。
 #### Added — 新章节
 - **附录 A：端到端案例研究**（`books/appendix-a-case-studies.md`，1,417 行）
@@ -486,19 +486,19 @@
 - 图号集合：A-1..A-20 共 20 张全部唯一且连续 ✅
 - 图引用率：20/20 = 100% ✅
 #### 后续阶段
-- 0.1：Phase E — 图质量升级（U14-U16）
-- 0.1：Phase F — 延伸思考（U17-U18）
-- 0.1：Phase G — 印刷级 PDF（U19）
-- 0.1：Phase H — 门禁升级与全量回归（U20-U21）
+- 0.1：阶段 E — 图质量升级（U14-U16）
+- 0.1：阶段 F — 延伸思考（U17-U18）
+- 0.1：阶段 G — 印刷级 PDF（U19）
+- 0.1：阶段 H — 门禁升级与全量回归（U20-U21）
 ---
 ### 2026-06-15
-### 工业级技术书籍质量提升 — Phase C：前后件深化
+### 工业级技术书籍质量提升 — 阶段 C：前后件深化
 > 0.1 计划的第三阶段交付，对应 U5 / U6 / U7 / U8 四个实施单元。
 #### Added — 前后件内容
 - **前言（preface.md）深化**：44 行 → 100 行；新增「为什么写这本书」「技术深度承诺」「读者契约」「版本声明」「致谢」五个二级章节；明确"承诺与不承诺"清单；列出读者前置知识与外部资源；记录 0.1.240 → 0.1.249-SNAPSHOT 上游 43 次提交的关键变更。
 - **阅读指南（how-to-read.md）深化**：80 行 → 165 行；新增「读者画像」（4 类典型读者）、「章节先决条件矩阵」（13 行 × 3 列）、「推荐阅读路径 D（MVStore 内核）/E（查询优化器）」、「章节估读时长」参考表（按行数 + 图表 + 源引用加权估算）。
 - **术语表（glossary.md）深化**：73 条 → **113 条**；条目格式升级为「释义 + 章节 + 相关」三段结构；引入 `[[Term]]` 风格 see-also 链接构建术语知识图谱；补齐 RootReference / PageRef / TransactionMap / VersionedBitSet / Recoverable Operation / Counted B-Tree / Fletcher-32 / VarInt 等核心术语。
-- **概念索引（index.md）层级化**：122 条 → **314 条**（206 主条目 + 108 子条目）；引入"主条目/子条目两级 + see-also 交叉指向"格式；新增 159 处 see-also 链接形成跨主题导航；显式补强 ch3 / ch5 / ch10 等先前命中数偏低的章节；新增「附录」区块预埋 3 个端到端案例条目（待 Phase D 填充内容）。
+- **概念索引（index.md）层级化**：122 条 → **314 条**（206 主条目 + 108 子条目）；引入"主条目/子条目两级 + see-also 交叉指向"格式；新增 159 处 see-also 链接形成跨主题导航；显式补强 ch3 / ch5 / ch10 等先前命中数偏低的章节；新增「附录」区块预埋 3 个端到端案例条目（待 阶段 D 填充内容）。
 #### Added — 工具链
 - **`books/src/python/_annotate_terms.py`**：新增 `--check-related` 模式，解析 0.1 多行术语条目并验证 `[[Term]]` see-also 链接全部解析；输出"未解析"与"单边引用"两类诊断；退出码 1 当存在未解析。
 - **`books/src/python/build_glossary.py`**：新增 `--validate` 模式，针对每条术语的「章节」字段做章节号合法性校验；旧 `--coverage` 模式重写为基于 0.1 多行解析器，可正确处理跨行 `**章节**：` 标注。
@@ -533,14 +533,14 @@
 - 共 8 处 see-also 目标曾指向不存在的别名（如 `COW`、`Write Amplification`、`SessionRemote`、`Compaction`），全部改写为索引中实际存在的主条目（如 `Copy-on-Write`、`写放大`、`Session 类`、`Compact`）。
 - `_audit_index_xrefs.py` 0 dangling / 0 invalid sub-chapter / 26 字母 section 全部有序。
 #### 后续阶段
-- 0.1：Phase D — 端到端案例研究附录（U9-U13）
-- 0.1：Phase E — 图质量升级（U14-U16）
-- 0.1：Phase F — 延伸思考（U17-U18）
-- 0.1：Phase G — 印刷级 PDF（U19）
-- 0.1：Phase H — 门禁升级与全量回归（U20-U21）
+- 0.1：阶段 D — 端到端案例研究附录（U9-U13）
+- 0.1：阶段 E — 图质量升级（U14-U16）
+- 0.1：阶段 F — 延伸思考（U17-U18）
+- 0.1：阶段 G — 印刷级 PDF（U19）
+- 0.1：阶段 H — 门禁升级与全量回归（U20-U21）
 ---
 ### 2026-06-15
-### 工业级技术书籍质量提升 — Phase B：ch7-8 物理拆分
+### 工业级技术书籍质量提升 — 阶段 B：ch7-8 物理拆分
 > 0.1 计划的第二阶段交付，对应 U3a / U3b / U4a / U4b 四个实施单元。
 #### Changed
 - **章节文件物理拆分**：原 `ch7-8-sql-optimizer.md`（8,085 行）在 line 3643 处的 `# 第8章` H1 边界切分为：
@@ -560,7 +560,7 @@
 | **max_min_ratio** | **3.748** | **3.044** | -0.704（-19%）|
 | 行数标准差 | 1,951 | 1,286 | -665（-34%）|
 | 文件数 | 9 | 10 | +1 |
-距 0.1 目标 max_min_ratio ≤ 2.5 还差 0.544，将由 Phase D-H 中其他章节的内容微调收敛。
+距 0.1 目标 max_min_ratio ≤ 2.5 还差 0.544，将由 阶段 D-H 中其他章节的内容微调收敛。
 #### 守恒验证（拆分前后零变化）
 - 总行数：36,314 → 36,314 ✅
 - 总图数：579 → 579 ✅
@@ -581,16 +581,16 @@
 #### 工具脚本总数
 - 18（0.1 已升至 18，本阶段未新增）
 #### 后续阶段
-- 0.1：Phase C — 前后件深化（preface / how-to-read / glossary / index）
-- 0.1：Phase D — 端到端案例附录
+- 0.1：阶段 C — 前后件深化（preface / how-to-read / glossary / index）
+- 0.1：阶段 D — 端到端案例附录
 ---
 ### 2026-06-15
-### 工业级技术书籍质量提升 — Phase A：基础度量
-> 0.1 计划（`books/docs/plan/2026-06-15-001-feat-industrial-book-quality-plan.md`）的第一阶段交付。
+### 工业级技术书籍质量提升 — 阶段 A：基础度量
+> 0.1 计划（`books/docs/plan/历史计划-feat-industrial-book-quality-plan.md`）的第一阶段交付。
 #### Added
 - **基线度量工具 `balance_check.py`**：输出每章行数/图数/源引用/术语命中/索引命中；汇总 max_min_ratio、标准差等均衡指标；支持 `--baseline` 写入 JSON 快照、`--diff` 对比变化量、`--json` 机读输出
 - **0.1 基线 JSON 快照**：`books/docs/managements/baseline-0.1.json`，作为后续 0.1..0.1 各阶段的量化对照基准
-- **第7轮审查记录**：`review-findings.md` 新增 0.1 基线快照与 0.1 目标对照表
+- **审查记录**：`review-findings.md` 新增 0.1 基线快照与 0.1 目标对照表
 #### 0.1 基线实测数字
 - 9 章节文件，36,314 行（源文件聚合），579 图，185 源引用
 - 最大文件 ch7-8 = 8,085 行；最小 ch1-2 = 2,157 行；**max_min_ratio = 3.748**
@@ -599,9 +599,9 @@
 #### 工具脚本总数
 - 17 → 18（新增 `balance_check.py`）
 #### 后续阶段
-- 0.1：Phase B — ch7-8 物理拆分
-- 0.1：Phase C — 前后件深化
-- 0.1..0.1：Phase D-H
+- 0.1：阶段 B — ch7-8 物理拆分
+- 0.1：阶段 C — 前后件深化
+- 0.1..0.1：阶段 D-H
 ---
 ### 2026-06-11
 ### 质量提升工程：术语体系 + 阅读体验 + 图表质量 + 源码保鲜 + 索引完善
@@ -638,7 +638,7 @@
 #### Changed
 - **cover.md**：0.1 → 0.1
 ### 2026-06-11
-### 源码变更附录 + 4 人并行审查第6轮 + 交叉引用修复 + 附录技术修正
+### 源码变更附录 + 4 人并行审查检查 + 交叉引用修复 + 附录技术修正
 #### Added
 - **ch9-10 源码版本变更附录**：新增「附：源码版本变更说明（0.1.240 → 0.1.249-SNAPSHOT）」附录，记录 43 次提交、79 个文件中的关键变更摘要，涵盖 MVStore 核心层（panicException AtomicReference、closeStore 序列变更、commit 防重入、MVMap.operate 简化、tryLock CPU 退避、FileStore 流水线重构等）和事务子系统（TransactionStore 状态机、CommitDecisionMaker、VersionedBitSet 重写、VersionedValue 序列化格式变更等）
 - **cover.md 源码变更行**：封面新增「源码变更：2026-05-25（基于上游 0.1.240 的 43 次提交更新）」信息
@@ -662,7 +662,7 @@
 ### 图 6-72b 补充 + check_style 重构 + PDF 更新 + 全局清理
 #### Added
 - **图 6-72b 贪心 vs 全局最优路径对比**：ch6-3 §6.8.4 新增 ASCII 对比图，直观展示贪心算法局部最优困境
-- **第5轮审查记录**：review-findings.md 新增第5轮写作风格增强审查跟踪
+- **审查记录**：review-findings.md 新增检查写作风格增强审查跟踪
 #### Changed
 - **check_style.py 重构**：将 `run_standard_checks()` 中的 5 类检测模式（口语化、冗余副词、空泛修饰、长句、中英混排）抽取为独立 `detect_*()` 函数，模块化程度与其余 6 个检测模块一致
 - **final_check.py 图号检测修复**：字母后缀图号（如 6-72b）因 `base_num` 提取将字母后缀剥离导致误判为重复编号。修复：全量编号字符串用于去重，`base_num` 仅用于顺序连续性检查
@@ -709,7 +709,7 @@
   - 过度"的"密度 3 处 → 简化修饰结构
   - 代码/数据围栏修复 7 处：将 4 个章节中溢出代码围栏的算法跟踪数据和性能统计表补入 ` ```text ` 围栏，消除误检
 - **交叉引用格式优化**：延展阅读节中 3 处 URL 引用格式调整为"描述优先"结构（描述在前、URL 在后），提升句首多样性
-#### 后续轮次（工具增强 + 流程图 + 风格指南 + 管理文档审计）
+#### 后续顺序（工具增强 + 流程图 + 风格指南 + 管理文档审计）
 - **check_style.py 工具增强**：修复 `.java`/`.html` 句点假阳性——在句式单调检测中增加反引号内句点保护和文件扩展名句点保护，将剩余 10 条 INFO 假阳性清零
 - **句式单调样式修复**：路径 B/C/D 的"第一步→第四步"枚举改为"先从→接着→然后→最后"自然语序；ch9-10 写入步骤改为"序列化→持久化→生成→追加"动词多样化
 - **最终核验**：check_style 0 WARN + 0 INFO（全零通过）
@@ -842,10 +842,10 @@
 - **最终核验**：final_check 54/54；readability_check 0 failures；_audit_smart 缺图 0
 ---
 ### 2026-06-06
-### 第3轮 4 人并行审查 + 全量修复 + 图例渲染引擎升级
+### 检查 4 人并行审查 + 全量修复 + 图例渲染引擎升级
 #### 新增
 - **PDF 文档生成**：Playwright Chromium 渲染，pypdf 添加书签；PDF 按需生成，本次标准复验未重新生成 PDF
-- **第3轮 4 人并行审查**：文档工程师/程序员/架构师/图书编辑独立审查，合并去重后 28 项问题，全部修复
+- **检查 4 人并行审查**：文档工程师/程序员/架构师/图书编辑独立审查，合并去重后 28 项问题，全部修复
 - **cover_stats.py**：新增脚本自动更新 cover.md 统计数据
 #### CRITICAL 修复
 - **图例渲染质量升级（C-0）**：CSS font-family 统一为 Consolas/DengXian（消除框线+中文分裂），line-height=1.0（竖线跨行无断裂），code color #e91e63->#2d3748，pre 新增左侧蓝条边框
@@ -914,7 +914,7 @@
 - 最终核验 50/52 通过（2项为预计中的图号位置假阳性）
 ---
 ### 2026-06-05
-### 综合修复：4人并行审查第2轮发现的37项问题
+### 综合修复：4人并行审查检查发现的37项问题
 #### CRITICAL 修复
 - **ch1-2 重复段落删除**：第7-11行重复段落（4方一致发现），已删除重复版本保留完整描述
 - **ch4-5 字母后缀图号修正**：7处testplan禁止的字母后缀图号（4-27b、4-35b、5-16b、5-17b、5-31b×2、5-32b）全部改为独立数字编号，消除图5-31b重复标签
@@ -1457,7 +1457,7 @@
   三个缺标记、`doc_drift` 的 `STYLE_KEY` 检查、`structure` 的四个子检查失败、`chapters` 的附录追加
   （跳过/干跑/写入）、`pdf_metrics` 的写回与真实文本测量、`verify_pdf` 的注释目标与密度判定。
 - **删除不可达分支**：对整棵树做「`return`/`raise`/`continue`/`break` 之后还有语句」的扫描，结果为 0；
-  上一轮在 `style.py` 查到的唯一一处（恒不成立的「进行中」豁免）已修。
+  此前在 `style.py` 查到的唯一一处（恒不成立的「进行中」豁免）已修。
 - **慢档实测（`cover --full`）**：全局 95%，但 `audit/order_dependence.py` 只有 61%，低于 90 的地板；
   该模块只在慢档的顺序依赖探测里运行，快档不测量，地板 86 时也已经红，登记为 rf-72。
 - **变异分数收口**：`core/menu.py` 的 `Outcome` 补一条不可变性断言（`frozen=True` 的变异原先存活），
@@ -1541,7 +1541,7 @@
   `make.py cover` 在门槛 90 下通过。`chapters` 剩余的整章渲染分支转 rf-63/64 继续。
 
 - **rf-61 第二步**：`core/actions.py` **84.2% → 95%**——用例覆盖体积结论三态（无基线/一致/低于）、
-  LLM 记账不可用与预算告警、provider 失败仍出状态、`analyze()` 的体积与「本轮没有重写」说明、
+  LLM 记账不可用与预算告警、provider 失败仍出状态、`analyze()` 的体积与「当前没有重写」说明、
   `_dispatch` 的五条报告动作路由与未知动作。`verify_pdf` 已在第一步到 89%。
 
 - **rf-61 第一步（同时落实 rf-64 的做法）**：`verify_pdf` 的字体判定抽成 `font_is_embedded()` 与
@@ -1662,7 +1662,7 @@
   配置声明，目标、章节槽、内容范围都改写成与项目无关的表述）；`testplan.md` §3/§4 只保留「判什么、
   谁判」（格式体例移入 `../manuals/how-to-write.md` §4.2/§4.3，命令与人工验收步骤不再重复手册）；`technical.md`
   补六张结构图与两个推导小节（PDF 交付链的写入者与压缩时机、版式由阅读度量推导、门禁执行模型、
-  可再生/需评审/不可再生的分界），并把本轮确立的四条设计决策登记为 D-07～D-10。原
+  可再生/需评审/不可再生的分界），并把当前确立的四条设计决策登记为 D-07～D-10。原
   `quality-model.md` 更名为 **`content-quality-policy.md`（质量保障流程）**：它与内容标准
   `content-standard.md` 的分工写进双方定位——内容是标准定义的，判定与基线由项目注册。
 
@@ -1912,7 +1912,7 @@
   对照点不必先打包；目录来源的 manifest 用内容摘要代替 zip 哈希。`folder.md` 与
   `technical.md` 同时写明两个目录的分界：`data/archive/` 是自动滚动保险（含产物、45 天、
   gitignored），`data/snapshots/` 是人工挑选的永久对照点（入库、供体量基线引用）。
-- **文档跟随本轮改动**：`plan.md` 移除已达成的覆盖率棘轮项（在办回到 2 项：语言包扩展、图示升级）；
+- **文档跟随当前改动**：`plan.md` 移除已达成的覆盖率棘轮项（在办回到 2 项：语言包扩展、图示升级）；
   `scripts-and-reference.md` 与 `content-quality-policy.md` 的 `snapshot.py import` 用法补上"目录也可"；
   `folder.md` 新增 §3.1 讲清 `data/archive/` 与 `data/snapshots/` 的分界（谁写、存什么、留多久、
   入不入库、谁读、怎么提为对照点）。
@@ -1951,7 +1951,7 @@
   这张表同时充当规则的说明，改词表时用例先红。
 - **pyright strict 试评估**：把 `books/src/python/lib` 设为 strict 后一次扫出 **522 个类型错误**（自动
   生成的配置读取、字典解包、`Unknown` 传播为主）。直接开会让类型门禁长期红，且一次性修完会把
-  本轮改动面扩大到不可评审；因此**暂不开 strict**，记录为"要开就先按文件登记存量"的待办——
+  当前改动面扩大到不可评审；因此**暂不开 strict**，记录为"要开就先按文件登记存量"的待办——
   与松散断言、C901 使用同一套"登记存量、新增即失败"的接法。
 - **`data/state/` 的说明与事实对齐**：`folder.md` 原写“派生状态、不入库”，实际
   `source-inventory.json` 与 `outline.json` **在库**——`content_depth`/`source_refs` 在全新检出上
@@ -2027,18 +2027,18 @@
   `audit/plan_coverage.py`：每个 `docs/plan/<主题>/` 恰好被一个计划项或待归档行认领、计划项
   的四段齐备且有序、`plan-N` 唯一、`plan-next` 等于最大编号 + 1、概述的在办项数与分档数字
   与实际一致——这类漂移以后跑 `make.py check` 就会当场判红。
-- **多书设计四轮复盘**：修掉与既有需求的冲突和几处「改了也没用」的方案——「不引入跨书快照」
+- **多书设计四轮检查**：修掉与既有需求的冲突和几处「改了也没用」的方案——「不引入跨书快照」
   与 NFR-07 冲突，改为按书只读、允许人工放入他书稿；只把 `_config` 改惰性不解决问题，
   消费方在模块顶层取配置仍会冻结，立为规则并加 `check_architecture.py` 机检（登记存量、
   只挡新增）；重编号会连带跨章引用、术语与索引，`index_xrefs.py` 的 1-12 硬编码列为必须
   一并整改的债务；补多根源的类型兼容契约（`versions()['source']` 单根字符串 / 多根映射）、
   `default_edition` 在多版本下必填、嵌套书根取最近一本、`--edition` 与 `--book` 同等的
   子进程传播、以及「这几步明确不做」四条。
-- **多书设计五轮复盘**：补上「多版本时哪些目录按版本、哪些不按」——状态与基线按版本、
+- **多书设计五轮检查**：补上「多版本时哪些目录按版本、哪些不按」——状态与基线按版本、
   日志按书、数据归档目录带版本、快照账本记版本；重编号映射落 `state/<edition>/renumber.json`；
   入口写明有两个（`app/cli.py` 与 `make.py`，含 `bookctl make` 透传）；`check_runner` 的改动
   分档跟随活动书，他书改动不得当 infra 触发全量；包化必须携带默认 `book.toml` 模板、
-  `templates.toml` 与 `language/*.json`。复盘还查出一处管理缺陷：IR-12 从未真正写进需求表
+  `templates.toml` 与 `language/*.json`。检查还查出一处管理缺陷：IR-12 从未真正写进需求表
   （登记脚本没命中也不报错），已补 IR-12 与 IR-13；`requirement_trace` 新增编号空洞检查，
   以后漏写一行编号就会被判红。
 - **多书设计补上三个渠道与两套界面**：CLI 与 `make.py` 用全局参数；Web 改为顶部「书 / 版本」
@@ -2049,7 +2049,7 @@
   相应验收写进步骤二：`/api/books` 列候选、并发不串书、切换清屏、执行中拒绝。
 - **多书设计与计划只留当前状态**：清掉评审过程措辞（「改回」「已完成」「既有债务」「真正缺的」
   这类指向前一版的表述），改成直述当前设计与动作；`plan-coverage` 的检查面不受影响。
-  同时把会话复盘记录移出仓库并存进忽略清单——过程记录留在本地，仓库里只放结论。
+  同时把会话检查记录移出仓库并存进忽略清单——过程记录留在本地，仓库里只放结论。
 - **多书选定：按书解析与三个渠道的选书入口**（plan-11 步骤二）：`lib/_config` 新增
   `find_book_root()`/`resolve_book_root()`/`candidate_books()`，导入时记下书根、`Config`
   首次使用时构造，`[paths]` 越出书根的条目直接判 `ConfigError`；选择经 `BOOK_ROOT` /
@@ -2188,7 +2188,7 @@
   642 行，膨胀登记同步。
 - **`_config.py` 的拆分登记为存量债**：该文件已达 852 行（提醒线 700、硬线 900）。整体抽取
   试过一版：`_IMPORT_ROOT` 由发现逻辑算出、`ConfigError` 两侧共用、`candidate_books()` 反转
-  依赖 `Config`，直接切块导致 14 个用例导入失败，已回退且未留残件。拆分方向与这三处依赖
+  依赖 `Config`，直接切块导致 14 个用例导入失败，未采用且未留残件。拆分方向与这三处依赖
   写进 `review-findings.md` 的膨胀登记，下一次按「先下沉发现与加载、`candidate_books` 留门面」
   的顺序做。`style.py` 的登记行同步到实测 642 行。
 - **文档核对（管理 + 用户）**：TUI 手册的示例屏仍写着旧的 `行数余量 +14%`，改为现在的
@@ -2262,10 +2262,10 @@
 - **印刷版缩放改为推导**：`Layout.print_scale()` 由「可印宽度 ÷ 栏宽」算出（A4 + 15mm 页边距 + 960px 栏宽 → 0.709），`print_scale: 0` 表示推导；印刷版由 730 页/5.72 MB 变为 621 页/5.65 MB，每页 74 行、2772 字符（六月 84 行 / 2328 字符）。
 - **子进程输出实时可见**：`actions._invoke()` 在带回调时用 `python -u` 与 `PYTHONUNBUFFERED=1` 启动子进程——管道会让子进程块缓冲，原本两三分钟的渲染只在结束时吐出一大坨。`print_pdf.py` 也补了阶段行（读取 HTML、Chromium 渲染中、产物路径、大纲条数），TUI 里执行印刷版时能看到进展。
 - **`analyze-llm --plan`**：只报告会写哪些章、调用次数与字符量级，不写文件；`main()` 在扫描源码前给出同一份计划，避免空跑。
-- **`analyze-llm` 的适用范围说清楚**：新书（正文文件缺失）时先说明「本轮将生成 N 章，LLM 只为这些章的导读/小结起草文字，事实/结构/代码摘录仍由确定性流程生成」；已有正文且未加 `--force`/`--only` 时直接退出并给出可用参数——两次说明都在源码扫描之前。
+- **`analyze-llm` 的适用范围说清楚**：新书（正文文件缺失）时先说明「当前将生成 N 章，LLM 只为这些章的导读/小结起草文字，事实/结构/代码摘录仍由确定性流程生成」；已有正文且未加 `--force`/`--only` 时直接退出并给出可用参数——两次说明都在源码扫描之前。
 - **印刷版 PDF 单列成入口**：`actions.ACTIONS` 新增 `print`（CLI `bookctl print`、Web 按钮、TUI 主菜单同时出现），走 `render/print_pdf.py` 独立渲染器，而不是标准版加开关；长任务同样有阶段输出。TUI 主菜单改为 `[4/E] EPUB + PDF（按需）`、`[5/P] 印刷版 PDF（按需）`，书籍管理与配置顺延到 6/7 与 8/9。
 - **长任务有阶段行可看**：`core/actions._invoke()` 用 `Popen` 逐行读取子进程输出，经 `run_report(on_progress=…)` 传给 TUI，TUI 实时打印每一行（去重、截断），不再只显示一行「正在执行…」直到结束；CLI/Web 行为不变（不传回调即整段捕获）。
-- **没有可润色对象时当场说清楚**：`analyze-llm` 在扫描源码之前先判断「所有正文文件都在、且未加 `--force`/`--only`」，直接说明「本轮不会生成或重写任何章节」并给出该用哪个参数，不再让用户等两分钟后才知道 LLM 没被调用。
+- **没有可润色对象时当场说清楚**：`analyze-llm` 在扫描源码之前先判断「所有正文文件都在、且未加 `--force`/`--only`」，直接说明「当前不会生成或重写任何章节」并给出该用哪个参数，不再让用户等两分钟后才知道 LLM 没被调用。
 - **三种界面同源输出**：Web 的 `/api/run` 返回里也附上 `lib/status.py` 生成的状态块，与 CLI 日志、TUI 显示同一段文本；页面无需改动即可展示。
 - **审计中修复的两处**：日志保留策略原先在 `check_runner` 里重复读 `BASE_POLICY`，改为 `_log.retention_days()` 唯一入口；`status` 的页数统计按「路径 + mtime」缓存，避免每次 Web 请求重新打开 877 页的 PDF。
 - **日志与 TUI 同源**：新增 `lib/status.py`，把「源码目录/版本/清单时间 + 产物页数、体积、时间 + 用时/退出码」渲染成一段可读文本；`check_runner` 写进 `bookwright.log`，TUI 跑完一个动作后显示同一段，不再是两处各自拼一句话。
@@ -2277,7 +2277,7 @@
 - **需求与技术设计同步**：`requirements.md` 的 FR-13/14/15 补上「字体按角色声明、不得回落 Type3、密度区间、每章恰好一个一级标题」，并新增 FR-19（换书/换系统/换字体只改配置，字号行距由栏宽推导）；`technical.md` 的分层表补 `fonts`/`layout`/`frontmatter`，临时目录与缓存目录分开描述；`testplan.md` 补 FR-19 判据行并点名 `to_epub.py`，使 `requirement_trace` 与 `gate_trace` 同时通过。
 - **文档跟随实现更新**：`scripts-and-reference.md` 补齐 `pdf_metrics.py`、`audit/pdf_invariants.py`、`audit/epub_diff.py`、`audit/font_coverage.py`，`verify_pdf`/`verify_epub` 的说明加上 `FONTS`/`DENSITY`/`CHAPTERS`，公共库加上 `fonts`/`layout`/`frontmatter`；`how-to-config.md` 新增「版式与字体」键表（`layout_*`、`font_stack_*`、PDF 判据四项）并在 `[paths]` 增加 `cache`；`testplan.md` 的交付两行补上新判据；`folder.md` 说明 `data/tmp/` 与 `data/cache/` 的承诺差异。
 - **临时文件与缓存分开**：新增 `Config.cache_dir()`（`data/cache/`，按需创建，不可写时退回 `data/tmp/`），字体索引与 HTML 分片缓存都迁过去——它们可重建但有重建成本，`tmp/` 却随时可能被清空。`data/cache/` 同时加入 `.gitignore` 与 `excluded_dirs()`，避免被门禁当作正文。另加「默认值恒等」用例：`TypeScale.from_layout(Layout())` 必须等于 `TypeScale()` 的默认值，当场抓出两处漂移（`code_em` 0.625 vs 0.85、代码行距 1.0 vs 1.23），已统一取自 `DEFAULTS`。
-- **偿还本轮引入的技术债**：① `html_shell` 原先在 import 时读取配置并扫描字体目录（`STYLE = apply_layout(...)`），任何导入者都要付这笔开销，且会把「先导入的那个配置」冻结进模块——改为 `style()` 惰性构建并缓存；② 字号/行距的推导规则原本在 `html_shell` 里重写了一遍，现统一走 `Layout.body_size_px()` / `code_line_height_value()`，渲染器与版式对象不会再各算各的；③ `fonts.script_stack()` / `default_cjk()` 在改为按角色声明后已无调用方，删除；④ `pdf_invariants` 里改用 `frontmatter.count_headings()` 后遗留的 `HEADING_LINE` 常量一并删除。输出 HTML 与重构前逐字节一致。
+- **偿还当前引入的技术债**：① `html_shell` 原先在 import 时读取配置并扫描字体目录（`STYLE = apply_layout(...)`），任何导入者都要付这笔开销，且会把「先导入的那个配置」冻结进模块——改为 `style()` 惰性构建并缓存；② 字号/行距的推导规则原本在 `html_shell` 里重写了一遍，现统一走 `Layout.body_size_px()` / `code_line_height_value()`，渲染器与版式对象不会再各算各的；③ `fonts.script_stack()` / `default_cjk()` 在改为按角色声明后已无调用方，删除；④ `pdf_invariants` 里改用 `frontmatter.count_headings()` 后遗留的 `HEADING_LINE` 常量一并删除。输出 HTML 与重构前逐字节一致。
 - **三种格式共用一条字体解析路径，但规则按格式分开**：`lib/fonts` 同时提供 `resolve()`/`sans_stack()`（纸面用：必须本机存在、可嵌入、覆盖本书字符）与新的 `portable_stack(role)`（屏幕用：只声明不嵌入，按「读者设备更可能装了什么」排序，拉丁在前、CJK 在后由级联逐字选择）。EPUB 的样式表改为按角色取值，不再写死 `Consolas, 'DengXian', SimSun` 这类平台专名单。与六月 EPUB 比对：字形阶梯、行高一致，字体族首位一致（Consolas / Source Han Serif），仅回退候选增多。
 - **HTML 的字体改为按角色绑定**：样式表不再写 `'Microsoft YaHei', SimSun` 这类平台专有列表，改为 `var(--font-sans)` / `var(--font-mono)`，由 `lib/fonts` 按本机字体目录解析后注入 `:root`。原先靠四条字符串字面量替换，新增一处 `font-family` 就会悄悄退回 Windows 专有字体；角色只能绑定一次。与六月 HTML 比对：字号阶梯完全一致、正文多 1.2%（阅读指南与前言回来了）、行高多一档 1.23（代码块随正文行距，六月是 1.0）。
 - **密度判据改为自适应，不再绑定页数**：`verify_pdf` 新增 `DENSITY`——比的是「行距 ÷ 字号」（缩放无关）与「文字实际占了多少可印高度」，与具体书、纸张、字体无关；阈值来自配置（默认 1.15–1.75）。同时把代码块行距从写死的 1.0 改为跟随正文行距（`layout_lead_ratio`，0 表示推导）：源码书里代码行占多数，1.0 的行距正是密度偏低的根源。修复后该判据 1.01 → 1.22，判据转绿。字号同样支持推导：`layout_body_px: 0` 时按「栏宽 ÷ 每行字数」算出，配置显式值仍然优先。
@@ -2355,7 +2355,7 @@ ghostscript `/printer` 重压缩后 14 MB 仍超标，故开关保持关闭，�
 623 条大纲掉到 165/381/605；现在四种页边距下都稳定 **623/623**。
 实测页数几乎不随边距与列宽变化（735–754）：分页由 598 个不可拆分的 ASCII 图块决定，
 要落到 843 页下一步得调 `pre` 的字号与缩进。当前标准版 743 页、`verify_pdf` 通过。
-- **标准版 PDF 的「舒展」版式尝试后回退**：把 `@page` 边距放大、让 CSS 接管页面盒后，正文排版变了，而大纲靠正文里的不可见标记做文字提取，623 条大纲掉到 165 条；未找到既松又稳的参数，已回退到提交里的状态（标准版 747 页、大纲 623/623、`verify_pdf` 通过）。根因与修复方向记入问题台账。（rf-44）
+- **标准版 PDF 的「舒展」版式尝试后回退**：把 `@page` 边距放大、让 CSS 接管页面盒后，正文排版变了，而大纲靠正文里的不可见标记做文字提取，623 条大纲掉到 165 条；未找到既松又稳的参数，未采用到提交里的状态（标准版 747 页、大纲 623/623、`verify_pdf` 通过）。根因与修复方向记入问题台账。（rf-44）
 - **印刷版回到「舒展」形态（848 页，参照 6/15 的 843 页版）**：`render/print_pdf.py` 的页面参数改为
 边距 20/25/15/15mm、**不再绘制页眉页脚带**，并新增 `base.json [toolchain].print_scale`（当前 1.35）控制正文缩放；
 同一份内容由 652 页变为 848 页，每页字符从 2,664 回落到约 2,000，接近参照版（1,905）。

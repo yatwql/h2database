@@ -31,7 +31,7 @@
 - `plan-38` 第二批通稿进模板：评审者致谢段与「与未来版本的兼容性」段搬进 `templates.toml [tokens]`（后者用新增的 `book.toml [project].source_upstream` 与工具自带的坐标核验脚本名，书里不再写死项目名）。至此四段通稿都由令牌产出，手稿只留 `{{ack_toolchain}}`／`{{ack_reviewers}}`／`{{source_compat}}`／`{{disclaimer}}`。手稿字节数因此下降，`content_volume` 基线按该提交重记（接受 11 项收缩，合并稿体积不变）。
 
 - 台账 H2 的六条收口（`rf-149`、`rf-150`、`rf-151`、`rf-152`、`rf-153`、`rf-155`，各有用例或实测）：`render/epubcheck.py` 的读数不再跨交付生效——`record()` 先删旧摘要，摘要里记下 EPUB 的 `mtime`+`size`，`judge()` 拿摘要自己的文件名去同一交付目录比对，于是「没跑过」与「跑了但描述的是另一份文件」分开报；`lib/_stages.py` 的阶段名必须是单个不含空白的词，写错当场 `ValueError`（此前那一行被 `parse` 静默丢弃），并删掉无人调用的 `Timer.total()`、给 `paused()` 补上脚本化时钟的用例；`audit/version_consistency.artifact_text()` 与其四条用例删除；`ingest/languages/java.py` 的 import 前缀改由 `[sources].package_prefix` 推导，`check_architecture` 增一条「适配器不得写出所分析树的名字」（`com.example`／`com\.example`／`com/example` 三种写法都判）——此前词表按整词匹配，转义写法正是这样漏过去的。`rf-155` 只出结论：三次 `to_pdf` 137.84／143.96／142.94 s，方差随 load average（0.76 → 2.09）落在 `weld` 与 `render-parts` 两段，不改代码。
-- 评审与本轮核对里「已知未认领」的事项全部立项：`rf-149`（`dist/epubcheck.json` 不随 EPUB 失效）、`rf-150`（阶段名含空格被静默丢弃）、`rf-151`（`_stages` 的死代码与测试缺口）、`rf-152`（`artifact_text()` 成死代码）、`rf-153`（适配器里的书名字面量，既有问题）、`rf-154`（Windows CI job 从未执行）、`rf-155`（`to_pdf` 方差有读数未解释）。
+- 评审与当前核对里「已知未认领」的事项全部立项：`rf-149`（`dist/epubcheck.json` 不随 EPUB 失效）、`rf-150`（阶段名含空格被静默丢弃）、`rf-151`（`_stages` 的死代码与测试缺口）、`rf-152`（`artifact_text()` 成死代码）、`rf-153`（适配器里的书名字面量，既有问题）、`rf-154`（Windows CI job 从未执行）、`rf-155`（`to_pdf` 方差有读数未解释）。
 
 - `templates.toml` 增 `[tokens]`：整段通稿（致谢的工具署名、文末免责声明）从手稿搬进模板，手稿只留 `{{ack_toolchain}}`／`{{disclaimer}}`，段内 `{tool}`／`{tool_zh}` 取自 `lib/_version.py`。这样「书里不出现工具名」与「致谢里署名」不再冲突，换语言只改模板；模板缺项时合并稿残留令牌并判红。`plan-38` 记后续候选（兼容性段、阅读指南开篇、评审者致谢段）。
 
@@ -50,7 +50,7 @@
 - 环境变量有了登记表（`technical.md` §3.4）与门禁（`test_env_registry.py`）：代码里读到的每个 `BOOK_*` 都必须在表里，新增一个而没登记即判红——此前 `BOOK_DIST_SUBDIR`／`BOOK_PDF_FONT_MERGE` 这类新开关无人登记。
 - 用例自审：修掉三处同义反复的断言（`_stamp` 与自身、`sha256` 与自身、缓存指纹与自身），改成对常量/摘要的断言；`_fixture.test_env` 改名 `child_env`（它是夹具helper，不是用例）；补 `pdf_font_merge.enabled()` 的四个用例（配置与 `BOOK_PDF_FONT_MERGE` 的优先级），顺带把该文件的覆盖率拉回基线之上。
 
-- 交付的两个一次性开关：`make.py deliver|print --no-font-merge` 跳过本轮的字体焊接（`BOOK_PDF_FONT_MERGE` 传到子进程），`--preview` 把产物写到 `dist/preview/`（`_config.dist()` 认 `BOOK_DIST_SUBDIR`），因此不进 `versions`／`stability`／`content_volume`。实测：`--preview --no-font-merge` 94.3s / 8.62 MB，带焊接 204.9s / 5.88 MB，页数同为 849。
+- 交付的两个一次性开关：`make.py deliver|print --no-font-merge` 跳过当前的字体焊接（`BOOK_PDF_FONT_MERGE` 传到子进程），`--preview` 把产物写到 `dist/preview/`（`_config.dist()` 认 `BOOK_DIST_SUBDIR`），因此不进 `versions`／`stability`／`content_volume`。实测：`--preview --no-font-merge` 94.3s / 8.62 MB，带焊接 204.9s / 5.88 MB，页数同为 849。
 
 - `CLAUDE.md` 增「发现问题就立项」：新功能/新能力进 `plan.md`（`plan-N`），缺陷、自审发现、文档与代码不一致、性能回退进 `review-findings.md`（`rf-N`），先立项再动手，做完把结论写回同一条；同节记下命令一律用 `bookwright/.venv/bin/python` 的理由（本机无 `python`，`python3` 是系统解释器，`make.py` 存在 `.venv` 时会拒绝它）。
 
@@ -96,7 +96,7 @@
 
 - 子检查崩了不再读成「没问题」：`structure` 的 Style Check 子过程起不来时记成通过、告警数又按一个 `audit/style.py` 从不打印的格式去解析，于是永远报 0；现在子过程失败判红、计数按真实收尾行取，`structure` 目前报 7 条 WARN（`rf-177`）。
 
-- 台账新登记 `rf-180`：夹具书跑完后 `lib._config` 可能停在一个已删除的临时树上（清理只丢弃模块，导入期就绑定模块的对象仍握着旧 `_ACTIVE`），本轮新用例因此由绿转红过一次，修法待定。
+- 台账新登记 `rf-180`：夹具书跑完后 `lib._config` 可能停在一个已删除的临时树上（清理只丢弃模块，导入期就绑定模块的对象仍握着旧 `_ACTIVE`），当前新用例因此由绿转红过一次，修法待定。
 
 
 ## [0.6] - 开发中（未发布）

@@ -1,8 +1,7 @@
 # H2 源码分析文档 — 工业级技术书籍质量提升 实施计划
 
 > 基线：0.1（2026-06-11 已交付，36,775 行 / 578 图 / 88 检查通过）
-> 目标版本：0.1（"工业级技术书籍"质量里程碑）
-> 创建：2026-06-15
+> 目标版本：0.1（"工业级技术书籍"质量目标）
 > 类型：feat
 > 保存：books/docs/plan/
 
@@ -195,7 +194,7 @@ books/
   ├── plan.md                           # 0.1 → 0.1
   ├── testplan.md                       # 新检查纳入
   ├── changelog.md                      # 0.1..0.1 各阶段记录
-  ├── review-findings.md                # 第7轮审查记录
+  ├── review-findings.md                # 审查记录
   └── style-guide.md                    # §12 思考题写作 / §13 印刷排版
   tools/                                # 17 → 23 脚本
     新增：_audit_exercises.py
@@ -209,18 +208,18 @@ books/
 ### 5.2 阶段依赖与并行策略
 
 ```text
-Phase A (基础)               独立  ──→ 必须最先完成（其他阶段依赖度量基线）
+阶段 A (基础)               独立  ──→ 必须最先完成（其他阶段依赖度量基线）
   ↓
-Phase B (ch7-8 拆分)         独立  ──→ 优先做，触发文件列表/索引连锁
+阶段 B (ch7-8 拆分)         独立  ──→ 优先做，触发文件列表/索引连锁
   ↓
-Phase C (前后件深化)         可与 D/E 并行
-Phase D (端到端案例)         可与 C/E 并行  (依赖 B 拆分后的章节锚点)
-Phase E (图质量升级)         可与 C/D 并行
+阶段 C (前后件深化)         可与 D/E 并行
+阶段 D (端到端案例)         可与 C/E 并行  (依赖 B 拆分后的章节锚点)
+阶段 E (图质量升级)         可与 C/D 并行
   ↓
-Phase F (思考题)             可与 G 并行
-Phase G (印刷级 PDF)         可与 F 并行
+阶段 F (思考题)             可与 G 并行
+阶段 G (印刷级 PDF)         可与 F 并行
   ↓
-Phase H (门禁升级 + 0.1)    必须最后
+阶段 H (门禁升级 + 0.1)    必须最后
 ```
 
 ### 5.3 阶段-版本-门禁映射
@@ -244,7 +243,7 @@ Phase H (门禁升级 + 0.1)    必须最后
 
 ---
 
-### Phase A — 基础与基线度量
+### 阶段 A — 基础与基线度量
 
 #### U1. 度量基线工具与状态快照
 
@@ -256,12 +255,12 @@ Phase H (门禁升级 + 0.1)    必须最后
 
 **Files**：
 - `books/src/python/balance_check.py` — 新建
-- `books/docs/managements/review-findings.md` — 新增第7轮基线快照
+- `books/docs/managements/review-findings.md` — 新增检查基线快照
 - `books/docs/managements/changelog.md` — 0.1 条目
 
 **Approach**：
 1. 新建 `balance_check.py`：输出每章节文件行数、图数、源码引用数、术语命中数、索引命中数；计算最大/最小比、标准差。
-2. 在第7轮审查记录中固化 0.1 基线数字（行数 36,775 / 578 图 / 73 术语 / 122 索引 / max-min ratio 3.4）。
+2. 在审查记录中固化 0.1 基线数字（行数 36,775 / 578 图 / 73 术语 / 122 索引 / max-min ratio 3.4）。
 3. 定义 0.1 目标值，作为各阶段验收门槛对照表。
 4. changelog.md 记录 0.1 = 基线度量工具就绪。
 
@@ -303,7 +302,7 @@ Phase H (门禁升级 + 0.1)    必须最后
 
 ---
 
-### Phase B — 章节均衡（ch7-8 拆分）
+### 阶段 B — 章节均衡（ch7-8 拆分）
 
 #### U3. ch7-8 文件物理拆分
 
@@ -380,7 +379,7 @@ Phase H (门禁升级 + 0.1)    必须最后
 
 ---
 
-### Phase C — 前后件深化
+### 阶段 C — 前后件深化
 
 #### U5. 前言（preface）深化
 
@@ -528,7 +527,7 @@ Phase H (门禁升级 + 0.1)    必须最后
 
 ---
 
-### Phase D — 端到端案例研究
+### 阶段 D — 端到端案例研究
 
 #### U9. 案例骨架生成器
 
@@ -676,7 +675,7 @@ Phase H (门禁升级 + 0.1)    必须最后
 
 ---
 
-### Phase E — 图质量升级
+### 阶段 E — 图质量升级
 
 #### U14. 图注质量审计工具
 
@@ -684,7 +683,7 @@ Phase H (门禁升级 + 0.1)    必须最后
 
 **Requirements**：R7
 
-**Dependencies**：无（可并行 Phase C/D）
+**Dependencies**：无（可并行 阶段 C/D）
 
 **Files**：
 - `books/src/python/_audit_captions.py` — 新建
@@ -760,7 +759,7 @@ Phase H (门禁升级 + 0.1)    必须最后
 
 ---
 
-### Phase F — 延伸思考
+### 阶段 F — 延伸思考
 
 #### U17. 延伸思考小节工具与模板
 
@@ -822,7 +821,7 @@ Phase H (门禁升级 + 0.1)    必须最后
 
 ---
 
-### Phase G — 印刷级 PDF
+### 阶段 G — 印刷级 PDF
 
 #### U19. 印刷级 PDF 渲染管道
 
@@ -864,7 +863,7 @@ Phase H (门禁升级 + 0.1)    必须最后
 
 ---
 
-### Phase H — 门禁升级与 0.1 收尾
+### 阶段 H — 门禁升级与 0.1 收尾
 
 #### U20. 新增门禁纳入与升级评估
 
@@ -877,14 +876,14 @@ Phase H (门禁升级 + 0.1)    必须最后
 **Files**：
 - `books/docs/managements/testplan.md` — 大幅修改
 - `books/src/python/final_check.py` — 整合所有新检查的总入口
-- `books/docs/managements/review-findings.md` — 第7轮闭环记录
+- `books/docs/managements/review-findings.md` — 检查闭环记录
 
 **Approach**：
 1. 收集 U1-U19 各阶段引入的所有门禁，整理为统一表格。
 2. 评估每个门禁：(a) 截至本阶段的命中数 (b) 误报率 (c) 修复成本。
 3. 决定升级清单：误报率 < 10% 且修复成本可承受的 P2 → P1；其余保留 P2。
 4. 更新 `final_check.py` 总入口：可选 `--gate-level p0|p1|p2` 控制运行级别。
-5. testplan.md 新增"门禁演进史"小节，记录从 P2 升级到 P1 的判定过程。
+5. testplan.md 新增"门禁说明"小节，记录从 P2 升级到 P1 的判定过程。
 
 **Test scenarios**：
 - testplan.md 门禁表覆盖 U1-U19 引入的全部检查。
@@ -893,7 +892,7 @@ Phase H (门禁升级 + 0.1)    必须最后
 - `final_check.py --gate-level p2`（默认）运行全部。
 - 全书在 P0 级别 100% 通过；P1 ≥ 95% 通过；P2 整体通过率 ≥ 85%。
 
-**Verification**：`testplan.md` 与 `final_check.py` 实际行为一致；review-findings.md 第7轮闭环。
+**Verification**：`testplan.md` 与 `final_check.py` 实际行为一致；review-findings.md 检查闭环。
 
 ---
 
@@ -923,7 +922,7 @@ Phase H (门禁升级 + 0.1)    必须最后
 - 全部 4 类质量门禁通过：标准流水线（cover_stats / rebuild_merged / generate_html / _audit_smart / final_check）、写作风格（check_style）、印刷级 PDF（verify_pdf --print-grade）、门禁分级（final_check --gate-level p1）。
 - 0.1 vs 0.1 对照表：行数 +X / 图数 +Y / 索引 +178 / 术语 +27 / 思考题 +50。
 - 全部管理文档头部版本号 = 0.1。
-- 第7轮 review-findings 全部关闭。
+- 检查 review-findings 全部关闭。
 
 **Verification**：全量流水线通过 + 管理文档版本一致 + changelog 0.1 条目完整。
 
@@ -1027,7 +1026,7 @@ Phase H (门禁升级 + 0.1)    必须最后
 - [ ] cover.md 行数/图数/引用数/章节数同步至 0.1
 - [ ] requirements / plan / testplan / changelog / style-guide 头部版本 = 0.1
 - [ ] changelog 0.1 条目含基线 → 目标对比表
-- [ ] review-findings 第7轮全部关闭
+- [ ] review-findings 检查全部关闭
 
 ---
 
@@ -1037,15 +1036,15 @@ Phase H (门禁升级 + 0.1)    必须最后
 
 | 批次 | 范围 | 说明 |
 |------|------|------|
-| 第 1 批 | Phase A (U1, U2) | 度量基线 + 风格规范，1 个 session 内完成 |
-| 第 2 批 | Phase B (U3, U4) | ch7-8 物理拆分 + 全量回归，独立 session |
-| 第 3 批 | Phase C-1 (U5, U6) | 前件深化（preface + how-to-read），1 session |
-| 第 4 批 | Phase C-2 (U7, U8) | 术语表 + 索引深化，并行 sub-agent，1-2 session |
-| 第 5 批 | Phase D (U9-U13) | 端到端案例附录，骨架 + 三案例 + 接入，2 session |
-| 第 6 批 | Phase E (U14-U16) | 图质量审计 + 修复 + 桥接叙事，1-2 session |
-| 第 7 批 | Phase F (U17, U18) | 延伸思考工具 + 12 章填充，并行 sub-agent，1 session |
-| 第 8 批 | Phase G (U19) | 印刷级 PDF 渲染管道，1 session |
-| 第 9 批 | Phase H (U20, U21) | 门禁升级 + 0.1 收尾，1 session |
+| 第1组 | 阶段 A (U1, U2) | 度量基线 + 风格规范，1 个 session 内完成 |
+| 第2组 | 阶段 B (U3, U4) | ch7-8 物理拆分 + 全量回归，独立 session |
+| 第3组 | 阶段 C-1 (U5, U6) | 前件深化（preface + how-to-read），1 session |
+| 第4组 | 阶段 C-2 (U7, U8) | 术语表 + 索引深化，并行 sub-agent，1-2 session |
+| 第5组 | 阶段 D (U9-U13) | 端到端案例附录，骨架 + 三案例 + 接入，2 session |
+| 第6组 | 阶段 E (U14-U16) | 图质量审计 + 修复 + 桥接叙事，1-2 session |
+| 第7组 | 阶段 F (U17, U18) | 延伸思考工具 + 12 章填充，并行 sub-agent，1 session |
+| 第8组 | 阶段 G (U19) | 印刷级 PDF 渲染管道，1 session |
+| 第9组 | 阶段 H (U20, U21) | 门禁升级 + 0.1 收尾，1 session |
 
 预计总投入：8-12 个 session（每 session 约 1-3 小时主操作 + 异步验证）。
 

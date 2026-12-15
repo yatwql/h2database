@@ -10,12 +10,12 @@
 
 ## 1. 当前状态
 
-文档已发布 0.1 工业级技术书籍质量里程碑，并在 0.1 扩展了 EPUB 交付形态：
+文档已发布 0.1 工业级技术书籍质量目标，并在 0.1 扩展了 EPUB 交付形态：
 
 - 12 章 + 5 附录已交付（A 端到端案例研究、B 源码版本变更说明、C 术语表、D 概念索引、E 参考文献）。
 - 正式源码、管理文档与交付工具统一位于 `books/`。
 - 标准 MD/HTML 验证链路通过；PDF / 印刷级 PDF / EPUB 按需生成。
-- 全部历史审查问题均在 `books/docs/managements/review-findings.md` 中关闭（第 7 轮含 R7-1..R7-17 与 R8-1）。
+- 全部历史审查问题均在 `books/docs/managements/review-findings.md` 中关闭（检查含 问题7-1..问题7-17 与 问题8-1）。
 
 具体统计（行数、图数、术语表/索引条目数、工具脚本数）以 `books/cover.md` 自动更新结果与 `books/src/python/final_check.py` 输出为准，本文件不再重复维护数字。
 
@@ -83,21 +83,21 @@ books/
 ## 9. 当前在建项：源码重分析 → 手稿重生成
 
 上游源码更新（H2 2.5.259-SNAPSHOT，843 个 Java 文件 / 231k 行）后，手稿改为
-"事实驱动重生成 + 十轮质量复盘"：
+"事实驱动重生成 + 质量检查流程"：
 
 - 阶段一（源码 → 手稿）：`sources/digest_source.py` 产出版图清单，
   `sources/plan_outline.py` 生成章节大纲与覆盖矩阵，`sources/build_manuscript.py`
   依据事实渲染章节（包版图、核心类型、源码坐标、练习）。
 - 阶段二（手稿 → 文档）：沿用 `render/` 与 `audit/` 既有门禁。
-- 质量复盘：十轮递进，每轮"度量 → 改进生成器 → 重生成 → 复核门禁"，
-  度量口径与验收标准见 `books/docs/plan/2026-06-16-001-manuscript-regeneration.md`。
+- 质量检查：十轮递进，每轮"度量 → 改进生成器 → 重生成 → 复核门禁"，
+  度量口径与验收标准见 `books/docs/plan/历史计划-manuscript-regeneration.md`。
 
 ### 9.1 在建子项
 
 | 立项 | 目标 | 设计文档 |
 |------|------|----------|
-| 章节范围去重叠 | 已完成：重复句 16.5% → 4.3%，阈值收紧到 12% | `docs/plan/2026-06-16-002-chapter-scope-disjoint.md` |
-| 工具链通用化（配置已分三类：数据组织/基础/风格） | 去 H2 特化，成为通用源码分析出版工具 | `docs/plan/2026-06-16-003-toolchain-generality.md` |
+| 章节范围去重叠 | 已完成：重复句 16.5% → 4.3%，阈值收紧到 12% | `docs/plan/历史计划-chapter-scope-disjoint.md` |
+| 工具链通用化（配置已分三类：数据组织/基础/风格） | 去 H2 特化，成为通用源码分析出版工具 | `docs/plan/历史计划-toolchain-generality.md` |
 
 ---
 
