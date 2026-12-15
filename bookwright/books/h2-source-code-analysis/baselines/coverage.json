@@ -23,6 +23,7 @@
     "src/python/audit/config_schema.py": 100.0,
     "src/python/audit/content_contract.py": 94.0,
     "src/python/audit/content_depth.py": 89.3,
+    "src/python/audit/content_report.py": 74.0,
     "src/python/audit/content_volume.py": 100.0,
     "src/python/audit/crossrefs.py": 100.0,
     "src/python/audit/diagrams.py": 98.8,
