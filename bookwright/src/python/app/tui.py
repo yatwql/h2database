@@ -26,6 +26,14 @@ from core import actions, menu, settings
 from lib import _config, _errors, _fsutil, _source_state, status
 
 from app import keys, tui_archives, tui_snapshots
+from app.tui_progress import (
+    STEP_FAIL,
+    STEP_OK,
+    STEP_START,
+    _alive_text,
+    _Completion,
+    _stage_text,
+)
 
 _fsutil.pin_stdout_utf8()
 
@@ -385,7 +393,7 @@ def run_entry(action: str, label: str, force: bool = False) -> str:
     if ordered:
         sys.stdout.write(_c(f"  产物：{ordered}\n", PALETTE["hint"]))
         sys.stdout.flush()
-    progress = f"⠿ 正在重建 {short}…" if short else f"⠿ 正在执行 {label}…"
+    progress = f"⠿ 正在构建 {short}…" if short else f"⠿ 正在执行 {label}…"
     estimate = menu.estimate(action)
     if estimate:
         sys.stdout.write(
@@ -409,7 +417,7 @@ def run_entry(action: str, label: str, force: bool = False) -> str:
         verdict = ("已完成" if outcome.ok else f"失败（退出码 {outcome.code}）") + f"，{spent}"
     else:
         verdict = (
-            f"已重建：{rewritten}"
+            f"已构建：{rewritten}"
             if outcome.ok
             else f"失败（退出码 {outcome.code}）：{rewritten} 未更新"
         ) + f"，{spent}"
@@ -438,115 +446,6 @@ TICK_SECONDS = 10
 # it beats a spinner that says nothing for two minutes.
 LOG_LINE = re.compile(r"^\S+ \S+ \w+\s+[\w.]+\s+(.*)$")
 
-# make.py names each step after its script. Someone waiting for five artifacts does not
-# want `.. to_pdf`; they want to know which artifact is being built. Shared steps get
-# the artifact they belong to, so the PDF pipeline reads as one artifact's stages.
-STEP_ARTIFACT = {
-    "cover_stats": "Markdown",
-    "rebuild_merged": "Markdown",
-    "to_html": "HTML",
-    "archive": "归档",
-    "to_pdf": "标准版 PDF",
-    "pdf_toc_links": "标准版 PDF · 目录链接",
-    "verify_pdf": "标准版 PDF · 校验",
-    "to_epub": "EPUB",
-    "verify_epub": "EPUB · 校验",
-    "archive_release": "归档",
-    "print_pdf": "印刷版 PDF",
-    "verify_print": "印刷版 PDF · 校验",
-    "unittest": "测试",
-    "coverage": "覆盖率",
-}
-# An artifact can be built by more than one step (`Markdown` is cover_stats then
-# rebuild_merged; `归档` is archive then archive_release). A reader wants to know when
-# the *artifact* is finished, not when each of its steps stopped — two `完成` lines for
-# one file read as two different files finishing.
-ARTIFACT_STEPS: dict[str, tuple[str, ...]] = {}
-for _step, _artifact in STEP_ARTIFACT.items():
-    ARTIFACT_STEPS.setdefault(_artifact, ())
-    ARTIFACT_STEPS[_artifact] += (_step,)
-
-
-class _Completion:
-    """Collapse per-step timings into one completion line per artifact."""
-
-    def __init__(self) -> None:
-        self.remaining = {name: set(steps) for name, steps in ARTIFACT_STEPS.items()}
-        self.total = dict.fromkeys(ARTIFACT_STEPS, 0.0)
-
-    def feed(self, line: str) -> str | None:
-        """The line to show for this step result, or None while the artifact is unfinished."""
-        done = STEP_OK.match(line)
-        if done and done.group(1) in STEP_ARTIFACT:
-            # the pattern only matches digits and a dot, so no parse guard is needed
-            seconds = float(done.group(2))
-            step = done.group(1)
-            artifact = STEP_ARTIFACT[step]
-            self.total[artifact] += seconds
-            self.remaining[artifact].discard(step)
-            if self.remaining[artifact]:
-                return None  # its start line already said this step began
-            return f"{artifact}：完成（{self.total[artifact]:.2f}s）"
-        failed = STEP_FAIL.match(line)
-        if failed and failed.group(1) in STEP_ARTIFACT:
-            return f"{STEP_ARTIFACT[failed.group(1)]}：失败（{failed.group(2)}）"
-        return None
-
-
-STEP_START = re.compile(r"^\s*\.\.\s+(\w+)\s*$")
-STEP_OK = re.compile(r"^\s*ok\s+(\w+)\s+\(([\d.]+)s\)\s*$")
-STEP_FAIL = re.compile(r"^\s*FAIL\s+(\w+)\s+\(([^)]*)\)\s*$")
-PHASE_LINE = re.compile(r"^=== make (\w+): (\d+) step")
-# Detail worth a line in a terminal: what the renderer produced, and warnings. The
-# rest of the child's output (per-file lines, resource counts) is for the log file.
-DETAIL_LINE = re.compile(r"^\s*(?:Rendered|EPUB|Size|TOC links|WARN|\[WARN\]|\S+：)")
-
-
-def _stage_text(line: str) -> str:
-    """A user-readable stage line: which artifact, which stage.
-
-    The child prints `.. to_pdf` and `ok to_pdf (12.3s)`; a reader waiting for five
-    artifacts needs `标准版 PDF：开始/完成（12.3s）`, and the shared PDF steps need to be
-    attributed to the artifact they belong to.
-    """
-    started = STEP_START.match(line)
-    if started and started.group(1) in STEP_ARTIFACT:
-        return f"{STEP_ARTIFACT[started.group(1)]}：开始"
-    done = STEP_OK.match(line)
-    if done and done.group(1) in STEP_ARTIFACT:
-        return f"{STEP_ARTIFACT[done.group(1)]}：完成（{done.group(2)}s）"
-    failed = STEP_FAIL.match(line)
-    if failed and failed.group(1) in STEP_ARTIFACT:
-        return f"{STEP_ARTIFACT[failed.group(1)]}：失败（{failed.group(2)}）"
-    phase = PHASE_LINE.match(line)
-    if phase:
-        labels = {
-            "build": "构建",
-            "deliver": "交付",
-            "print": "印刷版",
-            "verify": "门禁",
-            "check": "门禁",
-            "test": "测试",
-            "cover": "覆盖率",
-        }
-        label = labels.get(phase.group(1), phase.group(1))
-        return f"{label}：{phase.group(2)} 步"
-    match = LOG_LINE.match(line)
-    text = (match.group(1) if match else line).strip()
-    # an untranslated line is either a detail worth seeing or developer noise; the
-    # log file keeps all of it, the terminal gets the first kind only
-    return text if DETAIL_LINE.match(text) else ""
-
-
-def _alive_text(where: str) -> str:
-    """The heartbeat's subject: the artifact a step is working on, not the stage it entered.
-
-    Repeating `标准版 PDF：开始` for two minutes reads as a stall; the reader wants to know
-    what is still running, and the stage name adds nothing until it changes.
-    """
-    return (where or "准备中").replace("：开始", "")
-
-
 def _run_with_progress(action: str, label: str, force: bool) -> menu.Outcome:
     """Run the action and print the child's own output as it happens.
 
@@ -559,10 +458,17 @@ def _run_with_progress(action: str, label: str, force: bool) -> menu.Outcome:
     began = [time.perf_counter()]
     stop = threading.Event()
 
-    completion = _Completion()
+    completion = _Completion(menu.ORDERED_ARTIFACTS.get(action))
 
     def show(line: str) -> None:
-        text = completion.feed(line) or _stage_text(line)
+        if STEP_START.match(line):
+            text = completion.start(line)
+        elif STEP_OK.match(line) or STEP_FAIL.match(line):
+            # a multi-step artifact waits for its last step; do not fall back to the
+            # single-step completion text or the earlier step prints `完成` twice
+            text = completion.feed(line) or ""
+        else:
+            text = _stage_text(line)
         if not text or text == last[0] or text in seen:
             return
         seen.add(text)
@@ -580,7 +486,7 @@ def _run_with_progress(action: str, label: str, force: bool) -> menu.Outcome:
         while not stop.wait(TICK_SECONDS):
             stamp = _duration(time.perf_counter() - began[0])
             where = _alive_text(last[0])
-            sys.stdout.write(f"   [{stamp:>5}] {_c(f'仍在进行：{where}', PALETTE['hint'])}\n")
+            sys.stdout.write(f"   [{stamp:>5}] {_c(f'仍在构建：{where}', PALETTE['hint'])}\n")
             sys.stdout.flush()
 
     ticker = threading.Thread(target=heartbeat, daemon=True)
@@ -591,7 +497,7 @@ def _run_with_progress(action: str, label: str, force: bool) -> menu.Outcome:
         stop.set()
     count = len(menu.ORDERED_ARTIFACTS.get(action, ()))
     if outcome.code == 0:
-        summary = f"完成 {count} 份产物" if count else "完成"
+        summary = f"共构建 {count} 份产物" if count else "完成"
         sys.stdout.write(
             _c(f"   ✅ {summary}，用时 {_duration(outcome.elapsed)}\n", PALETTE["value_ok"])
         )
