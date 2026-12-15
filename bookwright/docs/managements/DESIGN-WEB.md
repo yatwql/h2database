@@ -29,6 +29,7 @@
 | GET | `/api/status` | 书籍 + 配置 + LLM 状态 | `{"code": 0, "output": "<文本>"}` |
 | GET | `/api/books` | 可切换的书 | `{"books": [...]}` |
 | POST | `/api/run` | 执行一个动作 | `{"code": N, "output": "<文本>"}` |
+| POST | `/api/reports/content` | 产物与手稿全维度分析报告（体：`book`/`edition` 可选） | `{"code", "output"}` |
 | GET | `/api/snapshots` | 当前书的快照清单 | `{"snapshots": [...]}` |
 | POST | `/api/snapshots` | 建一份快照（体：`kind`/`label`/`force`/`suffix`） | `{"code", "output"}`；同名 409 |
 | POST | `/api/snapshots/delete` | 移进快照回收站 | `{"code", "output"}` |
@@ -59,6 +60,7 @@
 | --- | --- |
 | 标题 | 软件名与版本（来自配置），不复述书名 |
 | 动作区 | 每个动作一个按钮；悬停显示动作说明；顺序与动作表一致 |
+| 报告区 | 「生成内容报告」按钮触发 `/api/reports/content`，完整报告显示在独立可滚动的 `report-out` 区，不被其他动作输出覆盖 |
 | 参数区 | 仅 `llm-ask` 需要提示词输入框 |
 | 输出区 | 等宽、可换行、保留完整文本；执行中先显示"运行 <动作> …"，结束后显示 `[退出码 N]` 与输出 |
 

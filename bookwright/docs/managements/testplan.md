@@ -362,6 +362,7 @@ compare`（两个状态的手稿与产物全维度比对，报告写到 `[report
 | FR-23 | 改动集合的覆盖率受约束：逐文件覆盖率不低于该书记录基线；量测用同一条快档套件 | CI 编排（推送侧 `cover-changed` 步骤；逐文件基线记在书的基线文件里） |
 | FR-24 | 文风读数按章棘轮收敛：逐章长句比只许降（允许在约定容差内抖动）；合并稿重复句比受同一上限约束 | `prose_quality.py`（步骤 `prose_ratchet`）；合并稿读数在报告类记分板上，人工复核 |
 | FR-25 | 生成块按章可配置：声明白名单即只插其中的块，空列表＝不插，未声明＝全量，写错块名即退 2 | 人工复核（改书的白名单后跑标记预览，逐章对块数） |
+| FR-26 | 产物与手稿全维度分析报告可从 CLI/Web/TUI 三处触发，三端格式一致，TUI 可滚动查看完整报告 | `src/python/audit/content_report.py`、`src/test/test_audit_content_report.py`、`src/test/test_core_content_report_action.py`、`src/test/test_app_web_content_report.py`、`src/test/test_app_tui_content_report.py` |
 | IR-01 | 单一入口跑完一次完整检查 | `make.py` |
 | IR-02 | 按改动域分档，编辑期单次检查 ≤ 5 秒 | `src/python/check_runner.py`、`perf_baseline.py` |
 | IR-10 | 换一本书只换书根：路径、派生状态、基线、产物随之改变，互不覆盖 | `src/test/test_lib_config_books.py` |

@@ -186,6 +186,7 @@ bookwright/docs/managements/        # 管理文档；总索引在 bookwright/REA
 | `requirement_trace.py` | Trace each requirement to the check that proves it. |
 | `review_packet.py` | Build a scoped review packet: only the failures, only the lines around them. |
 | `scorecard.py` | Six-dimension release scorecard. |
+| `content_report.py` | 产物与手稿全维度分析报告：聚合 artifacts.json、dist 产物、手稿 baselines 与日志，输出 Markdown/JSON 表格（CLI/Web/TUI 共用）。 |
 | `script_contract.py` | Verify every tool script honours the shared CLI contract. |
 | `smart.py` | Smart audit: count diagrams per ### sub-chapter, aggregating from #### children. |
 | `source_refs.py` | Source freshness check — detect stale ClassName.java:lineno references in documentation. |
@@ -406,7 +407,7 @@ bookwright/docs/managements/        # 管理文档；总索引在 bookwright/REA
 
 夹具与工具以 `_` 开头，其余是测试模块；目的取模块 docstring 首行。
 
-共 304 个测试模块、8 个夹具/工具模块。
+共 308 个测试模块、8 个夹具/工具模块。
 
 ### 夹具与工具
 
@@ -441,6 +442,7 @@ bookwright/docs/managements/        # 管理文档；总索引在 bookwright/REA
 | `test_render_table_widths.py` | Table column shares: weighted by the widest cell, clamped to the configured band. |
 | `test_app_scaffold.py` | The scaffold generator: the files it writes and its CLI output. |
 | `test_app_tui_interaction.py` | Interactive menu: arrows navigate, one key runs, every run reports back. |
+| `test_app_tui_content_report.py` | TUI 全维度报告入口：质量屏菜单行、完整报告进入可滚动查看器、失败码处理。 |
 | `test_app_tui_keys.py` | Key decoding: one press per event, arrows recognised, line mode for pipes. |
 | `test_app_tui_keys_platform.py` | Platform key readers: POSIX cbreak path and the Windows msvcrt path. |
 | `test_app_tui_reporting.py` | Progress and timing: the stage lines a run streams, and the wait the menu promises. |
@@ -448,10 +450,12 @@ bookwright/docs/managements/        # 管理文档；总索引在 bookwright/REA
 | `test_app_tui_snapshots.py` | The snapshot screens: the listing, the three creations, delete under the cursor, the report viewer and the trash. |
 | `test_app_tui_archives.py` | 归档屏的行与三个键：一份日期一行、回收站行给出份数、读不出时不崩、不是归档副本的行拒绝删除／恢复，删除与清空都先问一次。 |
 | `test_app_web.py` | The Web console: the page, the JSON API and the bind/shutdown path. |
+| `test_app_web_content_report.py` | Web 内容报告接口与页面按钮：响应形状、失败分支与页面控件。 |
 | `test_audit_balance.py` | Unit tests for the helper functions behind the audits. |
 | `test_audit_book_quality.py` | Book quality gate: the manuscript metrics and the thresholds they feed. |
 | `test_audit_book_layout.py` | Book layout gate: a book's top-level entries must come from its own `[paths]`. |
 | `test_audit_chapter_kpi.py` | The chapter KPI ledger: every column from its owning reading, the low mark in both directions, and the column it never judges. |
+| `test_audit_content_report.py` | 产物与手稿全维度报告的构建、Markdown/JSON 渲染与缺失文件降级。 |
 | `test_audit_placeholders.py` | Placeholder gate: a fence body that draws nothing of its own, by declared phrase or structural fingerprint. |
 | `test_audit_structure_merged_freshness.py` | Stale merge is a warning, not a structure failure. |
 | `test_lib_tmp_retention.py` | Scratch retention: what expires, what never does, and idempotence. |
@@ -548,6 +552,7 @@ bookwright/docs/managements/        # 管理文档；总索引在 bookwright/REA
 | `test_config.py` | Tests for the book's single source of truth (bookwright/book.toml + _config). |
 | `test_content_depth.py` | Tests for the content-depth checks (prereq / glossary / excerpt / exercise). |
 | `test_core_actions_dispatch.py` | Core actions: dispatch, unknown actions, settings and the LLM bridge. |
+| `test_core_content_report_action.py` | `content-report` 动作与 CLI `--json` 接线、分发和失败码透传。 |
 | `test_core_archives.py` | 归档副本：清单的内容与大小、`.trash` 不算日期目录、删除移而不删、日期不存在报错而不是静默。 |
 | `test_core_apply_proposal.py` | The proposal valve: contract, fact anchor and re-measurement decide what gets written. |
 | `test_core_docs_archive.py` | Docs archive: mechanical moves into docs/archive. |

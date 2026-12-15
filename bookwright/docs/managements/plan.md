@@ -11,7 +11,7 @@
 
 ## 概述
 
-在办 7 项：P1 空、P2 2 项（**plan-79**、**plan-83**）、P3 空、P4 5 项（**plan-4**、**plan-6**、**plan-12** 先决门槛不在本仓；**plan-43**、**plan-50** 先决门槛是「`diagram_form` 是否切 `image`」的决定，暂缓）
+在办 6 项：P1 空、P2 1 项（**plan-79**）、P3 空、P4 5 项（**plan-4**、**plan-6**、**plan-12** 先决门槛不在本仓；**plan-43**、**plan-50** 先决门槛是「`diagram_form` 是否切 `image`」的决定，暂缓）
 单项的范围、验收与事实位只在本文维护；系统怎么搭见 `technical.md`，怎么验证见
 `testplan.md`。
 
@@ -32,19 +32,6 @@
 ### P2 — 下一阶段就绪（条件满足即开工）
 
 入选标准：价值明确、成本可控，前置条件可判定。
-
-#### `plan-83` 内建产物与手稿全维度分析报告
-**状态**：待办。
-
-**现状**：产物与手稿的全维度分析仍需临时脚本拼统计；现有 `scorecard`、`chapter_kpi`、`book_quality`、`prose_quality`、`health` 等只覆盖分项，缺统一报告入口。
-
-**动作**：按 `docs/plan/content-report/` 新增内建报告脚本，聚合已有脚本与 state/log 读数，输出产物清单表、手稿逐章质量表、日志/验证摘要与其他发现；并接入 CLI、Web（页面/API）与 TUI（菜单 + 可上下滚动的完整报告查看器）。
-
-**验收**：CLI、Web、TUI 三处均可触发并产出同一份产物与手稿全维度报告（Markdown/JSON），TUI 可上下滚动查看完整报告；读数全部复用现有审计脚本；用例与文档登记通过。
-
-**前置**：无。
-
-**事实位**：`docs/plan/content-report/`；实现入口拟 `src/python/audit/content_report.py`。
 
 #### `plan-79` 覆盖率量测与测试步骤合并
 **状态**：进行中。

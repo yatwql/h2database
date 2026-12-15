@@ -19,7 +19,8 @@ bookwright/scripts/launch.sh web --host 0.0.0.0  # 仅在你明确需要外部�
 | ------ | ------ | ------ |
 | GET | `/` | 单页控制台（按钮对应 action） |
 | GET | `/api/status` | `{"code":0,"output":"书籍/配置/LLM 状态"}` |
-| POST | `/api/run` | 请求 `{"action":"check"}`；`llm-ask` 可带 `{"prompt":"…"}`，`analyze` 可带 `{"refresh":true}` / `{"force":true}`
+| POST | `/api/run` | 请求 `{"action":"check"}`；`llm-ask` 可带 `{"prompt":"…"}`，`analyze` 可带 `{"refresh":true}` / `{"force":true}` |
+| POST | `/api/reports/content` | 生成产物与手稿全维度分析报告（体可带 `book`/`edition`），返回完整 Markdown |
 | GET | `/api/books` | 可切换的书，页面顶部下拉框的数据源 |
 | GET · POST | `/api/snapshots` | 列当前书的快照 / 建一份（体：`kind`、`label`、`force`、`suffix`；同名返回 409） |
 | POST | `/api/snapshots/delete` · `/restore` · `/empty-trash` | 移进回收站 / 从回收站恢复 / 清空回收站 |
@@ -53,6 +54,7 @@ curl -s -X POST localhost:8080/api/run \
 | 区域 | 能做什么 |
 | --- | --- |
 | 动作按钮 | 对应 CLI 的同一份动作表；耗时动作有进度行，结果原样显示 |
+| 内容报告 | 点击「生成内容报告」：调用 `/api/reports/content` 生成产物与手稿全维度分析报告，完整正文显示在独立可滚动区域 |
 | 快照 | 列当前书的快照（成对／单边、是否同批、文件与字节），建手稿／产物／成对三种，删进回收站 |
 | 与快照比对 | 点某一份快照的「比对」：手稿快照只比手稿、产物快照只比产物、成对的两侧都比；报告正文显示在页面上，并给出落盘路径 |
 | 快照回收站 | 恢复或清空 |

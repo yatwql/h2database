@@ -19,6 +19,8 @@ bookwright/scripts/bookctl archive-delete --archive-date 2026-12-07   # 移进 <
 bookwright/scripts/bookctl archive-trash-list # 归档回收站：目录名、原日期、删除时间
 bookwright/scripts/bookctl archive-restore --archive-date <目录名>    # 按原日期放回（日期被占用就拒绝）
 bookwright/scripts/bookctl archive-empty-trash                        # 彻底删除回收站里的副本
+bookwright/scripts/bookctl content-report     # 产物与手稿全维度分析报告（Markdown）
+bookwright/scripts/bookctl content-report --json  # 同一份报告的结构化 JSON
 bookwright/scripts/bookctl check               # 全部质量门禁
 bookwright/scripts/bookctl test --full         # 含 chromium/pandoc 的完整测试
 bookwright/scripts/bookctl deliver             # PDF + EPUB
@@ -37,6 +39,7 @@ bookwright/scripts/launch.sh cli status         # 书籍 + 配置 + LLM 状态
 bookwright/scripts/launch.sh cli analyze        # 源码 → 手稿（digest → outline → chapters）
 bookwright/scripts/launch.sh cli analyze-llm     # 同上，导读/小结由 LLM 起草
 bookwright/scripts/launch.sh cli build          # 手稿 → 合并 Markdown + HTML
+bookwright/scripts/launch.sh cli content-report # 产物与手稿全维度分析报告
 bookwright/scripts/launch.sh cli check          # 全部质量门禁
 bookwright/scripts/launch.sh cli test           # 测试套件
 bookwright/scripts/launch.sh cli deliver        # 按需：PDF + EPUB + 校验

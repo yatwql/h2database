@@ -335,7 +335,8 @@ bookwright/scripts/install-hooks.sh     # core.hooksPath=.githooks
 | `order_dependence.py` | 顺序依赖：正序/逆序两跑对比（P2 档自动执行，也可用 `test-eval-order.sh` 单独跑） | ● |
 
 报告类不是门禁，不进 `make.py check`：`scorecard.py`（六维评分汇总）、
-`prose_quality.py`（文风度量）、`book_quality.py`（质量度量）、`review_packet.py`
+`prose_quality.py`（文风度量）、`book_quality.py`（质量度量）、`content_report.py`
+（产物与手稿全维度分析报告，CLI/Web/TUI 共用）、`review_packet.py`
 （失败集合）、`failure_extract.py`（从日志提取失败项）、`compare.py`（两版对比）、
 `pdf_invariants.py`（PDF 不变式读数）、`epub_diff.py`（EPUB 对比）、
 `font_coverage.py`（候选字体覆盖）、`pdf_metrics.py`（版式度量）。
