@@ -274,15 +274,12 @@ class ProcEdgeTest(FixtureCase):
 
 
 class SourceStateEdgeTest(FixtureCase):
-    def test_a_tree_whose_git_and_mtime_both_fail_has_no_date(self):
+    def test_a_record_whose_mtime_fails_has_no_date(self):
         state = importlib.import_module("lib._source_state")
         folder = os.path.join(self.tmp.name, "tree")
         os.makedirs(folder)
         state._UPDATED.pop(folder, None)
-        with (
-            mock.patch("subprocess.run", side_effect=OSError("no git")),
-            mock.patch.object(state.os.path, "getmtime", side_effect=OSError("no stat")),
-        ):
+        with mock.patch.object(state.os.path, "getmtime", side_effect=OSError("no stat")):
             self.assertEqual(state.updated_at(folder), "")
 
 

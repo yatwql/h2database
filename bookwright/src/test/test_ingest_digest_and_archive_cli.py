@@ -274,6 +274,7 @@ class SourceDigestTest(unittest.TestCase):
         with open(current, encoding="utf-8") as fh:
             before = json.load(fh)
         self.assertEqual(before["source_version"], "2.5.259-SNAPSHOT")
+        self.assertRegex(before["updated_at"], r"^\d{4}-\d{2}-\d{2}$")
         self.rewrite("org/example/Widget.java", JAVA_WIDGET.replace('"widget"', '"gadget"'))
         with redirect_stdout(buffer):
             self.assertEqual(self.digest.main(["--root", self.tree, "--out", current]), 0)
