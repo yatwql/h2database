@@ -301,6 +301,7 @@ class MakeEdgePathsTest(unittest.TestCase):
             mock.patch.dict(self.make._config.POLICY, {"toolchain": {"test_timeout_s": 120}}),
             mock.patch.dict(os.environ),
             mock.patch.object(self.make, "coverage", return_value=0) as covered,
+            mock.patch.object(self.make, "_run_tool", return_value=0) as reported,
             mock.patch.object(self.make, "mutation", return_value=0) as mutated,
         ):
             self.assertEqual(self.make.main(["cover"]), 0)
@@ -313,7 +314,19 @@ class MakeEdgePathsTest(unittest.TestCase):
             [120.0, _runner.DEFAULT_STEP_TIMEOUT_S],
         )
         self.assertEqual([call.kwargs["full"] for call in covered.call_args_list], [False, True])
+        self.assertEqual(reported.call_count, 2)
+        self.assertEqual(reported.call_args.args[0], "audit/coverage_report.py")
         mutated.assert_called_once()
+
+    def test_a_failed_cover_does_not_rewrite_the_report(self):
+        with (
+            mock.patch.dict(self.make._config.POLICY, {"toolchain": {"test_timeout_s": 120}}),
+            mock.patch.dict(os.environ),
+            mock.patch.object(self.make, "coverage", return_value=2),
+            mock.patch.object(self.make, "_run_tool") as reported,
+        ):
+            self.assertEqual(self.make.main(["cover"]), 2)
+        reported.assert_not_called()
 
 if __name__ == "__main__":
     unittest.main()
