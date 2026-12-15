@@ -130,6 +130,7 @@ bookwright/docs/managements/        # 管理文档；总索引在 bookwright/REA
 | `cli.py` | Command-line entry point for the books toolchain. |
 | `keys.py` | Single-key terminal input for the interactive menu. |
 | `tui.py` | Terminal UI: two menu levels, live configuration and a compact dashboard. |
+| `tui_progress.py` | TUI 运行进度的统一「构建产物」行：按产物显示总步数、当前第几步在做什么，折叠多步骤完成时间，隐藏 make 内部阶段头。 |
 | `tui_snapshots.py` | 快照屏的三块：三种建法各一行、当前书的快照列表、以及回收站里的恢复／清空；动作与路径判定都在 `core/snapshots.py`，这里只排字。 |
 | `tui_archives.py` | 归档屏的行：一份日期目录一行，`x` 作用于光标那一行的日期；删除时不再自己判断，交给 `core/archives.py`。 |
 | `web.py` | Web entry point: a single page plus a JSON API over the shared actions. |
