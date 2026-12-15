@@ -484,7 +484,7 @@ class CrossTierReuseTest(unittest.TestCase):
             seen.append(step)
             return {"step": step, "code": 0, "seconds": 0.0}
 
-        def fake_redundant(mode, _when, _selection=None):
+        def fake_redundant(mode, _when, _selection=None, *_args):
             return previous if mode == "p1" else {}
 
         with (
@@ -520,7 +520,17 @@ class CrossTierReuseTest(unittest.TestCase):
         previous = dict(self.p1("build", "lint", "gates", "tests"), marker="tier_fast")
         self.assertEqual(
             self.release_steps(previous),
-            ["build", "lint", "gates", "tests", "slow", "cover", "order", "deliver", "artifact-gates"],
+            [
+                "build",
+                "lint",
+                "gates",
+                "tests",
+                "slow",
+                "cover",
+                "order",
+                "deliver",
+                "artifact-gates",
+            ],
         )
 
     def test_a_narrowed_release_borrows_nothing(self):
@@ -551,7 +561,7 @@ class CrossTierReuseTest(unittest.TestCase):
             handed[step] = junit
             return {"step": step, "code": 0, "seconds": 0.0}
 
-        def borrowed_tests(mode, _when, _selection=None):
+        def borrowed_tests(mode, _when, _selection=None, *_args):
             return self.p1("build", "lint", "gates", "tests") if mode == "p1" else {}
 
         with (
@@ -795,12 +805,70 @@ class AutoModeTest(unittest.TestCase):
         for name in ("CLAUDE.md", "README.md"):
             self.assertEqual(self.pick(root + "/" + name), "docs", name)
 
-    def test_a_mixed_change_set_falls_back_to_the_merge_gate(self):
-        self.assertEqual(self.pick(self.fragment("docs"), self.fragment("code")), "p1")
+    def test_a_mixed_change_set_selects_the_mixed_mode(self):
+        self.assertEqual(
+            self.pick(self.fragment("docs"), self.fragment("code")), self.runner.MIXED_MODE
+        )
+
+    def test_mixed_steps_are_the_union_of_each_domain_tier(self):
+        self.assertEqual(
+            self.runner.mixed_steps(("docs", "code")),
+            ("lint-changed", "gates-changed", "lint", "fast-gates", "tests"),
+        )
+        self.assertEqual(
+            self.runner.mixed_steps(("docs", "tests")),
+            ("lint-changed", "gates-changed", "tests-changed"),
+        )
+
+    def test_shared_steps_across_domains_are_deduplicated(self):
+        self.assertEqual(
+            self.runner.mixed_steps(("docs", "manuscript", "config")),
+            ("lint-changed", "gates-changed", "fast-gates"),
+        )
+
+    def test_a_staged_mixed_change_still_falls_back_to_the_merge_gate(self):
+        with mock.patch.object(
+            self.runner,
+            "staged_files",
+            return_value=[self.fragment("docs"), self.fragment("code")],
+        ):
+            self.assertEqual(self.runner.auto_mode(True), "p1")
+
+    def test_a_mixed_push_runs_the_union_through_run(self):
+        seen = []
+
+        def fake_step(step, log_path, timeout=0, marker="", domains=None, junit=""):
+            seen.append((step, marker, domains))
+            return {"step": step, "code": 0, "seconds": 0.0}
+
+        with (
+            mock.patch.object(
+                self.runner,
+                "pushed_files",
+                return_value=[self.fragment("docs"), self.fragment("code")],
+            ),
+            mock.patch.object(self.runner, "changed_files", return_value=[]),
+            mock.patch.object(self.runner, "covers_source", return_value=False),
+            mock.patch.object(self.runner, "_repeated_run", return_value={}),
+            mock.patch.object(self.runner._record, "tracked_files", return_value=[]),
+            mock.patch.object(self.runner._record, "borrowed_from_tier", return_value=()),
+            mock.patch.object(self.runner._record, "same_input_steps", return_value={}),
+            mock.patch.object(self.runner, "run_step", side_effect=fake_step),
+            redirect_stdout(io.StringIO()),
+        ):
+            summary = self.runner.run("auto", archive=False)
+        self.assertEqual(summary["mode"], self.runner.MIXED_MODE)
+        self.assertEqual(
+            [step for step, _marker, _domains in seen],
+            ["lint-changed", "gates-changed", "lint", "fast-gates", "tests"],
+        )
+        self.assertEqual(seen[-1][1], "tier_fast")
+        self.assertEqual(seen[-1][2], ("docs", "code"))
 
     def test_infrastructure_and_the_unknown_fall_back_to_the_merge_gate(self):
         self.assertEqual(self.pick(".github/workflows/bookwright.yml"), "p1")
         self.assertEqual(self.pick(), "p1")
+        self.assertEqual(self.pick(self.fragment("docs"), ".github/workflows/bookwright.yml"), "p1")
 
     def test_auto_resolves_to_a_real_mode(self):
         with (
