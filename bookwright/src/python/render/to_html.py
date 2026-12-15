@@ -9,6 +9,7 @@ _sys.path.insert(0, _os.path.dirname(_os.path.dirname(_os.path.abspath(__file__)
 
 import json
 import re
+from typing import cast
 
 import html_anchors
 import html_cache
@@ -460,10 +461,9 @@ def render_body(body_lines):
         or a book that did not ask for fitting, keeps the tag it was opened with.
         """
         nonlocal pre_open, pre_widest, pre_em
-        tag, pre_open = pre_open, None
+        tag, pre_open = cast(int, pre_open), None
         widest, pre_widest, pre_em = pre_widest, "", 0.0
-        if tag is not None:  # pragma: no branch
-            _fit_open_tag(content_parts, tag, widest)
+        _fit_open_tag(content_parts, tag, widest)
         return "</code></pre>\n"
 
     while index < len(lines):
@@ -674,17 +674,16 @@ for raw_line in cover_text.strip().split("\n"):
             break
         if stripped.startswith("|") and stripped.endswith("|") and "---" not in stripped:
             cells = _mdutil.table_cells(stripped)
-            if cells:  # pragma: no branch
-                if not cover_info_table:
-                    cover_info_table = '<table class="cover-info">\n<thead><tr>'
-                    for c in cells:
-                        cover_info_table += f"<th>{md_to_html(c)}</th>"
-                    cover_info_table += "</tr></thead>\n<tbody>\n"
-                else:
-                    cover_info_table += "<tr>"
-                    for c in cells:
-                        cover_info_table += f"<td>{md_to_html(c)}</td>"
-                    cover_info_table += "</tr>\n"
+            if not cover_info_table:
+                cover_info_table = '<table class="cover-info">\n<thead><tr>'
+                for c in cells:
+                    cover_info_table += f"<th>{md_to_html(c)}</th>"
+                cover_info_table += "</tr></thead>\n<tbody>\n"
+            else:
+                cover_info_table += "<tr>"
+                for c in cells:
+                    cover_info_table += f"<td>{md_to_html(c)}</td>"
+                cover_info_table += "</tr>\n"
 if cover_info_table:
     cover_info_table += "</tbody>\n</table>\n"
 

@@ -288,10 +288,9 @@ try:
                 break
         if content_start == 0:
             # Fallback: find first heading marker
-            for i, pt in enumerate(page_texts):  # pragma: no branch
-                if "__hdr_0__" in pt:
-                    content_start = i
-                    break
+            content_start = next(
+                (i for i, pt in enumerate(page_texts) if "__hdr_0__" in pt), content_start
+            )
         if content_start == 0:
             content_start = min(2, len(page_texts))
         print(f"  Content start detected at page {content_start} (marker mode)")
@@ -304,6 +303,7 @@ try:
     outline_stack: dict[int, Any] = {}
     found_count = 0
     not_found = []
+    heading_pages_found: list[int | None] = []
     current_page = content_start
 
     for level, text, search_key in search_keys:
@@ -338,6 +338,7 @@ try:
             found_count += 1
         else:
             not_found.append(text)
+        heading_pages_found.append(page_num)
 
     print(f"  Created {found_count} / {len(search_keys)} PDF outline entries")
     if not_found:
@@ -348,25 +349,8 @@ try:
             f"Incomplete PDF outline: {found_count}/{len(search_keys)} headings resolved"
         )
 
-    # ── Build heading-to-page mapping for TOC page number injection ──────
-    heading_pages_found = []
-    current_page = content_start
-    for _level, _text, search_key in search_keys:
-        pn = None
-        if len(search_key) >= 3:  # pragma: no branch
-            for i in range(current_page, len(page_texts)):
-                if search_key in page_texts[i]:
-                    pn = i
-                    break
-        if pn is None:  # pragma: no branch
-            for i in range(current_page, len(page_texts)):  # pragma: no branch
-                short_key = search_key[:20]
-                if len(short_key) >= 5 and short_key in page_texts[i]:
-                    pn = i
-                    break
-        if pn is not None:  # pragma: no branch
-            current_page = pn
-        heading_pages_found.append(pn)
+    # The first pass already located every heading (it raises when one is missing), so
+    # the TOC's page numbers are the pages it read; searching again could only disagree.
 
     # ── Inject page numbers into the HTML TOC page ───────────────────────
     # Stamped for the next render and the screen edition; the module refuses the

@@ -168,8 +168,7 @@ def plan(
         else:
             notes.append(f"{char}×{number} 无法定论（投票 {best}={votes}，次高 {runner}）")
     for char, number in sorted(shortfall.items()):
-        if number > 0:  # pragma: no branch
-            notes.append(f"源文 {char}×{source[char]}，文本层少 {number} 次")
+        notes.append(f"源文 {char}×{source[char]}，文本层少 {number} 次")
     return mapping, notes
 
 
