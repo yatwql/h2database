@@ -222,3 +222,4 @@
 
 
 - **覆盖率量测并行化**：`make.py cover` 的量测改由 `pytest-cov` 分派到 xdist worker（`-n --dist loadfile`，worker 数取 `test_workers`），会话结束合并各 worker 数据；完整快档逐文件读数与串行一致，没有 `pytest-cov` 时退回串行 `coverage run`。`tests` 的 junit 报告与只判变更文件的棘轮口径不变。（`plan-79`）
+- **核心进度模块去重与用例守卫归位**：`tui.py` 去掉与 `core/progress.py` 重复的 `LOG_LINE`，删除无读者的 `tui_progress.py` 兼容壳；`test_app_tui_reporting.py` 的用例类回到 `__main__` 守卫之前。（`rf-390`）

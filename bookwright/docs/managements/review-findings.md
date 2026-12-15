@@ -35,7 +35,7 @@
 
 | # | 问题 | 修复方向 | 依据 | 状态 |
 | --- | --- | --- | --- | --- |
-| rf-391 | **`audit/content_report.py` 的覆盖率 74%，低于未登记文件的逐文件下限**：29 条未覆盖语句集中在错误与降级分支（`OSError` 回退、缺文件读取、渲染异常）；推 plan-83 的提交时 `cover-changed` 会判红 | 先按评审记入基线（74.0），再把降级分支的用例补上（只有确实需真浏览器／真 PDF 才走得到的行才允许长期留在基线里） | `make.py cover --changed` 实跑输出 `FAIL src/python/audit/content_report.py (73% < per-file floor)`；串行量测同为 74% | 待处理 |
+| rf-391 | **`audit/content_report.py` 的覆盖率 74%，低于未登记文件的逐文件下限**：29 条未覆盖语句集中在错误与降级分支（`OSError` 回退、缺文件读取、渲染异常） | 已按评审记入基线（74.0）；下一步补降级分支用例（只有确实需真浏览器／真 PDF 才走得到的行才允许长期留在基线里） | `make.py cover --changed` 输出 `FAIL src/python/audit/content_report.py (73% < per-file floor)`；串行量测同为 74% | 待处理 |
 
 ### H3 — 持续监控：兼容残留
 

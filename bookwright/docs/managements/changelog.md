@@ -9,9 +9,7 @@
 
 ## [0.9-dev]
 
-- **清理 plan-84 遗留的两处静态门禁红**：`tui.py` 删去与 `core/progress.py` 重复的 `LOG_LINE`，`test_app_tui_reporting.py` 的用例类移回 `__main__` 守卫之前。（`rf-390`）
-
-当前其余没有未归档的变更：已完成的内容随其台账行迁进 [`archived_changelog.0.9.md`](../archive/v0.9/archived_changelog.0.9.md)，发布时按 `TOOL_VERSION` 从归档汇编本版变更段。
+当前没有未归档的变更：已完成的内容随其台账行迁进 [`archived_changelog.0.9.md`](../archive/v0.9/archived_changelog.0.9.md)，发布时按 `TOOL_VERSION` 从归档汇编本版变更段。
 
 ## 归档
 - [`archived_changelog.0.1.md`](../archive/v0.1/archived_changelog.0.1.md) — 0.1
@@ -22,5 +20,4 @@
 - [`archived_changelog.0.6.md`](../archive/v0.6/archived_changelog.0.6.md) — 0.6
 - [`archived_changelog.0.7.md`](../archive/v0.7/archived_changelog.0.7.md) — 0.7
 - [`archived_changelog.0.8.md`](../archive/v0.8/archived_changelog.0.8.md) — 0.8
-- [`archived_changelog.0.9.md`](../archive/v0.9/archived_changelog.0.9.md) — 0.9
 - [`archived_changelog.0.9.md`](../archive/v0.9/archived_changelog.0.9.md) — 0.9
