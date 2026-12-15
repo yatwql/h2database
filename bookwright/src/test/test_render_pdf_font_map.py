@@ -269,6 +269,26 @@ class CollectTest(unittest.TestCase):
         self.assertIn("未采集", problems[0])
 
     @unittest.skipUnless(HAS_FONTTOOLS, SKIP_REASON)
+    def test_a_wide_part_prediction_is_logged(self):
+        work = os.path.join(self.tmp.name, "work-wide")
+        os.makedirs(work)
+        first, second = self.book.parts
+        page = FixturePage(first, second)
+        original = page.evaluate
+
+        def evaluate(script, payload=None):
+            if "getBoundingClientRect" in script:
+                return 5000
+            return original(script, payload)
+
+        page.evaluate = evaluate  # type: ignore[method-assign]
+        log = mock.MagicMock()
+        with mock.patch.object(split._log, "get_logger", return_value=log):
+            split.render_parts(page, work, {}, [])
+        self.assertTrue(log.info.called)
+        self.assertTrue(any("≈" in str(call.args) for call in log.info.call_args_list))
+
+    @unittest.skipUnless(HAS_FONTTOOLS, SKIP_REASON)
     def test_the_parts_a_render_returns_carry_the_tables(self):
         work = os.path.join(self.tmp.name, "work")
         os.makedirs(work)
@@ -325,6 +345,98 @@ class FixturePage:
         with open(self.paths[self.written], "rb") as source, open(str(path), "wb") as target:
             target.write(source.read())
         self.written += 1
+
+
+class HelperEdgeTest(unittest.TestCase):
+    class Ref:
+        def __init__(self, obj):
+            self.obj = obj
+
+        def get_object(self):
+            return self.obj
+
+    @staticmethod
+    def font(cid_font):
+        return {
+            "/Subtype": "/Type0",
+            "/BaseFont": "AAAAAA+Face",
+            "/Encoding": "/Identity-H",
+            "/DescendantFonts": [HelperEdgeTest.Ref(cid_font)],
+            "/ToUnicode": None,
+        }
+
+    def test_available_reports_absence_when_the_spec_lookup_breaks(self):
+        font_map.available.cache_clear()
+        self.addCleanup(font_map.available.cache_clear)
+        with mock.patch.object(font_map.importlib.util, "find_spec", side_effect=ImportError("x")):
+            self.assertIsNone(font_map.available())
+        font_map.available.cache_clear()
+        with mock.patch.object(font_map.importlib.util, "find_spec", return_value=None):
+            self.assertIsNone(font_map.available())
+
+    def test_a_cid_font_without_a_program_stream_is_none(self):
+        self.assertIsNone(font_map._program({"/FontDescriptor": self.Ref({})}))
+
+    def test_a_stream_that_cannot_be_decoded_is_none(self):
+        class BadStream:
+            def get_data(self):
+                raise ValueError("bad")
+
+        cid_font = {"/FontDescriptor": self.Ref({"/FontFile2": self.Ref(BadStream())})}
+        self.assertIsNone(font_map._program(cid_font))
+
+    def test_a_cid_map_that_is_not_identity_is_skipped(self):
+        record = font_map._table(self.font({"/CIDToGIDMap": "/Other"}), b"prog", "digest")
+        self.assertIn("/CIDToGIDMap", record["skip"])
+
+    def test_a_program_whose_glyphs_cannot_be_read_is_skipped(self):
+        with mock.patch.object(font_map, "_glyph_identities", return_value=(None, "bad")):
+            record = font_map._table(
+                self.font({"/CIDToGIDMap": "/Identity"}), b"prog", "digest"
+            )
+        self.assertEqual(record["skip"], "bad")
+
+    @unittest.skipUnless(HAS_FONTTOOLS, SKIP_REASON)
+    def test_a_program_that_is_not_a_font_cannot_be_read(self):
+        glyphs, reason = font_map._glyph_identities(b"not a font")
+        self.assertIsNone(glyphs)
+        self.assertIn("读不出 TrueType 字形", reason)
+
+    def test_a_non_numeric_operand_takes_the_default(self):
+        self.assertEqual(font_map._number(object()), 0.0)
+
+    class Num(float):
+        def get_object(self):
+            return self
+
+    def test_widths_ignore_an_incomplete_w_entry(self):
+        widths = font_map._widths({"/DW": self.Num(1000), "/W": [self.Num(1)]}, 3)
+        self.assertEqual(list(widths), [1000, 1000, 1000])
+
+    def test_widths_expand_a_list_entry_and_a_run(self):
+        operands = [
+            self.Num(1),
+            [self.Num(500), self.Num(600)],
+            self.Num(3),
+            self.Num(4),
+            self.Num(700),
+        ]
+        widths = font_map._widths({"/DW": self.Num(1000), "/W": operands}, 5)
+        self.assertEqual(list(widths), [1000, 500, 600, 700, 700])
+
+    def test_a_run_without_its_width_is_ignored(self):
+        widths = font_map._widths(
+            {"/DW": self.Num(1000), "/W": [self.Num(1), self.Num(2)]}, 4
+        )
+        self.assertEqual(list(widths), [1000, 1000, 1000, 1000])
+
+    def test_a_face_without_a_cmap_has_no_unicode(self):
+        self.assertEqual(font_map._unicode({"/ToUnicode": None}), {})
+
+    def test_character_helpers_handle_bad_tokens(self):
+        self.assertIsNone(font_map._character("zz"))
+        self.assertEqual(font_map._character("41"), "A")
+        self.assertIsNone(font_map._character("D800"))
 
 
 class AbsentModuleTest(unittest.TestCase):

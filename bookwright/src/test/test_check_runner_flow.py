@@ -94,6 +94,11 @@ class StepCommandTest(unittest.TestCase):
             any(c.endswith("order_dependence.py") for c in self.runner._command("order"))
         )
 
+    def test_the_cover_step_runs_the_measured_cover_command(self):
+        command = self.runner._command("cover")
+        self.assertTrue(command[1].endswith("make.py"))
+        self.assertEqual(command[2:], ["cover"])
+
     def test_unknown_step_raises(self):
         with self.assertRaises(KeyError):
             self.runner._command("nope")

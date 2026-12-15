@@ -11,9 +11,12 @@ The DOM probe answers a different question and its number is logged as a predict
 
 from __future__ import annotations
 
+import io
 import os
 import tempfile
+import types
 import unittest
+from contextlib import redirect_stdout
 from importlib import import_module
 from unittest import mock
 
@@ -48,6 +51,39 @@ def write_scale_pdf(path: str, scales: tuple[float, ...]) -> str:
     return path
 
 
+class RenderWarningTest(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.split = import_module("render.pdf_split")
+
+    def test_scale_and_page_count_warnings_are_logged(self):
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        work = os.path.join(temp.name, "work")
+        os.makedirs(work)
+        log = mock.MagicMock()
+        with (
+            mock.patch.object(self.split.tempfile, "mkdtemp", return_value=work),
+            mock.patch.object(self.split, "render_parts", return_value=([], [], [], [])),
+            mock.patch.object(self.split, "merge", return_value=5),
+            mock.patch.object(self.split, "page_scales", return_value=[]),
+            mock.patch.object(
+                self.split, "part_scales", return_value=[{"name": "x", "scale": 0.5}]
+            ),
+            mock.patch.object(self.split._stages, "record_part_scales"),
+            mock.patch.object(self.split._stages, "scale_line", return_value="缩放行"),
+            mock.patch.object(self.split, "page_count_gap", return_value=2),
+            mock.patch.object(self.split._log, "get_logger", return_value=log),
+            redirect_stdout(io.StringIO()),
+        ):
+            self.assertEqual(
+                self.split.render(None, os.path.join(temp.name, "out.pdf"), {}, []), 5
+            )
+        args = [call.args for call in log.warning.call_args_list]
+        self.assertTrue(any("缩放行" in str(item) for item in args))
+        self.assertTrue(any("分卷页数" in str(item) for item in args))
+
+
 class MeasuredPageScaleTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
@@ -76,6 +112,18 @@ class MeasuredPageScaleTest(unittest.TestCase):
         with open(path, "wb") as handle:
             writer.write(handle)
         self.assertEqual(self.split.page_scales(path), [None])
+
+    def test_a_page_with_a_zero_transform_has_no_reading(self):
+        stream = b"0 0 0 -0 0 0 cm\nq 3.125 0 0 3.125 0 0 cm\n"
+        self.assertIsNone(self.split._page_scale(stream))
+
+    def test_a_page_whose_contents_cannot_be_read_has_no_reading(self):
+        class Page:
+            def get_contents(self):
+                raise ValueError("bad")
+
+        reader = types.SimpleNamespace(pages=[Page()])
+        self.assertEqual(self.split.page_scales("ignored.pdf", reader), [None])
 
     def test_the_one_shrunk_page_run_is_the_one_measured_row(self):
         # three parts of two pages: only the middle one was printed smaller

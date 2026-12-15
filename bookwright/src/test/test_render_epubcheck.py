@@ -63,6 +63,20 @@ class EpubCheckTest(unittest.TestCase):
 
         return run
 
+    def test_identity_of_a_missing_file_is_none(self):
+        self.assertIsNone(self.check.identity(os.path.join(self.tmp.name, "gone.epub")))
+
+    def test_a_summary_that_cannot_be_written_is_only_a_skip(self):
+        with (
+            mock.patch.object(
+                self.check._fsutil, "dump_json", side_effect=self.check._errors.ToolError("ro")
+            ),
+            redirect_stdout(StringIO()),
+        ):
+            self.assertIsNone(
+                self.check.record(self.epub, runner=self.runner({"messages": []}))
+            )
+
     def test_the_summary_counts_the_messages_by_severity(self):
         summary = self.check.summarise(REPORT)
         self.assertEqual(summary["messages"], 5)

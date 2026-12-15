@@ -212,6 +212,11 @@ class EdgeTest(unittest.TestCase):
         with mock.patch.object(self.mod._config, "DIST_DIR", os.path.join(self.tmp.name, "nope")):
             self.assertEqual(self.mod.delivered(), {})
 
+    def test_a_dist_that_cannot_be_listed_has_nothing_to_report(self):
+        os.makedirs(os.path.join(self.root, "dist"), exist_ok=True)
+        with mock.patch.object(self.mod.os, "listdir", side_effect=OSError("denied")):
+            self.assertEqual(self.mod.delivered(), {})
+
     def test_a_recorded_artifact_that_is_gone_is_named(self):
         dist = os.path.join(self.root, "dist")
         os.makedirs(dist, exist_ok=True)

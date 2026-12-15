@@ -14,6 +14,7 @@ import io
 import os
 import sys
 import tempfile
+import types
 import unittest
 from contextlib import contextmanager, redirect_stderr, redirect_stdout
 from unittest import mock
@@ -299,6 +300,86 @@ class PrintEditionTest(unittest.TestCase):
             numbers = self.module.adaptive_numbers(self.pdf, recalibrate=True)
         self.assertIsNotNone(numbers)
 
+    def test_cached_numbers_missing_or_corrupt_is_none(self):
+        missing = os.path.join(self.tmp.name, "missing-calibration.json")
+        with mock.patch.object(self.module._config, "state_path", return_value=missing):
+            self.assertIsNone(self.module.cached_numbers("k"))
+        corrupt = os.path.join(self.tmp.name, "corrupt.json")
+        with open(corrupt, "w", encoding="utf-8") as handle:
+            handle.write("{not json")
+        with mock.patch.object(self.module._config, "state_path", return_value=corrupt):
+            self.assertIsNone(self.module.cached_numbers("k"))
+
+    def test_a_calibration_that_cannot_be_written_is_not_fatal(self):
+        with mock.patch.object(self.module._fsutil, "ensure_dir", side_effect=OSError("ro")):
+            self.assertIsNone(self.module.store_numbers("k", {"body_px": 1}, 1.0))
+
+    def test_calibration_sample_falls_back_when_language_read_fails(self):
+        with mock.patch.object(
+            self.module._config, "language", side_effect=self.module._errors.ToolError("no")
+        ):
+            self.assertEqual(self.module.calibration_sample(), self.module.DEFAULT_SAMPLE)
+
+    def test_geometry_declines_when_the_face_measures_nothing(self):
+        fonts = importlib.import_module("lib.fonts")
+        with mock.patch.object(fonts, "mean_advance_em", return_value=0.0):
+            self.assertIsNone(self.module.geometric_numbers())
+
+    def test_adaptive_numbers_reuses_the_recorded_solve(self):
+        numbers = {"body_px": 13, "line_height": 1.4, "code_px": 9.0, "scale": 0.8}
+        with (
+            mock.patch.object(self.module, "cached_numbers", return_value=numbers),
+            mock.patch.object(self.module, "geometric_numbers") as geometric,
+        ):
+            self.assertEqual(self.module.adaptive_numbers(), numbers)
+        geometric.assert_not_called()
+
+    def test_adaptive_numbers_without_a_measurement_is_none(self):
+        with (
+            mock.patch.object(self.module, "cached_numbers", return_value=None),
+            mock.patch.object(self.module, "geometric_numbers", return_value=None),
+        ):
+            self.assertIsNone(
+                self.module.adaptive_numbers(os.path.join(self.tmp.name, "nope.pdf"))
+            )
+
+    def test_adaptive_numbers_without_chars_per_line_is_none(self):
+        with open(self.pdf, "wb") as handle:
+            handle.write(b"%PDF-1.4")
+        with (
+            mock.patch.object(self.module, "cached_numbers", return_value=None),
+            mock.patch.object(self.module, "geometric_numbers", return_value=None),
+            mock.patch.object(self.module, "reference_metrics", return_value={"pages": 1}),
+        ):
+            self.assertIsNone(self.module.adaptive_numbers(self.pdf, recalibrate=True))
+
+    def test_a_build_reports_text_layer_markers_and_missing_shared_tool(self):
+        def capture(_path, target, **_kwargs):
+            write_text_pdf(target, [["Chapter One"]])
+            return 1
+
+        text_layer = importlib.import_module("render.pdf_text_layer")
+        marker_text = importlib.import_module("render.pdf_marker_text")
+        layer = {"mapping": {"片": "片"}, "entries": 3, "notes": [], "missing_after": "字"}
+        markers = {"markers": 2, "pages": 1, "undecodable": 0}
+        shared = {"applied": False, "tool": None}
+        out = io.StringIO()
+        with (
+            mock.patch.object(self.module.pdf_split, "render_html", side_effect=capture),
+            mock.patch.object(self.module.pdf_split, "compress_artifact"),
+            mock.patch.object(text_layer, "apply", return_value=layer),
+            mock.patch.object(marker_text, "strip", return_value=markers),
+            mock.patch.object(marker_text, "log_result"),
+            mock.patch.object(self.module.pdf_shared_forms, "share", return_value=shared),
+            redirect_stdout(out),
+        ):
+            self.module.build(self.html, self.pdf, linker=None)
+        text = out.getvalue()
+        self.assertIn("文本层修复：片→片", text)
+        self.assertIn("文本层缺少字符：字", text)
+        self.assertIn("标记剥离：2 个（1 页）", text)
+        self.assertIn("装饰未共享", text)
+
     def test_the_printed_numbers_come_from_the_configuration(self):
         """The cells-per-line budget and both leadings are configuration, not defaults."""
         thresholds = {
@@ -570,6 +651,39 @@ class PrintEditionTest(unittest.TestCase):
                 linker=lambda **_kwargs: None,
             )
         optimise.assert_not_called()
+
+    def test_merge_builds_nested_outline_levels(self):
+        part = os.path.join(self.tmp.name, "part.pdf")
+        write_text_pdf(part, [["Chapter"]])
+        merged = os.path.join(self.tmp.name, "merged.pdf")
+        entries = [
+            {"level": 2, "text": "A", "page": 0},
+            {"level": 1, "text": "B", "page": 0},
+            {"level": 2, "text": "C", "page": 0},
+        ]
+        with mock.patch.object(
+            self.module.pdf_split.pdf_font_merge, "enabled", return_value=False
+        ):
+            count = self.module.pdf_split.merge(
+                [(part, [0], ["Chapter"])], merged, entries, []
+            )
+        self.assertEqual(count, 1)
+        self.assertTrue(os.path.exists(merged))
+
+    def test_render_html_imports_the_browser_engine_when_none_is_given(self):
+        sync_api = types.ModuleType("playwright.sync_api")
+
+        def sync_playwright():
+            raise RuntimeError("stop")
+
+        sync_api.sync_playwright = sync_playwright  # type: ignore[attr-defined]
+        package = types.ModuleType("playwright")
+        package.sync_api = sync_api  # type: ignore[attr-defined]
+        with mock.patch.dict(
+            sys.modules, {"playwright": package, "playwright.sync_api": sync_api}
+        ):
+            with self.assertRaises(RuntimeError):
+                self.module.pdf_split.render_html(self.html, self.pdf)
 
     def test_the_merge_is_not_compressed(self):
         page = SplitPage(self.pdf, self.parts, self.headings)

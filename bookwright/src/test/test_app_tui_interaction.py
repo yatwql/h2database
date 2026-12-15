@@ -130,6 +130,64 @@ class TuiInteractionTest(unittest.TestCase):
         self.assertEqual(self.calls, ["content-check"])  # the second `0` left the category
         self.assertIn("质量", out)
 
+    def test_archive_screens_build_their_rows(self):
+        with (
+            mock.patch.object(
+                self.tui.tui_archives, "archive_rows", return_value=[("a", "b", "c")]
+            ),
+            mock.patch.object(self.tui.tui_archives, "trash_rows", return_value=[]),
+        ):
+            self.assertEqual(self.tui.screen_rows(self.menu.ARCHIVES_SCREEN), [("a", "b", "c")])
+            self.assertEqual(self.tui.screen_rows(self.menu.ARCHIVE_TRASH_SCREEN), [])
+
+    def test_confirm_treats_an_interrupt_as_no(self):
+        for error in (KeyboardInterrupt, EOFError):
+            with self.subTest(error=error):
+                out = io.StringIO()
+                with redirect_stdout(out):
+                    self.assertFalse(
+                        self.tui.confirm("继续？", reader=mock.Mock(side_effect=error()))
+                    )
+                self.assertEqual(out.getvalue(), "\n")
+
+    def test_run_entry_lifts_the_artifact_block_and_lists_sizes(self):
+        outcome = mock.Mock(ok=True, label="demo", elapsed=1.0, code=0)
+        outcome.tail = "out\n=== 产物（1）===\nblock"
+        with (
+            mock.patch.object(self.menu, "artifacts", return_value="a.pdf"),
+            mock.patch.object(self.menu, "needs_confirmation", return_value=False),
+            mock.patch.object(self.menu, "short_artifacts", return_value="a.pdf"),
+            mock.patch.object(self.menu, "plan", return_value=""),
+            mock.patch.object(self.menu, "estimate", return_value=None),
+            mock.patch.object(self.menu, "log_location", return_value="logs"),
+            mock.patch.dict(self.menu.ORDERED_ARTIFACTS, {"demo": ["a.pdf"]}),
+            mock.patch.object(self.tui, "_run_with_progress", return_value=outcome),
+            mock.patch.object(
+                self.tui.actions, "artifact_sizes", return_value=[("a.pdf", "1 KB")]
+            ),
+        ):
+            text = self.tui.run_entry("demo", "演示")
+        self.assertNotIn("block", text)
+        self.assertIn("      a.pdf      1 KB", text)
+
+    def test_deleting_a_snapshot_that_was_declined_says_so(self):
+        with mock.patch.object(self.tui, "confirm", return_value=False):
+            text = self.tui.delete_snapshot("june")
+        self.assertIn("已取消", text)
+        self.assertIn("june", text)
+
+    def test_viewer_scrolls_up_and_by_a_page(self):
+        keys = ["x", self.keys.KEY_UP, "b", "q"]
+        out = io.StringIO()
+        with (
+            mock.patch.object(self.tui, "_viewer_height", return_value=1),
+            mock.patch.object(self.tui, "clear_screen"),
+            mock.patch.object(self.tui.keys, "read_key", side_effect=keys),
+            redirect_stdout(out),
+        ):
+            self.tui.viewer("l1\nl2\nl3", "title")
+        self.assertIn("title", out.getvalue())
+
     def test_the_main_screen_reads_as_three_groups(self):
         text = self.tui.menu_text("main")
         order = [name for name in ("源码成书", "书籍管理", "配置与管理") if name in text]
@@ -680,17 +738,41 @@ class HandleDispatchAndNewBookTest(unittest.TestCase):
             mock.patch.object(self.tui, "new_book", return_value="new"),
             mock.patch.object(self.tui, "switch_book", return_value="switch"),
         ):
+            mock.patch.object(self.tui, "delete_snapshot", return_value="del").start()
+            self.addCleanup(mock.patch.stopall)
             cases = {
                 "@set:print_scale": "set",
                 "@move:openai": "move",
                 self.menu.NEW_BOOK_ACTION: "new",
                 self.menu.BOOK_ACTION_PREFIX + "other-book": "switch",
+                self.menu.SNAPSHOT_DELETE_PREFIX + "june": "del",
             }
             for action, expected in cases.items():
                 with self.subTest(action=action):
                     quit_now, screen, status = self.tui.handle(action, "x", "main")
                     self.assertFalse(quit_now)
                     self.assertEqual((screen, status), ("main", expected))
+
+    def test_restoring_a_trashed_archive_uses_the_archive_handler(self):
+        with mock.patch.object(
+            self.tui.tui_archives, "restore", return_value="已恢复"
+        ) as restore:
+            keys = importlib.import_module("app.keys")
+            status = self.tui._screen_key(
+                self.menu.ARCHIVE_TRASH_SCREEN, [], 0, keys.KEY_ENTER
+            )
+        self.assertEqual(status, "已恢复")
+        restore.assert_called_once()
+
+    def test_an_interrupted_action_returns_the_shell_status(self):
+        with (
+            mock.patch.object(self.tui.keys, "read_key", return_value="1"),
+            mock.patch.object(self.tui, "handle", side_effect=KeyboardInterrupt()),
+            redirect_stdout(io.StringIO()) as out,
+        ):
+            code = self.tui.main([])
+        self.assertEqual(code, 130)
+        self.assertTrue(out.getvalue().endswith("\n"))
 
     def test_an_empty_book_name_cancels_without_creating_anything(self):
         with mock.patch("core.scaffold.create_book") as create:

@@ -89,6 +89,52 @@ class ReleaseTest(unittest.TestCase):
         self.assertEqual(manifest["artifacts"][built]["bytes"], 8)
         self.assertEqual(len(manifest["artifacts"][built]["sha256"]), 64)
 
+    def test_the_manifest_skips_an_empty_artifact(self):
+        self.build_artifacts()
+        empty = self.mod.artifacts()[0]
+        with open(os.path.join(self.mod._config.DIST_DIR, empty), "wb"):
+            pass
+        with open(self.mod.write_manifest(), encoding="utf-8") as fh:
+            manifest = json.load(fh)
+        self.assertNotIn(empty, manifest["artifacts"])
+
+    def test_an_empty_declared_version_is_refused(self):
+        with mock.patch.object(self.mod._config, "versions", return_value={"tool": ""}):
+            with self.assertRaises(self.mod._errors.ToolError):
+                self.mod.declared_version()
+
+    def test_a_branch_that_cannot_be_read_is_empty(self):
+        with mock.patch.object(self.mod, "git", side_effect=self.mod._errors.ToolError("no git")):
+            self.assertEqual(self.mod.current_branch(), "")
+
+    def test_changelog_section_reads_the_changelog(self):
+        folder = os.path.join(self.mod._config.DOCS_DIR, "managements")
+        os.makedirs(folder, exist_ok=True)
+        path = os.path.join(folder, "changelog.md")
+        self.assertFalse(self.mod.changelog_section("0.9"))
+        with open(path, "w", encoding="utf-8") as fh:
+            fh.write("## [0.9]\n")
+        self.assertTrue(self.mod.changelog_section("0.9"))
+        self.assertFalse(self.mod.changelog_section("1.0"))
+
+    def test_archive_release_runs_the_archive_script(self):
+        done = subprocess.CompletedProcess(args=[], returncode=3)
+        with mock.patch.object(self.mod.subprocess, "run", return_value=done) as run:
+            self.assertEqual(self.mod.archive_release("0.9"), 3)
+        argv = run.call_args.args[0]
+        self.assertTrue(argv[1].endswith("docs_archive.py"))
+        self.assertEqual(argv[2:], ["--version", "0.9"])
+
+    def test_publish_refuses_a_version_that_breaks_the_naming_rule(self):
+        with (
+            mock.patch.object(self.mod, "tree_is_dirty", return_value=False),
+            mock.patch.object(self.mod, "current_branch", return_value="master"),
+            mock.patch.object(self.mod, "declared_version", return_value="0.9-dev"),
+        ):
+            code, _out, err = self.run_main("publish")
+        self.assertEqual(code, 2)
+        self.assertIn("master", err)
+
     def test_the_manifest_refuses_a_missing_artifact(self):
         gone = self.mod.artifacts()[-1]
         self.build_artifacts(gone)
@@ -258,6 +304,7 @@ class PublishArchiveTest(unittest.TestCase):
     def test_a_failed_archive_withholds_the_tag_hint(self):
         import contextlib
         import io
+
         buffer = io.StringIO()
         with mock.patch.object(self.mod, "declared_version", lambda: "9.9"), \
              mock.patch.object(self.mod, "current_branch", lambda: "master"), \

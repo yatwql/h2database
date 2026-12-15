@@ -66,6 +66,12 @@ class CliSwitchTest(unittest.TestCase):
                 self.assertEqual(self.calls, [])
                 self.assertIn("error:", stderr.getvalue())
 
+    def test_archive_date_is_refused_on_a_non_archive_action(self):
+        with redirect_stderr(io.StringIO()):
+            code = self.cli.main(["analyze", "--archive-date", "2026-01-01"])
+        self.assertEqual(code, 2)
+        self.assertEqual(self.calls, [])
+
     def test_plain_analyze_passes_both_switches_off(self):
         self.cli.main(["analyze"])
         self.assertEqual(self.switches(), {"force": False, "refresh": False})

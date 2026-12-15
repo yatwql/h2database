@@ -633,6 +633,89 @@ class _Ref:
         return self._payload
 
 
+class VerifyPdfGlyphSkipTest(PdfFixtureCase):
+    def test_type3_glyphs_reads_characters_and_skips_unreadable_fonts(self):
+        class Stream:
+            def get_data(self):
+                return b"1 beginbfchar\n<01> <4E00>\nendbfchar\n"
+
+        class Bad:
+            def get(self, _key, _default=None):
+                raise KeyError("bad")
+
+        resources = _Ref(
+            {
+                "/Font": _Ref(
+                    {
+                        "F1": _Ref({"/Subtype": "/Type3", "/ToUnicode": _Ref(Stream())}),
+                        "F2": _Ref({"/Subtype": "/Type3"}),
+                        "F3": _Ref({"/Subtype": "/Type3", "/ToUnicode": Bad()}),
+                    }
+                )
+            }
+        )
+        pages = [
+            types.SimpleNamespace(get=lambda _key: None),
+            types.SimpleNamespace(get=lambda key: resources if key == "/Resources" else None),
+        ]
+        reader = types.SimpleNamespace(pages=pages)
+        self.assertEqual(self.verify_pdf.type3_glyphs(reader), ["一"])
+
+    def test_a_type3_glyph_is_named_in_the_fonts_check(self):
+        self.build()
+        report = self.verify_pdf.Report()
+        with (
+            mock.patch.object(self.verify_pdf, "_type3_fonts", return_value={1}),
+            mock.patch.object(self.verify_pdf, "type3_glyphs", return_value=["⑪"]),
+        ):
+            self.verify_pdf._open_inputs(report, self.pdf, self.html)
+        fonts = next(check for check in report.checks if check[0] == "FONTS")
+        self.assertIn("⑪", fonts[2])
+
+    def test_missing_optional_readers_are_reported_as_skips(self):
+        package = importlib.import_module("render")
+        saved = {}
+        for name in ("pdf_marker_text", "pdf_text_layer"):
+            if hasattr(package, name):
+                saved[name] = getattr(package, name)
+                delattr(package, name)
+        try:
+            report = self.verify_pdf.Report()
+            with mock.patch.dict(sys.modules, {"render.pdf_marker_text": None}):
+                self.verify_pdf._check_markers(report, self.pdf, 1)
+            self.assertEqual(report.checks[-1][2], "marker check unavailable, skipped")
+            report = self.verify_pdf.Report()
+            with mock.patch.dict(sys.modules, {"render.pdf_text_layer": None}):
+                self.verify_pdf._check_text_layer(report, self.pdf)
+            self.assertEqual(report.checks[-1][2], "text-layer check unavailable, skipped")
+        finally:
+            for name, module in saved.items():
+                setattr(package, name, module)
+
+    def test_a_spacing_reading_inside_the_noise_band_is_named(self):
+        text_layer = importlib.import_module("render.pdf_text_layer")
+        report = self.verify_pdf.Report()
+        with (
+            mock.patch.object(text_layer, "source_counts", return_value={"甲": 200}),
+            mock.patch.object(text_layer, "pdf_readings", return_value=({"甲": 200}, 0.025)),
+            mock.patch.object(self.verify_pdf, "spacing_limit", return_value=(0.02, "ratchet")),
+            mock.patch.object(self.verify_pdf, "spacing_tolerance", return_value=0.01),
+        ):
+            self.verify_pdf._check_text_layer(report, self.pdf)
+        check = next(entry for entry in report.checks if entry[0] == "CJK_SPACING")
+        self.assertIn("噪聲帶內", check[2])
+
+    def test_a_bad_tolerance_setting_falls_back_to_the_default(self):
+        with mock.patch.object(
+            self.verify_pdf._config, "THRESHOLDS", {"pdf_cjk_spacing_tolerance": "bad"}
+        ):
+            self.assertEqual(self.verify_pdf.spacing_tolerance(), 0.002)
+
+    def test_the_record_command_names_the_print_flag(self):
+        self.assertTrue(self.verify_pdf.record_command("pdf-print", True).endswith("--print"))
+        self.assertNotIn("--print", self.verify_pdf.record_command("pdf", False))
+
+
 class FontAndLinkStructureTest(unittest.TestCase):
     """The annotation and font dictionaries the checks classify.
 

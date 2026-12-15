@@ -9,8 +9,11 @@ import json
 import os
 import re
 import sys
+import tempfile
 import unittest
+from unittest import mock
 
+import _fixture
 from _cases import Base, FixtureCase
 
 TAGS = ("layer:render", "tier:fast")
@@ -22,6 +25,69 @@ if TOOLS_DIR not in sys.path:
         _path = os.path.join(TOOLS_DIR, _sub)
         if _path not in sys.path:
             sys.path.insert(0, _path)
+
+
+class DirectRenderHelperTest(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.root = _fixture.build_book(self.tmp.name)
+        config = _fixture.load_module(self.root, "_config")
+        merged = config.merged_md()
+        os.makedirs(os.path.dirname(merged), exist_ok=True)
+        with open(merged, "w", encoding="utf-8") as handle:
+            handle.write("# 试书\n\n正文。\n")
+        self.mod = _fixture.load_module(self.root, "to_html")
+
+    def test_wide_char_and_wrapped_join(self):
+        self.assertFalse(self.mod._wide(""))
+        self.assertFalse(self.mod._wide("a"))
+        self.assertTrue(self.mod._wide("中"))
+        self.assertEqual(self.mod.join_wrapped(["", "a", "b"]), "a b")
+
+    def test_inline_html_renders_a_paragraph(self):
+        self.assertEqual(self.mod._inline_html("正文"), "<p>正文</p>\n")
+
+    def test_note_fit_at_floor_records_the_block(self):
+        before = list(self.mod.FIT_AT_FLOOR)
+        try:
+            self.mod._note_fit_at_floor("块")
+            self.assertIn("块", self.mod.FIT_AT_FLOOR)
+        finally:
+            self.mod.FIT_AT_FLOOR[:] = before
+
+    def test_fit_open_tag_keeps_the_tag_when_the_fit_is_none(self):
+        with (
+            mock.patch.object(self.mod, "FIT_BLOCKS", True),
+            mock.patch.object(self.mod, "_print_fit_text", return_value=None),
+        ):
+            parts = ["old"]
+            self.mod._fit_open_tag(parts, 0, "text")
+        self.assertEqual(parts, ["old"])
+
+    def test_fit_open_tag_notes_a_clamped_listing(self):
+        before = list(self.mod.FIT_AT_FLOOR)
+        try:
+            layout = mock.MagicMock(print_text_fit_overflows=mock.MagicMock(return_value=True))
+            with (
+                mock.patch.object(self.mod, "FIT_BLOCKS", True),
+                mock.patch.object(self.mod, "_print_fit_text", return_value=9.0),
+                mock.patch.object(self.mod, "LAYOUT", layout),
+            ):
+                parts = ["old"]
+                self.mod._fit_open_tag(parts, 0, "text")
+            self.assertIn("data-print-fit", parts[0])
+            self.assertTrue(any("清单" in entry for entry in self.mod.FIT_AT_FLOOR))
+        finally:
+            self.mod.FIT_AT_FLOOR[:] = before
+
+    def test_list_and_quote_helpers_keep_their_boundaries(self):
+        html, used = self.mod._list_html(["- 一", "| x |"], 0)
+        self.assertIn("<li>一</li>", html)
+        self.assertEqual(used, 1)
+        quoted = self.mod._quote_paragraphs(["- 一", "正文"])
+        self.assertIn("<ul><li>一</li></ul>", quoted)
+        self.assertIn("<p>正文</p>", quoted)
 
 
 class TestStyleAndHtmlBranches(FixtureCase):

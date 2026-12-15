@@ -154,6 +154,13 @@ class PageMapTest(unittest.TestCase):
         self.write_html(document('<a href="#a">第一章 构架</a>'))
         self.assertEqual(_toc.reapply(self.html), 0)
 
+class DigestEdgeTest(unittest.TestCase):
+    def test_an_unreadable_markup_has_no_digest(self):
+        with mock.patch.object(
+            _toc._fsutil, "read_text", side_effect=_toc._errors.ToolError("missing")
+        ):
+            self.assertEqual(_toc.digest_of_markup(), "")
+
 
 if __name__ == "__main__":
     unittest.main()

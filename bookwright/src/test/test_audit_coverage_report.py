@@ -160,10 +160,10 @@ class EdgeCaseTest(unittest.TestCase):
         self.assertEqual(self.mod._layer_of("scripts/run-long.sh"), "other")
         self.assertEqual(self.mod._layer_of("src/python/audit/x.py"), "audit")
 
-    def test_a_mistyped_threshold_falls_back_to_ninety(self):
+    def test_a_mistyped_threshold_falls_back_to_the_packaged_default(self):
         with mock.patch.object(self.mod._config, "THRESHOLDS", {"coverage_fail_under": "many"}):
             text = self.mod.render(DATA, {}, self.suites)
-        self.assertIn("`90%`", text)
+        self.assertIn("`88%`", text)
 
     def test_a_file_with_no_statements_is_left_out_of_the_layers(self):
         data = {"totals": DATA["totals"], "files": {"src/python/audit/empty.py": {"summary": {"num_statements": 0, "covered_lines": 0, "percent_covered": 100.0}, "missing_lines": []}}}

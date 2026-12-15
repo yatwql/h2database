@@ -103,6 +103,20 @@ class DiagramFormTest(unittest.TestCase):
         self.assertEqual(form, "image")
         self.assertTrue(hasattr(module, "apply_diagram_form"))
 
+    def test_a_merged_book_with_pictures_reports_its_figure_forms(self):
+        path = os.path.join(self.root, "data", "manuscript", "ch1-test.md")
+        with open(path, "a", encoding="utf-8") as handle:
+            handle.write("\n![图 1-1 数据流](assets/diagrams/fig-1-1.svg)\n")
+        out = sys.stdout
+        import contextlib
+        import io
+
+        buffer = io.StringIO()
+        with contextlib.redirect_stdout(buffer):
+            _fixture.load_module(self.root, "merge")
+        self.assertIn("图源形态", buffer.getvalue())
+        self.assertEqual(sys.stdout, out)
+
     def test_the_form_comes_from_the_configuration(self):
         """`[toolchain] diagram_form` is the switch; `ascii` is the shipped default."""
         config = _fixture.load_module(self.root, "_config")

@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+import json
 import os
 import tempfile
 import unittest
@@ -121,6 +122,18 @@ class ToHtmlVariantTest(unittest.TestCase):
         self.assertIn('class="tags"', html)
         self.assertIn("cover-info", html)
         self.assertEqual(html.count("其·龙"), 1)  # the duplicate author line is deduped
+
+    def test_a_listing_clamped_at_the_floor_is_named_in_the_build(self):
+        config = os.path.join(self.root, "data", "config", "base.json")
+        with open(config, encoding="utf-8") as handle:
+            payload = json.load(handle)
+        payload["toolchain"]["layout_print_fit_blocks"] = True
+        with open(config, "w", encoding="utf-8") as handle:
+            json.dump(payload, handle, ensure_ascii=False, indent=2)
+        merged = MERGED + "\n```text\n" + ("W" * 400) + "\n```\n"
+        code, out, _html = self.build(merged=merged)
+        self.assertEqual(code, 0, out[-400:])
+        self.assertIn("Print fit clamped to the readable floor", out)
 
     def test_headings_get_anchor_ids(self):
         _code, _out, html = self.build()

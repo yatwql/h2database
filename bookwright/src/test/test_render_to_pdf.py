@@ -189,6 +189,9 @@ class ToPdfCase(_cases.Base):
         markers: dict | None = None,
         regenerate: str = "ok",
         no_engine: bool = False,
+        render_error: bool = False,
+        link_error: bool = False,
+        split_static: bytes | None = None,
     ) -> tuple[int, str]:
         """Run `to_pdf.py` here; `regenerate` is 'ok', 'failed' or 'silent' (wrote nothing)."""
         browser = engine or FakeBookBrowser(pages or [])
@@ -208,6 +211,12 @@ class ToPdfCase(_cases.Base):
             )
 
         def split_render(_page, path: str, _kwargs: dict, _headings: list) -> int:
+            if render_error:
+                raise RuntimeError("boom")
+            if split_static is not None:
+                with open(path, "wb") as handle:
+                    handle.write(split_static)
+                return len(pages or [1])
             test_pdf_build.write_text_pdf(path, [[text] for text in pages or ["目录"]])
             return len(pages or [1])
 
@@ -235,6 +244,9 @@ class ToPdfCase(_cases.Base):
             {"index": index, "level": level, "text": text}
             for index, (level, text) in enumerate(headings)
         ]
+        link_kwargs: dict[str, object] = (
+            {"side_effect": RuntimeError("boom")} if link_error else {"return_value": None}
+        )
         with (
             mock.patch.dict(
                 sys.modules, {"playwright": playwright, "playwright.sync_api": sync_api}
@@ -252,7 +264,7 @@ class ToPdfCase(_cases.Base):
             mock.patch.object(
                 self.toc_pages, "save_map", lambda *_a, **_k: os.path.join(self.root, "toc.json")
             ),
-            mock.patch.object(self.pdf_toc_links, "add_links", lambda **_kwargs: None),
+            mock.patch.object(self.pdf_toc_links, "add_links", **link_kwargs),  # type: ignore[arg-type]
             mock.patch.object(self.pdf_text_layer, "apply", lambda *_a, **_k: dict(text_layer)),
             mock.patch.object(self.marker_text, "strip", lambda _path: dict(marker_result)),
             mock.patch.object(self.marker_text, "log_result", lambda *_a, **_k: None),
@@ -426,6 +438,102 @@ class FailureTest(ToPdfCase):
 
         self.assertEqual(code, 1, out[-800:])
         self.assertIn("HTML file not found", out)
+
+    def test_an_output_directory_that_cannot_be_created_is_a_tool_error(self):
+        with mock.patch("os.makedirs", side_effect=OSError("ro")):
+            code, out = _fixture.run_inproc(self.root, "to_pdf.py")
+        self.assertEqual(code, 1)
+        self.assertIn("cannot create output directory", out)
+
+    def test_an_existing_html_is_reused_when_the_generator_is_absent(self):
+        html_path = os.path.join(self.root, "dist", "test-book.html")
+        os.makedirs(os.path.dirname(html_path), exist_ok=True)
+        with open(html_path, "w", encoding="utf-8") as handle:
+            handle.write(html_for([(1, "第1章")]))
+        real_exists = os.path.exists
+
+        def exists(path):
+            if str(path).endswith(os.path.join("render", "to_html.py")):
+                return False
+            return real_exists(path)
+
+        with mock.patch("os.path.exists", side_effect=exists):
+            code, out = self.run_to_pdf(
+                [(1, "第1章")], pages=["目录", "__CONTENT__ __hdr_0__ 第1章"]
+            )
+        self.assertEqual(code, 0, out[-500:])
+        self.assertIn("Using existing HTML", out)
+
+    def test_an_unreadable_html_is_reported_as_a_tool_error(self):
+        html_path = os.path.join(self.root, "dist", "test-book.html")
+        real_open = open
+
+        def fake_open(file, *args, **kwargs):
+            mode = args[0] if args else kwargs.get("mode", "r")
+            if str(file) == html_path and "w" not in mode:
+                raise OSError("denied")
+            return real_open(file, *args, **kwargs)
+
+        with mock.patch("builtins.open", side_effect=fake_open):
+            code, out = self.run_to_pdf(
+                [(1, "第1章")], pages=["目录", "__CONTENT__ __hdr_0__ 第1章"]
+            )
+        self.assertEqual(code, 1)
+        self.assertIn("cannot read", out)
+
+    def test_a_rendering_failure_names_playwright(self):
+        code, out = self.run_to_pdf([(1, "第1章")], render_error=True)
+        self.assertEqual(code, 1)
+        self.assertIn("Playwright rendering FAILED", out)
+
+    def test_marker_fallback_uses_the_two_page_default(self):
+        code, out = self.run_to_pdf([(1, "第1章")], pages=["__hdr_0__ 第1章"])
+        self.assertEqual(code, 1)
+        self.assertIn("Content start detected at page 1 (marker mode)", out)
+
+    def test_a_failed_toc_link_step_is_named(self):
+        code, out = self.run_to_pdf(
+            [(1, "第1章")], pages=["目录", "__CONTENT__ __hdr_0__ 第1章"], link_error=True
+        )
+        self.assertEqual(code, 1)
+        self.assertIn("TOC link step FAILED", out)
+
+    def test_a_host_without_pypdf_is_told_so(self):
+        source_pdf = os.path.join(self.tmp.name, "static.pdf")
+        test_pdf_build.write_text_pdf(source_pdf, [["__CONTENT__ __hdr_0__ 第1章"]])
+        with open(source_pdf, "rb") as handle:
+            payload = handle.read()
+        with mock.patch.dict(sys.modules, {"pypdf": None}):
+            code, out = self.run_to_pdf(
+                [(1, "第1章")],
+                pages=["__CONTENT__ __hdr_0__ 第1章"],
+                split_static=payload,
+            )
+        self.assertEqual(code, 1, out[-500:])
+        self.assertIn("pypdf not installed", out)
+
+
+class BranchToPdfTest(ToPdfCase):
+    def test_no_headings_takes_no_marker_strategy(self):
+        code, out = self.run_to_pdf([], pages=["目录"])
+        self.assertEqual(code, 0, out[-500:])
+        self.assertIn("Content start", out)
+
+    def test_a_marker_on_the_second_page_is_found(self):
+        code, out = self.run_to_pdf(
+            [(1, "第1章")], pages=["目录", "__hdr_0__ 第1章"]
+        )
+        self.assertEqual(code, 0, out[-500:])
+
+    def test_a_one_character_heading_falls_back_to_text_matching(self):
+        code, out = self.run_to_pdf([(1, "A")], pages=["目录"])
+        self.assertEqual(code, 1, out[-500:])
+
+    def test_a_long_title_matches_a_truncated_key_after_a_miss(self):
+        long_title = "第1章一条很长的标题超过二十个字符用来匹配前缀"
+        pages = ["目录", "__CONTENT__", "x", long_title[:20]]
+        code, out = self.run_to_pdf([(1, long_title)], pages=pages)
+        self.assertEqual(code, 0, out[-500:])
 
 
 if __name__ == "__main__":

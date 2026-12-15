@@ -12,6 +12,7 @@ import base64
 import os
 import tempfile
 import unittest
+from unittest import mock
 
 import _fixture
 
@@ -51,6 +52,17 @@ class FigureRenderTest(unittest.TestCase):
         html = self.mod.md_to_html("![图 1-2 缺图](assets/diagrams/fig-1-2.svg)")
         self.assertIn("缺图：assets/diagrams/fig-1-2.svg", html)
         self.assertNotIn("<img", html)
+
+    def test_an_unreadable_asset_is_not_inlined(self):
+        inline = _fixture.load_module(self.root, "inline_md")
+        inline.inline_asset("assets/diagrams/fig-1-1.svg")
+        with mock.patch("builtins.open", side_effect=OSError("denied")):
+            self.assertEqual(inline.inline_asset("assets/diagrams/fig-1-1.svg"), "")
+
+    def test_the_asset_digest_sees_the_picture_bytes(self):
+        inline = _fixture.load_module(self.root, "inline_md")
+        text = "![图 1-1](assets/diagrams/fig-1-1.svg)"
+        self.assertRegex(inline.assets_digest(text), r"^[0-9a-f]{16}$")
 
     def test_a_suffix_outside_the_allowlist_is_not_inlined(self):
         weird = os.path.join(self.root, "data", "manuscript", "assets", "diagrams", "fig.png")

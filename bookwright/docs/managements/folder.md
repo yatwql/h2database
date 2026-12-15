@@ -402,7 +402,7 @@ bookwright/docs/managements/        # 管理文档；总索引在 bookwright/REA
 
 夹具与工具以 `_` 开头，其余是测试模块；目的取模块 docstring 首行。
 
-共 301 个测试模块、8 个夹具/工具模块。
+共 303 个测试模块、8 个夹具/工具模块。
 
 ### 夹具与工具
 
@@ -478,6 +478,8 @@ bookwright/docs/managements/        # 管理文档；总索引在 bookwright/REA
 | `test_audit_doc_archive.py` | Docs archive gate: layout, headers, index and stale live sections. |
 | `test_audit_doc_drift.py` | Doc drift: paths, script names, chapter names, config keys and levels. |
 | `test_audit_coverage_report.py` | 覆盖率报告：读数从数据文件来不重跑用例；总览/按层/逐文件/与记录值的差/套件分布五节都读得到；无数据时写明而不是给 0。 |
+| `test_audit_coverage_edges.py` | 审计层的边缘分支：坏输入、缺文件与回退值。 |
+| `test_branch_edges.py` | 渲染、runner 与 ingest 的剩余分支边缘：跳过项、空集与直接对象。 |
 | `test_audit_web_routes.py` | Web 路由对账：两边同名即绿、只有一侧有即点名、`/` 与 `/index.html` 算一条路由。 |
 | `test_audit_doc_drift_paths.py` | doc_drift.py: the paths a document is allowed to take and the ledgers it may name. |
 | `test_audit_editorial.py` | Tests for the editorial profile audit and its preset table. |
@@ -588,6 +590,7 @@ bookwright/docs/managements/        # 管理文档；总索引在 bookwright/REA
 | `test_lib_book_editions.py` | Two editions of one book: separate state, mappings and archives. |
 | `test_lib_book_isolation.py` | Two books with identically named files: nothing leaks between them. |
 | `test_lib_browser.py` | Browser launches: inside the book's tmp directory, and without core dumps. |
+| `test_lib_coverage_edges.py` | 共享库的边缘分支：错误路径、坏输入与回退值。 |
 | `test_lib_config_books.py` | The configuration is one object per book, not one process-wide singleton. |
 | `test_lib_config_edges.py` | lib._config: the answers a book either does not give or gives badly. |
 | `test_lib_errors.py` | A toolchain failure carries its message and its exit code together. |

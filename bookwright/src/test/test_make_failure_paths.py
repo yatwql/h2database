@@ -269,6 +269,23 @@ class MakeEdgePathsTest(unittest.TestCase):
             self.assertEqual(self.make._run_steps(self.args(timings=False)), 0)
         self.assertIn("ok   demo (1.50s)", buffer.getvalue())
 
+    def test_a_passing_run_prints_the_artifacts_and_renderer_decisions(self):
+        buffer = io.StringIO()
+        with (
+            mock.patch.object(self.make, "_select", return_value=[("demo", "x", (), "build")]),
+            mock.patch.object(self.make, "run_step", return_value=("demo", 0, 1.5)),
+            mock.patch.object(self.make._stages, "artifact_lines", return_value=["dist/a.pdf"]),
+            mock.patch.object(self.make._stages, "weld_lines", return_value=["weld 1"]),
+            mock.patch.object(self.make._stages, "scale_lines", return_value=["scale 1"]),
+            redirect_stdout(buffer),
+        ):
+            self.assertEqual(self.make._run_steps(self.args()), 0)
+        output = buffer.getvalue()
+        self.assertIn("=== 产物（1） ===", output)
+        self.assertIn("  dist/a.pdf", output)
+        self.assertIn("  weld 1", output)
+        self.assertIn("  scale 1", output)
+
     def test_timings_adds_the_total(self):
         buffer = io.StringIO()
         with (

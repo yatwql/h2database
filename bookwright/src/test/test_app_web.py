@@ -346,6 +346,14 @@ class SnapshotRoutesTest(unittest.TestCase):
         self.assertEqual(status, 400)
         run.assert_not_called()
 
+    def test_an_archive_payload_that_is_not_an_object_runs_no_verb(self):
+        for path in ("/api/archives/delete", "/api/archives/restore"):
+            with self.subTest(path=path):
+                with mock.patch.object(self.web.actions, "run") as run:
+                    status, _raw = self.request("POST", path, b"[1, 2]")
+                self.assertEqual(status, 400)
+                run.assert_not_called()
+
     def test_the_three_archive_verbs_reach_their_actions(self):
         for path, payload, action, key in (
             ("/api/archives/delete", {"date": "2026-12-01"}, "archive-delete", "date"),

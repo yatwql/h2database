@@ -119,6 +119,15 @@ class SnapshotScreenTest(unittest.TestCase):
             return self.tui.screen_rows(screen)
 
     # -- the listing ------------------------------------------------------
+    def test_an_unreadable_report_text_is_empty(self):
+        path = os.path.join(self.tmp.name, "report.md")
+        with open(path, "w", encoding="utf-8") as handle:
+            handle.write("report")
+        with mock.patch.object(
+            self.rows_module._fsutil, "read_text_raw", side_effect=OSError("denied")
+        ):
+            self.assertEqual(self.rows_module.report_text(path), "")
+
     def test_the_screen_offers_the_three_ways_to_freeze_one(self):
         rows = self.rows(self.menu.SNAPSHOTS_SCREEN)
         self.assertEqual(

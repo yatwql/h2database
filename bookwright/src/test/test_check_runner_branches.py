@@ -306,6 +306,9 @@ class ArtifactGuardTest(unittest.TestCase):
     def test_a_cached_run_whose_artifact_is_gone_is_worth_running(self):
         self.assertEqual(self.reuse(self.previous()), {})
 
+    def test_an_artifact_record_with_an_unreadable_start_time_is_not_intact(self):
+        self.assertFalse(self.record.artifacts_intact(self.previous(started_at="not-a-date")))
+
     def test_a_cached_run_whose_artifact_is_older_than_it_is_worth_running(self):
         started = datetime.datetime.fromisoformat("2026-11-30T11:55:00").timestamp()
         self.write_artifact("merged.md", started - 60)
@@ -441,6 +444,10 @@ class LanesTest(unittest.TestCase):
         self.assertEqual(
             self.runner.phases_for("p2", ("deliver", "lint")),
             ((("deliver",), ("lint",)),),
+        )
+        self.assertEqual(
+            self.runner.phases_for("p2", ("deliver", "stray")),
+            ((("deliver",),), (("stray",),)),
         )
 
 
