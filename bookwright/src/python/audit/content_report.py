@@ -145,7 +145,7 @@ def _chapters() -> list[dict]:
 
 
 def _logs() -> dict:
-    path = os.path.join(_config.TOOLCHAIN_ROOT, "logs", "bookwright.log")
+    path = os.path.join(_config.TOOLCHAIN_ROOT, "logs", f"{_config.app_name()}.log")
     lines = _read_text(path).splitlines()
     last_action = ""
     last_rc = None
@@ -194,7 +194,7 @@ def build_report() -> dict:
     if missing:
         suggestions.append("先补齐缺失产物（make build / deliver / print）")
     if logs["warnings"] or logs["errors"]:
-        suggestions.append("复核 logs/bookwright.log 中的 WARNING/ERROR 条目")
+        suggestions.append(f"复核 logs/{_config.app_name()}.log 中的 WARNING/ERROR 条目")
     conclusion = "产物与手稿结构完整，可继续交付" if not missing else "存在缺失产物，需补齐后再交付"
     return {
         "book": {"title": _config.current().title, "root": _config.current().root},

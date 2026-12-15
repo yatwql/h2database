@@ -25,7 +25,7 @@ import subprocess
 import sys
 import tempfile
 
-from lib import _baseline, _changes, _errors, _fsutil, _num, _proc
+from lib import _baseline, _changes, _errors, _fsutil, _num, _parallel, _proc
 from lib._lazy import config as _config
 
 # The packaged default for `[toolchain] coverage_fail_under` (`lib/_defaults/base.json`):
@@ -50,6 +50,33 @@ TOOLS_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 def coverage_baseline_path() -> str:
     """Where the per-file coverage floor lives, per `base.json [baselines]`."""
     return _baseline.path_for("coverage")
+
+
+def measured_command(marker: list[str], tests: str) -> list[str]:
+    """The command that runs the suite under measurement.
+
+    pytest-cov when it is installed: each xdist worker measures itself and the session
+    combines the shards into the one `.coverage` file every reader downstream expects,
+    so the measurement is split the same way `tests` is (`lib/_parallel.test_workers`,
+    one file per worker). Without it the run falls back to the serial `coverage run`,
+    which is slower but measures the same tier. Both end with one data file: `coverage
+    report` and `coverage json` are never told which path produced it.
+    """
+    if importlib.util.find_spec("pytest") is None:
+        # unittest under coverage, for an environment with neither pytest nor xdist
+        return [
+            PY, "-m", "coverage", "run", "--branch", "--source=src/python",
+            "-m", "unittest", "discover", "-s", tests, "-t", tests,
+        ]
+    command = [PY, "-m", "pytest", "-q", *marker]
+    if importlib.util.find_spec("pytest_cov") is not None:
+        command += ["--cov=src/python", "--cov-branch", "--cov-report="]
+        workers = _parallel.test_workers(_config.THRESHOLDS.get("test_workers", 0))
+        if workers > 1 and importlib.util.find_spec("xdist") is not None:
+            command += ["-n", str(workers), "--dist", "loadfile"]
+    else:
+        command = [PY, "-m", "coverage", "run", "--branch", "--source=src/python", *command]
+    return [*command, tests]
 
 
 def slow_tier(full: bool = False) -> bool:
@@ -106,12 +133,9 @@ def coverage(
     tests = os.path.normpath(os.path.join(TOOLS_DIR, "..", "test"))
     # pytest runs the same suite the gates run (it finishes); unittest discover
     # under coverage deadlocks on the threaded fixtures, which is how this gate
-    # sat silent instead of reporting a number.
-    inner = (
-        ["-m", "pytest", "-q", *marker, tests]
-        if importlib.util.find_spec("pytest")
-        else ["-m", "unittest", "discover", "-s", tests, "-t", tests]
-    )
+    # sat silent instead of reporting a number. `measured_command` decides whether
+    # that suite is sharded under pytest-cov or measured in one serial process.
+    command = measured_command(marker, tests)
     # The suite runs inside this process tree rather than under check_runner, so the
     # log directory it would otherwise share with a real build has to be handed over
     # explicitly: the slow tier renders PDFs, and its log lines and perf history are
@@ -130,8 +154,9 @@ def coverage(
     try:
         run = _proc.run_in_own_group(
             # --branch: a line can run while its false path never does; the
-            # ratchet is only meaningful when both are counted.
-            [PY, "-m", "coverage", "run", "--branch", "--source=src/python", *inner],
+            # ratchet is only meaningful when both are counted. pytest-cov carries
+            # the same flags for the sharded path.
+            command,
             timeout=timeout,
             cwd=_config.TOOLCHAIN_ROOT,
             env=env,

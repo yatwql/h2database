@@ -14,7 +14,6 @@ from __future__ import annotations
 
 import argparse
 import os
-import re
 import sys
 import threading
 import time
@@ -453,8 +452,9 @@ def run_entry(action: str, label: str, force: bool = False) -> str:
 TICK_SECONDS = 10
 
 # A stage line in the log is the only honest progress an action can report; showing
-# it beats a spinner that says nothing for two minutes.
-LOG_LINE = re.compile(r"^\S+ \S+ \w+\s+[\w.]+\s+(.*)$")
+# it beats a spinner that says nothing for two minutes. The pattern is
+# `core.progress.LOG_LINE` — one definition for the channel that reads the line and
+# the one that formats it.
 
 
 def _run_with_progress(action: str, label: str, force: bool) -> menu.Outcome:
