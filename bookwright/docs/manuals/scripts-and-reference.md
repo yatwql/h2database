@@ -220,7 +220,7 @@ bookwright/scripts/install-hooks.sh     # core.hooksPath=.githooks
 | `build` | 构建组（产物化）；成员见 `make.py` 的 `GROUPS`、次序见 `STEPS` |
 | `verify` | `check` 的语义别名 |
 | `test` | 单元套件；`--full` 加慢档，`--timings` 出耗时 |
-| `cover` | 覆盖率 + 棘轮（`--full` 连慢档一起量，按校验运行器的每步上限计时） |
+| `cover` | 覆盖率 + 棘轮；跑完再生成覆盖率报告（`--full` 连慢档一起量，按校验运行器的每步上限计时） |
 | `report` | 六维评分（`eval-score.sh` 的实现） |
 | `deliver` | 交付组；成员见 `make.py` 的 `GROUPS`、次序见 `STEPS` |
 | `doctor` | 可选依赖与环境自检 |
