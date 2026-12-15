@@ -119,7 +119,7 @@ class WriteErrorTest(TermsCase):
     def test_a_directory_in_place_of_the_file_becomes_one_message(self):
         directory = os.path.join(self.root, "data", "manuscript", "back")
         with self.assertRaises(self.terms._errors.ToolError) as caught:
-            self.terms._write_text(directory, "正文")
+            self.terms._fsutil.write_text(directory, "正文")
         self.assertIn("cannot write", caught.exception.message)
 
 

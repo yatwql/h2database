@@ -33,6 +33,7 @@ if TOOLS_DIR not in sys.path:
             sys.path.insert(0, _path)
 
 HAS_PYPDF = importlib.util.find_spec("pypdf") is not None
+pdf_fonts = importlib.import_module("lib.pdf_fonts")
 
 HTML = """<!DOCTYPE html><html><body>
 <h1 id="a">第1章</h1><h2 id="b">1.1 小节</h2>
@@ -295,18 +296,18 @@ class FontEmbeddingTest(unittest.TestCase):
 
     def test_a_font_with_a_direct_program_is_embedded(self):
         font = {"/Subtype": "/TrueType", "/FontDescriptor": {"/FontFile2": object()}}
-        self.assertTrue(self.verify.font_is_embedded(font))
+        self.assertTrue(pdf_fonts.font_is_embedded(font))
 
     def test_a_composite_face_keeps_its_program_on_the_descendant(self):
         child = {"/FontDescriptor": {"/FontFile3": object()}}
-        self.assertTrue(self.verify.font_is_embedded({"/DescendantFonts": [child]}))
+        self.assertTrue(pdf_fonts.font_is_embedded({"/DescendantFonts": [child]}))
 
     def test_a_type3_font_counts_as_embedded(self):
-        self.assertTrue(self.verify.font_is_embedded({"/Subtype": "/Type3"}))
+        self.assertTrue(pdf_fonts.font_is_embedded({"/Subtype": "/Type3"}))
 
     def test_a_font_without_any_program_is_not_embedded(self):
         self.assertFalse(
-            self.verify.font_is_embedded({"/Subtype": "/TrueType", "/FontDescriptor": {}})
+            pdf_fonts.font_is_embedded({"/Subtype": "/TrueType", "/FontDescriptor": {}})
         )
 
     def test_an_unreadable_dictionary_is_unclassifiable(self):
@@ -314,14 +315,14 @@ class FontEmbeddingTest(unittest.TestCase):
             def get(self, *_args):
                 raise AttributeError("no dictionary")
 
-        self.assertIsNone(self.verify.font_is_embedded(Blind()))
+        self.assertIsNone(pdf_fonts.font_is_embedded(Blind()))
 
     def test_the_reader_walk_reports_each_missing_family_once(self):
         font = {"/BaseFont": "/Loose", "/FontDescriptor": {}}
         page = types.SimpleNamespace()
         page.get = lambda key: {"/Font": {"/F1": font}} if key == "/Resources" else None
         reader = types.SimpleNamespace(pages=[page, page])
-        self.assertEqual(self.verify.non_embedded_fonts(reader), ["/Loose"])
+        self.assertEqual(pdf_fonts.non_embedded_fonts(reader), ["/Loose"])
 
     def test_a_font_map_that_is_not_a_mapping_is_skipped(self):
         class OddMap:
@@ -330,7 +331,7 @@ class FontEmbeddingTest(unittest.TestCase):
 
         page = types.SimpleNamespace()
         page.get = lambda key: {"/Font": OddMap()} if key == "/Resources" else None
-        self.assertEqual(self.verify.non_embedded_fonts(types.SimpleNamespace(pages=[page])), [])
+        self.assertEqual(pdf_fonts.non_embedded_fonts(types.SimpleNamespace(pages=[page])), [])
 
 
 class VerifyPdfSkipAndDensityTest(PdfFixtureCase):
@@ -592,7 +593,7 @@ class VerifyPdfLoopEdgesTest(PdfFixtureCase):
 
         page = types.SimpleNamespace(get=lambda key: Resources() if key == "/Resources" else None)
         reader = types.SimpleNamespace(pages=[page])
-        self.assertEqual(self.verify_pdf._type3_fonts(reader), set())
+        self.assertEqual(self.verify_pdf.type3_fonts(reader), set())
 
     def test_annotation_order_gap_and_missing_destination_are_reported(self):
         page = mock.Mock()
@@ -665,7 +666,7 @@ class VerifyPdfGlyphSkipTest(PdfFixtureCase):
         self.build()
         report = self.verify_pdf.Report()
         with (
-            mock.patch.object(self.verify_pdf, "_type3_fonts", return_value={1}),
+            mock.patch.object(self.verify_pdf, "type3_fonts", return_value={1}),
             mock.patch.object(self.verify_pdf, "type3_glyphs", return_value=["⑪"]),
         ):
             self.verify_pdf._open_inputs(report, self.pdf, self.html)
@@ -745,28 +746,28 @@ class FontAndLinkStructureTest(unittest.TestCase):
 
     def test_a_composite_face_keeps_its_program_on_the_descendant(self):
         font = {"/DescendantFonts": [_Ref({"/FontDescriptor": {"/FontFile2": object()}})]}
-        self.assertTrue(self.mod._has_program(font))
+        self.assertTrue(pdf_fonts._has_program(font))
 
     def test_a_descendant_without_a_descriptor_is_not_embedded(self):
         font = {"/DescendantFonts": [_Ref({})]}
-        self.assertFalse(self.mod._has_program(font))
+        self.assertFalse(pdf_fonts._has_program(font))
 
     def test_an_unreadable_font_is_unclassifiable_rather_than_unembedded(self):
         class Unreadable:
             def get(self, _key, _default=None):
                 raise AttributeError("not a PDF dictionary")
 
-        self.assertIsNone(self.mod.font_is_embedded(Unreadable()))
+        self.assertIsNone(pdf_fonts.font_is_embedded(Unreadable()))
 
     def test_a_page_without_a_font_resource_has_no_type3_fonts(self):
         pages = [self.page(), self.page(resources=_Ref({}))]
-        self.assertEqual(self.mod._type3_fonts(self.reader(*pages)), set())
+        self.assertEqual(pdf_fonts.type3_fonts(self.reader(*pages)), set())
 
     def test_a_type3_font_reference_is_recorded_by_object_id(self):
         type3 = _Ref({"/Subtype": "/Type3"})
         truetype = _Ref({"/Subtype": "/TrueType"})
         resources = _Ref({"/Font": _Ref({"F1": type3, "F2": truetype})})
-        found = self.mod._type3_fonts(self.reader(self.page(resources=resources)))
+        found = pdf_fonts.type3_fonts(self.reader(self.page(resources=resources)))
         self.assertEqual(found, {type3.idnum})
 
     def test_a_page_without_resources_contributes_no_fonts(self):
