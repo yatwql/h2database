@@ -2,6 +2,7 @@
   "root": "/lzcapp/document/codebase/h2db/h2/src/main",
   "source_version": "2.5.259-SNAPSHOT",
   "source_digest": "30249bcd",
+  "updated_at": "2026-12-14",
   "tool_version": "0.9-dev",
   "languages": [
     "java"
