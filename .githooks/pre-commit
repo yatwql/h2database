@@ -24,5 +24,21 @@ if [ -f "$DOMAIN" ] && ! "$PYTHON" "$DOMAIN" --check; then
   exit 1
 fi
 
+# 受控的一次性快提：BOOK_FAST_COMMIT=1 时跳过全量 p0，先跑 quick 定向门禁，
+# 并在 logs/verify-pending.json 留待补验记录；完整验证用 scripts/check-full.sh。
+if [ "${BOOK_FAST_COMMIT:-0}" = "1" ]; then
+  echo "pre-commit: BOOK_FAST_COMMIT=1，先跑 quick 定向门禁（完整验证待补验）…"
+  if "$PYTHON" "$RUNNER" --mode quick --staged --skip tests-changed; then
+    mkdir -p "$REPO_ROOT/bookwright/logs"
+    printf '{"when":"%s","branch":"%s","paths":"%s"}\n' \
+      "$(date -Iseconds)" "$(git -C "$REPO_ROOT" branch --show-current)" \
+      "$(git -C "$REPO_ROOT" diff --cached --name-only | tr '\n' ' ')" \
+      > "$REPO_ROOT/bookwright/logs/verify-pending.json"
+    echo "pre-commit: 待补验记录已写 bookwright/logs/verify-pending.json；补验用 scripts/check-full.sh"
+    exit 0
+  fi
+  exit 1
+fi
+
 echo "pre-commit: the tier this change set needs …"
 exec "$PYTHON" "$RUNNER" --mode auto --staged

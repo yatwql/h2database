@@ -714,14 +714,30 @@ def _append_log(path: str, text: str) -> None:
         print(f"  [warn] cannot write the run log {path}: {exc}", file=sys.stderr)
 
 
-def _repeated_run(key: str, force: bool, selection: dict, required: tuple[str, ...] = ()) -> dict:
+def _fingerprint(
+    key: str, step: str = "", command: list[str] | None = None, tracked: list[str] | None = None
+) -> str:
+    files = tracked if tracked is not None else _record.tracked_files(repo_root())
+    domains = _record.STEP_FINGERPRINT_DOMAINS.get(step) if step else MODE_DOMAINS.get(key)
+    return _record.scope_fingerprint(
+        repo_root(), files, domains, domain_of, " ".join(command or ())
+    )
+
+
+def _repeated_run(
+    key: str,
+    force: bool,
+    selection: dict,
+    required: tuple[str, ...] = (),
+    fingerprint: str = "",
+) -> dict:
     """The earlier run this one would repeat, with the line explaining the skip.
 
     `required` names steps a recorded run must have answered to count as a repeat.
     """
     if force:
         return {}
-    previous = _record.redundant_run(key, datetime.datetime.now(), selection)
+    previous = _record.redundant_run(key, datetime.datetime.now(), selection, fingerprint)
     if not previous:
         return {}
     answered = {row.get("step") for row in previous.get("steps") or ()}
@@ -733,35 +749,6 @@ def _repeated_run(key: str, force: bool, selection: dict, required: tuple[str, .
         f"({_record.RERUN_WINDOW_MINUTES} min window; --force to run again) ==="
     )
     return previous
-
-
-def _borrowed_steps(
-    key: str, steps: tuple[str, ...], force: bool, selection: dict
-) -> tuple[str, ...]:
-    """The steps an earlier tier already answered for this tree (see `SUBSUMES`).
-
-    Only the recorded steps count: a `p1` that ran with `--only` covered less than the
-    tier it is named after, and borrowing its three steps would skip work nobody did.
-    A narrowed run of this tier asks its own question about the same tree, so it borrows
-    nothing — the same rule that makes a narrowed run worth repeating.
-    """
-    if force or any(selection.values()):
-        return ()
-    wanted = tuple(step for step in SUBSUMES.get(key, ()) if step in steps)
-    if not wanted:
-        return ()
-    previous = _record.redundant_run("p1", datetime.datetime.now(), {})
-    if (previous.get("marker") or "") != MODE_MARKERS.get(key, ""):
-        return ()
-    answered = {row.get("step") for row in previous.get("steps") or ()}
-    borrowed = tuple(step for step in wanted if step in answered)
-    if borrowed:
-        print(
-            f"=== check {key}: {', '.join(borrowed)} answered by the p1 that passed "
-            f"{previous.get('seconds', 0):.0f}s ago (same tree, "
-            f"{_record.RERUN_WINDOW_MINUTES} min window) ==="
-        )
-    return borrowed
 
 
 def run(
@@ -779,15 +766,21 @@ def run(
     """Run the steps of ``mode`` and return the summary (machine info included).
 
     A repeat of a run that already passed on the same clean `HEAD` inside the re-run
-    window returns that run instead of starting another: on a 900-second turn budget,
-    two `p1` tiers are the whole budget and the second one cannot answer differently.
+    window returns that run instead of starting another.
     """
     key = resolve_mode(mode, staged)
     # seconds, not minutes; and never from inside a coverage run, or the suite nests
     covered = not staged and not os.environ.get("COVERAGE_RUN")
     covered = covered and not (only or skip) and covers_source()
     selection = {"only": only, "skip": skip, "marker": marker}
-    previous = _repeated_run(key, force, selection, (COVERAGE_STEP,) if covered else ())
+    tracked = _record.tracked_files(repo_root())
+    previous = _repeated_run(
+        key,
+        force,
+        selection,
+        (COVERAGE_STEP,) if covered else (),
+        _fingerprint(key, "", [], tracked),
+    )
     if previous:
         return previous
     label, all_steps = MODES[key]
@@ -795,19 +788,38 @@ def run(
         timeout = min(timeout, 300.0)
     steps = select_steps(all_steps, only, skip)
     steps = scoped_steps(steps, covered)
-    borrowed = _borrowed_steps(key, steps, force, selection)
+    active_marker = marker or MODE_MARKERS.get(key, "")
+    domains = MODE_DOMAINS.get(key)
+    fingerprints = {
+        step: _fingerprint(key, step, _command(step, active_marker, domains) or [], tracked)
+        for step in steps
+    }
+    wanted = steps
+    borrowed = _record.borrowed_from_tier(
+        key, steps, force, selection, MODE_MARKERS.get(key, ""), SUBSUMES.get(key, ())
+    )
     steps = tuple(step for step in steps if step not in borrowed)
+    cached = _record.same_input_steps(
+        steps,
+        fingerprints,
+        force,
+        selection,
+        datetime.datetime.now(),
+        os.path.isfile(tests_junit_path()),
+    )
+    if cached:
+        print(f"=== check: borrowed {', '.join(sorted(cached))} (same inputs, window) ===")
+    steps = tuple(step for step in steps if step not in cached)
     # a verification run keeps its own log: the shared run log under `bookwright/logs/` is
     # what the next reader opens to see what the last real build did, and gate noise
     # buries it. The variable is restored below, so a case that drives the runner
     # in-process does not inherit the redirect.
     _log.redirect(_gate_log_dir())
-    if "tests" not in borrowed:
+    if "tests" not in borrowed and "tests" not in cached:
         # this run's report only: a probe that read another run's report would compare
         # two trees. A borrowed `tests` is the exception — its report is the normal pass.
         try:
             os.remove(tests_junit_path())
-        # junit 文件本来就可能不存在，删不掉不代表这一轮有问题
         except OSError:
             pass
     now = datetime.datetime.now()
@@ -820,12 +832,10 @@ def run(
         )
     print(f"=== check {key} ({label}): {len(steps)} step(s) ===")
     started = time.perf_counter()
-    active_marker = marker or MODE_MARKERS.get(key, "")
-    domains = MODE_DOMAINS.get(key)
     # a `tests` this run borrowed already left a finished report; the probe reads it as
     # the normal-order pass. A `tests` this run runs writes it while the probe runs, so
     # there is nothing to hand over and the probe runs both orders itself
-    borrowed_junit = tests_junit_path() if "tests" in borrowed else ""
+    borrowed_junit = tests_junit_path() if "tests" in borrowed or "tests" in cached else ""
     # the phases of the tier: lanes that share nothing run at once, a delivery never
     # shares a phase with a pytest session, and the record keeps the tier's order
     results = _lanes.run_lanes(
@@ -833,6 +843,8 @@ def run(
         steps,
         lambda step: run_step(step, log_path, timeout, active_marker, domains, borrowed_junit),
     )
+    merged = {row["step"]: row for row in [*results, *cached.values()]}
+    results = [merged[step] for step in wanted if step in merged]
     elapsed = round(time.perf_counter() - started, 2)
     failed = [r for r in results if r["code"] != 0]
     summary = {
@@ -847,6 +859,8 @@ def run(
         ),
         "marker": active_marker,
         "machine": machine_info(),
+        "fingerprint": _fingerprint(key, "", [], tracked),
+        "step_fingerprints": fingerprints,
         "git": _record.git_state(repo_root()),
         "log": log_path if archive else "",
         "json": jsonl_path if archive else "",
