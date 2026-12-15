@@ -4,14 +4,14 @@
 > 版本：v0.9-dev
 > 定位：在办事项的**时机档与逐项验收**——每项现状 / 动作 / 验收 / 事实位只在这里；
 > 不记设计细节（看 `technical.md`），也不存问题台账（看 `review-findings.md`）。
-> **编号源**：`plan-next = 81`（新增计划项取此编号，写入后更新为 +1；已用最大 plan-80，
+> **编号源**：`plan-next = 84`（新增计划项取此编号，写入后更新为 +1；已用最大 plan-83，
 > 递增保证唯一，归档不回收。编号与 `review-findings.md` 的 `rf-*` 是两套，互不占用）
 
 ---
 
 ## 概述
 
-在办 6 项：P1 空、P2 1 项（**plan-79**）、P3 空、P4 5 项（**plan-4**、**plan-6**、**plan-12** 先决门槛不在本仓；**plan-43**、**plan-50** 先决门槛是「`diagram_form` 是否切 `image`」的决定，暂缓）
+在办 9 项：P1 空、P2 3 项（**plan-79**、**plan-81**、**plan-83**）、P3 1 项（**plan-82**）、P4 5 项（**plan-4**、**plan-6**、**plan-12** 先决门槛不在本仓；**plan-43**、**plan-50** 先决门槛是「`diagram_form` 是否切 `image`」的决定，暂缓）
 单项的范围、验收与事实位只在本文维护；系统怎么搭见 `technical.md`，怎么验证见
 `testplan.md`。
 
@@ -33,10 +33,36 @@
 
 入选标准：价值明确、成本可控，前置条件可判定。
 
+#### `plan-81` 手稿长句比棘轮超限整改
+**状态**：待办。
+
+**现状**：`prose_quality` 逐章批棘轮实测 `ch10-locking-concurrency.md` 23.4%（记录 23.2%）与 `ch6-1-data-structures.md` 19.0%（记录 18.9%）判红。
+
+**动作**：按 `docs/plan/prose-ratchet/` 用 `manuscript/split_long.py` 定点拆分两章超限长句，只加句号不改事实与坐标。
+
+**验收**：两章长句比回到记录值以内，`prose_quality --ratchet` 全章通过，其余章不退化。
+
+**前置**：无。
+
+**事实位**：`docs/plan/prose-ratchet/`；读数入口 `audit/prose_quality.py`。
+
+#### `plan-83` 内建产物与手稿全维度分析报告
+**状态**：待办。
+
+**现状**：产物与手稿的全维度分析仍需临时脚本拼统计；现有 `scorecard`、`chapter_kpi`、`book_quality`、`prose_quality`、`health` 等只覆盖分项，缺统一报告入口。
+
+**动作**：按 `docs/plan/content-report/` 新增内建报告脚本，聚合已有脚本与 state/log 读数，输出产物清单表、手稿逐章质量表、日志/验证摘要与其他发现；并接入 CLI、Web（页面/API）与 TUI（菜单 + 可上下滚动的完整报告查看器）。
+
+**验收**：CLI、Web、TUI 三处均可触发并产出同一份产物与手稿全维度报告（Markdown/JSON），TUI 可上下滚动查看完整报告；读数全部复用现有审计脚本；用例与文档登记通过。
+
+**前置**：无。
+
+**事实位**：`docs/plan/content-report/`；实现入口拟 `src/python/audit/content_report.py`。
+
 #### `plan-79` 覆盖率量测与测试步骤合并
 **状态**：进行中。
 
-**现状**：带 `src/python/**` 改动的推送先跑 `tests`，再追加 `cover-changed`（串行约 215 秒，跑完整 fast 套件）；并行覆盖率原型在完整套件下丢失部分 worker 数据（总覆盖率 83%），不可用，已回退，尚未落地。
+**现状**：带 `src/python/**` 改动的推送先跑 `tests`，再追加 `cover-changed`（串行约 215 秒，跑完整 fast 套件）；并行覆盖率方案尚未落地（完整套件下会丢失部分 worker 数据，不可用）。
 
 **动作**：按 `docs/plan/coverage-measure/` 重新评估可行方案（优先修正并行 coverage 数据收集或把 `tests` 与覆盖率量测合并为一次运行），保持 junit 报告与只判变更文件的棘轮口径。
 
@@ -47,6 +73,19 @@
 **事实位**：`docs/plan/coverage-measure/`；实现见 `src/python/lib/_coverage.py`、`src/python/check_runner.py`。
 
 ### P3 — 预期实施，有空时安排
+
+#### `plan-82` 手稿结构/style advisory 警告清理
+**状态**：待办。
+
+**现状**：`structure.py` 报 8 条 advisory warning（中英混合内联代码、弱动词构造等），不阻塞但属文风欠账。
+
+**动作**：按 `docs/plan/style-warnings/` 逐条修订措辞与行内代码标记，不动事实、图号与源码坐标。
+
+**验收**：`structure.py` warning 收敛到 0（或剩余均登记接受），手稿相关门禁无回归。
+
+**前置**：无。
+
+**事实位**：`docs/plan/style-warnings/`；读数入口 `audit/structure.py`。
 
 ### P4 — 先决门槛未过，暂缓
 
