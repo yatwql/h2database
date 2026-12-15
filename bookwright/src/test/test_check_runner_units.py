@@ -262,7 +262,7 @@ class PushCoverageTest(unittest.TestCase):
         with (
             mock.patch.object(self.runner, "covers_source", return_value=True),
             mock.patch.object(self.runner, "run_step", side_effect=fake),
-            mock.patch.object(self.runner, "_borrowed_steps", return_value=()),
+            mock.patch.object(self.runner._record, "borrowed_from_tier", return_value=()),
             mock.patch.object(self.runner, "_repeated_run", return_value={}),
             redirect_stdout(io.StringIO()),
         ):
@@ -298,7 +298,7 @@ class PushCoverageTest(unittest.TestCase):
             mock.patch.object(self.runner, "covers_source", return_value=True),
             mock.patch.dict(self.runner.os.environ, {"COVERAGE_RUN": "true"}),
             mock.patch.object(self.runner, "run_step", side_effect=fake),
-            mock.patch.object(self.runner, "_borrowed_steps", return_value=()),
+            mock.patch.object(self.runner._record, "borrowed_from_tier", return_value=()),
             mock.patch.object(self.runner, "_repeated_run", return_value={}),
             redirect_stdout(io.StringIO()),
         ):
@@ -614,6 +614,161 @@ class PruneAndPrintTests(unittest.TestCase):
         with mock.patch.object(self.runner, "churn_files", return_value=[]), redirect_stdout(out):
             self.assertEqual(self.runner.main(["--churn"]), 0)
         self.assertEqual(out.getvalue().strip(), "")
+
+
+class FingerprintReuseTest(unittest.TestCase):
+    """Content fingerprints and same-input step reuse replace the HEAD guard."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.root = _fixture.build_book(self.tmp.name)
+        self.record = _fixture.load_module(self.root, "check_record")
+        self.runner = _fixture.load_module(self.root, "check_runner")
+
+    def write(self, name: str, text: str) -> str:
+        path = os.path.join(self.tmp.name, name)
+        with open(path, "w", encoding="utf-8") as handle:
+            handle.write(text)
+        return path
+
+    def test_content_fingerprint_moves_with_bytes_and_missing_files(self):
+        first = self.write("a.txt", "one")
+        second = self.write("b.txt", "two")
+        paths = [os.path.basename(first), os.path.basename(second)]
+        base = self.record.content_fingerprint(self.tmp.name, paths)
+        self.assertEqual(
+            base, self.record.content_fingerprint(self.tmp.name, list(reversed(paths)))
+        )
+        self.assertNotEqual(base, self.record.content_fingerprint(self.tmp.name, paths, "extra"))
+        self.assertNotEqual(
+            base,
+            self.record.content_fingerprint(self.tmp.name, [paths[0], "gone.txt"]),
+        )
+        self.assertNotEqual(base, self.record.content_fingerprint(self.tmp.name, [paths[0]]))
+        self.assertEqual(self.record.content_fingerprint(self.tmp.name, []), "")
+
+    def test_tracked_files_handles_git_output_and_failure(self):
+        ok = mock.Mock(returncode=0, stdout="a.py\n\nb.py\n")
+        with mock.patch.object(self.record.subprocess, "run", return_value=ok):
+            self.assertEqual(self.record.tracked_files(self.root), ["a.py", "b.py"])
+        bad = mock.Mock(returncode=1, stdout="a.py\\n")
+        with mock.patch.object(self.record.subprocess, "run", return_value=bad):
+            self.assertEqual(self.record.tracked_files(self.root), [])
+
+    def test_scope_fingerprint_narrows_and_keeps_infra(self):
+        self.write("a.py", "a")
+        self.write("docs.md", "d")
+        self.write("pyproject.toml", "p")
+        tracked = ["a.py", "docs.md", "pyproject.toml"]
+
+        def classify(path: str) -> str:
+            return {"a.py": "code", "docs.md": "docs"}.get(path, "infra")
+
+        self.assertEqual(
+            self.record.scope_fingerprint(self.tmp.name, tracked, None, classify),
+            self.record.content_fingerprint(self.tmp.name, tracked),
+        )
+        narrowed = self.record.scope_fingerprint(self.tmp.name, tracked, ("docs",), classify)
+        self.assertEqual(
+            narrowed,
+            self.record.content_fingerprint(self.tmp.name, ["docs.md", "pyproject.toml"]),
+        )
+
+    def journal(self, payloads: list[dict]) -> str:
+        directory = os.path.join(self.tmp.name, "logs")
+        os.makedirs(directory, exist_ok=True)
+        path = os.path.join(directory, "check-p1-2026-12-15.jsonl")
+        with open(path, "w", encoding="utf-8") as handle:
+            for payload in payloads:
+                handle.write(json.dumps(payload) + "\n")
+            handle.write("not-json\n")
+        return directory
+
+    def test_passed_step_finds_the_newest_matching_step(self):
+        when = datetime.datetime(2026, 12, 15, 12, 0)
+        old = {
+            "started_at": "2026-12-15T11:50:00",
+            "step_fingerprints": {"tests": "fp"},
+            "steps": [{"step": "tests", "code": 0, "seconds": 1.0}],
+        }
+        new = {
+            "started_at": "2026-12-15T11:58:00",
+            "step_fingerprints": {"tests": "fp"},
+            "steps": [{"step": "tests", "code": 0, "seconds": 2.0}],
+        }
+        other = {
+            "started_at": "2026-12-15T11:59:00",
+            "step_fingerprints": {"tests": "other"},
+            "steps": [{"step": "tests", "code": 0}],
+        }
+        directory = self.journal([old, {}, new, other])
+        with mock.patch.object(
+            self.record,
+            "report_paths",
+            return_value=(os.path.join(directory, "x.log"), os.path.join(directory, "y.jsonl")),
+        ):
+            row = self.record.passed_step("tests", "fp", when)
+        self.assertEqual(row["seconds"], 2.0)
+        self.assertEqual(
+            self.record.passed_step("tests", "fp", when + datetime.timedelta(hours=1)), {}
+        )
+        self.assertEqual(self.record.passed_step("tests", "", when), {})
+
+    def test_same_input_steps_honours_force_skip_and_tests_report(self):
+        with mock.patch.object(self.record, "passed_step", return_value={"step": "lint"}):
+            self.assertEqual(
+                self.record.same_input_steps(
+                    ("lint",), {"lint": "fp"}, True, {}, datetime.datetime.now()
+                ),
+                {},
+            )
+            self.assertEqual(
+                self.record.same_input_steps(
+                    ("lint",), {"lint": "fp"}, False, {"only": "x"}, datetime.datetime.now()
+                ),
+                {},
+            )
+            self.assertEqual(
+                self.record.same_input_steps(
+                    ("build", "lint", "none"),
+                    {"build": "fp", "lint": "fp"},
+                    False,
+                    {},
+                    datetime.datetime.now(),
+                ),
+                {"lint": {"step": "lint"}},
+            )
+            self.assertEqual(
+                self.record.same_input_steps(
+                    ("tests",), {"tests": "fp"}, False, {}, datetime.datetime.now(), False
+                ),
+                {},
+            )
+
+    def test_redundant_run_uses_the_fingerprint_when_both_carry_one(self):
+        now = datetime.datetime(2026, 12, 15, 12, 0)
+        previous = {
+            "ok": True,
+            "seconds": 10.0,
+            "started_at": "2026-12-15T11:58:00",
+            "fingerprint": "fp",
+            "git": {"commit": "abc", "dirty": True},
+        }
+        with mock.patch.object(self.record, "last_run", return_value=previous):
+            self.assertEqual(self.record.redundant_run("p1", now, fingerprint="fp"), previous)
+            self.assertEqual(self.record.redundant_run("p1", now, fingerprint="other"), {})
+            self.assertEqual(self.record.redundant_run("p1", now), {})
+
+    def test_runner_fingerprint_reads_the_step_domain_scope(self):
+        with mock.patch.object(self.runner._record, "tracked_files", return_value=["a.py"]):
+            with mock.patch.object(
+                self.runner._record, "scope_fingerprint", return_value="fp"
+            ) as scope:
+                self.assertEqual(self.runner._fingerprint("p1", "lint", ["cmd"]), "fp")
+            self.assertEqual(
+                scope.call_args.args[2], self.runner._record.STEP_FINGERPRINT_DOMAINS["lint"]
+            )
 
 
 if __name__ == "__main__":

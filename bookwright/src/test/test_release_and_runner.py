@@ -179,6 +179,8 @@ class HookWiringTest(unittest.TestCase):
         text = self.hook("pre-commit")
         self.assertIn("--mode p0", text)
         self.assertIn("check_runner.py", text)
+        self.assertIn("BOOK_FAST_COMMIT", text)
+        self.assertIn("verify-pending.json", text)
 
     def test_pre_push_runs_the_tier_the_change_set_needs(self):
         # not p1 unconditionally: a manuscript-only push is judged by the content gates,

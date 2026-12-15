@@ -45,7 +45,11 @@ class RenderBranchEdgeTest(FixtureCase):
             handle.write(b"")
         with (
             mock.patch.dict(os.environ, {"EPUBCHECK_JAR": jar}),
-            mock.patch.object(module.shutil, "which", side_effect=lambda name: None if name == "java" else "/bin/epubcheck"),
+            mock.patch.object(
+                module.shutil,
+                "which",
+                side_effect=lambda name: None if name == "java" else "/bin/epubcheck",
+            ),
         ):
             self.assertEqual(module.command(), ["/bin/epubcheck"])
 
@@ -65,9 +69,7 @@ class RenderBranchEdgeTest(FixtureCase):
             def get_object(self):
                 return self
 
-        widths = module._widths(
-            {"/DW": Num(1000), "/W": [Num(0), [Num(500), Num(600)]]}, 1
-        )
+        widths = module._widths({"/DW": Num(1000), "/W": [Num(0), [Num(500), Num(600)]]}, 1)
         self.assertEqual(list(widths), [500.0])
 
     def test_cmap_invalid_destinations_are_skipped(self):
@@ -79,9 +81,7 @@ class RenderBranchEdgeTest(FixtureCase):
 
     def test_rewrite_page_leaves_a_font_not_in_the_merged_map(self):
         module = importlib.import_module("render.pdf_font_merge")
-        page = types.SimpleNamespace(
-            obj={"/Resources": {"/Font": {"/F1": {}}}, "/Contents": None}
-        )
+        page = types.SimpleNamespace(obj={"/Resources": {"/Font": {"/F1": {}}}, "/Contents": None})
         document = mock.Mock()
         document.make_stream.return_value = b"stream"
         with (
@@ -153,9 +153,7 @@ class RenderBranchEdgeTest(FixtureCase):
 
         font = Ref({"/Subtype": "/Type3", "/ToUnicode": Ref(Stream())})
         resources = Ref({"/Font": Ref({"F1": font})})
-        page = types.SimpleNamespace(
-            get=lambda key: resources if key == "/Resources" else None
-        )
+        page = types.SimpleNamespace(get=lambda key: resources if key == "/Resources" else None)
         reader = types.SimpleNamespace(pages=[page])
         self.assertEqual(module.type3_glyphs(reader), ["一"])
 
@@ -200,7 +198,12 @@ class RunnerAndIngestBranchTest(FixtureCase):
                 return_value={"marker": "marker", "steps": []},
             ),
         ):
-            self.assertEqual(runner._borrowed_steps("p2", ("build",), False, {}), ())
+            self.assertEqual(
+                runner._record.borrowed_from_tier(
+                    "p2", ("build",), False, {}, "marker", ("build",)
+                ),
+                (),
+            )
 
     def test_make_category_without_only_keeps_the_whole_category(self):
         make = _fixture.load_module(self.root, "make")
@@ -236,6 +239,7 @@ class RunnerAndIngestBranchTest(FixtureCase):
         form_one = types.SimpleNamespace(objgen=(1, 0))
         form_two = types.SimpleNamespace(objgen=(2, 0))
         direct = types.SimpleNamespace(objgen=(0, 0))
+
         class Document:
             objects = [direct, form_one, form_two]
 
