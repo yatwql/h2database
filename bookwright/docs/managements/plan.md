@@ -11,7 +11,7 @@
 
 ## 概述
 
-在办 9 项：P1 空、P2 3 项（**plan-79**、**plan-81**、**plan-83**）、P3 1 项（**plan-82**）、P4 5 项（**plan-4**、**plan-6**、**plan-12** 先决门槛不在本仓；**plan-43**、**plan-50** 先决门槛是「`diagram_form` 是否切 `image`」的决定，暂缓）
+在办 8 项：P1 空、P2 2 项（**plan-79**、**plan-83**）、P3 1 项（**plan-82**）、P4 5 项（**plan-4**、**plan-6**、**plan-12** 先决门槛不在本仓；**plan-43**、**plan-50** 先决门槛是「`diagram_form` 是否切 `image`」的决定，暂缓）
 单项的范围、验收与事实位只在本文维护；系统怎么搭见 `technical.md`，怎么验证见
 `testplan.md`。
 
@@ -32,19 +32,6 @@
 ### P2 — 下一阶段就绪（条件满足即开工）
 
 入选标准：价值明确、成本可控，前置条件可判定。
-
-#### `plan-81` 手稿长句比棘轮超限整改
-**状态**：待办。
-
-**现状**：`prose_quality` 逐章批棘轮实测 `ch10-locking-concurrency.md` 23.4%（记录 23.2%）与 `ch6-1-data-structures.md` 19.0%（记录 18.9%）判红。
-
-**动作**：按 `docs/plan/prose-ratchet/` 用 `manuscript/split_long.py` 定点拆分两章超限长句，只加句号不改事实与坐标。
-
-**验收**：两章长句比回到记录值以内，`prose_quality --ratchet` 全章通过，其余章不退化。
-
-**前置**：无。
-
-**事实位**：`docs/plan/prose-ratchet/`；读数入口 `audit/prose_quality.py`。
 
 #### `plan-83` 内建产物与手稿全维度分析报告
 **状态**：待办。

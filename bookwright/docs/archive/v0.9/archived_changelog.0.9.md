@@ -198,3 +198,6 @@
 
 - **混合变更按域组合检查档位**（`plan-77`）：`auto_mode` 遇到多个已知域时按域取步骤并集（代码域用 `p0`，其余域用各自域模式步骤并按步骤名去重），基础设施或无法归类仍退回 `p1`；`--staged` 与单域映射不变。
 
+## [0.9-dev]（已归档：长句比整改，2026-12-15）
+
+- **手稿长句比棘轮整改**（`plan-81`）：用 `manuscript/split_long.py --max-chars 60` 拆分 `ch10-locking-concurrency.md` 3 句、`ch6-1-data-structures.md` 2 句，只改分句标点为句号；两章长句比 23.4%→22.4%、19.0%→18.8%，回到记录值以内，`prose_quality --ratchet` 全章通过。
