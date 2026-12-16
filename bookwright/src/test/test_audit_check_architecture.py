@@ -318,11 +318,11 @@ class ArchitectureRulesTest(unittest.TestCase):
         )
 
     # -- scripts/ naming --------------------------------------------------
-    def test_scripts_directory_accepts_check_and_eval_prefixes(self):
+    def test_scripts_directory_accepts_check_and_new_prefixes(self):
         for name in (
-            "check-fast.sh",
             "check.sh",
-            "eval-score.ps1",
+            "check-book.sh",
+            "new-book.ps1",
             "launch.sh",
             "bootstrap.ps1",
             "bookctl",
