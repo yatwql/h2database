@@ -101,7 +101,7 @@
 | --- | --- |
 | `bookctl` / `bookctl.ps1` | 统一分发器：`bookctl <action>` 转发到 `app/cli.py`，解释器按 `scripts/_python.sh` 解析 |
 | `launch.sh` / `launch.ps1` | 交互入口：默认进 TUI，`launch.sh cli <action>` / `launch.sh web` 切渠道 |
-| `bootstrap.sh` / `bootstrap.ps1` | 建 `.venv`、装 `requirements*.txt`（首次使用跑一次）；`--with-epubcheck`（或 `BOOK_EPUBCHECK=1`）另把 `epubcheck` 下到 `bookwright/data/tmp/epubcheck/`，EPUB 的阅读侧校验才有读数 |
+| `bootstrap.sh` / `bootstrap.ps1` | 建 `.venv`、装 `requirements*.txt`（首次使用跑一次）；`--with-epubcheck`（或 `BOOK_EPUBCHECK=1`）另把 `epubcheck` 下到书的 `books/<书标识>/tmp/epubcheck/`，EPUB 的阅读侧校验才有读数 |
 | `python` | 临时命令用项目解释器：`bookwright/scripts/python - <<'PY'`。解析规则同 `_python.sh`（`.venv` 优先、缺失即报错），免得一次性片段跑到系统的 `python3` 上——两者的依赖版本不同，同一个脚本会给出不同答案而输出里看不出来 |
 | `_python.sh` / `_python.ps1` | 解释器解析（被上列 `.sh` 引用）：`.venv/bin/python` 优先，可用 `$PYTHON` 显式覆盖；`.venv` 缺失就报错并提示 `bootstrap.sh`。与 `make.py` 共用一个放行开关 `BOOK_ALLOW_SYSTEM_PYTHON=1`（它是给 CI 调试用的，交付流程不用） |
 | `new-book.sh` / `.ps1` | 脚手架：生成新书（或翻译版）的四份文档侧配置 + 按目标语言派生的 `style.json` |

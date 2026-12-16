@@ -8,88 +8,36 @@
 
 ## 1. 顶层结构
 
+仓库是**容器布局**：工具链树 `bookwright/` 通用，每本书在 `books/<书标识>/meta/book.toml` 下有自己的一份目录；三种书根布局的判定见 §3，`[paths]` 均相对书根解析。下面以本书为例；铺平布局仍被接受，但不是本仓库的布局。
+
 ```text
-bookwright/
-  data/                      # 输入数据：配置 + 手稿 + 机器维护的状态
-    book/                    # 本书专属：换一本书就整份替换
-      book.toml              # 文档·结构：身份、路径、`[sources]` 读哪棵树、章节顺序、标题与编号、包映射（也可放在书根）
-      case-studies.toml      # 文档·案例：案例流水线（scenario -> steps）与附录标题/开篇，按书可选
-      glossary.toml          # 文档·术语：中英别名与「不算术语」词表，按书可选
-      # 书级策略不另开文件：`book.toml [editing]`（编辑风格档）与
-      # `[llm_tasks]`（LLM 起草契约）；缺表即用工具链默认值
-    config/                  # 工具链策略：换一本书也照用
-      base.json              # 配置·基础：语言后缀表、基线路径、预算、日志；
-                             #   它的 [sources] 与 book.toml [sources] 合并，后者优先
-      style.json             # 配置·规则：图注词表、质量/文风阈值、禁用语、必备段落、预算上限
-      llm_provider.json      # 配置·LLM：provider、路由与回退优先级
-      llm_settings.json      # 配置·LLM：生成参数与每日费用上限
-      llm_pricing.json       # 配置·LLM：各模型单价（未列出的模型费用记为未定价）
-    templates/
-      templates.toml         # 文档·表述：章节文案模板（引言、深读要点、章首三形态、术语对照；占位符不可改）
-    srcref/                    # 克隆的源码仓库（fetch_source.py 写入；内容不入库）
-    language/
-      zh.json                # 文档·名词：章节骨架名、练习提示语、术语行、LLM 提示语默认值
-    baselines/                 # 机器维护的已知问题账本（非人写文档）
-      <gate>.json              # 已评审存量与读数，文件名即门禁名（见下）
-      coverage.json            # 逐文件覆盖率下限（只升不降，除非评审后重记）
-      perf.json                # 已评审的耗时下限：逐步/总计中位数 + review{by,at,commit,reason}
-      editorial.json           # 编辑要素计数（学习目标/要点回顾/误区/表格）
-      figure-wide.json         # 宽判据：图里树中没有的驼峰词及其中被盒宽切断的名字，每文件计数（只许降）
-      # 工件族：改一类东西时要一起重记哪几个基线（方向见各文件 note）
-      #   ASCII 图族  diagrams（超宽/混边框）、readability（框闭合）、box-alignment（墙列）、figure-wide（盒宽切断的名字）
-      #   图↔正文族   captions（图注）、figure-refs（引用写法）、figure-citations（图有没有被引用）、
-      #               figure-ranges（源：区间）、figure-assets（资产与围栏是否还一致）
-      #   交付产物族  stability（页数/字节的容差带）、content-volume（页数与体积的下限）、pdf-part-scale（分片缩放深度）
-      # 全部文件共用同一信封（schema/gate/kind/keyed_by），清单与体检用
-      # 一道门禁有两个读数时，`gate` 写成 `gate.reading`（`readability.warnings`／
-      #   `readability.edge_alignment` 是两个文件），（gate, reading）唯一
-      # `manuscript/baselines.py`（`--check` 报空账本、无法读取、无门禁认领、旧文件名，
-      #   重名读数、读者不读它、目录与 KNOWN 不对应；两个文件同一量不同方向只报不判红）
-      # 文件名与门禁名不同的那些走 `base.json [baselines]`（旧文件名回退表：键 = 门禁名，
-      #   值 = 文件名；表里没有的回落 `<门禁名>.json`）
-    state/                     # 机器维护的派生状态：ingest 重建，人别手改
-      source-inventory.json    # 被分析源码的快照事实；事实类门禁与渲染都读它
-      outline.json             # 章节与主题的派生大纲；只有渲染器读它
-      file-length.json         # 文件长度台账的上次实测值（lib/_file_length 测量，audit 判，core/ledger 写回）
-      pdf-font-merge.json      # 字体焊接的判决（逐版 PDF：生效/原因/码位 + size/mtime 指纹）；渲染写，产物块读
-      source-inventory.prev.json  # 上一次清单（只为告知“源码是否变化”，不入库）
-      # 判据：state 是**书级**的——换一本书就整份换掉的东西放这里；多本书共用的
-      # 只有 data/config、data/language、data/templates。容器布局下本目录即
-      # books/<书标识>/state/，data/state/ 只是铺平布局的缺省，代码一律经
-      # `_config.state_path()` 取路径，不拼目录名
-    releases/                  # 发布清单 release-<工具链版本>.json（证据，入库；dist/ 可再生、logs/ 会被清掉）
-    archive/                   # 本书手稿与产物的滚动副本（自动、保留窗口取配置、gitignored）
-    tmp/                       # 一次性脚本与临时文件（不入库）；weld/ 存焊好的字体程序（按输入摘要做键，下次直接复用）；build/ 存本次构建的封面统计
-    snapshots/                 # 只读历史快照：人工挑选的对照点（可来自 zip 或 data/archive 的日期目录），入库
-      <书 slug>/             # 按书分目录，同一天两本书不会混
-        <日期>-<标签>/
-          manifest.json      # 书、源树版本、工具版本、配置指纹与逐文件字节/行数/哈希
-          manuscript/        # 快照正文
-    manuscript/              # 手稿（唯一可编辑的内容源）
-      cover.md
-      front/                 # 前件：序、版权、阅读指南
-      ch<章号>-<主题>.md     # 章节：文件名与顺序由 book.toml [chapters.files] 给出
-      appendix-<字母>-<主题>.md
-      back/                  # 后件：glossary.md / references.md / index.md
-  scripts/                   # 交付与门禁的薄封装（`bookctl`、`check-*`、`*.ps1`）；解释器只在 `_python.sh` 里解析
-  src/
-    python/                  # 工具链：lib/ core/ ingest/ manuscript/ audit/ render/ app/
-                             #   + make.py（单入口）、check_runner.py（档位编排）、release.py
-    test/                    # unittest 测试套件（单元 + 集成 + 真实书稿回归）
-  logs/                      # 唯一的运行日志树（按天回滚，gitignored）：bookwright.log、gate/、run/、perf-history.jsonl
-                             #   书根不再写 bookwright.log；书只在自己的 state/ 里留账本（llm-usage.jsonl / llm-ledger.jsonl）
-  test-reports/              # 测试报告（每次一份日期目录 + latest.json，gitignored）
-  dist/                      # 交付产物（生成物，gitignored）
-    <book>.md / .html / .pdf / .epub
-    <book>-print.pdf         # 印刷版（按需）
-    preview/                 # `make.py deliver --preview` 的一次性产物；每次预览前清空，不进产物门禁
-  docs/
-    managements/             # 全部管理与规范文档（见 §2）
-    manuals/                 # 使用手册：任务流水线、CLI/TUI/Web、配置、新建书、写作手法、
-                             #   脚本与参数清单、FAQ（每份声明自己的「维度」）
-    plan/                    # 单项迭代的设计与计划（<主题>/design.md 与 <主题>/plan.md，见 §2）
-    archive/                 # 已关闭版本：v<major>.<minor>/ 下三份归档台账 + 已完成的迭代目录
-                             #   （布局由 audit/doc_archive.py 机检，见 §3）
+bookwright/                      # 工具链树：通用代码 + 树共享配置 + 文档
+  books/<书标识>/                 # 一本书自己的目录（只放本书的东西，由 book.toml [paths] 声明）
+    meta/                        # 书专属配置：book.toml（身份/路径/[sources]/章节）、case-studies.toml、glossary.toml、content-process.md、figure-manifest.json
+    manuscript/                  # 手稿（唯一可编辑的内容源）：cover.md、front/、ch<章号>-<主题>.md、appendix-<字母>-*.md、back/
+    baselines/                   # 机器维护的已知问题账本（<gate>.json，入库）；只许降或升，方向见各文件 note
+    state/                       # 派生状态：ingest/build 重建（gitignored）——source-inventory.json、outline.json、artifacts.json、file-length.json、pdf-font-merge.json、pdf-part-scale.json、llm-ledger.jsonl…
+    srcref/                      # 克隆的被分析源码（gitignored；仅 README.md 入库）
+    dist/                        # 交付产物（生成物，gitignored）：<book>.md/.html/.pdf/.epub、<book>-print.pdf、preview/
+    cache/ tmp/                  # 可重建缓存（字体索引、HTML 分片）/ 可清空临时（weld/、build/、epubcheck/）；均 gitignored
+  data/                          # 树共享输入（多本书共用，不属于某一本书）
+    config/                      # 工具链策略：base.json、style.json、llm_provider.json、llm_settings.json、llm_pricing.json、llm_key.example.json（llm_key.json 不入库）
+    language/zh.json             # 语言包：骨架名、提示语、图注/引用句式、术语行
+    templates/templates.toml     # 章节文案模板（引言、深读要点、章首三形态、术语对照）
+    releases/                    # 发布清单 release-<工具链版本>.json（证据，入库）
+    snapshots/                   # 只读历史快照（入库）：<书 slug>/<日期>-<标签>/{manifest.json,manuscript/}
+    archive/                     # 手稿与 dist 产物的滚动副本（自动、保留窗口取配置、gitignored）
+    tmp/                         # 树级临时目录（gitignored；铺平布局与无书场景的缺省）
+  scripts/                       # 薄封装：bookctl、launch、check、check-book、check-content-edit、new-book、bootstrap、run-long、install-hooks、release、python、_python 及 .ps1 孪生
+  src/python/                    # 工具链：lib/ core/ ingest/ manuscript/ audit/ render/ app/ + make.py（单入口）、check_runner.py（档位编排）、release.py
+  src/test/                      # unittest 测试套件（单元 + 集成 + 真实书稿回归）
+  docs/                          # 文档树（本书 book.toml [paths].docs 指向这里）
+    managements/                 # 管理与规范文档（见 §2）
+    manuals/                     # 使用手册（任务流水线、CLI/TUI/Web、配置、新建书、写作手法、脚本清单、FAQ）
+    plan/                        # 单项迭代设计与计划（<主题>/design.md + plan.md）
+    archive/                     # 已关闭版本：v<major>.<minor>/ 下三份归档台账 + 已完成迭代目录
+  logs/                          # 唯一运行日志树（按天回滚，gitignored）：bookwright.log、gate/、run/、perf-history.jsonl
+  test-reports/                  # 测试报告（每次一份日期目录 + latest.json，gitignored）
 ```
 
 ## 2. 管理文档
@@ -894,8 +842,10 @@ bookwright/docs/managements/        # 管理文档；总索引在 bookwright/REA
   （扁平）、`<树根>/books/<书标识>/meta/book.toml`（容器）。判定「这里是一本书」只看能否
   读到 `book.toml`，判据在 `lib/_books.py` 一处；三种布局下 `[paths]` 都相对**书根**解析。
 - **容器布局：一本书的目录只放它自己的东西**：`books/<书标识>/` 下是 `meta/`、
-  `manuscript/`、`state/`、`srcref/`、`dist/`；`data/config/`、`data/language/`、
-  `data/templates/` 留在树根由多本书共用（`Config.tree_root` 是这条边界）。容器里只有一本
+  `manuscript/`、`baselines/`、`state/`、`srcref/`、`dist/`、`cache/`、`tmp/`；
+  `data/config/`、`data/language/`、`data/templates/`、`data/snapshots/`、`data/archive/`
+  留在树根由多本书共用（`Config.tree_root` 是这条边界）。`state/`、`cache/`、`tmp/`、
+  `dist/`、`srcref/`（README 除外）均不入库；`docs/` 由 `book.toml [paths].docs` 指到树根共享文档树。容器里只有一本
   书时它就是那本，多本时必须 `--book <书标识>` 或 `BOOK_ROOT`——TUI／Web 的书目列表与
   `bookctl new` 都按同一条规则走：列表来自 `candidate_books()`，新建的书落在
   `books/<书标识>/`。
