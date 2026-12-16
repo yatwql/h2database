@@ -218,7 +218,8 @@
   `books_in()` 列出该目录下的书，`candidate_books()` 在其下找
   `books/<书标识>/meta/book.toml`——「其他书放在哪」是配置事实，不是目录约定；
 - 临时目录：`book.toml [paths] tmp`（缺省 `books/<书标识>/tmp/…`，读 `_config.tmp_dir()`），
-  放一次性脚本与 `--force` 备份，随时可清空；
+  放本书专属一次性脚本、`--force` 备份与渲染中间值，随时可清空；工具链/树级、不针对某本书的
+  会话临时文件归 `data/tmp/`（不经过 `_config.tmp_dir()`，在 `.gitignore` 与 `excluded_dirs()` 里）；
 - 缓存目录：`book.toml [paths] cache`（缺省 `books/<书标识>/cache`，读 `_config.cache_dir()`），
   放字体索引与 HTML 分片缓存——可重建但有重建成本；不可写时退回临时目录。
   两者都 gitignore，并由 `_config.excluded_dirs()` 从门禁扫描中排除。

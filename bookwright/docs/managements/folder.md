@@ -19,7 +19,7 @@ bookwright/                      # 工具链树：通用代码 + 树共享配置
     state/                       # 派生状态：ingest/build 重建（gitignored）——source-inventory.json、outline.json、artifacts.json、file-length.json、pdf-font-merge.json、pdf-part-scale.json、llm-ledger.jsonl…
     srcref/                      # 克隆的被分析源码（gitignored；仅 README.md 入库）
     dist/                        # 交付产物（生成物，gitignored）：<book>.md/.html/.pdf/.epub、<book>-print.pdf、preview/
-    cache/ tmp/                  # 可重建缓存（字体索引、HTML 分片）/ 可清空临时（weld/、build/、epubcheck/）；均 gitignored
+    cache/ tmp/                  # 可重建缓存（字体索引、HTML 分片）/ 本书专属临时（weld/、build/、pdf-pages/、generated-backup/、epubcheck/）；均 gitignored
   data/                          # 树共享输入（多本书共用，不属于某一本书）
     config/                      # 工具链策略：base.json、style.json、llm_provider.json、llm_settings.json、llm_pricing.json、llm_key.example.json（llm_key.json 不入库）
     language/zh.json             # 语言包：骨架名、提示语、图注/引用句式、术语行
@@ -27,7 +27,7 @@ bookwright/                      # 工具链树：通用代码 + 树共享配置
     releases/                    # 发布清单 release-<工具链版本>.json（证据，入库）
     snapshots/                   # 只读历史快照（入库）：<书 slug>/<日期>-<标签>/{manifest.json,manuscript/}
     archive/                     # 手稿与 dist 产物的滚动副本（自动、保留窗口取配置、gitignored）
-    tmp/                         # 树级临时目录（gitignored；铺平布局与无书场景的缺省）
+    tmp/                         # 树级（工具链）临时目录：不针对某本书的脚本与临时文件（gitignored）
   scripts/                       # 薄封装：bookctl、launch、check、check-book、check-content-edit、new-book、bootstrap、run-long、install-hooks、release、python、_python 及 .ps1 孪生
   src/python/                    # 工具链：lib/ core/ ingest/ manuscript/ audit/ render/ app/ + make.py（单入口）、check_runner.py（档位编排）、release.py
   src/test/                      # unittest 测试套件（单元 + 集成 + 真实书稿回归）
@@ -910,17 +910,19 @@ bookwright/docs/managements/        # 管理文档；总索引在 bookwright/REA
 ## 5. 不入库的临时产物
 
 临时修复脚本、压缩包、`__pycache__`、过程性产物一律不入库：正式脚本只进
-`src/python/`，一次性脚本与会话产物只进 `books/<书标识>/tmp/`（已 gitignore）。
+`src/python/`。**临时产物按归属分两处**——工具链/树级的一次性脚本与会话临时文件进
+`data/tmp/`（`bookwright/data/tmp/`），书籍专属的临时对照、构建中间值、生成备份等进
+`books/<书标识>/tmp/`；两处都已 gitignore，不混放。
 
 `books/<书标识>/tmp/` 与 `books/<书标识>/cache/` 是两种不同的承诺，不要混放：
 
 | 目录 | 承诺 | 放什么 |
 | --- | --- | --- |
-| `books/<书标识>/tmp/` | 随时可被清空 | 一次性脚本、会话产物、临时对照文件、本次构建给合并稿的中间值（`build/`） |
+| `books/<书标识>/tmp/` | 随时可被清空 | 书籍专属一次性脚本/临时对照、本次构建给合并稿的中间值（`build/`）、字体焊接与页文本缓存（`weld/`、`pdf-pages/`）、`generated-backup/`、`epubcheck/` |
 | `books/<书标识>/cache/` | 可重建但有重建成本 | 字体索引（扫描全机字体）、HTML 分片缓存 |
 
 两者都由 `_config.excluded_dirs()` 排除、都在 `.gitignore` 里；`cache` 不可写时自动退回 `tmp`，
-只读检出也能构建。
+只读检出也能构建。树级的 `data/tmp/` 同样 gitignored 并被 `excluded_dirs()` 排除，留给工具链自己的会话产物。
 
 历史手稿不进 `books/<书标识>/manuscript/`：用 `src/python/manuscript/snapshot.py` 导入到
 `data/snapshots/<书 slug>/<日期>-<标签>/`。每份快照的 `manifest.json` 自带身份段（书 slug 与版本、

@@ -9,6 +9,7 @@
 
 ## [0.9-dev]
 
+- **会话临时产物按归属分两处**：工具链/树级临时文件归 `bookwright/data/tmp/`，书籍专属临时（构建中间值、生成备份、weld/pdf-pages/epubcheck 等）归 `books/<书标识>/tmp/`；`CLAUDE.md`、`folder.md`、`technical.md` 同步口径。
 - **文档口径校正**：`CLAUDE.md` 的会话产物路径改到 `books/<书标识>/tmp/`；TUI 手册示意屏的产物路径改为书 `dist/`、版本号跟当前软件版本。
 - **测试覆盖率补齐到 100%，红线从 90 收到 100**：补全 content_report、check_runner、bootstrap、run_long、progress、check_record、_coverage、_push_hint、metrics 与至 100% 的用例；本书 `coverage_fail_under`／`coverage_min_per_file` 调为 `100`（打包默认仍为 88／72，供新书继承），逐文件基线按满覆盖重记。
 - **交付顺序与进度编号一致**：`deliver` 组先生成/校验 EPUB（3/5）再做标准版 PDF（4/5），与菜单和进度表的产物顺序一致；epubcheck 缺失时仍只跳过阅读侧校验并说明。

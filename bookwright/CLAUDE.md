@@ -134,7 +134,7 @@
 - 配置只存在于 `books/<书标识>/meta/book.toml`、`data/config/base.json`、`data/config/style.json`、
   `data/language/*.json`；脚本一律经 `_config` 读取。手稿只在 `books/<书标识>/manuscript/`，
   产物只在 `books/<书标识>/dist/`（两者都是生成物，手改即失效）。
-- 工具链只放 `src/python/`（薄封装可放 `scripts/`）；测试只放 `src/test/`；会话产物放 `books/<书标识>/tmp/`。
+- 工具链只放 `src/python/`（薄封装可放 `scripts/`）；测试只放 `src/test/`；会话临时产物按归属放：工具链/树级的进 `data/tmp/`，书籍专属的进 `books/<书标识>/tmp/`。
   逐项归属以 `docs/managements/folder.md` 为准；运行工具的会话数据目录不主动写入。
 - 文档与代码注释不留过程痕迹（评审过程、批次编号、带日期的计划、完成清单）；版本历史只写
   `docs/managements/changelog.md`。追踪编号（`rf-N`、`plan-N`）只属于 `docs/managements/review-findings.md`
