@@ -33,12 +33,12 @@ python bookwright/src/python/app/tui.py
 
 ```text
 ┌──────────────────────────────────────────────────────────────┐
-│ bookwright · 源码分析成书工具  v0.1                           │ ← 青色：软件
+│ bookwright · 源码分析成书工具  v0.9-dev                       │ ← 青色：软件
 │ 书籍 某系统源码剖析  v1.0                                    │ ← 黄色：书籍
 ├──────────────────────────────────────────────────────────────┤
 │ 源码 /path/to/src  (源码版本)                                 │
 │ 手稿 /path/to/bookwright/books/<书标识>/manuscript                           │
-│ 产物 /path/to/bookwright/dist                                      │
+│ 产物 /path/to/bookwright/books/<书标识>/dist                        │
 │ 语言 java  日志 INFO  LLM opencode-go                          │
 │ 用量 LLM 今日 0.42 USD/3.00 USD   手稿 40,097 行（再少 5,049 行即判「内容变薄」）│
 └──────────────────────────────────────────────────────────────┘
