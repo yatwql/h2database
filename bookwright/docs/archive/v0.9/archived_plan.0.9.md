@@ -110,26 +110,26 @@
 
 | # | 项 | 验收 |
 | --- | --- | --- |
-| plan-83 | 内建产物与手稿全维度分析报告 | 已完成 · 新增 `audit/content_report.py`（产物/手稿/日志/发现 Markdown+JSON），`content-report` 动作接入 CLI、Web（专用路由/页面区块）与 TUI（质量屏 5 + 可滚动查看器）；用例与文档门禁通过 |
-| plan-84 | 三端统一进度与日志格式 | 已完成 · 新增 `core/progress.py` 作为 CLI/Web/TUI 共用格式化层；统一「构建产物」词汇、产物序号/步数/当前步骤描述，隐藏 make 阶段头，多步骤产物合并完成；TUI 改用共享流式进度 |
-| plan-82 | 手稿结构/style advisory 警告清理 | 已完成 · 逐条修订 appendix-a、ch10、ch6-1 的 8 条 warning（内联代码、禁用语、弱动词、重复连接词）；`structure.py` 0 warnings |
-| plan-81 | 手稿长句比棘轮超限整改 | 已完成 · `split_long.py` 定点拆分 ch10/ch6-1 长句（共 5 句，只切分句标点）；ch10 23.4%→22.4%、ch6-1 19.0%→18.8%，`prose_quality --ratchet` 全章通过 |
-| plan-77 | 混合变更按域组合检查档位 | 已完成 · `auto_mode` 对已知多域取各域步骤并集（代码域用 `p0`，步骤按名去重）；`staged`/单域/基础设施仍保持原判据，`run()` 接入混合计划 |
-| plan-80 | 拆分 `lib/_config.py` | 已完成 · 书目发现与策略加载下沉到 `lib/_config_load.py`，`_config.py` 978→890 行；`ConfigError` 同一对象、门面 patch 点保持，配置/隔隔离/契约用例通过 |
-| plan-78 | 推送按域分批 | 已完成 · `.githooks/pre-push` 混合推送提示可拆分域与窄档，手册补按域分批推送；用例与文档门禁通过 |
-| plan-76 | 检查复用改为内容指纹与分步复用 | 已完成 · `check_record` 记录整档/步骤内容指纹并支持同输入通过步骤借用；`check_runner` 接入且保持旧记录回退；用例通过 |
-| plan-63 | 验证顺序纪律：便宜的先跑，昂贵的只跑一次 | 已完成 · `testplan.md` §1.3 的纪律 4、5：单章／单用例 → 四问 → 内容门禁全集，`make.py deliver`／`make.py print` 只在前面全绿后跑一次；改步骤表先跑 `--only architecture,script_contract` 与 `test_toolchain_contract`；台账改完跑 `plan_coverage` 校验行形状。`CLAUDE.md` 指向这一节。 |
-| plan-62 | 内容整改的流程与判据读物表 | 已完成 · 判正文的八条门禁在模块顶部声明 `READS`，`audit/judgement_map.py` 汇成 `technical.md` §4.5 的表并进 `make.py check`；`rewrite.py`／`wrap_lines.py`／`split_long.py` 写完打印「先跑 `scripts/check-content-edit.sh`」；`how-to-write §6.0` 与 `testplan §1.3` 写明先四问再全集。用例 `test_audit_judgement_map.py` 六条。 |
-| plan-61 | 补 ch9 的证据洼地并恢复符号下限 | 已完成 · 9.2／9.4／9.5／9.6／9.7 各补一段带坐标的讲解：页头 `type` 位域与 `check` 的三项异或、`getPagePosition()` 的回填与 64 位页指针拼装、undo log 就是 MVStore 的 map（状态位与负 `mapId` 的提交标记）、两条保存阈值与后台线程入口、紧缩预算的忙闲两档、两份 header 的属性表与变长整数、恢复的快慢两条路。主题文档：`docs/plan/ch9-evidence/` |
-| plan-60 | 拆开 ch9-10：持久化引擎与锁实现各成一章 | 已完成 · `ch9-persistence-engine.md` 与 `ch10-locking-concurrency.md` 各成一章，图号 9-x／10-x 不需重排，围栏 id 前缀换成 `ch9`／`ch10`；`book.toml` 的 files／titles／numbering／coverage／packages／provenance_required 同步改名；七份基线按新文件名重记，`evidence` 的符号下限按拆后最弱的 ch9 记为 0.55。主题文档：`docs/plan/chapter-split/` |
 | plan-59 | 印刷版自适应：缩放读数点名触发块，块级适配先让步 | 已完成 · 整章缩放清零（只剩非章节的「前置」0.828）；总页数 976（评审接受 +14.2%）；`state/pdf-part-scale.json` 清空即删，`EMPTY_OR_ABSENT` 认这种缺席；超宽块实测 0（印刷列 640px、下限 6px），不需要硬折行或重画。`verify_pdf --print` 与 p1 绿。主题文档：`docs/plan/print-density/` |
-| plan-70 | 同一事实只留一处：管理文档与手册间的复述漂移 | 已完成 · 三类事实各只剩代码那一处（档位→`check_runner.MODES`、步骤序列→`make.py` 的 `STEPS`／`GROUPS`、章末段落→书的 `[sections] per_chapter` 与 `audit/exercises.py`），其余文档只留引用；`audit/gate_trace.py` 判两半——门禁表与步骤名一一对应，以及档位→步骤集合：`MODES` 里每个档位的步骤都真的能跑（`make.py` 的步骤或 `check_runner._command` 认的步骤），testplan §1 点名的档位都存在、且给某档列出的步骤集合就是 `MODES` 给那一档的，两半都有能红的用例。档位之间不判包含：`p0` 不是 `p1` 的子集（`fast-gates` 在 `gates` 里），`quick` 是并集。事实位：`docs/archive/v0.9/doc-truth/` |
-| plan-69 | 基线的陈旧信号：一次看出哪几份该重记 | 已完成 · `manuscript/baselines.py --measure` 给每份记录并排一个只读信号：它早于手稿最近一次改动、还是早于它自己的门禁最近一次改动（两者都报），表下逐条点名；`--json` 带 `stale` 字段；不写盘。事实位：`docs/archive/v0.9/baseline-staleness/` |
-| plan-67 | 章级 KPI 台账 | 已完成 · `audit/chapter_kpi.py` 一章一行列出坐标/千行、图/千行、练习数、术语首现定义率、均句，逐列标明来源，`--json` 同构；偏低只看前四列，低于该列跨章均值 50% 才标记，规则与均值随表打印。事实位：`docs/archive/v0.9/chapter-kpi/` |
-| plan-66 | 函数长度棘轮 | 已完成 · `audit/file_length.py` 按文件记「≥`function_length_warn` 行的函数个数」，与 `baselines/function-length.json` 比只许降，变多判红并点名两个数字；60 行仍是提醒线，读数只在 `lib/_file_length.functions_over()`。事实位：`docs/archive/v0.9/function-length/` |
-| plan-65 | 覆盖率机制：新文件门槛与分母口径 | 已完成 · `exclude_lines` 排除整段模块级 `main()` 与 `__main__` 守卫（分母 30,703 → 27,895 条语句）；`cover --only/--changed` 只收窄判定、接在推送侧（提交门禁不带分钟级量测）；基线按门禁同档重记。事实位：`docs/archive/v0.9/coverage-mechanism/` |
-| plan-68 | 交付记录移出 `dist/`：`artifacts.json` 归入 `state/` | 已完成 · 记录写 `state/artifacts.json`；`problems()` 只看 `delivered()`，dist 清空即无产物可判。事实位：`docs/archive/v0.9/artifact-manifest/` |
+| plan-60 | 拆开 ch9-10：持久化引擎与锁实现各成一章 | 已完成 · `ch9-persistence-engine.md` 与 `ch10-locking-concurrency.md` 各成一章，图号 9-x／10-x 不需重排，围栏 id 前缀换成 `ch9`／`ch10`；`book.toml` 的 files／titles／numbering／coverage／packages／provenance_required 同步改名；七份基线按新文件名重记，`evidence` 的符号下限按拆后最弱的 ch9 记为 0.55。主题文档：`docs/plan/chapter-split/` |
+| plan-61 | 补 ch9 的证据洼地并恢复符号下限 | 已完成 · 9.2／9.4／9.5／9.6／9.7 各补一段带坐标的讲解：页头 `type` 位域与 `check` 的三项异或、`getPagePosition()` 的回填与 64 位页指针拼装、undo log 就是 MVStore 的 map（状态位与负 `mapId` 的提交标记）、两条保存阈值与后台线程入口、紧缩预算的忙闲两档、两份 header 的属性表与变长整数、恢复的快慢两条路。主题文档：`docs/plan/ch9-evidence/` |
+| plan-62 | 内容整改的流程与判据读物表 | 已完成 · 判正文的八条门禁在模块顶部声明 `READS`，`audit/judgement_map.py` 汇成 `technical.md` §4.5 的表并进 `make.py check`；`rewrite.py`／`wrap_lines.py`／`split_long.py` 写完打印「先跑 `scripts/check-content-edit.sh`」；`how-to-write §6.0` 与 `testplan §1.3` 写明先四问再全集。用例 `test_audit_judgement_map.py` 六条。 |
+| plan-63 | 验证顺序纪律：便宜的先跑，昂贵的只跑一次 | 已完成 · `testplan.md` §1.3 的纪律 4、5：单章／单用例 → 四问 → 内容门禁全集，`make.py deliver`／`make.py print` 只在前面全绿后跑一次；改步骤表先跑 `--only architecture,script_contract` 与 `test_toolchain_contract`；台账改完跑 `plan_coverage` 校验行形状。`CLAUDE.md` 指向这一节。 |
 | plan-64 | 覆盖率欠账：新增模块与四个只有 CLI 的工具 | 已完成 · 18 个低于门槛的文件全部到线：判定逻辑提成纯函数、`main()` 只留参数与打印，未登记文件过 90% 下限、已登记文件各自棘轮。事实位：`docs/archive/v0.9/coverage-debt/` |
+| plan-68 | 交付记录移出 `dist/`：`artifacts.json` 归入 `state/` | 已完成 · 记录写 `state/artifacts.json`；`problems()` 只看 `delivered()`，dist 清空即无产物可判。事实位：`docs/archive/v0.9/artifact-manifest/` |
+| plan-65 | 覆盖率机制：新文件门槛与分母口径 | 已完成 · `exclude_lines` 排除整段模块级 `main()` 与 `__main__` 守卫（分母 30,703 → 27,895 条语句）；`cover --only/--changed` 只收窄判定、接在推送侧（提交门禁不带分钟级量测）；基线按门禁同档重记。事实位：`docs/archive/v0.9/coverage-mechanism/` |
+| plan-66 | 函数长度棘轮 | 已完成 · `audit/file_length.py` 按文件记「≥`function_length_warn` 行的函数个数」，与 `baselines/function-length.json` 比只许降，变多判红并点名两个数字；60 行仍是提醒线，读数只在 `lib/_file_length.functions_over()`。事实位：`docs/archive/v0.9/function-length/` |
+| plan-67 | 章级 KPI 台账 | 已完成 · `audit/chapter_kpi.py` 一章一行列出坐标/千行、图/千行、练习数、术语首现定义率、均句，逐列标明来源，`--json` 同构；偏低只看前四列，低于该列跨章均值 50% 才标记，规则与均值随表打印。事实位：`docs/archive/v0.9/chapter-kpi/` |
+| plan-69 | 基线的陈旧信号：一次看出哪几份该重记 | 已完成 · `manuscript/baselines.py --measure` 给每份记录并排一个只读信号：它早于手稿最近一次改动、还是早于它自己的门禁最近一次改动（两者都报），表下逐条点名；`--json` 带 `stale` 字段；不写盘。事实位：`docs/archive/v0.9/baseline-staleness/` |
+| plan-70 | 同一事实只留一处：管理文档与手册间的复述漂移 | 已完成 · 三类事实各只剩代码那一处（档位→`check_runner.MODES`、步骤序列→`make.py` 的 `STEPS`／`GROUPS`、章末段落→书的 `[sections] per_chapter` 与 `audit/exercises.py`），其余文档只留引用；`audit/gate_trace.py` 判两半——门禁表与步骤名一一对应，以及档位→步骤集合：`MODES` 里每个档位的步骤都真的能跑（`make.py` 的步骤或 `check_runner._command` 认的步骤），testplan §1 点名的档位都存在、且给某档列出的步骤集合就是 `MODES` 给那一档的，两半都有能红的用例。档位之间不判包含：`p0` 不是 `p1` 的子集（`fast-gates` 在 `gates` 里），`quick` 是并集。事实位：`docs/archive/v0.9/doc-truth/` |
+| plan-76 | 检查复用改为内容指纹与分步复用 | 已完成 · `check_record` 记录整档/步骤内容指纹并支持同输入通过步骤借用；`check_runner` 接入且保持旧记录回退；用例通过 |
+| plan-78 | 推送按域分批 | 已完成 · `.githooks/pre-push` 混合推送提示可拆分域与窄档，手册补按域分批推送；用例与文档门禁通过 |
+| plan-80 | 拆分 `lib/_config.py` | 已完成 · 书目发现与策略加载下沉到 `lib/_config_load.py`，`_config.py` 978→890 行；`ConfigError` 同一对象、门面 patch 点保持，配置/隔隔离/契约用例通过 |
+| plan-77 | 混合变更按域组合检查档位 | 已完成 · `auto_mode` 对已知多域取各域步骤并集（代码域用 `p0`，步骤按名去重）；`staged`/单域/基础设施仍保持原判据，`run()` 接入混合计划 |
+| plan-81 | 手稿长句比棘轮超限整改 | 已完成 · `split_long.py` 定点拆分 ch10/ch6-1 长句（共 5 句，只切分句标点）；ch10 23.4%→22.4%、ch6-1 19.0%→18.8%，`prose_quality --ratchet` 全章通过 |
+| plan-82 | 手稿结构/style advisory 警告清理 | 已完成 · 逐条修订 appendix-a、ch10、ch6-1 的 8 条 warning（内联代码、禁用语、弱动词、重复连接词）；`structure.py` 0 warnings |
+| plan-84 | 三端统一进度与日志格式 | 已完成 · 新增 `core/progress.py` 作为 CLI/Web/TUI 共用格式化层；统一「构建产物」词汇、产物序号/步数/当前步骤描述，隐藏 make 阶段头，多步骤产物合并完成；TUI 改用共享流式进度 |
+| plan-83 | 内建产物与手稿全维度分析报告 | 已完成 · 新增 `audit/content_report.py`（产物/手稿/日志/发现 Markdown+JSON），`content-report` 动作接入 CLI、Web（专用路由/页面区块）与 TUI（质量屏 5 + 可滚动查看器）；用例与文档门禁通过 |
 
 ## 归档
 - [`archived_plan.0.1.md`](../archive/v0.1/archived_plan.0.1.md) — 0.1
@@ -140,11 +140,11 @@
 - [`archived_plan.0.6.md`](../archive/v0.6/archived_plan.0.6.md) — 0.6
 - [`archived_plan.0.7.md`](../archive/v0.7/archived_plan.0.7.md) — 0.7
 - [`archived_plan.0.8.md`](../archive/v0.8/archived_plan.0.8.md) — 0.8
-| plan-75 | 生成块按章可配置（白名单与落点） | 已完成 · `book.toml [chapters.generated_blocks]` 按章声明可插的生成块（附录 A/B 声明空列表，不插包表与入口表），`_config.chapter_generated_blocks()` 是这张表的唯一读入口，`ingest/factblocks.py` 的 `scope_plan()` 只放行章声明的块、`--block` 只能收窄、声明了骨架没有的块以 2 拒绝；未列出的章沿用骨架全量并在报文里说明用的是默认；`--check-markers` 对附录不再建议 `packages`/`api`；用例 `test_ingest_factblocks_whitelist.py` 覆盖白名单生效、未声明回退、附录不插、未知块名拒绝；事实位 `docs/archive/v0.9/fact-marker-whitelist/` |
-| plan-74 | 补齐事实块标记：把 `--insert-markers` 摆到入口上 | 已完成 · `actions.analyze(markers=True)` 跑 `chapters.py --insert-markers`（预览，不带 `--apply`）；动作 `analyze-markers` 进 `ANALYZE_ACTIONS`；源码屏第 4 行「预览事实块标记怎么补」（`k`）→ **最终撤掉该行**：标记已一次补齐，`1-1` 的报文会点名缺标记的章，低频动作留在 CLI；手册与 `DESIGN-TUI.md` 补该行与 CLI 的 `--insert-markers --apply --block/--at`；用例覆盖动作接线与菜单行；事实位 `docs/archive/v0.9/fact-markers/` |
-| plan-73 | 归档副本：列与删（CLI／TUI／Web） | 已完成 · `lib/_archive.py`（策略与走读，写方 `manuscript/archive.py` 共用）、`core/archives.py`（列／删／回收站恢复／清空）、`archive-*` 五个动作与 `--archive-date`、TUI「书籍管理 › 书籍归档文件管理」（`x` 删除、`t` 回收站、Enter 恢复）、`GET/POST /api/archives*`；用例 `test_core_archives.py` 覆盖清单、`.trash` 不算日期目录、移而不删、恢复冲突、清空；事实位 `docs/archive/v0.9/archive-manager/` |
-| plan-72 | 与快照比对：选哪一份就比它承载的那一侧 | 已完成 · `core/snapshot_compare.py` 按快照的 `kind`／`holds` 选侧（手稿／产物／成对两侧），`make.py compare` 的 `--side` 只量那一侧、`--report` 定下文件（默认 `compare-<标签>.md`，重跑覆盖同一份），无一侧可比时以 2 拒绝并说明；动作表 `compare-snapshot` 带 `--snapshot-label`；TUI 快照屏每行 Enter 比对、报告进上下滚动的查看器并回报文件路径；Web `POST /api/snapshots/compare` 同页回整份报告与 `report` 路径（拒绝为 409）。用例 `test_core_snapshot_compare.py` 12 条、`test_make_commands.py` 的 compare 组 4 条、`test_app_web.py` 2 条、`test_app_tui_snapshots.py` 比对与查看器各若干。主题文档：`docs/archive/v0.9/snapshot-compare/` |
 | plan-71 | 快照管理：CLI／TUI／Web 三处都能列、建、删 | 已完成 · `core/snapshots.py` 承担全部判断（列／建手稿／建产物／成对／删除进 `.trash`／回收站的列与恢复与清空），`core/actions.py` 的动作表是唯一入口；CLI 用 `--snapshot-label`／`--force`／`--suffix`，TUI 新增「快照」屏（列、三种建法、`d` 删除、Enter 比对、`t` 回收站）与「快照回收站」屏（恢复／清空），Web 有列／建／删／恢复／清空的六条路由；`find()` 是标签→快照的唯一解析处。用例 `test_core_snapshots.py`＋`test_app_tui_snapshots.py`（19 条）＋`test_app_web.py` 的六条路由。主题文档：`docs/archive/v0.9/snapshot-ops/` |
+| plan-72 | 与快照比对：选哪一份就比它承载的那一侧 | 已完成 · `core/snapshot_compare.py` 按快照的 `kind`／`holds` 选侧（手稿／产物／成对两侧），`make.py compare` 的 `--side` 只量那一侧、`--report` 定下文件（默认 `compare-<标签>.md`，重跑覆盖同一份），无一侧可比时以 2 拒绝并说明；动作表 `compare-snapshot` 带 `--snapshot-label`；TUI 快照屏每行 Enter 比对、报告进上下滚动的查看器并回报文件路径；Web `POST /api/snapshots/compare` 同页回整份报告与 `report` 路径（拒绝为 409）。用例 `test_core_snapshot_compare.py` 12 条、`test_make_commands.py` 的 compare 组 4 条、`test_app_web.py` 2 条、`test_app_tui_snapshots.py` 比对与查看器各若干。主题文档：`docs/archive/v0.9/snapshot-compare/` |
+| plan-73 | 归档副本：列与删（CLI／TUI／Web） | 已完成 · `lib/_archive.py`（策略与走读，写方 `manuscript/archive.py` 共用）、`core/archives.py`（列／删／回收站恢复／清空）、`archive-*` 五个动作与 `--archive-date`、TUI「书籍管理 › 书籍归档文件管理」（`x` 删除、`t` 回收站、Enter 恢复）、`GET/POST /api/archives*`；用例 `test_core_archives.py` 覆盖清单、`.trash` 不算日期目录、移而不删、恢复冲突、清空；事实位 `docs/archive/v0.9/archive-manager/` |
+| plan-74 | 补齐事实块标记：把 `--insert-markers` 摆到入口上 | 已完成 · `actions.analyze(markers=True)` 跑 `chapters.py --insert-markers`（预览，不带 `--apply`）；动作 `analyze-markers` 进 `ANALYZE_ACTIONS`；源码屏第 4 行「预览事实块标记怎么补」（`k`）→ **最终撤掉该行**：标记已一次补齐，`1-1` 的报文会点名缺标记的章，低频动作留在 CLI；手册与 `DESIGN-TUI.md` 补该行与 CLI 的 `--insert-markers --apply --block/--at`；用例覆盖动作接线与菜单行；事实位 `docs/archive/v0.9/fact-markers/` |
+| plan-75 | 生成块按章可配置（白名单与落点） | 已完成 · `book.toml [chapters.generated_blocks]` 按章声明可插的生成块（附录 A/B 声明空列表，不插包表与入口表），`_config.chapter_generated_blocks()` 是这张表的唯一读入口，`ingest/factblocks.py` 的 `scope_plan()` 只放行章声明的块、`--block` 只能收窄、声明了骨架没有的块以 2 拒绝；未列出的章沿用骨架全量并在报文里说明用的是默认；`--check-markers` 对附录不再建议 `packages`/`api`；用例 `test_ingest_factblocks_whitelist.py` 覆盖白名单生效、未声明回退、附录不插、未知块名拒绝；事实位 `docs/archive/v0.9/fact-marker-whitelist/` |
 
 ### 本版本已完成（0.9）
 
