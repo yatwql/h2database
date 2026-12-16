@@ -9,7 +9,6 @@ import tempfile
 import unittest
 import zipfile
 from contextlib import redirect_stderr, redirect_stdout
-import importlib
 from importlib import import_module
 from unittest import mock
 
