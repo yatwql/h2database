@@ -32,25 +32,15 @@
 | `scripts/launch.sh` | 封装 | 交互入口：默认 TUI，`cli <action>` / `web` 切渠道 |
 | `scripts/bootstrap.sh` | 封装 | 建 `.venv`、装依赖与浏览器；`--with-epubcheck` 另装阅读侧校验工具 |
 | `scripts/python` | 封装 | 一次性的项目解释器命令，避免落到系统 `python3` |
+| `scripts/check.sh` / `.ps1` | 封装 | 唯一档位入口：`p0/p1/p2`（或 `fast/full/release`）与 `docs`、`manuscript`、`config`、`tests`、`code`、`quick`，其余参数透传给 `check_runner`（`--json` 机读） |
 | `scripts/_python.sh` | 封装 | 解释器解析（`.venv` 优先，`$PYTHON` 可覆盖），被上述脚本引用 |
 | `scripts/new-book.sh` | 封装 | 脚手架：新书或翻译版的四份配置 + 派生 `style.json` |
-| `scripts/check-fast.sh` | 封装 | P0：ruff + 结构门禁 + 单元套件；提交钩子在改到工具链代码时才跑它 |
 | `scripts/check-book.sh` / `.ps1` | 封装 | 一本书的内容门禁：先 `build`，再 `make.py check --category content`；`--no-build` 复用现有合并稿。每本书的 CI 作业跑的就是它 |
 | `scripts/check-content-edit.sh` / `.ps1` | 封装 | 改手稿后、提交前跑的四问：`compare_prose`（事实没丢）、`comprehension`（术语定义没被拆走）、`content_contract`、`claims`；任一红则非零退出 |
-| `scripts/check-full.sh` | 封装 | P1：全部门禁 |
-| `scripts/check-release.sh` | 封装 | P2：完整档 + 慢档 + 顺序依赖 + `deliver` |
-| `scripts/check-quick.sh` | 封装 | 只判当前 diff 能坏什么（~3 秒） |
-| `scripts/check-code.sh` | 封装 | 只跑工具链源码该跑的门禁 |
-| `scripts/check-docs.sh` | 封装 | 只跑文档与手稿该跑的门禁 |
-| `scripts/check-tests.sh` | 封装 | 只跑测试源码该跑的门禁 |
 | `scripts/check-churn.sh` | 封装 | 列出格式 churn（空白差异，或 `.py` 语法树相等）的文件，提交前复原 |
 | `scripts/run-long.sh` | 封装 | 长命令后台化：`start` / `status` / `stop` |
-| `scripts/check.sh` | 封装 | 档位入口 `p0\|p1\|p2`，其余参数透传 |
 | `scripts/release.sh` | 封装 | 发布：`status` / `gate` / `publish` / `manifest` |
 | `scripts/install-hooks.sh` | 封装 | 把 `core.hooksPath` 指到 `.githooks/`（pre-commit=P0，pre-push=P1） |
-| `scripts/eval-score.sh` | 封装 | 六维发布评分，`--json` 出机读 |
-| `scripts/test-eval-coverage.sh` | 封装 | 覆盖率 + 棘轮 |
-| `scripts/test-eval-order.sh` | 封装 | 顺序依赖探测（正序/逆序各跑一次） |
 | `src/python/check_runner.py` | 编排 | 档位编排器，本地与 CI 共用；日记与 JSON 摘要 |
 | `src/python/test_report.py` | 报告 | 测试报告：跑、重跑失败项、收集、耗时对比、清理 |
 | `src/python/release.py` | 发布 | 工具链发布清单与标签（只认 `TOOL_VERSION`） |
@@ -96,14 +86,14 @@
 
 | 位置 | 约定 | 例 |
 | --- | --- | --- |
-| `bookwright/scripts/` | 动词前缀 + 对象：`check-*` 验证（退出码决定成败）、`eval-*` 度量（出报告）、`new-*` 生成 | `check-fast.sh`、`eval-score.sh`、`new-book.sh` |
+| `bookwright/scripts/` | 薄封装：`bookctl` / `launch` / `check` / `new-book` / `bootstrap` 等固定入口；同功能的多个档位收进 `check.sh <mode>` | `check.sh`、`new-book.sh` |
 | `src/python/<层>/` | 目录定类别、文件名写对象，不加动词前缀 | `audit/links.py`、`render/to_pdf.py` |
 | `src/python/lib/` | 内部模块用下划线前缀 | `lib/_config.py` |
 | `src/python/mutation_smoke.py` | 变异抽查（评审用）：把工具链与测试复制到临时目录，逐条施加条件/布尔变异并跑该模块的用例，列出存活的变异 | `python src/python/mutation_smoke.py --module audit/content_volume.py --tests test_audit_content_volume_branches.py` |
 
 `bookwright/scripts/` 的文件名由 `audit/check_architecture.py` 机检：只允许下列前缀：
-`bookctl`、`launch`、`bootstrap`、`check`、`eval`、`new`、`test`、`release`、`run`、`install`
-（可用后缀区分对象，如 `check-fast.sh`、`test-eval-order.sh`）。
+`bookctl`、`launch`、`bootstrap`、`check`、`new`、`release`、`run`、`install`
+（可用后缀区分对象，如 `check-book.sh`、`check-content-edit.sh`）。
 
 ## 2. 日常封装脚本（`bookwright/scripts/`）
 
@@ -115,13 +105,6 @@
 | `python` | 临时命令用项目解释器：`bookwright/scripts/python - <<'PY'`。解析规则同 `_python.sh`（`.venv` 优先、缺失即报错），免得一次性片段跑到系统的 `python3` 上——两者的依赖版本不同，同一个脚本会给出不同答案而输出里看不出来 |
 | `_python.sh` / `_python.ps1` | 解释器解析（被上列 `.sh` 引用）：`.venv/bin/python` 优先，可用 `$PYTHON` 显式覆盖；`.venv` 缺失就报错并提示 `bootstrap.sh`。与 `make.py` 共用一个放行开关 `BOOK_ALLOW_SYSTEM_PYTHON=1`（它是给 CI 调试用的，交付流程不用） |
 | `new-book.sh` / `.ps1` | 脚手架：生成新书（或翻译版）的四份文档侧配置 + 按目标语言派生的 `style.json` |
-| `check-fast.sh` / `.ps1` | P0：ruff + 结构门禁 + 单元套件（四千余条用例）；`pre-commit` 按域选档，只有工具链代码落到这一档。耗时以 `check_runner.py --estimate` 的实测为准 |
-| `check-full.sh` / `.ps1` | P1：全部门禁（合入前跑） |
-| `check-release.sh` / `.ps1` | P2：完整档 + 慢档（chromium/pandoc）+ 顺序依赖探测 + `make.py deliver` |
-| `check-quick.sh` / `.ps1` | 只判当前 diff 能坏什么（~3 秒）：改着东西时最便宜的一道 |
-| `check-code.sh` / `.ps1` | 只跑了工具链源码该跑的门禁（2.5–13 秒），不碰手稿 |
-| `check-docs.sh` / `.ps1` | 只跑了文档/手稿该跑的门禁（<1 秒） |
-| `check-tests.sh` / `.ps1` | 只跑了测试源码该跑的门禁（<1 秒） |
 | `check-churn.sh` / `.ps1` | 列出被格式化器改过、没有人做过决定的文件，用于提交前复原：空白差异，以及 `.py` 两版语法树逐字相等（引号归一化也算） |
 | `check-content-edit.sh` / `.ps1` | 改手稿后提交前的四问：事实没丢、术语定义没被拆走、图与引用一致、没有新增无据断言 |
 | `src/python/manuscript/wrap_lines.py` | 正文长行折行：只在「，」「、」之后断，避开行内代码／粗体／链接／列表项／图注，写完逐字复核；`--write` 落盘 |
@@ -129,12 +112,9 @@
 | `src/python/core/commit_domain.py` | 一次提交只落在一个域里：按暂存路径判工具链代码／测试／配置／文档、书籍、基础设施六个域，跨域即拒绝（`pre-commit` 调用，秒级） |
 | `src/python/audit/judgement_map.py` | 判据读物表：各门禁的 `READS` 声明汇成 `technical.md` §4.5 的表，缺声明或表过时即红 |
 | `run-long.sh` / `.ps1` | 长命令后台化：`start <标签> -- <命令>` 起一个带日志与 pid 的步骤，`status` 读结论、`stop` 收人 |
-| `check.sh` / `check.ps1` | 档位入口：`check.sh p0\|p1\|p2`（也接受 fast/full/release），其余参数透传 |
+| `check.sh` / `check.ps1` | 唯一档位入口：`p0`、`p1`、`p2`（或 `fast`、`full`、`release`）与 `docs`、`manuscript`、`config`、`tests`、`code`、`quick`，其余参数透传 |
 | `release.sh` / `.ps1` | 发布流程：`status` / `gate`（P2）/ `publish --title`（P2 + 写发布清单）/ `manifest` |
 | `install-hooks.sh` / `.ps1` | 把 `core.hooksPath` 指到仓库内的 `.githooks/`（pre-commit=P0，pre-push=P1） |
-| `eval-score.sh` / `.ps1` | 六维发布评分（功能/稳定/交互/代码/文档风格/文档质量），`--json` 出机读 |
-| `test-eval-coverage.sh` / `.ps1` | 测试覆盖率 + 棘轮：低于 `base.json [toolchain].coverage_fail_under` 失败；`books/<书标识>/baselines/coverage.json` 里登记过的文件只许涨不许跌，未登记的文件要达 `coverage_min_per_file` |
-| `test-eval-order.sh` / `.ps1` | 测试顺序依赖探测：正序/逆序各跑一次并对比（慢档，约 2 倍测试时间） |
 
 全部支持 `PYTHON=/path/to/python` 覆盖解释器。
 
@@ -223,7 +203,7 @@ bookwright/scripts/install-hooks.sh     # core.hooksPath=.githooks
 | `verify` | `check` 的语义别名 |
 | `test` | 单元套件；`--full` 加慢档，`--timings` 出耗时 |
 | `cover` | 覆盖率 + 棘轮；跑完再生成覆盖率报告（`--full` 连慢档一起量，按校验运行器的每步上限计时） |
-| `report` | 六维评分（`eval-score.sh` 的实现） |
+| `report` | 六维评分（功能/稳定/交互/代码/文档风格/文档质量），`--json` 出机读 |
 | `deliver` | 交付组；成员见 `make.py` 的 `GROUPS`、次序见 `STEPS` |
 | `doctor` | 可选依赖与环境自检 |
 
@@ -334,7 +314,7 @@ bookwright/scripts/install-hooks.sh     # core.hooksPath=.githooks
 | `portability.py` | 移植性：`open()` 必须显式 encoding；`LC_ALL=C` + ASCII 输出下入口不得崩 | ● |
 | `test_redundancy.py` | 测试卫生：重复用例体 / 整份被子集覆盖的套件 / 无断言 / 非 TestCase 的 test_* / 同名遮蔽 | ● |
 | `perf_baseline.py` | 交付速度：每步耗时对比评审基线，超阈值提示；`--update-baseline --reviewed-by --reason` 固化基线，`--strict` 变成失败 | ● |
-| `order_dependence.py` | 顺序依赖：正序/逆序两跑对比（P2 档自动执行，也可用 `test-eval-order.sh` 单独跑） | ● |
+| `order_dependence.py` | 顺序依赖：正序/逆序两跑对比（P2 档自动执行，也可直接跑 `audit/order_dependence.py`） | ● |
 
 报告类不是门禁，不进 `make.py check`：`scorecard.py`（六维评分汇总）、
 `prose_quality.py`（文风度量）、`book_quality.py`（质量度量）、`content_report.py`
@@ -372,12 +352,12 @@ LLM 客户端、版式与字体、基线与快照的存储。脚本一律经 `_c
 
 | 场景 | 命令 |
 | --- | --- |
-| 日常提交前 | `bookwright/scripts/check-fast.sh` |
-| 合入前 | `bookwright/scripts/check-full.sh` |
-| 想看看质量分数 | `bookwright/scripts/eval-score.sh` |
+| 日常提交前 | `bookwright/scripts/check.sh p0` |
+| 合入前 | `bookwright/scripts/check.sh p1` |
+| 想看看质量分数 | `bookctl make report` |
 | 想让模型起草一节 | `bookctl make draft --weakest --task lead`，再用 `apply_proposal.py --dry-run` 过闸 |
 | 想比对两个状态的质量 | `bookctl make compare`（缺省与最新快照比，报告写到 `[reports].dir`） |
-| 发布前 | `bookwright/scripts/check-release.sh` |
+| 发布前 | `bookwright/scripts/check.sh p2` |
 | 改了源码树 | `bookctl analyze`（确定性）或 `bookctl analyze-llm`（导读/小结用 LLM） |
 | 只重建文档 | `bookctl build` |
 | 单独查某个问题 | `make.py check --only <step>`，或直接跑对应 `audit/*.py --json` |

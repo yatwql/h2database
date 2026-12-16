@@ -9,6 +9,7 @@
 
 ## [0.9-dev]
 
+- **收敛脚本目录**：删去 `eval-score` / `test-eval-coverage` / `test-eval-order`（分别回到 `make.py report` / `make.py cover` / `order_dependence.py`）与 7 个 `check-*` 档位别名（收进 `check.sh <mode>` / `check.ps1 -Mode`），`scripts/` 从 45 个文件减到 25 个；`new-book` 保留。
 - **脚本逻辑下沉到 core 层**：`bootstrap`、`run-long`、`check-content-edit`、`check-book`、`install-hooks` 的跨平台行为移入 `core/*.py`，`scripts/` 只保留解释器解析与转发（各自 `.sh`/`.ps1` 逐字转发）；复用既有 `core.actions` 的 `_run`/`_make` 与 `lib._proc` 的进程组能力，未另造子进程/平台分支。
 - **清理重复常量**：`check_runner.py` 改为从 `check_phases.py` 导入 `COVERAGE_STEP`，覆盖率步骤名只剩一处定义。
 - **日志文件延迟打开（Windows 临时目录清理失败）**：`lib/_log.py` 的 `TimedRotatingFileHandler` 加 `delay=True`，只在真正写日志时创建文件；Windows CI 不再因句柄占用删不掉夹具的 `logs/bookwright.log` 而红。

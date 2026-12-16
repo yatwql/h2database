@@ -35,8 +35,8 @@
 2. 跑一次按改动范围选的门禁：
 
    ```bash
-   bookwright/scripts/check-manuscript.sh   # 只动了手稿
-   bookwright/scripts/check-docs.sh         # 只动了文档
+   bookwright/scripts/check.sh manuscript   # 只动了手稿
+   bookwright/scripts/check.sh docs         # 只动了文档
    ```
 
 3. 看结论：出现文件与行号就按提示改；`✅ pass` 表示这一类问题已经没有了。
@@ -62,7 +62,7 @@
 5. 跑一遍：
 
    ```bash
-   bookwright/scripts/check-docs.sh
+   bookwright/scripts/check.sh docs
    python bookwright/src/python/make.py build
    ```
 
@@ -141,7 +141,7 @@ TUI 在「书籍管理 › 书籍归档文件管理」，Web 页有同名的两�
 ## 5. 提交之前
 
 ```bash
-bookwright/scripts/check-fast.sh      # 格式、结构门禁、全量单元套件；耗时看 --estimate
+bookwright/scripts/check.sh p0         # 格式、结构门禁、全量单元套件；耗时看 --estimate
 ```
 
 这一步与提交钩子跑的是同一套内容；通过再提交，可以避免"提交被钩子打回"的往返。
@@ -186,7 +186,7 @@ bookwright/scripts/check-fast.sh      # 格式、结构门禁、全量单元套�
 
 修复门禁或提交流程本身被慢门禁卡住时，可用受控的一次性快提：
 `BOOK_FAST_COMMIT=1 git commit -m "…"` 先跑 `quick --staged --skip tests-changed`（提交域检查仍执行），
-并把待补验记录写到 `bookwright/logs/verify-pending.json`；随后必须用 `scripts/check-full.sh` 补完整验证。
+并把待补验记录写到 `bookwright/logs/verify-pending.json`；随后必须用 `scripts/check.sh p1` 补完整验证。
 这是过程修复的例外通道，日常提交仍走 `pre-commit` 自动档位。
 
 ## 按域分批推送

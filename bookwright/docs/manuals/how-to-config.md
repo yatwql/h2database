@@ -23,7 +23,7 @@
 | `data/config/base.json` | 语言后缀表、基线路径、门禁阈值与预算、版式与字体、并发与超时、日志/归档/报告保留期 | 通常照用 | `config_schema.py`、各门禁 |
 | `data/config/style.json` | 写作与质量阈值、图注词表、生成容量、文件长度预算 | 通常照用，可调 | `style_schema.py`、各门禁 |
 | `data/language/<code>.json` | 章节骨架名、练习提示语、术语提示行 | 按语种换 | `structure.py` |
-| `data/templates/templates.toml` | 叙述模板（引言、深读要点、学习目标行） | 按书调文案 | `check-docs`、生成器 |
+| `data/templates/templates.toml` | 叙述模板（引言、深读要点、学习目标行） | 按书调文案 | 文档门禁、生成器 |
 | `data/config/llm_*.json` | provider、路由、生成参数、单价 | 通常照用 | `llm_policy.py` |
 
 **三处跨文件的合并**，只有这三处：

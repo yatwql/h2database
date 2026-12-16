@@ -51,9 +51,9 @@ CI（`.github/workflows/bookwright.yml`）自动执行 lint + 单元测试 + 门
 
 | 档 | 触发 | 本地命令 |
 | --- | --- | --- |
-| `p0` | 提交工具链代码（`pre-commit` 按 `--mode auto --staged` 选到它） | `scripts/check-fast.sh` |
-| `p1` | 合入 master / 发布前 | `scripts/check-full.sh` |
-| `p2` | 打版本标签 | `scripts/check-release.sh`（含 `cover` 一步：量一次覆盖率并渲染 `test-coverage.md`） |
+| `p0` | 提交工具链代码（`pre-commit` 按 `--mode auto --staged` 选到它） | `scripts/check.sh p0` |
+| `p1` | 合入 master / 发布前 | `scripts/check.sh p1` |
+| `p2` | 打版本标签 | `scripts/check.sh p2`（含 `cover` 一步：量一次覆盖率并渲染 `test-coverage.md`） |
 
 各档实测秒数用 `--estimate` 取（src/python/check_runner.py）：它读耗时历史里每一档最近一次的实际耗时（该档从头跑到尾的秒数），不是各步耗时之和。`quick` 另有单步上限 300 秒：比它慢的一步在 `quick` 下会超时而失败、在 `p1` 下能过——那是等待上限，不是判据放宽。
 
@@ -131,8 +131,8 @@ Linux 全绿只说明平台分支没碰坏 POSIX，不得当成上表任何一�
 顺序依赖探测（`order`）的两遍都不分派——它量的是同一个进程里前面的模块留下什么，
 切成 N 个进程之后，反序那一遍比的已经不是同一件事了。
 
-度量类单独命名：`scripts/eval-score.sh`（六维评分）、`scripts/test-eval-coverage.sh`
-（覆盖率棘轮）。分档只决定"跑到哪一步"，判据本身不分档。
+度量类走 `make.py report`（六维评分）与 `make.py cover`（覆盖率棘轮），不再为度量
+另设 `eval-` 包装。分档只决定"跑到哪一步"，判据本身不分档。
 
 `release` 档的两处加速不改变上面那张表的内容：同一 `HEAD` 上刚通过的 `p1` 已经答过的
 步骤直接认下（`deliver` 仍必跑：`p1` 不出产物），互不依赖的步骤并行执行。
@@ -320,7 +320,7 @@ python bookwright/src/python/audit/structure.py --gate-level p0  # 仅 p0
 目的不同只是对象相近 → 保持独立（`captions`/`figures`/`diagrams` 都看图，但判据互不重叠）。
 
 报告类（不是门禁，不进 `make.py check`，因此不写入上表）：六维计分卡（`make.py
-report` / `eval-score.sh`）、`balance` 的计量输出（`--json`），以及计分卡使用的
+report`）、`balance` 的计量输出（`--json`），以及计分卡使用的
 文档风格度量（prose_quality，句长/列表/坐标密度），它出分不拦截；`make.py
 compare`（两个状态的手稿与产物全维度比对，报告写到 `[reports].dir`），以及读者侧度量
 （`audit/comprehension.py`：首句、摘录解释、图示引用等六项代理指标，先只报数），
