@@ -190,12 +190,11 @@ class HookWiringTest(unittest.TestCase):
         self.assertIn("check_runner.py", text)
 
     def test_installer_points_git_at_the_tracked_hooks(self):
-        installer = os.path.join(
-            os.path.dirname(os.path.dirname(PY_ROOT)), "scripts", "install-hooks.sh"
-        )
+        installer = os.path.join(PY_ROOT, "core", "install_hooks.py")
         with open(installer, encoding="utf-8") as fh:
             text = fh.read()
-        self.assertIn("core.hooksPath .githooks", text)
+        self.assertIn("core.hooksPath", text)
+        self.assertIn(".githooks", text)
 
 
 if __name__ == "__main__":
