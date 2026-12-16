@@ -30,7 +30,7 @@
   "_note": "Legacy filename fallback: only gates whose baseline filename differs from the gate's own name are listed, as gate key -> file name (`lib/_baseline.py path_for`). A gate missing here falls back to `<gate>.json` beside the others. A row whose file no longer exists is dead and `manuscript/baselines.py --check` reports it."
  },
  "toolchain": {
-  "coverage_fail_under": 90,
+  "coverage_fail_under": 100,
   "pdf_max_mb": 12,
   "epub_max_mb": 10,
   "ascii_max_cols": 100,
@@ -44,7 +44,7 @@
   "step_timeout_s": 900,
   "test_timeout_s": 300,
   "test_workers": 0,
-  "coverage_min_per_file": 90,
+  "coverage_min_per_file": 100,
   "coverage_file_tolerance": 2.5,
   "function_length_warn": 60,
   "long_line_chars": 160,
