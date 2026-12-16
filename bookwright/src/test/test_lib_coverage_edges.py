@@ -139,13 +139,13 @@ class FactsEdgeTest(FixtureCase):
 
 
 class FsutilEdgeTest(FixtureCase):
-    def test_writing_the_book_directory_or_scratch_is_allowed(self):
+    def test_writing_a_production_book_directory_or_scratch_is_refused(self):
         fsutil = importlib.import_module("lib._fsutil")
         with mock.patch.dict(os.environ, {"BOOK_TEST_GUARD": self.tmp.name}):
-            self.assertIsNone(fsutil._guard_write(os.path.join(self.tmp.name, "books", "one")))
-            self.assertIsNone(
-                fsutil._guard_write(os.path.join(self.tmp.name, "books", "one", "tmp", "x"))
-            )
+            for rel in (("books", "one"), ("books", "one", "tmp", "x"), ("data", "tmp", "x")):
+                with self.subTest(rel=rel):
+                    with self.assertRaises(RuntimeError):
+                        fsutil._guard_write(os.path.join(self.tmp.name, *rel))
 
     def test_pruning_skips_a_blocked_directory_and_an_unreadable_entry(self):
         fsutil = importlib.import_module("lib._fsutil")

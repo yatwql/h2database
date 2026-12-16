@@ -42,6 +42,7 @@ def pytest_runtest_setup(item) -> None:
     runs, means no case has to remember.
     """
     _fixture.drop_stale_book_env()
+    _isolation.install_config_redirect()
 
 
 MARKERS = [
@@ -91,11 +92,14 @@ def pytest_collection_modifyitems(items) -> None:
 # guard in lib/_fsutil refuses known write paths; this measures the result, so a leak
 # that bypasses the guard still fails the run it happened in.
 BOOK_ROOT = _fixture.BOOK_ROOT
+_TREE_ROOT = _fixture.TOOLCHAIN_ROOT
+_TREE_PARTS = ("data/tmp", "data/snapshots", "data/archive", "data/state")
 _BEFORE: dict[str, tuple[int, int]] = {}
+_TREE_BEFORE: dict[str, tuple[int, int]] = {}
 
 
 def pytest_sessionstart(session) -> None:
-    global _BEFORE
+    global _BEFORE, _TREE_BEFORE
     # The suite never writes the production run log: point the logger at a throwaway
     # directory for the whole session, before anything can open the real file.
     import tempfile
@@ -104,12 +108,17 @@ def pytest_sessionstart(session) -> None:
         "BOOK_LOG_DIR", os.path.join(tempfile.mkdtemp(prefix="book-test-logs-"), "logs")
     )
     _BEFORE = _isolation.snapshot(BOOK_ROOT)
+    _TREE_BEFORE = _isolation.snapshot(_TREE_ROOT, _TREE_PARTS)
 
 
 def pytest_sessionfinish(session, exitstatus) -> None:
     if os.environ.get("BOOK_ALLOW_REPO_WRITES") == "1":
         return  # an operator debugging a leak, not a gate run
     diff = _isolation.changes(_BEFORE, _isolation.snapshot(BOOK_ROOT))
+    for path, what in _isolation.changes(
+        _TREE_BEFORE, _isolation.snapshot(_TREE_ROOT, _TREE_PARTS)
+    ).items():
+        diff[f"tree/{path}"] = what
     if os.environ.get("BOOK_LOG_DIR"):
         # A gate run writes its own log directory, and the runner also rotates the
         # shared run log while it works. Those lines are the gate reporting on itself,

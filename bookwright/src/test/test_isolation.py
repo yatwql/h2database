@@ -105,6 +105,47 @@ class IsolationTest(unittest.TestCase):
             log = _fixture.load_module(root, "_log")
             self.assertTrue(log.log_dir().startswith(root))
 
+    def test_direct_writes_to_production_outputs_are_refused(self):
+        tmp_dir = os.path.join(_fixture.BOOK_ROOT, "tmp")
+        for path, action in (
+            (os.path.join(tmp_dir, "direct.txt"), lambda p: open(p, "w").close()),
+            (
+                os.path.join(tmp_dir, "direct.json"),
+                lambda p: __import__("pathlib").Path(p).write_text("x"),
+            ),
+        ):
+            with self.subTest(path=path):
+                with self.assertRaises(RuntimeError):
+                    action(path)
+
+    def test_child_python_processes_inherit_the_write_guard(self):
+        import subprocess
+
+        target = os.path.join(_fixture.BOOK_ROOT, "tmp", "child-write.txt")
+        code = (
+            "import os, sys; "
+            "os.makedirs(os.path.dirname(sys.argv[1]), exist_ok=True); "
+            "open(sys.argv[1], 'w').write('x')"
+        )
+        proc = subprocess.run(
+            [sys.executable, "-c", code, target],
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        self.assertNotEqual(proc.returncode, 0)
+        self.assertIn("test isolation", proc.stderr)
+        self.assertFalse(os.path.exists(target))
+
+    def test_replace_into_a_production_directory_is_refused(self):
+        source = os.path.join(self.tmp.name, "source.txt")
+        with open(source, "w", encoding="utf-8") as fh:
+            fh.write("x")
+        target = os.path.join(_fixture.BOOK_ROOT, "tmp", "replaced.txt")
+        with self.assertRaises(RuntimeError):
+            os.replace(source, target)
+        self.assertTrue(os.path.isfile(source))
+
     def test_a_real_provider_cannot_reach_the_network(self):
         """The socket guard is the last line: a real provider attempt raises."""
         import socket
