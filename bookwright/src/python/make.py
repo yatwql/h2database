@@ -263,14 +263,16 @@ STEPS: list[Step] = [
     ("content_volume", "audit/content_volume.py", (), "verify"),
     ("pdf_part_scale", "audit/pdf_part_scale.py", (), "verify"),
     # ---- deliver ----
-    ("to_pdf", "render/to_pdf.py", (), "deliver"),
-    ("verify_pdf", "render/verify_pdf.py", ("--require-toc-links",), "deliver"),
+    # EPUB first, matching the progress order (3/5 EPUB, 4/5 standard PDF): both read
+    # the merged HTML and are independent, so the numbering follows the run
     ("to_epub", "render/to_epub.py", (), "deliver"),
     ("verify_epub", "render/verify_epub.py", (), "deliver"),
     # reading-side check: it reads the summary `to_epub` writes, so it belongs in the
     # delivery after the artifact exists — in `check` it would judge last build's EPUB
     # or nothing at all. Absent tool or summary is a skip; only reported errors fail
     ("epub_check", "render/epubcheck.py", (), "deliver"),
+    ("to_pdf", "render/to_pdf.py", (), "deliver"),
+    ("verify_pdf", "render/verify_pdf.py", ("--require-toc-links",), "deliver"),
     ("archive_release", "manuscript/archive.py", ("--kind", "all"), "deliver"),
     ("print_pdf", "render/print_pdf.py", ("--skip-html",), "print"),
     ("verify_print", "render/verify_pdf.py", ("--print", "--require-toc-links"), "print"),
@@ -300,7 +302,7 @@ CATEGORIES: dict[str, str] = {
     # artifact judges what a delivery produced; deliver builds it. A content check in the
     # menu wants the first without paying for the second.
     "artifact": "verify_pdf,verify_epub,epub_check,verify_print,artifact_freshness",
-    "deliver": "to_pdf,to_epub,print_pdf,archive_release,artifact_manifest",
+    "deliver": "to_epub,to_pdf,print_pdf,archive_release,artifact_manifest",
     "build": "cover_stats,rebuild_merged,to_html,archive,baselines",
 }
 CATEGORY_NAMES = tuple(CATEGORIES)
@@ -327,11 +329,11 @@ GROUPS = {
     "build": ("cover_stats", "rebuild_merged", "to_html", "archive"),
     "verify": tuple(n for n, _s, _a, g in STEPS if g == "verify"),
     "deliver": (
-        "to_pdf",
-        "verify_pdf",
         "to_epub",
         "verify_epub",
         "epub_check",
+        "to_pdf",
+        "verify_pdf",
         "archive_release",
         "artifact_manifest",
         # 判「产物是不是这一版正文生成的」，必须排在写出交付记录之后
