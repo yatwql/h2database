@@ -170,7 +170,7 @@ try:
                 header_template=(
                     '<div style="font-size:8px;color:#999;text-align:center;'
                     'width:100%;border-bottom:1px solid #ddd;padding:2px 15mm;">'
-                    f"{_config.project('running_head')}</div>"
+                    f"{_config.project('running_head', _config.TITLE)}</div>"
                 ),
                 footer_template='<div style="font-size:8px;color:#999;text-align:center;width:100%;border-top:1px solid #ddd;padding:4px 15mm;">第 <span class="pageNumber"></span> 页 / 共 <span class="totalPages"></span> 页</div>',
                 prefer_css_page_size=True,
