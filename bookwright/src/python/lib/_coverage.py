@@ -79,6 +79,15 @@ def measured_command(marker: list[str], tests: str) -> list[str]:
     return [*command, tests]
 
 
+def measured_tests_command(marker: str = "", junit: str = "") -> list[str] | None:
+    """The `tests` command under coverage (with junit), or None without pytest-cov."""
+    tests = os.path.normpath(os.path.join(TOOLS_DIR, "..", "test"))
+    command = measured_command(["-m", marker] if marker else [], tests)
+    if "--cov=src/python" not in command:
+        return None
+    return [*command, f"--junitxml={junit}"] if junit else command
+
+
 def slow_tier(full: bool = False) -> bool:
     """Whether this run measures the slow tier too: `--full`, or `BOOK_SLOW=1`.
 
@@ -95,6 +104,7 @@ def coverage(
     timeout: float | None = None,
     judge: str = "",
     changed: bool = False,
+    judge_only: bool = False,
 ) -> int:
     """Run the test suite under coverage and enforce the ratchet.
 
@@ -121,6 +131,9 @@ def coverage(
     if narrowed is not None and not narrowed:
         print("coverage: 改动集里没有 src/python 下的文件，不跑覆盖率（没有可判的文件）")
         return 0
+    if judge_only and update_baseline:
+        print("  --judge-only 只判已有数据，不能与 --update-baseline 同用")
+        return 2
     if update_baseline and narrowed is not None:
         # a baseline is a snapshot of the whole tree; a narrowed write would silently
         # drop every file the selection did not name
@@ -143,33 +156,34 @@ def coverage(
     # Start from an empty data file: `.coverage` accumulates across runs, and an entry
     # whose source no longer exists (the tree was renamed once) makes `coverage json`
     # refuse the whole file, so the per-file floor judges numbers it cannot read.
-    subprocess.run(
-        [PY, "-m", "coverage", "erase"],
-        cwd=_config.TOOLCHAIN_ROOT,
-        capture_output=True,
-        check=False,
-    )
-    session_logs = tempfile.mkdtemp(prefix=f"{_config.app_name()}-cover-")
-    env = dict(os.environ, BOOK_LOG_DIR=session_logs, COVERAGE_RUN="1")
-    try:
-        run = _proc.run_in_own_group(
-            # --branch: a line can run while its false path never does; the
-            # ratchet is only meaningful when both are counted. pytest-cov carries
-            # the same flags for the sharded path.
-            command,
-            timeout=timeout,
+    if not judge_only:
+        subprocess.run(
+            [PY, "-m", "coverage", "erase"],
             cwd=_config.TOOLCHAIN_ROOT,
-            env=env,
+            capture_output=True,
+            check=False,
         )
-    except subprocess.TimeoutExpired:
-        print(f"coverage run timed out after {timeout}s")
-        return 2
-    finally:
-        shutil.rmtree(session_logs, ignore_errors=True)
-    if run.returncode != 0:
-        print(run.stdout[-2000:])
-        print(run.stderr[-1000:])
-        return run.returncode
+        session_logs = tempfile.mkdtemp(prefix=f"{_config.app_name()}-cover-")
+        env = dict(os.environ, BOOK_LOG_DIR=session_logs, COVERAGE_RUN="1")
+        try:
+            run = _proc.run_in_own_group(
+                # --branch: a line can run while its false path never does; the
+                # ratchet is only meaningful when both are counted. pytest-cov carries
+                # the same flags for the sharded path.
+                command,
+                timeout=timeout,
+                cwd=_config.TOOLCHAIN_ROOT,
+                env=env,
+            )
+        except subprocess.TimeoutExpired:
+            print(f"coverage run timed out after {timeout}s")
+            return 2
+        finally:
+            shutil.rmtree(session_logs, ignore_errors=True)
+        if run.returncode != 0:
+            print(run.stdout[-2000:])
+            print(run.stderr[-1000:])
+            return run.returncode
     report = subprocess.run(
         [PY, "-m", "coverage", "report", "--skip-covered", f"--fail-under={threshold}"],
         cwd=_config.TOOLCHAIN_ROOT,

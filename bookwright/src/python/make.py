@@ -669,6 +669,11 @@ def _parser() -> argparse.ArgumentParser:
     )
     parser.add_argument("--changed", action="store_true", help="`cover`: judge the change set")
     parser.add_argument(
+        "--judge-only",
+        action="store_true",
+        help="`cover`: judge the `.coverage` already measured (do not run the suite again)",
+    )
+    parser.add_argument(
         "--book",
         default="",
         help="book root for every step (default: BOOK_ROOT, then the "
@@ -913,6 +918,7 @@ def main(argv: list[str] | None = None) -> int:
             judge=args.only or "",
             timeout=coverage_timeout(args.full),
             changed=args.changed,
+            judge_only=args.judge_only,
         )
         if code:
             return code

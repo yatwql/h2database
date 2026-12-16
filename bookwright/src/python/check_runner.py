@@ -45,7 +45,8 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 import check_lanes as _lanes
 import check_record as _record
-from lib import _churn, _config, _errors, _fsutil, _log, _parallel, status
+from check_phases import PHASES, phases_for  # noqa: F401 - re-exported for callers
+from lib import _churn, _config, _coverage, _errors, _fsutil, _log, _parallel, status
 from lib._changes import changed_files, pushed_files, repo_root, staged_files
 
 PY = sys.executable
@@ -320,41 +321,6 @@ SUBSUMES = {"p2": ("lint", "gates", "tests")}
 # reported as the suite having written production artifacts. Everything else shares
 # nothing: `{lint,gates}` read what the build wrote, `order` runs both of its passes
 # itself, `slow` touches neither.
-PHASES = {
-    "p2": (
-        (("build",),),
-        (("deliver",), ("lint", "gates")),
-        (("tests",), ("order",), ("slow",), ("artifact-gates",)),
-        # coverage runs the whole suite under measurement: it gets its own phase and
-        # lane, so no other pytest session snapshots `dist/` beside it
-        (("cover",),),
-    )
-}
-
-
-def phases_for(key: str, steps: tuple[str, ...]) -> tuple[tuple[tuple[str, ...], ...], ...]:
-    """The tier's phases with the steps this run kept, empty lanes and phases dropped.
-
-    A tier with no phase table is one phase of one lane in the tier's own order, which
-    keeps the table a statement about `p2` rather than a new way every tier runs. A step
-    the table does not place still runs, in a phase of its own at the end.
-    """
-    table = PHASES.get(key)
-    if not table:
-        return ((steps,),) if steps else ()
-    phases = []
-    for phase in table:
-        lanes = tuple(tuple(step for step in lane if step in steps) for lane in phase)
-        lanes = tuple(lane for lane in lanes if lane)
-        if lanes:
-            phases.append(lanes)
-    placed = {step for phase in table for lane in phase for step in lane}
-    stray = tuple(step for step in steps if step not in placed)
-    if stray:
-        phases.append((stray,))
-    return tuple(phases)
-
-
 def machine_info() -> dict:
     """What the run happened on — the first thing to check when a tier differs."""
     return {
@@ -456,8 +422,17 @@ def tests_for_change(changed: list[str]) -> list[str]:
     return sorted(picked - set(SPAWNING_TESTS))
 
 
+def coverage_push_enabled() -> bool:
+    """Push-time coverage runs only when the operator asks for it (env or `--coverage`)."""
+    return os.environ.get("BOOK_COVERAGE_PUSH", "").strip().lower() in ("1", "true", "yes", "on")
+
+
 def _command(
-    step: str, marker: str = "", domains: tuple[str, ...] | None = None, junit: str = ""
+    step: str,
+    marker: str = "",
+    domains: tuple[str, ...] | None = None,
+    junit: str = "",
+    measured: bool = False,
 ) -> list[str] | None:
     """Shell command for one step (None means the step is skipped with a note)."""
     if step == "lint":
@@ -501,6 +476,10 @@ def _command(
         check = [PY, os.path.join(PY_ROOT, "make.py"), "check", "--keep-going"]
         return [*check, "--only", DELIVERY_GATES]
     if step == "tests":
+        if measured:
+            measured_command_ = _coverage.measured_tests_command(marker, tests_junit_path())
+            if measured_command_ is not None:
+                return measured_command_
         command = tests_command(marker)
         if command and command[1:3] == ["-m", "pytest"]:
             # the report a later tier reuses as the normal-order pass when it borrows
@@ -527,7 +506,8 @@ def _command(
     if step == "deliver":
         return [PY, os.path.join(PY_ROOT, "make.py"), "deliver"]
     if step == COVERAGE_STEP:
-        return [PY, os.path.join(PY_ROOT, "make.py"), "cover", "--changed"]
+        command = [PY, os.path.join(PY_ROOT, "make.py"), "cover", "--changed"]
+        return [*command, "--judge-only"] if measured else command
     raise KeyError(step)
 
 
@@ -624,9 +604,10 @@ def run_step(
     marker: str = "",
     domains: tuple[str, ...] | None = None,
     junit: str = "",
+    measured: bool = False,
 ) -> dict:
     """Run one step, tee its output into the report, and summarise the result."""
-    command = _command(step, marker, domains, junit)
+    command = _command(step, marker, domains, junit, measured)
     started = time.perf_counter()
     if command is None:
         return {
@@ -645,10 +626,16 @@ def run_step(
         env["BOOK_TEST_MODE"] = "1"
     if step == "slow":
         env["BOOK_SLOW"] = "1"
+    cwd = repo_root()
+    if step == "tests" and measured:
+        cwd = _config.TOOLCHAIN_ROOT
+        env["COVERAGE_FILE"] = os.path.join(cwd, ".coverage")
+        env["COVERAGE_RUN"] = "1"
+        subprocess.run([PY, "-m", "coverage", "erase"], cwd=cwd, capture_output=True, check=False)
     try:
         proc = subprocess.run(
             command,
-            cwd=repo_root(),
+            cwd=cwd,
             capture_output=True,
             text=True,
             encoding="utf-8",
@@ -759,6 +746,7 @@ def run(
     marker: str = "",
     force: bool = False,
     staged: bool = False,
+    coverage: bool = False,
 ) -> dict:
     """Run the steps of ``mode`` and return the summary (machine info included).
 
@@ -768,17 +756,15 @@ def run(
     key = resolve_mode(mode, staged)
     label, all_steps, domains, plan_marker = mode_plan(key, staged)
     # seconds, not minutes; and never from inside a coverage run, or the suite nests
-    covered = not staged and not (
-        os.environ.get("COVERAGE_RUN") or os.environ.get("BOOK_TEST_MODE")
+    asked = (coverage or coverage_push_enabled()) and not staged
+    covered = (
+        asked and not (os.environ.get("COVERAGE_RUN") or os.environ.get("BOOK_TEST_MODE"))
+        and not (only or skip) and covers_source()
     )
-    covered = covered and not (only or skip) and covers_source()
     selection = {"only": only, "skip": skip, "marker": marker}
     tracked = _record.tracked_files(repo_root())
     previous = _repeated_run(
-        key,
-        force,
-        selection,
-        (COVERAGE_STEP,) if covered else (),
+        key, force, selection, (COVERAGE_STEP,) if covered else (),
         _fingerprint(key, "", [], tracked, domains),
     )
     if previous:
@@ -786,10 +772,16 @@ def run(
     if key == "quick":
         timeout = min(timeout, 300.0)
     steps = select_steps(all_steps, only, skip)
+    covered = covered and "cover" not in steps
     steps = scoped_steps(steps, covered)
+    measured = covered and "tests" in steps and _coverage.measured_tests_command(
+        marker or plan_marker, tests_junit_path()
+    ) is not None
     active_marker = marker or plan_marker
     fingerprints = {
-        step: _fingerprint(key, step, _command(step, active_marker, domains) or [], tracked)
+        step: _fingerprint(
+            key, step, _command(step, active_marker, domains, measured=measured) or [], tracked
+        )
         for step in steps
     }
     wanted = steps
@@ -808,6 +800,8 @@ def run(
     if cached:
         print(f"=== check: borrowed {', '.join(sorted(cached))} (same inputs, window) ===")
     steps = tuple(step for step in steps if step not in cached)
+    if measured and "tests" not in steps:
+        measured = False
     # a verification run keeps its own log: the shared run log under `bookwright/logs/` is
     # what the next reader opens to see what the last real build did, and gate noise
     # buries it. The variable is restored below, so a case that drives the runner
@@ -839,7 +833,9 @@ def run(
     results = _lanes.run_lanes(
         phases_for(key, steps),
         steps,
-        lambda step: run_step(step, log_path, timeout, active_marker, domains, borrowed_junit),
+        lambda step: run_step(
+            step, log_path, timeout, active_marker, domains, borrowed_junit, measured
+        ),
     )
     by_step = {**dict(zip(steps, results, strict=False)), **cached}
     results = [by_step[step] for step in wanted if step in by_step]
@@ -925,6 +921,11 @@ def main(argv: list[str] | None = None) -> int:
         action="store_true",
         help="with --mode auto: classify the index only, for a commit hook",
     )
+    parser.add_argument(
+        "--coverage",
+        action="store_true",
+        help="push-time coverage on: measure the suite once and judge changed files",
+    )
     parser.add_argument("--json", action="store_true", help="machine-readable summary")
     parser.add_argument("--no-archive", action="store_true", help="do not write a report")
     parser.add_argument("--only", default="", help="comma-separated steps to run")
@@ -990,6 +991,7 @@ def main(argv: list[str] | None = None) -> int:
         marker=args.marker,
         force=args.force,
         staged=args.staged,
+        coverage=args.coverage,
     )
     return 0 if summary["ok"] else 1
 

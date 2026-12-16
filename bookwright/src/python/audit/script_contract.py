@@ -39,6 +39,8 @@ def scripts() -> list[str]:
         # the lane executor of the tier runner: concurrency only, loaded by
         # `check_runner.py` and by the tests, never run on its own
         os.sep + "python" + os.sep + "check_lanes.py",
+        # the tier phase tables: data and one pure helper, never run on its own
+        os.sep + "python" + os.sep + "check_phases.py",
         os.sep + "core" + os.sep + "actions.py",
         os.sep + "core" + os.sep + "settings.py",
         os.sep + "core" + os.sep + "menu.py",
