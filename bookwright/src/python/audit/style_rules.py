@@ -187,6 +187,9 @@ def save_baseline(findings: list[dict]) -> None:
         baseline_path(),
         {"accepted": sorted({_key(item) for item in findings})},
         note="Accepted style-rule findings. Refresh with --update-baseline.",
+        gate="style_rules",
+        kind="accepted",
+        keyed_by="manuscript-path::rule::detail",
     )
 
 
