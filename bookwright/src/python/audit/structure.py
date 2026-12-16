@@ -35,7 +35,7 @@ import re
 import subprocess
 import sys
 
-from lib import _config, _fsutil, _mdfigures, _mdutil
+from lib import _config, _fsutil, _mdfigures, _mdutil, figurequality
 
 # ── Gate-level argument parsing ──────────────────────────────────────────
 _arg_parser = argparse.ArgumentParser(add_help=False)
@@ -428,8 +428,7 @@ try:
     # carry both an image line and its ASCII fallback, and only one of them reaches
     # the document. Counting the raw files made the two numbers differ by exactly the
     # fallbacks (84 lines on the first two pilot figures).
-    form = str((_config.current().cfg.get("book") or {}).get("diagram_form") or "")
-    form = form or str((_config.POLICY.get("toolchain") or {}).get("diagram_form") or "ascii")
+    form = figurequality.configured_form()
     # Mirror the merge exactly: same concatenation, same separator, one transform over
     # the whole text (a per-file pass counted differently when a fallback fence ended
     # a file).
