@@ -9,6 +9,7 @@
 
 ## [0.9-dev]
 
+- **补全书目配置审计与 style_rules 基线信封**：`style_rules.save_baseline` 写入 `gate=style_rules` 与 `keyed_by=manuscript-path::rule::detail`，现有 `style-rules.json` 回填同名信封字段。
 - **`diagram_form` 只归书**：移除 `base.json [toolchain].diagram_form`、打包默认与登记行，`structure.py`/`merge.py` 统一经 `figurequality.configured_form()` 读书的 `book.toml [book] diagram_form`（缺省 `ascii`）。同时删去 `llm_settings.json` 里被路由项遮蔽的 `review.thinking=low`，手册说明 thinking 优先级，并校正 provider 文档。
 - **会话临时产物按归属分两处**：工具链/树级临时文件归 `bookwright/data/tmp/`，书籍专属临时（构建中间值、生成备份、weld/pdf-pages/epubcheck 等）归 `books/<书标识>/tmp/`；`CLAUDE.md`、`folder.md`、`technical.md` 同步口径。
 - **文档口径校正**：`CLAUDE.md` 的会话产物路径改到 `books/<书标识>/tmp/`；TUI 手册示意屏的产物路径改为书 `dist/`、版本号跟当前软件版本。
