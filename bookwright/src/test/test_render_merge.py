@@ -2,9 +2,9 @@
 """The merged document carries one figure source per figure.
 
 A picture may carry both forms: the image line and an ASCII fallback fence behind
-`<!-- ascii-fallback -->`. `[toolchain] diagram_form` is what makes "回退到 ASCII" one
-config key instead of an edit to every figure — the escape hatch the diagram upgrade
-needs when an SVG turns out not to render somewhere.
+`<!-- ascii-fallback -->`. The book's `book.toml [book] diagram_form` is what makes
+"回退到 ASCII" one key instead of an edit to every figure — the escape hatch when an
+SVG turns out not to render somewhere; the toolchain has no tree-level form.
 """
 
 from __future__ import annotations
@@ -88,8 +88,8 @@ class DiagramFormTest(unittest.TestCase):
         self.assertEqual(text, fence)
         self.assertEqual(counts["images"], 0)
 
-    def test_the_book_overrides_the_tree_default(self):
-        """The book decides which form its readers get; the tree is the fallback."""
+    def test_the_book_decides_which_form_it_reads(self):
+        """The book decides which form its readers get; there is no tree-level default."""
         book = os.path.join(self.root, "data", "book", "book.toml")
         if not os.path.exists(book):
             book = os.path.join(self.root, "meta", "book.toml")
@@ -117,12 +117,14 @@ class DiagramFormTest(unittest.TestCase):
         self.assertIn("图源形态", buffer.getvalue())
         self.assertEqual(sys.stdout, out)
 
-    def test_the_form_comes_from_the_configuration(self):
-        """`[toolchain] diagram_form` is the switch; `ascii` is the shipped default."""
+    def test_the_toolchain_has_no_tree_level_diagram_form(self):
+        """`diagram_form` is a book fact: neither the shipped defaults nor base.json set it."""
         config = _fixture.load_module(self.root, "_config")
         with open(config.default_path("base.json"), encoding="utf-8") as handle:
             shipped = json.load(handle)
-        self.assertEqual(shipped["toolchain"]["diagram_form"], "ascii")
+        self.assertNotIn("diagram_form", shipped.get("toolchain", {}))
+        from lib import figurequality
+        self.assertEqual(figurequality.configured_form(), "ascii")
 
 
 if __name__ == "__main__":
