@@ -9,6 +9,7 @@
 
 ## [0.9-dev]
 
+- **推送门禁提速与覆盖率解耦**：推送侧覆盖率默认关（`BOOK_COVERAGE_PUSH=1` 或 `check_runner --coverage` 打开），打开时 `tests` 与 `cover-changed` 合并为一次带覆盖率+junit 的量测；`p1`/`mixed` 的只读门禁与量测套件按相位并行；push 每步限时 3600 秒（`BOOK_PUSH_TIMEOUT_S` 可覆盖）。用例里起的运行器与覆盖率子进程不再嵌套触发 `cover-changed`。
 - **内容报告与快照比对共用维度层**：报告读数全部来自 `lib/metrics.py`（快照比对同一批键），产物读页数/字体/版式/文本层/图片/链接/表格，手稿读结构/句长/图注长度带与前置动词/图片形态/坐标/密度；`metrics` 补上图注与图片形态维度，快照比对同步得到；字体字典读取下沉 `lib/pdf_fonts.py`，交付判据与报告共用；CLI/Web/TUI 与 Agent 的 `--json` 读同一份结构。（`plan-85`、`rf-392`）
 - **内容报告的发现只报基线外的项**：图注长度/前置动词与 `baselines/captions.json` 已接受数对比后再报告，`ascii` 形态的隐藏图片引用不再当作发现；`lib/metrics.py` 的图注读数按 `captions.py` 的判定顺序分类。
 - **文档同步**：技术文档与 CLI/TUI/Web 手册补上内容报告的产物与手稿维度、Agent 的 `--json` 入口与 `lib/metrics.py` / `lib/pdf_fonts.py` 的共用关系。

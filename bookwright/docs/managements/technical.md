@@ -273,6 +273,7 @@
 | `BOOK_EPUBCHECK=1` | 人 / CI | 等同于 `bootstrap.sh --with-epubcheck`：可选装上阅读侧工具。缺省不装，也不因装了没装而失败 |
 | `BOOK_POLICY` | 编排器 / 测试 | 换一份策略文件（替代 `data/config/base.json`） |
 | `BOOK_TEST_WORKERS` | 编排器 / 测试 | 本次运行的 pytest 并行数（覆盖 `[toolchain] test_workers`；Windows CI 用 `1` 绕开 xdist 死锁） |
+| `BOOK_COVERAGE_PUSH` | 人 / `check_runner --coverage` | 推送时覆盖率开关（默认关；`1` 时 `tests` 与 `cover-changed` 合并为一次量测） |
 | `BOOK_LOG_DIR` | 编排器 / 测试 | 日志目录覆盖（门禁把日志写进会话目录） |
 | `BOOK_TEST_GUARD` | 测试 | 隔离守卫：指向书根时，测试不得写该目录（写一次判红） |
 | `BOOK_TEST_MODE` | 测试 | 让日志走会话目录，不碰真实 `logs/` |

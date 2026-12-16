@@ -59,7 +59,7 @@ CI（`.github/workflows/bookwright.yml`）自动执行 lint + 单元测试 + 门
 
 **五个域各有专属档，第六个域（基础设施）退回 `p1`；提交与推送同一套判断**：`pre-commit` 与 `pre-push` 都调 `--mode auto`，提交时只看**暂存区**（`--staged`）。域到模式的对应只在 check_runner.py 的 `auto_mode()` 里，下表写的是这张映射读出来是什么；**量级不写在这里**，各档实测秒数唯一来源是 `--estimate`（它读每一档最近一次从头跑到尾的秒数，不是各步之和）：
 
-> 推送时每步限时默认 3600 秒（`BOOK_PUSH_TIMEOUT_S` 可覆盖）；提交门禁仍是 1800 秒。用例里起的运行器（`BOOK_TEST_MODE=1`）与已在覆盖率里的运行不再追加 `cover-changed`。
+> 推送时每步限时默认 3600 秒（`BOOK_PUSH_TIMEOUT_S` 可覆盖）；提交门禁仍是 1800 秒。用例里起的运行器（`BOOK_TEST_MODE=1`）与已在覆盖率里的运行不再追加 `cover-changed`。**覆盖率在推送默认关**：只有 `BOOK_COVERAGE_PUSH=1` 或 `check_runner --coverage` 才在推送时量；一旦开启就与 `tests` 合并为一次带覆盖率+junit 的量测（`cover-changed` 只判已有数据，`make.py cover --changed --judge-only`）。发版档的 `cover` 步始终执行。`p1`/`mixed` 的只读门禁与量测套件按相位并行（相位表由运行器加载）。
 
 | 域 | 路径 | 档位（`--mode` 的取值） |
 | --- | --- | --- |

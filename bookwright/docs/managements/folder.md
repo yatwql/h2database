@@ -396,6 +396,7 @@ bookwright/docs/managements/        # 管理文档；总索引在 bookwright/REA
 | 文件 | 作用 |
 | --- | --- |
 | `check_lanes.py` | Run one tier's lanes at the same time without mixing up their evidence. |
+| `check_phases.py` | The tier phase tables: lanes that run at the same time, phases in order; `check_runner` re-exports `PHASES`/`phases_for`. |
 | `check_record.py` | What a finished check run leaves behind, and what the next run may reuse. |
 | `check_runner.py` | One entry point that runs the delivery tiers (P0 / P1 / P2). |
 | `make.py` | Single entry point for the book toolchain. |
