@@ -1,8 +1,8 @@
 {
   "schema": 1,
-  "gate": "",
+  "gate": "style_rules",
   "kind": "accepted",
-  "keyed_by": "",
+  "keyed_by": "manuscript-path::rule::detail",
   "updated": "2026-12-12",
   "note": "Accepted style-rule findings. Refresh with --update-baseline.",
   "accepted": [
