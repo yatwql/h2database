@@ -271,6 +271,7 @@
 | `BOOKS_DIR` | 人 / `--books-dir` | 换一批候选书所在的目录（多书切换） |
 | `EPUBCHECK_JAR` | 人 | 指定 epubcheck 的 jar（用 PATH 上的 `java` 跑）；不设则用 PATH 上的 `epubcheck`，两者都没有则跳过阅读侧校验。`scripts/bootstrap.sh --with-epubcheck` 把它下到 `books/<书标识>/tmp/epubcheck/` 并打印这一行 |
 | `BOOK_EPUBCHECK=1` | 人 / CI | 等同于 `bootstrap.sh --with-epubcheck`：可选装上阅读侧工具。缺省不装，也不因装了没装而失败 |
+| `BOOK_EPUBCHECK_VERSION` | 人 / CI | 覆盖 bootstrap 下载的 epubcheck 版本（缺省 `5.1.0`） |
 | `BOOK_POLICY` | 编排器 / 测试 | 换一份策略文件（替代 `data/config/base.json`） |
 | `BOOK_TEST_WORKERS` | 编排器 / 测试 | 本次运行的 pytest 并行数（覆盖 `[toolchain] test_workers`；Windows CI 用 `1` 绕开 xdist 死锁） |
 | `BOOK_COVERAGE_PUSH` | 人 / `check_runner --coverage` | 推送时覆盖率开关（默认关；`1` 时 `tests` 与 `cover-changed` 合并为一次量测） |
