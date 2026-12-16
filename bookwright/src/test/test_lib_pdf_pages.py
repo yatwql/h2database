@@ -185,6 +185,10 @@ class CachedTextsTest(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
+        self.cache = os.path.join(self.tmp.name, "pdf-pages")
+        patcher = mock.patch.object(pdf_pages, "cache_dir", return_value=self.cache)
+        patcher.start()
+        self.addCleanup(patcher.stop)
         self.png = os.path.join(self.tmp.name, "book.pdf")
         writer = PdfWriter()
         writer.add_blank_page(width=595, height=842)
@@ -201,7 +205,7 @@ class CachedTextsTest(unittest.TestCase):
             second = pdf_pages.cached_page_texts(self.png, workers=1)
         self.assertEqual(first, second)
 
-    def test_a_rewritten_file_is_a_different_key(self):
+    def test_a_rewritten_file_replaces_its_cached_entry(self):
         pdf_pages.cached_page_texts(self.png, workers=1)
         writer = PdfWriter()
         writer.add_blank_page(width=595, height=842)
@@ -209,6 +213,7 @@ class CachedTextsTest(unittest.TestCase):
         with open(self.png, "wb") as handle:
             writer.write(handle)
         self.assertEqual(len(pdf_pages.cached_page_texts(self.png, workers=1)), 2)
+        self.assertEqual(len(self.cache_files()), 1)
 
     def test_an_unwritable_cache_still_measures(self):
         with mock.patch.object(pdf_pages.os, "makedirs", side_effect=OSError("read-only")):

@@ -907,9 +907,10 @@ class RemainingBranchLibTest(FixtureCase):
         cache = os.path.join(self.tmp.name, "pdfcache")
         os.makedirs(cache)
         with open(os.path.join(cache, "k.json"), "w", encoding="utf-8") as handle:
-            handle.write('{"texts": "not-a-list"}')
+            handle.write('{"key": "k", "texts": "not-a-list"}')
         with (
             mock.patch.object(pdf_pages, "_cache_key", return_value="k"),
+            mock.patch.object(pdf_pages, "_cache_name", return_value="k"),
             mock.patch.object(pdf_pages, "cache_dir", return_value=cache),
             mock.patch.object(pdf_pages, "page_texts", return_value=["x"]),
         ):
