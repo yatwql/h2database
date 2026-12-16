@@ -25,7 +25,7 @@ from datetime import datetime
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from lib import _config, _errors, figurequality, metrics
+from lib import _config, _errors, _mdutil, figurequality, metrics
 
 
 def _read_text(path: str) -> str:
@@ -93,6 +93,12 @@ def _chapters() -> list[dict]:
                 "sentences": sentences,
                 "avg_sentence": round(measured["prose_chars"] / max(1, sentences), 1),
                 "paragraphs": measured["paragraphs"],
+                "code_lines": measured["code_lines"],
+                "list_items": measured["list_items"],
+                "excerpts": measured["excerpts"],
+                "diagram_blocks": measured["diagram_blocks"],
+                "thin_sections": measured["thin_sections"],
+                "duplicate_sentences": measured["duplicate_sentences"],
                 "coords": measured["coords"],
                 "refs": measured["figure_refs"],
                 "captions": measured["caption_count"],
@@ -120,13 +126,24 @@ def _caption_reading(rows: list[dict]) -> dict:
     states: dict[str, int] = {}
     for state, entries in figurequality.figure_states().items():
         states[state] = len(entries)
+    out_of_band = sum(row["caption_out_of_band"] for row in rows)
+    no_verb = sum(row["caption_no_verb"] for row in rows)
+    accepted = _baseline("captions").get("accepted") or []
+    accepted_verbs = sum(1 for item in accepted if item.endswith("::NO_VERB"))
+    accepted_length = sum(
+        1 for item in accepted if item.endswith(("::TOO_SHORT", "::TOO_LONG"))
+    )
     return {
         "count": count,
         "min_chars": min(mins) if mins else 0,
         "max_chars": max((row["caption_max"] for row in rows), default=0),
         "avg_chars": round(chars / count, 1) if count else 0,
-        "out_of_band": sum(row["caption_out_of_band"] for row in rows),
-        "no_verb": sum(row["caption_no_verb"] for row in rows),
+        "out_of_band": out_of_band,
+        "out_of_band_in": min(out_of_band, accepted_length),
+        "out_of_band_new": max(0, out_of_band - accepted_length),
+        "no_verb": no_verb,
+        "no_verb_in": min(no_verb, accepted_verbs),
+        "no_verb_new": max(0, no_verb - accepted_verbs),
         "states": states,
     }
 
@@ -188,13 +205,8 @@ def _derived(
         findings.append(f"日志含 {logs['errors']} 条 ERROR")
     if logs["warnings"]:
         findings.append(f"日志含 {logs['warnings']} 条 WARNING")
-    accepted = _baseline("captions").get("accepted") or []
-    accepted_verbs = sum(1 for entry in accepted if entry.endswith("::NO_VERB"))
-    accepted_length = sum(
-        1 for entry in accepted if entry.endswith(("::TOO_SHORT", "::TOO_LONG"))
-    )
-    new_verbs = max(0, captions["no_verb"] - accepted_verbs)
-    new_lengths = max(0, captions["out_of_band"] - accepted_length)
+    new_verbs = captions.get("no_verb_new", 0)
+    new_lengths = captions.get("out_of_band_new", 0)
     if new_lengths:
         findings.append(f"图注长度越出正常带（基线外）{new_lengths} 条")
     if new_verbs:
@@ -300,17 +312,19 @@ PDF_ROWS = (
     ("大纲条目", "outline"),
     ("大纲层级", "outline_depth"),
     ("文本层", "text_layer"),
-    ("每页字符", "chars_per_page"),
+    ("抽样页", "sampled_pages"),
+    ("每页文本层字符", "chars_per_page"),
     ("每页汉字", "cjk_per_page"),
-    ("字符/平方厘米", "chars_per_cm2"),
-    ("正文 pt", "body_pt"),
-    ("正文占比 %", "body_share"),
-    ("标题 pt", "heading_pt"),
-    ("行距 pt", "pitch_pt"),
-    ("行距/字号", "pitch_ratio"),
+    ("众数字号 pt", "body_pt"),
+    ("众数字号占比 %", "body_share"),
+    ("散文正文字号 pt", "prose_body_pt"),
+    ("散文行 / 代码行", ("prose_lines", "code_lines")),
+    ("标题字号 pt", "heading_pt"),
+    ("众数行距 pt", "pitch_pt"),
+    ("众数行距/字号", "pitch_ratio"),
+    ("散文行距/字号", "prose_pitch_ratio"),
     ("每页行数", "lines_per_page"),
     ("每行字符", "chars_per_line"),
-    ("正文行距/字号", "prose_pitch_ratio"),
     ("汉字空格比", "cjk_spacing"),
     ("空白页", "blank_pages"),
     ("链接注释", "link_annots"),
@@ -348,6 +362,7 @@ EPUB_ROWS = (
     ("CSS 字节 / 规则", ("css_bytes", "css_rules")),
     ("导航链接", "nav_links"),
     ("元数据字段", "metadata_fields"),
+    ("元数据语言", "language"),
     ("表格 / 围栏 / 代码", ("tables", "pre", "code")),
     ("单 H1 文件", "chapters_one_h1"),
     ("无 H1 文件", "files_without_h1"),
@@ -359,12 +374,18 @@ MARKDOWN_ROWS = (
     ("正文行", "prose_lines"),
     ("代码行", "code_lines"),
     ("句 / 段", ("sentences", "paragraphs")),
+    ("段落列表项 / 有序", ("lists_unordered", "lists_ordered")),
+    ("长段 / 重复句", ("long_paragraphs", "duplicate_sentences")),
+    ("行内代码 / 链接 / 粗体", ("inline_code", "links", "bold")),
+    ("调用块 / 强调", ("callouts", "bold")),
     ("图注", "figures"),
     ("图片行", "image_figures"),
-    ("表行", "table_rows"),
+    ("表行 / 最宽列 / 坏行", ("table_rows", "table_cols_max", "ragged_table_rows")),
     ("围栏", "fences"),
+    ("宽块数 / 最宽块", ("wide_blocks", "max_block_cols")),
     ("坐标", "coords"),
     ("符号 / 类", ("symbols", "classes")),
+    ("节引用", "refs_section"),
     ("汉字", "cjk"),
 )
 
@@ -456,20 +477,54 @@ def _chapter_rows(chapters: list[dict]) -> list[str]:
     return lines
 
 
-def _caption_lines(totals: dict, captions: dict) -> list[str]:
+CAPTION_STATE_LABELS = {
+    "paired": "已配图片",
+    "code-fence": "代码围栏下",
+    "short-fence": "短围栏",
+    "movable": "可移动",
+    "prose-figure": "散文图",
+    "table-figure": "表图",
+    "demote": "降级",
+}
+
+
+def _caption_state_text(captions: dict) -> str:
     states = captions.get("states") or {}
+    if not states:
+        return "—"
+    shown = "，".join(
+        f"{CAPTION_STATE_LABELS.get(name, name)} {count}" for name, count in sorted(states.items())
+    )
+    return f"{shown}（合计 {sum(states.values())}）"
+
+
+def _caption_values(totals: dict, captions: dict) -> list[tuple[str, str]]:
     return [
-        "| 维度 | 读数 |",
-        "| --- | --- |",
-        f"| 图注条数 | {_cell(captions.get('count'))} |",
-        f"| 图注长度（最少/平均/最多） | {_cell(captions.get('min_chars'))} / "
-        f"{_cell(captions.get('avg_chars'))} / {_cell(captions.get('max_chars'))} 字 |",
-        f"| 越出正常长度带 | {_cell(captions.get('out_of_band'))} 条 |",
-        f"| 缺前置动词（未扣基线） | {_cell(captions.get('no_verb'))} 条 |",
-        f"| 图片行 / 正文图引用 | {_cell(totals.get('image_figures'))} / {_cell(totals.get('refs'))} |",
-        "| 图注-图体配对状态 | "
-        + ("，".join(f"{name}={count}" for name, count in sorted(states.items())) or "—")
-        + " |",
+        ("图注条数", _cell(captions.get("count"))),
+        (
+            "图注长度（最少/平均/最多）",
+            f"{_cell(captions.get('min_chars'))} / {_cell(captions.get('avg_chars'))} / "
+            f"{_cell(captions.get('max_chars'))} 字",
+        ),
+        (
+            "越出正常长度带（基线内 / 外）",
+            f"{_cell(captions.get('out_of_band_in'))} / {_cell(captions.get('out_of_band_new'))} 条",
+        ),
+        (
+            "缺前置动词（基线内 / 外）",
+            f"{_cell(captions.get('no_verb_in'))} / {_cell(captions.get('no_verb_new'))} 条",
+        ),
+        (
+            "图片行 / 正文图引用",
+            f"{_cell(totals.get('image_figures'))} / {_cell(totals.get('refs'))}",
+        ),
+        ("图注-图体配对状态", _caption_state_text(captions)),
+    ]
+
+
+def _caption_lines(totals: dict, captions: dict) -> list[str]:
+    return ["| 维度 | 读数 |", "| --- | --- |"] + [
+        f"| {name} | {value} |" for name, value in _caption_values(totals, captions)
     ]
 
 
@@ -492,8 +547,149 @@ def _tail_lines(report: dict) -> list[str]:
     return lines + ([f"- {item}" for item in suggestions] or ["- 无"])
 
 
-def render_markdown(report: dict) -> str:
+_CLOSING = set("｜，。；、）】》”%：！？")
+
+
+def _wrap_tokens(text: str, width: int, head: str = "") -> list[str]:
+    """Wrap `text` at `width` display columns without splitting ASCII words or numbers."""
+    lines: list[str] = []
+    cur = head
+    for token in re.findall(r"[A-Za-z0-9_./%+\-]+|\s+|.", str(text)):
+        if token.isspace():
+            if cur and not cur.endswith(" "):
+                cur += " "
+            continue
+        if _mdutil.display_width(cur + token) <= width or not cur.strip():
+            if _mdutil.display_width(token) > width:
+                for char in token:
+                    if _mdutil.display_width(cur + char) > width and cur.strip():
+                        lines.append(cur.rstrip())
+                        cur = "  "
+                    cur += char
+            else:
+                cur += token
+            continue
+        if token in _CLOSING and cur.strip():
+            lines.append((cur + token).rstrip())
+            cur = "  "
+            continue
+        lines.append(cur.rstrip())
+        cur = "  " + token
+    lines.append(cur.rstrip())
+    return lines
+
+
+def _compact_bullet(name: str, value: object, width: int) -> list[str]:
+    head = f"- {name}：" if name else "- "
+    return _wrap_tokens(_cell(value), width, head)
+
+
+def _compact_overview(report: dict, width: int) -> list[str]:
+    book = report.get("book") or {}
+    versions = report.get("versions") or {}
+    manuscript = report.get("manuscript") or {}
+    totals = manuscript.get("totals") or {}
+    captions = manuscript.get("captions") or {}
+    rows = [
+        ("书籍根目录", book.get("root")),
+        ("语种", book.get("language")),
+        (
+            "工具 / 源码 / 文档版本",
+            f"{_cell(versions.get('tool'))} / {_cell(versions.get('source'))} / "
+            f"{_cell(versions.get('doc'))}",
+        ),
+        ("生成时间", report.get("generated_at")),
+        ("产物", f"{len(report.get('products') or [])} 份"),
+        (
+            "手稿",
+            f"{_cell(totals.get('files'))} 个文件、{_cell(totals.get('lines'))} 行、"
+            f"{_cell(totals.get('chars'))} 正文字符",
+        ),
+        (
+            "图注",
+            f"{_cell(captions.get('count'))} 条、{_cell(totals.get('refs'))} 处正文引用",
+        ),
+    ]
+    lines: list[str] = []
+    for name, value in rows:
+        lines += _compact_bullet(name, value, width)
+    return lines
+
+
+def _compact_products(products: list[dict], width: int) -> list[str]:
+    lines: list[str] = []
+    for item in products:
+        status = "已生成" if item.get("exists") else "缺失"
+        lines += [f"### {item.get('name', '')}（{status}，{item.get('size_bytes', 0)} B）", ""]
+        if not item.get("exists"):
+            lines += ["未生成。", ""]
+            continue
+        for name, value in _detail_rows(item.get("name", ""), item.get("metrics") or {}):
+            lines += _compact_bullet(name, value, width)
+        lines.append("")
+    return lines
+
+
+def _compact_chapters(chapters: list[dict], width: int) -> list[str]:
+    lines: list[str] = []
+    for row in chapters:
+        summary = (
+            f"{_cell(row.get('lines'))} 行（代码 {_cell(row.get('code_lines'))}）｜"
+            f"正文 {_cell(row.get('chars'))} 字｜{_cell(row.get('sentences'))} 句"
+            f"（均 {_cell(row.get('avg_sentence'))}）｜长句 {_cell(row.get('long_sentence_ratio'))}%｜"
+            f"图注 {_cell(row.get('captions'))}｜引用 {_cell(row.get('refs'))}｜"
+            f"表 {_cell(row.get('table_rows'))}｜围栏 {_cell(row.get('fences'))}｜"
+            f"坐标 {_cell(row.get('coords'))}（{_cell(row.get('coords_per_1000_chars'))}/千字；"
+            f"符号 {_cell(row.get('symbols_per_1000_chars'))}/千字）｜"
+            f"薄小节 {_cell(row.get('thin_sections'))}｜重复句 {_cell(row.get('duplicate_sentences'))}"
+        )
+        lines += _compact_bullet(row.get("file", ""), summary, width)
+    return lines
+
+
+def _compact_tail(report: dict, width: int) -> list[str]:
+    logs = report.get("logs") or {}
+    lines: list[str] = []
+    for name, value in (
+        ("日志路径", logs.get("path")),
+        ("日志行数", logs.get("lines")),
+        ("WARNING / ERROR", f"{_cell(logs.get('warnings'))} / {_cell(logs.get('errors'))}"),
+        ("最近动作", f"{_cell(logs.get('last_action'))} (rc={_cell(logs.get('last_rc'))})"),
+    ):
+        lines += _compact_bullet(name, value, width)
+    lines += ["", "## 其他发现", ""]
+    for item in report.get("findings") or []:
+        lines += _compact_bullet("", item, width)
+    lines += ["", "## 结论", ""] + _compact_bullet("", report.get("conclusion") or "—", width)
+    lines += ["", "## 建议", ""]
+    suggestions = report.get("suggestions") or []
+    for item in suggestions or ["无"]:
+        lines += _compact_bullet("", item, width)
+    return lines
+
+
+def render_compact(report: dict, width: int = 80) -> str:
+    """Width-aware rendering for a terminal viewer: bullets wrap at `width` columns."""
+    manuscript = report.get("manuscript") or {}
+    totals = manuscript.get("totals") or {}
+    captions = manuscript.get("captions") or {}
+    title = (report.get("book") or {}).get("title") or "(untitled)"
+    lines = [f"# 产物与手稿全维度分析报告：{title}", ""]
+    lines += ["## 总览", ""] + _compact_overview(report, width)
+    lines += ["", "## 产物", ""] + _compact_products(report.get("products") or [], width)
+    lines += ["", "## 手稿逐章内容质量", ""]
+    lines += _compact_chapters(manuscript.get("chapters") or [], width)
+    lines += ["", "## 图注与图例", ""]
+    for name, value in _caption_values(totals, captions):
+        lines += _compact_bullet(name, value, width)
+    lines += ["", "## 日志与验证摘要", ""] + _compact_tail(report, width)
+    return "\n".join(lines) + "\n"
+
+
+def render_markdown(report: dict, width: int = 0) -> str:
     """Layered Markdown tables: overview, products, chapters, captions, logs, findings."""
+    if width > 0:
+        return render_compact(report, width)
     manuscript = report.get("manuscript") or {}
     totals = manuscript.get("totals") or {}
     captions = manuscript.get("captions") or {}
@@ -534,9 +730,18 @@ def main(argv: list[str] | None = None) -> int:
         formatter_class=argparse.RawDescriptionHelpFormatter,
     )
     parser.add_argument("--json", action="store_true", help="输出结构化 JSON")
+    parser.add_argument(
+        "--width",
+        type=int,
+        default=0,
+        help="按终端列数输出宽度感知的竖排报告（TUI 用；0 为完整表格）",
+    )
     args = parser.parse_args(argv)
     report = build_report()
-    print(render_json(report) if args.json else render_markdown(report), end="")
+    if args.json:
+        print(render_json(report), end="")
+    else:
+        print(render_markdown(report, args.width), end="")
     return 0
 
 

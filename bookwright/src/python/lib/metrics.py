@@ -59,10 +59,11 @@ def _caption_shape(text: str, lines: list[str], mask: list[bool], figures: dict)
         if mask[index]:
             continue
         match = caption_re.match(raw.strip())
+        stripped = raw.strip()
         if match:
             caption_titles.append(match.group(2).strip())
-        else:
-            # a caption names its own figure; only the prose counts as a reference
+        elif stripped and not stripped.startswith(("|", "#", "---")):
+            # a caption names its own figure; tables and headings are not prose
             figure_refs += len(figures["reference"].findall(raw))
     lengths = [len(title) for title in caption_titles]
     preset = (_config.CAPTIONS.get("presets") or {}).get("normal") or {
@@ -455,6 +456,9 @@ def pdf(path: str) -> dict:
         "pitch_pt": layout.get("pitch_pt", 0.0),
         "pitch_ratio": layout.get("pitch_ratio", 0.0),
         "prose_pitch_ratio": layout.get("prose_pitch_ratio", 0.0),
+        "prose_lines": layout.get("prose_lines", 0),
+        "code_lines": layout.get("code_lines", 0),
+        "sampled_pages": layout.get("sampled_pages", 0),
         "text_width_pt": layout.get("text_width_pt", 0.0),
         "not_embedded": sum(1 for face in faces.values() if not face["embedded"]),
         "type3": sum(1 for face in faces.values() if face["subtype"] == "/Type3"),
@@ -485,12 +489,13 @@ def epub(path: str) -> dict:
     )
     sizes = {name: archive.getinfo(name).file_size for name in parts}
     metadata: set[str] = set()
+    language = ""
     for name in names:
         if name.endswith(".opf"):
-            metadata = {
-                m.lower()
-                for m in re.findall(r"<dc:([a-z]+)", archive.read(name).decode("utf-8", "replace"))
-            }
+            opf = archive.read(name).decode("utf-8", "replace")
+            metadata = {m.lower() for m in re.findall(r"<dc:([a-z]+)", opf)}
+            found = re.search(r"<dc:language[^>]*>([^<]+)</dc:language>", opf)
+            language = found.group(1).strip() if found else ""
     stacks = {
         " ".join(match.split())
         for match in re.findall(r"font-family\s*:\s*([^;\}]+)", text + styles)
@@ -514,6 +519,7 @@ def epub(path: str) -> dict:
         "code": len(re.findall(r"<code\b", text)),
         "nav_links": len(re.findall(r"<a\s", text)),
         "metadata_fields": len(metadata),
+        "language": language,
         "headings": {f"h{level}": len(re.findall(rf"<h{level}\b", text)) for level in (1, 2, 3)},
         "avg_part_bytes": round(sum(sizes.values()) / len(sizes)) if sizes else 0,
         "chars": len(plain.replace(" ", "").replace("\n", "")),

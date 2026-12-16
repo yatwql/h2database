@@ -418,9 +418,14 @@ def content_audit(on_line=None) -> tuple[int, str]:
 CONTENT_REPORT_SCRIPT = "audit/content_report.py"
 
 
-def content_report(json: bool = False, on_line=None) -> tuple[int, str]:
-    """产物与手稿的全维度分析报告：Markdown（默认）或 `--json` 的结构化结果。"""
+def content_report(json: bool = False, on_line=None, width: int = 0) -> tuple[int, str]:
+    """产物与手稿的全维度分析报告：Markdown（默认）或 `--json` 的结构化结果。
+
+    `width` > 0 renders the compact bullet layout for a terminal of that many columns.
+    """
     args = ["--json"] if json else []
+    if not json and width > 0:
+        args += ["--width", str(int(width))]
     return _run(CONTENT_REPORT_SCRIPT, *args, on_line=on_line)
 
 
@@ -856,7 +861,9 @@ def _dispatch(action: str, **kwargs) -> tuple[int, str]:
     if action == "content-report":
         LOG.info("action %s start (pid=%d, parent=%d)", action, os.getpid(), os.getppid())
         code, text = content_report(
-            json=bool(kwargs.get("json")), on_line=kwargs.get("on_progress")
+            json=bool(kwargs.get("json")),
+            on_line=kwargs.get("on_progress"),
+            width=int(kwargs.get("width") or 0),
         )
         LOG.info("action %s done rc=%s (%d chars, pid=%d)", action, code, len(text), os.getpid())
         return code, text

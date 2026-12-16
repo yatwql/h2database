@@ -645,11 +645,18 @@ def compare_snapshot(label: str) -> str:
     return tui_snapshots.compare(label, actions.snapshot_compare_detail, _paint, viewer, _say)
 
 
+def _terminal_columns() -> int:
+    try:
+        return max(40, os.get_terminal_size().columns)
+    except OSError:
+        return 80
+
+
 def content_report() -> str:
     """Run the built-in analysis and show its complete Markdown in the viewer."""
     _say("⠿ 正在汇总产物与手稿全维度分析报告…")
     started = time.perf_counter()
-    code, text = actions.run("content-report")
+    code, text = actions.run("content-report", width=_terminal_columns())
     elapsed = time.perf_counter() - started
     if code != 0:
         return _paint(code, text.strip() or f"分析报告失败（退出码 {code}）")
