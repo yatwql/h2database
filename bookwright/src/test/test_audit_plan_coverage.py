@@ -367,5 +367,67 @@ class PrerequisiteTest(unittest.TestCase):
         self.assertFalse([p for p in found if "排在 P1" in p], found)
 
 
+class LedgerOrderTest(unittest.TestCase):
+    """Finished rows record completion time by their order: tail-append only."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.base = os.path.join(self.tmp.name, "docs")
+        os.makedirs(os.path.join(self.base, "managements"))
+        self.mod = _fixture.load_module(_fixture.BOOK_ROOT, "plan_coverage")
+
+    def write(self, name: str, rows: list[str]) -> None:
+        with open(os.path.join(self.base, "managements", name), "w", encoding="utf-8") as fh:
+            fh.write("## 已完成\n\n" + "\n".join(rows) + "\n\n## 已修复\n\n" + "\n".join(rows) + "\n")
+
+    def test_appending_at_the_tail_is_quiet(self):
+        self.assertEqual(self.mod.append_only_problems("plan.md", ["plan-1"], ["plan-1", "plan-2"]), [])
+
+    def test_removing_a_row_is_quiet(self):
+        self.assertEqual(self.mod.append_only_problems("plan.md", ["plan-1", "plan-2"], ["plan-2"]), [])
+
+    def test_reordering_old_rows_is_reported(self):
+        found = self.mod.append_only_problems("plan.md", ["plan-1", "plan-2"], ["plan-2", "plan-1"])
+        self.assertEqual(len(found), 1)
+        self.assertIn("相对顺序", found[0])
+
+    def test_inserting_in_the_middle_is_reported(self):
+        found = self.mod.append_only_problems("plan.md", ["plan-1"], ["plan-1", "plan-2", "plan-3"])
+        self.assertEqual(found, [])
+        found = self.mod.append_only_problems("plan.md", ["plan-1", "plan-3"], ["plan-1", "plan-2", "plan-3"])
+        self.assertEqual(len(found), 1)
+        self.assertIn("中间", found[0])
+
+    def test_a_ledger_outside_the_repository_is_skipped(self):
+        self.write("plan.md", ["| plan-1 | 甲 | 已完成 |"])
+        self.assertEqual(self.mod.ledger_order_problems(self.base), [])
+
+    def test_the_committed_text_is_compared_with_the_working_copy(self):
+        self.write("plan.md", ["| plan-1 | 甲 | 已完成 |", "| plan-2 | 乙 | 已完成 |"])
+        before = "## 已完成\n\n| plan-2 | 乙 | 已完成 |\n| plan-1 | 甲 | 已完成 |\n"
+        found = self.mod.ledger_order_problems(self.base, previous={"plan.md": before})
+        self.assertEqual(len(found), 1)
+        self.assertIn("plan.md", found[0])
+
+    def test_a_missing_order_ledger_is_not_a_problem(self):
+        self.assertEqual(self.mod.ledger_order_problems(self.base, previous={}), [])
+
+    def test_a_ledger_without_a_previous_version_is_skipped(self):
+        self.write("review-findings.md", ["| rf-1 | 甲 | 改了 | 已修复 |"])
+        self.assertEqual(self.mod.ledger_order_problems(self.base, previous={}), [])
+
+    def test_the_head_version_comes_from_git(self):
+        path = os.path.join(self.mod._config.DOCS_DIR, "managements", "plan.md")
+        done = mock.Mock(returncode=0, stdout="## 已完成\n")
+        with mock.patch.object(self.mod.subprocess, "run", return_value=done):
+            self.assertEqual(self.mod.committed_text(path), "## 已完成\n")
+        failed = mock.Mock(returncode=1, stdout="")
+        with mock.patch.object(self.mod.subprocess, "run", return_value=failed):
+            self.assertIsNone(self.mod.committed_text(path))
+        with mock.patch.object(self.mod.subprocess, "run", side_effect=OSError("no git")):
+            self.assertIsNone(self.mod.committed_text(path))
+
+
 if __name__ == "__main__":
     unittest.main()
