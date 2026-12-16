@@ -293,7 +293,7 @@ bookwright/scripts/install-hooks.sh     # core.hooksPath=.githooks
 | `prose_quality.py --ratchet` | 逐章长句比对着 `baselines/prose_chapters.json` 只许降（容差 0.5 个百分点，`prose_ratio_tolerance`）；综合分仍归记分板 | ● |
 | `artifact_manifest.py --check` | 产物是不是这一版正文生成的（正文摘要与交付记录比对） | ● |
 | `doc_registry.py` | 每个 `src/python/` 模块都在文件夹地图里被点名；地图写的用例总数等于实测 | ● |
-| `plan_coverage.py` | 计划项齐备、编号唯一、「在办」数字与实际一致、台账状态不矛盾 | ● |
+| `plan_coverage.py` | 计划项齐备、编号唯一、「在办」数字与实际一致、台账状态不矛盾、已完成／已修复表只许尾追加 | ● |
 | `doc_archive.py` | 已发布版本的归档布局与索引 | ● |
 | `source_refs.py` | 源码坐标与符号是否仍然有效（`--suggest`、`--update-baseline`、`--baseline`） | ● |
 | `version_consistency.py` | 工具/源码/文档三版本一致 | ● |

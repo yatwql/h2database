@@ -310,7 +310,7 @@
 | `_sentences` | 句子怎么切：句末边界（按语言包）、散文归约、段内折行先接回去；四个量句子的地方（`audit/prose_quality`、`audit/book_quality`、`manuscript/compare_prose`、`lib/metrics`）读同一份 | 折行是排版不是正文，`prose_sentences()` 因此先把一段的行接成一句再切，同一段折与不折给同一个读数 |
 | `core/docs_archive.py` | 把已完成的内容移进 `docs/archive/`：只给 `--topic` 时只迁迭代目录，`--version` 整版归档 | 纯文本变换 + 目录搬迁；幂等，`--dry-run` 只打印动作 |
 | `audit/doc_archive.py` | 归档布局门禁 | 版本目录名、三份台账与头行、索引可打开、已归档版本不得留在主文档 |
-| `audit/plan_coverage.py` | 计划覆盖门禁 | 每个 `docs/plan/<主题>/` 恰好一个所有者；计划项四段齐备；编号与概述一致 |
+| `audit/plan_coverage.py` | 计划覆盖门禁 | 每个 `docs/plan/<主题>/` 恰好一个所有者；计划项四段齐备；编号与概述一致；已完成／已修复表相对 `HEAD` 只许移除或尾追加 |
 | `manuscript/renumber.py` | 版本重编号与引用改写 | 由书级/版本 `[chapters.numbering]` 之差算映射，写 `state/<edition>/renumber.json` |
 | `_docfiles` | 文档门禁判的那一组文件：`docs/` 下的活文档 + 仓库根的 `README.md`／`CLAUDE.md`，`docs/archive/` 除外 | `audit/doc_drift.py` 与 `audit/traces.py` 判的是同一组，两个兄弟层互不导入，所以实现只有这一份（各持一个 `doc_files` 引用） |
 | `_version` | 工具链语义化版本（唯一定义处） | 与书籍版本（`book.toml`）、被分析源码版本三向分离 |
