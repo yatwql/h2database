@@ -30,7 +30,7 @@
 | --- | --- | --- |
 | `scripts/bookctl` | 封装 | 统一分发器，`<action>` 转发到 `app/cli.py` |
 | `scripts/launch.sh` | 封装 | 交互入口：默认 TUI，`cli <action>` / `web` 切渠道 |
-| `scripts/bootstrap.sh` | 封装 | 建 `.venv`、装依赖与浏览器；`--with-epubcheck` 另装阅读侧校验工具 |
+| `scripts/bootstrap.sh` | 封装 | 建 `.venv`、装 `requirements*.txt`；`--with-epubcheck` 另装阅读侧校验工具 |
 | `scripts/python` | 封装 | 一次性的项目解释器命令，避免落到系统 `python3` |
 | `scripts/check.sh` / `.ps1` | 封装 | 唯一档位入口：`p0/p1/p2`（或 `fast/full/release`）与 `docs`、`manuscript`、`config`、`tests`、`code`、`quick`，其余参数透传给 `check_runner`（`--json` 机读） |
 | `scripts/_python.sh` | 封装 | 解释器解析（`.venv` 优先，`$PYTHON` 可覆盖），被上述脚本引用 |
@@ -101,7 +101,7 @@
 | --- | --- |
 | `bookctl` / `bookctl.ps1` | 统一分发器：`bookctl <action>` 转发到 `app/cli.py`，解释器按 `scripts/_python.sh` 解析 |
 | `launch.sh` / `launch.ps1` | 交互入口：默认进 TUI，`launch.sh cli <action>` / `launch.sh web` 切渠道 |
-| `bootstrap.sh` / `bootstrap.ps1` | 建 `.venv`、装依赖、装 chromium（首次使用跑一次）；`--with-epubcheck`（或 `BOOK_EPUBCHECK=1`）另把 `epubcheck` 下到 `books/<书标识>/tmp/epubcheck/`，EPUB 的阅读侧校验才有读数 |
+| `bootstrap.sh` / `bootstrap.ps1` | 建 `.venv`、装 `requirements*.txt`（首次使用跑一次）；`--with-epubcheck`（或 `BOOK_EPUBCHECK=1`）另把 `epubcheck` 下到 `bookwright/data/tmp/epubcheck/`，EPUB 的阅读侧校验才有读数 |
 | `python` | 临时命令用项目解释器：`bookwright/scripts/python - <<'PY'`。解析规则同 `_python.sh`（`.venv` 优先、缺失即报错），免得一次性片段跑到系统的 `python3` 上——两者的依赖版本不同，同一个脚本会给出不同答案而输出里看不出来 |
 | `_python.sh` / `_python.ps1` | 解释器解析（被上列 `.sh` 引用）：`.venv/bin/python` 优先，可用 `$PYTHON` 显式覆盖；`.venv` 缺失就报错并提示 `bootstrap.sh`。与 `make.py` 共用一个放行开关 `BOOK_ALLOW_SYSTEM_PYTHON=1`（它是给 CI 调试用的，交付流程不用） |
 | `new-book.sh` / `.ps1` | 脚手架：生成新书（或翻译版）的四份文档侧配置 + 按目标语言派生的 `style.json` |
@@ -111,7 +111,7 @@
 | `src/python/manuscript/split_long.py` | 拆长句：按段落合并后在子句边界把「，」「、」「；」改成句号，冒号不切，每条只改一个字 |
 | `src/python/core/commit_domain.py` | 一次提交只落在一个域里：按暂存路径判工具链代码／测试／配置／文档、书籍、基础设施六个域，跨域即拒绝（`pre-commit` 调用，秒级） |
 | `src/python/audit/judgement_map.py` | 判据读物表：各门禁的 `READS` 声明汇成 `technical.md` §4.5 的表，缺声明或表过时即红 |
-| `run-long.sh` / `.ps1` | 长命令后台化：`start <标签> -- <命令>` 起一个带日志与 pid 的步骤，`status` 读结论、`stop` 收人 |
+| `run-long.sh` / `.ps1` | 长命令后台化：`start <标签> -- <命令>` 起一个带日志与 pid 的步骤，`status` 读结论、`stop` 停进程组 |
 | `check.sh` / `check.ps1` | 唯一档位入口：`p0`、`p1`、`p2`（或 `fast`、`full`、`release`）与 `docs`、`manuscript`、`config`、`tests`、`code`、`quick`，其余参数透传 |
 | `release.sh` / `.ps1` | 发布流程：`status` / `gate`（P2）/ `publish --title`（P2 + 写发布清单）/ `manifest` |
 | `install-hooks.sh` / `.ps1` | 把 `core.hooksPath` 指到仓库内的 `.githooks/`（pre-commit=P0，pre-push=P1） |
