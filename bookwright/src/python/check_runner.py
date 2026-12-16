@@ -45,7 +45,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 import check_lanes as _lanes
 import check_record as _record
-from check_phases import PHASES, phases_for  # noqa: F401 - re-exported for callers
+from check_phases import COVERAGE_STEP, PHASES, phases_for  # noqa: F401 - re-exported for callers
 from lib import _churn, _config, _coverage, _errors, _fsutil, _log, _parallel, status
 from lib._changes import changed_files, pushed_files, repo_root, staged_files
 
@@ -292,10 +292,6 @@ def artifact_paths(step: str) -> tuple[str, ...]:
 # silently skips. Everything else in `check` reads the merged manuscript, the HTML or the
 # source tree, all of which `build` has already written.
 DELIVERY_GATES = "versions,stability,content_volume"
-
-
-# Per-file coverage on the files a change set touched: a push step only (minutes).
-COVERAGE_STEP = "cover-changed"
 
 
 # What a reused `p1` proves, and what it does not. A passing `p1` on the same clean
