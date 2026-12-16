@@ -418,7 +418,8 @@ class LanesTest(unittest.TestCase):
 
     def test_only_the_release_tier_is_split_into_phases(self):
         self.assertNotIn("p0", self.runner.PHASES)
-        self.assertNotIn("p1", self.runner.PHASES)
+        self.assertIn(("lint", "gates"), self.runner.PHASES["p1"][1])
+        self.assertIn(("tests", "cover-changed"), self.runner.PHASES["mixed"][0])
         steps = self.runner.MODES["p2"][1]
         # `deliver` writes the pdf/epub `artifact-gates` reads, and it may not run beside
         # a pytest session (those snapshot `dist/` and fail on a neighbour's write).
@@ -480,7 +481,7 @@ class CrossTierReuseTest(unittest.TestCase):
     def release_steps(self, previous: dict, **kwargs) -> list[str]:
         seen = []
 
-        def fake_step(step, log_path, timeout=0, marker="", domains=None, junit=""):
+        def fake_step(step, log_path, timeout=0, marker="", domains=None, junit="", measured=False):
             seen.append(step)
             return {"step": step, "code": 0, "seconds": 0.0}
 
@@ -557,7 +558,7 @@ class CrossTierReuseTest(unittest.TestCase):
         """`order` is its own lane: only a `tests` this run did not run can hand it one."""
         handed: dict[str, str] = {}
 
-        def fake_step(step, log_path, timeout=0, marker="", domains=None, junit=""):
+        def fake_step(step, log_path, timeout=0, marker="", domains=None, junit="", measured=False):
             handed[step] = junit
             return {"step": step, "code": 0, "seconds": 0.0}
 
@@ -837,7 +838,7 @@ class AutoModeTest(unittest.TestCase):
     def test_a_mixed_push_runs_the_union_through_run(self):
         seen = []
 
-        def fake_step(step, log_path, timeout=0, marker="", domains=None, junit=""):
+        def fake_step(step, log_path, timeout=0, marker="", domains=None, junit="", measured=False):
             seen.append((step, marker, domains))
             return {"step": step, "code": 0, "seconds": 0.0}
 
@@ -858,12 +859,57 @@ class AutoModeTest(unittest.TestCase):
         ):
             summary = self.runner.run("auto", archive=False)
         self.assertEqual(summary["mode"], self.runner.MIXED_MODE)
+        by_step = {step: (marker, domains) for step, marker, domains in seen}
         self.assertEqual(
-            [step for step, _marker, _domains in seen],
-            ["lint-changed", "gates-changed", "lint", "fast-gates", "tests"],
+            set(by_step),
+            {"lint-changed", "gates-changed", "lint", "fast-gates", "tests"},
         )
-        self.assertEqual(seen[-1][1], "tier_fast")
-        self.assertEqual(seen[-1][2], ("docs", "code"))
+        self.assertEqual(by_step["tests"], ("tier_fast", ("docs", "code")))
+
+    def run_auto_code(self, env=None):
+        seen = []
+
+        def fake_step(step, log_path, timeout=0, marker="", domains=None, junit="", measured=False):
+            seen.append((step, marker, domains, measured))
+            return {"step": step, "code": 0, "seconds": 0.0}
+
+        extra = {"COVERAGE_RUN": "", "BOOK_TEST_MODE": "", **dict(env or {})}
+        with (
+            mock.patch.object(
+                self.runner, "pushed_files", return_value=[self.fragment("code")]
+            ),
+            mock.patch.object(self.runner, "changed_files", return_value=[]),
+            mock.patch.object(self.runner, "covers_source", return_value=True),
+            mock.patch.object(self.runner, "_repeated_run", return_value={}),
+            mock.patch.object(self.runner._record, "tracked_files", return_value=[]),
+            mock.patch.object(self.runner._record, "borrowed_from_tier", return_value=()),
+            mock.patch.object(self.runner._record, "same_input_steps", return_value={}),
+            mock.patch.object(self.runner, "run_step", side_effect=fake_step),
+            mock.patch.dict(self.runner.os.environ, extra, clear=False),
+            redirect_stdout(io.StringIO()),
+        ):
+            self.runner.run("auto", archive=False)
+        return seen
+
+    def test_push_coverage_is_off_by_default_and_on_when_asked(self):
+        seen = self.run_auto_code()
+        self.assertNotIn(self.runner.COVERAGE_STEP, [step for step, *_ in seen])
+        seen = self.run_auto_code({"BOOK_COVERAGE_PUSH": "1"})
+        self.assertIn(self.runner.COVERAGE_STEP, [step for step, *_ in seen])
+        tests = [row for row in seen if row[0] == "tests"][0]
+        self.assertTrue(tests[3])
+
+    def test_measured_tests_and_judge_only_cover_share_one_run(self):
+        command = ["python", "-m", "pytest", "--cov=src/python"]
+        with mock.patch.object(
+            self.runner._coverage, "measured_tests_command", return_value=command
+        ):
+            self.assertEqual(
+                self.runner._command("tests", "tier_fast", measured=True), command
+            )
+        cover = self.runner._command(self.runner.COVERAGE_STEP, measured=True)
+        self.assertIn("--judge-only", cover)
+        self.assertNotIn("--judge-only", self.runner._command(self.runner.COVERAGE_STEP))
 
     def test_infrastructure_and_the_unknown_fall_back_to_the_merge_gate(self):
         self.assertEqual(self.pick(".github/workflows/bookwright.yml"), "p1")

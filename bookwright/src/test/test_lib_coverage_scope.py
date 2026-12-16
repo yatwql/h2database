@@ -208,6 +208,23 @@ class NarrowedJudgingTest(unittest.TestCase):
         floor.assert_not_called()
         self.assertIn("重记基线写全树", buffer.getvalue())
 
+    def test_judge_only_reads_the_existing_data_and_skips_the_suite(self):
+        buffer = io.StringIO()
+        with (
+            mock.patch.object(_coverage, "thin_files", return_value=[]),
+            mock.patch.object(
+                _coverage, "coverage_ratchet", return_value=([], self.baseline)
+            ),
+            mock.patch.object(
+                _proc, "run_in_own_group", side_effect=AssertionError("must not measure")
+            ),
+            mock.patch.object(_coverage.subprocess, "run", return_value=completed(0)),
+            redirect_stdout(buffer),
+        ):
+            self.assertEqual(_coverage.coverage(judge_only=True), 0)
+        with redirect_stdout(io.StringIO()):
+            self.assertEqual(_coverage.coverage(judge_only=True, update_baseline=True), 2)
+
     def test_the_note_names_the_tier_that_was_measured(self):
         with (
             mock.patch.object(_coverage, "coverage_baseline_path", return_value=self.baseline),
