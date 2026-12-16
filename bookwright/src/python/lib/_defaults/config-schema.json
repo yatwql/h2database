@@ -61,7 +61,6 @@
    "toolchain.thin_section_chars": "lib/metrics.py",
    "paths.books": "lib/_books.py",
    "tmp.retention_days": "lib/_fsutil.py",
-   "toolchain.diagram_form": "render/merge.py",
    "toolchain.baseline_drift_pct": "audit/prose_quality.py"
   },
   "book.toml": {
