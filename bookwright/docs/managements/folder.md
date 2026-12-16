@@ -361,7 +361,7 @@ bookwright/docs/managements/        # 管理文档；总索引在 bookwright/REA
 
 夹具与工具以 `_` 开头，其余是测试模块；目的取模块 docstring 首行。
 
-共 310 个测试模块、8 个夹具/工具模块。
+共 308 个测试模块、8 个夹具/工具模块。
 
 ### 夹具与工具
 
@@ -394,7 +394,6 @@ bookwright/docs/managements/        # 管理文档；总索引在 bookwright/REA
 | `test_render_merge.py` | 合并稿的图源形态：一张图两种写法（图片 + ASCII 回退）由书的 `book.toml [book] diagram_form` 选一个。 |
 | `test_render_pdf_toc_links.py` | The TOC-link pass replaces its own annotations instead of stacking a second copy. |
 | `test_render_table_widths.py` | Table column shares: weighted by the widest cell, clamped to the configured band. |
-| `test_app_scaffold.py` | The scaffold generator: the files it writes and its CLI output. |
 | `test_app_tui_interaction.py` | Interactive menu: arrows navigate, one key runs, every run reports back. |
 | `test_app_tui_content_report.py` | TUI 全维度报告入口：质量屏菜单行、完整报告进入可滚动查看器、失败码处理。 |
 | `test_app_tui_keys.py` | Key decoding: one press per event, arrows recognised, line mode for pipes. |
@@ -405,7 +404,7 @@ bookwright/docs/managements/        # 管理文档；总索引在 bookwright/REA
 | `test_app_tui_archives.py` | 归档屏的行与三个键：一份日期一行、回收站行给出份数、读不出时不崩、不是归档副本的行拒绝删除／恢复，删除与清空都先问一次。 |
 | `test_app_web.py` | The Web console: the page, the JSON API and the bind/shutdown path. |
 | `test_app_web_content_report.py` | Web 内容报告接口与页面按钮：响应形状、失败分支与页面控件。 |
-| `test_audit_balance.py` | Unit tests for the helper functions behind the audits. |
+| `test_audit_balance.py` | Balance audit helpers and the JSON/baseline/diff CLI modes. |
 | `test_audit_book_quality.py` | Book quality gate: the manuscript metrics and the thresholds they feed. |
 | `test_audit_book_layout.py` | Book layout gate: a book's top-level entries must come from its own `[paths]`. |
 | `test_audit_chapter_kpi.py` | The chapter KPI ledger: every column from its owning reading, the low mark in both directions, and the column it never judges. |
@@ -460,7 +459,7 @@ bookwright/docs/managements/        # 管理文档；总索引在 bookwright/REA
 | `test_audit_figures_audit.py` | Tests for the print/delivery gates: _audit_ascii, verify_epub, verify_pdf. |
 | `test_audit_file_length.py` | The file-length budget gate and the ledger writer it points at: budgets, growth rows, |
 | `test_audit_gate_trace.py` | Gate trace: the testplan and make.py must name the same gates. |
-| `test_audit_index_xrefs.py` | Branch coverage for the audit/report paths. |
+| `test_audit_index_xrefs.py` | Index cross-reference gate: parser fixtures, edge branches and CLI output. |
 | `test_audit_links.py` | End-to-end tests: run the delivery scripts against a fixture book. |
 | `test_audit_llm_policy_branches.py` | llm_policy: the branches behind the report (git, the example key file, --json). |
 | `test_audit_llm_policy_units.py` | LLM policy: allowed layers, secret-file hygiene and the CLI. |
@@ -518,7 +517,8 @@ bookwright/docs/managements/        # 管理文档；总索引在 bookwright/REA
 | `test_core_review_merge.py` | Merging a review with the gates: what both sides flag is the must-fix list. |
 | `test_core_review_paragraph.py` | Reviewing a section: findings need a quote from the text, and the manuscript stays put. |
 | `test_core_wrappers.py` | The core modules behind the thin wrappers: bootstrap plan/install/epubcheck, long-run start/status/stop, content-edit and check-book gates, hook installer, detached-process helpers. |
-| `test_core_scaffold_branches.py` | scaffolding a new book: the refusals, the source line, the book it creates. |
+| `test_core_scaffold.py` | Core scaffold generator: generated files, derived style, sources block and CLI output. |
+| `test_core_scaffold_branches.py` | Scaffolding a new book: refusals, source line, document-side files and created book. |
 | `test_core_snapshot_compare.py` | Comparing with a snapshot: the side it carries, the arguments, the report file and the refusal. |
 | `test_core_snapshots.py` | Snapshot service: list, the three kinds of creation, the name rules, delete into the trash, and trash list/restore/empty. |
 | `test_docs_root_contract.py` | Every document gate reads its tree from `book.toml [paths] docs`, not from a spelled-out `docs/`. |
@@ -530,7 +530,6 @@ bookwright/docs/managements/        # 管理文档；总索引在 bookwright/REA
 | `test_gate_error_branches.py` | Error and edge branches of the volume, settings and version gates. |
 | `test_gate_structural_branches.py` | Branches of the structure and source-reference gates that a healthy book skips. |
 | `test_generic_source.py` | Genericity regression: stage 1 must work on a source tree the book does not name. |
-| `test_ingest_analysis.py` | Branch coverage for the audit/report paths. |
 | `test_ingest_chapters_appendix.py` | Appendix rendering: coordinates table, exercises and summary from the inventory. |
 | `test_ingest_chapters_cli.py` | The ingest run as the operator drives it: dry runs over marked files, the |
 | `test_ingest_chapters_helpers.py` | Chapter-rendering helpers: the small rules that decide what a rendered page says. |
@@ -614,9 +613,8 @@ bookwright/docs/managements/        # 管理文档；总索引在 bookwright/REA
 | `test_manuscript_glossary_builder.py` | Unit tests for the helper functions behind the audits. |
 | `test_manuscript_glossary_modes.py` | Branch coverage for the audit/report paths. |
 | `test_manuscript_glossary_parser.py` | Tests for the markdown parsers the audits rely on. |
-| `test_manuscript_index.py` | Error and fallback paths of the delivery scripts. |
+| `test_manuscript_index.py` | Index generator: entries, ordering and CLI error paths. |
 | `test_manuscript_index_builder.py` | Branch coverage for the audit/report paths. |
-| `test_manuscript_index_parser.py` | Tests for the markdown parsers the audits rely on. |
 | `test_manuscript_renumber.py` | Chapter renumbering: the mapping and the reference rewrite it drives. |
 | `test_manuscript_snapshot_artifacts.py` | An artifact snapshot freezes built files, which are mostly binary. |
 | `test_manuscript_snapshot_flow.py` | Snapshot flow: import an archive, verify it, and record its volume ledger. |
