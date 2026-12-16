@@ -55,13 +55,14 @@ class ContentReportMenuTest(unittest.TestCase):
         with (
             mock.patch.object(self.tui.actions, "run", return_value=(0, report)) as run,
             mock.patch.object(self.tui, "viewer") as viewer,
+            mock.patch.object(self.tui, "_terminal_columns", return_value=100),
         ):
             quit_now, screen, status = self.tui.handle(
                 "content-report", "产物与手稿全维度分析", "quality"
             )
         self.assertFalse(quit_now)
         self.assertEqual(screen, "quality")
-        run.assert_called_once_with("content-report")
+        run.assert_called_once_with("content-report", width=100)
         viewer.assert_called_once_with(report, "产物与手稿全维度分析")
         self.assertIn("已查看", status)
 
@@ -70,10 +71,11 @@ class ContentReportMenuTest(unittest.TestCase):
         with (
             mock.patch.object(self.tui.actions, "run", return_value=(0, report)) as run,
             mock.patch.object(self.tui, "viewer") as viewer,
+            mock.patch.object(self.tui, "_terminal_columns", return_value=100),
         ):
             code, out = self.press("7", "5", "\x00", "q")
         self.assertEqual(code, 0)
-        run.assert_called_once_with("content-report")
+        run.assert_called_once_with("content-report", width=100)
         viewer.assert_called_once_with(report, "产物与手稿全维度分析")
         shown = viewer.call_args.args[0]
         self.assertIn("第 1 行", shown)

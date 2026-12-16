@@ -40,6 +40,11 @@ class ContentReportActionTest(unittest.TestCase):
             code, text = self.actions.run("content-report", json=True)
         self.assertEqual((code, text), (0, '{"ok": true}'))
         self.assertEqual(run.call_args.args, ("audit/content_report.py", "--json"))
+        with mock.patch.object(self.actions, "_run", return_value=(0, "# 报告\n")) as run:
+            self.actions.run("content-report", width=72)
+        self.assertEqual(
+            run.call_args.args, ("audit/content_report.py", "--width", "72")
+        )
 
     def test_on_progress_is_forwarded_as_on_line(self):
         def show(_line):

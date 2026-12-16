@@ -52,14 +52,16 @@ class ContentReportTest(unittest.TestCase):
         with open(os.path.join(dist, "book.md"), "w", encoding="utf-8") as handle:
             handle.write("# 标题\n\n正文\n")
         with open(os.path.join(dist, "book.html"), "w", encoding="utf-8") as handle:
-            handle.write("<h1>x</h1><a href=\"y\">y</a><pre>z</pre><table></table>")
+            handle.write('<h1>x</h1><a href="y">y</a><pre>z</pre><table></table>')
         config = self.report._config.current()
         with (
             mock.patch.object(config, "merged_md", return_value=os.path.join(dist, "book.md")),
             mock.patch.object(config, "merged_html", return_value=os.path.join(dist, "book.html")),
             mock.patch.object(config, "merged_epub", return_value=os.path.join(dist, "none.epub")),
             mock.patch.object(config, "merged_pdf", return_value=os.path.join(dist, "none.pdf")),
-            mock.patch.object(config, "merged_print_pdf", return_value=os.path.join(dist, "none-print.pdf")),
+            mock.patch.object(
+                config, "merged_print_pdf", return_value=os.path.join(dist, "none-print.pdf")
+            ),
         ):
             data = self.report.build_report()
         products = {row["name"]: row for row in data["products"]}
@@ -72,10 +74,38 @@ class ContentReportTest(unittest.TestCase):
             "book": {"title": "测试书", "root": "/tmp/x"},
             "artifacts_state": {},
             "products": [
-                {"name": "Markdown", "path": "x.md", "exists": True, "size_bytes": 12, "metrics": {"lines": 2}}
+                {
+                    "name": "Markdown",
+                    "path": "x.md",
+                    "exists": True,
+                    "size_bytes": 12,
+                    "metrics": {"lines": 2},
+                }
             ],
-            "manuscript": {"chapters": [{"file": "ch1.md", "exists": True, "lines": 10, "chars": 20, "coords": 1, "table_rows": 0, "fences": 0, "long_sentence_ratio": None, "coords_per_1000_chars": None, "symbols_per_1000_chars": None}]},
-            "logs": {"path": "log", "lines": 1, "warnings": 0, "errors": 0, "last_action": "build", "last_rc": 0},
+            "manuscript": {
+                "chapters": [
+                    {
+                        "file": "ch1.md",
+                        "exists": True,
+                        "lines": 10,
+                        "chars": 20,
+                        "coords": 1,
+                        "table_rows": 0,
+                        "fences": 0,
+                        "long_sentence_ratio": None,
+                        "coords_per_1000_chars": None,
+                        "symbols_per_1000_chars": None,
+                    }
+                ]
+            },
+            "logs": {
+                "path": "log",
+                "lines": 1,
+                "warnings": 0,
+                "errors": 0,
+                "last_action": "build",
+                "last_rc": 0,
+            },
             "findings": ["ok"],
             "conclusion": "ok",
             "suggestions": [],
@@ -90,7 +120,20 @@ class ContentReportTest(unittest.TestCase):
         for flags, check in (([], "产物总览"), (["--json"], "book")):
             out = io.StringIO()
             with (
-                mock.patch.object(self.report, "build_report", return_value={"book": {"title": "x"}, "products": [], "manuscript": {"chapters": []}, "logs": {}, "findings": [], "conclusion": "ok", "suggestions": [], "artifacts_state": {}}),
+                mock.patch.object(
+                    self.report,
+                    "build_report",
+                    return_value={
+                        "book": {"title": "x"},
+                        "products": [],
+                        "manuscript": {"chapters": []},
+                        "logs": {},
+                        "findings": [],
+                        "conclusion": "ok",
+                        "suggestions": [],
+                        "artifacts_state": {},
+                    },
+                ),
                 redirect_stdout(out),
             ):
                 self.assertEqual(self.report.main(flags), 0)
@@ -113,9 +156,7 @@ class ReportReadingsTest(unittest.TestCase):
         return path
 
     def test_product_measurements_come_from_the_shared_metrics(self):
-        path = self.write(
-            "book.md", "# A\n## B\n### C\n**图 1-1:** 展示布局**\n| a |\n```\n"
-        )
+        path = self.write("book.md", "# A\n## B\n### C\n**图 1-1:** 展示布局**\n| a |\n```\n")
         item = self.report._product("Markdown", path)
         self.assertTrue(item["exists"])
         self.assertEqual(item["metrics"]["kind"], "md")
@@ -174,7 +215,11 @@ class ReportReadingsTest(unittest.TestCase):
         md = self.report.render_markdown(data)
         for name in ("Markdown", "HTML", "EPUB", "标准版 PDF", "印刷版 PDF"):
             self.assertIn(f"### {name}", md)
-        self.assertIn("paired=2", md)
+        self.assertIn("已配图片 2（合计 2）", md)
+        narrow = self.report.render_markdown(data, width=48)
+        self.assertIn("### 标准版 PDF", narrow)
+        self.assertNotIn("| --- |", narrow)
+        self.assertLessEqual(max(len(line) for line in narrow.splitlines()), 48)
 
 
 if __name__ == "__main__":
