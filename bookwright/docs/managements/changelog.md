@@ -17,7 +17,7 @@
 - **`diagram_form` 只归书**：移除 `base.json [toolchain].diagram_form`、打包默认与登记行，`structure.py`/`merge.py` 统一经 `figurequality.configured_form()` 读书的 `book.toml [book] diagram_form`（缺省 `ascii`）。同时删去 `llm_settings.json` 里被路由项遮蔽的 `review.thinking=low`，手册说明 thinking 优先级，并校正 provider 文档。
 - **会话临时产物按归属分两处**：工具链/树级临时文件归 `bookwright/data/tmp/`，书籍专属临时（构建中间值、生成备份、weld/pdf-pages/epubcheck 等）归 `books/<书标识>/tmp/`；`CLAUDE.md`、`folder.md`、`technical.md` 同步口径。
 - **文档口径校正**：`CLAUDE.md` 的会话产物路径改到 `books/<书标识>/tmp/`；TUI 手册示意屏的产物路径改为书 `dist/`、版本号跟当前软件版本。
-- **测试覆盖率补齐到 100%，红线从 90 收到 100**：补全 content_report、check_runner、bootstrap、run_long、progress、check_record、_coverage、_push_hint、metrics 与至 100% 的用例；本书 `coverage_fail_under`／`coverage_min_per_file` 调为 `100`（打包默认仍为 88／72，供新书继承），逐文件基线按满覆盖重记。
+- **测试覆盖率补齐到 100%，红线从 90 收到 100**：补全 content_report、check_runner、bootstrap、run_long、progress、check_record、_coverage、_push_hint、metrics 与至 100% 的用例；本书 `coverage_fail_under`／`coverage_min_per_file` 调为 `100`（打包默认仍为 88／72，供新书继承），逐文件基线按满覆盖重记。（`rf-391`）
 - **交付顺序与进度编号一致**：`deliver` 组先生成/校验 EPUB（3/5）再做标准版 PDF（4/5），与菜单和进度表的产物顺序一致；epubcheck 缺失时仍只跳过阅读侧校验并说明。
 - **目录归属校正**：epubcheck 下载到书籍的 `books/<书标识>/tmp/epubcheck/`（不再落工具链 `data/tmp/`）；两份遗留入库的派生状态（`state/source-inventory.json`、`state/outline.json`，含本机绝对路径）移出版本库；`folder.md` 顶层树改写为实际的容器布局（书目录 vs 树共享 `data/`，产物/派生状态/缓存的入库边界）。
 - **收敛脚本目录**：删去 `eval-score` / `test-eval-coverage` / `test-eval-order`（分别回到 `make.py report` / `make.py cover` / `order_dependence.py`）与 7 个 `check-*` 档位别名（收进 `check.sh <mode>` / `check.ps1 -Mode`），`scripts/` 从 45 个文件减到 25 个；`new-book` 保留。
