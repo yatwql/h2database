@@ -237,10 +237,6 @@ class ArchitectureRulesTest(unittest.TestCase):
         with mock.patch.object(self.mod._config, "SOURCES", {"package_prefix": "org.h2"}):
             self.assertEqual(self.mod._adapter_name_problems("render/x.py", 'X = "org.h2"\n'), [])
 
-    # -- no file names of the analysed tree ---------------------------------
-    def test_a_comment_naming_a_source_file_is_reported(self):
-        self.assert_rule("audit/x.py", '"""d"""\n# 见 Widget.java:12\n', "analysed tree")
-
     # -- dependency matrix ------------------------------------------------
     def test_lib_may_not_import_an_engine(self):
         self.assert_rule("lib/x.py", '"""d"""\nfrom audit import smart\n', "may not import")

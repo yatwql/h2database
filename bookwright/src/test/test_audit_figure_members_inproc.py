@@ -82,11 +82,11 @@ class WideCase(unittest.TestCase):
 
 
 class WideCheckTest(WideCase):
-    def test_the_two_kinds_are_counted_apart(self):
+    def test_wide_check_counts_wide_and_truncated_apart(self):
         report = self.mod.wide_check([self.chapter_path()], self.known())
         self.assertEqual(report["files"]["ch1-test.md"], {"wide": 2, "truncated": 1})
 
-    def test_a_conceptual_figure_is_not_accused(self):
+    def test_wide_check_skips_a_sketch_figure(self):
         self.manuscript(chapter("1-1", CUT, sketch=True))
         report = self.mod.wide_check([self.chapter_path()], self.known())
         self.assertEqual(report["files"]["ch1-test.md"], {"wide": 0, "truncated": 0})
@@ -101,7 +101,7 @@ class RatchetTest(WideCase):
         rises = self.mod.wide_rises(counts, {"ch1-test.md": {"wide": 1, "truncated": 0}})
         self.assertEqual(len(rises), 2)
 
-    def test_recording_is_refused_when_the_tree_spelled_nothing(self):
+    def test_save_wide_refuses_a_tree_with_no_names(self):
         self.assertIsNone(self.mod.save_wide({"ch1-test.md": {"wide": 1, "truncated": 0}}, set()))
 
     def test_no_record_reads_as_no_acceptance(self):
@@ -232,7 +232,7 @@ class RefusalTest(unittest.TestCase):
         with open(path, "w", encoding="utf-8") as handle:
             handle.write(text)
 
-    def test_recording_is_refused_when_the_tree_spells_nothing(self):
+    def test_update_baseline_exits_two_when_tree_has_no_names(self):
         self.write(
             "data/book/book.toml",
             '[book]\ntitle = "测试之书"\nversion = "0.1"\nmerged_name = "b"\n\n'
@@ -255,6 +255,10 @@ class TextReportTest(WideCase):
         buffer = io.StringIO()
         with redirect_stdout(buffer):
             self.mod.main(["--wide"])
-        self.assertTrue(buffer.getvalue().strip())
+        report = buffer.getvalue()
+        self.assertIn("ch1-test.md", report)
+        self.assertIn("宽   2", report)
+        self.assertIn("其中疑似切断   1", report)
+        self.assertIn("被盒宽切断的 1 个", report)
 if __name__ == "__main__":
     unittest.main()

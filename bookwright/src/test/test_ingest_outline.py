@@ -71,8 +71,8 @@ class OutlineTest(unittest.TestCase):
         payload.pop("org.example.core")
         self.inventory({"packages": payload})
         outline = self.mod.build_outline()
-        missing = [ch["missing_packages"] for ch in outline["chapters"] if ch["missing_packages"]]
-        self.assertTrue(missing)
+        missing = [pkg for ch in outline["chapters"] for pkg in ch["missing_packages"]]
+        self.assertIn("org.example.core", missing)
 
     def test_ownership_conflicts_are_reported(self):
         self.inventory({"packages": self.packages()})

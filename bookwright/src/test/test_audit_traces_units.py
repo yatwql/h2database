@@ -141,7 +141,8 @@ class TracesUnitTest(unittest.TestCase):
     def test_docstring_lines_are_scanned(self):
         trigger = "迁移" + "自"  # built at runtime: the literal must not appear in code
         findings = self.scan_code('"""' + trigger + ' old_module"""\n')
-        self.assertTrue(findings)
+        self.assertEqual(findings[0]["kind"], "migration-note")
+        self.assertIn("old_module", findings[0]["text"])
 
     def test_plain_code_is_clean(self):
         self.assertEqual(self.scan_code("x = 1\ny = 2\n"), [])

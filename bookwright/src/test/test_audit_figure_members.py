@@ -46,7 +46,7 @@ class FigureNamesTest(unittest.TestCase):
         names = self.mod.figure_names(["┌──────┐", "│ YES  │", "└──────┘", "COW + Derby"])
         self.assertEqual(names, set())
 
-    def test_statement_rows_are_not_read_as_drawing(self):
+    def test_figure_names_ignore_statement_rows(self):
         names = self.mod.figure_names(["<!-- 源：A.java:1-2 -->", "│  draw()  │"])
         self.assertNotIn("源", names)
 
@@ -175,7 +175,7 @@ class WideNamesTest(unittest.TestCase):
         self.assertIn("ColverResolver", self.mod.wide_names(body))
         self.assertEqual(figure_members.figure_names(body), set())
 
-    def test_statement_rows_are_not_read_as_drawing(self):
+    def test_wide_names_ignore_statement_rows(self):
         names = self.mod.wide_names(["<!-- 源：ValueInteger:1-2 -->", "│ drawBox │"])
         self.assertNotIn("ValueInteger", names)
         self.assertIn("drawBox", names)
@@ -242,7 +242,7 @@ class PrefixCutTest(unittest.TestCase):
         """A caps word is something the drawing says; only a real prefix makes it a cut."""
         self.assertEqual(self.cuts("│  ACID  │", "│  ACTIVE  │"), set())
 
-    def test_statement_rows_are_not_read_as_drawing(self):
+    def test_prefix_cuts_ignore_statement_rows(self):
         self.assertEqual(self.cuts("<!-- 源：Collection:1-2 -->"), set())
 
     def test_a_complete_label_sharing_a_head_is_not_a_cut(self):

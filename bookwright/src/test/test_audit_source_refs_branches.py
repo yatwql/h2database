@@ -30,7 +30,7 @@ if TOOLS_DIR not in sys.path:
 
 
 class TestSourceFreshnessReport(FixtureCase):
-    def test_print_report_branches(self):
+    def test_print_report_lists_statuses_and_extra_sources(self):
         sfc = self.module('source_refs')
         ref_ok = sfc.Reference('ch.md', 1, 'A', 2)
         ref_missing = sfc.Reference('ch.md', 2, 'B', 5)

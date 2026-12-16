@@ -886,7 +886,9 @@ class PdfPartScaleEdgeTest(FixtureCase):
     def test_chapter_blocks_read_fences_and_tables(self):
         module = importlib.import_module("audit.pdf_part_scale")
         blocks = module.chapter_blocks("```text\nabc\n```\n| a | b |\n| --- | --- |\n| 1 | 2 |\n")
-        self.assertTrue(blocks)
+        kinds = [kind for kind, _lines in blocks]
+        self.assertIn("清单", kinds)
+        self.assertIn("表格", kinds)
 
     def test_block_size_of_a_listing_uses_the_code_size(self):
         module = importlib.import_module("audit.pdf_part_scale")

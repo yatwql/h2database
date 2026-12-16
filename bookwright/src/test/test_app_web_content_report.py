@@ -118,7 +118,7 @@ class ContentReportRouteTest(unittest.TestCase):
         self.assertIn("invalid JSON", json.loads(raw)["output"])
         run.assert_not_called()
 
-    def test_a_request_naming_a_directory_that_is_no_book_is_refused(self):
+    def test_content_report_request_for_a_directory_that_is_no_book_is_refused(self):
         empty = os.path.join(self.tmp.name, "no-book-here")
         os.makedirs(empty, exist_ok=True)
         with mock.patch.object(self.web.actions, "run") as run:

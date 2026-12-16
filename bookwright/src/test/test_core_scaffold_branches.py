@@ -89,7 +89,7 @@ class ScaffoldBranchesTest(unittest.TestCase):
             self.mod.scaffold(self.target(), "新书", "zh", True)
         self.assertIn("cannot list", str(caught.exception))
 
-    def test_scaffolding_writes_the_five_documentside_files(self):
+    def test_scaffolding_writes_the_five_document_side_files(self):
         created = self.mod.scaffold(self.target(), "新书", "zh", False)
         for rel in (
             "data/book/book.toml",

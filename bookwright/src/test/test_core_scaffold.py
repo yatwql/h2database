@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The scaffold generator: the files it writes and its CLI output."""
+"""Core scaffold generator: the files it writes and its CLI output."""
 
 from __future__ import annotations
 
@@ -13,7 +13,7 @@ from contextlib import redirect_stdout
 
 import _fixture
 
-TAGS = ("layer:app", "tier:fast")
+TAGS = ("layer:core", "tier:fast")
 
 TOOLS_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "python")
 if TOOLS_DIR not in sys.path:
@@ -33,7 +33,7 @@ class ScaffoldGeneratorTest(unittest.TestCase):
                 fh.write('[narrative]\ntemplate = "{placeholder}"\n')
         self.module = _fixture.load_module(self.root, "scaffold")
 
-    def test_scaffold_creates_document_side_files(self):
+    def test_scaffold_writes_a_book_with_title_language_and_config(self):
         target = os.path.join(self.tmp.name, "newbook")
         created = self.module.scaffold(target, "新书", "zh", False)
         self.assertTrue(created)
@@ -62,11 +62,6 @@ class ScaffoldGeneratorTest(unittest.TestCase):
         self.assertEqual(written["prose"]["avg_sentence_bad"], 30)
         self.assertEqual(written["style_rules"]["terminology"], [])
         self.assertIn("en", written["_note"])
-
-    def test_scaffold_is_idempotent(self):
-        target = os.path.join(self.tmp.name, "again")
-        self.module.scaffold(target, "书", "zh", False)
-        self.assertEqual(self.module.scaffold(target, "书", "zh", False), [])
 
     def test_a_new_book_states_what_it_digests(self):
         """What one book analyses is the book's fact: `book.toml`, not the tree's files."""

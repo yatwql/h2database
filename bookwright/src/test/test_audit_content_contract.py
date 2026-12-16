@@ -381,13 +381,13 @@ class ReferenceFormTest(unittest.TestCase):
         self.chapter("**图 1-1: 说明**\n")
         self.assertEqual(self.problems(), [])
 
-    def test_a_count_equal_to_the_baseline_passes(self):
+    def test_reference_form_count_equal_to_baseline_passes(self):
         self.chapter("图 1-1 所示，这里解释一下。\n")
         self.write_baseline(self.cc.reference_counts(self.cc.reference_form_problems()))
         write_citation_baseline(self.root, self.cc)  # this case is about the other ratchet
         self.assertEqual(self.cc.main([]), 0)
 
-    def test_a_count_above_the_baseline_fails(self):
+    def test_reference_form_count_above_baseline_fails(self):
         self.chapter("图 1-1 所示，这里解释一下。\n")
         counts = self.cc.reference_counts(self.cc.reference_form_problems())
         counts[self.name] -= 1  # the baseline was written before the prose added a variant
@@ -441,12 +441,12 @@ class CitationTest(unittest.TestCase):
         self.chapter(self.picture() + "分界键把键空间切成叶子区段，如图 1-1 所示。\n")
         self.assertEqual(self.uncited(), [])
 
-    def test_a_count_equal_to_the_baseline_passes(self):
+    def test_citation_count_equal_to_baseline_passes(self):
         self.chapter(self.picture())
         self.write_baseline(self.cc.citation_counts(self.cc.citation_problems(self.cc.figures())))
         self.assertEqual(self.cc.main([]), 0)
 
-    def test_a_count_above_the_baseline_fails(self):
+    def test_citation_count_above_baseline_fails(self):
         self.chapter(self.picture())
         counts = self.cc.citation_counts(self.cc.citation_problems(self.cc.figures()))
         counts[self.name] -= 1  # the baseline was written before the figure lost its lead

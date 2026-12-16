@@ -298,7 +298,7 @@ class FontEmbeddingTest(unittest.TestCase):
         font = {"/Subtype": "/TrueType", "/FontDescriptor": {"/FontFile2": object()}}
         self.assertTrue(pdf_fonts.font_is_embedded(font))
 
-    def test_a_composite_face_keeps_its_program_on_the_descendant(self):
+    def test_a_composite_dict_face_is_embedded(self):
         child = {"/FontDescriptor": {"/FontFile3": object()}}
         self.assertTrue(pdf_fonts.font_is_embedded({"/DescendantFonts": [child]}))
 
@@ -744,7 +744,7 @@ class FontAndLinkStructureTest(unittest.TestCase):
         found = self.mod.toc_link_annotations(self.reader(self.page(annots=annots)))
         self.assertEqual([index for index, _page, _annot in found], [7])
 
-    def test_a_composite_face_keeps_its_program_on_the_descendant(self):
+    def test_has_program_follows_a_composite_descendant(self):
         font = {"/DescendantFonts": [_Ref({"/FontDescriptor": {"/FontFile2": object()}})]}
         self.assertTrue(pdf_fonts._has_program(font))
 

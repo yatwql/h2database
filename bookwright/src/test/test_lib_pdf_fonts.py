@@ -59,7 +59,7 @@ class EmbeddingTest(unittest.TestCase):
         self.assertTrue(pdf_fonts.font_is_embedded(_font("Drawn", subtype="/Type3")))
         self.assertIsNone(pdf_fonts.font_is_embedded(object()))
 
-    def test_a_composite_face_keeps_its_program_on_the_descendant(self):
+    def test_a_composite_node_face_is_embedded(self):
         font = _Node(
             {
                 "/BaseFont": "CJK",

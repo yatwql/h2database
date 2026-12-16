@@ -108,6 +108,18 @@ class TaxonomyTest(unittest.TestCase):
                                     or node.name.endswith(('Test', 'Case')),
                                     f'{name}: {node.name} does not name its subject')
 
+    def test_case_names_are_unique_within_a_suite(self):
+        """Same-name cases across classes obscure which behaviour a failure names."""
+        for name in suites():
+            tree = parse_suite(name)
+            seen: dict[str, list[int]] = {}
+            for node in ast.walk(tree):
+                if isinstance(node, ast.FunctionDef) and node.name.startswith('test_'):
+                    seen.setdefault(node.name, []).append(node.lineno)
+            duplicates = {case: lines for case, lines in seen.items() if len(lines) > 1}
+            with self.subTest(suite=name):
+                self.assertEqual(duplicates, {}, f'{name}: {duplicates}')
+
     def test_a_main_guard_never_precedes_a_test_definition(self):
         """`python test_x.py` must run every case, so the guard goes last."""
         for name in suites():
