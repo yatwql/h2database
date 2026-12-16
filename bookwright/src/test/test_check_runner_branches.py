@@ -910,6 +910,72 @@ class AutoModeTest(unittest.TestCase):
         cover = self.runner._command(self.runner.COVERAGE_STEP, measured=True)
         self.assertIn("--judge-only", cover)
         self.assertNotIn("--judge-only", self.runner._command(self.runner.COVERAGE_STEP))
+        with (
+            mock.patch.object(
+                self.runner._coverage, "measured_tests_command", return_value=None
+            ),
+            mock.patch.object(self.runner, "tests_command", return_value=["plain"]),
+        ):
+            self.assertEqual(self.runner._command("tests", "tier_fast", measured=True), ["plain"])
+
+    def test_a_measured_tests_step_runs_from_the_toolchain_root(self):
+        captured = {}
+
+        class Done:
+            returncode = 0
+            stdout = ""
+            stderr = ""
+
+        def fake_run(command, **kwargs):
+            captured["cwd"] = kwargs.get("cwd")
+            captured["env"] = kwargs.get("env")
+            return Done()
+
+        log = os.path.join(tempfile.mkdtemp(), "step.log")
+        with (
+            mock.patch.object(self.runner, "_command", return_value=["fake"]),
+            mock.patch.object(self.runner.subprocess, "run", side_effect=fake_run),
+            mock.patch.object(self.runner._lanes, "say", lambda _text: None),
+            mock.patch.object(self.runner, "_fingerprint", return_value="fp"),
+        ):
+            result = self.runner.run_step(
+                "tests", log, timeout=10, marker="tier_fast", measured=True
+            )
+        self.assertEqual(result["code"], 0)
+        self.assertEqual(captured["cwd"], self.runner._config.TOOLCHAIN_ROOT)
+        self.assertEqual(captured["env"].get("COVERAGE_RUN"), "1")
+
+    def test_cached_steps_print_and_a_cached_tests_step_drops_measurement(self):
+        seen = []
+
+        def fake_step(step, log_path, timeout=0, marker="", domains=None, junit="", measured=False):
+            seen.append((step, measured))
+            return {"step": step, "code": 0, "seconds": 0.0}
+
+        cached = {"tests": {"step": "tests", "code": 0, "seconds": 0.0}}
+        with (
+            mock.patch.object(
+                self.runner, "pushed_files", return_value=[self.fragment("code")]
+            ),
+            mock.patch.object(self.runner, "changed_files", return_value=[]),
+            mock.patch.object(self.runner, "covers_source", return_value=True),
+            mock.patch.object(self.runner, "_repeated_run", return_value={}),
+            mock.patch.object(self.runner._record, "tracked_files", return_value=[]),
+            mock.patch.object(self.runner._record, "borrowed_from_tier", return_value=()),
+            mock.patch.object(self.runner._record, "same_input_steps", return_value=cached),
+            mock.patch.object(self.runner, "run_step", side_effect=fake_step),
+            mock.patch.object(
+                self.runner._coverage, "measured_tests_command", return_value=["cov"]
+            ),
+            mock.patch.dict(
+                self.runner.os.environ,
+                {"BOOK_COVERAGE_PUSH": "1", "COVERAGE_RUN": "", "BOOK_TEST_MODE": ""},
+                clear=False,
+            ),
+            redirect_stdout(io.StringIO()),
+        ):
+            self.runner.run("auto", archive=False)
+        self.assertNotIn("tests", [step for step, _ in seen])
 
     def test_infrastructure_and_the_unknown_fall_back_to_the_merge_gate(self):
         self.assertEqual(self.pick(".github/workflows/bookwright.yml"), "p1")

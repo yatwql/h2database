@@ -37,6 +37,11 @@ def sample_domain_of(path: str) -> str:
     return "infra"
 
 
+class RunnerImportTest(unittest.TestCase):
+    def test_runner_imports_check_runner_for_its_domain_table(self):
+        self.assertTrue(hasattr(PUSH_HINT.runner(), "domain_of"))
+
+
 class HintTextTest(unittest.TestCase):
     """What the mixed-push hint says, and when it stays silent."""
 

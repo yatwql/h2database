@@ -53,10 +53,12 @@ class RenderTest(unittest.TestCase):
         return self.mod.render(DATA, floors or {}, self.suites)
 
     def test_the_totals_are_the_measured_ones(self):
-        text = self.text()
+        with mock.patch.dict(self.mod._config.THRESHOLDS, {"coverage_fail_under": 90}):
+            text = self.text()
         self.assertIn("90 / 100", text)
         self.assertIn("30 / 40", text)
         self.assertIn("PASS", text)
+        self.assertIn("FAIL", self.text())
 
     def test_the_layers_are_aggregated_by_directory(self):
         text = self.text()

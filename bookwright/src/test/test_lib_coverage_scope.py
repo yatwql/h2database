@@ -208,6 +208,12 @@ class NarrowedJudgingTest(unittest.TestCase):
         floor.assert_not_called()
         self.assertIn("重记基线写全树", buffer.getvalue())
 
+    def test_measured_tests_command_is_none_without_the_cov_flag(self):
+        with mock.patch.object(
+            _coverage, "measured_command", return_value=["python", "-m", "pytest"]
+        ):
+            self.assertIsNone(_coverage.measured_tests_command("tier_fast", "j.xml"))
+
     def test_judge_only_reads_the_existing_data_and_skips_the_suite(self):
         buffer = io.StringIO()
         with (

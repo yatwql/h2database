@@ -52,6 +52,13 @@ class ProgressLinesTest(unittest.TestCase):
             self.tui._run_with_progress("build", "构建", False)
         return buffer.getvalue()
 
+    def test_a_callback_receives_each_canonical_line(self):
+        seen = []
+        lines = self.tui.progress.ProgressLines("build", on_line=seen.append)
+        lines.feed("  .. to_pdf")
+        self.assertEqual(len(seen), 1)
+        self.assertIn("标准版 PDF", seen[0])
+
     def test_a_repeated_stage_is_printed_once(self):
         out = self.run_with(["  .. to_pdf", "  .. to_pdf"])
         self.assertEqual(out.count("标准版 PDF（第 1/2 步：生成标准版 PDF）：开始"), 1)

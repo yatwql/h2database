@@ -709,19 +709,24 @@ class FingerprintReuseTest(unittest.TestCase):
         old = {
             "started_at": "2026-12-15T11:50:00",
             "step_fingerprints": {"tests": "fp"},
-            "steps": [{"step": "tests", "code": 0, "seconds": 1.0}],
+            "steps": [{"step": "tests", "code": 1, "seconds": 1.0}],
         }
         new = {
             "started_at": "2026-12-15T11:58:00",
             "step_fingerprints": {"tests": "fp"},
-            "steps": [{"step": "tests", "code": 0, "seconds": 2.0}],
+            "steps": [{"step": "lint", "code": 0}, {"step": "tests", "code": 0, "seconds": 2.0}],
+        }
+        older = {
+            "started_at": "2026-12-15T11:57:00",
+            "step_fingerprints": {"tests": "fp"},
+            "steps": [{"step": "tests", "code": 0, "seconds": 1.5}],
         }
         other = {
             "started_at": "2026-12-15T11:59:00",
             "step_fingerprints": {"tests": "other"},
             "steps": [{"step": "tests", "code": 0}],
         }
-        directory = self.journal([old, {}, new, other])
+        directory = self.journal([old, {}, new, older, other])
         with mock.patch.object(
             self.record,
             "report_paths",

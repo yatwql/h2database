@@ -215,6 +215,83 @@ class BootstrapTest(unittest.TestCase):
             self.assertIn("cannot create", err.getvalue())
 
 
+    def test_install_python_no_uv_creates_venv_when_missing(self):
+        calls = []
+
+        def fake_call(command):
+            calls.append(command)
+            return 0
+
+        with (
+            mock.patch.object(self.mod.shutil, "which", return_value=None),
+            mock.patch.object(self.mod.os.path, "isfile", return_value=False),
+            mock.patch.object(self.mod.subprocess, "call", side_effect=fake_call),
+            redirect_stdout(io.StringIO()),
+        ):
+            self.assertEqual(self.mod._install_python("req.txt"), 0)
+        self.assertIn("-m", calls[0])
+        self.assertEqual(calls[0][1], "-m")
+
+    def test_install_python_reuses_existing_venv_without_uv(self):
+        with (
+            mock.patch.object(self.mod.shutil, "which", return_value=None),
+            mock.patch.object(self.mod.os.path, "isfile", return_value=True),
+            mock.patch.object(self.mod.subprocess, "call", return_value=0),
+            redirect_stdout(io.StringIO()),
+        ):
+            self.assertEqual(self.mod._install_python("req.txt"), 0)
+
+    def test_epubcheck_unreadable_marker_cleanup_errors_and_marker_write_failure(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            jar = os.path.join(tmp, "epubcheck.jar")
+            marker = os.path.join(tmp, "marker-dir")
+            os.makedirs(marker)
+            with open(jar, "w", encoding="utf-8") as handle:
+                handle.write("jar")
+            with (
+                mock.patch.object(self.mod, "epubcheck_paths", return_value=(tmp, jar)),
+                mock.patch.object(self.mod.os.path, "isfile", return_value=True),
+                mock.patch.object(self.mod.urllib.request, "urlretrieve", side_effect=OSError("x")),
+                redirect_stdout(io.StringIO()),
+            ):
+                self.mod.install_epubcheck()
+        with tempfile.TemporaryDirectory() as tmp:
+            jar = os.path.join(tmp, "epubcheck.jar")
+            member = f"epubcheck-{self.mod.EPUBCHECK_VERSION}/epubcheck.jar"
+            stale_dir = os.path.join(tmp, f"epubcheck-{self.mod.EPUBCHECK_VERSION}")
+            os.makedirs(stale_dir)
+
+            def fake_retrieve(_url: str, target: str) -> None:
+                with zipfile.ZipFile(target, "w") as bundle:
+                    bundle.writestr(member, "bytes")
+
+            with (
+                mock.patch.object(self.mod, "epubcheck_paths", return_value=(tmp, jar)),
+                mock.patch.object(self.mod.urllib.request, "urlretrieve", fake_retrieve),
+                mock.patch.object(self.mod.shutil, "rmtree", side_effect=OSError("busy")),
+                mock.patch.object(self.mod.os, "remove", side_effect=OSError("busy")),
+                redirect_stdout(io.StringIO()),
+            ):
+                self.mod.install_epubcheck()
+            self.assertTrue(os.path.isfile(jar))
+        with tempfile.TemporaryDirectory() as tmp:
+            jar = os.path.join(tmp, "epubcheck.jar")
+            marker_dir = os.path.join(tmp, ".version")
+            os.makedirs(marker_dir)
+
+            def fake_retrieve2(_url: str, target: str) -> None:
+                with zipfile.ZipFile(target, "w") as bundle:
+                    bundle.writestr(member, "bytes")
+
+            with (
+                mock.patch.object(self.mod, "epubcheck_paths", return_value=(tmp, jar)),
+                mock.patch.object(self.mod.urllib.request, "urlretrieve", fake_retrieve2),
+                redirect_stdout(io.StringIO()),
+            ):
+                self.mod.install_epubcheck()
+            self.assertTrue(os.path.isfile(jar))
+
+
 class RunLongTest(unittest.TestCase):
     def setUp(self):
         self.mod = loaded("run_long")
@@ -292,6 +369,28 @@ class RunLongTest(unittest.TestCase):
         with mock.patch.object(self.mod, "start", return_value=0) as start:
             self.assertEqual(self.mod.main(["start", "--", "echo"]), 0)
         start.assert_called_once_with("run", ["echo"])
+
+    def test_runs_dir_and_alive_true_and_pid_write_error(self):
+        with mock.patch.object(self.mod, "toolchain_root", return_value=self.tmp.name):
+            self.assertTrue(self.mod.runs_dir().endswith("logs/run"))
+        with mock.patch.object(self.mod.os, "kill", return_value=None):
+            self.assertTrue(self.mod._alive(4))
+        class Proc:
+            pid = 7
+
+        real_open = open
+
+        def fake_open(path, *args, **kwargs):
+            if str(path).endswith(".pid"):
+                raise OSError("disk full")
+            return real_open(path, *args, **kwargs)
+
+        with (
+            mock.patch.object(self.mod._proc, "detached", return_value=Proc()),
+            mock.patch("builtins.open", side_effect=fake_open),
+            redirect_stdout(io.StringIO()),
+        ):
+            self.assertEqual(self.mod.start("job2", ["echo"]), 2)
 
     def test_verdict_truncates_long_logs(self):
         log = os.path.join(self.runs, "big.log")
@@ -431,6 +530,15 @@ class InstallHooksTest(unittest.TestCase):
         with redirect_stdout(out):
             self.assertEqual(self.mod.main(["--help"]), 0)
         self.assertIn("Point git", out.getvalue())
+
+
+class RunLongPathsTest(unittest.TestCase):
+    def test_runs_dir_sits_under_the_toolchain_logs(self):
+        mod = loaded("run_long")
+        with tempfile.TemporaryDirectory() as tmp, mock.patch.object(
+            mod, "toolchain_root", return_value=tmp
+        ):
+            self.assertEqual(mod.runs_dir(), os.path.join(tmp, "logs", "run"))
 
 
 class ProcHelpersTest(unittest.TestCase):

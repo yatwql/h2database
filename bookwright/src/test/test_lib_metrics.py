@@ -54,6 +54,11 @@ class ManuscriptMetricsTest(unittest.TestCase):
             fh.write(text)
         return path
 
+    def test_caption_vague_suffix_and_missing_verb_are_counted(self):
+        text = "# 第1章\n\n**图 1-1: 核心系统架构**\n\n**图 1-2: 随便一个标题**\n"
+        row = self.metrics.manuscript(self.write("ch1.md", text))
+        self.assertEqual(row["caption_no_verb"], 1)
+
     def test_one_file_counts_its_structure(self):
         row = self.metrics.manuscript(self.write("ch1.md", SAMPLE))
         self.assertEqual(row["fences"], 1)
