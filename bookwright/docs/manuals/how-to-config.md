@@ -65,7 +65,7 @@ version = "1.0"
 merged_name = "code-analysis"
 ```
 
-| `book.diagram_form` | 本书图的形态：`ascii` 或 `image`。一张图可以同时带图片引用与 `<!-- ascii-fallback -->` 之后的 ASCII 围栏，这个键决定哪一个进合并稿；`ascii` 下没有回退的图片照原样保留，并在构建输出里点名计数。缺省继承 `base.json [toolchain]` |
+| `book.diagram_form` | 本书图的形态：`ascii` 或 `image`。一张图可以同时带图片引用与 `<!-- ascii-fallback -->` 之后的 ASCII 围栏，这个键决定哪一个进合并稿；`ascii` 下没有回退的图片照原样保留，并在构建输出里点名计数。缺省 `ascii`；这是书籍的事，工具链不设树级默认 |
 
 ### 1.2 `[project]` 展示文案
 
@@ -432,7 +432,6 @@ book_vocabulary = ["<类型名>", "<组件名>", "<书名>"]
 | `layout_prose_line_height` | 正文行距系数（默认 1.6）；`DENSITY` 判的就是它 |
 | `layout_lead_ratio` | 代码清单行距增量（`1 + ratio`，默认 0.23）；`CODE_LEAD` 只要求 ≥ 1.0 |
 | `layout_print_chars_per_line` | 纸面阅读度量（默认 22），单位是**正文每行字符数**（中文算 1 个，实测约 18–19）；合理区间 10–40，越界时保留默认并记为配置问题 |
-| `toolchain.diagram_form` | 图的形态的**树级默认**：`ascii`（默认）或 `image`。书可以用 `book.toml [book] diagram_form` 覆盖它——读者用哪种阅读器是这本书的事实，不是这棵树的事实 |
 
 本书选定的印刷档：`layout_print_lead_target = 0.34`、`layout_print_chars_per_line = 18`，两个键都写在 `base.json [toolchain]` 里覆盖档位默认值。另一档是 `0.40 / 22`（更松的版式）；两档都在 `DENSITY` 的 1.15–1.75 区间内，选紧的一档是把纸张成本压下来而不牺牲可读性判据。页数与字节随内容变化，当前值看 `books/<书标识>/baselines/stability.json`（`verify_pdf --print` 的读数写在那里）。
 | `layout_print_adaptive` | 印刷版是否默认开自适应（打包默认 `false`）：按 `layout_print_chars_per_line` 解算纸面字号；`print_pdf.py --adaptive` / `--no-adaptive` 可临时覆盖 |
@@ -597,7 +596,7 @@ provider、路由、生成参数都在基础配置里：
 
 `kind` 决定协议：`anthropic` 走 Messages 接口（`POST /v1/messages`、`x-api-key` 鉴权），
 `openai-compatible` 走 `chat/completions`（`Authorization: Bearer`）。仓库默认只配置真实 provider：
-`opencode-go`（`default_provider`）与 `deepseek-main`（`review` 场景）；`mock` 仍由代码支持，
+`opencode-go`（`default_provider`，各场景路由）与 `deepseek-main`（`priority` 20 的备用）；`mock` 仍由代码支持，
 需要完全离线时临时加一个 `{"kind": "mock"}` 条目即可。
 
 密钥不写进仓库：环境变量（`api_key_env`）优先，其次 `data/config/llm_key.json` 的
@@ -618,8 +617,9 @@ provider、路由、生成参数都在基础配置里：
  "thinking_levels": ["off", "low", "medium", "high"]}
 ```
 
-缺省强度来自 `llm_settings.json` 的 `defaults.thinking`（默认 `low`），也可在
-`thinking.scenario/book/chapter` 覆盖；越界值直接报错。强度会作为 `reasoning_effort` 传给
+强度优先级：路由项的 `thinking` → `llm_settings.json` 的 `thinking.chapter/book/scenario`
+→ 场景或 `defaults.thinking`（默认 `low`）；两处都写时以路由项为准，不要在两边重复声明。
+越界值直接报错。强度会作为 `reasoning_effort` 传给
 openai-compatible provider；`mock` 条目会把它回显出来便于测试。
 
 ### 5.2 LLM 的计价、用量与上限
