@@ -73,11 +73,11 @@ merged_name = "code-analysis"
 
 | 键 | 出现在 | 谁读 |
 | --- | --- | --- |
-| `display_title_zh` / `display_title_en` | 封面、HTML `<title>`、EPUB 元数据 | `manuscript/cover.py` |
+| `display_title_zh` / `display_title_en` | 封面、HTML `<title>`、EPUB 元数据；缺省回退 `[book].title`（`display_title_zh` 与书名同义时不必重复写） | `manuscript/cover.py`、`render/to_html.py`、`render/to_epub.py` |
 | `author` | 封面作者行、EPUB `dc:creator` | `audit/content_volume.py` |
 | `email` | 封面联系行（缺省则不印） | `audit/check_architecture.py` |
 | `publisher` | 版权页与 EPUB `dc:publisher` | `audit/version_consistency.py` |
-| `running_head` | PDF 页眉的跑标题条 | `audit/version_consistency.py` |
+| `running_head` | PDF 页眉的跑标题条；缺省回退 `[book].title`（要短标题时才写） | `render/to_pdf.py`、`audit/version_consistency.py` |
 | `breadcrumb_root` | HTML 面包屑的根名 | `render/to_html.py` |
 | `description` | EPUB 简介、合并稿摘要 | `render/to_epub.py` |
 | `source_upstream` | 被分析项目的短名，供前言「与未来版本的兼容性」一段使用（模板里的 `{source_upstream}`） | `lib/_facts.py` |

@@ -9,6 +9,7 @@
 
 ## [0.9-dev]
 
+- **书名单一来源**：本书 `book.toml [project]` 去掉了与 `[book].title` 同值的 `display_title_zh`／`running_head`，PDF 页眉补上 `title` 回退；手册注明展示文案缺省回退与 `[quality].chapter_lines` 覆盖关系。
 - **补全书目配置审计与 style_rules 基线信封**：`style_rules.save_baseline` 写入 `gate=style_rules` 与 `keyed_by=manuscript-path::rule::detail`，现有 `style-rules.json` 回填同名信封字段。
 - **`diagram_form` 只归书**：移除 `base.json [toolchain].diagram_form`、打包默认与登记行，`structure.py`/`merge.py` 统一经 `figurequality.configured_form()` 读书的 `book.toml [book] diagram_form`（缺省 `ascii`）。同时删去 `llm_settings.json` 里被路由项遮蔽的 `review.thinking=low`，手册说明 thinking 优先级，并校正 provider 文档。
 - **会话临时产物按归属分两处**：工具链/树级临时文件归 `bookwright/data/tmp/`，书籍专属临时（构建中间值、生成备份、weld/pdf-pages/epubcheck 等）归 `books/<书标识>/tmp/`；`CLAUDE.md`、`folder.md`、`technical.md` 同步口径。
