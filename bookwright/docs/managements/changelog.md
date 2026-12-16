@@ -9,7 +9,7 @@
 
 ## [0.9-dev]
 
-- **测试与生产完整隔离**：生产树写入守卫收紧到书内全部目录（含 `tmp/cache/state/dist`）与树 `data/tmp`；增加 Python audit hook 覆盖直接文件写入，Python 子进程通过 `sitecustomize` 继承；测试书派生目录与 `check_runner` 日志/日 journal 重定向到会话镜像；`lib._config` 跨代重绑定，避免顺序相关用例落到已删除夹具。（`rf-395`）
+- **测试与生产完整隔离**：生产树写入守卫收紧到书内全部目录（含 `tmp/cache/state/dist`）与树 `data/tmp`；增加 Python audit hook 覆盖直接文件写入，Python 子进程通过 `sitecustomize` 继承；测试书派生目录与 `check_runner` 日志/日 journal 经 `BOOK_TEST_REDIRECT` 重定向到会话镜像，测试日志默认落会话临时目录；`lib._config` 跨代重绑定，避免顺序相关用例落到已删除夹具；全量快档与推送 `p1` 验证通过，并清空书籍与工具链 `tmp/`。（`rf-395`）
 - **生成期派生文件清理**：`tmp/pdf-pages` 改为每个 PDF 路径一份缓存、版本变化覆盖旧条目，测试隔离缓存目录；删除无读写方的 `state/text-layer.json` 与本地测试污染，修正字体索引缓存的文档位置。（`rf-394`）
 - **测试套件去重与归位**：把误归 `layer:ingest` 的 balance CLI 分支套件并入 `test_audit_balance.py`，把误归 `layer:manuscript` 的索引解析套件并入 `test_audit_index_xrefs.py`，将误归 `layer:app` 的 scaffold 基础套件归位为 `test_core_scaffold.py`（`layer:core`）；删除重复的架构规则用例与重复的 scaffold 幂等用例，重命名同文件重名用例并收紧若干弱断言；`test_meta_taxonomy.py` 新增同套件用例名唯一性检查。（`rf-393`）
 - **书名单一来源**：本书 `book.toml [project]` 去掉了与 `[book].title` 同值的 `display_title_zh`／`running_head`，PDF 页眉补上 `title` 回退；手册注明展示文案缺省回退与 `[quality].chapter_lines` 覆盖关系。
