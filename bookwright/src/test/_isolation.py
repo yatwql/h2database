@@ -121,6 +121,15 @@ def install_write_guard() -> bool:
             return None
         return path if os.path.isabs(path) else os.path.join(base, path)
 
+    # The outer gate passes `--junitxml=<gate>/tests-junit.xml`: allow only that exact
+    # report file and its parent directory, never any other write under production logs.
+    gate_paths = set()
+    for arg in sys.argv:
+        if arg.startswith("--junitxml="):
+            report = os.path.abspath(arg.split("=", 1)[1])
+            gate_paths.add(report)
+            gate_paths.add(os.path.dirname(report))
+
     def guard(target) -> None:
         if target is None or isinstance(target, int):
             return
@@ -130,7 +139,7 @@ def install_write_guard() -> bool:
             path = os.fsdecode(target)
         except TypeError:
             return
-        if path:
+        if path and os.path.abspath(path) not in gate_paths:
             _fsutil._guard_write(path)
 
     def hook(event: str, args: tuple) -> None:
