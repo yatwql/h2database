@@ -207,6 +207,11 @@ bookwright/docs/managements/        # 管理文档；总索引在 bookwright/REA
 | --- | --- |
 | `__init__.py` |  |
 | `actions.py` | Shared actions for the CLI, TUI and Web entry points. |
+| `bootstrap.py` | Create `.venv`, install pinned requirements, optionally fetch epubcheck — standard library only, run before the venv exists; `scripts/bootstrap.*` are thin wrappers. |
+| `check_book.py` | One book's content gates: build unless `--no-build`, then the content category, streaming through `actions._make`; `scripts/check-book.*` are thin wrappers. |
+| `check_content_edit.py` | Manuscript-edit check before commit: `compare_prose` then the reader/figure/claims gates, via `actions._run`; `scripts/check-content-edit.*` are thin wrappers. |
+| `install_hooks.py` | Point git at `.githooks` (`core.hooksPath`), print or install; `scripts/install-hooks.*` are thin wrappers. |
+| `run_long.py` | Detached long step (`start/status/stop`) with pid/log/verdict under `logs/run/`; process creation and group stop reuse `lib._proc`; `scripts/run-long.*` are thin wrappers. |
 | `apply_proposal.py` | Apply a drafted paragraph only after three checks pass — the valve for LLM output. |
 | `commit_domain.py` | 一次提交只落在一个域里：跨域即拒绝并点名两侧的文件。 |
 | `docs_archive.py` | Move finished material into ``docs/archive``: while it finishes, or whole. |
@@ -408,7 +413,7 @@ bookwright/docs/managements/        # 管理文档；总索引在 bookwright/REA
 
 夹具与工具以 `_` 开头，其余是测试模块；目的取模块 docstring 首行。
 
-共 309 个测试模块、8 个夹具/工具模块。
+共 310 个测试模块、8 个夹具/工具模块。
 
 ### 夹具与工具
 
@@ -564,6 +569,7 @@ bookwright/docs/managements/        # 管理文档；总索引在 bookwright/REA
 | `test_core_menu.py` | The menu model decides keys, screens and estimates; none of that needs a terminal. |
 | `test_core_review_merge.py` | Merging a review with the gates: what both sides flag is the must-fix list. |
 | `test_core_review_paragraph.py` | Reviewing a section: findings need a quote from the text, and the manuscript stays put. |
+| `test_core_wrappers.py` | The core modules behind the thin wrappers: bootstrap plan/install/epubcheck, long-run start/status/stop, content-edit and check-book gates, hook installer, detached-process helpers. |
 | `test_core_scaffold_branches.py` | scaffolding a new book: the refusals, the source line, the book it creates. |
 | `test_core_snapshot_compare.py` | Comparing with a snapshot: the side it carries, the arguments, the report file and the refusal. |
 | `test_core_snapshots.py` | Snapshot service: list, the three kinds of creation, the name rules, delete into the trash, and trash list/restore/empty. |

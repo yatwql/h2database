@@ -9,6 +9,7 @@
 
 ## [0.9-dev]
 
+- **脚本逻辑下沉到 core 层**：`bootstrap`、`run-long`、`check-content-edit`、`check-book`、`install-hooks` 的跨平台行为移入 `core/*.py`，`scripts/` 只保留解释器解析与转发（各自 `.sh`/`.ps1` 逐字转发）；复用既有 `core.actions` 的 `_run`/`_make` 与 `lib._proc` 的进程组能力，未另造子进程/平台分支。
 - **清理重复常量**：`check_runner.py` 改为从 `check_phases.py` 导入 `COVERAGE_STEP`，覆盖率步骤名只剩一处定义。
 - **日志文件延迟打开（Windows 临时目录清理失败）**：`lib/_log.py` 的 `TimedRotatingFileHandler` 加 `delay=True`，只在真正写日志时创建文件；Windows CI 不再因句柄占用删不掉夹具的 `logs/bookwright.log` 而红。
 - **7-5 全维度报告可读性改进**：TUI 传终端列数、报告新增 `--width` 竖排模式（按显示宽度折行，不拆 ASCII 词/数字）；图注/长度/动词读数改为「基线内 / 外」并映射配对状态中文标签；PDF 补散文正文字号、散文/代码行、抽样页，去掉字符/平方厘米，重命名众数字号与行距；HTML/EPUB/Markdown 补齐全量已有维度（含 EPUB 元数据语言）；正文图引用只数散文行。
