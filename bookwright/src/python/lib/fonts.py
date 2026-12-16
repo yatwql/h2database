@@ -201,7 +201,7 @@ def index() -> dict[str, list[dict]]:
     """family -> [{path, face, collection}] for this host, cached on disk.
 
     Building it costs one name-table read per font file, so the result is stored
-    under `data/tmp` and keyed by path/size/mtime: adding a font invalidates it,
+    under the book's `cache/` and keyed by path/size/mtime: adding a font invalidates it,
     copying the book elsewhere does not.
     """
     files = _font_files()

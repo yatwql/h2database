@@ -88,7 +88,7 @@ def cache_dir() -> str:
 
 
 def _cache_key(pdf_path: str) -> str:
-    """Path + mtime + size: a rewritten file gets a new key, so the cache cannot lie."""
+    """Path + mtime + size: a rewritten file gets a new version, so the cache cannot lie."""
     try:
         stat = os.stat(pdf_path)
     except OSError:
@@ -97,24 +97,30 @@ def _cache_key(pdf_path: str) -> str:
     return hashlib.sha256(raw.encode("utf-8")).hexdigest()[:20]
 
 
+def _cache_name(pdf_path: str) -> str:
+    """One stable cache file per PDF path, so old versions are replaced not accumulated."""
+    return hashlib.sha256(os.path.abspath(pdf_path).encode("utf-8")).hexdigest()[:20]
+
+
 def cached_page_texts(pdf_path: str, workers: int | None = None) -> list[str]:
     """`page_texts`, but the same file version is extracted once per build.
 
     Three steps read every page of the same artifact — the text-layer repair, then
     `verify_pdf` in two editions — and each extraction costs ~6 s on this book's 849
-    pages. The key is the file's identity (path, mtime, size): a rewritten file is a
-    different key, so a stale reading cannot be mistaken for a fresh one.
+    pages. The filename is stable per PDF path and the payload carries the file's
+    identity (path, mtime, size): a rewritten file replaces its own entry instead of
+    accumulating stale versions, and a stale reading can never be mistaken for fresh.
     """
     key = _cache_key(pdf_path)
     if not key:
         return page_texts(pdf_path, workers)
     folder = cache_dir()
-    path = os.path.join(folder, f"{key}.json")
+    path = os.path.join(folder, _cache_name(pdf_path) + ".json")
     try:
         with open(path, encoding="utf-8") as handle:
             payload = json.load(handle)
         texts = payload.get("texts") if isinstance(payload, dict) else None
-        if isinstance(texts, list):
+        if isinstance(payload, dict) and payload.get("key") == key and isinstance(texts, list):
             return [str(item) for item in texts]
     # 页文本转储读不出就当没有，回退到重新读 PDF
     except (OSError, ValueError):
@@ -123,7 +129,16 @@ def cached_page_texts(pdf_path: str, workers: int | None = None) -> list[str]:
     try:
         os.makedirs(folder, exist_ok=True)
         with open(path, "w", encoding="utf-8") as handle:
-            json.dump({"pages": len(texts), "texts": texts}, handle, ensure_ascii=False)
+            json.dump(
+                {
+                    "key": key,
+                    "source": os.path.abspath(pdf_path),
+                    "pages": len(texts),
+                    "texts": texts,
+                },
+                handle,
+                ensure_ascii=False,
+            )
     # 缓存写失败只让下次重读一次
     except OSError:
         pass  # a read-only checkout still measures; it just measures twice
