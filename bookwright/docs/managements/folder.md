@@ -916,7 +916,7 @@ bookwright/docs/managements/        # 管理文档；总索引在 bookwright/REA
 
 | 目录 | 承诺 | 放什么 |
 | --- | --- | --- |
-| `books/<书标识>/tmp/` | 随时可被清空 | 书籍专属一次性脚本/临时对照、本次构建给合并稿的中间值（`build/`）、字体焊接与页文本缓存（`weld/`、`pdf-pages/`）、`generated-backup/`、`epubcheck/` |
+| `books/<书标识>/tmp/` | 随时可被清空 | 书籍专属一次性脚本/临时对照、本次构建给合并稿的中间值（`build/`）、字体焊接缓存与按路径单条的页文本缓存（`weld/`、`pdf-pages/`）、`generated-backup/`、`epubcheck/` |
 | `books/<书标识>/cache/` | 可重建但有重建成本 | 字体索引（扫描全机字体）、HTML 分片缓存 |
 
 两者都由 `_config.excluded_dirs()` 排除、都在 `.gitignore` 里；`cache` 不可写时自动退回 `tmp`，

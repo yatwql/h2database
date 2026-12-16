@@ -222,6 +222,7 @@
   会话临时文件归 `data/tmp/`（不经过 `_config.tmp_dir()`，在 `.gitignore` 与 `excluded_dirs()` 里）；
 - 缓存目录：`book.toml [paths] cache`（缺省 `books/<书标识>/cache`，读 `_config.cache_dir()`），
   放字体索引与 HTML 分片缓存——可重建但有重建成本；不可写时退回临时目录。
+  `tmp/pdf-pages` 页文本缓存按 PDF 路径固定一份、文件版本变化时覆盖原条目，不随构建累积；
   两者都 gitignore，并由 `_config.excluded_dirs()` 从门禁扫描中排除。
 - 派生状态：`book.toml [paths] state`（缺省 `books/<书标识>/state`，读 `_config.state_dir()` /
   `state_path(name)`）；ingest 每次重建，不入库。

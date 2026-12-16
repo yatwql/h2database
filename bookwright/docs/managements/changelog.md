@@ -9,7 +9,8 @@
 
 ## [0.9-dev]
 
-- **测试套件去重与归位**：把误归 `layer:ingest` 的 balance CLI 分支套件并入 `test_audit_balance.py`，把误归 `layer:manuscript` 的索引解析套件并入 `test_audit_index_xrefs.py`，将误归 `layer:app` 的 scaffold 基础套件归位为 `test_core_scaffold.py`（`layer:core`）；删除重复的架构规则用例与重复的 scaffold 幂等用例，重命名同文件重名用例并收紧若干弱断言；`test_meta_taxonomy.py` 新增同套件用例名唯一性检查。
+- **生成期派生文件清理**：`tmp/pdf-pages` 改为每个 PDF 路径一份缓存、版本变化覆盖旧条目，测试隔离缓存目录；删除无读写方的 `state/text-layer.json` 与本地测试污染，修正字体索引缓存的文档位置。（`rf-394`）
+- **测试套件去重与归位**：把误归 `layer:ingest` 的 balance CLI 分支套件并入 `test_audit_balance.py`，把误归 `layer:manuscript` 的索引解析套件并入 `test_audit_index_xrefs.py`，将误归 `layer:app` 的 scaffold 基础套件归位为 `test_core_scaffold.py`（`layer:core`）；删除重复的架构规则用例与重复的 scaffold 幂等用例，重命名同文件重名用例并收紧若干弱断言；`test_meta_taxonomy.py` 新增同套件用例名唯一性检查。（`rf-393`）
 - **书名单一来源**：本书 `book.toml [project]` 去掉了与 `[book].title` 同值的 `display_title_zh`／`running_head`，PDF 页眉补上 `title` 回退；手册注明展示文案缺省回退与 `[quality].chapter_lines` 覆盖关系。
 - **补全书目配置审计与 style_rules 基线信封**：`style_rules.save_baseline` 写入 `gate=style_rules` 与 `keyed_by=manuscript-path::rule::detail`，现有 `style-rules.json` 回填同名信封字段。
 - **`diagram_form` 只归书**：移除 `base.json [toolchain].diagram_form`、打包默认与登记行，`structure.py`/`merge.py` 统一经 `figurequality.configured_form()` 读书的 `book.toml [book] diagram_form`（缺省 `ascii`）。同时删去 `llm_settings.json` 里被路由项遮蔽的 `review.thinking=low`，手册说明 thinking 优先级，并校正 provider 文档。
