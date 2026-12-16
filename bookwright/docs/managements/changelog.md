@@ -9,6 +9,7 @@
 
 ## [0.9-dev]
 
+- **测试覆盖率补齐到 100%，红线从 90 收到 100**：补全 content_report、check_runner、bootstrap、run_long、progress、check_record、_coverage、_push_hint、metrics 与至 100% 的用例；本书 `coverage_fail_under`／`coverage_min_per_file` 调为 `100`（打包默认仍为 88／72，供新书继承），逐文件基线按满覆盖重记。
 - **交付顺序与进度编号一致**：`deliver` 组先生成/校验 EPUB（3/5）再做标准版 PDF（4/5），与菜单和进度表的产物顺序一致；epubcheck 缺失时仍只跳过阅读侧校验并说明。
 - **目录归属校正**：epubcheck 下载到书籍的 `books/<书标识>/tmp/epubcheck/`（不再落工具链 `data/tmp/`）；两份遗留入库的派生状态（`state/source-inventory.json`、`state/outline.json`，含本机绝对路径）移出版本库；`folder.md` 顶层树改写为实际的容器布局（书目录 vs 树共享 `data/`，产物/派生状态/缓存的入库边界）。
 - **收敛脚本目录**：删去 `eval-score` / `test-eval-coverage` / `test-eval-order`（分别回到 `make.py report` / `make.py cover` / `order_dependence.py`）与 7 个 `check-*` 档位别名（收进 `check.sh <mode>` / `check.ps1 -Mode`），`scripts/` 从 45 个文件减到 25 个；`new-book` 保留。
