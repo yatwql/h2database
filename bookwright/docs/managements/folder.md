@@ -921,6 +921,8 @@ bookwright/docs/managements/        # 管理文档；总索引在 bookwright/REA
 
 两者都由 `_config.excluded_dirs()` 排除、都在 `.gitignore` 里；`cache` 不可写时自动退回 `tmp`，
 只读检出也能构建。树级的 `data/tmp/` 同样 gitignored 并被 `excluded_dirs()` 排除，留给工具链自己的会话产物。
+测试运行时生产树由 `BOOK_TEST_GUARD` 拒写（本进程与 Python 子进程的 audit hook），书内派生目录与门禁日志
+经 `BOOK_TEST_REDIRECT` 重定向到会话镜像；测试日志、产物与临时文件不落入生产目录。
 
 历史手稿不进 `books/<书标识>/manuscript/`：用 `src/python/manuscript/snapshot.py` 导入到
 `data/snapshots/<书 slug>/<日期>-<标签>/`。每份快照的 `manifest.json` 自带身份段（书 slug 与版本、

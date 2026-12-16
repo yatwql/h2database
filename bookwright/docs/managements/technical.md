@@ -278,7 +278,8 @@
 | `BOOK_TEST_WORKERS` | 编排器 / 测试 | 本次运行的 pytest 并行数（覆盖 `[toolchain] test_workers`；Windows CI 用 `1` 绕开 xdist 死锁） |
 | `BOOK_COVERAGE_PUSH` | 人 / `check_runner --coverage` | 推送时覆盖率开关（默认关；`1` 时 `tests` 与 `cover-changed` 合并为一次量测） |
 | `BOOK_LOG_DIR` | 编排器 / 测试 | 日志目录覆盖（门禁把日志写进会话目录） |
-| `BOOK_TEST_GUARD` | 测试 | 隔离守卫：指向书根时，测试不得写该目录（写一次判红） |
+| `BOOK_TEST_GUARD` | 测试 | 隔离守卫：指向工具链根，测试不得写生产树任何目录（含书内 `tmp/cache/state/dist`、树 `data/tmp`、`logs`） |
+| `BOOK_TEST_REDIRECT` | 测试 | 会话镜像根：测试读写的生产书派生目录与门禁日志落到这里，不碰真实目录 |
 | `BOOK_TEST_MODE` | 测试 | 让日志走会话目录，不碰真实 `logs/` |
 
 ### 3.5 修一次，进工具：缺陷的处理方式
