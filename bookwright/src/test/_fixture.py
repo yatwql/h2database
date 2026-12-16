@@ -90,7 +90,7 @@ def isolate() -> None:
                 shutil.copytree(source, target, dirs_exist_ok=True)
     except (OSError, shutil.Error):
         pass
-    os.environ.setdefault("BOOK_LOG_DIR", os.path.join(_ISOLATION_DIR, "logs"))
+    os.environ["BOOK_LOG_DIR"] = os.path.join(_ISOLATION_DIR, "logs")
     os.environ["BOOK_LLM_OFFLINE"] = "1"
     # Python children inherit the guard through a generated sitecustomize.
     shim = os.path.join(_ISOLATION_DIR, "shim")

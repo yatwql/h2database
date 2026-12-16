@@ -9,6 +9,7 @@ import tempfile
 import unittest
 import zipfile
 from contextlib import redirect_stderr, redirect_stdout
+import importlib
 from importlib import import_module
 from unittest import mock
 
@@ -167,6 +168,9 @@ class BootstrapTest(unittest.TestCase):
             self.assertIn("unpack failed", out.getvalue())
 
     def test_report_and_platform_paths_with_failures(self):
+        # Reading the active config under a mocked `isfile` would see a fake
+        # `data/book/book.toml`; bind the module copy bootstrap actually holds.
+        self.mod._config.current()
         with mock.patch.object(self.mod.os, "name", "nt"):
             self.assertTrue(self.mod.venv_python().endswith("python.exe"))
         with (
