@@ -2,14 +2,12 @@
 # Local gate runner, mirroring CI (.github/workflows/bookwright.yml). Thin wrapper:
 # the orchestration lives in check_runner.py, so local and CI share one place.
 #
-#   scripts/check-docs.sh       docs  ~0.2s only documentation/manuscript changes
-#   scripts/check-code.sh       code  ~0.7s only toolchain source changes
-#   scripts/check-tests.sh      tests ~0.2s only test source changes
-#   scripts/check-quick.sh      quick ~2s  only what the working-tree diff can break
-#   scripts/check-fast.sh       P0  ~16s   lint + structural gates + unit suite
-#   scripts/check-full.sh       P1         every gate + unit suite
-#   scripts/check-release.sh    P2         P1 + slow suite + deliver
-#   scripts/check.sh q|p0|p1|p2 any tier directly (--json for machine output)
+#   scripts/check.sh docs|manuscript|config|tests|code   domain-scoped tiers
+#   scripts/check.sh quick     only what the working-tree diff can break
+#   scripts/check.sh p0        commit gate: lint + structural gates + unit suite
+#   scripts/check.sh p1        merge gate: every gate + unit suite
+#   scripts/check.sh p2        release gate: P1 + slow suite + deliver
+#   --json for machine-readable output; scripts/check.ps1 is the Windows twin
 set -euo pipefail
 TIER="${1:-p0}"
 shift || true

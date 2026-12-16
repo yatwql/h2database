@@ -915,9 +915,9 @@ def _category_problems() -> list[str]:
 def check_scripts(scripts_dir: str | None = None) -> list[str]:
     """Name convention for the top-level wrappers in bookwright/scripts/.
 
-    `check-*` verifies (exit code decides), `eval-*` measures, `new-*` generates
-    a new book; the interactive and setup entry points keep their names. One
-    pattern per file, so the directory itself documents what a script is for.
+    `check-*` verifies (exit code decides; mode variants live under `check.sh <mode>`),
+    `new-*` generates a new book; the interactive and setup entry points keep their
+    names. One pattern per file, so the directory itself documents what a script is for.
     A leading `_` marks a file the wrappers source rather than run (`_python.sh`),
     the same convention the Python modules use: it is shared code, not an entry point.
     """
@@ -927,9 +927,7 @@ def check_scripts(scripts_dir: str | None = None) -> list[str]:
         "launch",
         "bootstrap",
         "check",
-        "eval",
         "new",
-        "test",
         "release",
         "install",
         "run",  # starts a long step in the background instead of holding a shell
