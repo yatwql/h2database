@@ -39,20 +39,28 @@ class BootstrapTest(unittest.TestCase):
         self.assertIn("EPUBCHECK_JAR=", out.getvalue())
 
     def test_check_reports_installed_and_missing_state(self):
-        out = io.StringIO()
-        with mock.patch.object(self.mod.os.path, "isfile", return_value=False):
-            with redirect_stdout(out):
+        with tempfile.TemporaryDirectory() as tmp:
+            jar = os.path.join(tmp, "epubcheck.jar")
+            out = io.StringIO()
+            with (
+                mock.patch.object(self.mod, "epubcheck_paths", return_value=(tmp, jar)),
+                mock.patch.object(self.mod.os.path, "isfile", return_value=False),
+            ):
+                with redirect_stdout(out):
+                    self.assertEqual(self.mod.main(["--check"]), 0)
+            self.assertIn("missing", out.getvalue())
+            out = io.StringIO()
+            with (
+                mock.patch.object(self.mod, "epubcheck_paths", return_value=(tmp, jar)),
+                mock.patch.object(self.mod.os.path, "isfile", return_value=True),
+                mock.patch.object(
+                    self.mod.subprocess, "check_output", return_value="Python 3.11\n"
+                ),
+                redirect_stdout(out),
+            ):
                 self.assertEqual(self.mod.main(["--check"]), 0)
-        self.assertIn("missing", out.getvalue())
-        out = io.StringIO()
-        with (
-            mock.patch.object(self.mod.os.path, "isfile", return_value=True),
-            mock.patch.object(self.mod.subprocess, "check_output", return_value="Python 3.11\n"),
-            redirect_stdout(out),
-        ):
-            self.assertEqual(self.mod.main(["--check"]), 0)
-        self.assertIn("Python 3.11", out.getvalue())
-        self.assertIn("export EPUBCHECK_JAR=", out.getvalue())
+            self.assertIn("Python 3.11", out.getvalue())
+            self.assertIn("export EPUBCHECK_JAR=", out.getvalue())
 
     def test_install_python_uses_uv_when_present_and_reports_failures(self):
         calls = []
@@ -92,8 +100,7 @@ class BootstrapTest(unittest.TestCase):
                 handle.write(self.mod.EPUBCHECK_VERSION + "\n")
             out = io.StringIO()
             with (
-                mock.patch.object(self.mod, "EPUBCHECK_JAR", jar),
-                mock.patch.object(self.mod, "EPUBCHECK_DIR", tmp),
+                mock.patch.object(self.mod, "epubcheck_paths", return_value=(tmp, jar)),
                 redirect_stdout(out),
             ):
                 self.mod.install_epubcheck()
@@ -111,8 +118,7 @@ class BootstrapTest(unittest.TestCase):
 
             out = io.StringIO()
             with (
-                mock.patch.object(self.mod, "EPUBCHECK_JAR", jar),
-                mock.patch.object(self.mod, "EPUBCHECK_DIR", tmp),
+                mock.patch.object(self.mod, "epubcheck_paths", return_value=(tmp, jar)),
                 mock.patch.object(self.mod.urllib.request, "urlretrieve", fake_retrieve),
                 redirect_stdout(out),
             ):
@@ -120,14 +126,20 @@ class BootstrapTest(unittest.TestCase):
             self.assertTrue(os.path.isfile(jar))
             with open(marker, encoding="utf-8") as handle:
                 self.assertEqual(handle.read().strip(), self.mod.EPUBCHECK_VERSION)
-            self.assertIn("function export EPUBCHECK_JAR=", out.getvalue().replace("next steps — ", "function "))
+            self.assertIn(
+                "function export EPUBCHECK_JAR=",
+                out.getvalue().replace("next steps — ", "function "),
+            )
 
     def test_epubcheck_download_and_unpack_failures_never_raise(self):
         with tempfile.TemporaryDirectory() as tmp:
             out = io.StringIO()
             with (
-                mock.patch.object(self.mod, "EPUBCHECK_JAR", os.path.join(tmp, "x.jar")),
-                mock.patch.object(self.mod, "EPUBCHECK_DIR", tmp),
+                mock.patch.object(
+                    self.mod,
+                    "epubcheck_paths",
+                    return_value=(tmp, os.path.join(tmp, "x.jar")),
+                ),
                 mock.patch.object(
                     self.mod.urllib.request, "urlretrieve", side_effect=OSError("offline")
                 ),
@@ -141,8 +153,11 @@ class BootstrapTest(unittest.TestCase):
                 handle.write("not zip")
             out = io.StringIO()
             with (
-                mock.patch.object(self.mod, "EPUBCHECK_JAR", os.path.join(tmp, "x.jar")),
-                mock.patch.object(self.mod, "EPUBCHECK_DIR", tmp),
+                mock.patch.object(
+                    self.mod,
+                    "epubcheck_paths",
+                    return_value=(tmp, os.path.join(tmp, "x.jar")),
+                ),
                 mock.patch.object(
                     self.mod.urllib.request, "urlretrieve", lambda _url, target: None
                 ),
@@ -150,8 +165,6 @@ class BootstrapTest(unittest.TestCase):
             ):
                 self.mod.install_epubcheck()
             self.assertIn("unpack failed", out.getvalue())
-
-
 
     def test_report_and_platform_paths_with_failures(self):
         with mock.patch.object(self.mod.os, "name", "nt"):
@@ -180,8 +193,7 @@ class BootstrapTest(unittest.TestCase):
                 handle.write("old\n")
             out = io.StringIO()
             with (
-                mock.patch.object(self.mod, "EPUBCHECK_JAR", jar),
-                mock.patch.object(self.mod, "EPUBCHECK_DIR", tmp),
+                mock.patch.object(self.mod, "epubcheck_paths", return_value=(tmp, jar)),
                 mock.patch.object(self.mod.urllib.request, "urlretrieve", side_effect=OSError("x")),
                 redirect_stdout(out),
             ):
@@ -190,7 +202,11 @@ class BootstrapTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             err = io.StringIO()
             with (
-                mock.patch.object(self.mod, "EPUBCHECK_DIR", os.path.join(tmp, "no", "dir")),
+                mock.patch.object(
+                    self.mod,
+                    "epubcheck_paths",
+                    return_value=(os.path.join(tmp, "no", "dir"), os.path.join(tmp, "x.jar")),
+                ),
                 mock.patch.object(self.mod.os, "makedirs", side_effect=OSError("denied")),
                 redirect_stderr(err),
                 redirect_stdout(io.StringIO()),
@@ -286,8 +302,6 @@ class RunLongTest(unittest.TestCase):
         with mock.patch.object(self.mod.os, "kill", side_effect=OSError()):
             self.assertEqual(self.mod._alive(9), False)
 
-
-
     def test_error_paths_and_pid_parse(self):
         with open(os.path.join(self.runs, "bad.pid"), "w", encoding="utf-8") as handle:
             handle.write("not-a-pid")
@@ -299,12 +313,16 @@ class RunLongTest(unittest.TestCase):
         self.assertEqual(self.mod._pid("bad"), 0)
         with mock.patch.object(self.mod.os, "kill", side_effect=PermissionError()):
             self.assertTrue(self.mod._alive(5))
-        with mock.patch.object(self.mod, "runs_dir", return_value=os.path.join(self.tmp.name, "absent")):
+        with mock.patch.object(
+            self.mod, "runs_dir", return_value=os.path.join(self.tmp.name, "absent")
+        ):
             self.assertEqual(self.mod.status(), 0)
         with mock.patch.object(self.mod.os, "makedirs", side_effect=OSError("denied")):
             self.assertEqual(self.mod.start("x", ["echo"]), 2)
         out = io.StringIO()
-        with mock.patch.object(self.mod, "_proc", mock.Mock(detached=mock.Mock(side_effect=OSError("denied")))):
+        with mock.patch.object(
+            self.mod, "_proc", mock.Mock(detached=mock.Mock(side_effect=OSError("denied")))
+        ):
             with redirect_stdout(out):
                 self.assertEqual(self.mod.start("x", ["echo"]), 2)
         self.assertEqual(self.mod.main(["bogus"]), 2)
@@ -395,7 +413,9 @@ class InstallHooksTest(unittest.TestCase):
         out = io.StringIO()
         with (
             mock.patch.object(self.mod.subprocess, "run", return_value=mock.Mock(returncode=0)),
-            mock.patch.object(self.mod.subprocess, "call", side_effect=lambda c, **kwargs: calls.append(c)),
+            mock.patch.object(
+                self.mod.subprocess, "call", side_effect=lambda c, **kwargs: calls.append(c)
+            ),
             redirect_stdout(out),
         ):
             self.assertEqual(self.mod.main([]), 0)
@@ -424,23 +444,27 @@ class ProcHelpersTest(unittest.TestCase):
         ):
             self.mod.detached(["a"], "/tmp", io.StringIO())
         self.assertIn("creationflags", popen.call_args.kwargs)
-        with mock.patch.object(self.mod, "windows", return_value=False), mock.patch.object(
-            self.mod.subprocess, "Popen"
-        ) as popen:
+        with (
+            mock.patch.object(self.mod, "windows", return_value=False),
+            mock.patch.object(self.mod.subprocess, "Popen") as popen,
+        ):
             self.mod.detached(["a"], "/tmp", io.StringIO())
         self.assertTrue(popen.call_args.kwargs.get("start_new_session"))
-        with mock.patch.object(self.mod, "windows", return_value=True), mock.patch.object(
-            self.mod.os, "kill"
-        ) as kill:
+        with (
+            mock.patch.object(self.mod, "windows", return_value=True),
+            mock.patch.object(self.mod.os, "kill") as kill,
+        ):
             self.assertTrue(self.mod.terminate_group(3))
         kill.assert_called_once()
-        with mock.patch.object(self.mod, "windows", return_value=False), mock.patch.object(
-            self.mod.os, "killpg"
-        ) as killpg:
+        with (
+            mock.patch.object(self.mod, "windows", return_value=False),
+            mock.patch.object(self.mod.os, "killpg") as killpg,
+        ):
             self.assertTrue(self.mod.terminate_group(3))
         killpg.assert_called_once()
-        with mock.patch.object(self.mod, "windows", return_value=False), mock.patch.object(
-            self.mod.os, "killpg", side_effect=OSError()
+        with (
+            mock.patch.object(self.mod, "windows", return_value=False),
+            mock.patch.object(self.mod.os, "killpg", side_effect=OSError()),
         ):
             self.assertFalse(self.mod.terminate_group(3))
 
