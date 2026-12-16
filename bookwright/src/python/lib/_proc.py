@@ -16,6 +16,7 @@ from __future__ import annotations
 import os
 import signal
 import subprocess
+from typing import IO
 
 
 def windows() -> bool:
@@ -89,3 +90,39 @@ def run_in_own_group(
         proc.communicate()
         raise
     return subprocess.CompletedProcess(cmd, proc.returncode, stdout, stderr)
+
+
+def detached(command: list[str], cwd: str, stdout: IO[str]) -> subprocess.Popen:
+    """Start a child detached from this one and let it write into `stdout`.
+
+    `run-long` is the caller: a 10-minute gate must outlive the shell call that started
+    it. The platform branch lives here next to `_spawn`, so the POSIX session and the
+    Windows process group are decided in one module.
+    """
+    if windows():
+        return subprocess.Popen(
+            command,
+            stdout=stdout,
+            stderr=subprocess.STDOUT,
+            cwd=cwd,
+            creationflags=new_group_flag(),
+        )
+    return subprocess.Popen(
+        command,
+        stdout=stdout,
+        stderr=subprocess.STDOUT,
+        cwd=cwd,
+        start_new_session=True,
+    )
+
+
+def terminate_group(pid: int) -> bool:
+    """Ask a detached child's group to stop; False when it was already gone."""
+    try:
+        if windows():
+            os.kill(pid, signal.SIGTERM)
+        else:
+            os.killpg(pid, signal.SIGTERM)
+    except OSError:
+        return False
+    return True
