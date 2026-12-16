@@ -1,5 +1,5 @@
 > 涵盖版本：0.9
-> 归档时间：2026-12-15
+> 归档时间：2026-12-16
 ## [0.9]
 
 - **并行成了 POSIX 能力，Windows 走串行**：`_parallel.test_workers()`／`page_workers()` 在 Windows 返回 1，`check_runner` 因此不拼 `-n`；`lib/_proc` 的进程组按平台分支（POSIX 会话 + `killpg`，Windows `creationflags` + `proc.kill()`）。只能上 Windows 才能验的三条记在 `testplan.md` §1.4。
