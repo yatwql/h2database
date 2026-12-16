@@ -239,7 +239,11 @@ def setup(level: str | None = None) -> logging.Logger:
     if logfile:
         try:
             file_handler = logging.handlers.TimedRotatingFileHandler(
-                logfile, when="midnight", backupCount=settings["retention_days"], encoding="utf-8"
+                logfile,
+                when="midnight",
+                backupCount=settings["retention_days"],
+                encoding="utf-8",
+                delay=True,
             )
         except OSError as exc:
             sys.stderr.write(f"warning: file logging disabled ({logfile}: {exc})\n")
