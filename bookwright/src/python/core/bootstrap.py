@@ -13,7 +13,7 @@ Usage:
   python core/bootstrap.py --with-epubcheck --dry-run
 
 `--with-epubcheck` (or `BOOK_EPUBCHECK=1`) fetches the epubcheck jar into
-`data/tmp/epubcheck/` and prints the `EPUBCHECK_JAR` export the delivery needs. It is
+`books/<书标识>/tmp/epubcheck/` and prints the `EPUBCHECK_JAR` export the delivery needs. It is
 not the default and never fails the bootstrap: a host without a JVM still builds.
 
 Exit codes: 0 success (or check/plan printed); 2 usage error.
@@ -29,15 +29,24 @@ import sys
 import urllib.request
 import zipfile
 
-BOOK_DIR = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
+SRC_PYTHON = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+BOOK_DIR = os.path.dirname(os.path.dirname(SRC_PYTHON))
+sys.path.insert(0, SRC_PYTHON)
+
+from lib import _config  # noqa: E402
+
 VENV = os.path.join(BOOK_DIR, ".venv")
 EPUBCHECK_VERSION = os.environ.get("BOOK_EPUBCHECK_VERSION", "5.1.0")
 EPUBCHECK_URL = (
     f"https://github.com/w3c/epubcheck/releases/download/v{EPUBCHECK_VERSION}/"
     f"epubcheck-{EPUBCHECK_VERSION}.zip"
 )
-EPUBCHECK_DIR = os.path.join(BOOK_DIR, "data", "tmp", "epubcheck")
-EPUBCHECK_JAR = os.path.join(EPUBCHECK_DIR, "epubcheck.jar")
+
+
+def epubcheck_paths() -> tuple[str, str]:
+    """The jar lives in the active book's tmp directory: it belongs to that book."""
+    folder = os.path.join(_config.tmp_dir(), "epubcheck")
+    return folder, os.path.join(folder, "epubcheck.jar")
 
 
 def venv_python() -> str:
@@ -49,10 +58,11 @@ def venv_python() -> str:
 def plan(req: str, with_epubcheck: bool) -> list[str]:
     lines = [f"venv   : {VENV}", f"reqs   : {req}"]
     if with_epubcheck:
+        _folder, jar = epubcheck_paths()
         lines += [
             f"epubcheck: download {EPUBCHECK_URL}",
-            f"epubcheck: unpack epubcheck.jar → {EPUBCHECK_JAR}",
-            f"epubcheck: export EPUBCHECK_JAR={EPUBCHECK_JAR}",
+            f"epubcheck: unpack epubcheck.jar → {jar}",
+            f"epubcheck: export EPUBCHECK_JAR={jar}",
         ]
     else:
         lines.append("epubcheck: not requested (pass --with-epubcheck or BOOK_EPUBCHECK=1)")
@@ -69,9 +79,10 @@ def report(req: str) -> list[str]:
         venv_line = f"venv   : {VENV} ({version})" if version else f"venv   : {VENV}"
     else:
         venv_line = "venv   : missing (run bootstrap.sh)"
+    _folder, jar = epubcheck_paths()
     jar_line = (
-        f"epubcheck: {EPUBCHECK_JAR} (export EPUBCHECK_JAR={EPUBCHECK_JAR})"
-        if os.path.isfile(EPUBCHECK_JAR)
+        f"epubcheck: {jar} (export EPUBCHECK_JAR={jar})"
+        if os.path.isfile(jar)
         else "epubcheck: not installed (reading-side gate will skip)"
     )
     return [venv_line, f"reqs   : {req}", jar_line]
@@ -106,24 +117,25 @@ def _install_python(req: str) -> int:
 
 
 def install_epubcheck() -> None:
-    marker = os.path.join(EPUBCHECK_DIR, ".version")
-    if os.path.isfile(EPUBCHECK_JAR) and os.path.isfile(marker):
+    folder, jar = epubcheck_paths()
+    marker = os.path.join(folder, ".version")
+    if os.path.isfile(jar) and os.path.isfile(marker):
         try:
             with open(marker, encoding="utf-8") as handle:
                 if handle.read().strip() == EPUBCHECK_VERSION:
-                    print(f"epubcheck: {EPUBCHECK_JAR} ({EPUBCHECK_VERSION}) already installed")
-                    print(f"epubcheck: next steps — export EPUBCHECK_JAR={EPUBCHECK_JAR}")
+                    print(f"epubcheck: {jar} ({EPUBCHECK_VERSION}) already installed")
+                    print(f"epubcheck: next steps — export EPUBCHECK_JAR={jar}")
                     print("epubcheck:             then `make.py deliver` writes dist/epubcheck.json")
                     return
         except OSError:
             pass
     print(f"epubcheck: fetching {EPUBCHECK_URL}")
     try:
-        os.makedirs(EPUBCHECK_DIR, exist_ok=True)
+        os.makedirs(folder, exist_ok=True)
     except OSError as exc:
-        print(f"epubcheck: cannot create {EPUBCHECK_DIR}: {exc}", file=sys.stderr)
+        print(f"epubcheck: cannot create {folder}: {exc}", file=sys.stderr)
         return
-    archive = os.path.join(EPUBCHECK_DIR, "epubcheck.zip")
+    archive = os.path.join(folder, "epubcheck.zip")
     try:
         urllib.request.urlretrieve(EPUBCHECK_URL, archive)
     except Exception as exc:  # network errors of many shapes; bootstrap never fails
@@ -132,12 +144,12 @@ def install_epubcheck() -> None:
     member = f"epubcheck-{EPUBCHECK_VERSION}/epubcheck.jar"
     try:
         with zipfile.ZipFile(archive) as bundle:
-            with bundle.open(member) as source, open(EPUBCHECK_JAR, "wb") as target:
+            with bundle.open(member) as source, open(jar, "wb") as target:
                 shutil.copyfileobj(source, target)
     except (OSError, KeyError, zipfile.BadZipFile) as exc:
         print(f"epubcheck: unpack failed ({exc}); the archive is at {archive}")
         return
-    for cleanup in (archive, os.path.join(EPUBCHECK_DIR, f"epubcheck-{EPUBCHECK_VERSION}")):
+    for cleanup in (archive, os.path.join(folder, f"epubcheck-{EPUBCHECK_VERSION}")):
         try:
             if os.path.isdir(cleanup):
                 shutil.rmtree(cleanup)
@@ -150,7 +162,7 @@ def install_epubcheck() -> None:
             handle.write(EPUBCHECK_VERSION + "\n")
     except OSError:
         pass
-    print(f"epubcheck: next steps — export EPUBCHECK_JAR={EPUBCHECK_JAR}")
+    print(f"epubcheck: next steps — export EPUBCHECK_JAR={jar}")
     print("epubcheck:             then `make.py deliver` writes dist/epubcheck.json")
 
 
