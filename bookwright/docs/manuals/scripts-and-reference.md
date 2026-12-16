@@ -339,7 +339,7 @@ bookwright/scripts/install-hooks.sh     # core.hooksPath=.githooks
 报告类不是门禁，不进 `make.py check`：`scorecard.py`（六维评分汇总）、
 `prose_quality.py`（文风度量）、`book_quality.py`（质量度量）、`content_report.py`
 （产物与手稿全维度分析报告：读数来自 `lib/metrics.py`，与快照比对同一套维度；CLI/Web/TUI
-共用 Markdown，Agent 与 Web 用 `--json`）、`review_packet.py`
+共用 Markdown——TUI 传终端列数走 `--width N` 的竖排折行模式，Agent 与 Web 用 `--json`）、`review_packet.py`
 （失败集合）、`failure_extract.py`（从日志提取失败项）、`compare.py`（两版对比）、
 `pdf_invariants.py`（PDF 不变式读数）、`epub_diff.py`（EPUB 对比）、
 `font_coverage.py`（候选字体覆盖）、`pdf_metrics.py`（版式度量）。

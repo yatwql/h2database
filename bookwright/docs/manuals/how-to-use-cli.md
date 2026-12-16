@@ -21,6 +21,7 @@ bookwright/scripts/bookctl archive-restore --archive-date <目录名>    # 按�
 bookwright/scripts/bookctl archive-empty-trash                        # 彻底删除回收站里的副本
 bookwright/scripts/bookctl content-report     # 全维度分析报告：产物字体/版式/文本层/图片/链接/表格 + 手稿句长/图注/坐标/密度
 bookwright/scripts/bookctl content-report --json  # 同一份报告的结构化 JSON（Web 与 Agent 读它；读数与快照比对同源）
+bookwright/scripts/bookctl make cover --judge-only  # 只判已有 .coverage（配合合并量测）
 bookwright/scripts/bookctl check               # 全部质量门禁
 bookwright/scripts/bookctl test --full         # 含 chromium/pandoc 的完整测试
 bookwright/scripts/bookctl deliver             # PDF + EPUB
@@ -40,6 +41,7 @@ bookwright/scripts/launch.sh cli analyze        # 源码 → 手稿（digest →
 bookwright/scripts/launch.sh cli analyze-llm     # 同上，导读/小结由 LLM 起草
 bookwright/scripts/launch.sh cli build          # 手稿 → 合并 Markdown + HTML
 bookwright/scripts/launch.sh cli content-report # 产物与手稿全维度分析报告
+python bookwright/src/python/audit/content_report.py --width 80  # 窄终端竖排折行版（--json 为结构化）
 bookwright/scripts/launch.sh cli check          # 全部质量门禁
 bookwright/scripts/launch.sh cli test           # 测试套件
 bookwright/scripts/launch.sh cli deliver        # 按需：PDF + EPUB + 校验
