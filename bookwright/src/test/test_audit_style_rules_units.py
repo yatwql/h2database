@@ -84,6 +84,11 @@ class StyleRulesUnitTest(unittest.TestCase):
             )
             self.assertTrue(self.mod.load_baseline())
             self.assertEqual(self.mod.baseline_path(), path)
+            with open(path, encoding="utf-8") as handle:
+                envelope = json.load(handle)
+            self.assertEqual(envelope["gate"], "style_rules")
+            self.assertEqual(envelope["kind"], "accepted")
+            self.assertEqual(envelope["keyed_by"], "manuscript-path::rule::detail")
 
     def test_json_output_reports_findings(self):
         buffer = io.StringIO()
