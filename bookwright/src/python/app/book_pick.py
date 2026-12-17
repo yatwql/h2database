@@ -69,10 +69,11 @@ def choose(tree: str, argv: list[str], env: Mapping[str, str] | None = None) -> 
             print(f"  [{index}] {title_of(root)}  ({os.path.basename(root)})", file=sys.stderr)
         print("多本书：用 --book <目录名> 或 BOOK_ROOT 指定一本", file=sys.stderr)
         raise SystemExit(2)
-    return _pick_interactive(roots)
+    chosen = _pick_interactive(tree, roots)
+    return chosen
 
 
-def _pick_interactive(roots: list[str]) -> str:
+def _pick_interactive(tree: str, roots: list[str]) -> str:
     """A menu consistent with the TUI: arrows move, digits and Enter choose."""
     cursor = 0
     while True:
@@ -98,11 +99,19 @@ def _pick_interactive(roots: list[str]) -> str:
         elif key == keys.KEY_DOWN:
             cursor = (cursor + 1) % len(roots)
         elif key == keys.KEY_ENTER:
-            return roots[cursor]
+            chosen = roots[cursor]
+            _remember(tree, chosen)
+            return chosen
         elif key in ("q", keys.KEY_ESC, keys.KEY_CTRL_C):
             raise SystemExit(2)
         elif key.isdigit() and 1 <= int(key) <= len(roots):
-            return roots[int(key) - 1]
+            chosen = roots[int(key) - 1]
+            _remember(tree, chosen)
+            return chosen
+
+
+def _remember(tree: str, root: str) -> None:
+    _books.remember_active_book(tree, root)
 
 
 def main(argv: list[str] | None = None) -> int:

@@ -30,6 +30,8 @@ __all__ = [
     "container_dir",
     "tree_root_of",
     "unique_book",
+    "active_book",
+    "remember_active_book",
 ]
 
 
@@ -88,6 +90,40 @@ def container_books(tree: str) -> list[str]:
     except OSError:
         return []
     return [os.path.join(base, name) for name in names if config_file_of(os.path.join(base, name))]
+
+
+ACTIVE_MARKER = ".active"
+
+
+def _active_file(tree: str) -> str:
+    return os.path.join(container_dir(tree), ACTIVE_MARKER)
+
+
+def active_book(tree: str) -> str:
+    """The last book chosen in this container, or '' when none is valid."""
+    try:
+        with open(_active_file(tree), encoding="utf-8") as fh:
+            name = fh.read().strip()
+    except OSError:
+        return ""
+    if not name or os.path.basename(name) != name:
+        return ""
+    root = os.path.join(container_dir(tree), name)
+    return os.path.abspath(root) if config_file_of(root) else ""
+
+
+def remember_active_book(tree: str, root: str) -> None:
+    """Persist one container book as the default for non-interactive tools."""
+    absolute = os.path.abspath(root)
+    base = os.path.abspath(container_dir(tree))
+    if os.path.dirname(absolute) != base or not config_file_of(absolute):
+        return
+    try:
+        os.makedirs(base, exist_ok=True)
+        with open(_active_file(tree), "w", encoding="utf-8") as fh:
+            fh.write(os.path.basename(absolute) + "\n")
+    except OSError:
+        return
 
 
 def unique_book(tree: str) -> str:

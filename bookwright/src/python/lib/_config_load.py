@@ -13,7 +13,7 @@ from __future__ import annotations
 import json
 import os
 
-from lib._books import config_file_of, container_books, container_dir
+from lib._books import active_book, config_file_of, container_books, container_dir
 from lib._books import unique_book as _unique
 from lib._paths import PathError
 
@@ -120,6 +120,9 @@ def discover_root(start: str | None = None) -> str:
     found = find_book_root(start) or checkout_root()
     # container under it, the last resort is that tree's book, not the tree itself.
     if not config_file_of(found) and container_books(found):
+        remembered = active_book(found)
+        if remembered:
+            return remembered
         return unique_book(found)
     return found
 

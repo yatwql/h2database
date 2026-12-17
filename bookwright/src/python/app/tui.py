@@ -751,6 +751,9 @@ def switch_book(root: str) -> str:
         return _c(f"没有找到 book.toml：{root}", PALETTE["warn"])
     os.environ["BOOK_ROOT"] = root
     _config.reset(_config.Config(root))
+    from lib import _books
+
+    _books.remember_active_book(_config.current().tree_root, root)
     return _c(f"已切换到 {_config.TITLE or root}", PALETTE["value_ok"])
 
 
