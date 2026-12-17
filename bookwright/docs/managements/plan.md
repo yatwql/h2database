@@ -4,14 +4,14 @@
 > 版本：v0.10-dev
 > 定位：在办事项的**时机档与逐项验收**——每项现状 / 动作 / 验收 / 事实位只在这里；
 > 不记设计细节（看 `technical.md`），也不存问题台账（看 `review-findings.md`）。
-> **编号源**：`plan-next = 101`（新增计划项取此编号，写入后更新为 +1；已用最大 plan-100，
+> **编号源**：`plan-next = 102`（新增计划项取此编号，写入后更新为 +1；已用最大 plan-101，
 > 递增保证唯一，归档不回收。编号与 `review-findings.md` 的 `rf-*` 是两套，互不占用）
 
 ---
 
 ## 概述
 
-在办 19 项：P1 5 项（**plan-96**、**plan-97**、**plan-98**、**plan-99**、**plan-100** 进行中）、P2 2 项（**plan-91** 待办、**plan-94** 进行中）、P3 3 项（**plan-92**、**plan-93**、**plan-95**）、P4 9 项（**plan-4**、**plan-6**、**plan-12**、**plan-87**、**plan-88**、**plan-89**、**plan-90** 先决门槛不在本仓；**plan-43**、**plan-50** 先决门槛是「`diagram_form` 是否切 `image`」的决定，已决定保持 `ascii`：当前生图丢细节、ascii 保留的信息更全，故两项不排期）
+在办 20 项：P1 6 项（**plan-96**、**plan-97**、**plan-98**、**plan-99**、**plan-100**、**plan-101** 进行中）、P2 2 项（**plan-91** 待办、**plan-94** 进行中）、P3 3 项（**plan-92**、**plan-93**、**plan-95**）、P4 9 项（**plan-4**、**plan-6**、**plan-12**、**plan-87**、**plan-88**、**plan-89**、**plan-90** 先决门槛不在本仓；**plan-43**、**plan-50** 先决门槛是「`diagram_form` 是否切 `image`」的决定，已决定保持 `ascii`：当前生图丢细节、ascii 保留的信息更全，故两项不排期）
 单项的范围、验收与事实位只在本文维护；系统怎么搭见 `technical.md`，怎么验证见
 `testplan.md`。
 
@@ -97,6 +97,19 @@
 **前置**：无
 
 **事实位**：`docs/plan/java-foundation/`。
+
+#### `plan-101` 启动器与渠道使用习惯兼容
+**状态**：进行中（已落地：Windows 缺 `.venv` 时启动器回退系统 `python` 并提示；多书选择核心接入 TUI/CLI/Web；仍开：核对其余包装回退规则、补 Windows 启动冒烟与脚本契约测试，确保单书命令零变化。）
+
+**现状**：`scripts/_python.ps1` 在 `.venv` 不可用时改回退 PATH 的 `python`；核心 `core/book_choice.py` 支撑多书渠道呈现，单书保持直启。
+
+**动作**：核对 `launch`/`bookctl`/`check` 的 `.sh`/`.ps1` 回退与转发规则；补 Windows 启动冒烟与脚本契约测试；复核文档说明。
+
+**验收**：单书 checkout 原命令无需改参数可直接启动；缺 venv 有解释器即可运行并提示；多书只在需要选择时提示，无 traceback。
+
+**前置**：无
+
+**事实位**：`docs/plan/launcher-compat/`。
 
 ### P2 — 下一阶段就绪（条件满足即开工）
 

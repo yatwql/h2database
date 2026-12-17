@@ -4,7 +4,7 @@
 > 版本：v0.10-dev
 > 定位：**问题台账**——发现了什么、怎么修、修到哪；不记设计决策（看
 > `technical.md`），不复述变更清单（看 `changelog.md`）。
-> **编号源**：`rf-next = 397`（新增问题提出后取此编号，写入后更新为 +1；已用最大 rf-396，
+> **编号源**：`rf-next = 401`（新增问题提出后取此编号，写入后更新为 +1；已用最大 rf-400，
 > 递增保证唯一，归档不回收。编号与 `plan.md` 的 `plan-N` 是两套，互不占用）
 
 **状态词只有四个**：`待处理`（未开工；含 H1/H2/H3 分档与文件膨胀登记）、`进行中`（已有
@@ -62,6 +62,11 @@
 | # | 问题 | 修复方向 | 依据 | 状态 |
 | --- | --- | --- | --- | --- |
 | rf-396 | **新建书籍被建在当前书的 `meta/` 下，且 TUI 未询问目录名与编程语言**：`create_book` 默认 base 取 `book_dir()` 而非书库 `library_dir()`，容器布局 `rel_paths` 仍写 `book/`；TUI 只问书名与源码，编程语言无从选择，失败时还会在原书 `meta/` 留下嵌套目录 | 默认落在书库同级 `books/<目录名>/meta/book.toml`；目录名默认由书名派生并可覆盖；编程语言按注册表列表必填选择（编号或名称）并写入 `[sources].languages`；更新容器布局与文档 | `src/python/core/scaffold.py`、`src/python/app/tui.py`、`docs/managements/DESIGN-TUI.md` 与相关回归测试 | 已修复 · `create_book`/`rel_paths`/`new_book` 已改；失败输入给出中文可读提示并清理目标目录；新书 `[paths]` 补齐 srcref、state、tmp、cache、baselines 且克隆落在书根 `srcref`；180 项相关测试与门禁通过（`b4`、`110a95df40` 推送） |
+
+| rf-397 | **新书首次 `analyze-refresh` 无包可归、占位章节无标记被跳过；封面模板写死占位文案**：`outline` 映射为空时章节 0 包，`chapters --refresh-facts` 无标记跳过，封面未用占位符导致 `versions` 判未就绪 | 首次 ingest 把发现包归到首章并生成带标记骨架，封面模板改 `{{source_version}}` 等占位符并在首次分析刷新 | `ingest/outline.py`、`core/actions.py`、`core/scaffold.py` 与 `test_ingest_outline`/`test_core_scaffold_branches` | 已修复／已核销 · Boltdb `ch1-overview.md` 428 行 12 标记、`--refresh-facts` 0 跳过（`f166646bf8`、`1b661e07fe`） |
+| rf-398 | **克隆 Git 源树版本显示 `unknown`**：`source_version` 只查 Maven/PyPI/Cargo 清单，Go 等仓库无版本可读 | 清单都无匹配时用 `git describe --tags --always` 回退（沿父目录找 `.git`） | `lib/_book_versions.py` | 已修复／已核销 · Boltdb 显示 `fd01fc7`、更新 `2026-12-17`（`f166646bf8`） |
+| rf-399 | **多书容器 `file_length` 把邻书手稿按 `docs` 1200 行预算判红**：全局扫描 `**/*.md` 未排除其他书根 | 扫描时跳过容器内除活动书外的其他书根 | `audit/file_length.py` | 已修复／已核销 · 活动 Boltdb 时文件长度预算通过（`1b661e07fe`） |
+| rf-400 | **架构检查把克隆源名 `srcref` 与通用占位章节名当成本书硬编码**：`source_names` 取路径首段 `srcref`，`ch1-overview.md` 例子被活动书章节名命中 | 源名跳过书内克隆目录首段；占位示例统一为 `ch1-topic.md` | `audit/check_architecture.py`、`ingest/figureblocks.py`、`audit/source_refs.py` | 已修复／已核销 · 活动 Boltdb 下架构约束通过（`d64ad184ad`） |
 
 本版本的已修复条目已归档：见 [`archived_review-findings.0.9.md`](../archive/v0.9/archived_review-findings.0.9.md)。
 
