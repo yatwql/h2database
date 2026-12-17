@@ -313,6 +313,7 @@ BASE_JSON = {
         "epub_max_mb": 10,
         "ascii_max_cols": 100,
         "max_style_warnings": 99,
+        "layout_print_code_min_px": 6,
     },
 }
 
