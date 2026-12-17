@@ -38,6 +38,24 @@ bookwright/scripts/new-book.sh ../copy --from-manuscript   # 连章节一起复�
 字系取不同值，术语表同义词、禁用链接文案、图注动词表、`glossary_ignore` 与逐书
 `limits` 全部清空，避免把上一本书的词表带进新书。
 
+## 新建书的默认结构
+
+容器布局下，`bookctl new`／TUI 新建书籍会在书库同级建立 `books/<目录名>/`：
+
+```text
+books/<目录名>/
+  meta/book.toml                 # 身份、[paths]、[sources]（含所选编程语言）
+  meta/content-process.md        # 本书的内容整改流程骨架
+  manuscript/cover.md            # 封面（含源代码信息表）
+  manuscript/ch1-overview.md     # 第一章骨架
+  manuscript/front/.keep
+  manuscript/back/glossary.md    # 术语表骨架
+  manuscript/back/index.md       # 索引骨架
+  baselines/ state/ tmp/ cache/ dist/ srcref/   # 书内目录（默认空目录，路径已写入 book.toml）
+```
+
+`book.toml [paths]` 指向这些目录；`docs`、`templates`、`data/config`、`data/language` 留在树根由多本书共享。
+
 ## 脚手架之后
 
 1. 指源码树：`[sources].src_main` 写在 `books/<书标识>/meta/book.toml`（书身份，当前这本书就是这样）；
