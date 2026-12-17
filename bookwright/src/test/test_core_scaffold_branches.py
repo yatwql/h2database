@@ -390,7 +390,7 @@ class BookPickTest(unittest.TestCase):
             mock.patch.object(self.pick.sys, "stdout", io.StringIO()),
             mock.patch.object(self.pick.sys, "stderr", stderr),
             mock.patch.object(self.pick.sys.stdin, "isatty", lambda: True, create=True),
-            mock.patch.object(self.pick.sys.stdout, "isatty", lambda: True, create=True),
+            mock.patch.object(self.pick.sys.stderr, "isatty", lambda: True, create=True),
             mock.patch.object(self.pick.keys, "read_key", lambda: next(keys_seen)),
         ):
             chosen = self.pick.choose(self.tree, [], {})
