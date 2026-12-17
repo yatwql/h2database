@@ -196,6 +196,7 @@ bookwright/docs/managements/        # 管理文档；总索引在 bookwright/REA
 | --- | --- |
 | `__init__.py` | Language analyzers: one module per supported source language. |
 | `_base.py` | Language-agnostic contract for source digests. |
+| `_syntax.py` | Shared lexical building blocks for the language analyzers. |
 | `c.py` | C analyzer: packages from directories, units from headers, quoted includes. |
 | `go.py` | Go analyzer: packages from `package` clauses, exported types, `import` deps. |
 | `java.py` | Java analyzer: package structure, Javadoc summaries, public API surface. |
@@ -361,7 +362,7 @@ bookwright/docs/managements/        # 管理文档；总索引在 bookwright/REA
 
 夹具与工具以 `_` 开头，其余是测试模块；目的取模块 docstring 首行。
 
-共 309 个测试模块、8 个夹具/工具模块。
+共 310 个测试模块、8 个夹具/工具模块。
 
 ### 夹具与工具
 
@@ -544,6 +545,7 @@ bookwright/docs/managements/        # 管理文档；总索引在 bookwright/REA
 | `test_ingest_outline.py` | Outline: inventory -> chapter plan, conflicts, missing packages and CLI. |
 | `test_isolation.py` | The suite runs offline and never touches the checked-out book. |
 | `test_language_inventory_golden.py` | Golden lock for every language analyzer's inventory. |
+| `test_language_syntax.py` | Shared lexical scanner and rule-comment helpers used by the analyzers. |
 | `test_languages.py` | Tests for the language analyzers and multi-language digest. |
 | `test_lib_artifacts.py` | 产物种类只有一个答案：两个 lib 读者、对比报告与稳定性门禁对同一批名字给出同一结论，含「名字里带 print 但不是印刷版」。 |
 | `test_lib_baseline.py` | Baseline plumbing: path resolution, tolerant loading, save and split. |
