@@ -580,10 +580,23 @@ files = ["ch1.md"]
                 "beta", "", os.path.join(self.tree, "data", "books")
             )
         self.assertEqual(target, os.path.join(self.tree, "data", "books", "beta"))
-        self.assertTrue(os.path.isfile(os.path.join(target, "book", "book.toml")), created)
+        self.assertTrue(os.path.isfile(os.path.join(target, "meta", "book.toml")), created)
         config = _config.Config(target)
         self.assertEqual(config.tree_root, self.tree)
-        self.assertEqual(config.book_dir(), os.path.join(target, "book"))
+        self.assertEqual(config.book_dir(), os.path.join(target, "meta"))
+
+    def test_create_book_defaults_to_the_library_not_the_active_book(self):
+        from core import scaffold
+
+        library = os.path.join(self.tree, "data", "books")
+        with mock.patch.object(scaffold, "default_library_dir", return_value=library):
+            target, created = scaffold.create_book("BoltDB 源代码分析", "", source_lang="go")
+        self.assertEqual(target, os.path.join(library, "boltdb-源代码分析"))
+        self.assertTrue(os.path.isfile(os.path.join(target, "meta", "book.toml")), created)
+        self.assertIn(
+            'languages = ["go"]',
+            (pathlib.Path(target) / "meta" / "book.toml").read_text(encoding="utf-8"),
+        )
 
 
 if __name__ == "__main__":

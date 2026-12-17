@@ -401,23 +401,66 @@ class TuiInteractionTest(unittest.TestCase):
         self.assertIn("\033[H\033[2J", buffer.getvalue())
 
     def test_the_new_book_key_asks_for_a_name_and_a_source(self):
-        answers = iter(["测试新书", ""])
+        answers = iter(["测试新书", "", "python", ""])
         created = []
         target = os.path.join(self.tmp.name, "created-book")
         with mock.patch(
             "core.scaffold.create_book",
-            lambda name, source: created.append((name, source)) or (target, ["book.toml"]),
+            lambda name, source, slug="", source_lang="": created.append(
+                (name, source, slug, source_lang)
+            )
+            or (target, ["book.toml"]),
         ):
             message = self.tui.new_book(reader=lambda prompt="": next(answers))
-        self.assertEqual(created, [("测试新书", "")])
+        self.assertEqual(created, [("测试新书", "", "", "python")])
         self.assertIn("已新建", message)
 
+    def test_the_new_book_prompts_take_a_directory_and_language(self):
+        answers = iter(["BoltDB 源代码分析", "boltdb", "go", ""])
+        created = []
+        target = os.path.join(self.tmp.name, "boltdb")
+        with mock.patch(
+            "core.scaffold.create_book",
+            lambda name, source, slug="", source_lang="": created.append(
+                (name, slug, source_lang)
+            )
+            or (target, ["book.toml"]),
+        ):
+            self.tui.new_book(reader=lambda prompt="": next(answers))
+        self.assertEqual(created, [("BoltDB 源代码分析", "boltdb", "go")])
+
+    def test_an_unknown_source_language_is_reported_without_creating(self):
+        answers = iter(["demo", "", "brainfuck", ""])
+        with mock.patch("core.scaffold.create_book") as create:
+            said = self.tui.new_book(reader=lambda prompt="": next(answers))
+        create.assert_not_called()
+        self.assertIn("未知编程语言", said)
+
+
+    def test_the_language_prompt_accepts_a_list_number_and_is_required(self):
+        answers = iter(["demo", "", "5", ""])
+        created = []
+        target = os.path.join(self.tmp.name, "demo")
+        with mock.patch(
+            "core.scaffold.create_book",
+            lambda name, source, slug="", source_lang="": created.append(source_lang)
+            or (target, ["book.toml"]),
+        ):
+            self.tui.new_book(reader=lambda prompt="": next(answers))
+        self.assertEqual(created, ["python"])
+        with mock.patch("core.scaffold.create_book") as create:
+            said = self.tui.new_book(reader=lambda prompt="": "" if "编程语言" in prompt else "x")
+        create.assert_not_called()
+        self.assertIn("编程语言必填", said)
     def test_a_repository_source_is_cloned_into_the_new_book(self):
-        answers = iter(["repo-book", "https://github.com/a/b.git"])
+        answers = iter(["repo-book", "", "java", "https://github.com/a/b.git"])
         target = _fixture.build_book(os.path.join(self.tmp.name, "repo-book"))
         cloned = []
         with (
-            mock.patch("core.scaffold.create_book", lambda name, source: (target, ["book.toml"])),
+            mock.patch(
+                "core.scaffold.create_book",
+                lambda name, source, slug="", source_lang="": (target, ["book.toml"]),
+            ),
             mock.patch("core.fetch_source.main", lambda argv: cloned.append(argv) or 0),
         ):
             message = self.tui.new_book(reader=lambda prompt="": next(answers))
@@ -784,7 +827,9 @@ class HandleDispatchAndNewBookTest(unittest.TestCase):
 
     def test_a_failed_create_is_reported_instead_of_raising(self):
         with mock.patch("core.scaffold.create_book", side_effect=OSError("denied")):
-            said = self.tui.new_book(lambda _prompt="": "demo" if "书名" in _prompt else "")
+            said = self.tui.new_book(
+                lambda _prompt="": "demo" if "书名" in _prompt else ("java" if "编程语言" in _prompt else "")
+            )
         self.assertIn("新建失败", said)
         self.assertIn("denied", said)
 

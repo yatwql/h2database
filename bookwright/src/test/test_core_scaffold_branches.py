@@ -143,9 +143,9 @@ class ScaffoldBranchesTest(unittest.TestCase):
         os.makedirs(os.path.join(tree, "data", "config"))
         target = os.path.join(tree, "data", "books", "new-book")
         rel = self.mod.rel_paths(target)
-        self.assertEqual(rel["book"], "book")
+        self.assertEqual(rel["book"], "meta")
         self.assertEqual(rel["manuscript"], "manuscript")
-        self.assertEqual(rel["templates"], "templates")
+        self.assertEqual(rel["templates"], os.path.join("..", "..", "..", "data", "templates"))
         self.assertEqual(rel["config"], os.path.join("..", "..", "..", "data", "config"))
         self.assertEqual(rel["language"], os.path.join("..", "..", "..", "data", "language"))
 
