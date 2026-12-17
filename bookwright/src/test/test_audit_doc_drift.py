@@ -75,6 +75,15 @@ class DocDriftTest(unittest.TestCase):
         with mock.patch.object(self.drift, "_git_ignored", lambda rel: True):
             self.assertEqual(self.drift.check_paths([path]), [])
 
+    def test_an_ignored_directory_is_checked_with_and_without_a_trailing_slash(self):
+        with mock.patch("subprocess.run") as run:
+            run.return_value.returncode = 1
+            self.assertFalse(self.drift._git_ignored("bookwright/data/tmp"))
+            run.return_value.returncode = 0
+            self.assertTrue(self.drift._git_ignored("bookwright/data/tmp"))
+            candidates = [call.args[0][-1] for call in run.call_args_list]
+            self.assertIn("bookwright/data/tmp/", candidates)
+
     def test_illustrative_paths_are_skipped(self):
         path = self.doc("例如 `bookwright/…/x.md` 或 `<name>`。\n")
         self.assertEqual(self.drift.check_paths([path]), [])
