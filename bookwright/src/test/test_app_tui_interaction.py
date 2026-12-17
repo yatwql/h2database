@@ -472,6 +472,8 @@ class TuiInteractionTest(unittest.TestCase):
             message = self.tui.new_book(reader=lambda prompt="": next(answers))
         self.assertTrue(cloned)
         self.assertIn("克隆", message)
+        with open(os.path.join(target, "data", "book", "book.toml"), encoding="utf-8") as fh:
+            self.assertRegex(fh.read(), r'src_main = "[^"]*srcref/a__b"')
 
     def test_letter_shortcuts_alias_the_digits(self):
         self.assertEqual(self.tui.menu.resolve("main", "A"), "1")
