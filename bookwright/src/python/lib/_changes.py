@@ -89,3 +89,17 @@ def pushed_files() -> list[str]:
     return sorted(line.strip() for line in diff.stdout.splitlines() if line.strip())
 
 
+def toolchain_only() -> bool:
+    """Whether the pending change set touches toolchain files and no book at all."""
+    paths = [*pushed_files(), *changed_files()]
+    if not paths:
+        return False
+    try:
+        roots = _config.candidate_books()
+    except (_config.ConfigError, KeyError, TypeError):
+        roots = []
+    prefixes = tuple(
+        os.path.relpath(root, repo_root()).replace(os.sep, "/").rstrip("/") + "/"
+        for root in roots
+    )
+    return not any(prefixes and path.startswith(prefixes) for path in paths)
