@@ -46,9 +46,16 @@ breadcrumb_root = "{title}"
 
 [paths]
 dist = "dist"
-docs = "docs"
+docs = "{docs}"
 manuscript = "{manuscript}"
 book = "{book}"
+state = "state"
+tmp = "tmp"
+cache = "cache"
+srcref = "srcref"
+baselines = "baselines"
+templates = "{templates}"
+library = "{library}"
 tools = "src/python"
 cover_image = ""
 
@@ -175,6 +182,8 @@ def rel_paths(target: str) -> dict[str, str]:
             "templates": os.path.join(shared, "data", "templates"),
             "config": os.path.join(shared, "data", "config"),
             "language": os.path.join(shared, "data", "language"),
+            "docs": os.path.join(shared, "docs"),
+            "library": "..",
         }
     return {
         "manuscript": _rel(_config.MANUSCRIPT_DIR),
@@ -182,6 +191,8 @@ def rel_paths(target: str) -> dict[str, str]:
         "templates": _rel(_config.template_dir()),
         "config": _rel(os.path.dirname(_config.BASE_POLICY_PATH)),
         "language": _rel(_config.LANGUAGE_DIR),
+        "docs": _rel(_config.DOCS_DIR),
+        "library": "..",
     }
 
 
@@ -308,6 +319,9 @@ def _write_book_files(
             manuscript=rel["manuscript"],
             book=rel["book"],
             languages=json.dumps([source_lang] if source_lang else []),
+            docs=rel.get("docs", "docs"),
+            templates=rel.get("templates", "templates"),
+            library=rel.get("library", ".."),
         ),
     )
     write(f"{rel['templates']}/templates.toml", _fsutil.read_text(template_source()))
@@ -356,6 +370,8 @@ def scaffold(
     _write_book_files(
         write, rel, target, title, slug, lang, source_lang, base_config, style_config
     )
+    for folder in ("baselines", "state", "tmp", "cache", "dist", "srcref"):
+        _fsutil.ensure_dir(os.path.join(target, folder, "x"))
 
     if copy_manuscript:
         source_dir = _config.MANUSCRIPT_DIR
