@@ -63,7 +63,8 @@ def choose(tree: str, argv: list[str], env: Mapping[str, str] | None = None) -> 
     roots = books_in_tree(tree)
     if len(roots) <= 1:
         return ""
-    if not (sys.stdin.isatty() and sys.stdout.isatty()):
+    # stdout is captured by the launcher for the chosen path; the menu uses stderr
+    if not (sys.stdin.isatty() and sys.stderr.isatty()):
         for index, root in enumerate(roots, 1):
             print(f"  [{index}] {title_of(root)}  ({os.path.basename(root)})", file=sys.stderr)
         print("多本书：用 --book <目录名> 或 BOOK_ROOT 指定一本", file=sys.stderr)
