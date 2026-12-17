@@ -66,6 +66,15 @@ class OutlineTest(unittest.TestCase):
         mapped = {ch["file"]: ch["packages"] for ch in outline["chapters"]}
         self.assertIn("ch1-test.md", mapped)
 
+    def test_empty_chapter_mapping_assigns_all_packages_to_the_first_chapter(self):
+        self.inventory({"packages": self.packages()})
+        with mock.patch.object(
+            self.mod._config, "chapter_packages", return_value={"ch1-test.md": []}
+        ):
+            outline = self.mod.build_outline()
+        first = outline["chapters"][0]
+        self.assertEqual(set(first["packages"]), {"org.example", "org.example.core"})
+
     def test_missing_package_is_recorded(self):
         payload = self.packages()
         payload.pop("org.example.core")
