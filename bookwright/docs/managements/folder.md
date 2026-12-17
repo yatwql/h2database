@@ -848,7 +848,7 @@ bookwright/docs/managements/        # 管理文档；总索引在 bookwright/REA
   `data/config/`、`data/language/`、`data/templates/`、`data/snapshots/`、`data/archive/`
   留在树根由多本书共用（`Config.tree_root` 是这条边界）。`state/`、`cache/`、`tmp/`、
   `dist/`、`srcref/`（README 除外）均不入库；`docs/` 由 `book.toml [paths].docs` 指到树根共享文档树。容器里只有一本
-  书时它就是那本，多本时必须 `--book <书标识>` 或 `BOOK_ROOT`——TUI／Web 的书目列表与
+  书时它就是那本，多本时必须 `--book <书标识>` 或 `BOOK_ROOT`，两者都没有时取容器内 `.active` 记录的最近选择（TUI 选书屏与切换书籍会写入，gitignored）——TUI／Web 的书目列表与
   `bookctl new` 都按同一条规则走：列表来自 `candidate_books()`，新建的书落在
   `books/<书标识>/`。
 - **配置分四层**：内容组织 `books/<书标识>/meta/book.toml`、基础设施 `data/config/base.json`、

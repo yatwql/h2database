@@ -63,6 +63,7 @@ python bookwright/src/python/make.py check --timings
 | --- | --- | --- |
 | 命令行 | `--book <书目录>` | 显式指定，缺 `book.toml` 时退出码 2 并给出试过的路径 |
 | 环境变量 | `BOOK_ROOT=<书目录>` | 子进程与脚本继承，`bookctl make …` 也用它 |
+| 容器记录 | `books/.active` | 上次在 TUI 选书屏/切换书籍选中的书；前两项都没有时作为默认；gitignored，不影响各书配置 |
 | 向上查找 | 无 | 从当前目录向上找第一本带 `book.toml` 的书 |
 
 ```bash
