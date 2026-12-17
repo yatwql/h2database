@@ -335,6 +335,31 @@ def _llm_lines(before: dict | None = None) -> str:
         return f"LLM：用量记账不可用（{exc}）"
 
 
+def _fresh_placeholder_book() -> bool:
+    first_ingest = not os.path.exists(_config.state_path("source-inventory.json"))
+    return first_ingest and any(
+        os.path.isfile(_config.manuscript(name))
+        and "scaffold:placeholder" in _fsutil.read_text(_config.manuscript(name))
+        for name in _config.chapter_names(include_cover=False)
+    )
+
+
+def _chapter_args(
+    script: str, use_llm: bool, force: bool, refresh: bool, markers: bool, placeholder: bool
+) -> list[str]:
+    if not script.endswith("chapters.py"):
+        return []
+    extra = ["--llm"] if use_llm else []
+    # Markers are inserted first and only added: the blocks a hand-written chapter
+    # never carried become refreshable from then on. Preview only: a block that does
+    # not belong in that chapter (an appendix) must not be written on one keypress.
+    extra += ["--insert-markers"] if markers else []
+    if refresh and placeholder:
+        # A brand-new book only has the placeholder chapter; write the first marked skeleton.
+        return [*extra, "--force"]
+    return [*extra, *(["--refresh-facts"] if refresh else (["--force"] if force else []))]
+
+
 def analyze(
     use_llm: bool = False, force: bool = False, refresh: bool = False, markers: bool = False
 ) -> tuple[int, str]:
@@ -351,28 +376,9 @@ def analyze(
     """
     out = []
     llm_before = _llm.take_totals() if use_llm else None
-    first_ingest = not os.path.exists(_config.state_path("source-inventory.json"))
-    scaffold_only = first_ingest and any(
-        os.path.isfile(_config.manuscript(name))
-        and "scaffold:placeholder" in _fsutil.read_text(_config.manuscript(name))
-        for name in _config.chapter_names(include_cover=False)
-    )
+    scaffold_only = _fresh_placeholder_book()
     for script in ("ingest/digest.py", "ingest/outline.py", "ingest/chapters.py"):
-        extra = []
-        if script.endswith("chapters.py"):
-            extra = ["--llm"] if use_llm else []
-            # Markers are inserted first and only added: the blocks a hand-written
-            # chapter never carried become refreshable from then on.
-            # Preview only: the plan names the line and the heading each block would
-            # land on, and a block that does not belong in that chapter (an appendix
-            # does not carry a package table) must not be written on a single keypress.
-            extra += ["--insert-markers"] if markers else []
-            if refresh and scaffold_only:
-                # A brand-new book only has the placeholder chapter; there are no
-                # markers to refresh yet, so write the first marked skeleton.
-                extra += ["--force"]
-            else:
-                extra += ["--refresh-facts"] if refresh else (["--force"] if force else [])
+        extra = _chapter_args(script, use_llm, force, refresh, markers, scaffold_only)
         code, text = _run(script, *extra)
         out.append(text)
         if code != 0:
