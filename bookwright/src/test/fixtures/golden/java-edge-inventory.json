@@ -1,0 +1,85 @@
+{
+ "invariant_words": [
+  "never",
+  "always",
+  "must",
+  "必须",
+  "绝不",
+  "只会"
+ ],
+ "language": "java",
+ "packages": {
+  "org.example": {
+   "classes": [
+    {
+     "api": [
+      "check",
+      "read"
+     ],
+     "api_lines": {
+      "check": 17,
+      "read": 11
+     },
+     "file": "Edge.java",
+     "kind": "type",
+     "lines": 25,
+     "name": "Edge",
+     "public": true,
+     "public_methods": 2,
+     "rel": "org/example/Edge.java",
+     "summary": "Edge cases for the Java analyzer: nested types and rule statements."
+    }
+   ],
+   "depends_on": {},
+   "failures": [
+    {
+     "line": 17,
+     "mode": "throws",
+     "reason": "",
+     "rel": "org/example/Edge.java",
+     "type": "IllegalStateException"
+    },
+    {
+     "line": 21,
+     "mode": "throw",
+     "reason": "Edge.check: missing value",
+     "rel": "org/example/Edge.java",
+     "type": "IllegalStateException"
+    }
+   ],
+   "files": 2,
+   "invariants": [
+    {
+     "kind": "comment",
+     "line": 7,
+     "rel": "org/example/Edge.java",
+     "text": "Edge must never expose its counter directly."
+    },
+    {
+     "kind": "assert",
+     "line": 12,
+     "rel": "org/example/Edge.java",
+     "text": "counter >= 0 — \"counter must not go negative\""
+    },
+    {
+     "kind": "comment",
+     "line": 1,
+     "rel": "org/example/package-info.java",
+     "text": "Edge package docs that must speak for the package."
+    }
+   ],
+   "lines": 30,
+   "path": "org/example",
+   "paths": [],
+   "public_classes": [
+    "Edge"
+   ],
+   "summary": "Edge package docs that must speak for the package."
+  }
+ },
+ "totals": {
+  "files": 2,
+  "lines": 30,
+  "packages": 1
+ }
+}

@@ -73,6 +73,7 @@ def _cases() -> list[tuple[str, str, str, str]]:
     for name in sorted(languages.ANALYZERS):
         out.append((name, name, f"mini-{name}", os.path.join(FIXTURES, f"mini-{name}")))
     out.append(("java-rules", "java", "java-rules", os.path.join(FIXTURES, "java-rules")))
+    out.append(("java-edge", "java", "java-edge", os.path.join(FIXTURES, "java-edge")))
     return out
 
 
@@ -94,7 +95,7 @@ class LanguageInventoryGoldenTest(unittest.TestCase):
             for name in os.listdir(GOLDEN)
             if name.endswith("-inventory.json")
         )
-        expected = sorted([*languages.ANALYZERS, "java-rules"])
+        expected = sorted([*languages.ANALYZERS, "java-rules", "java-edge"])
         self.assertEqual(stored, expected)
 
     def test_golden_directory_has_only_inventory_files(self):
@@ -373,10 +374,12 @@ class LanguageInventoryGoldenTest(unittest.TestCase):
         for name, _language, _label, _directory in _cases():
             with self.subTest(golden=name):
                 for package in self.load_golden(name)["packages"].values():
-                    failures = [row["line"] for row in package["failures"]]
-                    invariants = [row["line"] for row in package["invariants"]]
-                    self.assertEqual(failures, sorted(failures), f"{name}: failures 乱序")
-                    self.assertEqual(invariants, sorted(invariants), f"{name}: invariants 乱序")
+                    for field in ("failures", "invariants"):
+                        by_file: dict[str, list[int]] = {}
+                        for row in package[field]:
+                            by_file.setdefault(row["rel"], []).append(row["line"])
+                        for rel, lines in by_file.items():
+                            self.assertEqual(lines, sorted(lines), f"{name}: {field} 在 {rel} 乱序")
                     paths = package["paths"]
                     self.assertEqual(
                         paths,
@@ -391,6 +394,7 @@ class LanguageInventoryGoldenTest(unittest.TestCase):
             "c": "error",
             "go": "panic",
             "java-rules": "throw",
+            "java-edge": "throw",
             "kotlin": "throw",
             "python": "raise",
             "rust": "panic",
