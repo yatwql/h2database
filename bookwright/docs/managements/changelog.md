@@ -9,7 +9,7 @@
 
 ## [0.10-dev]
 
-- **语言分析器底座抽象**：新增 `ingest/languages/_syntax.py` 作为共享词法基础能力（注释/字面量扫描、规则注释块归并、首个字面量提取、不变量词表匹配），由 `LexicalSpec` 按语言配置注释标记、单/多行字面量与转义规则，Go/Kotlin/Python/Rust/C 适配器复用该底座，Java 解析保持原样并由黄金锁守住；新测试 `test_language_syntax.py` 覆盖扫描器、`literal_end` 钩子与规则行归并。
+- **语言分析器底座抽象与 Java 保障**：新增 `ingest/languages/_syntax.py` 作为共享词法基础能力（注释/字面量扫描、规则注释块归并与不变量行构造、首个字面量提取、不变量词表匹配），由 `LexicalSpec` 按语言配置注释标记、单/多行字面量与转义规则，Go/Kotlin/Python/Rust/C 适配器复用该底座，Java 解析接入共享不变量词表与规则判定并保持输出逐字节不变；新增 `java-edge` 夹具与黄金锁覆盖 Javadoc/包文档/throws/assert/注释忽略，`test_language_syntax.py` 覆盖扫描器、`literal_end` 钩子与规则行归并。
 
 - **多语言分析器补齐事实提取**：Go/Kotlin/Python/Rust/C 适配器按各自语法提取 failures/invariants/calls（Go/C 无类限定调用，calls 明确留空）；C 分析器收回基类 `analyze` 循环，改以 `tree_context`/`adapt` 钩子处理头文件面与 include；修正 `python.py` 私有方法泄漏进 `api_lines` 与顶层函数 `api` 为空；包 `path` 与 C 单元 `rel` 统一相对分析根目录，消除 cwd 依赖；`digest.py` 文档改为指向注册表与书级 `[sources]`。
 - **语言分析器黄金锁与契约测试**：新增 `test_language_inventory_golden.py`、`fixtures/golden/*` 与 `java-rules` 夹具，锁定各语言 inventory 形状与事实种类；`test_scenarios_matrix` 覆盖六语言 digest；补登 `plan-87`～`plan-90` 真实树验收条目。
