@@ -47,7 +47,8 @@ bookwright/data/config/llm_key.json
 # coverage data is generated, never committed
 .coverage
 .coverage.*
-bookwright/data/tmp/
+bookwright/data/tmp/*
+!bookwright/data/tmp/.gitkeep
 
 # a crashed browser used to leave its core dump in the repository root
 core.*
