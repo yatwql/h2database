@@ -2,12 +2,12 @@
 
 格式基于 [Keep a Changelog](https://keepachangelog.com/)。
 
-> 软件：bookwright — 源码分析成书工具 v0.9
-> 版本：v0.9
+> 软件：bookwright — 源码分析成书工具 v0.10-dev
+> 版本：v0.10-dev
 > 定位：**版本变更记录，只留当前开发段**——写“变了什么”；问题编号与修复细节见
 > `review-findings.md`，设计理由见 `technical.md`。已发布版本由 git 标签保留。
 
-## [0.9-dev]
+## [0.10-dev]
 
 - **多语言分析器补齐事实提取**：Go/Kotlin/Python/Rust/C 适配器按各自语法提取 failures/invariants/calls（Go/C 无类限定调用，calls 明确留空）；C 分析器收回基类 `analyze` 循环，改以 `tree_context`/`adapt` 钩子处理头文件面与 include；修正 `python.py` 私有方法泄漏进 `api_lines` 与顶层函数 `api` 为空；包 `path` 与 C 单元 `rel` 统一相对分析根目录，消除 cwd 依赖；`digest.py` 文档改为指向注册表与书级 `[sources]`。
 - **语言分析器黄金锁与契约测试**：新增 `test_language_inventory_golden.py`、`fixtures/golden/*` 与 `java-rules` 夹具，锁定各语言 inventory 形状与事实种类；`test_scenarios_matrix` 覆盖六语言 digest；补登 `plan-87`～`plan-90` 真实树验收条目。

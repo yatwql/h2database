@@ -1,7 +1,7 @@
 # 测试覆盖率
 
-> 软件：bookwright — 源码分析成书工具 v0.9
-> 版本：v0.9
+> 软件：bookwright — 源码分析成书工具 v0.10-dev
+> 版本：v0.10-dev
 > 定位：**覆盖率的读数与分解**——由 `make.py cover` 生成，只陈述当前这一次量测；
 > 判据与级别见 `testplan.md`，实现结构见 `technical.md`。
 
