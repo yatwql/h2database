@@ -354,6 +354,48 @@ class ScaffoldBranchesTest(unittest.TestCase):
         self.assertTrue(os.path.isfile(os.path.join(target, "data", "book", "book.toml")))
 
 
+class BookPickTest(unittest.TestCase):
+    """Launchers pick among container books before importing the config module."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.root = _fixture.build_book(self.tmp.name)
+        self.pick = _fixture.load_module(self.root, "book_pick")
+        self.tree = os.path.join(self.tmp.name, "tree")
+        cfg = os.path.join(self.tree, "data", "config")
+        os.makedirs(cfg)
+        with open(os.path.join(cfg, "base.json"), "w", encoding="utf-8") as fh:
+            fh.write('{"paths": {"books": "books"}}')
+        for name, title in (("alpha", "Alpha"), ("beta", "Beta")):
+            meta = os.path.join(self.tree, "books", name, "meta")
+            os.makedirs(meta)
+            with open(os.path.join(meta, "book.toml"), "w", encoding="utf-8") as fh:
+                fh.write(f'[book]\ntitle = "{title}"\n')
+
+    def test_books_are_listed_and_explicit_selection_skips_the_picker(self):
+        self.assertEqual(len(self.pick.books_in_tree(self.tree)), 2)
+        self.assertEqual(self.pick.choose(self.tree, ["--book", "alpha"], {}), "")
+        self.assertEqual(self.pick.choose(self.tree, [], {"BOOK_ROOT": "x"}), "")
+        with self.assertRaises(SystemExit) as caught:
+            self.pick.choose(self.tree, [], {})
+        self.assertEqual(caught.exception.code, 2)
+
+    def test_an_interactive_choice_prints_the_selected_root(self):
+        stdin = io.StringIO("2\n")
+        stderr = io.StringIO()
+        with (
+            mock.patch.object(self.pick.sys, "stdin", stdin),
+            mock.patch.object(self.pick.sys, "stdout", io.StringIO()),
+            mock.patch.object(self.pick.sys, "stderr", stderr),
+            mock.patch.object(self.pick.sys.stdin, "isatty", lambda: True, create=True),
+            mock.patch.object(self.pick.sys.stdout, "isatty", lambda: True, create=True),
+        ):
+            chosen = self.pick.choose(self.tree, [], {})
+        self.assertEqual(os.path.basename(chosen), "beta")
+        self.assertIn("Alpha", stderr.getvalue())
+
+
 class NewBookDefaultsTest(unittest.TestCase):
     """A scaffolded book starts with a cover table and the language pack's prompts."""
 
