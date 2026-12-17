@@ -119,7 +119,18 @@ def scan(text: str, spec: LexicalSpec = LexicalSpec()) -> tuple[str, list[tuple[
             end, is_block = comment
             segment = text[i:end]
             if is_block:
-                body = segment[len(spec.block_start) : -len(spec.block_end) if segment.endswith(spec.block_end) else None]
+                inner = segment[
+                    len(spec.block_start) : -len(spec.block_end)
+                    if segment.endswith(spec.block_end)
+                    else None
+                ]
+                cleaned = []
+                for part in inner.split("\n"):
+                    text_part = part.strip()
+                    if text_part.startswith("*"):
+                        text_part = text_part[1:].strip()
+                    cleaned.append(text_part)
+                body = " ".join(" ".join(cleaned).split())
             else:
                 body = text[i + len(spec.line_comment) : end].strip()
             comments.append((lineno, " ".join(body.split()) if is_block else body, is_block))
@@ -139,6 +150,70 @@ def scan(text: str, spec: LexicalSpec = LexicalSpec()) -> tuple[str, list[tuple[
         code.append(ch)
         i += 1
     return "".join(code), comments
+
+
+def _directive(body: str) -> bool:
+    """Whether a comment line is a tool/build directive rather than documentation."""
+    return body.startswith(("go:", "+build", "line ", "nolint"))
+
+
+def _block_end_line(lines: list[str], start: int) -> int:
+    for idx in range(start - 1, len(lines)):
+        if "*/" in lines[idx]:
+            return idx + 1
+    return len(lines)
+
+
+def comment_lines(
+    text: str, comments: Sequence[tuple[int, str, bool]]
+) -> set[int]:
+    """Every 1-based line number a scanned comment covers."""
+    lines = text.split("\n")
+    covered: set[int] = set()
+    for start, _body, is_block in comments:
+        end = _block_end_line(lines, start) if is_block else start
+        covered.update(range(start, end + 1))
+    return covered
+
+
+def doc_before(
+    text: str,
+    comments: Sequence[tuple[int, str, bool]],
+    line: int,
+    skip_directives: bool = True,
+    doc_markers: str = "",
+) -> str:
+    """Joined body of the comment block immediately above 1-based ``line``.
+
+    Only a block comment ending on ``line - 1`` or a contiguous run of ``//``
+    comments ending there counts as the declaration's doc. Directive lines
+    (``//go:build``, ``// +build``, ``//line``) are skipped so a build tag is
+    never read as the doc of the declaration below it. ``doc_markers`` strips
+    language doc prefixes left by the line-comment split (Rust `///`/`//!`).
+    """
+    if line <= 1:
+        return ""
+    lines = text.split("\n")
+    ends: dict[int, str] = {}
+    by_line: dict[int, tuple[str, bool]] = {}
+    for start, body, is_block in comments:
+        if is_block:
+            ends[_block_end_line(lines, start)] = body
+        else:
+            by_line[start] = (body, is_block)
+    above = line - 1
+    if above in ends:
+        return ends[above]
+    parts: list[str] = []
+    cursor = above
+    while cursor in by_line and not by_line[cursor][1]:
+        body = by_line[cursor][0]
+        if doc_markers:
+            body = body.lstrip(doc_markers).strip()
+        if not (skip_directives and _directive(body)):
+            parts.append(body)
+        cursor -= 1
+    return " ".join(reversed(parts))
 
 
 def states_rule(text: str, words: Sequence[str] = INVARIANT_WORDS) -> bool:

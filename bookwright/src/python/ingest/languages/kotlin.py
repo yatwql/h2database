@@ -12,26 +12,27 @@ from ingest.languages._syntax import (
     INVARIANT_WORDS,
     LexicalSpec,
     comment_invariants,
+    doc_before,
     first_quoted,
     scan,
 )
 from lib import _fsutil
 
-PACKAGE_RE = re.compile(r"^\s*package\s+([\w.]+)", re.MULTILINE)
-IMPORT_RE = re.compile(r"^\s*import\s+([\w.]+)", re.MULTILINE)
+PACKAGE_RE = re.compile(r"^[ \t]*package\s+([\w.]+)", re.MULTILINE)
+IMPORT_RE = re.compile(r"^[ \t]*import\s+([\w.]+)", re.MULTILINE)
 TYPE_RE = re.compile(
-    r"^\s*(?:public\s+|internal\s+|private\s+)?"
+    r"^[ \t]*(?:public\s+|internal\s+|private\s+)?"
     r"(?:data\s+|sealed\s+|abstract\s+|open\s+|inner\s+)*"
     r"(?:class|interface|object|enum\s+class|annotation\s+class)\s+(\w+)",
     re.MULTILINE,
 )
 PUBLIC_TYPE_RE = re.compile(
-    r"^\s*(?:public\s+|(?!private\b|internal\b))"
+    r"^[ \t]*(?:public\s+|(?!private\b|internal\b))"
     r"(?:data\s+|sealed\s+|abstract\s+|open\s+)*"
     r"(?:class|interface|object|enum\s+class)\s+(\w+)",
     re.MULTILINE,
 )
-FUN_RE = re.compile(r"^\s*(?:public\s+|internal\s+)?fun\s+(?:<[^>]+>\s*)?(\w+)", re.MULTILINE)
+FUN_RE = re.compile(r"^[ \t]*(?:public\s+|internal\s+)?fun\s+(?:<[^>]+>\s*)?(\w+)", re.MULTILINE)
 DOC_RE = re.compile(r"/\*\*(.*?)\*/", re.DOTALL)
 LINE_DOC_RE = re.compile(r"^((?:\s*///.*\n)+)", re.MULTILINE)
 THROW_RE = re.compile(r"\bthrow\s+([A-Z][\w.]*)")
@@ -109,20 +110,21 @@ class KotlinAnalyzer(Analyzer):
     def parse(self, path: str) -> Module:
         text = _fsutil.read_text_raw(path)
         lines = text.count("\n") + 1
+        code, comments = scan(text, KOTLIN_SPEC)
+        package_match = PACKAGE_RE.search(code)
         summary = ""
-        doc = DOC_RE.search(text) or LINE_DOC_RE.search(text)
-        if doc:
-            summary = first_sentence(
-                " ".join(
-                    line.strip().lstrip("/*").lstrip("/").strip()
-                    for line in doc.group(1).split("\n")
-                )
-            )
-        names = TYPE_RE.findall(text)
-        public = set(PUBLIC_TYPE_RE.findall(text))
-        api = FUN_RE.findall(text)
+        if package_match:
+            package_line = code.count("\n", 0, package_match.start()) + 1
+            summary = first_sentence(doc_before(text, comments, package_line))
+        type_lines = {
+            match.group(1): code.count("\n", 0, match.start()) + 1
+            for match in TYPE_RE.finditer(code)
+        }
+        names = list(type_lines)
+        public = set(PUBLIC_TYPE_RE.findall(code))
+        api = FUN_RE.findall(code)
         api_lines: dict[str, int] = {}
-        for lineno, line in enumerate(text.split("\n"), start=1):
+        for lineno, line in enumerate(code.split("\n"), start=1):
             match = FUN_RE.match(line)
             if match:
                 api_lines.setdefault(match.group(1), lineno)
@@ -134,7 +136,8 @@ class KotlinAnalyzer(Analyzer):
                 lines=lines,
                 public=name in public,
                 kind="type",
-                summary=summary,
+                summary=first_sentence(doc_before(text, comments, type_lines[name]))
+                or summary,
                 api=api,
                 api_lines=api_lines,
                 rel=rel,
@@ -142,7 +145,7 @@ class KotlinAnalyzer(Analyzer):
             for name in names
         ]
         deps: dict[str, int] = {}
-        for target in IMPORT_RE.findall(text):
+        for target in IMPORT_RE.findall(code):
             package = target.rsplit(".", 1)[0]
             deps[package] = deps.get(package, 0) + 1
         failures, invariants, calls = _facts(text, rel)

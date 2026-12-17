@@ -12,17 +12,18 @@ from ingest.languages._syntax import (
     INVARIANT_WORDS,
     LexicalSpec,
     comment_invariants,
+    doc_before,
     first_quoted,
     scan,
 )
 from lib import _fsutil
 
-ITEM_RE = re.compile(r"^\s*pub(?:\([^)]*\))?\s+(?:struct|enum|trait|union)\s+(\w+)", re.MULTILINE)
+ITEM_RE = re.compile(r"^[ \t]*pub(?:\([^)]*\))?\s+(?:struct|enum|trait|union)\s+(\w+)", re.MULTILINE)
 ANY_ITEM_RE = re.compile(
-    r"^\s*(?:pub(?:\([^)]*\))?\s+)?(?:struct|enum|trait|union)\s+(\w+)", re.MULTILINE
+    r"^[ \t]*(?:pub(?:\([^)]*\))?\s+)?(?:struct|enum|trait|union)\s+(\w+)", re.MULTILINE
 )
-FN_RE = re.compile(r"^\s*pub(?:\([^)]*\))?\s+(?:async\s+)?fn\s+(\w+)", re.MULTILINE)
-USE_RE = re.compile(r"^\s*use\s+(?:crate|super|self)::(\w+)", re.MULTILINE)
+FN_RE = re.compile(r"^[ \t]*pub(?:\([^)]*\))?\s+(?:async\s+)?fn\s+(\w+)", re.MULTILINE)
+USE_RE = re.compile(r"^[ \t]*use\s+(?:crate|super|self)::(\w+)", re.MULTILINE)
 DOC_RE = re.compile(r"^((?:///.*\n)+)", re.MULTILINE)
 PANIC_RE = re.compile(r"\bpanic!\s*\(")
 ASSERT_RE = re.compile(r"\bassert(?:_eq|_ne)?!\s*\((.*)\)")
@@ -46,6 +47,22 @@ def _rust_raw_end(text: str, i: int) -> int | None:
 
 
 _SPEC = LexicalSpec(strings=('"',), literal_end=_rust_raw_end)
+
+
+def _module_doc(text: str) -> str:
+    """Inner doc comments (``//!``) at the top of the file."""
+    parts: list[str] = []
+    for line in text.split("\n"):
+        stripped = line.strip()
+        if not stripped:
+            if parts:
+                break
+            continue
+        if stripped.startswith("//!"):
+            parts.append(stripped[3:].strip())
+            continue
+        break
+    return first_sentence(" ".join(parts))
 
 
 def _facts(text: str, rel: str) -> tuple[list[dict], list[dict], list[dict]]:
@@ -111,17 +128,17 @@ class RustAnalyzer(Analyzer):
     def parse(self, path: str) -> Module:
         text = _fsutil.read_text_raw(path)
         lines = text.count("\n") + 1
-        summary = ""
-        doc = DOC_RE.search(text)
-        if doc:
-            summary = first_sentence(
-                " ".join(line.strip().lstrip("/").strip() for line in doc.group(1).split("\n"))
-            )
-        names = ANY_ITEM_RE.findall(text)
-        public_names = set(ITEM_RE.findall(text))
-        api = FN_RE.findall(text)
+        code, comments = scan(text, _SPEC)
+        summary = _module_doc(text)
+        item_lines = {
+            match.group(1): code.count("\n", 0, match.start()) + 1
+            for match in ANY_ITEM_RE.finditer(code)
+        }
+        names = list(item_lines)
+        public_names = set(ITEM_RE.findall(code))
+        api = FN_RE.findall(code)
         api_lines: dict[str, int] = {}
-        for lineno, line in enumerate(text.split("\n"), start=1):
+        for lineno, line in enumerate(code.split("\n"), start=1):
             match = FN_RE.match(line)
             if match:
                 api_lines.setdefault(match.group(1), lineno)
@@ -133,7 +150,10 @@ class RustAnalyzer(Analyzer):
                 lines=lines,
                 public=name in public_names,
                 kind="item",
-                summary=summary,
+                summary=first_sentence(
+                    doc_before(text, comments, item_lines[name], doc_markers="/!")
+                )
+                or summary,
                 api=api,
                 api_lines=api_lines,
                 rel=rel,

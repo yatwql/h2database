@@ -23,6 +23,7 @@ from ingest.languages._syntax import (
     INVARIANT_WORDS,
     LexicalSpec,
     comment_invariants,
+    doc_before,
     scan,
 )
 from lib import _fsutil
@@ -31,14 +32,14 @@ INCLUDE_RE = re.compile(r'^\s*#\s*include\s+"([^"]+)"', re.MULTILINE)
 BLOCK_DOC_RE = re.compile(r"/\*(.*?)\*/", re.DOTALL)
 LINE_DOC_RE = re.compile(r"^((?:\s*//.*\n)+)", re.MULTILINE)
 # `struct Foo {`, `union Bar {`, `enum Baz {` — the definition, not typedef aliases.
-TAGGED_TYPE_RE = re.compile(r"^\s*(struct|union|enum)\s+(\w+)\s*\{", re.MULTILINE)
+TAGGED_TYPE_RE = re.compile(r"^[ \t]*(struct|union|enum)\s+(\w+)\s*\{", re.MULTILINE)
 # `typedef struct {...} Foo;` / `typedef enum {...} Bar;` — the alias is the name.
 TYPEDEF_ALIAS_RE = re.compile(
-    r"^\s*typedef\b(?:[^;{}]*\{[^}]*\})?[^;{}]*?\b(\w+)\s*;", re.MULTILINE | re.DOTALL
+    r"^[ \t]*typedef\b(?:[^;{}]*\{[^}]*\})?[^;{}]*?\b(\w+)\s*;", re.MULTILINE | re.DOTALL
 )
 # A function prototype: `int foo(const char *bar);` — ends with `;`, has a `(`.
 PROTOTYPE_RE = re.compile(
-    r"^\s*(?!typedef\b|return\b|if\b|for\b|while\b|switch\b|else\b|sizeof\b)"
+    r"^[ \t]*(?!typedef\b|return\b|if\b|for\b|while\b|switch\b|else\b|sizeof\b)"
     r"(?:[A-Za-z_]\w*[\s\*]+)+([A-Za-z_]\w*)\s*\(([^;{)]*)\)\s*;",
     re.MULTILINE,
 )
@@ -59,18 +60,22 @@ def _doc_summary(text: str) -> str:
     return ""
 
 
-def _type_names(text: str) -> list[tuple[str, str]]:
-    """(name, kind) for every type the file defines, in source order."""
-    found: list[tuple[str, str]] = []
+def _type_names(text: str) -> list[tuple[str, str, int]]:
+    """(name, kind, line) for every type the file defines, in source order."""
+    found: list[tuple[str, str, int]] = []
     seen: set[str] = set()
-    for tag, name in TAGGED_TYPE_RE.findall(text):
+    for match in TAGGED_TYPE_RE.finditer(text):
+        tag, name = match.group(1), match.group(2)
         if name not in seen:
             seen.add(name)
-            found.append((name, KIND_BY_TAG.get(tag, "struct")))
-    for name in TYPEDEF_ALIAS_RE.findall(text):
+            line = text.count("\n", 0, match.start()) + 1
+            found.append((name, KIND_BY_TAG.get(tag, "struct"), line))
+    for match in TYPEDEF_ALIAS_RE.finditer(text):
+        name = match.group(1)
         if name not in seen and name not in ("struct", "union", "enum"):
             seen.add(name)
-            found.append((name, "typedef"))
+            line = text.count("\n", 0, match.start()) + 1
+            found.append((name, "typedef", line))
     return found
 
 
@@ -150,14 +155,14 @@ class CAnalyzer(Analyzer):
             text = _fsutil.read_text_raw(path)
             code, _comments = scan(text, C_SPEC)
             names, prototypes = surface.setdefault(self.package_of(root, path), (set(), {}))
-            names.update(name for name, _kind in _type_names(code))
+            names.update(name for name, _kind, _line in _type_names(code))
             prototypes.update(_prototypes(code))
         return surface
 
     def parse(self, path: str) -> Module:
         """One file on its own: units, prototypes and includes, unclassified."""
         text = _fsutil.read_text_raw(path)
-        code, _comments = scan(text, C_SPEC)
+        code, comments = scan(text, C_SPEC)
         lines = text.count("\n") + 1
         summary = _doc_summary(text)
         header = path.endswith(".h")
@@ -168,12 +173,12 @@ class CAnalyzer(Analyzer):
                 lines=lines,
                 public=header,
                 kind=kind,
-                summary=summary,
+                summary=first_sentence(doc_before(text, comments, decl_line)) or summary,
                 api=[],
                 api_lines={},
                 rel=os.path.relpath(path),
             )
-            for name, kind in _type_names(code)
+            for name, kind, decl_line in _type_names(code)
         ]
         comment_free, _comments = scan(text, C_COMMENT_SPEC)
         deps: dict[str, int] = {}
