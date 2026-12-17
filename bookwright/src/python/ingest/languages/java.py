@@ -7,6 +7,7 @@ import os
 import re
 
 from ingest.languages._base import Analyzer, Module, Unit, first_sentence
+from ingest.languages._syntax import INVARIANT_LIMIT, INVARIANT_WORDS, states_rule
 from lib import _config, _fsutil, _mdutil
 
 PACKAGE_RE = re.compile(r"^\s*package\s+([\w.]+)\s*;", re.MULTILINE)
@@ -48,8 +49,6 @@ MESSAGE_RE = re.compile(r'"((?:[^"\\]|\\.)*)"')
 # `claims.markers`) answers a different question about the manuscript. A keyword filter is
 # all a scan can do, so the word list travels with the rows: the block that prints them says
 # which words matched.
-INVARIANT_WORDS = ("never", "always", "must", "必须", "绝不", "只会")
-INVARIANT_LIMIT = 96
 REASON_LIMIT = 48
 ASSERT_RE = re.compile(r"^assert\b\s*(.*)$")
 # `{@code NULL}` reads as `NULL` in a table cell; the markup is javadoc's, not the rule's.
@@ -254,7 +253,7 @@ class JavaAnalyzer(Analyzer):
                     }
                 )
         for lineno, body in _comment_blocks(text, spans):
-            if self._states_a_rule(body):
+            if states_rule(body, INVARIANT_WORDS):
                 rows.append(
                     {
                         "kind": "comment",
@@ -287,15 +286,6 @@ class JavaAnalyzer(Analyzer):
             return factory.group(1)
         message = MESSAGE_RE.search(statement)
         return _clip(" ".join(message.group(1).split()), REASON_LIMIT) if message else ""
-
-    @staticmethod
-    def _states_a_rule(text: str) -> bool:
-        """Whether a comment states a rule, by the words in `INVARIANT_WORDS`."""
-        lowered = text.lower()
-        return any(
-            re.search(rf"\b{word}\b", lowered) if word.isascii() else word in text
-            for word in INVARIANT_WORDS
-        )
 
 
 def _skip_quoted(text: str, start: int) -> int:

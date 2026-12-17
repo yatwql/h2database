@@ -18,7 +18,13 @@ import os
 import re
 
 from ingest.languages._base import Analyzer, Module, Unit, first_sentence
-from ingest.languages._syntax import INVARIANT_LIMIT, INVARIANT_WORDS, LexicalSpec, rule_rows, scan
+from ingest.languages._syntax import (
+    INVARIANT_LIMIT,
+    INVARIANT_WORDS,
+    LexicalSpec,
+    comment_invariants,
+    scan,
+)
 from lib import _fsutil
 
 INCLUDE_RE = re.compile(r'^\s*#\s*include\s+"([^"]+)"', re.MULTILINE)
@@ -108,8 +114,7 @@ def _facts(text: str, rel: str) -> tuple[list[dict], list[dict]]:
                     "line": lineno,
                 }
             )
-    for row in rule_rows(comments, INVARIANT_WORDS):
-        invariants.append({"kind": "comment", "text": row["text"], "rel": rel, "line": row["line"]})
+    invariants.extend(comment_invariants(comments, rel, INVARIANT_WORDS))
     invariants.sort(key=lambda row: row["line"])
     return failures, invariants
 

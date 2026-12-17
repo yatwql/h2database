@@ -149,6 +149,19 @@ def rule_rows(
     return sorted(rows, key=lambda row: row["line"])
 
 
+def comment_invariants(
+    comments: Sequence[tuple[int, str, bool]],
+    rel: str,
+    words: Sequence[str] = INVARIANT_WORDS,
+    limit: int = INVARIANT_LIMIT,
+) -> list[dict]:
+    """Comment-block rows in the inventory's invariant shape for one file."""
+    return [
+        {"kind": "comment", "text": row["text"], "rel": rel, "line": row["line"]}
+        for row in rule_rows(comments, words, limit)
+    ]
+
+
 def first_quoted(text: str, limit: int = 48) -> str:
     """First double-quoted string on a line, whitespace-normalised and clipped."""
     parts = text.split('"')

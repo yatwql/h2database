@@ -11,8 +11,8 @@ from ingest.languages._syntax import (
     INVARIANT_LIMIT,
     INVARIANT_WORDS,
     LexicalSpec,
+    comment_invariants,
     first_quoted,
-    rule_rows,
     scan,
 )
 from lib import _fsutil
@@ -85,8 +85,7 @@ def _facts(text: str, rel: str) -> tuple[list[dict], list[dict], list[dict]]:
                         "rel": rel,
                     }
                 )
-    for row in rule_rows(comments, INVARIANT_WORDS):
-        invariants.append({"kind": "comment", "text": row["text"], "rel": rel, "line": row["line"]})
+    invariants.extend(comment_invariants(comments, rel, INVARIANT_WORDS))
     invariants.sort(key=lambda row: row["line"])
     return failures, invariants, calls
 

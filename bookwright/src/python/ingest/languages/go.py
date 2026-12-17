@@ -10,8 +10,8 @@ from ingest.languages._base import Analyzer, Module, Unit, first_sentence
 from ingest.languages._syntax import (
     INVARIANT_WORDS,
     LexicalSpec,
+    comment_invariants,
     first_quoted,
-    rule_rows,
     scan,
 )
 from lib import _fsutil
@@ -56,10 +56,7 @@ def _facts(text: str, rel: str) -> tuple[list[dict], list[dict]]:
                     "line": lineno,
                 }
             )
-    invariants = [
-        {"kind": "comment", "text": row["text"], "rel": rel, "line": row["line"]}
-        for row in rule_rows(comments, INVARIANT_WORDS)
-    ]
+    invariants = comment_invariants(comments, rel, INVARIANT_WORDS)
     return failures, invariants
 
 
