@@ -400,6 +400,12 @@ class TuiInteractionTest(unittest.TestCase):
             self.tui.main([])
         self.assertIn("\033[H\033[2J", buffer.getvalue())
 
+    def test_the_rendered_menu_ends_with_a_newline_before_prompts(self):
+        buffer = io.StringIO()
+        with mock.patch.object(self.tui.sys, "stdout", buffer):
+            self.tui._draw("main", {}, "")
+        self.assertTrue(buffer.getvalue().endswith("\n"))
+
     def test_the_new_book_key_asks_for_a_name_and_a_source(self):
         answers = iter(["测试新书", "", "python", ""])
         created = []
