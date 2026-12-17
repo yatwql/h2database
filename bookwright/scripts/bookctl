@@ -37,6 +37,13 @@ fi
 action="${1:-help}"
 shift || true
 
+if [ -z "${BOOK_ROOT:-}" ] && [ "$action" != "help" ] && [ "$action" != "--help" ] && [ "$action" != "-h" ]; then
+  BOOK_CHOICE="$("$PYTHON" "$BOOK_DIR/src/python/app/book_pick.py" "$BOOK_DIR" "$@")" || exit $?
+  if [ -n "$BOOK_CHOICE" ]; then
+    export BOOK_ROOT="$BOOK_CHOICE"
+  fi
+fi
+
 case "$action" in
   new)    exec "$PYTHON" "$SCAFFOLD" "$@" ;;
   make)   exec "$PYTHON" "$MAKE" "$@" ;;
