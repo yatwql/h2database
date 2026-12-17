@@ -289,6 +289,18 @@ class ScaffoldBranchesTest(unittest.TestCase):
             self.assertNotIn("book_vocabulary", fh.read())
         self.assertEqual(self.mod._config.Config(older).book_vocabulary, ("旧书词",))
 
+    def test_bad_input_reports_plainly_and_leaves_no_half_book(self):
+        base = os.path.join(self.tmp.name, "library")
+        with self.assertRaises(ValueError) as caught:
+            self.mod.create_book("bad\udcff", base_dir=base)
+        self.assertIn("无法识别", str(caught.exception))
+        self.assertFalse(os.path.exists(os.path.join(base, "bad-udcff")))
+        existing = os.path.join(base, "taken")
+        os.makedirs(existing)
+        with self.assertRaises(ValueError) as caught:
+            self.mod.create_book("taken", base_dir=base)
+        self.assertIn("目录已存在", str(caught.exception))
+
     def test_the_entry_point_creates_a_book_and_says_what_is_next(self):
         buffer = io.StringIO()
         with redirect_stdout(buffer):
