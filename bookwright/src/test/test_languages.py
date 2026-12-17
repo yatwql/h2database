@@ -204,6 +204,42 @@ class TestAnalyzers(unittest.TestCase):
         self.assertIn("Render", units["Widget"]["api"])
         self.assertNotIn("Fail", units["Widget"]["api"])
 
+    def test_go_named_types_and_aliases_become_units(self):
+        path = os.path.join(self.tmp.name, "named.go")
+        with open(path, "w", encoding="utf-8") as fh:
+            fh.write(
+                "package p\n\ntype pgid uint64\ntype Txid = uint64\n"
+                "type Handler func()\n"
+            )
+        module = languages.get("go").parse(path)
+        units = {u.name: u for u in module.units}
+        self.assertEqual(units["Txid"].kind, "type")
+        self.assertTrue(units["Txid"].public)
+        self.assertFalse(units["pgid"].public)
+        self.assertIn("Handler", units)
+
+    def test_go_declaration_docs_become_unit_summaries(self):
+        path = os.path.join(self.tmp.name, "doc.go")
+        with open(path, "w", encoding="utf-8") as fh:
+            fh.write(
+                "/*\nPackage p stores rows.\n\nMore prose.\n*/\npackage p\n\n"
+                "// DB is the handle.\ntype DB struct{}\n\n"
+                "// Boost opens a database.\nfunc Boost() {}\n\ntype Plain struct{}\n"
+            )
+        module = languages.get("go").parse(path)
+        units = {u.name: u for u in module.units}
+        self.assertEqual(module.summary, "Package p stores rows.")
+        self.assertEqual(units["DB"].summary, "DB is the handle.")
+        self.assertEqual(units["Boost"].summary, "Boost opens a database.")
+        self.assertEqual(units["Plain"].summary, "Package p stores rows.")
+
+    def test_go_rune_literals_do_not_hide_a_panic(self):
+        path = os.path.join(self.tmp.name, "rune.go")
+        with open(path, "w", encoding="utf-8") as fh:
+            fh.write('package p\n\nfunc F() { r := \'"\'; panic("boom") }\n')
+        module = languages.get("go").parse(path)
+        self.assertEqual([f["reason"] for f in module.failures], ["boom"])
+
     def test_kotlin_lists_every_top_level_type_in_the_file(self):
         package = self.analyze("kotlin", "mini-kotlin")["packages"]["com.example"]
         names = {u["name"] for u in package["classes"]}

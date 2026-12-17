@@ -49,7 +49,7 @@
      "public": true,
      "public_methods": 3,
      "rel": "src/core.rs",
-     "summary": "Drives widgets through a pipeline."
+     "summary": "The engine status."
     },
     {
      "api": [
@@ -121,7 +121,7 @@
     "Status",
     "Widget"
    ],
-   "summary": "Drives widgets through a pipeline."
+   "summary": "Core engine."
   }
  },
  "totals": {

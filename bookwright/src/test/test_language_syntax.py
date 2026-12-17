@@ -85,5 +85,36 @@ class RuleRowsTest(unittest.TestCase):
         self.assertEqual(_syntax.first_quoted("no literal here"), "")
 
 
+class DocBeforeTest(unittest.TestCase):
+    def test_line_comment_block_above_a_declaration_is_its_doc(self):
+        text = "// Package p does things.\npackage p\n\n// DB must close.\ntype DB struct{}\n"
+        _code, comments = _syntax.scan(text)
+        self.assertEqual(
+            _syntax.doc_before(text, comments, 2), "Package p does things."
+        )
+        self.assertEqual(_syntax.doc_before(text, comments, 5), "DB must close.")
+        self.assertEqual(_syntax.doc_before(text, comments, 4), "")
+
+    def test_block_comment_ending_above_a_declaration_is_its_doc(self):
+        text = "/*\nPackage p stores rows.\n\nMore.\n*/\npackage p\n"
+        _code, comments = _syntax.scan(text, _syntax.LexicalSpec())
+        self.assertEqual(_syntax.doc_before(text, comments, 6), "Package p stores rows. More.")
+
+    def test_directive_lines_are_skipped_and_rust_markers_are_stripped(self):
+        text = "//go:build linux\n// Package p.\npackage p\n"
+        _code, comments = _syntax.scan(text)
+        self.assertEqual(_syntax.doc_before(text, comments, 3), "Package p.")
+        rust = "/// A widget.\npub struct Widget;\n"
+        _code, comments = _syntax.scan(rust)
+        self.assertEqual(
+            _syntax.doc_before(rust, comments, 2, doc_markers="/!"), "A widget."
+        )
+
+    def test_comment_lines_covers_block_comments_to_their_end(self):
+        text = "a\n/* two\nlines */\nb\n"
+        _code, comments = _syntax.scan(text)
+        self.assertEqual(_syntax.comment_lines(text, comments), {2, 3})
+
+
 if __name__ == "__main__":
     unittest.main()
