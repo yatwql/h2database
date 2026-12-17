@@ -64,6 +64,7 @@ class RootResolutionTest(unittest.TestCase):
             mock.patch.object(_config, "_IMPORT_ROOT", ""),
             mock.patch.object(_config, "find_book_root", return_value=None),
             mock.patch.object(_config, "container_books", return_value=[]),
+            mock.patch.dict(os.environ, {"BOOK_ROOT": ""}),
         ):
             self.assertEqual(_config.resolve_book_root(), _config.checkout_root())
 
