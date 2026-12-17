@@ -24,6 +24,7 @@ from __future__ import annotations
 import contextlib
 import glob
 import os
+import sys
 import tomllib
 from collections.abc import Iterator
 
@@ -37,6 +38,7 @@ from lib._config_load import (
     _merge_policy,
     _read_policy,
     _with_defaults,
+    apply_argv_selection,
     checkout_root,
     default_path,
     discover_root,
@@ -782,6 +784,7 @@ class Config(BookVersions, PathPlan):
 # Resolved once at import (that is what the old constants did), but the Config
 # itself is built on first use: a missing book then raises where a caller can
 # catch it instead of aborting the import.
+apply_argv_selection(sys.argv[1:])
 _IMPORT_ROOT = discover_root()
 _ACTIVE: Config | None = None
 

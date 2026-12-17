@@ -13,7 +13,7 @@ from __future__ import annotations
 import json
 import os
 
-from lib._books import config_file_of, container_books
+from lib._books import config_file_of, container_books, container_dir
 from lib._books import unique_book as _unique
 from lib._paths import PathError
 
@@ -71,6 +71,40 @@ def find_book_root(start: str | None = None) -> str:
         if parent == current:
             return ""
         current = parent
+
+
+def selection_from_argv(argv: list[str]) -> str:
+    """Resolve ``--book`` given on the command line before the config module loads.
+
+    ``make.py --book``/``cli.py --book``/``tui.py --book`` are parsed only after
+    import, but importing ``lib._config`` already needs a book in a multi-book
+    container. This reads the flag early and accepts either a path or a directory
+    name inside the checkout container; an unknown value still becomes ``BOOK_ROOT``
+    so the caller's own parser reports the missing book cleanly.
+    """
+    value = ""
+    for index, arg in enumerate(argv):
+        if arg == "--book" and index + 1 < len(argv):
+            value = argv[index + 1]
+            break
+        if arg.startswith("--book="):
+            value = arg.split("=", 1)[1]
+            break
+    if not value:
+        return ""
+    if config_file_of(value):
+        return os.path.abspath(value)
+    base = container_dir(checkout_root())
+    candidate = os.path.join(base, os.path.basename(value.rstrip(os.sep)))
+    if config_file_of(candidate):
+        return os.path.abspath(candidate)
+    return os.path.abspath(value)
+
+
+def apply_argv_selection(argv: list[str]) -> None:
+    chosen = selection_from_argv(argv)
+    if chosen:
+        os.environ["BOOK_ROOT"] = chosen
 
 
 def discover_root(start: str | None = None) -> str:
