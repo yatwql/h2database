@@ -139,7 +139,7 @@ class KotlinAnalyzer(Analyzer):
                 api_lines=api_lines,
                 rel=rel,
             )
-            for name in names[:1]
+            for name in names
         ]
         deps: dict[str, int] = {}
         for target in IMPORT_RE.findall(text):

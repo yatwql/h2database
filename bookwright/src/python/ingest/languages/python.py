@@ -127,11 +127,17 @@ class PythonAnalyzer(Analyzer):
     invariant_words = INVARIANT_WORDS
 
     def parse(self, path: str) -> Module:
+        text = ""
         try:
             text = _fsutil.read_text_raw(path)
             tree = ast.parse(text)
         except (OSError, SyntaxError):
-            return Module(package="unparsed", path=os.path.dirname(path), summary="unparsed")
+            return Module(
+                package="unparsed",
+                path=os.path.dirname(os.path.relpath(path)),
+                summary="unparsed",
+                lines=text.count("\n") + 1 if text else 0,
+            )
         rel = os.path.relpath(path)
         module_doc = first_sentence(ast.get_docstring(tree) or "")
         units: list[Unit] = []

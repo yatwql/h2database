@@ -22,6 +22,7 @@ IMPORT_LINE_RE = re.compile(r'^\s*import\s+(?:\w+\s+)?"([^"]+)"', re.MULTILINE)
 QUOTED_RE = re.compile(r'"([^"]+)"')
 TYPE_RE = re.compile(r"^\s*type\s+(\w+)\s+(?:struct|interface)\b", re.MULTILINE)
 FUNC_RE = re.compile(r"^\s*func\s+(?:\([^)]*\)\s*)?(\w+)", re.MULTILINE)
+FUNC_SIG_RE = re.compile(r"^\s*func\s*(?:\(\s*\w+\s+\*?(\w+)\s*\)\s*)?(\w+)\s*\(", re.MULTILINE)
 DOC_RE = re.compile(r"^((?://.*\n)+)", re.MULTILINE)
 PANIC_RE = re.compile(r"\bpanic\s*\(")
 def _exported(name: str) -> bool:
@@ -60,6 +61,62 @@ def _facts(text: str, rel: str) -> tuple[list[dict], list[dict]]:
     return failures, invariants
 
 
+def _scan_functions(text: str) -> tuple[dict[str, dict[str, int]], list[tuple[str, int]]]:
+    methods: dict[str, dict[str, int]] = {}
+    package_funcs: list[tuple[str, int]] = []
+    for match in FUNC_SIG_RE.finditer(text):
+        lineno = text.count("\n", 0, match.start()) + 1
+        receiver, fn_name = match.group(1), match.group(2)
+        if receiver:
+            methods.setdefault(receiver, {}).setdefault(fn_name, lineno)
+        else:
+            package_funcs.append((fn_name, lineno))
+    return methods, package_funcs
+
+
+def _go_units(
+    path: str,
+    text: str,
+    lines: int,
+    summary: str,
+    methods: dict[str, dict[str, int]],
+    package_funcs: list[tuple[str, int]],
+) -> list[Unit]:
+    rel = os.path.relpath(path)
+    base = os.path.basename(path)
+    units = [
+        Unit(
+            name=name,
+            file=base,
+            lines=lines,
+            public=_exported(name),
+            kind="type",
+            summary=summary,
+            api=sorted(methods.get(name, {})),
+            api_lines=dict(sorted(methods.get(name, {}).items())),
+            rel=rel,
+        )
+        for name in TYPE_RE.findall(text)
+    ]
+    for fn_name, lineno in package_funcs:
+        if not _exported(fn_name):
+            continue
+        units.append(
+            Unit(
+                name=fn_name,
+                file=base,
+                lines=lines,
+                public=True,
+                kind="function",
+                summary=summary,
+                api=[fn_name],
+                api_lines={fn_name: lineno},
+                rel=rel,
+            )
+        )
+    return units
+
+
 class GoAnalyzer(Analyzer):
     """Digest a Go tree (one package per directory, exported units are public).
 
@@ -88,28 +145,9 @@ class GoAnalyzer(Analyzer):
             summary = first_sentence(
                 " ".join(line.strip().lstrip("/").strip() for line in doc.group(1).split("\n"))
             )
-        names = TYPE_RE.findall(text)
-        api = FUNC_RE.findall(text)
-        api_lines: dict[str, int] = {}
-        for lineno, line in enumerate(text.split("\n"), start=1):
-            match = FUNC_RE.match(line)
-            if match:
-                api_lines.setdefault(match.group(1), lineno)
+        methods, package_funcs = _scan_functions(text)
         rel = os.path.relpath(path)
-        units = [
-            Unit(
-                name=name,
-                file=os.path.basename(path),
-                lines=lines,
-                public=_exported(name),
-                kind="type",
-                summary=summary,
-                api=api,
-                api_lines=api_lines,
-                rel=rel,
-            )
-            for name in names
-        ]
+        units = _go_units(path, text, lines, summary, methods, package_funcs)
         deps: dict[str, int] = {}
         for target in _imports(text):
             deps[target] = deps.get(target, 0) + 1

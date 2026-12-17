@@ -18,7 +18,9 @@ from ingest.languages._syntax import (
 from lib import _fsutil
 
 ITEM_RE = re.compile(r"^\s*pub(?:\([^)]*\))?\s+(?:struct|enum|trait|union)\s+(\w+)", re.MULTILINE)
-ANY_ITEM_RE = re.compile(r"^\s*(?:struct|enum|trait|union)\s+(\w+)", re.MULTILINE)
+ANY_ITEM_RE = re.compile(
+    r"^\s*(?:pub(?:\([^)]*\))?\s+)?(?:struct|enum|trait|union)\s+(\w+)", re.MULTILINE
+)
 FN_RE = re.compile(r"^\s*pub(?:\([^)]*\))?\s+(?:async\s+)?fn\s+(\w+)", re.MULTILINE)
 USE_RE = re.compile(r"^\s*use\s+(?:crate|super|self)::(\w+)", re.MULTILINE)
 DOC_RE = re.compile(r"^((?:///.*\n)+)", re.MULTILINE)
@@ -115,7 +117,8 @@ class RustAnalyzer(Analyzer):
             summary = first_sentence(
                 " ".join(line.strip().lstrip("/").strip() for line in doc.group(1).split("\n"))
             )
-        names = ITEM_RE.findall(text) or ANY_ITEM_RE.findall(text)
+        names = ANY_ITEM_RE.findall(text)
+        public_names = set(ITEM_RE.findall(text))
         api = FN_RE.findall(text)
         api_lines: dict[str, int] = {}
         for lineno, line in enumerate(text.split("\n"), start=1):
@@ -128,14 +131,14 @@ class RustAnalyzer(Analyzer):
                 name=name,
                 file=os.path.basename(path),
                 lines=lines,
-                public=bool(ITEM_RE.findall(text)),
+                public=name in public_names,
                 kind="item",
                 summary=summary,
                 api=api,
                 api_lines=api_lines,
                 rel=rel,
             )
-            for name in names[:1]
+            for name in names
         ]
         deps: dict[str, int] = {}
         for target in USE_RE.findall(text):

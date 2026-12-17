@@ -75,16 +75,27 @@ def _type_names(text: str) -> list[tuple[str, str]]:
 
 
 def _prototypes(text: str) -> dict[str, int]:
-    """Declared function name → 1-based line of its prototype."""
+    """Declared function name → 1-based line of its prototype (may span lines)."""
     out: dict[str, int] = {}
+    pending: list[str] = []
+    start_line = 0
     for lineno, line in enumerate(text.split("\n"), start=1):
-        match = PROTOTYPE_RE.match(line)
+        if not pending:
+            start_line = lineno
+        pending.append(line.strip())
+        if ";" not in line:
+            if len(pending) > 6:
+                pending = []
+            continue
+        match = PROTOTYPE_RE.match(" ".join(pending))
         if match:
-            out.setdefault(match.group(1), lineno)
+            out.setdefault(match.group(1), start_line)
+        pending = []
     return out
 
 
 C_SPEC = LexicalSpec(strings=('"', "'"), line_continuation=True)
+C_COMMENT_SPEC = LexicalSpec(strings=(), line_continuation=True)
 
 
 def _facts(text: str, rel: str) -> tuple[list[dict], list[dict]]:
@@ -137,14 +148,16 @@ class CAnalyzer(Analyzer):
             if not path.endswith(".h"):
                 continue
             text = _fsutil.read_text_raw(path)
+            code, _comments = scan(text, C_SPEC)
             names, prototypes = surface.setdefault(self.package_of(root, path), (set(), {}))
-            names.update(name for name, _kind in _type_names(text))
-            prototypes.update(_prototypes(text))
+            names.update(name for name, _kind in _type_names(code))
+            prototypes.update(_prototypes(code))
         return surface
 
     def parse(self, path: str) -> Module:
         """One file on its own: units, prototypes and includes, unclassified."""
         text = _fsutil.read_text_raw(path)
+        code, _comments = scan(text, C_SPEC)
         lines = text.count("\n") + 1
         summary = _doc_summary(text)
         header = path.endswith(".h")
@@ -160,10 +173,11 @@ class CAnalyzer(Analyzer):
                 api_lines={},
                 rel=os.path.relpath(path),
             )
-            for name, kind in _type_names(text)
+            for name, kind in _type_names(code)
         ]
+        comment_free, _comments = scan(text, C_COMMENT_SPEC)
         deps: dict[str, int] = {}
-        for target in INCLUDE_RE.findall(text):
+        for target in INCLUDE_RE.findall(comment_free):
             deps[target] = deps.get(target, 0) + 1
         rel = os.path.relpath(path)
         failures, invariants = _facts(text, rel)
@@ -200,7 +214,8 @@ class CAnalyzer(Analyzer):
         names, prototypes = surface.get(package, (set(), {}))
         declared = path.endswith(".h")
         text = _fsutil.read_text_raw(path) if declared else ""
-        api = _prototypes(text) if declared else {}
+        code, _comments = scan(text, C_SPEC) if text else ("", [])
+        api = _prototypes(code) if declared else {}
         for unit in fragment.units:
             unit.public = declared or unit.name in names
             if unit.public and api:
@@ -222,7 +237,9 @@ class CAnalyzer(Analyzer):
                 )
             )
         deps: dict[str, int] = {}
-        for include in INCLUDE_RE.findall(_fsutil.read_text_raw(path)):
+        full_text = _fsutil.read_text_raw(path)
+        comment_free, _comments = scan(full_text, C_COMMENT_SPEC)
+        for include in INCLUDE_RE.findall(comment_free):
             dep = self.include_package(root, path, include)
             if dep and dep != package:
                 deps[dep] = deps.get(dep, 0) + 1
