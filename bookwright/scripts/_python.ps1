@@ -27,8 +27,14 @@ if ($env:PYTHON) {
     $Python = 'python'
     Write-Warning "venv 缺失，按 BOOK_ALLOW_SYSTEM_PYTHON 用 $Python"
 } else {
-    Write-Error 'no .venv\Scripts\python.exe (run bookwright\scripts\bootstrap.ps1; or set PYTHON, or BOOK_ALLOW_SYSTEM_PYTHON=1)'
-    exit 2
+    $SystemPython = Get-Command python -ErrorAction SilentlyContinue
+    if ($SystemPython) {
+        $Python = $SystemPython.Source
+        Write-Warning "没有可用的 .venv\Scripts\python.exe，改用系统 $Python（建议运行 bootstrap.ps1）"
+    } else {
+        Write-Error 'no .venv\Scripts\python.exe and no python on PATH (run bookwright\scripts\bootstrap.ps1; or set PYTHON, or BOOK_ALLOW_SYSTEM_PYTHON=1)'
+        exit 2
+    }
 }
 
 if (-not (Get-Command $Python -ErrorAction SilentlyContinue) -and -not (Test-Path $Python)) {
