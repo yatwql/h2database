@@ -51,6 +51,9 @@ def _book_root() -> str:
     books = _books.container_books(TOOLCHAIN_ROOT)
     if len(books) == 1:
         return books[0]
+    remembered = _books.active_book(TOOLCHAIN_ROOT)
+    if remembered:
+        return remembered
     return TOOLCHAIN_ROOT
 
 
