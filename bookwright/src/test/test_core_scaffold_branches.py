@@ -272,6 +272,12 @@ class ScaffoldBranchesTest(unittest.TestCase):
         self.assertTrue(os.path.isdir(root), created)
         self.assertTrue(os.path.isfile(os.path.join(root, "data", "book", "book.toml")))
         self.assertTrue(any("book.toml" in name for name in created))
+        with open(os.path.join(root, "data", "book", "book.toml"), encoding="utf-8") as fh:
+            book = fh.read()
+        self.assertIn('srcref = "srcref"', book)
+        self.assertIn('state = "state"', book)
+        self.assertIn('cache = "cache"', book)
+        self.assertIn('baselines = "baselines"', book)
 
     def test_a_book_scaffolded_before_the_toolchain_table_uses_the_tree_default(self):
         """A book with no `[toolchain] book_vocabulary` is not broken: the tree states it."""

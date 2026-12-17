@@ -512,7 +512,7 @@ def resolve_script(script: str, sub: str | None = None) -> str:
     """
     if os.path.isabs(script):
         return script
-    for name in (SUBDIRS if sub is None else (sub,)):
+    for name in SUBDIRS if sub is None else (sub,):
         candidate = os.path.join(TOOLS_DIR, name, script)
         if os.path.isfile(candidate):
             return candidate
@@ -641,14 +641,13 @@ def drop_stale_book_env() -> None:
     stale re-raises on every later `current()` even after the variable is gone.
     """
     root = os.environ.get("BOOK_ROOT") or ""
-    if root and not os.path.isfile(os.path.join(root, "data", "book", "book.toml")):
+    books = _books_module()
+    if root and not books.config_file_of(root):
         os.environ.pop("BOOK_ROOT", None)
     module = sys.modules.get("lib._config")
     _remember_config(module)
     bound = getattr(module, "_IMPORT_ROOT", "")
-    if module is not None and bound and not os.path.isfile(
-        os.path.join(bound, "data", "book", "book.toml")
-    ):
+    if module is not None and bound and not books.config_file_of(bound):
         # Clearing every generation of the module in place makes the next `current()`
         # rediscover instead of re-raising for a removed tree, including modules that
         # imported an older generation by name.
@@ -786,7 +785,9 @@ def run_inproc(root: str, script: str, *args: str) -> tuple[int, str]:
         lib_mod = sys.modules.get("lib")
         if lib_mod is not None and hasattr(lib_mod, "_config"):
             delattr(lib_mod, "_config")
-        _rebind_generations(vars(_CONFIG_GENERATIONS[-1])["discover_root"]() if _CONFIG_GENERATIONS else "")
+        _rebind_generations(
+            vars(_CONFIG_GENERATIONS[-1])["discover_root"]() if _CONFIG_GENERATIONS else ""
+        )
     return code, buffer.getvalue()
 
 
