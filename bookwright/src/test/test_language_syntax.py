@@ -50,6 +50,22 @@ class LexicalScanTest(unittest.TestCase):
         self.assertEqual(code.count("panic!"), 1)
         self.assertIn("panic!", code)
 
+    def test_nested_block_comments_keep_the_code_after_them(self):
+        text = "fun f() = 1 /* outer /* inner */ still outer */\nfun g() = 2\n"
+        code, comments = _syntax.scan(
+            text, _syntax.LexicalSpec(strings=('"',), nested_block_comments=True)
+        )
+        self.assertEqual(len(comments), 1)
+        self.assertIn("fun f() = 1", code)
+        self.assertIn("fun g() = 2", code)
+
+    def test_line_continuation_extends_a_line_comment_over_the_next_line(self):
+        text = "// keep going \\\nstill a comment\nint x = 1;\n"
+        code, comments = _syntax.scan(text, _syntax.LexicalSpec(line_continuation=True))
+        self.assertEqual(len(comments), 1)
+        self.assertIn("int x = 1;", code)
+        self.assertNotIn("comment", code)
+
 
 class RuleRowsTest(unittest.TestCase):
     def test_consecutive_line_comments_merge_into_one_rule_row(self):

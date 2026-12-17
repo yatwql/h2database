@@ -21,4 +21,11 @@ public class Edge {
             throw new IllegalStateException("Edge.check: missing value");
         }
     }
+
+    /** Returns a hint that must not be read as code. */
+    public String hint() {
+        return """
+                throw new IllegalStateException("inside text block");
+                """;
+    }
 }

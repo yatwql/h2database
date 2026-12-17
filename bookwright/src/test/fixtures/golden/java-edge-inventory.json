@@ -14,18 +14,20 @@
     {
      "api": [
       "check",
+      "hint",
       "read"
      ],
      "api_lines": {
       "check": 17,
+      "hint": 26,
       "read": 11
      },
      "file": "Edge.java",
      "kind": "type",
-     "lines": 25,
+     "lines": 32,
      "name": "Edge",
      "public": true,
-     "public_methods": 2,
+     "public_methods": 3,
      "rel": "org/example/Edge.java",
      "summary": "Edge cases for the Java analyzer: nested types and rule statements."
     }
@@ -63,12 +65,18 @@
     },
     {
      "kind": "comment",
+     "line": 25,
+     "rel": "org/example/Edge.java",
+     "text": "Returns a hint that must not be read as code."
+    },
+    {
+     "kind": "comment",
      "line": 1,
      "rel": "org/example/package-info.java",
      "text": "Edge package docs that must speak for the package."
     }
    ],
-   "lines": 30,
+   "lines": 37,
    "path": "org/example",
    "paths": [],
    "public_classes": [
@@ -79,7 +87,7 @@
  },
  "totals": {
   "files": 2,
-  "lines": 30,
+  "lines": 37,
   "packages": 1
  }
 }
