@@ -355,13 +355,13 @@ class ScaffoldBranchesTest(unittest.TestCase):
 
 
 class BookPickTest(unittest.TestCase):
-    """Launchers pick among container books before importing the config module."""
+    """Core book choice: discovery, name resolution and remembered selection."""
 
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
         self.root = _fixture.build_book(self.tmp.name)
-        self.pick = _fixture.load_module(self.root, "book_pick")
+        self.choice = _fixture.load_module(self.root, "book_choice")
         self.tree = os.path.join(self.tmp.name, "tree")
         cfg = os.path.join(self.tree, "data", "config")
         os.makedirs(cfg)
@@ -373,30 +373,20 @@ class BookPickTest(unittest.TestCase):
             with open(os.path.join(meta, "book.toml"), "w", encoding="utf-8") as fh:
                 fh.write(f'[book]\ntitle = "{title}"\n')
 
-    def test_books_are_listed_and_explicit_selection_skips_the_picker(self):
-        self.assertEqual(len(self.pick.books_in_tree(self.tree)), 2)
-        self.assertEqual(self.pick.choose(self.tree, ["--book", "alpha"], {}), "")
-        self.assertEqual(self.pick.choose(self.tree, [], {"BOOK_ROOT": "x"}), "")
-        with self.assertRaises(SystemExit) as caught:
-            self.pick.choose(self.tree, [], {})
-        self.assertEqual(caught.exception.code, 2)
+    def test_books_resolve_by_name_title_and_path_and_remember_selection(self):
+        roots = [entry["root"] for entry in self.choice.entries(self.tree)]
+        self.assertEqual([os.path.basename(r) for r in roots], ["alpha", "beta"])
+        self.assertEqual(self.choice.resolve("beta", self.tree), os.path.join(self.tree, "books", "beta"))
+        self.assertEqual(self.choice.resolve("Beta", self.tree), os.path.join(self.tree, "books", "beta"))
+        self.assertEqual(self.choice.resolve(roots[0], self.tree), roots[0])
+        self.choice.remember(roots[1], self.tree)
+        self.assertEqual(self.choice.active(self.tree), roots[1])
+        self.assertEqual(self.choice.missing(self.tree), [])
 
-    def test_an_interactive_choice_prints_the_selected_root(self):
-        stdin = io.StringIO()
-        stderr = io.StringIO()
-        keys_seen = iter([self.pick.keys.KEY_DOWN, self.pick.keys.KEY_ENTER])
-        with (
-            mock.patch.object(self.pick.sys, "stdin", stdin),
-            mock.patch.object(self.pick.sys, "stdout", io.StringIO()),
-            mock.patch.object(self.pick.sys, "stderr", stderr),
-            mock.patch.object(self.pick.sys.stdin, "isatty", lambda: True, create=True),
-            mock.patch.object(self.pick.sys.stderr, "isatty", lambda: True, create=True),
-            mock.patch.object(self.pick.keys, "read_key", lambda: next(keys_seen)),
-        ):
-            chosen = self.pick.choose(self.tree, [], {})
-        self.assertEqual(os.path.basename(chosen), "beta")
-        self.assertIn("Alpha", stderr.getvalue())
-        self.assertTrue(os.path.isfile(os.path.join(self.tree, "books", ".active")))
+    def test_missing_is_reported_until_a_book_is_remembered(self):
+        self.assertEqual(len(self.choice.missing(self.tree)), 2)
+        os.remove(os.path.join(self.tree, "books", "alpha", "meta", "book.toml"))
+        self.assertEqual(self.choice.missing(self.tree), [])
 
 
 class NewBookDefaultsTest(unittest.TestCase):
