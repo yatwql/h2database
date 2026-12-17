@@ -95,7 +95,9 @@
 | 约束 | 含义 | 机检 |
 | --- | --- | --- |
 | 不依赖具体书籍 | 书名、章节名、术语、案例、图注词表、提示词表一律只存在于 `books/<书标识>/meta/`、`data/config/`、`data/language/`；代码里出现本书专有词即为违规。**测试不是代码**：`src/test` 里的用例可以写本书专名，它们是夹具 | `check_architecture.py` 的 `book_vocabulary` 检查：词表由书在 `base.json [toolchain]` 声明，命中即报 |
-| 不依赖具体源码仓库 | 仓库路径、包前缀、语言与后缀只从 `[sources]` 读；新增一门语言＝一个适配器 + 注册表一行；坐标形状按 `sources.suffixes` 现建 | 路径字面量检查 + 依赖矩阵 + 坐标形状单一实现（`lib/_mdutil.source_ref_re`）+ 两张后缀表（`lib/_defaults/base.json`、`core/scaffold.py`）与适配器注册表的一致性测试（`test_source_suffix_registry.py`，注册新适配器即红） |
+| 不依赖具体源码仓库 | 仓库路径、包前缀、语言与后缀只从该书 `[sources]` 读；代码不出现仓库名、目录名或包前缀字面量；换树只改书配置 | 路径字面量检查 + 依赖矩阵 + `source_names()` 从配置推导（克隆源的 `srcref` 目录不进入项目名）+ 坐标形状单一实现（`lib/_mdutil.source_ref_re`） |
+| 书与源码编程语言松耦合 | 书籍只声明 `[sources].languages`、`package_prefix` 与树级 `suffixes`；语言实现只在 `ingest/languages/<lang>.py` + 注册表一行；章节组织、门禁、渲染与语言无关 | 两张后缀表（`lib/_defaults/base.json`、`core/scaffold.py`）与适配器注册表一致性测试（`test_source_suffix_registry.py`，注册新适配器即红）+ 黄金锁/契约测试 |
+| 多书松耦合与渠道一致 | 书与书只共享树级 `data/config`、`data/language`、`data/templates` 与文档树；每本书的配置、手稿、state/baselines/cache/tmp/dist/srcref 独立；选书由 `core/book_choice.py` 统一，CLI/TUI/Web 只做呈现 | `lib/_books.py` 与 `_config` 的容器目录判定 + 两书路径/词表隔离测试 + `test_app_cli_flags`/`test_app_tui_interaction`/`test_app_web` 三渠道回归 |
 
 判据的取向是「换一本就换配置」：书级内容缺失时按「未配置」处理并报告，不静默套用另一本书的东西；
 让这两条失效的唯一方式是有人把书的内容写进代码，而那正是机检要拦的。
@@ -118,10 +120,10 @@
 
 书的身份有三种形态，由 `lib/_books.py` 一处判定：标准布局（书根下 `books/<书标识>/meta/book.toml`）、
 铺平布局（书根下 `book.toml`）、以及**容器布局**（树根下 `books/<书标识>/meta/book.toml`）。
-容器里 `data/config/` 与 `data/language/` 属于树（多本书共用一份策略与语言包），
-`[paths]` 的每个键相对于**书根**（`books/<书标识>`）。选哪本书是显式选择：容器里只有一本时
-它就是那本，多本时必须 `--book <书标识>` 或 `BOOK_ROOT`，缺省报错并列出可选的书——门禁不得
-依赖「哪本排在前面」。
+容器里 `data/config/`、`data/language/`、`data/templates/` 属于树（多本书共用一份策略、语言包与模板），
+`[paths]` 的每个键相对于**书根**（`books/<书标识>`）；书之间不共享 `state/`、`baselines/`、`cache/`、`tmp/`、`dist/`、`srcref/` 与派生报告。
+选择优先级由 `lib/_config_load.discover_root()` 与 `core/book_choice.py` 统一：`--book <书标识|路径>`（导入前由参数预解析）> `BOOK_ROOT` > 容器内 `books/.active` 记录的最近选择 > 仅一本时直接使用；仍有多本则报错并列出目录名与书名。
+TUI 选书屏（`app/book_picker.py`）与切换书籍写入 `.active`，CLI 无选择时列出书目并要求 `--book`，Web 启动绑定书并提供页面书单；渠道只负责呈现，不各自发明选择规则。`.active` 只记录目录名，不携带或合并任何一本书的配置。
 
 目录树、文件归属与清理规则只有一处：`folder.md`。本节只说明设计上依赖它的两个事实——
 `data/` 下同名文件按书解析（`_config` 的路径层），`dist/` 与 `books/<书标识>/cache/` 可再生、
@@ -646,6 +648,8 @@ lint 的规则集只在书的 `pyproject.toml` 声明（`line-length`、`select`
 档位只改现在跑哪些步骤，不改每一步的判据；`p0`／`p1` 也不像域档那样被改动集收窄，跑什么只由 `MODES` 决定。
 
 ### 4.7 渠道层
+
+渠道层只呈现与转发：选书规则、`.active` 记忆与书目解析统一由 `core.book_choice` 提供，TUI/CLI/Web 的差异只在交互形态（选书屏/列表提示/页面书单），不各自实现选择逻辑；任何渠道都不得写另一本书的配置或状态。
 
 三个渠道共用 `core/actions.py`（动作执行）、`core/menu.py`（菜单模型与回报）、
 `core/settings.py`（可改配置与校验）。参数也只在一处定义：会改写手稿的 `analyze` 类动作
