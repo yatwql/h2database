@@ -408,7 +408,8 @@ class NewBookDefaultsTest(unittest.TestCase):
     def test_the_cover_carries_the_source_info_table(self):
         cover = self.read("data", "manuscript", "cover.md")
         self.assertIn("## 源代码信息", cover)
-        self.assertIn("| 源码版本 |", cover)
+        self.assertIn("| 源码版本 | {{source_version}} |", cover)
+        self.assertIn("| 源文件数 | {{source_files}} |", cover)
 
     def test_the_book_names_the_rows_cover_stats_writes(self):
         book = self.read("data", "book", "book.toml")
@@ -424,7 +425,7 @@ class NewBookDefaultsTest(unittest.TestCase):
         self.assertEqual(code, 0, out[-300:])
         # nothing measured yet: the placeholder must survive instead of a zero
         self.assertIn(
-            "配置 `[sources]` 后由 cover_stats 写入", self.read("data", "manuscript", "cover.md")
+            "{{source_version}}", self.read("data", "manuscript", "cover.md")
         )
 
     def test_the_llm_prompts_come_from_the_language_pack(self):
