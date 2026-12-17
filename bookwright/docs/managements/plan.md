@@ -4,14 +4,14 @@
 > 版本：v0.10-dev
 > 定位：在办事项的**时机档与逐项验收**——每项现状 / 动作 / 验收 / 事实位只在这里；
 > 不记设计细节（看 `technical.md`），也不存问题台账（看 `review-findings.md`）。
-> **编号源**：`plan-next = 102`（新增计划项取此编号，写入后更新为 +1；已用最大 plan-101，
+> **编号源**：`plan-next = 103`（新增计划项取此编号，写入后更新为 +1；已用最大 plan-102，
 > 递增保证唯一，归档不回收。编号与 `review-findings.md` 的 `rf-*` 是两套，互不占用）
 
 ---
 
 ## 概述
 
-在办 20 项：P1 6 项（**plan-96**、**plan-97**、**plan-98**、**plan-99**、**plan-100**、**plan-101** 进行中）、P2 2 项（**plan-91** 待办、**plan-94** 进行中）、P3 3 项（**plan-92**、**plan-93**、**plan-95**）、P4 9 项（**plan-4**、**plan-6**、**plan-12**、**plan-87**、**plan-88**、**plan-89**、**plan-90** 先决门槛不在本仓；**plan-43**、**plan-50** 先决门槛是「`diagram_form` 是否切 `image`」的决定，已决定保持 `ascii`：当前生图丢细节、ascii 保留的信息更全，故两项不排期）
+在办 21 项：P1 7 项（**plan-96**、**plan-97**、**plan-98**、**plan-99**、**plan-100**、**plan-101**、**plan-102** 进行中）、P2 2 项（**plan-91** 待办、**plan-94** 进行中）、P3 3 项（**plan-92**、**plan-93**、**plan-95**）、P4 9 项（**plan-4**、**plan-6**、**plan-12**、**plan-87**、**plan-88**、**plan-89**、**plan-90** 先决门槛不在本仓；**plan-43**、**plan-50** 先决门槛是「`diagram_form` 是否切 `image`」的决定，已决定保持 `ascii`：当前生图丢细节、ascii 保留的信息更全，故两项不排期）
 单项的范围、验收与事实位只在本文维护；系统怎么搭见 `technical.md`，怎么验证见
 `testplan.md`。
 
@@ -31,7 +31,7 @@
 入选标准：不做就让门禁或文档事实失去意义。
 
 #### `plan-96` 多书核心选择与渠道接入
-**状态**：进行中（已落地：书籍发现/选择已集中到 `core/book_choice.py`，`.active` 记录默认选择；CLI 无选择列书并提示 `--book`，TUI 交互启动自绘选书屏（`app/book_picker.py`），Web 启动绑定书并保留页面书单；`launch.sh`/`bookctl` 回归薄转发；仍开：补齐 Web/CLI/TUI 三渠道切书与多书默认选择的端到端回归；确认 `.active` 失效/损坏时各渠道退化为列表错误而不崩；复核文档与手册与实现一致。）
+**状态**：进行中（已落地：书籍发现/选择已集中到 `core/book_choice.py`，`.active` 记录默认选择；CLI 无选择列书并提示 `--book`，TUI 交互启动自绘选书屏（`app/book_picker.py`），Web 启动绑定书并保留页面书单（Web 执行动作时也写入 `.active`）；`launch.sh`/`bookctl` 回归薄转发；仍开：补齐 Web/CLI/TUI 三渠道切书与多书默认选择的端到端回归；确认 `.active` 失效/损坏时各渠道退化为列表错误而不崩；复核文档与手册与实现一致。）
 
 **现状**：书籍发现/选择已集中到 `core/book_choice.py`，`.active` 记录默认选择；CLI 无选择列书并提示 `--book`，TUI 交互启动自绘选书屏（`app/book_picker.py`），Web 启动绑定书并保留页面书单；`launch.sh`/`bookctl` 回归薄转发。
 
@@ -47,7 +47,7 @@
 #### `plan-97` 新建书籍标准结构与源路径
 **状态**：进行中（已落地：容器新书落在书库同级 `books/<目录名>/`，标准目录 `meta/manuscript/baselines/state/tmp/cache/dist/srcref` 与完整 `[paths]` 模板已落地；TUI 询问书名/目录名/必填编程语言/源码；克隆来源回填 `src_main`；失败清理半成品；无源树书 UI 摘要降级；仍开：补全新书创建后的端到端验证（创建→克隆→切换→打开 TUI/CLI→analyze/check 初态）；复核不同语言选择写入与模板一致性；梳理旧书迁移与清理规则。）
 
-**现状**：容器新书落在书库同级 `books/<目录名>/`，标准目录 `meta/manuscript/baselines/state/tmp/cache/dist/srcref` 与完整 `[paths]` 模板已落地；TUI 询问书名/目录名/必填编程语言/源码；克隆来源回填 `src_main`；失败清理半成品；无源树书 UI 摘要降级。
+**现状**：容器新书落在书库同级 `books/<目录名>/`，标准目录 `meta/manuscript/baselines/state/tmp/cache/dist/srcref` 与完整 `[paths]` 模板已落地；TUI 询问书名/目录名/必填编程语言/源码；克隆来源回填 `src_main` 并用 `git describe` 回退源版本；Git 克隆源显示真实 tag/短哈希与更新日期；失败清理半成品；无源树书 UI 摘要降级。
 
 **动作**：补全新书创建后的端到端验证（创建→克隆→切换→打开 TUI/CLI→analyze/check 初态）；复核不同语言选择写入与模板一致性；梳理旧书迁移与清理规则。
 
@@ -61,7 +61,7 @@
 #### `plan-98` 多书隔离与回归加固
 **状态**：进行中（已落地：已有两书配置隔离、`.active` 选择、夹具按 `.active` 解析与选书屏测试；p0/p1 在本地两书容器通过；仍开：补齐快照/归档/设置/删除等按书隔离回归；验证切书不污染另一书配置与缓存；补 Web/CLI/TUI 切书交互测试与错误提示；跑全量门禁。）
 
-**现状**：已有两书配置隔离、`.active` 选择、夹具按 `.active` 解析与选书屏测试；p0/p1 在本地两书容器通过。
+**现状**：已有两书配置隔离、`.active` 选择、夹具按 `.active` 解析与选书屏测试；`file_length` 跳过邻书、架构规则规避 `srcref`/占位章节误判；p0/p1 在本地两书容器通过。
 
 **动作**：补齐快照/归档/设置/删除等按书隔离回归；验证切书不污染另一书配置与缓存；补 Web/CLI/TUI 切书交互测试与错误提示；跑全量门禁。
 
@@ -75,7 +75,7 @@
 #### `plan-99` 工具链基础门禁与 CI 稳定性修复
 **状态**：进行中（已落地：已修 `doc_drift` 忽略与 `data/tmp` 路径判定、慢档 `test_timeout_s` 与 Python 3.11 覆盖率基线、`--book` 导入前解析、无源树摘要降级、新建书校验/回滚与模板；仍开：持续跑两书容器下完整 p0/p1/p2 与 GitHub CI，清残余乱序/flaky 用例；清除工具链代码/配置中违反架构约束与依赖具体书/源码仓的定义；补测试覆盖新增分支。）
 
-**现状**：已修 `doc_drift` 忽略与 `data/tmp` 路径判定、慢档 `test_timeout_s` 与 Python 3.11 覆盖率基线、`--book` 导入前解析、无源树摘要降级、新建书校验/回滚与模板。
+**现状**：已修 `doc_drift` 忽略与 `data/tmp` 路径判定、慢档 `test_timeout_s` 与 Python 3.11 覆盖率基线、`--book` 导入前解析、无源树摘要降级、新建书校验/回滚与模板、纯工具链变更 `gates` 走 toolchain 类别、`check_runner` 行数治理、`requirement_trace` 判据行。
 
 **动作**：持续跑两书容器下完整 p0/p1/p2 与 GitHub CI，清残余乱序/flaky 用例；清除工具链代码/配置中违反架构约束与依赖具体书/源码仓的定义；补测试覆盖新增分支。
 
@@ -99,7 +99,7 @@
 **事实位**：`docs/plan/java-foundation/`。
 
 #### `plan-101` 启动器与渠道使用习惯兼容
-**状态**：进行中（已落地：Windows 缺 `.venv` 时启动器回退系统 `python` 并提示；多书选择核心接入 TUI/CLI/Web；仍开：核对其余包装回退规则、补 Windows 启动冒烟与脚本契约测试，确保单书命令零变化。）
+**状态**：进行中（已落地：Windows/Linux 缺 `.venv` 时首次自动 bootstrap 并回退系统 Python、PowerShell 包装 ASCII 测试；多书选择核心接入 TUI/CLI/Web；仍开：核对其余包装回退规则、补 Windows 启动冒烟与脚本契约测试，确保单书命令零变化。）
 
 **现状**：`scripts/_python.ps1` 在 `.venv` 不可用时改回退 PATH 的 `python`；核心 `core/book_choice.py` 支撑多书渠道呈现，单书保持直启。
 
@@ -110,6 +110,19 @@
 **前置**：无
 
 **事实位**：`docs/plan/launcher-compat/`。
+
+#### `plan-102` 工具链文档：松耦合约束与架构说明
+**状态**：进行中（已落地：`requirements.md` 增补 `IR-15`～`IR-18` 与 `NFR-13`，`technical.md` 补充工具链边界/松耦合/多书选择/渠道流转四幅 ASCII 图与设计描述，`testplan.md` 补齐判据行；仍开：全量管理/用户文档逐页复核与遗留旧术语清点。）
+
+**现状**：松耦合需求与技术设计已入 `requirements.md`、`technical.md`、`testplan.md`；ASCII 架构/流程图作为辅助说明加入技术文档。
+
+**动作**：继续逐页核对管理文档与用户手册同当前实现一致，发现漂移即更新并跑 `doc_drift`/`requirement_trace`/`doc_registry`。
+
+**验收**：所有管理文档与用户手册无过期路径/命令/行为描述；每条需求都有判据行；文档门禁绿。
+
+**前置**：无
+
+**事实位**：`docs/plan/doc-architecture/`。
 
 ### P2 — 下一阶段就绪（条件满足即开工）
 
