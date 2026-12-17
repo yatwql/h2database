@@ -96,13 +96,17 @@ class SourceFreshnessErrorPaths(FixtureCase):
     def sfc(self):
         return self.module("source_refs")
 
-    def test_the_project_version_is_read_from_the_pom(self):
+    def test_the_project_version_comes_from_the_books_source_resolver(self):
         sfc = self.sfc()
-        pom = self.write("pom.xml", "<project>\n  <version>2.3.232</version>\n</project>\n")
-        with mock.patch.object(sfc, "pom_path", lambda: pom):
+        versioned = mock.Mock()
+        versioned.source_version.return_value = "2.3.232"
+        with mock.patch.object(sfc._config, "current", return_value=versioned):
             self.assertEqual(sfc.get_project_version(), "2.3.232")
-        plain = self.write("pom2.xml", "<project/>\n")
-        with mock.patch.object(sfc, "pom_path", lambda: plain):
+        missing = mock.Mock()
+        missing.source_version.return_value = "unknown"
+        with mock.patch.object(sfc._config, "current", return_value=missing):
+            self.assertEqual(sfc.get_project_version(), "unknown")
+        with mock.patch.object(sfc._config, "current", side_effect=sfc._config.ConfigError("no source")):
             self.assertEqual(sfc.get_project_version(), "unknown")
 
     def test_an_unreadable_inventory_reads_as_empty(self):

@@ -51,10 +51,6 @@ def source_root() -> str:
     return _config.source_tree("src_main")
 
 
-def pom_path() -> str:
-    return _config.source_tree("pom_root")
-
-
 def baseline_file() -> str:
     """Known (accepted) symbol drift; refresh with `--update-baseline`."""
     return _baseline.path_for("source_symbol")
@@ -431,12 +427,19 @@ def format_rel_path(path: str) -> str:
     return os.path.relpath(path, source_root()).replace("\\", "/")
 
 
+def _ref_label(v) -> str:
+    """A reference's short label with this book's suffix, never a fixed `.java`."""
+    own = tuple(suffixes())
+    suffix = own[0] if len(own) == 1 else ""
+    return f"{v.ref.class_name}{suffix}:{v.ref.lineno}"
+
+
 def _print_missing(missing: list) -> None:
     if not missing:
         return
     print("MISSING references (file not found):")
     for v in missing:
-        print(f"  {v.ref.doc_file}:{v.ref.doc_line} -- {v.ref.class_name}.java:{v.ref.lineno}")
+        print(f"  {v.ref.doc_file}:{v.ref.doc_line} -- {_ref_label(v)}")
     print()
 
 
@@ -447,7 +450,7 @@ def _print_offset(offset: list) -> None:
     for v in offset:
         print(
             f"  {v.ref.doc_file}:{v.ref.doc_line}"
-            f" -- {v.ref.class_name}.java:{v.ref.lineno}"
+            f" -- {_ref_label(v)}"
             f" ({v.detail})"
         )
     print()
@@ -464,7 +467,9 @@ def _print_ambiguous(results: list, class_index: dict) -> None:
     print("AMBIGUOUS class names (advisory -- first file used for check):")
     for name in sorted(ambiguous_names):
         paths = class_index[name]
-        print(f"  {name}.java -> {len(paths)} locations:")
+        own = tuple(suffixes())
+        label = f"{name}{own[0] if len(own) == 1 else ''}"
+        print(f"  {label} -> {len(paths)} locations:")
         for path in paths:
             print(f"    {format_rel_path(path)}")
     print()
@@ -477,7 +482,7 @@ def _print_errors(errors: list) -> None:
     for v in errors:
         print(
             f"  {v.ref.doc_file}:{v.ref.doc_line}"
-            f" -- {v.ref.class_name}.java:{v.ref.lineno}"
+            f" -- {_ref_label(v)}"
             f" ({v.detail})"
         )
     print()

@@ -4,7 +4,7 @@
 > 版本：v0.10-dev
 > 定位：**问题台账**——发现了什么、怎么修、修到哪；不记设计决策（看
 > `technical.md`），不复述变更清单（看 `changelog.md`）。
-> **编号源**：`rf-next = 401`（新增问题提出后取此编号，写入后更新为 +1；已用最大 rf-400，
+> **编号源**：`rf-next = 402`（新增问题提出后取此编号，写入后更新为 +1；已用最大 rf-401，
 > 递增保证唯一，归档不回收。编号与 `plan.md` 的 `plan-N` 是两套，互不占用）
 
 **状态词只有四个**：`待处理`（未开工；含 H1/H2/H3 分档与文件膨胀登记）、`进行中`（已有
@@ -67,6 +67,8 @@
 | rf-398 | **克隆 Git 源树版本显示 `unknown`**：`source_version` 只查 Maven/PyPI/Cargo 清单，Go 等仓库无版本可读 | 清单都无匹配时用 `git describe --tags --always` 回退（沿父目录找 `.git`） | `lib/_book_versions.py` | 已修复／已核销 · Boltdb 显示 `fd01fc7`、更新 `2026-12-17`（`f166646bf8`） |
 | rf-399 | **多书容器 `file_length` 把邻书手稿按 `docs` 1200 行预算判红**：全局扫描 `**/*.md` 未排除其他书根 | 扫描时跳过容器内除活动书外的其他书根 | `audit/file_length.py` | 已修复／已核销 · 活动 Boltdb 时文件长度预算通过（`1b661e07fe`） |
 | rf-400 | **架构检查把克隆源名 `srcref` 与通用占位章节名当成本书硬编码**：`source_names` 取路径首段 `srcref`，`ch1-overview.md` 例子被活动书章节名命中 | 源名跳过书内克隆目录首段；占位示例统一为 `ch1-topic.md` | `audit/check_architecture.py`、`ingest/figureblocks.py`、`audit/source_refs.py` | 已修复／已核销 · 活动 Boltdb 下架构约束通过（`d64ad184ad`） |
+
+| rf-401 | **`source_refs.py` 把源版本读取绑定 `pom.xml`，报告里的坐标后缀写死 `.java`**：非 Java 书缺 `pom_root` 时 `get_project_version()` 抛 `ConfigError`（plan-87 用 Boltdb Go 树暴露），失败/缺失引用提示会显示 `.java:` | 版本读取改走书的 `source_version()`（清单或 Git 回退）；报告标签用本书声明后缀 | `audit/source_refs.py`、`test_audit_source_refs_helpers.py` | 已修复／已核销 · Boltdb 树 `source_refs` 74/74 通过；测试 54 项通过 |
 
 本版本的已修复条目已归档：见 [`archived_review-findings.0.9.md`](../archive/v0.9/archived_review-findings.0.9.md)。
 

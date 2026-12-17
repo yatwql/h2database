@@ -234,17 +234,8 @@ def _base_config() -> dict:
     except json.JSONDecodeError as exc:
         raise SystemExit(f"error: invalid base config {source}: {exc}") from exc
     current["sources"] = {
-        # Which tree a book analyses and what it digests are the book's own facts
-        # (`book.toml [sources]`); what stays here is the toolchain's knowledge of which
-        # extension is which language. A book may still override the map.
-        "suffixes": {
-            "java": ".java",
-            "python": ".py",
-            "rust": ".rs",
-            "kotlin": ".kt",
-            "go": ".go",
-            "c": ".c",
-        },
+        # Suffixes come from the packaged default so adding an adapter updates one table.
+        "suffixes": dict((current.get("sources") or {}).get("suffixes") or {}),
     }
     current.setdefault("logging", {"level": "INFO", "dir": "logs", "retention_days": 14})
     return current
