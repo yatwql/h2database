@@ -239,17 +239,17 @@
 **事实位**：`docs/plan/c-language/`；分析器契约 `ingest/languages/_base.py`，注册与探测 `ingest/languages/__init__.py`，后缀表 `data/config/base.json [sources]`，坐标核验 `audit/source_refs.py`。
 
 #### `plan-87` Go 语言真实源码树验收
-**状态**：待办。
+**状态**：进行中（已落地：用 `books/boltdb-source-code-analysis` 的 Boltdb 源码树跑通 `digest → outline → chapters`，34 文件/12,460 行与 `find+wc` 同档、3 个包全部归属 `ch1-overview.md`，74 处 `.go:` 坐标经 `source_refs.py` 100% 通过，且修复了 `source_refs.py` 对无 `pom_root` 语言崩溃的版本读取；仍开：新书手稿仍是骨架，`structure.py` 的索引/术语表内容量尚未达到成书门槛。）
 
-**现状**：分析器与登记已具备（`ingest/languages/go.py`，后缀 `.go`，已提取 panic failures 与规则注释 invariants，calls 留空），但只有 `src/test/fixtures/mini-go` 夹具与黄金锁，未在真实 Go 项目树上跑过 `digest.py → outline.py → chapters.py`；本仓库只带被分析的 Java 树。
+**现状**：已在真实 Go 树（Boltdb，srcref 下的 Boltdb 克隆目录）验证 Go 适配器；`digest` 输出与文件扫描同量级，`outline` 无异常且 3 包均有章归属，`source_refs` 74/74 通过；`structure.py` 仅剩骨架稿的内容完整性项（Index 0/术语表 0）。
 
-**动作**：取一棵结构清晰的 Go 工程，把 `base.json [sources]` 指向它，跑 `digest.py → outline.py → chapters.py`，填好 `book.toml [chapters.packages]` 后跑 `make.py check`。
+**动作**：补足 Boltdb 书的手稿内容（索引/术语表等）后再跑 `structure.py`，并将 Go 真实树纳入可复跑的验收脚本。
 
-**验收**：`digest.py` 产出的 inventory 行数与 `cloc` 同档、包数与目录结构一致；`outline.py` 无异常且每包有章归属；手稿里至少 20 处 `.go:` 坐标通过核验。
+**验收**：`digest.py` inventory 与 `cloc` 同档、包数与目录结构一致；`outline.py` 无异常且每包有章归属；手稿 20 处以上 `.go:` 坐标通过核验；成书后 `structure.py`、`source_refs.py` 均绿。
 
-**前置**：Go 源码树接入
+**前置**：Go 源码树已接入（Boltdb 克隆）
 
-**事实位**：`docs/plan/go-language/`；分析器 `ingest/languages/go.py`，夹具 `src/test/fixtures/mini-go`，后缀表 `data/config/base.json [sources]`，坐标核验 `audit/source_refs.py`。
+**事实位**：`docs/plan/go-language/`；分析器 `ingest/languages/go.py`，夹具 `src/test/fixtures/mini-go`，后缀表 `data/config/base.json [sources]`，坐标核验 `audit/source_refs.py`；验收书 `books/boltdb-source-code-analysis`。
 
 #### `plan-88` Kotlin 语言真实源码树验收
 **状态**：待办。

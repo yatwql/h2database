@@ -41,3 +41,8 @@ bookwright/.venv/bin/python bookwright/src/python/make.py check         # 全部
 bookwright/.venv/bin/python bookwright/src/python/ingest/digest.py      # 真实树：抽 inventory
 bookwright/.venv/bin/python bookwright/src/python/ingest/outline.py     # 真实树：包 → 章
 ```
+
+
+## 验收记录
+
+- Boltdb 真实 Go 树（srcref 下的 Boltdb 克隆目录）：`digest` 34 文件 / 12,460 行（扫描 34 文件 / 12,426 行，差值为首行计数口径），3 包；`outline` 3 包均归属 `ch1-overview.md`；`source_refs` 74/74 通过；`structure.py` 仅余骨架稿索引/术语表内容量待补。

@@ -126,16 +126,11 @@ class Verification(NamedTuple):
 
 
 def get_project_version() -> str:
-    """Project version from the configured build file (empty when absent)."""
+    """Source version via the book's resolver (manifest or git; empty when absent)."""
     try:
-        lines = _fsutil.read_lines(pom_path())
-    except (SystemExit, OSError):
+        return str(_config.current().source_version())
+    except _config.ConfigError:
         return "unknown"
-    for line in lines:
-        m = re.search(r"<version>(.+?)</version>", line)
-        if m:
-            return m.group(1).strip()
-    return "unknown"
 
 
 def _preferred_paths() -> dict:
