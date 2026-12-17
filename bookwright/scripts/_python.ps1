@@ -28,12 +28,22 @@ if ($env:PYTHON) {
     Write-Host "info: using system python $Python because BOOK_ALLOW_SYSTEM_PYTHON is set"
 } else {
     $SystemPython = Get-Command python -ErrorAction SilentlyContinue
-    if ($SystemPython) {
-        $Python = $SystemPython.Source
-        Write-Host "info: using system python $Python (no .venv)"
-    } else {
-        Write-Error 'no .venv\Scripts\python.exe and no python on PATH (run bookwright\scripts\bootstrap.ps1; or set PYTHON, or BOOK_ALLOW_SYSTEM_PYTHON=1)'
-        exit 2
+    $Boot = Join-Path $PSScriptRoot 'bootstrap.ps1'
+    if (-not $env:BOOK_NO_AUTO_BOOTSTRAP -and $SystemPython -and (Test-Path $Boot)) {
+        Write-Host "info: .venv missing; creating it with bootstrap.ps1 (first run only) ..."
+        & $Boot
+        if (Test-Path $VenvPython) {
+            $Python = $VenvPython
+        }
+    }
+    if (-not $Python) {
+        if ($SystemPython) {
+            $Python = $SystemPython.Source
+            Write-Host "info: using system python $Python (no .venv)"
+        } else {
+            Write-Error 'no .venv\Scripts\python.exe and no python on PATH (run bookwright\scripts\bootstrap.ps1; or set PYTHON, or BOOK_ALLOW_SYSTEM_PYTHON=1)'
+            exit 2
+        }
     }
 }
 
