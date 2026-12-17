@@ -148,6 +148,8 @@ class ScaffoldBranchesTest(unittest.TestCase):
         self.assertEqual(rel["templates"], os.path.join("..", "..", "..", "data", "templates"))
         self.assertEqual(rel["config"], os.path.join("..", "..", "..", "data", "config"))
         self.assertEqual(rel["language"], os.path.join("..", "..", "..", "data", "language"))
+        self.assertEqual(rel["docs"], os.path.join("..", "..", "..", "docs"))
+        self.assertEqual(rel["library"], "..")
 
     def test_policy_dir_is_the_directory_holding_the_config_file(self):
         with mock.patch.object(
@@ -278,6 +280,8 @@ class ScaffoldBranchesTest(unittest.TestCase):
         self.assertIn('state = "state"', book)
         self.assertIn('cache = "cache"', book)
         self.assertIn('baselines = "baselines"', book)
+        for folder in ("baselines", "state", "tmp", "cache", "dist", "srcref"):
+            self.assertTrue(os.path.isdir(os.path.join(root, folder)), folder)
 
     def test_a_book_scaffolded_before_the_toolchain_table_uses_the_tree_default(self):
         """A book with no `[toolchain] book_vocabulary` is not broken: the tree states it."""

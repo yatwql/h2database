@@ -593,10 +593,10 @@ files = ["ch1.md"]
             target, created = scaffold.create_book("BoltDB 源代码分析", "", source_lang="go")
         self.assertEqual(target, os.path.join(library, "boltdb-源代码分析"))
         self.assertTrue(os.path.isfile(os.path.join(target, "meta", "book.toml")), created)
-        self.assertIn(
-            'languages = ["go"]',
-            (pathlib.Path(target) / "meta" / "book.toml").read_text(encoding="utf-8"),
-        )
+        text = (pathlib.Path(target) / "meta" / "book.toml").read_text(encoding="utf-8")
+        self.assertIn('languages = ["go"]', text)
+        self.assertIn('srcref = "srcref"', text)
+        self.assertEqual(_config.Config(target).srcref_dir(), os.path.join(target, "srcref"))
 
 
 if __name__ == "__main__":
