@@ -306,8 +306,22 @@ def volume_summary() -> str:
     return f"{room['lines']:,} 行（再少 {room['above']:,} 行即判「内容变薄」）"
 
 
+def _source_versions() -> tuple[str, str, str]:
+    """(tool, source, doc) versions; a book without a source tree still opens."""
+    try:
+        versions = _config.versions()
+        return versions["tool"], versions["source"], versions["doc"]
+    except _config.ConfigError:
+        return _config.tool_version(), "", _config.doc_version()
+
+
 def summary() -> dict:
     """Book identity plus the settings shown in the UI header."""
+    tool_version, source_version, doc_version = _source_versions()
+    try:
+        source_dir = _source_dir()
+    except _config.ConfigError:
+        source_dir = ""
     return {
         "title": _config.TITLE,
         "version": _config.VERSION,
@@ -316,13 +330,13 @@ def summary() -> dict:
         "languages": ",".join(_config.source_languages()),
         "log_level": get("log.level") if "log.level" in spec_table() else "",
         "llm_provider": get("llm.provider"),
-        "source_dir": _source_dir(),
+        "source_dir": source_dir,
         "source_updated": _source_state.updated_at(
             _config.state_path("source-inventory.json")
         ),
         "llm_spend": spend_summary(),
         "volume_margin": volume_summary(),
-        "tool_version": _config.versions()["tool"],
-        "source_version": _config.versions()["source"],
-        "doc_version": _config.versions()["doc"],
+        "tool_version": tool_version,
+        "source_version": source_version,
+        "doc_version": doc_version,
     }

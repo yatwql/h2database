@@ -419,6 +419,16 @@ def set_source(book_root: str, source: str) -> str:
     return f"{key} = {value}"
 
 
+def record_src_main(book_root: str, source_path: str) -> str:
+    """Point an existing book's ``[sources].src_main`` at a tree (e.g. a clone)."""
+    rel = rel_paths(book_root)
+    path = os.path.join(book_root, rel["book"], "book.toml")
+    value = os.path.relpath(os.path.abspath(source_path), os.path.abspath(book_root))
+    text = _fsutil.read_text(path)
+    _fsutil.write_text(path, _with_source_line(text, "src_main", f"src_main = {json.dumps(value)}"))
+    return value
+
+
 def _with_source_line(text: str, key: str, line: str) -> str:
     """Set one key inside `[sources]`, replacing a placeholder rather than doubling it.
 

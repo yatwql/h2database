@@ -737,7 +737,11 @@ def new_book(reader=input) -> str:
     if scaffold.is_repository(source):
         clone = _config.Config(target).clone_target(source)
         code = fetch_source.main(["--repo", source, "--dir", clone])
-        message += "；源码已克隆" if code == 0 else "；源码克隆失败，见上方输出"
+        if code == 0:
+            scaffold.record_src_main(target, clone)
+            message += "；源码已克隆"
+        else:
+            message += "；源码克隆失败，见上方输出"
     return _c(message, PALETTE["value_ok"])
 
 
