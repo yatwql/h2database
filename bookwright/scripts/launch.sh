@@ -19,14 +19,6 @@ fi
 channel="${1:-tui}"
 shift || true
 
-if [ -z "${BOOK_ROOT:-}" ]; then
-  PICK="$SCRIPT_DIR/../src/python/app/book_pick.py"
-  BOOK_CHOICE="$("$PYTHON" "$PICK" "$SCRIPT_DIR/.." "$@")" || exit $?
-  if [ -n "$BOOK_CHOICE" ]; then
-    export BOOK_ROOT="$BOOK_CHOICE"
-  fi
-fi
-
 case "$channel" in
   cli|tui|web)
     exec "$PYTHON" "$APP_DIR/$channel.py" "$@"

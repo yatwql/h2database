@@ -785,7 +785,10 @@ class Config(BookVersions, PathPlan):
 # itself is built on first use: a missing book then raises where a caller can
 # catch it instead of aborting the import.
 apply_argv_selection(sys.argv[1:])
-_IMPORT_ROOT = discover_root()
+try:
+    _IMPORT_ROOT = discover_root()
+except ConfigError:
+    _IMPORT_ROOT = ""
 _ACTIVE: Config | None = None
 
 

@@ -147,7 +147,17 @@ def main(argv: list[str] | None = None) -> int:
     if args.books_dir:
         os.environ["BOOKS_DIR"] = os.path.abspath(args.books_dir)
 
-    book = _config.resolve_book_root(args.book or None)
+    try:
+        book = _config.resolve_book_root(args.book or None)
+    except _config.ConfigError as exc:
+        from core import book_choice
+
+        choices = book_choice.entries()
+        sys.stderr.write(f"error: {exc}\n")
+        for entry in choices:
+            sys.stderr.write(f"  - {entry['title']}  ({entry['name']})\n")
+        sys.stderr.write("用 --book <目录名或路径> 选择书籍\n")
+        return 2
     if args.books_dir and not args.book:
         book, code = _book_from_dir(args.books_dir)
         if code:

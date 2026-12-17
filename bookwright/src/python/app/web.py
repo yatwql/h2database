@@ -507,6 +507,20 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--host", default="127.0.0.1")
     parser.add_argument("--port", type=int, default=8080)
     args = parser.parse_args(argv)
+    try:
+        _config.current()
+    except _config.ConfigError:
+        from core import book_choice
+
+        chosen = book_choice.resolve(args.book) or next(
+            (entry["root"] for entry in book_choice.entries()), ""
+        )
+        if not chosen:
+            print("error: 书库中没有书", file=sys.stderr)
+            return 2
+        os.environ["BOOK_ROOT"] = chosen
+        book_choice.remember(chosen)
+        _config.reset(_config.Config(chosen))
 
     httpd = server.ThreadingHTTPServer((args.host, args.port), Handler)
     print(f"books toolchain on http://{args.host}:{args.port} (Ctrl+C 退出)")

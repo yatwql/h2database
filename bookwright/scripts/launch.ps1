@@ -17,12 +17,6 @@ $ScriptDir = Split-Path -Parent $MyInvocation.MyCommand.Path
 $AppDir = Join-Path $ScriptDir '..\src\python\app'
 . (Join-Path $PSScriptRoot "_python.ps1")
 
-if (-not $env:BOOK_ROOT) {
-    $Pick = Join-Path $ScriptDir '..\src\python\app\book_pick.py'
-    $Choice = & $Python $Pick (Resolve-Path (Join-Path $ScriptDir '..')).Path @Rest
-    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-    if ($Choice) { $env:BOOK_ROOT = "$Choice".Trim() }
-}
 $Entry = Join-Path $AppDir "$Channel.py"
 & $Python $Entry @Rest
 exit $LASTEXITCODE

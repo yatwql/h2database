@@ -20,13 +20,6 @@ $App = Join-Path $BookDir 'src\python\app\cli.py'
 $Make = Join-Path $BookDir 'src\python\make.py'
 . (Join-Path $PSScriptRoot "_python.ps1")
 
-if (-not $env:BOOK_ROOT -and $Action -notin @('help', 'new')) {
-    $Pick = Join-Path $BookDir 'src\python\app\book_pick.py'
-    $Choice = & $Python $Pick $BookDir @Rest
-    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-    if ($Choice) { $env:BOOK_ROOT = "$Choice".Trim() }
-}
-
 switch ($Action) {
     'new'    { & $Python (Join-Path $BookDir 'src\python\app\scaffold.py') @Rest }
     'make'   { & $Python $Make @Rest }

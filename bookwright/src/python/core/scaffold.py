@@ -556,8 +556,15 @@ def write_content_workflow(book_root: str) -> str:
 
 
 def default_library_dir() -> str:
-    """The active book's library directory: where sibling books live."""
-    return _config.Config().library_dir()
+    """The active book's library directory, or the checkout container without one."""
+    try:
+        return _config.Config().library_dir()
+    except _config.ConfigError:
+        from lib import _books
+
+        from core import book_choice
+
+        return _books.container_dir(book_choice.tree_root())
 
 
 def known_languages() -> list[str]:
