@@ -61,7 +61,7 @@
 
 | # | 问题 | 修复方向 | 依据 | 状态 |
 | --- | --- | --- | --- | --- |
-| rf-396 | **新建书籍被建在当前书的 `meta/` 下，且 TUI 未询问目录名与编程语言**：`create_book` 默认 base 取 `book_dir()` 而非书库 `library_dir()`，容器布局 `rel_paths` 仍写 `book/`；TUI 只问书名与源码，编程语言无从选择，失败时还会在原书 `meta/` 留下嵌套目录 | 默认落在书库同级 `books/<目录名>/meta/book.toml`；目录名默认由书名派生并可覆盖；编程语言按注册表列表必填选择（编号或名称）并写入 `[sources].languages`；更新容器布局与文档 | `src/python/core/scaffold.py`、`src/python/app/tui.py`、`docs/managements/DESIGN-TUI.md` 与相关回归测试 | 已修复 · `create_book`/`rel_paths`/`new_book` 已改，180 项相关测试与门禁通过（`b4`、`110a95df40` 推送） |
+| rf-396 | **新建书籍被建在当前书的 `meta/` 下，且 TUI 未询问目录名与编程语言**：`create_book` 默认 base 取 `book_dir()` 而非书库 `library_dir()`，容器布局 `rel_paths` 仍写 `book/`；TUI 只问书名与源码，编程语言无从选择，失败时还会在原书 `meta/` 留下嵌套目录 | 默认落在书库同级 `books/<目录名>/meta/book.toml`；目录名默认由书名派生并可覆盖；编程语言按注册表列表必填选择（编号或名称）并写入 `[sources].languages`；更新容器布局与文档 | `src/python/core/scaffold.py`、`src/python/app/tui.py`、`docs/managements/DESIGN-TUI.md` 与相关回归测试 | 已修复 · `create_book`/`rel_paths`/`new_book` 已改；失败输入给出中文可读提示并清理目标目录；180 项相关测试与门禁通过（`b4`、`110a95df40` 推送） |
 
 本版本的已修复条目已归档：见 [`archived_review-findings.0.9.md`](../archive/v0.9/archived_review-findings.0.9.md)。
 
