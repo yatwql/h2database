@@ -13,9 +13,10 @@
 
 - **多书默认选择持久化**：`books/.active`（gitignored）记录 TUI 选书屏/切换书籍的最后选择；非交互命令与 git hook 在多书中未给 `--book`/`BOOK_ROOT` 时按它解析一本，不存在时才拒绝并列出书目；选书只影响选择，不把任一本书的配置带入另一本。
 - **`--book` 在导入前生效**：`make.py`/`cli.py`/`tui.py`/`web.py` 的 `--book <目录或目录名>` 在加载 `_config` 前写入 `BOOK_ROOT`，多书容器里无需依赖环境变量；直接带 `--book` 不再触发多书拒绝。
+- **新书首次分析自动生成骨架**：章节映射为空时 `outline.py` 把发现到的包归到首个章节；首次 ingest 的 `analyze --refresh` 把占位章节写成带标记的骨架，后续刷新可正常重算表格与坐标。
 - **新建书克隆后回填源路径**：TUI 克隆 `[sources].repo` 成功后将书内相对路径写入 `[sources].src_main`；未配置源树的书在版本摘要中显示空源版本而不是抛 `missing [sources].src_main`，可正常进入 TUI。
 - **多书选择核心化**：书籍发现、名称/路径解析、`.active` 记忆与歧义判定集中在 `core/book_choice.py`；导入 `_config` 不再因多书抛异常；TUI 启动时自绘选书屏，CLI 无选择时列出书名+目录名并要求 `--book`，Web 启动时绑定书并保留页面书单；各渠道仅区分表现形式。
-- **修复新建书籍布局与输入**：`bookctl new`/TUI 新建书默认落在当前书库的同级 `books/<目录名>/meta/book.toml`，不再嵌套进当前书的 `meta/` 下；TUI 依次询问书名、目录名（默认由书名派生）、编程语言（必填，按最新语言列表编号或名称选择）与源码，书级 `[sources].languages` 按所选语言写入；非法字符或目录冲突给出中文提示，创建失败清理目标目录；新书按标准容器结构生成 `meta/manuscript/baselines/state/tmp/cache/dist/srcref` 目录并在 `[paths]` 声明 `srcref/state/tmp/cache/baselines/docs/templates/library`，克隆源码落书根 `srcref/`；菜单绘制以换行收尾，输入提示不再叠在帮助行后面。
+- **修复新建书籍布局与输入**：`bookctl new`/TUI 新建书默认落在当前书库的同级 `books/<目录名>/meta/book.toml`，不再嵌套进当前书的 `meta/` 下；TUI 依次询问书名、目录名（默认由书名派生）、编程语言（必填，按最新语言列表编号或名称选择）与源码，书级 `[sources].languages` 按所选语言写入；非法字符或目录冲突给出中文提示，创建失败清理目标目录；新书按标准容器结构生成 `meta/manuscript/baselines/state/tmp/cache/dist/srcref` 目录并在 `[paths]` 声明 srcref、state、tmp、cache、baselines、docs、templates、library，克隆源码落书根 `srcref/`；菜单绘制以换行收尾，输入提示不再叠在帮助行后面。
 - **多语言分析能力增强**：Go 把包级函数与接收者方法分开成单元（不再把文件内所有方法挂到每个类型）；Kotlin 列出文件中全部顶层类型；Rust 列出全部项并按项判定 `pub`（不再因存在 public 项丢掉 private 项）；C 的 include/类型/原型解析改在去注释代码上进行并支持跨行原型；Python 语法错误文件仍统计行数。
 - **词法边界补齐（plan-94 起步）**：Java 文本块 `"""` 不再被当成空字符串拆开（`java-edge` 黄金夹具锁定），Kotlin 支持嵌套块注释，C 支持行尾反斜杠续行注释；`LexicalSpec` 增加对应开关，共享底座单测覆盖。
 - **多语言分析器补齐事实提取**：Go/Kotlin/Python/Rust/C 适配器按各自语法提取 failures/invariants/calls（Go/C 无类限定调用，calls 明确留空）；C 分析器收回基类 `analyze` 循环，改以 `tree_context`/`adapt` 钩子处理头文件面与 include；修正 `python.py` 私有方法泄漏进 `api_lines` 与顶层函数 `api` 为空；包 `path` 与 C 单元 `rel` 统一相对分析根目录，消除 cwd 依赖；`digest.py` 文档改为指向注册表与书级 `[sources]`。
