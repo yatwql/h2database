@@ -372,6 +372,10 @@ compare`（两个状态的手稿与产物全维度比对，报告写到 `[report
 | IR-12 | 已发布版本只在归档里：版本目录含三份台账、索引可打开、主文档不再留有已归档版本 | `src/python/audit/doc_archive.py` |
 | IR-13 | 多份手稿互不覆盖：状态、基线与产物名按版本分开，单版本行为不变 | `src/python/lib/_config.py` |
 | IR-14 | 分析语言由配置声明：新增语言＝适配器 + 注册表一行，后缀与坐标匹配取 `sources.suffixes` | `src/python/ingest/languages/__init__.py`、`src/test/test_languages.py` |
+| IR-15 | 工具链不依赖具体书籍：书级身份/章节/术语只在书配置，代码出现本书专名即红 | `src/python/audit/check_architecture.py`、`src/test/test_audit_check_architecture.py` |
+| IR-16 | 工具链不依赖具体源码仓库：路径/包前缀/版本只从 `[sources]` 读，项目名从配置推导 | `src/python/audit/check_architecture.py`、`src/test/test_source_suffix_registry.py` |
+| IR-17 | 书籍与编程语言松耦合：语言实现只在适配器与注册表，书与章节/门禁/渲染不绑定语言 | `src/python/ingest/languages/__init__.py`、`src/test/test_language_inventory_golden.py` |
+| IR-18 | 多书互不污染：每书目录与状态独立，`.active` 只记录选择，不携带配置 | `src/test/test_lib_config_books.py`、`src/test/test_app_tui_interaction.py`、`src/test/test_app_web.py` |
 | IR-03 | 分档不改判据：只改现在跑哪些步骤，跑到的步骤用同一套判据，不因档位抽样或放宽 | `src/python/check_runner.py` |
 | IR-04 | 失败给出文件与行号，退出码非 0 即失败 | `script_contract.py` |
 | IR-05 | 检查与构建离线完成 | `src/test/_netguard.py`、`src/test/test_network_isolation.py` |
@@ -391,6 +395,7 @@ compare`（两个状态的手稿与产物全维度比对，报告写到 `[report
 | NFR-10 | 检查与构建阶段零出站连接 | `src/test/test_network_isolation.py` |
 | NFR-11 | 源文件与文档长度受预算约束 | `file_length.py` |
 | NFR-12 | 文档与注释只描述当前状态 | `traces.py` |
+| NFR-13 | 松耦合可机检：换书/换仓库/换语言/换渠道不改工具链，越界由架构与契约门禁判红 | `src/python/audit/check_architecture.py`、`src/test/test_toolchain_contract.py` |
 
 ## 3. 格式的判法
 
