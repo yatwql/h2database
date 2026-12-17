@@ -368,7 +368,7 @@ book_vocabulary = ["<类型名>", "<组件名>", "<书名>"]
 | `long_sentence_chars` | `60` | 多长的一句算「长句」（`audit/prose_quality.py` 的长句比按它计数） | 英文书要比中文书宽松；与 `[prose] long_ratio_good/_bad` 的评分档位配套看 |
 | `thin_section_chars` | `200` | h2/h3 小节**自身的正文**多短算「单薄」（`lib/metrics.py` 的 `thin_sections` 读数；`audit/compare.py` 的两版对比表按它印出数字） | 换版心宽度或章节粒度后重调；调大只改判定，不改读数口径——列表、表格、围栏都不计进小节正文 |
 | `step_timeout_s` | `900` | `make.py` 单个步骤的超时 | 写死字面量会被 `check_architecture` 的 `WAIT` 判据拦住 |
-| `test_timeout_s` | `300` | 单个测试进程的超时 | 同上 |
+| `test_timeout_s` | `900` | 单个测试进程的超时 | 同上 |
 | `pdf_max_mb` / `epub_max_mb` | `12` / `10` | 交付产物的体积上限 | 超出即失败；改版式或加内容后先看体积 |
 | `pdf_bytes_per_page` | `30000` | 体积预算随页数增长的上限（每页字节） | 与上一项是一对：大书按页放宽 |
 | `pdf_split_by_chapter` | `true` | 按章分卷渲染（章前分页的前提） | 关掉会改变分页与分卷字体程序的数量 |
@@ -467,7 +467,7 @@ python bookwright/src/python/render/verify_pdf.py      # 交付后看 FONTS：�
 | --- | --- | --- | --- |
 | `pdf_page_workers` | `0`（自适应） | 读整本 PDF 文本层时用几个进程（`lib/pdf_pages.py`）。`0` 自适应：可用 CPU 少于 4 个时为 1，否则 `min(CPU−1, 4)`；每 80 页才拆一个进程 | 机器弱或还有别的事在抢 CPU 时写 `1` 退回串行——取 `1` 时不建进程池，走原来那条路，产物逐字节一致 |
 | `test_workers` | `0`（自适应） | `check_runner.py` 的 `tests` 步（三档共用）用几个 pytest 进程；按文件分派（`--dist loadfile`），一个文件只在一个进程里按原顺序跑；没装 `pytest-xdist` 时不加 `-n` | 同上；写正数是「就这么多个」（上限 4） |
-| `step_timeout_s` / `test_timeout_s` | `900` / `300` | 单步与单测试进程的超时秒数 | 见 §2.4；不要写成代码里的字面量 |
+| `step_timeout_s` / `test_timeout_s` | `900` / `900` | 单步与单测试进程的超时秒数 | 见 §2.4；不要写成代码里的字面量 |
 
 ### 2.8 `[toolchain]` 本书专有的几项
 
