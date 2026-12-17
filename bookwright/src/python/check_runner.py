@@ -423,6 +423,19 @@ def coverage_push_enabled() -> bool:
     return os.environ.get("BOOK_COVERAGE_PUSH", "").strip().lower() in ("1", "true", "yes", "on")
 
 
+def _toolchain_only_changes() -> bool:
+    """Whether the pending changes touch no book at all (toolchain code/docs only)."""
+    paths = [*pushed_files(), *changed_files()]
+    if not paths:
+        return False
+    try:
+        roots = _config.candidate_books()
+    except (_config.ConfigError, KeyError, TypeError):
+        roots = []
+    prefixes = tuple(repo_relative(root).rstrip("/") + "/" for root in roots)
+    return not any(prefixes and path.startswith(prefixes) for path in paths)
+
+
 def _command(
     step: str,
     marker: str = "",
@@ -467,6 +480,8 @@ def _command(
         return [PY, os.path.join(PY_ROOT, "make.py"), "check", "--only", FAST_GATES]
     if step == "gates":
         check = [PY, os.path.join(PY_ROOT, "make.py"), "check", "--keep-going"]
+        if _toolchain_only_changes():
+            return [*check, "--category", "toolchain"]
         return [*check, "--skip", DELIVERY_GATES]
     if step == "artifact-gates":
         check = [PY, os.path.join(PY_ROOT, "make.py"), "check", "--keep-going"]
