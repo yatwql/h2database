@@ -51,6 +51,7 @@
   "coverage_file_tolerance": 2.5,
   "coverage_min_per_file": 72,
   "pdf_part_scale_min": 0.95,
+  "layout_print_code_min_px": 6,
   "baseline_drift_pct": 20,
   "prose_ratio_tolerance": 0.5
  },
