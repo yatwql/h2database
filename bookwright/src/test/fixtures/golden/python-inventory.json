@@ -1,0 +1,182 @@
+{
+ "invariant_words": [
+  "never",
+  "always",
+  "must",
+  "必须",
+  "绝不",
+  "只会"
+ ],
+ "language": "python",
+ "packages": {
+  "pkg": {
+   "classes": [
+    {
+     "api": [
+      "describe"
+     ],
+     "api_lines": {
+      "describe": 12
+     },
+     "file": "widget.py",
+     "kind": "class",
+     "lines": 9,
+     "name": "Widget",
+     "public": true,
+     "public_methods": 1,
+     "rel": "pkg/widget.py",
+     "summary": "A tiny widget with a name."
+    },
+    {
+     "api": [
+      "build"
+     ],
+     "api_lines": {
+      "build": 17
+     },
+     "file": "widget.py",
+     "kind": "function",
+     "lines": 5,
+     "name": "build",
+     "public": true,
+     "public_methods": 1,
+     "rel": "pkg/widget.py",
+     "summary": "Build a widget and run the engine on it."
+    }
+   ],
+   "depends_on": {},
+   "failures": [],
+   "files": 2,
+   "invariants": [],
+   "lines": 24,
+   "path": "pkg",
+   "paths": [],
+   "public_classes": [
+    "Widget",
+    "build"
+   ],
+   "summary": "Example package used by the language-analyzer tests."
+  },
+  "pkg.core": {
+   "classes": [
+    {
+     "api": [
+      "run"
+     ],
+     "api_lines": {
+      "run": 9
+     },
+     "file": "engine.py",
+     "kind": "class",
+     "lines": 6,
+     "name": "Engine",
+     "public": true,
+     "public_methods": 1,
+     "rel": "pkg/core/engine.py",
+     "summary": "Drives widgets through a pipeline."
+    },
+    {
+     "api": [
+      "count"
+     ],
+     "api_lines": {
+      "count": 14
+     },
+     "file": "engine.py",
+     "kind": "function",
+     "lines": 4,
+     "name": "count",
+     "public": true,
+     "public_methods": 1,
+     "rel": "pkg/core/engine.py",
+     "summary": "Number of engines available."
+    },
+    {
+     "api": [
+      "fail"
+     ],
+     "api_lines": {
+      "fail": 25
+     },
+     "file": "engine.py",
+     "kind": "function",
+     "lines": 3,
+     "name": "fail",
+     "public": true,
+     "public_methods": 1,
+     "rel": "pkg/core/engine.py",
+     "summary": "Fail loudly."
+    },
+    {
+     "api": [
+      "direct"
+     ],
+     "api_lines": {
+      "direct": 21
+     },
+     "file": "engine.py",
+     "kind": "function",
+     "lines": 2,
+     "name": "direct",
+     "public": true,
+     "public_methods": 1,
+     "rel": "pkg/core/engine.py",
+     "summary": ""
+    }
+   ],
+   "depends_on": {
+    "pkg": 1
+   },
+   "failures": [
+    {
+     "line": 27,
+     "mode": "raise",
+     "reason": "engine failed",
+     "rel": "pkg/core/engine.py",
+     "type": "RuntimeError"
+    }
+   ],
+   "files": 2,
+   "invariants": [
+    {
+     "kind": "assert",
+     "line": 16,
+     "rel": "pkg/core/engine.py",
+     "text": "True"
+    },
+    {
+     "kind": "comment",
+     "line": 20,
+     "rel": "pkg/core/engine.py",
+     "text": "Engine must never run twice."
+    }
+   ],
+   "lines": 30,
+   "path": "pkg/core",
+   "paths": [
+    {
+     "broken_at": "",
+     "entry": "direct",
+     "entry_line": 21,
+     "entry_rel": "pkg/core/engine.py",
+     "hops": 1,
+     "sink": "Widget.describe",
+     "sink_line": 12,
+     "sink_rel": "pkg/widget.py"
+    }
+   ],
+   "public_classes": [
+    "Engine",
+    "count",
+    "fail",
+    "direct"
+   ],
+   "summary": "Core engine of the example package."
+  }
+ },
+ "totals": {
+  "files": 4,
+  "lines": 54,
+  "packages": 2
+ }
+}

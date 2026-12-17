@@ -1,0 +1,100 @@
+{
+ "invariant_words": [
+  "never",
+  "always",
+  "must",
+  "必须",
+  "绝不",
+  "只会"
+ ],
+ "language": "java",
+ "packages": {
+  "org.example": {
+   "classes": [
+    {
+     "api": [
+      "open",
+      "put"
+     ],
+     "api_lines": {
+      "open": 9,
+      "put": 14
+     },
+     "file": "Store.java",
+     "kind": "type",
+     "lines": 20,
+     "name": "Store",
+     "public": true,
+     "public_methods": 2,
+     "rel": "org/example/Store.java",
+     "summary": "A store that keeps its rules in comments."
+    },
+    {
+     "api": [
+      "check"
+     ],
+     "api_lines": {
+      "check": 6
+     },
+     "file": "Helper.java",
+     "kind": "type",
+     "lines": 12,
+     "name": "Helper",
+     "public": true,
+     "public_methods": 1,
+     "rel": "org/example/Helper.java",
+     "summary": "Shared helpers for the rule fixture."
+    }
+   ],
+   "depends_on": {},
+   "failures": [
+    {
+     "line": 8,
+     "mode": "throw",
+     "reason": "Store.check: missing state",
+     "rel": "org/example/Helper.java",
+     "type": "IllegalStateException"
+    }
+   ],
+   "files": 2,
+   "invariants": [
+    {
+     "kind": "comment",
+     "line": 5,
+     "rel": "org/example/Store.java",
+     "text": "The store must never hand out null rows."
+    },
+    {
+     "kind": "assert",
+     "line": 16,
+     "rel": "org/example/Store.java",
+     "text": "value != null — \"value required\""
+    }
+   ],
+   "lines": 32,
+   "path": "org/example",
+   "paths": [
+    {
+     "broken_at": "",
+     "entry": "open",
+     "entry_line": 7,
+     "entry_rel": "org/example/Store.java",
+     "hops": 1,
+     "sink": "Helper.check",
+     "sink_line": 6,
+     "sink_rel": "org/example/Helper.java"
+    }
+   ],
+   "public_classes": [
+    "Store",
+    "Helper"
+   ],
+   "summary": ""
+  }
+ },
+ "totals": {
+  "files": 2,
+  "lines": 32,
+  "packages": 1
+ }
+}

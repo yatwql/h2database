@@ -112,6 +112,9 @@ class LanguageMatrixTest(unittest.TestCase):
             ("java", "mini-java", "org.example"),
             ("python", "mini-python", "pkg"),
             ("rust", "mini-rust", "src"),
+            ("kotlin", "mini-kotlin", "com.example"),
+            ("go", "mini-go", "pkg/widget"),
+            ("c", "mini-c", "src"),
         ):
             with self.subTest(language=language):
                 tmp = tempfile.TemporaryDirectory()

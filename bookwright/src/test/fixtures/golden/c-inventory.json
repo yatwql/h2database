@@ -1,0 +1,130 @@
+{
+ "invariant_words": [
+  "never",
+  "always",
+  "must",
+  "必须",
+  "绝不",
+  "只会"
+ ],
+ "language": "c",
+ "packages": {
+  "include": {
+   "classes": [
+    {
+     "api": [],
+     "api_lines": {},
+     "file": "common.h",
+     "kind": "typedef",
+     "lines": 8,
+     "name": "ship_size_t",
+     "public": true,
+     "public_methods": 0,
+     "rel": "include/common.h",
+     "summary": "Common: shared typedefs every module may include."
+    }
+   ],
+   "depends_on": {},
+   "failures": [],
+   "files": 1,
+   "invariants": [],
+   "lines": 8,
+   "path": "include",
+   "paths": [],
+   "public_classes": [
+    "ship_size_t"
+   ],
+   "summary": "Common: shared typedefs every module may include."
+  },
+  "src": {
+   "classes": [
+    {
+     "api": [
+      "widget_render"
+     ],
+     "api_lines": {
+      "widget_render": 20
+     },
+     "file": "widget.h",
+     "kind": "struct",
+     "lines": 23,
+     "name": "Widget",
+     "public": true,
+     "public_methods": 1,
+     "rel": "src/widget.h",
+     "summary": "Widget: the sample type this fixture exposes."
+    },
+    {
+     "api": [
+      "widget_render"
+     ],
+     "api_lines": {
+      "widget_render": 20
+     },
+     "file": "widget.h",
+     "kind": "enum",
+     "lines": 23,
+     "name": "WidgetState",
+     "public": true,
+     "public_methods": 1,
+     "rel": "src/widget.h",
+     "summary": "Widget: the sample type this fixture exposes."
+    }
+   ],
+   "depends_on": {
+    "include": 1
+   },
+   "failures": [
+    {
+     "line": 16,
+     "mode": "error",
+     "reason": "",
+     "rel": "src/widget.c",
+     "type": "abort"
+    }
+   ],
+   "files": 2,
+   "invariants": [
+    {
+     "kind": "comment",
+     "line": 12,
+     "rel": "src/widget.c",
+     "text": "Widget must never render without an output buffer."
+    },
+    {
+     "kind": "assert",
+     "line": 14,
+     "rel": "src/widget.c",
+     "text": "out != 0"
+    }
+   ],
+   "lines": 44,
+   "path": "src",
+   "paths": [],
+   "public_classes": [
+    "Widget",
+    "WidgetState"
+   ],
+   "summary": "Widget implementation: the storage lives here, the API in the header."
+  },
+  "tools": {
+   "classes": [],
+   "depends_on": {
+    "src": 1
+   },
+   "failures": [],
+   "files": 1,
+   "invariants": [],
+   "lines": 8,
+   "path": "tools",
+   "paths": [],
+   "public_classes": [],
+   "summary": ""
+  }
+ },
+ "totals": {
+  "files": 4,
+  "lines": 60,
+  "packages": 3
+ }
+}

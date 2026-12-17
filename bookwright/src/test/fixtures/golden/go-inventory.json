@@ -1,0 +1,91 @@
+{
+ "invariant_words": [
+  "never",
+  "always",
+  "must",
+  "必须",
+  "绝不",
+  "只会"
+ ],
+ "language": "go",
+ "packages": {
+  "pkg/widget": {
+   "classes": [
+    {
+     "api": [
+      "Fail",
+      "Render",
+      "reset"
+     ],
+     "api_lines": {
+      "Fail": 19,
+      "Render": 15,
+      "reset": 16
+     },
+     "file": "widget.go",
+     "kind": "type",
+     "lines": 22,
+     "name": "Widget",
+     "public": true,
+     "public_methods": 3,
+     "rel": "pkg/widget/widget.go",
+     "summary": "Package widget renders table rows."
+    },
+    {
+     "api": [
+      "Fail",
+      "Render",
+      "reset"
+     ],
+     "api_lines": {
+      "Fail": 19,
+      "Render": 15,
+      "reset": 16
+     },
+     "file": "widget.go",
+     "kind": "type",
+     "lines": 22,
+     "name": "hidden",
+     "public": false,
+     "public_methods": 3,
+     "rel": "pkg/widget/widget.go",
+     "summary": "Package widget renders table rows."
+    }
+   ],
+   "depends_on": {
+    "fmt": 1,
+    "strings": 1
+   },
+   "failures": [
+    {
+     "line": 20,
+     "mode": "panic",
+     "reason": "boom",
+     "rel": "pkg/widget/widget.go",
+     "type": "panic"
+    }
+   ],
+   "files": 1,
+   "invariants": [
+    {
+     "kind": "comment",
+     "line": 18,
+     "rel": "pkg/widget/widget.go",
+     "text": "Widget must never be nil."
+    }
+   ],
+   "lines": 22,
+   "path": "pkg/widget",
+   "paths": [],
+   "public_classes": [
+    "Widget"
+   ],
+   "summary": "Package widget renders table rows."
+  }
+ },
+ "totals": {
+  "files": 1,
+  "lines": 22,
+  "packages": 1
+ }
+}

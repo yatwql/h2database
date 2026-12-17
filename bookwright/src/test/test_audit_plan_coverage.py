@@ -182,13 +182,19 @@ class LedgerShapeTest(unittest.TestCase):
             handle.write("\n".join(rows) + "\n")
 
     def test_a_row_of_the_right_shape_is_quiet(self):
-        self.write("plan.md", ["| # | 项 | 状态 |", "| --- | --- | --- |", "| plan-1 | 甲 | 待处理 |"])
+        self.write(
+            "plan.md", ["| # | 项 | 状态 |", "| --- | --- | --- |", "| plan-1 | 甲 | 待处理 |"]
+        )
         self.assertEqual(self.mod.table_shape_problems(os.path.dirname(self.docs)), [])
 
     def test_a_row_that_swallowed_the_next_is_named_by_line(self):
         self.write(
             "review-findings.md",
-            ["| # | 问题 | 状态 |", "| --- | --- | --- |", "| rf-1 | 甲 | 待处理 || rf-2 | 乙 | 待处理 |"],
+            [
+                "| # | 问题 | 状态 |",
+                "| --- | --- | --- |",
+                "| rf-1 | 甲 | 待处理 || rf-2 | 乙 | 待处理 |",
+            ],
         )
         found = self.mod.table_shape_problems(os.path.dirname(self.docs))
         self.assertEqual(len(found), 1)
@@ -379,13 +385,19 @@ class LedgerOrderTest(unittest.TestCase):
 
     def write(self, name: str, rows: list[str]) -> None:
         with open(os.path.join(self.base, "managements", name), "w", encoding="utf-8") as fh:
-            fh.write("## 已完成\n\n" + "\n".join(rows) + "\n\n## 已修复\n\n" + "\n".join(rows) + "\n")
+            fh.write(
+                "## 已完成\n\n" + "\n".join(rows) + "\n\n## 已修复\n\n" + "\n".join(rows) + "\n"
+            )
 
     def test_appending_at_the_tail_is_quiet(self):
-        self.assertEqual(self.mod.append_only_problems("plan.md", ["plan-1"], ["plan-1", "plan-2"]), [])
+        self.assertEqual(
+            self.mod.append_only_problems("plan.md", ["plan-1"], ["plan-1", "plan-2"]), []
+        )
 
     def test_removing_a_row_is_quiet(self):
-        self.assertEqual(self.mod.append_only_problems("plan.md", ["plan-1", "plan-2"], ["plan-2"]), [])
+        self.assertEqual(
+            self.mod.append_only_problems("plan.md", ["plan-1", "plan-2"], ["plan-2"]), []
+        )
 
     def test_reordering_old_rows_is_reported(self):
         found = self.mod.append_only_problems("plan.md", ["plan-1", "plan-2"], ["plan-2", "plan-1"])
@@ -395,7 +407,9 @@ class LedgerOrderTest(unittest.TestCase):
     def test_inserting_in_the_middle_is_reported(self):
         found = self.mod.append_only_problems("plan.md", ["plan-1"], ["plan-1", "plan-2", "plan-3"])
         self.assertEqual(found, [])
-        found = self.mod.append_only_problems("plan.md", ["plan-1", "plan-3"], ["plan-1", "plan-2", "plan-3"])
+        found = self.mod.append_only_problems(
+            "plan.md", ["plan-1", "plan-3"], ["plan-1", "plan-2", "plan-3"]
+        )
         self.assertEqual(len(found), 1)
         self.assertIn("中间", found[0])
 

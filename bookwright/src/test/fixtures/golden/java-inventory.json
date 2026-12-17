@@ -1,0 +1,84 @@
+{
+ "invariant_words": [
+  "never",
+  "always",
+  "must",
+  "必须",
+  "绝不",
+  "只会"
+ ],
+ "language": "java",
+ "packages": {
+  "org.example": {
+   "classes": [
+    {
+     "api": [
+      "describe",
+      "size"
+     ],
+     "api_lines": {
+      "describe": 13,
+      "size": 17
+     },
+     "file": "Widget.java",
+     "kind": "type",
+     "lines": 21,
+     "name": "Widget",
+     "public": true,
+     "public_methods": 2,
+     "rel": "org/example/Widget.java",
+     "summary": "A tiny widget with a name."
+    }
+   ],
+   "depends_on": {},
+   "failures": [],
+   "files": 2,
+   "invariants": [],
+   "lines": 26,
+   "path": "org/example",
+   "paths": [],
+   "public_classes": [
+    "Widget"
+   ],
+   "summary": "Example widgets used by the generic toolchain test."
+  },
+  "org.example.core": {
+   "classes": [
+    {
+     "api": [
+      "count",
+      "run"
+     ],
+     "api_lines": {
+      "count": 13,
+      "run": 9
+     },
+     "file": "Engine.java",
+     "kind": "type",
+     "lines": 17,
+     "name": "Engine",
+     "public": true,
+     "public_methods": 2,
+     "rel": "org/example/core/Engine.java",
+     "summary": "Drives widgets through a simple pipeline."
+    }
+   ],
+   "depends_on": {},
+   "failures": [],
+   "files": 2,
+   "invariants": [],
+   "lines": 22,
+   "path": "org/example/core",
+   "paths": [],
+   "public_classes": [
+    "Engine"
+   ],
+   "summary": "Core engine of the example project."
+  }
+ },
+ "totals": {
+  "files": 4,
+  "lines": 48,
+  "packages": 2
+ }
+}

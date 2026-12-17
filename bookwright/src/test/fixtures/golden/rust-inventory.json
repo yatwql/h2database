@@ -1,0 +1,111 @@
+{
+ "invariant_words": [
+  "never",
+  "always",
+  "must",
+  "必须",
+  "绝不",
+  "只会"
+ ],
+ "language": "rust",
+ "packages": {
+  "src": {
+   "classes": [
+    {
+     "api": [
+      "check",
+      "crash",
+      "run"
+     ],
+     "api_lines": {
+      "check": 19,
+      "crash": 15,
+      "run": 9
+     },
+     "file": "core.rs",
+     "kind": "item",
+     "lines": 22,
+     "name": "Engine",
+     "public": true,
+     "public_methods": 3,
+     "rel": "src/core.rs",
+     "summary": "Drives widgets through a pipeline."
+    },
+    {
+     "api": [
+      "build"
+     ],
+     "api_lines": {
+      "build": 11
+     },
+     "file": "lib.rs",
+     "kind": "item",
+     "lines": 16,
+     "name": "Widget",
+     "public": true,
+     "public_methods": 1,
+     "rel": "src/lib.rs",
+     "summary": "A tiny widget with a name."
+    }
+   ],
+   "depends_on": {
+    "Widget": 1,
+    "core": 1
+   },
+   "failures": [
+    {
+     "line": 16,
+     "mode": "panic",
+     "reason": "boom",
+     "rel": "src/core.rs",
+     "type": "panic"
+    }
+   ],
+   "files": 2,
+   "invariants": [
+    {
+     "kind": "assert",
+     "line": 11,
+     "rel": "src/core.rs",
+     "text": "true"
+    },
+    {
+     "kind": "comment",
+     "line": 14,
+     "rel": "src/core.rs",
+     "text": "Engine must never start twice."
+    },
+    {
+     "kind": "assert",
+     "line": 20,
+     "rel": "src/core.rs",
+     "text": "true"
+    }
+   ],
+   "lines": 38,
+   "path": "src",
+   "paths": [
+    {
+     "broken_at": "",
+     "entry": "build",
+     "entry_line": 11,
+     "entry_rel": "src/lib.rs",
+     "hops": 1,
+     "sink": "Engine.run",
+     "sink_line": 9,
+     "sink_rel": "src/core.rs"
+    }
+   ],
+   "public_classes": [
+    "Engine",
+    "Widget"
+   ],
+   "summary": "Drives widgets through a pipeline."
+  }
+ },
+ "totals": {
+  "files": 2,
+  "lines": 38,
+  "packages": 1
+ }
+}

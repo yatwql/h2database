@@ -8,4 +8,14 @@ pub struct Engine;
 /// Run one widget.
 pub fn run(widget: &Widget) {
     let _ = widget;
+    assert!(true);
+}
+
+// Engine must never start twice.
+pub fn crash() {
+    panic!("boom");
+}
+
+pub fn check() {
+    assert!(true);
 }

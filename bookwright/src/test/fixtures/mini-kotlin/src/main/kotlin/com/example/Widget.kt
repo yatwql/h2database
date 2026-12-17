@@ -7,6 +7,19 @@ import kotlinx.coroutines.launch
 
 class Widget(private val name: String) {
     fun render(): String = name
+
+    // Widget must never be empty.
+    fun fail(): String = throw IllegalStateException("boom")
+
+    fun check() {
+        assert(name.isNotEmpty())
+    }
 }
 
 fun helper(): Int = 1
+
+object Registry {
+    fun lookup(): String = "x"
+}
+
+fun helperCall(): String = Registry.lookup()
