@@ -36,11 +36,34 @@ def _parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "--force",
         action="store_true",
-        help="analyze: overwrite chapters that already carry prose "
-        "(each previous file is backed up)",
+        help="analyze: overwrite chapters that already carry prose (each previous file "
+        "is backed up); snapshot-*: replace a label already in use (the old snapshot "
+        "moves to the snapshot trash)",
     )
     parser.add_argument(
         "--refresh-facts", action="store_true", help="analyze: replace only the marked fact blocks"
+    )
+    parser.add_argument(
+        "--snapshot-label",
+        default="",
+        help="snapshot-*: the edition label to write (default: today's date); the manuscript "
+        "half is stored as <label>-manuscript, the artifacts half as <label>; "
+        "compare-snapshot: the snapshot to compare with (its own side is measured)",
+    )
+    parser.add_argument(
+        "--suffix",
+        action="store_true",
+        help="snapshot-*: a label already in use is not replaced; take <label>-2 instead",
+    )
+    parser.add_argument(
+        "--archive-date",
+        default="",
+        help="archive-delete: which dated archive to move into the trash (YYYY-MM-DD)",
+    )
+    parser.add_argument(
+        "--json",
+        action="store_true",
+        help="content-report: print the structured JSON report instead of Markdown",
     )
     parser.add_argument(
         "--book",
@@ -60,10 +83,19 @@ def _parser() -> argparse.ArgumentParser:
 
 def _flag_errors(args) -> str:
     """The message for a flag used with the wrong action ('' when fine)."""
-    if (args.force or args.refresh_facts) and args.action not in actions.ANALYZE_ACTIONS:
-        return "error: --force / --refresh-facts 只能用于 analyze 类动作"
+    writing = actions.ANALYZE_ACTIONS | actions.SNAPSHOT_FORCE_ACTIONS
+    if (args.force or args.refresh_facts) and args.action not in writing:
+        return "error: --force / --refresh-facts 只能用于 analyze 类与建快照的动作"
     if args.force and args.refresh_facts:
         return "error: --force 与 --refresh-facts 不能同时使用"
+    if args.suffix and args.action not in actions.SNAPSHOT_CREATE_ACTIONS:
+        return "error: --suffix 只能用于建快照的动作"
+    if args.snapshot_label and args.action not in actions.SNAPSHOT_ACTIONS:
+        return "error: --snapshot-label 只能用于快照动作"
+    if args.archive_date and args.action not in actions.ARCHIVE_ACTIONS:
+        return "error: --archive-date 只能用于归档动作"
+    if args.json and args.action != "content-report":
+        return "error: --json 只能用于 content-report 动作"
     return ""
 
 
@@ -133,6 +165,12 @@ def main(argv: list[str] | None = None) -> int:
         kwargs = {"prompt": " ".join(args.prompt), "scenario": args.scenario}
     elif args.action in actions.ANALYZE_ACTIONS:
         kwargs = {"force": args.force, "refresh": args.refresh_facts}
+    elif args.action in actions.ARCHIVE_ACTIONS:
+        kwargs = {"date": args.archive_date}
+    elif args.action == "content-report":
+        kwargs = {"json": args.json}
+    elif args.action in actions.SNAPSHOT_ACTIONS:
+        kwargs = {"label": args.snapshot_label, "force": args.force, "suffix": args.suffix}
     code, text = actions.run(args.action, **kwargs, **selection)
     sys.stdout.write(text)
     return code

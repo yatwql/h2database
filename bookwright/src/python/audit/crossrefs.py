@@ -148,7 +148,7 @@ def main(argv: list[str] | None = None) -> int:
     titles = chapter_titles()
     report_titles(titles)
     errors = report_resolution(references(), titles)
-    minimum = int(_config.THRESHOLDS.get("chapters_min_cross_refs", 1))
+    minimum = int(_config.THRESHOLDS.get("chapters_min_cross_refs", 2))
     below = report_density(minimum)
     return 1 if errors or below else 0
 

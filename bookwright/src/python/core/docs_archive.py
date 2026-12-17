@@ -1,11 +1,20 @@
 #!/usr/bin/env python3
-"""Move a released version's ledgers and finished designs into ``docs/archive``.
+"""Move finished material into ``docs/archive``: while it finishes, or whole.
 
-The rule this tool enforces is mechanical only: **a released version's records
-leave the live documents and land in ``docs/archive/v<major>.<minor>/``**, and the
-live documents keep a single index line per archived version. What counts as
-"finished" stays a human decision — the tool takes the topic names it is given
-and never guesses, and ``--dry-run`` prints every action without writing.
+Archiving happens twice in a version's life, and both shapes are one script:
+
+* **while the version is in flight** — ``--topic`` without ``--version`` moves the
+  finished iteration directories into the version directory of whatever the tree
+  declares (``0.9-dev`` → ``docs/archive/v0.9/``) and touches no live ledger;
+* **when the version closes** — ``--version`` takes that version's own changelog
+  section and fixed-issue table out of the live documents, snapshots the plan, and
+  moves the iteration directories named by ``--topic`` in the same run.
+
+The rule this tool enforces is mechanical only: the records land in
+``docs/archive/v<major>.<minor>/``, and the live documents keep a single index line
+per archived version. What counts as "finished" stays a human decision — the tool
+takes the topic names it is given and never guesses, and ``--dry-run`` prints every
+action without writing.
 
 Layout produced for version ``0.1``::
 
@@ -19,6 +28,7 @@ Usage::
 
     python core/docs_archive.py --version 0.1 --dry-run
     python core/docs_archive.py --version 0.1 --topic multi-book --date 2026-11-22
+    python core/docs_archive.py --topic multi-book --dry-run   # 开发中：只迁迭代目录
 """
 
 from __future__ import annotations
@@ -48,6 +58,12 @@ ANY_SECTION_RE = _mdutil.HEADING_LEVEL_RE[2]
 RF_BLOCK_RE = _docs_meta.LIVE_RF_RE
 TOPIC_RE = re.compile(r"^[a-z0-9][a-z0-9-]*$")
 INDEX_HEADING = "## 归档"
+# A closed item is archived as a row, not as a whole section: the plan's 已完成 row and
+# the finding ledger's 已修复 row are addressed by their id, and the entry that names
+# that id goes with them. That is the coupling the tool keeps: 归档跟着台账走.
+ITEM_ROW_RE = re.compile(r"^\|\s*`?(plan|rf)-(\d+)`?\s*\|")
+ITEM_MENTION_RE = re.compile(r"`((?:plan|rf)-\d+)`")
+ITEM_FILES = {"plan": "plan", "rf": "review-findings"}
 ARCHIVE_HEADER_VERSION = "> 涵盖版本：{}"
 ARCHIVE_HEADER_TIME = "> 归档时间：{}"
 
@@ -88,6 +104,18 @@ def apply_header(text: str, version: str, today: str) -> str:
     if ARCHIVE_HEADER_VERSION.format("")[:-1] not in text:
         text = render_header(version, today) + text.lstrip("\n")
     return text
+
+
+def current_version() -> str:
+    """The version the live documents are writing, `-dev` removed: `0.9-dev` -> `0.9`.
+
+    Archiving finished iterations during development files them under the version the
+    tree declares, so the in-flight shape needs no version on the command line.
+    """
+    declared = str(_config.tool_version() or "").strip()
+    if not declared:
+        raise ArchiveError("无法确定当前版本：TOOL_VERSION 为空")
+    return heading_version(declared)
 
 
 def heading_version(text: str) -> str:
@@ -198,11 +226,17 @@ def ensure_index(text: str, entries: list[str]) -> str:
 class ArchivePlan:
     """What the tool would do, so ``--dry-run`` and ``apply`` share one list."""
 
-    def __init__(self, version: str, docs: str, today: str) -> None:
+    def __init__(self, version: str, docs: str, today: str, cut_ledgers: bool = True) -> None:
         self.version = version
         self.minor = minor_of(version)
         self.docs = docs
         self.today = today
+        # False is the in-flight shape (`--topic` alone): finished iterations move,
+        # the live ledgers stay exactly as they are.
+        self.cut_ledgers = cut_ledgers
+        # tracking ids (plan-N / rf-N), and whether their rows move with the topic
+        self.items: set[str] = set()
+        self.cut_rows = False
         self.target = os.path.join(docs, "archive", version_dir_name(version))
         self.names = archive_names(version)
         self.steps: list[str] = []
@@ -225,15 +259,32 @@ class ArchivePlan:
         return list(self.steps)
 
 
-def build_plan(version: str, docs: str, topics: list[str], today: str) -> ArchivePlan:
-    plan = ArchivePlan(version, docs, today)
+def build_plan(
+    version: str,
+    docs: str,
+    topics: list[str],
+    today: str,
+    cut_ledgers: bool = True,
+    items: set[str] | None = None,
+) -> ArchivePlan:
+    plan = ArchivePlan(version, docs, today, cut_ledgers)
+    plan.items = set(items or ())
+    plan.cut_rows = bool(plan.items) and not cut_ledgers
     plan.check()
     if plan.errors:
         return plan
     plan.steps.append(f"建立版本目录 {os.path.relpath(plan.target, docs)}")
-    plan.steps.append(f"迁出变更日志 [{version}] 段 → {plan.names['changelog']}")
-    plan.steps.append(f"迁出问题台账「本版本已修复（{version}）」→ {plan.names['review-findings']}")
-    plan.steps.append(f"快照计划文件 → {plan.names['plan']}")
+    if cut_ledgers:
+        plan.steps.append(f"迁出变更日志 [{version}] 段 → {plan.names['changelog']}")
+        plan.steps.append(
+            f"迁出问题台账「本版本已修复（{version}）」→ {plan.names['review-findings']}"
+        )
+        plan.steps.append(f"快照计划文件 → {plan.names['plan']}")
+    if plan.cut_rows:
+        for identifier in sorted(plan.items):
+            plan.steps.append(
+                f"迁出台账行 {identifier} 及其变更条目 → v{plan.minor}"
+            )
     for topic in topics:
         if not TOPIC_RE.match(topic):
             plan.errors.append(f"迭代目录名不合规：{topic}")
@@ -315,7 +366,92 @@ def apply_plan(plan: ArchivePlan, topics: list[str]) -> None:
     if plan.errors:
         raise ArchiveError("; ".join(plan.errors))
     _fsutil.ensure_dir(os.path.join(plan.target, plan.names["changelog"]))
+    _move_items(plan)
 
+    if plan.cut_ledgers:
+        _move_ledgers(plan)
+
+    _move_topics(plan, topics)
+    _refresh_indexes(plan)
+
+
+
+def collect_items(paths: list[str]) -> set[str]:
+    """The ids an iteration's own documents name — the rows that belong to it."""
+    ids: set[str] = set()
+    for path in paths:
+        if os.path.isfile(path):
+            ids |= set(ITEM_MENTION_RE.findall(_fsutil.read_text(path)))
+    return ids
+
+
+def _cut_rows(text: str, ids: set[str]) -> tuple[str, list[str]]:
+    """Drop the rows whose id is in `ids`; returns (rest, rows)."""
+    keep, moved = [], []
+    for line in text.splitlines():
+        match = ITEM_ROW_RE.match(line)
+        if match and f"{match.group(1)}-{match.group(2)}" in ids:
+            moved.append(line)
+        else:
+            keep.append(line)
+    return "\n".join(keep), moved
+
+
+def _cut_bullets(text: str, ids: set[str]) -> tuple[str, list[str]]:
+    """Drop the changelog entries that name an archived id."""
+    keep, moved = [], []
+    for line in text.splitlines():
+        if line.startswith("- **") and set(ITEM_MENTION_RE.findall(line)) & ids:
+            moved.append(line)
+        else:
+            keep.append(line)
+    return "\n".join(keep), moved
+
+
+def _append_rows(path: str, heading: str, rows: list[str], header: str, today: str, version: str) -> None:
+    """Append rows under `heading`, creating it with `header` when it is not there."""
+    existing = _fsutil.read_text(path) if os.path.isfile(path) else ""
+    payload = "\n".join(rows)
+    if payload in existing:
+        return
+    if heading not in existing:
+        block = f"{heading}\n\n{header}\n{payload}\n"
+        existing = existing.rstrip("\n") + "\n\n" + block
+    else:
+        # insert at the end of that section (just before the next heading)
+        start = existing.index(heading) + len(heading)
+        following = re.search(r"^#{2,3} ", existing[start:], re.M)
+        end = start + following.start() if following else len(existing)
+        section = existing[start:end].rstrip("\n")
+        existing = existing[:start] + section + "\n" + payload + "\n" + existing[end:]
+    _fsutil.write_text(path, apply_header(existing, version, today))
+
+
+def _move_items(plan: ArchivePlan) -> None:
+    """Archive the rows an iteration owns, and the entries that name them."""
+    if not plan.cut_rows or not plan.items:
+        return
+    for kind, ledger in ITEM_FILES.items():
+        path = plan.live(ledger)
+        rest, rows = _cut_rows(_fsutil.read_text(path), plan.items)
+        if not rows:
+            continue
+        heading = f"### 本版本已完成（{plan.minor}）"
+        header = "| # | 项 | 验收 |\n| --- | --- | --- |"
+        if kind == "rf":
+            heading = f"### 本版本已修复（{plan.minor}）"
+            header = "| # | 问题 | 修复方向 | 证据 |\n| --- | --- | --- | --- |"
+        _append_rows(plan.path(ledger), heading, rows, header, plan.today, plan.version)
+        _fsutil.write_text(path, rest)
+    rest, bullets = _cut_bullets(_fsutil.read_text(plan.live("changelog")), plan.items)
+    if bullets:
+        heading = f"## [{plan.minor}-dev]（已归档）"
+        _append_rows(plan.path("changelog"), heading, bullets, "", plan.today, plan.version)
+        _fsutil.write_text(plan.live("changelog"), rest)
+
+
+def _move_ledgers(plan: ArchivePlan) -> None:
+    """The whole-version half: the three ledgers leave the live documents."""
     _move_section(plan, "changelog", split_version_section)
     _move_section(plan, "review-findings", split_rf_block)
     # The plan is archived as a snapshot — the file as it stood at release — and the
@@ -347,29 +483,70 @@ def apply_plan(plan: ArchivePlan, topics: list[str]) -> None:
                 snapshot, apply_header(archived.rstrip("\n") + "\n\n" + block, plan.version, plan.today)
             )
 
-    _move_topics(plan, topics)
-    _refresh_indexes(plan)
-
 
 # ---- cli -------------------------------------------------------------------
 
 
+def _topic_items(docs: str, topics: list[str]) -> set[str]:
+    """The ids each finished iteration's own documents name."""
+    items: set[str] = set()
+    for topic in topics:
+        folder = os.path.join(docs, "plan", topic)
+        try:
+            names = sorted(os.listdir(folder))
+        except OSError:  # a directory that vanished mid-run has no ids to collect
+            continue
+        items |= collect_items([os.path.join(folder, name) for name in names])
+    return items
+
+
+def _plan_for(args, docs: str, today: str) -> ArchivePlan:
+    """The one place that decides which ledger rows travel with the topics."""
+    version = args.version or current_version()
+    rows = not args.version and not args.no_ledger
+    items = set(args.item) | (_topic_items(docs, args.topic) if rows else set())
+    return build_plan(
+        version,
+        docs,
+        args.topic,
+        today,
+        cut_ledgers=bool(args.version) and not args.no_ledger,
+        items=items if rows else set(),
+    )
+
+
 def main(argv: list[str] | None = None) -> int:
     _fsutil.pin_stdout_utf8()
-    parser = argparse.ArgumentParser(description="把已发布版本的台账与完成的迭代设计移入归档")
-    parser.add_argument("--version", required=True, help="已发布的工具版本，如 0.1")
+    parser = argparse.ArgumentParser(description="把台账与完成的迭代设计移入 docs/archive")
+    parser.add_argument(
+        "--version",
+        default="",
+        help="整版归档的工具版本，如 0.9（开发中的 0.9-dev 也给 0.9）；省略则只迁 --topic 指定的迭代目录",
+    )
     parser.add_argument(
         "--topic", action="append", default=[], help="已完成的迭代目录名（可重复），由人指定"
+    )
+    parser.add_argument(
+        "--item",
+        action="append",
+        default=[],
+        help="要一并归档的台账编号，如 plan-73 / rf-385（可重复）；默认从 --topic 目录里自动收集",
+    )
+    parser.add_argument(
+        "--no-ledger", action="store_true", help="只迁迭代目录，台账与变更日志一个字不动"
     )
     parser.add_argument("--date", default="", help="归档日期，缺省取今天")
     parser.add_argument("--dry-run", action="store_true", help="只打印动作，不写文件")
     parser.add_argument("--docs", default="", help="文档目录，缺省取 [paths].docs")
     args = parser.parse_args(argv)
 
+    if not args.version and not args.topic:
+        print("error: 需要 --version（整版归档）或至少一个 --topic（只迁迭代目录）")
+        return 2
     docs = args.docs or _config.DOCS_DIR
     today = args.date or datetime.date.today().isoformat()
     try:
-        plan = build_plan(args.version, docs, args.topic, today)
+        plan = _plan_for(args, docs, today)
     except ArchiveError as exc:
         print(f"error: {exc}")
         return 2
@@ -386,7 +563,11 @@ def main(argv: list[str] | None = None) -> int:
     except ArchiveError as exc:
         print(f"error: {exc}")
         return 2
-    print(f"已归档 {plan.version} → {os.path.relpath(plan.target, docs)}")
+    target = os.path.relpath(plan.target, docs)
+    if plan.cut_ledgers:
+        print(f"已归档 {plan.version} → {target}")
+    else:
+        print(f"已归档迭代目录 → {target}（台账未动）")
     return 0
 
 

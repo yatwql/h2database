@@ -128,6 +128,9 @@ class ChangeLineTest(unittest.TestCase):
         self.write(self.previous, payload)
         self.write(self.current, payload)
         self.assertFalse(self.state.change_line(self.current, self.previous)[1])
+        # a new digest day alone does not mean the tree moved
+        self.write(self.current, {**payload, "updated_at": "2026-12-15"})
+        self.assertFalse(self.state.change_line(self.current, self.previous)[1])
         self.write(self.current, inventory({"a": 1, "b": 1}, 20, 2))
         self.assertTrue(self.state.change_line(self.current, self.previous)[1])
 
@@ -145,6 +148,39 @@ class ChangeLineTest(unittest.TestCase):
             line, changed = self.state.change_line(self.current, self.previous)
         self.assertTrue(changed)
         self.assertIn("不可读", line)
+
+class UpdatedAtTest(unittest.TestCase):
+    """首页「源码」那一行要能看出这份清单是什么时候记的。"""
+
+    def setUp(self):
+        self.mod = __import__("lib._source_state", fromlist=["x"])
+        self.mod._UPDATED.clear()
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.record = os.path.join(self.tmp.name, "source-inventory.json")
+
+    def write(self, payload: dict) -> None:
+        with open(self.record, "w", encoding="utf-8") as handle:
+            json.dump(payload, handle)
+
+    def test_the_inventory_records_the_day_and_it_is_read_back(self):
+        self.write({"updated_at": "2026-12-14"})
+        self.assertEqual(self.mod.updated_at(self.record), "2026-12-14")
+
+    def test_a_record_without_the_day_falls_back_to_its_mtime(self):
+        self.write({})
+        day = self.mod.updated_at(self.record)
+        self.assertRegex(day, r"^\d{4}-\d{2}-\d{2}$")
+
+    def test_the_answer_is_cached_so_the_header_can_redraw(self):
+        self.write({"updated_at": "2026-12-01"})
+        with mock.patch.object(self.mod, "load", wraps=self.mod.load) as load:
+            self.mod.updated_at(self.record)
+            self.mod.updated_at(self.record)
+        self.assertEqual(load.call_count, 1)
+
+    def test_an_unconfigured_path_has_no_day(self):
+        self.assertEqual(self.mod.updated_at(""), "")
 
 
 if __name__ == "__main__":

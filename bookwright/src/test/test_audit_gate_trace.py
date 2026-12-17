@@ -70,7 +70,7 @@ class GateTraceTest(unittest.TestCase):
         with redirect_stdout(buffer):
             code = self.trace.main(["--json"])
         payload = json.loads(buffer.getvalue())
-        self.assertIn(code, (0, 1))
+        self.assertEqual(code, 0)
         self.assertIn("problems", payload)
 
     def test_a_documented_gate_missing_from_make_is_reported(self):
@@ -164,6 +164,110 @@ class GateTraceTest(unittest.TestCase):
         self.assertEqual(code, 0, out[-300:])
         self.assertIn('"gates"', out)
 
+    def test_tiers_reads_the_mode_table_with_its_steps(self):
+        table = self.trace.tiers()
+        self.assertEqual(table["p0"], ("lint", "fast-gates", "tests"))
+        self.assertEqual(table["p1"], ("build", "lint", "gates", "artifact-gates", "tests"))
+        self.assertIn("quick", table)
+
+    def test_the_mode_pattern_reads_a_table_that_spans_lines(self):
+        text = 'ALIASES = {"fast": "p0"}\nMODES = {\n    "p2": (\n        "release gate",\n        ("build", "slow"),\n    ),\n}\n'
+        block = self.trace.MODES_BLOCK_RE.search(text)
+        self.assertEqual(
+            self.trace.MODES_RE.findall(block.group(0)), [("p2", '"build", "slow"')]
+        )
+
+    def test_the_executable_step_vocabulary_is_the_code_not_a_second_list(self):
+        executable = self.trace.runnable()
+        named = {step for steps in self.trace.tiers().values() for step in steps}
+        self.assertTrue(named <= executable)
+        # most tier steps are the runner's own, not a `make.py` step
+        self.assertIn("slow", executable)
+        self.assertNotIn("slow", self.trace.steps())
+
+    def test_every_step_a_tier_names_can_be_run(self):
+        # `p0` is deliberately not a subset of `p1` and `quick` is a union of the scoped
+        # steps, so what is asserted is executability, never containment: this is the
+        # whole green claim about the tiers.
+        self.assertEqual(
+            self.trace.tier_problems(self.trace.tiers(), self.trace.aliases()), []
+        )
+
+    def test_a_tier_naming_a_step_nothing_runs_names_the_tier_and_the_step(self):
+        with mock.patch.object(self.trace, "mode_names", return_value=[]):
+            problems = self.trace.tier_problems({"p1": ("build", "gates-lite")}, {})
+        self.assertEqual(len(problems), 1)
+        self.assertIn('tier "p1"', problems[0])
+        self.assertIn('"gates-lite"', problems[0])
+
+    def test_the_delivery_chapter_states_at_least_one_tier_step_set(self):
+        # a document side that reads nothing would pass forever; the Windows row
+        # (`check.ps1 p0 --only "lint,fast-gates"`) is the claim this parser has to find
+        claims = self.trace.tier_step_claims(
+            set(self.trace.tiers()) | set(self.trace.aliases())
+        )
+        self.assertIn(("p0", ("lint", "fast-gates")), [(tier, s) for _l, tier, s in claims])
+
+    def test_a_documented_step_set_the_modes_contradict_names_both_sides(self):
+        chapter = '## 1. x\n| 检查 | `check.ps1 p0 --only "lint,gates"` |\n\n## 2. y\n'
+        with mock.patch.object(
+            self.trace, "delivery_chapter", return_value=(41, chapter)
+        ):
+            problems = self.trace.tier_problems(
+                {"p0": ("lint", "fast-gates", "tests")}, self.trace.aliases()
+            )
+        self.assertEqual(len(problems), 1)
+        self.assertIn("testplan.md:42", problems[0])
+        self.assertIn('gives tier "p0" the steps gates', problems[0])
+        self.assertIn("MODES runs lint, fast-gates, tests", problems[0])
+
+    def test_a_line_naming_two_tiers_makes_no_step_set_claim(self):
+        chapter = '## 1. x\n`deliver` still runs in `p2`; `p1` produces nothing\n\n## 2. y\n'
+        with mock.patch.object(
+            self.trace, "delivery_chapter", return_value=(41, chapter)
+        ):
+            self.assertEqual(
+                self.trace.tier_problems(self.trace.tiers(), self.trace.aliases()), []
+            )
+
+    def test_a_printed_mode_the_runner_does_not_have_is_reported(self):
+        chapter = "## 1. x\n| 工具链代码 | `--mode p3` |\n\n## 2. y\n"
+        with mock.patch.object(
+            self.trace, "delivery_chapter", return_value=(41, chapter)
+        ):
+            problems = self.trace.tier_problems(self.trace.tiers(), self.trace.aliases())
+        self.assertEqual(len(problems), 1)
+        self.assertIn("`--mode p3`", problems[0])
+
+    def test_auto_is_a_request_not_a_tier(self):
+        chapter = "## 1. x\n钩子调 `--mode auto --staged`\n\n## 2. y\n"
+        with mock.patch.object(
+            self.trace, "delivery_chapter", return_value=(41, chapter)
+        ):
+            self.assertEqual(
+                self.trace.tier_problems(self.trace.tiers(), self.trace.aliases()), []
+            )
+
+    def test_a_table_the_pattern_cannot_read_is_empty(self):
+        with mock.patch.object(self.trace._fsutil, "read_text", return_value="MODES = {\n"):
+            self.assertEqual(self.trace.tiers(), {})
+            self.assertEqual(self.trace.aliases(), {})
+
+    def test_a_testplan_without_the_delivery_chapter_makes_no_claim(self):
+        with mock.patch.object(self.trace._fsutil, "read_text", return_value="# 计划\n"):
+            self.assertEqual(self.trace.delivery_chapter(), (0, ""))
+            self.assertEqual(self.trace.mode_names(), [])
+            self.assertEqual(self.trace.tier_step_claims({"p0"}), [])
+
+    def test_a_mode_table_the_gate_cannot_read_is_reported(self):
+        # a table the patterns no longer match must be a finding, not a silent pass
+        with mock.patch.object(self.trace, "tiers", return_value={}):
+            buffer = io.StringIO()
+            with redirect_stdout(buffer):
+                code = self.trace.main([])
+        self.assertEqual(code, 1)
+        self.assertIn("no MODES table", buffer.getvalue())
+
 
 class ReportToolTraceTest(unittest.TestCase):
     """A measurement tool may be documented without a gate behind it."""
@@ -178,6 +282,7 @@ class ReportToolTraceTest(unittest.TestCase):
         with (
             mock.patch.object(self.mod, "steps", return_value={"demo": ("audit/demo.py", "build")}),
             mock.patch.object(self.mod, "testplan_scripts", return_value={report, "audit/demo.py"}),
+            mock.patch.object(self.mod, "delivery_chapter", return_value=(0, "")),
             mock.patch.object(self.mod, "available", return_value={report, "audit/demo.py"}),
             mock.patch("builtins.print"),
         ):

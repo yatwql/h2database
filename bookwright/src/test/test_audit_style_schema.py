@@ -99,12 +99,6 @@ class StyleSchemaTest(unittest.TestCase):
             "min_chapter_lines must be < max_chapter_lines",
         )
 
-    def test_duplicate_ratio_must_be_a_percentage(self):
-        self.assert_problem(
-            lambda s: s["quality"].update(max_duplicate_ratio=300),
-            "max_duplicate_ratio must be within 0-100",
-        )
-
     def test_prose_anchor_pair_must_be_ordered(self):
         self.assert_problem(
             lambda s: s["prose"].update(avg_sentence_good=90, avg_sentence_bad=10), "must be <="
@@ -112,7 +106,7 @@ class StyleSchemaTest(unittest.TestCase):
 
     def test_prose_sections_must_be_defined(self):
         self.assert_problem(
-            lambda s: s["prose"].update(sections=[]), "sections must define body/caption/exercise"
+            lambda s: s["prose"].update(sections=[]), "sections must define body/exercise"
         )
 
     def test_composite_must_be_a_score(self):
@@ -199,7 +193,6 @@ class StyleSchemaMessageTest(unittest.TestCase):
         base = {
             "sections": {
                 "body": {"avg_sentence_good": 10, "avg_sentence_bad": 20},
-                "caption": {"max_chars": 30},
                 "exercise": {"min_items": 2},
             },
         }
@@ -211,9 +204,10 @@ class StyleSchemaMessageTest(unittest.TestCase):
         problems = self.mod._check_prose(style)
         self.assertTrue(any("good must be <= bad" in p for p in problems), problems)
 
-    def test_a_non_integer_caption_limit_is_reported(self):
-        problems = self.mod._check_prose(self.prose(caption={"max_chars": "30"}))
-        self.assertTrue(any("max_chars must be an int" in p for p in problems), problems)
+    def test_a_caption_block_under_sections_is_rejected(self):
+        """The caption budget lives in `captions.presets`; a second number is a dead knob."""
+        problems = self.mod._check_prose(self.prose(caption={"max_chars": 30}))
+        self.assertTrue(any("must define body/exercise" in p for p in problems), problems)
 
     def test_an_exercise_floor_below_one_is_reported(self):
         problems = self.mod._check_prose(self.prose(exercise={"min_items": 0}))
@@ -260,6 +254,40 @@ class StyleSchemaTemplateAndLimitTest(unittest.TestCase):
         self.assertEqual(
             self.mod._check_limits({"limits": {"prose": "80"}}), ["[limits].prose needs limit/warn"]
         )
+
+
+class ThresholdFallbackCase(unittest.TestCase):
+    """A reader's fallback number is a second copy of the packaged default."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.root = tempfile.mkdtemp(dir=self.tmp.name)
+        self.mod = _fixture.load_module(_fixture.build_book(self.tmp.name), "style_schema")
+        patcher = mock.patch.object(self.mod._config, "TOOLCHAIN_ROOT", self.root)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
+    def reader(self, body: str) -> None:
+        where = os.path.join(self.root, "src", "python", "audit")
+        os.makedirs(where, exist_ok=True)
+        with open(os.path.join(where, "reader.py"), "w", encoding="utf-8") as fh:
+            fh.write(body)
+
+    def test_a_fallback_that_matches_the_packaged_default_passes(self):
+        self.reader('x = int(_config.THRESHOLDS.get("index_total_min", 120))\n')
+        self.assertEqual(self.mod._check_threshold_fallbacks({}), [])
+
+    def test_a_fallback_that_drifted_is_named_with_both_numbers(self):
+        self.reader('x = int(_config.THRESHOLDS.get("index_total_min", 300))\n')
+        problems = self.mod._check_threshold_fallbacks({})
+        self.assertEqual(len(problems), 1, problems)
+        self.assertIn("index_total_min", problems[0])
+        self.assertIn("120", problems[0])
+
+    def test_a_key_the_packaged_defaults_never_carry_is_the_code_s_own_scale(self):
+        self.reader('x = int(_config.THRESHOLDS.get("structural_scale", 80))\n')
+        self.assertEqual(self.mod._check_threshold_fallbacks({}), [])
 
 
 class ExerciseFloorCase(unittest.TestCase):

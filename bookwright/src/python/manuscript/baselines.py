@@ -31,6 +31,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import subprocess
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -43,6 +44,10 @@ KNOWN = {
     "box-alignment.json": (
         "audit/readability.py",
         "框墙列对齐的每文件读数：墙体不在自己框列上的行数（棘轮，只许降）",
+    ),
+    "block-length.json": (
+        "audit/readability.py",
+        "超过阅读预算（80 行）的图／代码块，每手稿文件一个计数（棘轮，只许降）",
     ),
     "diagrams.json": ("audit/diagrams.py", "ASCII 图存量违规（超宽行等），键含内容哈希"),
     "captions.json": ("audit/captions.py", "图注质量存量：缺动词、过长、含糊尾词"),
@@ -92,6 +97,14 @@ KNOWN = {
     "code-density.json": (
         "audit/code_density.py",
         "每章符号与坐标密度的记录值（只许升）与代码块占比（只许降）",
+    ),
+    "chapter-lines.json": (
+        "audit/book_quality.py",
+        "正文每文件非空行数的记录值（只许长 max_chapter_growth_pct），附录不在内",
+    ),
+    "function-length.json": (
+        "audit/file_length.py",
+        "每文件超过提醒线的函数个数（棘轮，只许降）",
     ),
     "pdf-part-scale.json": (
         "audit/pdf_part_scale.py",
@@ -432,6 +445,18 @@ def overlap_lines() -> list[str]:
     return lines
 
 
+def measure_note(rows_: list[dict]) -> str:
+    """What the `--measure` column adds: only the records older than what they describe."""
+    moved = [row for row in rows_ if row.get("stale")]
+    if not moved:
+        return "  记录都不早于它描述的东西：没有要重记的。"
+    lines = [f"  {len(moved)} 份记录早于它描述的东西（记录值没坏，但可能是旧读数）："]
+    for row in moved:
+        joined = " 与 ".join(row["stale"])
+        lines.append(f"    {row['file']:26s} 记录 {row['updated']}，{joined} 在那之后改过")
+    return "\n".join(lines)
+
+
 def render(rows_: list[dict]) -> str:
     header = ("文件", "形态", "条数", "更新", "门禁", "记录什么")
     cells = [
@@ -452,11 +477,57 @@ def render(rows_: list[dict]) -> str:
     return "\n".join(lines)
 
 
+GIT_TIMEOUT_S = 15
+
+
+def last_change(path: str) -> str:
+    """The newest commit date that touched `path`; "" when git cannot say.
+
+    Whole days, because that is the resolution a baseline's `updated` has: a record
+    written the same day as the last change is not old.
+    """
+    try:
+        run = subprocess.run(
+            ["git", "log", "-1", "--format=%ad", "--date=short", "--", path],
+            cwd=_config.TOOLCHAIN_ROOT,
+            capture_output=True,
+            text=True,
+            timeout=GIT_TIMEOUT_S,
+            check=False,
+        )
+    except (OSError, subprocess.SubprocessError):
+        return ""
+    return run.stdout.strip() if run.returncode == 0 else ""
+
+
+def staleness(rows_: list[dict]) -> dict[str, list[str]]:
+    """Each baseline with the newest change it predates: content, its own gate, or both.
+
+    Reading the record answers what a gate accepts; it does not answer whether that
+    answer was written before the thing it describes moved. A bulk rewrite of the
+    manuscript or an edit to a gate's own reading leaves the record older than both.
+    """
+    content = last_change(_config.MANUSCRIPT_DIR)
+    marks: dict[str, list[str]] = {}
+    for row in rows_:
+        owner = row.get("owner") or ""
+        gate = last_change(os.path.join("src", "python", owner)) if owner not in ("", "?") else ""
+        since = [name for name, date in (("内容", content), ("门禁", gate)) if date > row["updated"]]
+        marks[row["file"]] = since
+    return marks
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
     )
     parser.add_argument("--json", action="store_true", help="machine-readable rows")
+    parser.add_argument(
+        "--measure",
+        action="store_true",
+        help="also say which records predate the manuscript or their own gate "
+        "(read-only: nothing is written)",
+    )
     parser.add_argument(
         "--check",
         action="store_true",
@@ -465,6 +536,10 @@ def main(argv: list[str] | None = None) -> int:
     )
     args = parser.parse_args(argv)
     rows_ = rows()
+    if args.measure:
+        marks = staleness(rows_)
+        for row in rows_:
+            row["stale"] = marks.get(row["file"], [])
     if args.json:
         print(json.dumps({"baselines": rows_}, ensure_ascii=False, indent=2))
         return 0
@@ -472,6 +547,8 @@ def main(argv: list[str] | None = None) -> int:
         print(f"no baselines in {baseline_dir()}")
         return 0
     print(render(rows_))
+    if args.measure:
+        print(measure_note(rows_))
     if not args.check:
         return 0
     folder = baseline_dir()

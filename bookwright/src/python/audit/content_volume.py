@@ -91,11 +91,6 @@ def snapshot() -> dict:
     return {
         "manuscript": {"files": files, "total": total},
         "delivered": delivered_snapshot(),
-        "thresholds": {
-            "floor_ratio": FLOOR_RATIO,
-            "page_ratio": PAGE_RATIO,
-            "size_ratio": SIZE_RATIO,
-        },
     }
 
 
@@ -136,7 +131,9 @@ def compare(baseline: dict, current: dict) -> list[str]:
         now = source_fingerprint()
         if recorded.get("inventory_sha256") != now.get("inventory_sha256"):
             problems.append("基线来自另一个源（源码清单指纹不同），先复核再下调下限")
-    floor = float(baseline.get("thresholds", {}).get("floor_ratio", FLOOR_RATIO))
+    # 下限是策略，不是历史事实：判据用配置里当下那个数，基线只记读数。旧基线里的
+    # `thresholds` 块（以及它记下的 page/size 比，那两个从来没被读回）按遗留忽略。
+    floor = FLOOR_RATIO
     base_files = baseline.get("manuscript", {}).get("files", {})
     now_files = current["manuscript"]["files"]
     for name, stats in base_files.items():
@@ -273,11 +270,6 @@ def from_snapshot(label: str) -> dict | None:
     return {
         "manuscript": {"files": files, "total": total},
         "delivered": {},
-        "thresholds": {
-            "floor_ratio": FLOOR_RATIO,
-            "page_ratio": PAGE_RATIO,
-            "size_ratio": SIZE_RATIO,
-        },
         "source": {"snapshot": label, "files": len(files)},
     }
 
@@ -340,10 +332,12 @@ def update_baseline(
             file=sys.stderr,
         )
         return 1
+    accepted = list(previous.get("accepted_shrinks") or [])
     if drops:
-        current.setdefault("accepted_shrinks", []).append(
-            {"reason": reason or "(未填写理由)", "drops": drops}
-        )
+        accepted.append({"reason": reason or "(未填写理由)", "drops": drops})
+    if accepted:
+        # the record of accepted shrinks outlives a later clean re-record
+        current["accepted_shrinks"] = accepted
     current["reviewed"] = {
         "by": reviewer,
         "at": info["committed_at"],

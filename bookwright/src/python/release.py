@@ -262,7 +262,7 @@ def changelog_section(version: str) -> bool:
     path = os.path.join(_config.DOCS_DIR, "managements", "changelog.md")
     try:
         text = _fsutil.read_text(path)
-    except OSError:
+    except (_errors.ToolError, OSError):
         return False
     return f"## [{version}]" in text
 

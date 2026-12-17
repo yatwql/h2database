@@ -3,7 +3,7 @@
   "gate": "figure_wide",
   "kind": "counts",
   "keyed_by": "manuscript-path",
-  "updated": "2026-12-09",
+  "updated": "2026-12-12",
   "note": "Accepted box-width readings per manuscript file: humped names a drawing uses that the source tree never spells (`wide`), and how many of those are the head of an identifier the box cut short (`truncated`). Both may fall, never rise.",
   "files": {
     "ch1-2-architecture.md": {
@@ -31,16 +31,20 @@
       "truncated": 1
     },
     "ch7-sql-execution.md": {
-      "wide": 3,
+      "wide": 1,
       "truncated": 0
     },
     "ch8-query-optimizer.md": {
-      "wide": 5,
-      "truncated": 3
-    },
-    "ch9-10-persistence-locking.md": {
       "wide": 1,
       "truncated": 1
+    },
+    "ch9-persistence-engine.md": {
+      "wide": 0,
+      "truncated": 0
+    },
+    "ch10-locking-concurrency.md": {
+      "wide": 0,
+      "truncated": 0
     },
     "ch11-12-guide-summary.md": {
       "wide": 0,

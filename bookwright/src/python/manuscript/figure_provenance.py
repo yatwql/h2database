@@ -398,10 +398,30 @@ def _open(row: dict) -> bool:
     return row["declared"] is None and row["reason"] != ALREADY_SKETCH
 
 
+SKETCH_HINT = "→ 建议写 示意："
+# Reasons that mean "this drawing has no single declaration range behind it", so the answer
+# is the sketch row rather than a `源：` row: too many members to cite, more than one range
+# that fits, or none at all.
+SKETCH_REASONS = frozenset(
+    {
+        _mdfigures.CANDIDATE_OMITTED,
+        _mdfigures.CANDIDATE_MANY,
+        _mdfigures.CANDIDATE_NONE,
+        _mdfigures.CANDIDATE_STRETCHED,
+    }
+)
+
+
 def _describe(row: dict) -> str:
-    """One figure's line in `--propose`: the range it names, and what that range omits."""
+    """One figure's line in `--propose`: the range it names, and what that range omits.
+
+    A figure no single range can answer for gets the row that can answer for it: the
+    suggestion is part of the report, because `--apply` writes only the unique candidate and
+    a refusal without a next step is what left these drawings unlabelled.
+    """
     if row["candidate"] is None:
-        return row["reason"]
+        hint = f" {SKETCH_HINT}" if row["reason"] in SKETCH_REASONS else ""
+        return f"{row['reason']}{hint}"
     tail = f" · 省略 {len(row['omitted'])}" if row["omitted"] else " · 无省略"
     return f"候选 {_tag(row['candidate'])}{tail}"
 

@@ -11,12 +11,10 @@ merged_name = "h2-source-code-analysis"
 source_upstream = "H2"
 # Display copy used by the renderers (HTML title, EPUB metadata, PDF running head).
 display_title_en = "H2 Database Engine Source Code Analysis"
-display_title_zh = "H2 数据库引擎源码剖析"
 author = "其·龙（Stallman Wang）"
 email = "stallman.wang@foxmail.com"
 publisher = "H2 数据库引擎源码剖析项目"
 description = "深入剖析 H2 Database v2.x 核心源码"
-running_head = "H2 数据库引擎源码剖析"
 breadcrumb_root = "H2 源码剖析"
 
 [paths]
@@ -35,6 +33,10 @@ library = ".."        # 容器里其他书所在目录（books/）
 baselines = "baselines"
 
 [chapters]
+# 四层阅读阶梯（模块版图／核心类型／关键 API 与源码坐标／阅读路径）是某本书自己的
+# 目录约定，不是工具链的意见：这里声明本书用哪四个层名，声明为空即该判据不适用。
+# 换成别的书时，按它的目录填四个层名，`book_quality` 会逐章要求四层齐全。
+ladder = []
 # Reading order. cover.md is front matter for the merged document.
 files = [
     "cover.md",
@@ -46,7 +48,8 @@ files = [
     "ch6-3-query-algorithms.md",
     "ch7-sql-execution.md",
     "ch8-query-optimizer.md",
-    "ch9-10-persistence-locking.md",
+    "ch9-persistence-engine.md",
+    "ch10-locking-concurrency.md",
     "ch11-12-guide-summary.md",
     "appendix-a-case-studies.md",
     "appendix-b-version-changes.md",
@@ -63,9 +66,10 @@ per_chapter = ["guide", "summary", "pitfalls", "exercises", "further"]
 
 
 [chapters.packages]
-# Single-owner mapping: every source package is described by exactly one chapter.
-# Non-owner chapters reference the owner instead of re-describing it (see
-# bookwright/docs/managements/technical.md).
+# 归属表：被本书分析的每个源包各有唯一一个描述它的章；没列在这里的包不分析，也不
+# 假装有主。匹配是**精确包名**，不向前缀继承——所以 `org.h2` 归第 1-2 章，而它下面的
+# `org.h2.store`（第 10 章）与 `org.h2.store.fs`（第 9 章）各归各的，互不牵连。
+# 非 owner 章节引用 owner，不重述（见 bookwright/docs/managements/technical.md）。
 "ch1-2-architecture.md" = ["org.h2", "org.h2.engine"]
 "ch3-packages.md" = ["org.h2.api", "org.h2.schema"]
 "ch4-5-modules-processes.md" = ["org.h2.command"]
@@ -74,7 +78,8 @@ per_chapter = ["guide", "summary", "pitfalls", "exercises", "further"]
 "ch6-3-query-algorithms.md" = ["org.h2.index"]
 "ch7-sql-execution.md" = ["org.h2.expression", "org.h2.expression.function", "org.h2.command.dml", "org.h2.command.ddl"]
 "ch8-query-optimizer.md" = ["org.h2.table", "org.h2.expression.analysis"]
-"ch9-10-persistence-locking.md" = ["org.h2.store", "org.h2.store.fs", "org.h2.util"]
+"ch9-persistence-engine.md" = ["org.h2.store.fs"]
+"ch10-locking-concurrency.md" = ["org.h2.store", "org.h2.util"]
 "ch11-12-guide-summary.md" = ["org.h2.tools", "org.h2.jdbc"]
 
 [chapters.titles]
@@ -86,7 +91,8 @@ per_chapter = ["guide", "summary", "pitfalls", "exercises", "further"]
 "ch6-3-query-algorithms.md" = ["索引与表达式求值"]
 "ch7-sql-execution.md" = ["SQL 解析与执行"]
 "ch8-query-optimizer.md" = ["查询优化器"]
-"ch9-10-persistence-locking.md" = ["持久化", "并发控制"]
+"ch9-persistence-engine.md" = ["持久化"]
+"ch10-locking-concurrency.md" = ["并发控制"]
 "ch11-12-guide-summary.md" = ["二次开发指南", "全书总结"]
 "appendix-a-case-studies.md" = ["端到端案例研究"]
 "appendix-b-version-changes.md" = ["源码版本变更说明"]
@@ -122,7 +128,8 @@ per_chapter = ["guide", "summary", "pitfalls", "exercises", "further"]
 # ch6-2 / ch6-3 continue chapter six: they own no H1 of their own (coverage says so)
 "ch7-sql-execution.md" = [7]
 "ch8-query-optimizer.md" = [8]
-"ch9-10-persistence-locking.md" = [9, 10]
+"ch9-persistence-engine.md" = [9]
+"ch10-locking-concurrency.md" = [10]
 "ch11-12-guide-summary.md" = [11, 12]
 "appendix-a-case-studies.md" = [15]
 "appendix-b-version-changes.md" = [16]
@@ -137,8 +144,16 @@ per_chapter = ["guide", "summary", "pitfalls", "exercises", "further"]
 "ch6-3-query-algorithms.md" = [6]
 "ch7-sql-execution.md" = [7]
 "ch8-query-optimizer.md" = [8]
-"ch9-10-persistence-locking.md" = [9, 10]
+"ch9-persistence-engine.md" = [9]
+"ch10-locking-concurrency.md" = [10]
 "ch11-12-guide-summary.md" = [11, 12]
+
+[chapters.generated_blocks]
+# 按章声明允许插入的生成块：列出的章只插这里点名的块，空列表＝该章不插任何生成块；
+# 没列在这里的章不声明，沿用「骨架给什么就插什么」。附录是跨章引用与版本对照，
+# 生成块（包表、入口表、失败路径、不变量）在附录里重复主责章节的正文，故声明为空。
+"appendix-a-case-studies.md" = []
+"appendix-b-version-changes.md" = []
 
 [llm]
 # 源码 → 手稿时是否让 LLM 起草导读/小结（事实、坐标、表格始终确定性）
@@ -160,15 +175,28 @@ languages = ["java"]
 provenance_required = [
     "ch1-2-architecture.md",
     "ch3-packages.md",
+    "ch4-5-modules-processes.md",
     "ch6-1-data-structures.md",
     "ch6-2-storage-algorithms.md",
     "ch6-3-query-algorithms.md",
+    "ch9-persistence-engine.md",
+    "ch10-locking-concurrency.md",
     "ch11-12-guide-summary.md",
+    "appendix-a-case-studies.md",
 ]
 # 图体空壳句：出现在 `text` 围栏体里的模板句子（`audit/placeholders.py`）。句子在、且画里
 # 没有源里的名字也不是表或树，这个围栏体就是模板画出来的空壳；句子不在时只剩标签长度与
 # 块数两条兜底判据。写在这里而不是写进工具链：这是这本书的模板。
 template_phrases = ["本节速览"]
+
+[quality]
+# 章长区间（非空行）：`book_quality` 的 `chapter_length` 判的就是这个数。区间量的是文件，
+# 不是章数——本书一个文件常装两章，所以界要按文件给。写成书声明而不是放宽工具链阈值：
+# 150–450 行是短书的正常长度，拿来判这本书等于永远红、零信息量；而把全局阈值放大到这
+# 本书的尺度，下一本小书就会被同一条判据放过。区间取 1,500–5,000 作正常范围（不是最优
+# 范围），把腰斩到 1,500 以下、暴涨到 5,000 以上判红；每个正文文件当下的非空行数由
+# `book_quality` 每次运行时打印，不在这里另写一份读数。
+chapter_lines = [1500, 5000]
 
 [toolchain]
 # 禁用词表：凡只在本书语境里才有意义的词（类型名、组件名、书名），工具链代码里不得出现。

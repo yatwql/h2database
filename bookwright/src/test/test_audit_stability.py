@@ -39,6 +39,7 @@ class StabilityCase(unittest.TestCase):
         stub = types.SimpleNamespace(
             DIST_DIR=os.path.join(self.root, "dist"),
             THRESHOLDS={},
+            TOOLCHAIN_ROOT=self.root,
             current=lambda: types.SimpleNamespace(
                 baseline_dir=lambda: os.path.join(self.root, "data", "baselines")
             ),
@@ -69,6 +70,11 @@ class StabilityCase(unittest.TestCase):
         os.makedirs(os.path.dirname(path), exist_ok=True)
         with open(path, "w", encoding="utf-8") as handle:
             json.dump(payload, handle)
+
+    @staticmethod
+    def output(printed) -> str:
+        """Everything the run printed, in order (one line per problem)."""
+        return "".join(str(call) for call in printed.call_args_list)
 
 
 class RatioTest(StabilityCase):
@@ -180,11 +186,6 @@ class CompareTest(StabilityCase):
 
 
 class MainTest(StabilityCase):
-    @staticmethod
-    def output(printed) -> str:
-        """Everything the run printed, in order (one line per problem)."""
-        return "".join(str(call) for call in printed.call_args_list)
-
     def test_the_first_run_records_a_baseline(self):
         self.artifact("book.md")
         with mock.patch.object(
@@ -199,7 +200,9 @@ class MainTest(StabilityCase):
             self.stability, "measure", return_value={"md": {"pages": 0, "bytes": 2}}
         ):
             with mock.patch("builtins.print") as printed:
-                self.assertEqual(self.stability.main(["--update-baseline"]), 0)
+                self.assertEqual(
+                    self.stability.main(["--update-baseline", "--reason", "改了图"]), 0
+                )
         self.assertIn("更新", self.output(printed))
 
     def test_within_band_says_so_and_exits_zero(self):
@@ -230,6 +233,87 @@ class MainTest(StabilityCase):
         payload = json.loads(printed.call_args[0][0])
         self.assertEqual(payload["artifacts"]["md"]["bytes"], 400)
         self.assertEqual(len(payload["problems"]), 1)
+
+
+class UpdateBaselineReasonTest(StabilityCase):
+    """Re-recording a band is a review: it asks why, and the answer goes into the file."""
+
+    def recorded(self) -> dict:
+        with open(self.stability.baseline_path(), encoding="utf-8") as handle:
+            return json.load(handle)
+
+    def test_a_missing_reason_exits_two_and_leaves_the_baseline_alone(self):
+        self.baseline({"artifacts": {"md": {"pages": 0, "bytes": 1}}})
+        before = self.recorded()
+        with mock.patch.object(self.stability, "measure") as measured:
+            with mock.patch("builtins.print") as printed:
+                self.assertEqual(self.stability.main(["--update-baseline"]), 2)
+        measured.assert_not_called()
+        self.assertIn("--reason", self.output(printed))
+        self.assertEqual(self.recorded(), before)
+
+    def test_the_reason_is_recorded_with_who_and_which_commit(self):
+        self.baseline({"artifacts": {"md": {"pages": 0, "bytes": 1}}})
+
+        def fake_git(*args: str) -> str:
+            return {"config": "Ada", "rev-parse": "abc1234"}.get(args[0], "")
+
+        reason = "一批插图让字节涨了 3.5%"
+        with mock.patch.object(
+            self.stability, "measure", return_value={"md": {"pages": 0, "bytes": 2}}
+        ):
+            with mock.patch.object(self.stability, "_git", side_effect=fake_git):
+                with mock.patch("builtins.print") as printed:
+                    code = self.stability.main(["--update-baseline", "--reason", reason])
+        self.assertEqual(code, 0)
+        payload = self.recorded()
+        self.assertEqual(payload["reviewed"]["reason"], reason)
+        self.assertEqual(payload["reviewed"]["by"], "Ada")
+        self.assertEqual(payload["reviewed"]["commit"], "abc1234")
+        self.assertRegex(payload["reviewed"]["at"], r"^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ$")
+        self.assertEqual(payload["artifacts"]["md"]["bytes"], 2)
+        self.assertIn(reason, self.output(printed))
+
+    def test_a_recording_without_git_still_succeeds(self):
+        with mock.patch.object(
+            self.stability, "measure", return_value={"md": {"pages": 0, "bytes": 2}}
+        ):
+            with mock.patch.object(self.stability, "_git", return_value=""):
+                self.assertEqual(
+                    self.stability.main(["--update-baseline", "--reason", "新书首次记录"]), 0
+                )
+        payload = self.recorded()
+        self.assertEqual(payload["reviewed"]["reason"], "新书首次记录")
+        self.assertEqual(payload["reviewed"]["by"], "")
+
+    def test_the_guidance_for_a_drift_names_the_reason_it_asks_for(self):
+        self.baseline({"artifacts": {"md": {"pages": 0, "bytes": 100}}})
+        with mock.patch.object(
+            self.stability, "measure", return_value={"md": {"pages": 0, "bytes": 400}}
+        ):
+            with mock.patch("builtins.print") as printed:
+                self.assertEqual(self.stability.main([]), 1)
+        self.assertIn("--update-baseline --reason", self.output(printed))
+
+    def test_a_reason_without_the_update_flag_exits_two(self):
+        """Alone the flag has nowhere to go, so it is refused instead of dropped."""
+        self.baseline({"artifacts": {"md": {"pages": 0, "bytes": 1}}})
+        before = self.recorded()
+        with mock.patch.object(self.stability, "measure") as measured:
+            with mock.patch("builtins.print") as printed:
+                self.assertEqual(self.stability.main(["--reason", "改了图"]), 2)
+        measured.assert_not_called()
+        self.assertIn("--update-baseline", self.output(printed))
+        self.assertEqual(self.recorded(), before)
+
+    def test_a_reason_alone_on_a_book_with_no_baseline_is_refused_too(self):
+        """The first run records without a reason, but it does not take one quietly."""
+        with mock.patch.object(
+            self.stability, "measure", return_value={"md": {"pages": 0, "bytes": 2}}
+        ):
+            with mock.patch("builtins.print"):
+                self.assertEqual(self.stability.main(["--reason", "新书"]), 2)
+        self.assertFalse(os.path.isfile(self.stability.baseline_path()))
 
 
 class MovingArtifactTest(StabilityCase):

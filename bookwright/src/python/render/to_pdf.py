@@ -170,7 +170,7 @@ try:
                 header_template=(
                     '<div style="font-size:8px;color:#999;text-align:center;'
                     'width:100%;border-bottom:1px solid #ddd;padding:2px 15mm;">'
-                    f"{_config.project('running_head')}</div>"
+                    f"{_config.project('running_head', _config.TITLE)}</div>"
                 ),
                 footer_template='<div style="font-size:8px;color:#999;text-align:center;width:100%;border-top:1px solid #ddd;padding:4px 15mm;">第 <span class="pageNumber"></span> 页 / 共 <span class="totalPages"></span> 页</div>',
                 prefer_css_page_size=True,
@@ -288,10 +288,9 @@ try:
                 break
         if content_start == 0:
             # Fallback: find first heading marker
-            for i, pt in enumerate(page_texts):
-                if "__hdr_0__" in pt:
-                    content_start = i
-                    break
+            content_start = next(
+                (i for i, pt in enumerate(page_texts) if "__hdr_0__" in pt), content_start
+            )
         if content_start == 0:
             content_start = min(2, len(page_texts))
         print(f"  Content start detected at page {content_start} (marker mode)")
@@ -304,6 +303,7 @@ try:
     outline_stack: dict[int, Any] = {}
     found_count = 0
     not_found = []
+    heading_pages_found: list[int | None] = []
     current_page = content_start
 
     for level, text, search_key in search_keys:
@@ -338,6 +338,7 @@ try:
             found_count += 1
         else:
             not_found.append(text)
+        heading_pages_found.append(page_num)
 
     print(f"  Created {found_count} / {len(search_keys)} PDF outline entries")
     if not_found:
@@ -348,25 +349,8 @@ try:
             f"Incomplete PDF outline: {found_count}/{len(search_keys)} headings resolved"
         )
 
-    # ── Build heading-to-page mapping for TOC page number injection ──────
-    heading_pages_found = []
-    current_page = content_start
-    for _level, _text, search_key in search_keys:
-        pn = None
-        if len(search_key) >= 3:
-            for i in range(current_page, len(page_texts)):
-                if search_key in page_texts[i]:
-                    pn = i
-                    break
-        if pn is None:
-            for i in range(current_page, len(page_texts)):
-                short_key = search_key[:20]
-                if len(short_key) >= 5 and short_key in page_texts[i]:
-                    pn = i
-                    break
-        if pn is not None:
-            current_page = pn
-        heading_pages_found.append(pn)
+    # The first pass already located every heading (it raises when one is missing), so
+    # the TOC's page numbers are the pages it read; searching again could only disagree.
 
     # ── Inject page numbers into the HTML TOC page ───────────────────────
     # Stamped for the next render and the screen edition; the module refuses the
@@ -375,7 +359,8 @@ try:
 
     stamps = toc_pages.apply(html_path, search_keys, heading_pages_found)
     if stamps:
-        print(f"  Page numbers added to HTML TOC ({stamps} entries)")
+        kept = toc_pages.save_map(search_keys, heading_pages_found)
+        print(f"  Page numbers added to HTML TOC ({stamps} entries), kept in {os.path.basename(kept)}")
 
     # Overwrite the PDF with the outline-enhanced version
     writer.write(pdf_path)

@@ -1,6 +1,6 @@
 # 日常使用流程
 
-> 软件：bookwright — 源码分析成书工具 v0.8
+> 软件：bookwright — 源码分析成书工具 v0.9
 > 维度：**任务流水线**——从动笔到交付，每一步做什么、做完怎么确认。
 
 本文只回答"我现在要完成某件事，按什么顺序做"。命令的完整参数见
@@ -35,10 +35,14 @@
 2. 跑一次按改动范围选的门禁：
 
    ```bash
-   bookwright/scripts/check-docs.sh      # 只动了手稿/文档
+   bookwright/scripts/check.sh manuscript   # 只动了手稿
+   bookwright/scripts/check.sh docs         # 只动了文档
    ```
 
 3. 看结论：出现文件与行号就按提示改；`✅ pass` 表示这一类问题已经没有了。
+   **`0 step(s)` 不算通过**——它说的是「按这次改动的范围，这一档里没有步骤要跑」，
+   手稿改动落到文档档上就会是这个结果。改动混了几类时直接用按改动自动选档的那条：
+   `bookwright/scripts/check.sh quick`。
 4. 想立刻看到效果，重新构建一次：
 
    ```bash
@@ -53,12 +57,12 @@
 
 1. 写手稿文件，放进 `bookwright/books/<书标识>/manuscript/`。
 2. 在 `bookwright/books/<书标识>/meta/book.toml` 的 `[chapters] files` 里登记顺序；章节清单决定了合并顺序。
-3. 章末补齐五段：本章导读、本章小结、常见误区、延伸思考、延展阅读，顺序固定。常见误区每章 1–3 条「误区 + 为什么」，每条带坐标；延伸思考每章至少 3 题，每题要有提示行与带锚点的回顾行。
+3. 章末必备段落按 `[sections] per_chapter` 声明补齐：要哪几段看该声明，每段叫什么由语言包的 `sections` 表给（语言包在哪见 `how-to-write.md` §7），先后与每章题数下限由 `audit/exercises.py` 判；写法同在 §7。
 4. 如果这一章负责新的源码包，在 `[chapters.packages]` 里登记归属，避免与别的章重复描述。
 5. 跑一遍：
 
    ```bash
-   bookwright/scripts/check-docs.sh
+   bookwright/scripts/check.sh docs
    python bookwright/src/python/make.py build
    ```
 
@@ -78,7 +82,7 @@
    python bookwright/src/python/make.py deliver
    ```
 
-   顺序是固定的：渲染 PDF → 补印刷目录链接 → 校验 PDF → 生成 EPUB → 校验 EPUB。中间任一步失败会立刻停下。
+   这一步跑交付组：成员见 `make.py` 的 `GROUPS`、次序见 `STEPS`，它每跑完一步就打印一行 `ok 名称（耗时s）`。中间任一步失败会立刻停下。
 
 3. 到 `books/<书标识>/dist/` 取件：`<book>.pdf`、`<book>.epub`，以及可用于二次排版的 `<book>.md` 与 `<book>.html`。
 
@@ -101,7 +105,7 @@ python bookwright/src/python/render/pdf_metrics.py --write-back layout_spacing_s
 
 图、表、正文成批改动之后，产物侧的读数会跟着动（`CJK_SPACING`、`stability` 的页数/字节/字符、分片缩放）。
 这些读数只有**构建之后**才更新，`check` 判的是上一次构建的产物——所以交付前先 `bookctl build`（或 `make.py deliver`）一次，
-再按失败行给出的命令重记：`verify_pdf --record-cjk`、`stability --update-baseline`。重记是一次评审动作，理由写进 changelog。
+再按失败行给出的命令重记：`verify_pdf --record-cjk`、`stability --update-baseline --reason "<这次形变来自哪次内容决定>"`。重记是一次评审动作，理由写进基线的 `reviewed` 块（也写进 changelog）。
 
 ## 4.1 保留并对比一份历史稿
 
@@ -124,10 +128,20 @@ python bookwright/src/python/manuscript/snapshot.py link accepted manuscript
 配置指纹、语种），所以同一天两本书不会混。旧布局（平铺）快照用 `snapshot.py adopt <标签>` 补身份并归位。
 把某份历史稿提为体量下限：`content_volume.py --update-baseline --from-snapshot <标签>`。
 
+日常不用记这些子命令：三个入口都能列、建、删快照并把它与当前稿比对——`bookctl snapshot-list`（以及
+`snapshot-manuscript`／`snapshot-artifacts`／`snapshot-pair`／`snapshot-delete`／`compare-snapshot`，
+标签用 `--snapshot-label`）、TUI 的「书籍管理 › 快照」屏、Web 页面的「快照」区。TUI 那一屏里，三种建法除 1/2/3
+也吃 `M`（只冻结手稿）／`D`（只冻结产物）／`B`（成对）：快照列表会随建随删重新编号，字母不会；
+`x` 把光标那一行移进回收站。删除只把目录移进快照根下的回收站（删除时才建），
+可恢复或彻底清空；构建留下的**归档副本**（`data/archive/<书>/<日期>/`，每天一份）同样三处入口都能列与删：
+`bookctl archive-list` / `archive-delete --archive-date` / `archive-trash-list` / `archive-restore` / `archive-empty-trash`，
+TUI 在「书籍管理 › 书籍归档文件管理」，Web 页有同名的两张表；比对会按快照自己承载的那一侧量（手稿快照只比手稿、产物快照
+只比产物、成对的两侧都比），报告写进 `[reports].dir` 的 `compare-<标签>.md`，重跑覆盖同一份。
+
 ## 5. 提交之前
 
 ```bash
-bookwright/scripts/check-fast.sh      # 格式、结构门禁、全量单元套件；耗时看 --estimate
+bookwright/scripts/check.sh p0         # 格式、结构门禁、全量单元套件；耗时看 --estimate
 ```
 
 这一步与提交钩子跑的是同一套内容；通过再提交，可以避免"提交被钩子打回"的往返。
@@ -163,3 +177,27 @@ bookwright/scripts/check-fast.sh      # 格式、结构门禁、全量单元套�
 - 不要为了通过门禁而放宽阈值：先确认是文档该改，还是策略确实需要调整。
 - 不要随手重记体量基线：要先提交手稿、要有人具名（`--reviewed-by`）、只能抬高；
   确实要收缩再写明理由（`--accept-shrink --reason`），这些都记在基线文件里，事后能查。
+
+## 提交按域拆开
+
+一次提交只改一个域：工具链代码、工具链测试、工具链配置、工具链文档、书籍（`books/<书标识>/`）、基础设施。
+`pre-commit` 会按暂存路径检查，跨域直接拒绝——想看每个域该跑哪一档，见 `scripts/check.sh` 的档位说明；
+书籍内容怎么改、先跑哪几步，写在 `books/<书标识>/meta/content-process.md`。
+
+修复门禁或提交流程本身被慢门禁卡住时，可用受控的一次性快提：
+`BOOK_FAST_COMMIT=1 git commit -m "…"` 先跑 `quick --staged --skip tests-changed`（提交域检查仍执行），
+并把待补验记录写到 `bookwright/logs/verify-pending.json`；随后必须用 `scripts/check.sh p1` 补完整验证。
+这是过程修复的例外通道，日常提交仍走 `pre-commit` 自动档位。
+
+## 按域分批推送
+
+`pre-push` 看的是**整段推送范围**（`@{u}...HEAD`）：一次 `git push` 带上多个域的提交时，
+`--mode auto` 只能为整段选最宽的一档（混域或基础设施退回 `p1`），各域提交前已经跑过的窄档分摊不了。
+同一分支把提交按域排好后，可以按域分批推，让每次推送的范围只落在一个域里：
+
+- **按提交顺序逐段推**：先用 `git push <remote> <该段末提交的 sha>:<远端分支>` 推第一段，再推下一段，最后推完剩余提交；每段的 `@{u}...HEAD` 只含该段提交。
+- **先推窄域提交再推代码提交**：把文档、测试、配置、书籍域的提交排在代码提交之前，窄域段先推，工具链代码提交最后推。
+
+混合推送时 `pre-push` 会打印可拆分的域与各自对应的 `--mode`，照它拆即可；单域推送或只有基础设施域时不会提示。
+每档要跑多少秒用 `python bookwright/src/python/check_runner.py --estimate` 查（读的是各档最近一次从头跑到尾的实测秒数）；
+哪个域走哪一档、该域提交前必跑哪些步骤，见 `testplan.md` §1.2–§1.3，这里不复述步骤表。

@@ -3,12 +3,13 @@
   "gate": "readability.edge_alignment",
   "kind": "counts",
   "keyed_by": "manuscript-path",
-  "updated": "2026-12-11",
+  "updated": "2026-12-12",
   "note": "Accepted rows whose wall does not stand on the column their box's top edge claims, per manuscript file. A count may fall, never rise.",
   "files": {
     "appendix-a-case-studies.md": 0,
     "appendix-b-version-changes.md": 0,
     "ch1-2-architecture.md": 0,
+    "ch10-locking-concurrency.md": 0,
     "ch11-12-guide-summary.md": 0,
     "ch3-packages.md": 0,
     "ch4-5-modules-processes.md": 0,
@@ -17,6 +18,6 @@
     "ch6-3-query-algorithms.md": 0,
     "ch7-sql-execution.md": 0,
     "ch8-query-optimizer.md": 0,
-    "ch9-10-persistence-locking.md": 0
+    "ch9-persistence-engine.md": 0
   }
 }

@@ -263,6 +263,289 @@ class RecordTest(unittest.TestCase):
         self.assertFalse(os.path.exists(summary))
 
 
+
+class WeldDocumentEdgeTest(unittest.TestCase):
+    class Ref:
+        def __init__(self, obj):
+            self.obj = obj
+
+        def get_object(self):
+            return self.obj
+
+    class Form(dict):
+        def __init__(self, subtype="/Form", resources=None):
+            super().__init__()
+            self["/Subtype"] = subtype
+            if resources is not None:
+                self["/Resources"] = resources
+            self.written = None
+
+        def write(self, data):
+            self.written = data
+
+    class FakePdf:
+        class Array(list):
+            pass
+
+        class String(bytes):
+            pass
+
+        class Operator(str):
+            pass
+
+        class ContentStreamInstruction:
+            def __init__(self, operands, operator):
+                self.operands = operands
+                self.operator = operator
+
+        @staticmethod
+        def unparse_content_stream(_out):
+            return b"ok"
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.pdf = os.path.join(self.tmp.name, "book.pdf")
+        with open(self.pdf, "wb") as handle:
+            handle.write(b"x" * 100)
+        log = mock.MagicMock()
+        for patcher in (
+            mock.patch.object(font_merge._log, "get_logger", return_value=log),
+            mock.patch.object(
+                _config, "state_path", side_effect=lambda name: os.path.join(self.tmp.name, name)
+            ),
+        ):
+            patcher.start()
+            self.addCleanup(patcher.stop)
+
+    def backend(self, document):
+        pdf = mock.MagicMock()
+        pdf.open.return_value.__enter__.return_value = document
+        return pdf
+
+    def test_a_host_without_either_module_skips_the_merge(self):
+        with mock.patch.object(font_merge.pdf_size, "available", return_value=None):
+            result = font_merge._weld_document(self.pdf, [], [])
+        self.assertEqual(result["reason"], "缺 pikepdf 或 fontTools")
+        self.assertFalse(result["applied"])
+
+    def test_a_plan_problem_abandons_the_pass_before_opening_the_file(self):
+        with (
+            mock.patch.object(font_merge.pdf_size, "available", return_value="1"),
+            mock.patch.object(font_merge.pdf_font_map, "available", return_value="1"),
+            mock.patch.object(
+                font_merge.pdf_font_plan, "face_plans", return_value=({}, "面 problem")
+            ),
+        ):
+            result = font_merge._weld_document(self.pdf, [], [])
+        self.assertEqual(result["reason"], "面 problem")
+
+    def test_a_face_whose_program_failed_leaves_the_document_alone(self):
+        document = mock.Mock()
+        with (
+            mock.patch.object(font_merge.pdf_size, "available", return_value="1"),
+            mock.patch.object(font_merge.pdf_font_map, "available", return_value="1"),
+            mock.patch.object(
+                font_merge.pdf_font_plan, "face_plans", return_value=({"Face": {}}, "")
+            ),
+            mock.patch.object(font_merge, "_backend", return_value=self.backend(document)),
+            mock.patch.object(font_merge, "_fonts", return_value=({"d": 1}, lambda d: b"")),
+            mock.patch.object(font_merge.pdf_font_program, "weld_all", return_value=None),
+        ):
+            result = font_merge._weld_document(self.pdf, [], [])
+        self.assertFalse(result["applied"])
+
+    def test_a_refused_rewrite_is_reported_without_saving(self):
+        document = mock.Mock()
+        with (
+            mock.patch.object(font_merge.pdf_size, "available", return_value="1"),
+            mock.patch.object(font_merge.pdf_font_map, "available", return_value="1"),
+            mock.patch.object(
+                font_merge.pdf_font_plan, "face_plans", return_value=({"Face": {}}, "")
+            ),
+            mock.patch.object(font_merge, "_backend", return_value=self.backend(document)),
+            mock.patch.object(font_merge, "_fonts", return_value=({"d": 1}, lambda d: b"")),
+            mock.patch.object(
+                font_merge.pdf_font_program, "weld_all", return_value={"Face": b"p"}
+            ),
+            mock.patch.object(font_merge, "_write", return_value="内容流里出现了映射表解释不了的码位"),
+        ):
+            result = font_merge._weld_document(self.pdf, [], [])
+        self.assertEqual(result["reason"], "内容流里出现了映射表解释不了的码位")
+
+    def test_an_exception_is_reported_and_the_tmp_file_is_removed(self):
+        tmp = self.pdf + ".merged-fonts.tmp"
+        with open(tmp, "wb") as handle:
+            handle.write(b"partial")
+        document = mock.Mock()
+        with (
+            mock.patch.object(font_merge.pdf_size, "available", return_value="1"),
+            mock.patch.object(font_merge.pdf_font_map, "available", return_value="1"),
+            mock.patch.object(
+                font_merge.pdf_font_plan, "face_plans", return_value=({"Face": {}}, "")
+            ),
+            mock.patch.object(font_merge, "_backend", return_value=self.backend(document)),
+            mock.patch.object(font_merge, "_fonts", return_value=({"d": 1}, lambda d: b"")),
+            mock.patch.object(
+                font_merge.pdf_font_program, "weld_all", return_value={"Face": b"p"}
+            ),
+            mock.patch.object(font_merge, "_write", side_effect=RuntimeError("boom")),
+        ):
+            result = font_merge._weld_document(self.pdf, [], [])
+        self.assertIn("改写失败", result["reason"])
+        self.assertFalse(os.path.exists(tmp))
+
+    def test_a_page_resource_without_fonts_has_none(self):
+        page = mock.Mock()
+        page.obj = {"/Resources": {}}
+        self.assertEqual(font_merge._page_fonts(page), {})
+
+    def test_page_fonts_are_inherited_from_the_parent(self):
+        page = mock.Mock()
+        page.obj = {"/Parent": {"/Resources": {"/Font": {"/F1": "font"}}}}
+        self.assertEqual(font_merge._page_fonts(page), {"/F1": "font"})
+
+    def test_a_page_with_no_resources_anywhere_has_no_fonts(self):
+        page = mock.Mock()
+        page.obj = {}
+        self.assertEqual(font_merge._page_fonts(page), {})
+
+    def test_a_font_without_descendants_or_a_program_has_none(self):
+        self.assertIsNone(
+            font_merge._program_of({"/Subtype": "/Type0", "/DescendantFonts": []})
+        )
+        self.assertIsNone(
+            font_merge._program_of(
+                {"/Subtype": "/Type0", "/DescendantFonts": [{"/FontDescriptor": {}}]}
+            )
+        )
+
+    def test_a_program_stream_that_cannot_be_read_is_none(self):
+        class Bad:
+            def read_bytes(self):
+                raise ValueError("bad")
+
+        font = {
+            "/Subtype": "/Type0",
+            "/DescendantFonts": [{"/FontDescriptor": {"/FontFile2": Bad()}}],
+        }
+        self.assertIsNone(font_merge._program_of(font))
+
+    def test_a_face_missing_its_program_is_reported(self):
+        plan = {"Face": {"codes": {"d": {}}, "unmapped": 0}}
+        self.assertEqual(
+            font_merge._write(None, plan, {}, {}, {}), "面 Face 的程序不在文件里"
+        )
+
+    def test_a_page_whose_stream_cannot_be_re_spelled_abandons_the_write(self):
+        plan = {"Face": {"codes": {"d": {}}, "unmapped": 0}}
+        document = mock.Mock()
+        document.pages = [mock.Mock()]
+        with (
+            mock.patch.object(font_merge, "_face_dictionary", return_value=object()),
+            mock.patch.object(font_merge, "_rewrite_page", return_value=False),
+        ):
+            reason = font_merge._write(document, plan, {"Face": b"p"}, {"d": object()}, {})
+        self.assertIn("映射表", reason)
+
+    def test_a_page_without_resources_needs_no_rewrite(self):
+        page = mock.Mock()
+        page.obj = {}
+        self.assertTrue(font_merge._rewrite_page(None, page, {}, {}))
+
+    def test_a_page_whose_stream_cannot_be_parsed_is_not_rewritten(self):
+        page = mock.Mock()
+        page.obj = {"/Resources": {"/Font": {}}, "/Contents": None}
+        with mock.patch.object(font_merge, "pikepdf_parse", return_value=None):
+            self.assertFalse(font_merge._rewrite_page(None, page, {}, {}))
+
+    def test_a_page_with_an_unexplained_code_is_not_rewritten(self):
+        page = mock.Mock()
+        page.obj = {"/Resources": {"/Font": {}}, "/Contents": None}
+        with (
+            mock.patch.object(font_merge, "pikepdf_parse", return_value=[]),
+            mock.patch.object(font_merge, "_recode_stream", return_value=None),
+        ):
+            self.assertFalse(font_merge._rewrite_page(None, page, {}, {}))
+
+    def test_page_resources_are_inherited_from_the_parent(self):
+        page = mock.Mock()
+        page.obj = {"/Parent": {"/Resources": {"/a": 1}}}
+        self.assertEqual(font_merge._page_resources(page), {"/a": 1})
+
+    def test_an_unparsable_stream_returns_none(self):
+        pdf = mock.MagicMock()
+        pdf.parse_content_stream.side_effect = ValueError("bad")
+        with mock.patch.object(font_merge, "_backend", return_value=pdf):
+            self.assertIsNone(font_merge.pikepdf_parse(None, None))
+
+    def fake_stream(self, operands, operator):
+        instruction = mock.Mock()
+        instruction.operands = operands
+        instruction.operator = operator
+        return instruction
+
+    def test_a_text_string_under_a_font_without_a_table_is_refused(self):
+        pdf = self.FakePdf()
+        inst = self.fake_stream([pdf.String(b"\x00\x01")], "Tj")
+        with mock.patch.object(font_merge, "_backend", return_value=pdf):
+            self.assertIsNone(font_merge._recode_stream([inst], {}, None))
+
+    def test_a_string_with_an_unexplained_code_is_refused(self):
+        pdf = self.FakePdf()
+        inst = self.fake_stream([pdf.String(b"\x00\x05")], "Tj")
+        with mock.patch.object(font_merge, "_backend", return_value=pdf):
+            self.assertIsNone(font_merge._recode_stream([inst], {"": {1: 2}}, None))
+
+    def test_text_operands_are_re_spelled_by_type(self):
+        pdf = self.FakePdf()
+        with mock.patch.object(font_merge, "_backend", return_value=pdf):
+            arr = pdf.Array([pdf.String(b"\x00\x01")])
+            self.assertIsInstance(font_merge._recode_operand(arr, {1: 2}), pdf.Array)
+            self.assertIsNone(font_merge._recode_operand(arr, {}))
+            self.assertEqual(font_merge._recode_operand(7, {}), 7)
+            self.assertIsInstance(
+                font_merge._recode_operand(pdf.String(b"\x00\x01"), {1: 2}), pdf.String
+            )
+
+    def test_forms_are_rewritten_or_refused_by_what_they_carry(self):
+        good = self.Form(resources={"/Font": {"/F1": {"dummy": 1}}})
+        skip_nonform = self.Form(subtype="/Image")
+        skip_nores = self.Form(resources=None)
+        no_font = self.Form(resources={"/Font": {}})
+        resources = {
+            "/XObject": {"/A": skip_nonform, "/B": skip_nores, "/C": no_font, "/D": good}
+        }
+        with (
+            mock.patch.object(font_merge, "pikepdf_parse", return_value=[]),
+            mock.patch.object(font_merge, "_digest_of", return_value="d"),
+            mock.patch.object(font_merge, "_recode_stream", return_value=b"new"),
+        ):
+            self.assertTrue(font_merge._rewrite_forms(None, resources, {"d": {}}))
+        self.assertEqual(good.written, b"new")
+
+    def test_a_form_whose_stream_cannot_be_parsed_is_refused(self):
+        form = self.Form(resources={"/Font": {"/F1": {}}})
+        with mock.patch.object(font_merge, "pikepdf_parse", return_value=None):
+            self.assertFalse(
+                font_merge._rewrite_forms(None, {"/XObject": {"/A": form}}, {})
+            )
+
+    def test_a_form_with_an_unexplained_code_is_refused(self):
+        form = self.Form(resources={"/Font": {"/F1": {}}})
+        with (
+            mock.patch.object(font_merge, "pikepdf_parse", return_value=[]),
+            mock.patch.object(font_merge, "_digest_of", return_value="d"),
+            mock.patch.object(font_merge, "_recode_stream", return_value=None),
+        ):
+            self.assertFalse(
+                font_merge._rewrite_forms(None, {"/XObject": {"/A": form}}, {})
+            )
+
+    def test_a_text_gap_with_no_differing_page_still_names_the_cause(self):
+        self.assertEqual(font_merge._text_gap(["a"], ["a"]), "逐页文本不同")
+
+
 class SwitchTest(unittest.TestCase):
     def test_the_switch_is_read_through_the_config_and_defaults_off(self) -> None:
         # `enabled()` reads the environment first: a shell that exported it would make

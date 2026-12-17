@@ -207,6 +207,7 @@ def _marker_mode(outline: dict, args) -> int:
         spec=CHAPTER_SPEC,
         skeleton_for=render_chapter,
         path_of=lambda name: os.path.join(_config.MANUSCRIPT_DIR, name),
+        declared_blocks=_config.chapter_generated_blocks(),
     )
 
 

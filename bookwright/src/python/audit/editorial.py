@@ -446,23 +446,23 @@ def unratcheted(metrics: dict, baseline: dict) -> list[str]:
 
     The other half of the partial-baseline guard: `shortfalls` and `regressions` both skip
     what the baseline never recorded, so the report is the only place that says why an
-    enabled element is not being judged.
+    enabled element is not being judged. What the rows *did* record is the other container
+    of the question, which `lib._baseline.unrecorded` answers for every gate that has one.
     """
     recorded = {row["file"]: row for row in baseline.get("files", [])}
     rules = metrics.get("rules") or {}
-    out: list[str] = []
-    for spec in ELEMENTS:
-        rule = cast(dict[str, Any], rules.get(spec["name"]) or {})
-        if not rule.get("enabled"):
-            continue
-        missing = any(
-            before.get(spec["field"]) is None
-            for before in (recorded.get(row["file"]) for row in metrics["files"])
-            if before is not None
-        )
-        if missing:
-            out.append(spec["name"])
-    return out
+    enabled = [
+        spec
+        for spec in ELEMENTS
+        if cast(dict[str, Any], rules.get(spec["name"]) or {}).get("enabled")
+    ]
+    before_rows = [recorded[row["file"]] for row in metrics["files"] if row["file"] in recorded]
+    counted = {
+        spec["name"]
+        for spec in ELEMENTS
+        if all(before.get(spec["field"]) is not None for before in before_rows)
+    }
+    return _baseline.unrecorded([spec["name"] for spec in enabled], counted)
 
 
 def regressions(metrics: dict, baseline: dict) -> list[str]:

@@ -1,0 +1,144 @@
+{
+  "label": "2026-12-14-manuscript",
+  "date": "2026-12-14",
+  "source_archive": "books/h2-source-code-analysis/manuscript",
+  "archive_sha256": "245c4231c4504def56595aae0b6b822874a0ac2e600203f2ae7a86d00cc43b22",
+  "edition": "",
+  "identity": {
+    "book": {
+      "slug": "h2-source-code-analysis",
+      "version": "6.6",
+      "edition": ""
+    },
+    "source": {
+      "roots": [
+        {
+          "label": "main",
+          "path": "../h2/src/main",
+          "version": "2.5.259-SNAPSHOT"
+        }
+      ],
+      "version": "2.5.259-SNAPSHOT"
+    },
+    "tool": {
+      "version": "0.9-dev",
+      "config": "3a3b4387c23c"
+    },
+    "language": "zh"
+  },
+  "files": {
+    "appendix-a-case-studies.md": {
+      "bytes": 121502,
+      "lines": 1813,
+      "sha256": "b3ff5b6971d54ec2d75bdd6ddd9d79b1af68ce952b88e5ee478197da25294514"
+    },
+    "appendix-b-version-changes.md": {
+      "bytes": 10024,
+      "lines": 122,
+      "sha256": "ffb7c06c3bd0c81213776033cab4c66dc64c7ef8dfa5657d6e6b16994b1670d1"
+    },
+    "back/glossary.md": {
+      "bytes": 39556,
+      "lines": 773,
+      "sha256": "9db5c13aa733be2ca2de7cfdcd9e709f0a9eff7a87451852faeb9d9eb50f4e12"
+    },
+    "back/index.md": {
+      "bytes": 18226,
+      "lines": 588,
+      "sha256": "6f0120630c99fd15bf9fe74a093794d9a2b9f488e6b6f0c49564967573b49da7"
+    },
+    "back/references.md": {
+      "bytes": 3788,
+      "lines": 70,
+      "sha256": "7efe9207ac82175ef61cbd576b975682012491ef693f72c2c87f3eb5c3d2715f"
+    },
+    "ch1-2-architecture.md": {
+      "bytes": 193229,
+      "lines": 2662,
+      "sha256": "002990bef7137240eba051eb54c706ff3f496685d0c314e954991fad465cea52"
+    },
+    "ch10-locking-concurrency.md": {
+      "bytes": 310669,
+      "lines": 3645,
+      "sha256": "a8ffe1464357376936f24d48cf44bb46b5e1fb5a6158cec60425cd651bd7d820"
+    },
+    "ch11-12-guide-summary.md": {
+      "bytes": 213427,
+      "lines": 2943,
+      "sha256": "8c174828c21d47fda11573c8b12d03a324a951823b23192aa397ce1dce915b91"
+    },
+    "ch3-packages.md": {
+      "bytes": 166187,
+      "lines": 2674,
+      "sha256": "d6bee2bbd8199eca83146c493c909122ed2417dcc7597561c670720d0320226d"
+    },
+    "ch4-5-modules-processes.md": {
+      "bytes": 280981,
+      "lines": 4840,
+      "sha256": "ede3640cc2f964632fae9a36aec611acbf46aedde0475f1732ed7f759f000548"
+    },
+    "ch6-1-data-structures.md": {
+      "bytes": 164625,
+      "lines": 3193,
+      "sha256": "d3a5c44f326f100a784d719ad6c7f4fe88ddae65cce8d23a5ddb7330afd9f25e"
+    },
+    "ch6-2-storage-algorithms.md": {
+      "bytes": 256824,
+      "lines": 5057,
+      "sha256": "66d7e9e38e5b8b63becc80b719f1bb31370a9a9bea36e2e69281fae94b1b3b44"
+    },
+    "ch6-3-query-algorithms.md": {
+      "bytes": 201330,
+      "lines": 3761,
+      "sha256": "3e93f7b72406e40ec60020f77080d0f472e4a6ede0da8f6fb2ee4e7def3a286c"
+    },
+    "ch7-sql-execution.md": {
+      "bytes": 269355,
+      "lines": 4113,
+      "sha256": "3a32a2134643f7057fea5f21e8136a68b596498e8f4399257780410dba0b8f61"
+    },
+    "ch8-query-optimizer.md": {
+      "bytes": 293307,
+      "lines": 5117,
+      "sha256": "cbede2283bf9a0a60333b49327f4fd2103081811af2f5b3e9c7d03cf234aeb07"
+    },
+    "ch9-persistence-engine.md": {
+      "bytes": 237647,
+      "lines": 3053,
+      "sha256": "909ccae8aff72ecd3efc59e1976e53feaab8dc12838f3b3275e625a36e91f167"
+    },
+    "cover.md": {
+      "bytes": 963,
+      "lines": 28,
+      "sha256": "c9c8bb47bafb2a1f0f6aa98bbcaf40b6e76dc8e4c63b2761086a058fa8393d83"
+    },
+    "front/copyright.md": {
+      "bytes": 809,
+      "lines": 19,
+      "sha256": "bd36fc428fa950c763f746d41de397894935c99680425de6696c8f5f3c6bd658"
+    },
+    "front/how-to-read.md": {
+      "bytes": 10050,
+      "lines": 178,
+      "sha256": "457beacd6038ab8c51c7bfe0a1ee72cd2ad681c9b9787b43e23ffb05ef077264"
+    },
+    "front/preface.md": {
+      "bytes": 8742,
+      "lines": 109,
+      "sha256": "1465a47615d68a022577a7746cfa718f55260c4612b71d0c98241024141a791b"
+    }
+  },
+  "totals": {
+    "files": 20,
+    "bytes": 2801241,
+    "lines": 44758
+  },
+  "companions": [
+    "2026-12-14"
+  ],
+  "batch": {
+    "id": "820f50743bd1",
+    "manuscript_sha256": "245c4231c4504def56595aae0b6b822874a0ac2e600203f2ae7a86d00cc43b22",
+    "merged_sha256": "f53479b37072eb3aaf963fcf1b52f83582fc3d1782ee8aef8932461ce8296751"
+  }
+}

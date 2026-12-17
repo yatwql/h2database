@@ -1,7 +1,7 @@
 # 配置登记表
 
-> 软件：bookwright — 源码分析成书工具 v0.8
-> 版本：v0.8
+> 软件：bookwright — 源码分析成书工具 v0.9
+> 版本：v0.9
 > 定位：**配置键的唯一登记处与三条判据**——哪个键属于哪个文件、谁读它、哪些键可以自由命名。
 > 键的取值含义见 `../manuals/how-to-config.md`；本文件只管「有没有这个键、谁在用」。
 
@@ -20,7 +20,7 @@
 
 | 文件 | 归谁 | 说明 |
 | --- | --- | --- |
-| `book.toml` | 书的身份与结构 | 章节清单、编号、覆盖、书名/作者、`[cover]` 行名、`[chapters.blurbs]` |
+| `book.toml` | 书的身份与结构 | 章节清单、编号、覆盖、书名/作者、`[cover]` 行名、`[chapters.blurbs]`、`[chapters] ladder`（四层阅读阶梯的层名，空=该判据不适用） |
 | `base.json` | 工具链基础设施 | 路径、`[sources]` 分析口径、基线位置、`[toolchain]` 预算 |
 | `style.json` | 写作规则与阈值 | 图注词表、质量/文风阈值、`[limits]` 文件预算 |
 | `llm_settings.json` | LLM 运行参数 | 每日额度、温度、超时 |
@@ -33,9 +33,9 @@
 
 登记表里 `open_tables` 声明这些前缀下的键不做逐键登记，因为键名是书自己的数据：
 
-```
+```text
 book.toml            chapters.packages / chapters.titles / chapters.numbering /
-                     chapters.coverage / chapters.blurbs / llm.prompts /
+                     chapters.coverage / chapters.blurbs / chapters.generated_blocks / llm.prompts /
                      llm_tasks.default / llm_tasks.tasks
 base.json            baselines / reports / sources.suffixes
 style.json           captions.presets / style_rules / claims.markers /
@@ -46,11 +46,17 @@ llm_provider.json    providers / routing.scenario
 
 `_note`、`_source`、`_fetched`、`_fx_note` 是说明性键，列在 `ignored`。
 
-## 4. 阈值只有两个家
+## 4. 阈值写在哪儿
 
-`base.json [toolchain]` 与 `style.json` 的各表合并成 `THRESHOLDS`（后者逐键覆盖）。
-**`book.toml` 不写阈值**：那里放书的身份与结构，写了也不会被读取——判据会把它报成
-`UNREGISTERED`。
+`base.json [toolchain]` 与 `style.json` 的各表合并成 `THRESHOLDS`（后者逐键覆盖），这是**默认值**。
+
+区间类阈值另有更近的一档：**书自己在 `book.toml` 里声明的优先**。样板是 `book_quality` 的章长判据——
+区间由 `book.toml [quality] chapter_lines` 声明，工具链那条「短书」默认值只在书没声明时用，报文里会说明
+用的是哪一条（`technical.md` 「通用性」一节）。
+
+所以**不能一句话说「`book.toml` 不写阈值」**：区间这类要按书定的可以写，写了会被读；而 `book.toml` 里
+出现只有 `base.json`/`style.json` 认的键才会被判成 `UNREGISTERED`。改这一节时先看 `config_schema.py`
+认可的位置，别把正在生效的书级声明删掉。
 
 ## 5. 怎么跑
 

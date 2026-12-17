@@ -24,8 +24,12 @@ import sys as _sys
 
 _sys.path.insert(0, _os.path.dirname(_os.path.dirname(_os.path.abspath(__file__))))
 
-from lib import _errors, _fsutil, _mdutil
+import hashlib
+import json
 
+from lib import _config, _errors, _fsutil, _mdutil
+
+MAP_NAME = "toc-pages.json"
 NAV_OPEN = '<nav id="toc-page-nav">'
 NAV_CLOSE = "</nav>"
 ANCHOR_RE = re.compile(r"<a([^>]*)>(.*?)</a>", re.DOTALL)
@@ -102,6 +106,58 @@ def inject(html: str, keys: list[tuple[int, str, str]], found: list[int | None])
     ):
         return html, 0
     return candidate, stamps
+
+
+def map_path() -> str:
+    """Where the page numbers are kept, so a rebuilt HTML can be stamped again."""
+    return _config.current().state_path(MAP_NAME)
+
+
+def digest_of_markup() -> str:
+    """The merged Markdown's digest: the page numbers describe this text and no other."""
+    try:
+        return hashlib.sha256(_fsutil.read_text(_config.merged_md()).encode("utf-8")).hexdigest()[:16]
+    except _errors.ToolError:
+        return ""
+
+
+def save_map(keys: list[tuple[int, str, str]], found: list[int | None]) -> str:
+    """Record the numbers `to_pdf` just read out of the PDF.
+
+    The stamp in the HTML does not survive the next `to_html` — the TOC is rebuilt from the
+    merged Markdown — so the numbers are kept here and re-applied to every later build of
+    the same text.
+    """
+    path = map_path()
+    _fsutil.ensure_dir(path)
+    payload = {
+        "digest": digest_of_markup(),
+        "keys": [list(key) for key in keys],
+        "pages": found,
+    }
+    _fsutil.write_text(path, json.dumps(payload, ensure_ascii=False) + "\n")
+    return path
+
+
+def load_map() -> tuple[list[tuple[int, str, str]], list[int | None]] | None:
+    """The recorded numbers, or None when there are none for the text on disk now."""
+    path = map_path()
+    try:
+        payload = json.loads(_fsutil.read_text(path))
+    except (_errors.ToolError, ValueError):
+        return None
+    if payload.get("digest") != digest_of_markup():
+        return None  # the text moved: these numbers describe another book
+    keys = [tuple(key) for key in payload.get("keys") or []]
+    return (list(keys), list(payload.get("pages") or [])) if keys else None
+
+
+def reapply(html_path: str) -> int:
+    """Stamp a freshly built HTML with the recorded page numbers; 0 when none apply."""
+    recorded = load_map()
+    if recorded is None:
+        return 0
+    return apply(html_path, *recorded)
 
 
 def apply(html_path: str, keys: list[tuple[int, str, str]], found: list[int | None]) -> int:

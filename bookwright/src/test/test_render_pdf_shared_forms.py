@@ -171,6 +171,69 @@ class ShareTest(unittest.TestCase):
         self.assertIn("未安装", self.log.info.call_args[0][0])
 
 
+class DigestEdgeTest(unittest.TestCase):
+    def test_a_stream_bytes_fall_back_to_the_raw_bytes(self):
+        class Bad:
+            def read_bytes(self):
+                raise ValueError("undecodable")
+
+            def read_raw_bytes(self):
+                return b"raw"
+
+        self.assertEqual(_shared._stream_bytes(pikepdf, Bad()), b"raw")
+
+    def test_a_stream_is_hashed_with_its_decoded_bytes(self):
+        document = pikepdf.Pdf.new()
+        try:
+            stream = document.make_stream(b"payload")
+            digest = _shared._digest(stream)
+        finally:
+            document.close()
+        self.assertRegex(digest, r"^[0-9a-f]{16}$")
+
+    def test_a_cycle_is_hashed_by_where_it_closed(self):
+        document = pikepdf.Pdf.new()
+        try:
+            stream = document.make_stream(b"payload")
+            digest = _shared._digest(stream, (stream.objgen,))
+        finally:
+            document.close()
+        self.assertTrue(digest.startswith("cycle:"))
+
+    def test_a_name_pointing_at_two_objects_is_left_alone(self):
+        document = pikepdf.Pdf.new()
+        try:
+            first = document.make_stream(b"one")
+            second = document.make_stream(b"two")
+            third = document.make_stream(b"three")
+            resources = pikepdf.Dictionary(
+                {
+                    "/Font": pikepdf.Dictionary({"/X": first}),
+                    "/XObject": pikepdf.Dictionary({"/X": second}),
+                    "/ExtGState": pikepdf.Dictionary({"/X": third}),
+                }
+            )
+            self.assertEqual(_shared._resource_labels(resources), {})
+        finally:
+            document.close()
+
+    def test_a_reference_inside_an_array_is_repointed(self):
+        document = pikepdf.Pdf.new()
+        try:
+            old = document.make_stream(b"old")
+            new = document.make_stream(b"new")
+            container = pikepdf.Array([old])
+            changed = _shared._repoint(container, {old.objgen: new}, set())
+            self.assertEqual(changed, 1)
+            self.assertEqual(container[0].objgen, new.objgen)
+        finally:
+            document.close()
+
+    def test_an_unreadable_rewrite_has_no_page_count(self):
+        with mock.patch("pypdf.PdfReader", side_effect=ValueError("broken")):
+            self.assertEqual(_shared._pages("/tmp/whatever.pdf"), 0)
+
+
 class EntryPointTest(unittest.TestCase):
     def test_the_script_reports_a_missing_file_with_its_own_exit_code(self):
         path = os.path.join(tempfile.mkdtemp(), "absent.pdf")

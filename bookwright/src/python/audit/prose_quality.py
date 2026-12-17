@@ -26,7 +26,15 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from lib import _baseline, _config, _errors, _fsutil, _mdutil, _num
+from lib import _baseline, _config, _errors, _fsutil, _mdutil, _sentences
+
+# What this gate reads, for `audit/judgement_map.py`: 句子按合并后的段落读（折行不动读数），行数类指标仍按物理行.
+READS = {
+    "unit": 'paragraph / line',
+    "marks": '。！？',
+    "baseline": 'prose_chapters',
+    "writer": '--update-baseline',
+}
 
 LIST_RE = _mdutil.LIST_ITEM_PREFIX_RE
 
@@ -116,7 +124,9 @@ def _file_metrics(path: str) -> tuple[str, dict, list[str], int]:
     name = os.path.basename(path)
     prose = _mdutil.prose_only(text)
     prose_lines = [line for line in prose.split("\n") if line.strip()]
-    sentences = [s.strip() for s in _mdutil.split_sentences(prose) if len(s.strip()) > 6]
+    # the sentences come from the rejoined paragraphs, so the manuscript's line wrap
+    # moves no reading: `lines`, `paragraphs` and `bullet_ratio` stay per physical line
+    sentences = _sentences.prose_sentences(text)
     paragraphs = [b for b in re.split(r"\n\s*\n", prose) if b.strip()]
     bullets = len(LIST_RE.findall(prose))
     rows_with_cells, empty_cells, ragged = _table_metrics(text)
@@ -244,10 +254,11 @@ BASELINE = "prose_chapters"  # base.json [baselines]; one long-sentence ratio pe
 def chapter_ratchet(report: dict, *, update: bool = False) -> list[str]:
     """Chapters that read longer than their own record; `--update-baseline` records.
 
-    A single cap for every chapter hides the one that is worst: at 20% the appendix and
-    chapter 1-2 fail together with chapters a point over. Recording each chapter's ratio
-    makes the worst one visible and keeps the rest from drifting back up, so the number
-    only ever moves down — the same ratchet the other readings use.
+    A single cap for every chapter used to sit above this table. It could not decide
+    anything — at 64% the worst chapter (23%) would have had to triple before it fired,
+    while the same reading called a book bad at 31% — and two numbers for one question
+    means the looser one answers. The record per chapter is the judgment: it moves only
+    down, and it is the number the book agreed to.
     """
     current = {
         name: row["long_sentence_ratio"]
@@ -265,12 +276,67 @@ def chapter_ratchet(report: dict, *, update: bool = False) -> list[str]:
             keyed_by="manuscript-file",
         )
         return []
-    recorded = (_baseline.load_at(path).get("chapters") or {})
+    recorded = recorded_ratios(path)
+    # A ratio of one-sentence granularity drifts by a tenth on an ordinary edit; a band
+    # keeps that noise from failing the run, exactly as `pdf_cjk_spacing_tolerance` does
+    # for the reading beside it. A real regression still has to be many sentences.
+    band = float(_config.THRESHOLDS.get("prose_ratio_tolerance", 0.5))
     return [
-        f"{name}：长句比 {value:g}% > 记录 {recorded[name]:g}%"
+        f"{name}：长句比 {value:g}% > 记录 {recorded[name]:g}%（容差 {band:g} 个百分点）"
         for name, value in sorted(current.items())
-        if name in recorded and value > float(recorded[name])
+        if name in recorded and value > float(recorded[name]) + band
     ]
+
+
+def recorded_ratios(path: str | None = None) -> dict[str, float]:
+    """The per-chapter ratio this book agreed to; empty when nothing was recorded."""
+    chapters = _baseline.load_at(path or _baseline.path_for(BASELINE)).get("chapters")
+    return dict(chapters) if isinstance(chapters, dict) else {}
+
+
+def unrecorded(report: dict, recorded: dict[str, float]) -> list[str]:
+    """Chapters the ratchet holds no record for: no cap of their own, no fall to judge.
+
+    `chapter_ratchet()` rightly judges only what the book agreed a number for, but the gap
+    it leaves was invisible: a chapter that arrived after the last recording reads exactly
+    like a chapter that held its number. The count ratchets have no such hole — a key the
+    ledger never recorded counts as zero accepted, which is stricter, not looser
+    (`lib._baseline.ratchet`) — so this line exists where the missing row means a pass.
+    """
+    return _baseline.unrecorded(
+        sorted(
+            name
+            for name, row in (report.get("per_file") or {}).items()
+            if "long_sentence_ratio" in row
+        ),
+        recorded,
+    )
+
+
+def note_unrecorded(report: dict) -> None:
+    """Name the chapters the ratchet has no record for; silent when there are none.
+
+    Called after the report's numbers, and after `--update-baseline` has rewritten the
+    file: a recording that just happened leaves nothing to name, which is the one place
+    the two kinds of silence can be told apart.
+    """
+    for name in unrecorded(report, recorded_ratios()):
+        print(f"  未记录：{name}（基线里没有这一章，只报读数；--update-baseline 记下当前读数）")
+
+
+def note_drift(report: dict) -> None:
+    """Name chapters whose record and today's reading disagree; a prompt, not a verdict.
+
+    The ratchet only sees a number rising past its record, so a record far *above* today's
+    reading — the stale case — prints nothing and looks like a held one.
+    """
+    current = {
+        name: row["long_sentence_ratio"]
+        for name, row in (report.get("per_file") or {}).items()
+        if "long_sentence_ratio" in row
+    }
+    for line in _baseline.drift(current, recorded_ratios(), pct=_baseline.drift_pct()):
+        print(f"  复核：{line}（记录值与实测差得远；重记走 --update-baseline）")
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -280,9 +346,27 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--json", action="store_true")
     parser.add_argument("--warn-only", action="store_true")
     parser.add_argument("--update-baseline", action="store_true")
+    parser.add_argument(
+        "--ratchet",
+        action="store_true",
+        help="judge only the per-chapter record and stop; the step the gates run",
+    )
     args = parser.parse_args(argv)
 
     report = measure()
+    if args.ratchet:
+        # A gate step reads nothing but the ratchet: the composite is an editorial
+        # scoreboard (the scorecard reads it), while this is the reading that catches
+        # one chapter getting harder to read while the book average stands still.
+        drops = chapter_ratchet(report, update=args.update_baseline)
+        for line in drops:
+            print(f"  FAIL {line}")
+        note_unrecorded(report)
+        if drops:
+            print("\n记录只许降：把这一章的长句切开，或按评审重记（--update-baseline）。")
+            return 1
+        print("✅ 逐章长句比未超记录值")
+        return 0
     composite, dims = score(report)
     try:
         target = float(_config.STYLE_POLICY.get("prose", {}).get("min_composite", 80))
@@ -316,24 +400,24 @@ def main(argv: list[str] | None = None) -> int:
     )
     if args.update_baseline:
         chapter_ratchet(report, update=True)
-    cap = _num.as_float(_config.STYLE_POLICY.get("prose", {}).get("chapter_long_ratio_max"), 20)
+    else:
+        note_drift(report)
     per_file = report.get("per_file") or {}
-    over = sorted(
-        (name, row.get("long_sentence_ratio", 0.0))
-        for name, row in per_file.items()
-        if row.get("long_sentence_ratio", 0.0) > cap
-    )
-    print(f"\n逐章长句比（上限 {cap:g}%）：")
-    for name, row in sorted(per_file.items(), key=lambda kv: -kv[1].get("long_sentence_ratio", 0.0)):
-        mark = "FAIL" if row["long_sentence_ratio"] > cap else "  ok"
-        print(f"  {mark} {name:<34} {row['long_sentence_ratio']:>5.1f}%")
+    recorded = recorded_ratios()
+    print("\n逐章长句比（记录值，只许降）：")
+    for name, row in sorted(
+        per_file.items(), key=lambda kv: -kv[1].get("long_sentence_ratio", 0.0)
+    ):
+        value = row.get("long_sentence_ratio", 0.0)
+        was = recorded.get(name)
+        mark = "FAIL" if was is not None and value > float(was) else "  ok"
+        shown = f"记录 {float(was):g}%" if was is not None else "未记录"
+        print(f"  {mark} {name:<34} {value:>5.1f}%  {shown}")
     drops = chapter_ratchet(report)
     for line in drops:
         print(f"  FAIL {line}")
+    note_unrecorded(report)
     if drops and not args.warn_only:
-        return 1
-    if over and not args.warn_only:
-        print(f"\n{len(over)} 章超过长句比上限：{', '.join(name for name, _ in over)}")
         return 1
     if composite < target and not args.warn_only:
         print(f"\n未达目标（{composite} < {target}）")

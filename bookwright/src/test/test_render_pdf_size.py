@@ -162,5 +162,19 @@ class EntryPointTest(unittest.TestCase):
         self.assertEqual(code, 1)
 
 
+class AbsentOrBrokenToolTest(unittest.TestCase):
+    def test_a_broken_spec_lookup_reads_as_absent(self):
+        with mock.patch.object(_size.importlib.util, "find_spec", side_effect=ImportError("x")):
+            self.assertIsNone(_size.available())
+
+    def test_a_missing_spec_reads_as_absent(self):
+        with mock.patch.object(_size.importlib.util, "find_spec", return_value=None):
+            self.assertIsNone(_size.available())
+
+    def test_an_unreadable_rewrite_has_no_page_count(self):
+        with mock.patch("pypdf.PdfReader", side_effect=ValueError("broken")):
+            self.assertEqual(_size._pages("/tmp/whatever.pdf"), 0)
+
+
 if __name__ == "__main__":
     unittest.main()

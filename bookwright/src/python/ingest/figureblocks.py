@@ -25,10 +25,10 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from lib import _config, _errors, _fsutil, _mdutil, _source_state, figurekit
+from lib import _config, _errors, _facts, _fsutil, _mdutil, _source_state, figurekit
 
 BLOCK = "deps"
-CLOSE = "<!-- /generated -->"
+CLOSE = _facts.CONTENTS_END
 KINDS = ("deps", "chain")
 SECTION = "模块版图"
 

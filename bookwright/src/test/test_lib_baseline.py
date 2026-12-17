@@ -159,5 +159,50 @@ class ReviewerTest(unittest.TestCase):
         self.assertEqual(payload["reviewed"]["by"], "阿龙")
 
 
+class UnrecordedTest(unittest.TestCase):
+    """`unrecorded` names what the baseline has no floor for, in its caller's order.
+
+    The helper reads two containers and nothing else — no path, no book, no row shape —
+    which is why it can be proven without a fixture book.
+    """
+
+    def test_a_name_the_baseline_does_not_hold_is_returned(self):
+        self.assertEqual(_baseline.unrecorded(["a", "b"], {"a"}), ["b"])
+
+    def test_the_order_is_the_callers(self):
+        self.assertEqual(_baseline.unrecorded(["c", "a", "b"], {"a"}), ["c", "b"])
+
+    def test_a_fully_recorded_set_returns_nothing(self):
+        self.assertEqual(_baseline.unrecorded(["a", "b"], {"a", "b"}), [])
+
+    def test_an_empty_baseline_returns_every_name(self):
+        self.assertEqual(_baseline.unrecorded(["a", "b"], set()), ["a", "b"])
+
+    def test_nothing_measured_returns_nothing(self):
+        self.assertEqual(_baseline.unrecorded([], {"a"}), [])
+
+
+class DriftTest(unittest.TestCase):
+    """`drift` names a record the reading has left behind, either way, past the knob."""
+
+    def test_a_reading_far_below_its_record_is_named(self):
+        found = _baseline.drift({"a": 10.0}, {"a": 20.0}, pct=20)
+        self.assertEqual(len(found), 1)
+        self.assertIn("记录 20", found[0])
+        self.assertIn("实测 10", found[0])
+
+    def test_a_reading_far_above_its_record_is_named_too(self):
+        self.assertEqual(len(_baseline.drift({"a": 30.0}, {"a": 20.0}, pct=20)), 1)
+
+    def test_a_reading_within_the_knob_says_nothing(self):
+        self.assertEqual(_baseline.drift({"a": 21.0}, {"a": 20.0}, pct=20), [])
+
+    def test_a_chapter_with_no_record_is_not_a_drift(self):
+        self.assertEqual(_baseline.drift({"b": 99.0}, {"a": 20.0}, pct=20), [])
+
+    def test_a_record_of_zero_is_skipped_rather_than_divided(self):
+        self.assertEqual(_baseline.drift({"a": 5.0}, {"a": 0.0}, pct=20), [])
+
+
 if __name__ == "__main__":
     unittest.main()

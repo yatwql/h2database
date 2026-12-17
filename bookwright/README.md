@@ -1,7 +1,7 @@
 # bookwright — 源码分析成书工具
 
-> 软件：bookwright — 源码分析成书工具 v0.8
-> 版本：v0.8
+> 软件：bookwright — 源码分析成书工具 v0.9
+> 版本：v0.9
 > 定位：工具链的入口说明——它做什么、怎么跑、去哪儿读；版本由 `lib/_version.py` 唯一决定
 
 > **一套源码树，换来一本读得下去的技术书。**
@@ -25,6 +25,7 @@ bookwright（源码分析成书工具）是一套本地工具链：把它指向�
 | 质量门禁 | 结构完整性、源码坐标可核验、链接与锚点、图注与图簇、术语与索引、文风评分、交付校验（门禁清单见 `testplan.md`） |
 | 判定与生成分离 | 脚本判定可枚举的部分，模型只做语义与措辞；模型产出必须再过一遍脚本 |
 | 三个入口一套动作 | CLI、TUI、Web 控制台共用同一份动作与状态，结果一致 |
+| 历史与副本可管理 | 快照（只手稿／只产物／成对）可列、可建、可删进回收站，并能与当前稿比对（只比它承载的那一侧）；每天构建留的归档副本同样可列、可删、可恢复 |
 | 换书只换配置 | 书的身份、章节、包归属在 `books/<书标识>/meta/book.toml`（布局见 `folder.md` §3），分析口径与预算在 `data/config/`，代码不动 |
 
 支持 Java / Python / Rust / Kotlin / Go / C 源码，可多语言混跑。
@@ -41,7 +42,7 @@ bookwright/scripts/bookctl deliver       # 按需：PDF + EPUB + 校验
 bookwright/scripts/bookctl test          # 测试（--full 含 chromium/pandoc 档）
 bookwright/scripts/bookctl doctor        # 依赖与环境
 
-bookwright/scripts/launch.sh             # TUI：1 源码→手稿 · 3 手稿→文档 · 6 一次出全部产物
+bookwright/scripts/launch.sh             # TUI：1 源码→手稿 · 2 MD+HTML · 3 EPUB+PDF · 4 一次出全部
 bookwright/scripts/launch.sh web         # Web 控制台
 ```
 
@@ -54,8 +55,9 @@ python bookwright/src/python/make.py build     # 手稿 → 合并 Markdown + HT
 python bookwright/src/python/make.py deliver   # 交付：PDF + EPUB + 校验
 ```
 
-源码更新后重生成手稿：`ingest/digest.py` → `ingest/outline.py` → `ingest/chapters.py`
-（默认只刷新事实块，正文不动；`--force` 才整篇重写）。
+源码更新后重生成手稿：`ingest/digest.py` → `ingest/outline.py` → `ingest/chapters.py`。
+缺文件的章写整章骨架，已有文件只换 `<!-- generated:* -->` 块、正文不动；`--refresh-facts`
+只重算标记块（缺文件的章跳过），`--force` 才整篇重写（旧稿先备份）。
 
 ## 文档总索引
 
@@ -85,6 +87,7 @@ python bookwright/src/python/make.py deliver   # 交付：PDF + EPUB + 校验
 | 记录 | [review-findings.md](docs/managements/review-findings.md) | 问题台账：`rf-N` 编号与修复结论 |
 | 记录 | [changelog.md](docs/managements/changelog.md) | 版本变更记录 |
 | 记录 | [docs/plan/](docs/plan/) | 单项迭代的设计与实施计划（一个主题一个目录） |
+| 记录 | [docs/archive/](docs/archive/) | 已完成内容的归档：迭代设计、台账行与变更条目，一版一个目录（口径在 `README.md`） |
 
 `build` 与 `deliver` 结束时会把手稿与产物各存一份到 `bookwright/data/archive/<书>/<日期>/`
 （保留窗口取配置，缺省 45 天）。

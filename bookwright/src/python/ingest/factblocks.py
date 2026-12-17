@@ -27,10 +27,10 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import re
 from typing import TypedDict
 
-from lib import _config, _errors, _fsutil
+from lib import _config, _errors, _facts, _fsutil
 
 GENERATED_OPEN = "<!-- generated:{} -->"
-GENERATED_CLOSE = "<!-- /generated -->"
+GENERATED_CLOSE = _facts.CONTENTS_END
 GENERATED_OPEN_RE = re.compile(r"^<!--\s*generated:([\w.:-]+)\s*-->$")
 GENERATED_CLOSE_RE = re.compile(r"^<!--\s*/generated\s*-->$")
 BACKUP_SUBDIR = "generated-backup"
@@ -376,15 +376,50 @@ def restrict_plan(plan: MarkerPlan, blocks: dict[str, list[str]], wanted: list[s
     return unknown
 
 
+def scope_plan(
+    plan: MarkerPlan, blocks: dict[str, list[str]], declared: list[str] | None
+) -> list[str]:
+    """Narrow the plan to the blocks the chapter declares; return the names it lacks.
+
+    ``None`` means the chapter declared nothing, so the skeleton's whole set stands —
+    the behaviour every chapter had before it could pick. A declared list is the whole
+    allowance, and an empty one allows nothing: that chapter inserts no generated
+    block. A declared name the skeleton does not offer is returned rather than dropped,
+    because a typo in the table must not read as "this chapter does not need it".
+    """
+    if declared is None:
+        return []
+    allowed = set(declared)
+    plan["plan"] = [item for item in plan["plan"] if item["name"] in allowed]
+    return [name for name in declared if name not in blocks]
+
+
 def report_plan(
-    name: str, plan: MarkerPlan, blocks: dict[str, list[str]], unknown: list[str]
+    name: str,
+    plan: MarkerPlan,
+    blocks: dict[str, list[str]],
+    unknown: list[str],
+    declared: list[str] | None = None,
 ) -> None:
-    """One chapter's marker report: what it carries, what is missing, where it goes."""
-    missing = plan["missing"]
+    """One chapter's marker report: which blocks it may carry, what it is missing, where.
+
+    `declared` is the chapter's whitelist. ``None`` (nothing declared) counts every
+    block the skeleton offers; a list narrows the count and the missing list to what
+    the chapter is supposed to carry, so an appendix that asks for no block does not
+    read as an incomplete one.
+    """
+    allowed = None if declared is None else set(declared)
+    expected = [block for block in blocks if allowed is None or block in allowed]
+    carried = [block for block in expected if block in plan["present"]]
+    missing = [block for block in expected if block not in plan["present"]]
     print(
-        f"{name}: 标记 {len(plan['present'])}/{len(blocks)}"
+        f"{name}: 标记 {len(carried)}/{len(expected)}"
         + (f"｜缺 {', '.join(missing)}" if missing else "｜齐备")
     )
+    if declared is None:
+        print(f"  · 白名单未声明，按全量（{len(blocks)} 块）")
+    else:
+        print("  · 白名单：" + (", ".join(declared) if declared else "（空，本章不插生成块）"))
     for warning in ("unclosed", "duplicated"):
         if plan[warning]:
             print(f"  ! {warning}: {', '.join(plan[warning])}")
@@ -394,41 +429,71 @@ def report_plan(
         print(f"  + {item['name']} → 第 {item['line'] or '末尾'} 行（{item['anchor']}）")
 
 
-def marker_mode(chapters: list[dict], args, *, spec, skeleton_for, path_of) -> int:
+def _insert_one(
+    chapter: dict, args, *, spec, skeleton_for, path_of, declared_blocks, stamp: str
+) -> int:
+    """Plan and (with `--apply`) write one chapter's missing markers; 1 when written."""
+    name = chapter["file"]
+    if (args.only and name != args.only) or name not in spec:
+        return 0
+    skeleton = skeleton_for(chapter)
+    blocks = blocks_from_skeleton(skeleton)
+    headings = block_headings(skeleton)
+    path = path_of(name)
+    text = _fsutil.read_text(path) if os.path.isfile(path) else ""
+    asked = getattr(args, "at", None)
+    head = None
+    if asked:
+        head = section_head(text.splitlines(), asked)
+        if head is None:
+            raise _errors.ToolError(
+                f"{name}: --at 找不到标题「{asked}」；先用 --check-markers 看规划", 2
+            )
+    plan = plan_insertions(text, blocks, headings, head)
+    declared = declared_blocks.get(name)
+    unknown = restrict_plan(plan, blocks, selected_names(getattr(args, "block", None)))
+    unoffered = scope_plan(plan, blocks, declared)
+    if unoffered:
+        raise _errors.ToolError(
+            f"{name}: [chapters.generated_blocks] 声明了骨架没有的块：{', '.join(unoffered)}", 2
+        )
+    report_plan(name, plan, blocks, unknown, declared)
+    if not args.insert_markers or not plan["plan"] or not args.apply:
+        return 0
+    # the preview promises a backup, and a chapter is the reader's text: copy it aside
+    backup_existing(path, stamp)
+    _fsutil.ensure_dir(os.path.dirname(path))
+    _fsutil.write_text(path, insert_planned(text, plan, blocks))
+    return 1
+
+
+def marker_mode(
+    chapters: list[dict],
+    args,
+    *,
+    spec,
+    skeleton_for,
+    path_of,
+    declared_blocks: dict[str, list[str]],
+) -> int:
     """Report (and with `--apply` perform) marker insertion for every chapter.
 
     Kept here rather than in the chapter generator: the markers, their anchors and
     the insertion are one subject, and the generator only supplies the skeleton.
+
+    `declared_blocks` is the book's `[chapters.generated_blocks]` table. A chapter
+    listed there carries only the blocks it names, and an empty list means none: the
+    chapter's own declaration outranks the skeleton, so `--block` can narrow it but
+    never widen it. A chapter missing from the table declares nothing and keeps the
+    skeleton's whole set, the behaviour every chapter had before the table existed.
     """
     written = 0
     stamp = _time.strftime("%Y%m%d-%H%M%S")
     for chapter in chapters:
-        name = chapter["file"]
-        if (args.only and name != args.only) or name not in spec:
-            continue
-        skeleton = skeleton_for(chapter)
-        blocks = blocks_from_skeleton(skeleton)
-        headings = block_headings(skeleton)
-        path = path_of(name)
-        text = _fsutil.read_text(path) if os.path.isfile(path) else ""
-        asked = getattr(args, "at", None)
-        head = None
-        if asked:
-            head = section_head(text.splitlines(), asked)
-            if head is None:
-                raise _errors.ToolError(
-                    f"{name}: --at 找不到标题「{asked}」；先用 --check-markers 看规划", 2
-                )
-        plan = plan_insertions(text, blocks, headings, head)
-        unknown = restrict_plan(plan, blocks, selected_names(getattr(args, "block", None)))
-        report_plan(name, plan, blocks, unknown)
-        if not args.insert_markers or not plan["plan"] or not args.apply:
-            continue
-        # the preview promises a backup, and a chapter is the reader's text: copy it aside
-        backup_existing(path, stamp)
-        _fsutil.ensure_dir(os.path.dirname(path))
-        _fsutil.write_text(path, insert_planned(text, plan, blocks))
-        written += 1
+        written += _insert_one(
+            chapter, args, spec=spec, skeleton_for=skeleton_for, path_of=path_of,
+            declared_blocks=declared_blocks, stamp=stamp,
+        )
     if args.insert_markers and not args.apply:
         print("（只读预览；加 --apply 写入，写入前先备份）")
     if written:

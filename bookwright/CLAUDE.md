@@ -1,7 +1,7 @@
 # CLAUDE.md
 
-> 软件：bookwright — 源码分析成书工具 v0.8
-> 版本：v0.8
+> 软件：bookwright — 源码分析成书工具 v0.9
+> 版本：v0.9
 > 定位：工具链目录的工作约定；版本与其它文档同源，由 `src/python/lib/_version.py` 的 `TOOL_VERSION` 决定
 
 `bookwright/` 目录（通用成书工具链 + 它正在服务的这本书）的工作约定。**只放三种东西**：这一层才知道的判断
@@ -33,7 +33,8 @@
   换一本书 = 改配置 + `bookctl new`，不改代码。任何「因为上游是 X 所以特判」都算越界。
 - 判据三层与三个版本各有权威：归属见 `docs/managements/testplan.md` §2.1.1，
   版本事实位与命名规则见 `docs/managements/technical.md` 的「通用性」与 §9.x。
-  本文件只留两条结论：门禁阈值只能来自 `base.json` / `style.json` / `books/<书标识>/baselines/`，
+  本文件只留两条结论：门禁阈值只能来自 `book.toml` 的书级声明（区间类优先）/ `base.json` / `style.json` /
+  `books/<书标识>/baselines/` 的记录值，
   版本只认 `src/python/lib/_version.py` 的 `TOOL_VERSION`，书与源码的版本只作上下文、不参与命名。
 
 ### 门禁归属：书的检查是书的，工具链的门禁是工具链的
@@ -67,11 +68,12 @@
 
 ## 验证花费（这一层的事，文档里没有）
 
-跑之前先算预算，别拿全套代替一次编辑。档位的选择依据在 testplan §1.2，这里只补纪律。
+跑之前先算预算，别拿全套代替一次编辑。档位怎么选、每档跑什么只在 `testplan.md` §1.2 与
+`check_runner.MODES`，这里只补纪律。
 
-推送时不必自己选档：`pre-push` 跑 `--mode auto`，按 diff 的类别（文档 / 书籍内容 / 配置 /
+提交与推送都不必自己选档：两个钩子都跑 `--mode auto`（提交时只看暂存区），按 diff 的类别（文档 / 书籍内容 / 配置 /
 测试 / 工具链 / 混合）挑那一档。手稿改动只跑内容门禁，不跑单元套件；改工具链代码才跑 p0，
-混合或基础设施退回 p1。想指定档位时用 `scripts/check.sh <档位>`，档位名与含义以 `testplan.md` §1.2 为准。
+混合或基础设施退回 p1。想指定档位时用 `scripts/check.sh <档位>`。
 
 - **先量再跑**：`.venv/bin/python src/python/check_runner.py --estimate` 给出各档最近一次实测秒数，
   加一遍就是这一轮的预算。一轮只跑一个重活；同一 `HEAD`、干净工作区、窗口内已通过的档会被复用，
@@ -81,8 +83,8 @@
   不给命令套 `timeout=`。这条由 `check_architecture` 的 `WAIT` 判据兜住：`subprocess` 的 `timeout=`
   必须是命名常量或配置，`time.sleep` 只允许限速那一处。
 - **失败只重跑那一条**：`test_report.py last` 给出只含失败模块的 rerun 命令；整套重跑不给新信息。
-- **格式 churn 先清再动手**：`scripts/check-churn.sh` 列出（`git diff -w` 后差异消失）的文件逐个
-  `git checkout --` 复原，不带进提交，也不为它重跑验证。
+- **格式 churn 先清再动手**：`scripts/check-churn.sh` 列出的文件（空白差异，以及 `.py` 语法树逐字相等——
+  引号归一化也算）逐个 `git checkout --` 复原，不带进提交，也不为它重跑验证。
 
 ## 发现问题就立项
 
@@ -118,9 +120,14 @@
 ## 委派与收尾
 
 - 委派切片要小：一个子代理一批不超过 3 条改动，每多一条就多一轮它自己的全套验证。
+- **归档跟着台账走**：`plan-N`／`rf-N` 结项时，迭代目录、台账那一行、变更日志里点名叫它的条目
+  同一次迁进 `docs/archive/v<版本>/`（`core/docs_archive.py --topic <目录>` 默认就这么做，
+  口径见 `docs/archive/README.md`）。主文档只留在办的东西——`changelog.md` 当前段近乎空是正常状态，
+  发布时从归档汇编本版变更段。
 - **做完先改状态，再提交**：修完的 `rf-N` 从 `review-findings.md` 的待处理移进「已修复」，证据栏写「已修复／已核销」；
   完成的 `plan-N` 从 `plan.md` 的待办移进「已完成」，其迭代目录在 `docs/plan/<主题>/` 里的状态行同步；
   概述的「在办 N 项」与分档数字跟着改。`plan_coverage` 判红两种漏更新：在待处理里写「已修复」、已移进已修复却没有证据。
+  已完成／已修复行只追加到表尾（顺序即完成时间，`plan_coverage` 拦重排与中插），归档按原序搬移。
 - 改动做完就自己发出去：写进 `docs/managements/changelog.md`、用说明"为什么"的信息提交、推送。
 
 ## 硬性规则（编辑边界）
@@ -128,15 +135,23 @@
 - 配置只存在于 `books/<书标识>/meta/book.toml`、`data/config/base.json`、`data/config/style.json`、
   `data/language/*.json`；脚本一律经 `_config` 读取。手稿只在 `books/<书标识>/manuscript/`，
   产物只在 `books/<书标识>/dist/`（两者都是生成物，手改即失效）。
-- 工具链只放 `src/python/`（薄封装可放 `scripts/`）；测试只放 `src/test/`；会话产物放 `data/tmp/`。
+- 工具链只放 `src/python/`（薄封装可放 `scripts/`）；测试只放 `src/test/`；会话临时产物按归属放：工具链/树级的进 `data/tmp/`，书籍专属的进 `books/<书标识>/tmp/`。
   逐项归属以 `docs/managements/folder.md` 为准；运行工具的会话数据目录不主动写入。
 - 文档与代码注释不留过程痕迹（评审过程、批次编号、带日期的计划、完成清单）；版本历史只写
   `docs/managements/changelog.md`。追踪编号（`rf-N`、`plan-N`）只属于 `docs/managements/review-findings.md`
   与 `docs/managements/plan.md`。本文件同受 `audit/traces.py` 与 `audit/doc_drift.py` 管辖。
 
+## 提交按域拆开
+
+一次提交只落在一个域里。六个域与各自的路径只在 `testplan.md` §1.2 的表里；`core/commit_domain.py`
+在 `pre-commit` 里按同一张表判暂存路径，跨域即拒绝；变更日志与文件夹地图随任何域同行。
+
+**每个域跑哪一档、能跳过什么，唯一权威是 `docs/managements/testplan.md` §1.3**——那里还有三条顺序纪律（便宜先跑、昂贵构建只跑一次、台账改完先校验形状）——本文件只留这一条规则。
+书籍域永远单独成条：改稿、重记这本书的基线、改这本书的流程，都不与工具链改动混在同一次提交里。
+
 ## 分支与版本
 
 - `dev` 是开发分支：日常提交都落在这里；`master` 只接发布合并（发布时合并、打标签）。
 - 版本号只认 `src/python/lib/_version.py` 的 `TOOL_VERSION`；清单名与标签随它走，本文件的版本头与
-  其它文档一样由 `versions` 门禁比对（写错即红，不靠人记）。变更日志的当前段写正在开发的下一版，
-  发布时按它的号迁出。
+  其它文档一样由 `versions` 门禁比对（写错即红，不靠人记）。变更日志按「完成即归档」走：当前段只留在办，
+  已完成条目随其台账行迁进 `docs/archive/v<版本>/`，发布时从归档汇编本版变更段（口径见 `docs/archive/README.md`）。

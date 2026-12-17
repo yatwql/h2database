@@ -20,6 +20,7 @@ from __future__ import annotations
 import datetime
 import json
 import os
+from collections.abc import Container, Iterable
 
 from lib._lazy import config as _config
 
@@ -119,6 +120,53 @@ def ratchet(rows: dict[str, int], base: dict[str, int]) -> tuple[list[str], list
         if count > rows.get(name, 0)
     ]
     return over, shrunk
+
+
+def drift_pct() -> float:
+    """How far a reading may sit from its record before a gate names it for review."""
+    from lib import _config as config_module  # noqa: PLC0415 - resolved per call
+
+    try:
+        return float(config_module.THRESHOLDS.get("baseline_drift_pct", 20))
+    except (TypeError, ValueError):  # a mistyped knob is not a reason to lose the report
+        return 20.0
+
+
+def drift(measured: dict[str, float], recorded: dict[str, float], *, pct: float) -> list[str]:
+    """Recorded values today's reading has moved away from, past `pct` percent.
+
+    A ratchet answers one question — did a number rise past its record — and stays silent
+    about the opposite: a record the book has drifted far below. That silence is how a
+    stale baseline looks exactly like a held one, and the copies that go stale are the
+    ones nobody re-records (`comprehension.json` once sat many readings behind). This is
+    a prompt, never a verdict: a recorded value is a review decision, so the answer says
+    "look at this one", and re-recording stays something a person does with `--update-baseline`.
+    """
+    found: list[str] = []
+    for name, record in sorted(recorded.items()):
+        reading = measured.get(name)
+        if reading is None or not record:
+            continue
+        off = 100 * (float(reading) - float(record)) / float(record)
+        if abs(off) >= pct:
+            found.append(f"{name}: 记录 {record:g} → 实测 {reading:g}（{off:+.0f}%）")
+    return found
+
+
+def unrecorded(current: Iterable[str], recorded: Container[str]) -> list[str]:
+    """Names `current` holds that `recorded` does not, in `current`'s own order.
+
+    A baseline is a floor someone accepted, so a name it never recorded has no floor: the
+    gate that skips it lets the name through exactly like one that held its floor, and the
+    report is the only place that can tell the two apart. One answer for all three
+    readings -- an element a recorded row carries no count for, a chapter with no depth
+    row, a chapter with no ratio -- so they cannot drift into three spellings of "not
+    recorded yet".
+
+    The order is the caller's: `current` decides it, and a set has none to preserve. An
+    empty answer means there is nothing to name, which is why the callers stay silent.
+    """
+    return [name for name in current if name not in recorded]
 
 
 def save(name: str, keys: set[str], note: str = "") -> str:

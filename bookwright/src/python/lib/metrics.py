@@ -19,7 +19,7 @@ import os
 import re
 import zipfile
 
-from lib import _fsutil, _mdutil, pdf_layout
+from lib import _fsutil, _mdfigures, _mdutil, _sentences, pdf_fonts, pdf_layout
 from lib._lazy import config as _config
 
 FENCE_RE = re.compile(r"^\s*`{3}(\w*)")
@@ -48,6 +48,52 @@ def _blocks(lines: list[str]) -> tuple[list[bool], list[bool]]:
         if FENCE_RE.match(raw) and (index == 0 or not mask[index - 1]):
             opening[index] = True
     return mask, opening
+
+
+def _caption_shape(text: str, lines: list[str], mask: list[bool], figures: dict) -> dict:
+    """Caption length band, verb statistics and figure-form counts for one file."""
+    caption_re = figures["caption"]
+    caption_titles: list[str] = []
+    figure_refs = 0
+    for index, raw in enumerate(lines):
+        if mask[index]:
+            continue
+        match = caption_re.match(raw.strip())
+        stripped = raw.strip()
+        if match:
+            caption_titles.append(match.group(2).strip())
+        elif stripped and not stripped.startswith(("|", "#", "---")):
+            # a caption names its own figure; tables and headings are not prose
+            figure_refs += len(figures["reference"].findall(raw))
+    lengths = [len(title) for title in caption_titles]
+    preset = (_config.CAPTIONS.get("presets") or {}).get("normal") or {
+        "min_chars": 6,
+        "max_chars": 35,
+    }
+    verbs = tuple(_config.CAPTIONS.get("leading_verbs") or ())
+    vague = tuple(_config.CAPTIONS.get("vague_trailing") or ())
+    no_verb = 0
+    out_of_band = 0
+    for title in caption_titles:
+        length = len(title)
+        if not preset["min_chars"] <= length <= preset["max_chars"]:
+            out_of_band += 1
+            continue
+        if any(title.endswith(tail) and length - len(tail) <= 4 for tail in vague):
+            continue
+        if verbs and title[:2] not in verbs:
+            no_verb += 1
+    return {
+        "caption_min": min(lengths, default=0),
+        "caption_max": max(lengths, default=0),
+        "caption_count": len(lengths),
+        "caption_avg": round(sum(lengths) / len(lengths), 1) if lengths else 0,
+        "caption_out_of_band": out_of_band,
+        "caption_no_verb": no_verb,
+        "figure_refs": figure_refs,
+        "image_figures": sum(1 for line in lines if _mdutil.IMAGE_FIGURE_RE.match(line)),
+        "ascii_markers": text.count(_mdfigures.ASCII_MARK),
+    }
 
 
 def manuscript(path: str) -> dict:
@@ -150,6 +196,7 @@ def manuscript(path: str) -> dict:
     out.update(_table_shape(lines, mask))
     out.update(_fence_shape(lines, mask))
     out.update(_inline_shape(text))
+    out.update(_caption_shape(text, lines, mask, figures))
     out["chapters"] = _chapter_rows(lines, mask, ref_re)
     return out
 
@@ -262,18 +309,7 @@ def _pdf_faces(reader) -> dict[str, dict]:
         for key in resources.get("/Font") or {}:
             face = resources["/Font"][key].get_object()
             subtype = str(face.get("/Subtype", "?"))
-            try:
-                descriptor = (
-                    face["/DescendantFonts"][0].get_object().get("/FontDescriptor")
-                    if subtype == "/Type0"
-                    else face.get("/FontDescriptor")
-                )
-                embedded = bool(descriptor) and any(
-                    marker in descriptor.get_object()
-                    for marker in ("/FontFile", "/FontFile2", "/FontFile3")
-                )
-            except (KeyError, IndexError, AttributeError, TypeError):
-                embedded = False
+            embedded = bool(pdf_fonts.font_is_embedded(face))
             faces[str(face.get("/BaseFont", "?"))] = {"subtype": subtype, "embedded": embedded}
     return faces
 
@@ -314,13 +350,28 @@ def cjk_spacing(text: list[str]) -> float:
     return round(spaced_pairs / tight_pairs, 3) if tight_pairs else 0.0
 
 
+def _complete_rows(text: str) -> int:
+    """Lines the extractor returns as a whole table row: a pipe at both ends.
+
+    Counting every line with three pipes counted the *fragments* a wrapped ASCII table is
+    cut into, so one table read as eight rows on one page and as twelve on another — the
+    reading moved with pagination instead of with content. A row the extractor kept whole
+    starts and ends with a pipe; a fragment does not.
+    """
+    return sum(
+        1
+        for line in text.splitlines()
+        if line.strip().startswith("|") and line.strip().endswith("|") and line.count("|") >= 3
+    )
+
+
 def _pdf_text_layer(text: list[str]) -> dict:
     """Everything that can be read off the extracted text of every page."""
     joined = "\n".join(text)
     return {
         "chars": len(joined.replace(" ", "")),
         "cjk": len(_mdutil.CJK_RE.findall(joined)),
-        "pipe_rows": sum(1 for line in joined.splitlines() if line.count("|") >= 3),
+        "pipe_rows": _complete_rows(joined),
         "blank_pages": sum(1 for page_text in text if len(re.sub(r"\s", "", page_text)) < 30),
         "cjk_spacing": cjk_spacing(text),
     }
@@ -405,6 +456,9 @@ def pdf(path: str) -> dict:
         "pitch_pt": layout.get("pitch_pt", 0.0),
         "pitch_ratio": layout.get("pitch_ratio", 0.0),
         "prose_pitch_ratio": layout.get("prose_pitch_ratio", 0.0),
+        "prose_lines": layout.get("prose_lines", 0),
+        "code_lines": layout.get("code_lines", 0),
+        "sampled_pages": layout.get("sampled_pages", 0),
         "text_width_pt": layout.get("text_width_pt", 0.0),
         "not_embedded": sum(1 for face in faces.values() if not face["embedded"]),
         "type3": sum(1 for face in faces.values() if face["subtype"] == "/Type3"),
@@ -435,12 +489,13 @@ def epub(path: str) -> dict:
     )
     sizes = {name: archive.getinfo(name).file_size for name in parts}
     metadata: set[str] = set()
+    language = ""
     for name in names:
         if name.endswith(".opf"):
-            metadata = {
-                m.lower()
-                for m in re.findall(r"<dc:([a-z]+)", archive.read(name).decode("utf-8", "replace"))
-            }
+            opf = archive.read(name).decode("utf-8", "replace")
+            metadata = {m.lower() for m in re.findall(r"<dc:([a-z]+)", opf)}
+            found = re.search(r"<dc:language[^>]*>([^<]+)</dc:language>", opf)
+            language = found.group(1).strip() if found else ""
     stacks = {
         " ".join(match.split())
         for match in re.findall(r"font-family\s*:\s*([^;\}]+)", text + styles)
@@ -464,6 +519,7 @@ def epub(path: str) -> dict:
         "code": len(re.findall(r"<code\b", text)),
         "nav_links": len(re.findall(r"<a\s", text)),
         "metadata_fields": len(metadata),
+        "language": language,
         "headings": {f"h{level}": len(re.findall(rf"<h{level}\b", text)) for level in (1, 2, 3)},
         "avg_part_bytes": round(sum(sizes.values()) / len(sizes)) if sizes else 0,
         "chars": len(plain.replace(" ", "").replace("\n", "")),
@@ -512,7 +568,7 @@ def html(path: str) -> dict:
 def _prose_shape(lines: list[str], mask: list[bool], prose_index: list[int]) -> dict:
     """Paragraphs and sentences, the two units a reader's eye measures."""
     prose_text = "\n".join(lines[i] for i in prose_index)
-    sentences = [part for part in _mdutil.sentence_split_re().split(prose_text) if part.strip()]
+    sentences = [part for part in _sentences.sentence_split_re().split(prose_text) if part.strip()]
     paragraphs: list[str] = []
     buffer: list[str] = []
     for index, raw in enumerate(lines):
@@ -644,6 +700,7 @@ def markdown(path: str) -> dict:
             1 for i, raw in enumerate(lines) if not mask[i] and raw.strip().startswith("|")
         ),
         "figures": len(_mdutil.figure_shapes()["line"].findall(text)),
+        "image_figures": sum(1 for line in lines if _mdutil.IMAGE_FIGURE_RE.match(line)),
         "coords": len(ref_re.findall(text)),
         "symbols": len(_mdutil.SYMBOL_RE.findall(text)),
         "classes": len(_mdutil.CLASS_RE.findall(text)),

@@ -54,6 +54,11 @@ class ManuscriptMetricsTest(unittest.TestCase):
             fh.write(text)
         return path
 
+    def test_caption_vague_suffix_and_missing_verb_are_counted(self):
+        text = "# 第1章\n\n**图 1-1: 核心系统架构**\n\n**图 1-2: 随便一个标题**\n"
+        row = self.metrics.manuscript(self.write("ch1.md", text))
+        self.assertEqual(row["caption_no_verb"], 1)
+
     def test_one_file_counts_its_structure(self):
         row = self.metrics.manuscript(self.write("ch1.md", SAMPLE))
         self.assertEqual(row["fences"], 1)
@@ -208,6 +213,23 @@ class CjkSpacingTest(unittest.TestCase):
 
     def test_a_line_break_is_not_a_space_between_characters(self):
         self.assertEqual(self.metrics.cjk_spacing(["第一行中", "第二行文"]), 0.0)
+
+
+class PipeRowTest(unittest.TestCase):
+    """A whole table row counts once; a wrapped fragment is not a row of its own."""
+
+    def setUp(self):
+        self.mod = __import__("lib.metrics", fromlist=["_complete_rows"])
+
+    def test_a_whole_row_is_counted(self):
+        self.assertEqual(self.mod._complete_rows("| 甲 | 乙 | 丙 |"), 1)
+
+    def test_a_wrapped_fragment_is_not(self):
+        text = "优先队列排序  | | 类  | 方法\n| 甲 | 乙 | 丙 |"
+        self.assertEqual(self.mod._complete_rows(text), 1)
+
+    def test_a_line_without_pipes_at_both_ends_is_ignored(self):
+        self.assertEqual(self.mod._complete_rows("a | b | c | d"), 0)
 
 
 class ManuscriptEdgesTest(unittest.TestCase):

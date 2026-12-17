@@ -1,25 +1,28 @@
 # 实施与维护计划
 
-> 软件：bookwright — 源码分析成书工具 v0.8
-> 版本：v0.8
+> 软件：bookwright — 源码分析成书工具 v0.9
+> 版本：v0.9
 > 定位：在办事项的**时机档与逐项验收**——每项现状 / 动作 / 验收 / 事实位只在这里；
 > 不记设计细节（看 `technical.md`），也不存问题台账（看 `review-findings.md`）。
-> **编号源**：`plan-next = 60`（新增计划项取此编号，写入后更新为 +1；已用最大 plan-59，
+> **编号源**：`plan-next = 87`（新增计划项取此编号，写入后更新为 +1；已用最大 plan-86，
 > 递增保证唯一，归档不回收。编号与 `review-findings.md` 的 `rf-*` 是两套，互不占用）
 
 ---
 
 ## 概述
 
-在办 6 项：P3 1 项（**plan-59** 印刷版自适应）、P4 5 项（**plan-4**、**plan-6**、**plan-12** 先决门槛不在本仓；**plan-43**、**plan-50** 先决门槛是「`diagram_form` 是否切 `image`」的决定，暂缓）
+在办 5 项：P1 空、P2 空、P3 空、P4 5 项（**plan-4**、**plan-6**、**plan-12** 先决门槛不在本仓；**plan-43**、**plan-50** 先决门槛是「`diagram_form` 是否切 `image`」的决定，暂缓）
 单项的范围、验收与事实位只在本文维护；系统怎么搭见 `technical.md`，怎么验证见
 `testplan.md`。
 
 ---
 
-**状态词只有三个**：`待办`（P1–P4，按时机分档）、`已完成`（当前版本，发布时随快照归档）、
-`归档`（`docs/archive/` 下的历史计划）。一项完成后从待办表删除、进「已完成」，
-发布后整表移入归档——不写「已解决」「已处理」「待归档」等同义词。
+**状态词只有四个**：`待办`（P1–P4，按时机分档）、`进行中`（已有一部分落地，余下仍开放）、
+`已完成`（当前版本，已完成内容可随时迁入当前版本目录）、`归档`（`docs/archive/` 下的历史计划）。一项完成后从待办表删除、
+进「已完成」；已完成的行**随时**可迁入当前版本目录（`0.9-dev` → `docs/archive/v0.9/`），发布时再把剩下的整段
+快照一并迁出——不写「已解决」「已处理」「待归档」等同义词。`已完成` 表按完成先后**追加到表尾**，不重排、不在表中间插行——
+行序就是完成时间的记录，归档按原序搬移。`进行中` 有义务：
+状态行各用一句说清**已落地的是什么**与**仍开的是什么**，两句缺一句就等于没标状态。
 
 ## 当前迭代待办
 
@@ -33,22 +36,6 @@
 
 ### P3 — 预期实施，有空时安排
 
-（当前为空。）
-
-#### `plan-59` 印刷版自适应：块级适配到顶之后再决定，整章缩放必须点名触发块
-**算力**：中（工具链）——一个「点名触发块」的读数 + 分块适配策略；存量是四章的宽度决策。
-**状态**：进行中（动作①已完成：`pdf_part_scale` 对每个低于下限的 part 列出仍超宽的块并给比例，无块时写明「块级适配已到顶」；动作②已完成：列宽按内容 water-filling、表内断行取代缩字号、门槛 3 列；7 章整章缩放清零，代价是标准版 +121 页，已评审接受；③④待办）。
-
-**现状**：块级适配已经在了（`layout_print_fit_blocks`、`lib/layout.py` 的 `print_block_fit`／`print_text_fit_overflows`：按字形量宽、缩到可读下限 `layout_print_code_min_px` 为止），但标准版仍有四个 part 被整章缩小：第 7 章 **0.667**（54 页）、第 2 章 0.772（32 页）、第 6 章 **0.780**（186 页）、附录 A 0.790（35 页）——合计约 **307 页，占全书 36%**，正文等效字号从 12pt 掉到 8.0–9.5pt。说明这些章里存在「缩到下限仍比栏宽」的块，而现在的读数是整章缩放值，不说是哪一块。
-
-**动作**：① `audit/pdf_part_scale.py` 在 part 低于下限时点名**触发块**：用 `print_text_fit_overflows` 把该章里仍超宽的块列出来（块的首行文本 + 超宽比例），让「该改哪一块」可判；② 按块类别定适配策略，能适配就不缩整章——表格允许单元格内断行（`overflow-wrap:anywhere`）并把列宽按内容重新分配；清单在栏宽处硬折行并保留坐标；图（框线/树线）不折行，只能重画得更窄；③ 以上都到顶时才允许缩整章，并在读数里写明「因哪一块」。
-
-**验收**：`pdf_part_scale` 的输出对每个低于下限的 part 都点名至少一个触发块，或写明「块级适配已到顶」；四章按策略处置后，被整章缩小的页数下降（记录在 `state/pdf-part-scale.json`，棘轮只许收紧）；`verify_pdf --print` 的 `DENSITY`／`CODE_LEAD`／`PAGES` 仍绿。
-
-**前置**：无。
-
-**事实位**：`docs/plan/print-density/`（若新建）、`lib/layout.py`、`render/html_shell.py`、`render/pdf_split.py`、`audit/pdf_part_scale.py`、`state/pdf-part-scale.json`。
-
 ### P4 — 先决门槛未过，暂缓
 
 入选标准：先决条件不在本仓或尚未具备。
@@ -56,7 +43,7 @@
 #### `plan-4` 语言包扩展（第二语种）
 **状态**：待办。
 
-**现状**：先决门槛未过：第二语种的手稿尚不存在，换掉语言包后没有真实语种的正文可验证「双语等价性」；`data/language/` 目前只有 `zh.json`。取词改造已落地一半：图号标签与分隔符已由语言包 `figures` 段提供（台账 `rf-279`），其余取词仍在脚本里。
+**现状**：先决门槛未过：第二语种的手稿尚不存在，换掉语言包后没有真实语种的正文可验证「双语等价性」；`data/language/` 目前只有 `zh.json`。图号标签与分隔符已由语言包 `figures` 段提供，其余取词仍在脚本里。
 
 **动作**：按 `docs/plan/language-pack/` 分阶段推进（判据取值改造 → schema 冻结 → 第二语种包与骨架 → 双语等价性判据 → 产物与交付）：先把取词从脚本挪进语言包且中文版行为零变化，再上第二语种。
 
@@ -69,7 +56,7 @@
 #### `plan-6` 图示升级（ASCII → 结构化图）
 **状态**：待办。
 
-**现状**：阶段 1–4 的判据齐（`diagrams.py` 计图片型图源、PDF 侧认矢量、EPUB 侧 `IMAGES` 判据＝图片资源数 == 合并稿图片引用数）；试点为 `ch7` 四张（图 7-5、7-8、7-11、7-75）以资产形态入书，`--check` 逐字节一致，三个出口与 `diagrams.py`、`figures.py` 全绿（HTML／EPUB／PDF 的体积与页数读数见 `design.md` §6.5）。未决两条：载体（SVG／位图／布局引擎自绘）与随之而来的验证方式（`verify_pdf` 只认文字层与字体）没定，按画法的铺开规模上限也没定；确定性生成（依赖图、调用链）仍走 ASCII，受 `ascii_max_cols` 与 `diagrams.py` 约束。
+**现状**：判据已齐（`diagrams.py` 计图片型图源、PDF 侧认矢量、EPUB 侧 `IMAGES` 判据＝图片资源数 == 合并稿图片引用数）；`ch7` 四张试点图（7-5、7-8、7-11、7-75）以资产形态入书，`--check` 逐字节一致，三个出口与 `diagrams.py`、`figures.py` 全绿（HTML／EPUB／PDF 的体积与页数读数见 `design.md` §6.5）。未决两条：载体（SVG／位图／布局引擎自绘）与随之而来的验证方式（`verify_pdf` 只认文字层与字体）没定，按画法的铺开规模上限也没定；确定性生成（依赖图、调用链）仍走 ASCII，受 `ascii_max_cols` 与 `diagrams.py` 约束。
 
 **动作**：按 `docs/plan/diagram-upgrade/` 分阶段推进（门禁判据先行 → HTML → PDF → EPUB → 试点），先定载体与画法两条，再定下一批范围；「四项读数不过就停在试点」的判据见 `design.md` §6.5。
 
@@ -82,7 +69,7 @@
 #### `plan-12` C 语言源码解析（源码树 → 书）
 **状态**：待办。
 
-**现状**：阶段 1–4 完成（`ingest/languages/c.py` 按目录切包、头文件声明即 public、引号 `#include` 解析、清单与大纲可用）；阶段 5 未做，门槛不在代码：本仓库只带被分析的那棵 Java 树，没有真实 C 树可跑，`digest.py` 换树要先有 `[sources].src_main` 指向的 C 工程。
+**现状**：分析器与登记已具备（`ingest/languages/c.py` 按目录切包、头文件声明即 public、引号 `#include` 解析、清单与大纲可用）；阶段 5 未做，门槛不在代码：本仓库只带被分析的那棵 Java 树，没有真实 C 树可跑，`digest.py` 换树要先有 `[sources].src_main` 指向的 C 工程。
 
 **动作**：按 `docs/plan/c-language/` 跑阶段 5：用一棵真实 C 树跑 `digest.py → outline.py → chapters.py`，填好 `book.toml [chapters.packages]` 后跑 `make.py check`。
 
@@ -122,6 +109,11 @@
 
 ## 已完成
 
+| # | 项 | 验收 |
+| --- | --- | --- |
+
+本版本更早的已完成条目见 [`archived_plan.0.9.md`](../archive/v0.9/archived_plan.0.9.md)。
+
 ## 归档
 - [`archived_plan.0.1.md`](../archive/v0.1/archived_plan.0.1.md) — 0.1
 - [`archived_plan.0.2.md`](../archive/v0.2/archived_plan.0.2.md) — 0.2
@@ -131,3 +123,5 @@
 - [`archived_plan.0.6.md`](../archive/v0.6/archived_plan.0.6.md) — 0.6
 - [`archived_plan.0.7.md`](../archive/v0.7/archived_plan.0.7.md) — 0.7
 - [`archived_plan.0.8.md`](../archive/v0.8/archived_plan.0.8.md) — 0.8
+- [`archived_plan.0.9.md`](../archive/v0.9/archived_plan.0.9.md) — 0.9
+- [`archived_plan.0.9.md`](../archive/v0.9/archived_plan.0.9.md) — 0.9

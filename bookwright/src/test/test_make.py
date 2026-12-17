@@ -51,6 +51,10 @@ class MakeDriverTest(unittest.TestCase):
         steps = self.make._select(self.args(command="build", only="to_html,to_pdf", skip="to_pdf"))
         self.assertEqual([name for name, *_ in steps], ["to_html"])
 
+    def test_a_category_and_only_both_narrow_the_selection(self):
+        steps = self.make._select(self.args(command="check", category="build", only="to_html"))
+        self.assertEqual([name for name, *_ in steps], ["to_html"])
+
     def test_unknown_step_is_rejected(self):
         with self.assertRaises(SystemExit):
             self.make._select(self.args(only="nopy"))
@@ -270,8 +274,9 @@ class MakeDriverTest(unittest.TestCase):
             redirect_stdout(io.StringIO()),
         ):
             self.make.coverage(**kwargs)
-        # the first call erases stale data; the one that names the tier is the measured run
-        return next(command for command in calls if "run" in command)
+        # the first call erases stale data; the measured run is the one that names the
+        # suite (serial `coverage run` or the pytest-cov sharded command)
+        return next(command for command in calls if command[-1].endswith("test"))
 
     def test_coverage_default_measures_the_fast_tier_only(self):
         self.assertIn("tier_fast", self._cover())

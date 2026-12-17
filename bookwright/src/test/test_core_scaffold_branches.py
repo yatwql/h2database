@@ -89,7 +89,7 @@ class ScaffoldBranchesTest(unittest.TestCase):
             self.mod.scaffold(self.target(), "新书", "zh", True)
         self.assertIn("cannot list", str(caught.exception))
 
-    def test_scaffolding_writes_the_five_documentside_files(self):
+    def test_scaffolding_writes_the_five_document_side_files(self):
         created = self.mod.scaffold(self.target(), "新书", "zh", False)
         for rel in (
             "data/book/book.toml",
@@ -102,6 +102,15 @@ class ScaffoldBranchesTest(unittest.TestCase):
                 self.assertIn(rel, created)
                 self.assertTrue(os.path.isfile(os.path.join(self.target(), rel)))
 
+    def test_the_book_gets_its_own_content_process_note(self):
+        """The order a book is edited in belongs to the book, not to the toolchain's docs."""
+        created = self.mod.scaffold(self.target(), "新书", "zh", False)
+        rel = "data/book/content-process.md"
+        self.assertIn(rel, created)
+        text = open(os.path.join(self.target(), rel), encoding="utf-8").read()
+        self.assertIn("check-content-edit", text)
+        self.assertIn("judgement_map", text)
+
     def test_scaffolding_twice_keeps_the_first_copy(self):
         self.mod.scaffold(self.target(), "新书", "zh", False)
         panic = os.path.join(self.target(), "data", "book", "book.toml")
@@ -111,6 +120,140 @@ class ScaffoldBranchesTest(unittest.TestCase):
         self.assertEqual(created, [])
         with open(panic, encoding="utf-8") as fh:
             self.assertEqual(fh.read(), before)
+
+    def test_a_missing_packaged_language_pack_falls_back_to_the_tree_copy(self):
+        tree = os.path.join(self.tmp.name, "pack-tree")
+        pack = os.path.join(tree, "data", "language", "zh.json")
+        os.makedirs(os.path.dirname(pack), exist_ok=True)
+        with open(pack, "w", encoding="utf-8") as fh:
+            json.dump({"sections": {"summary": "小结"}}, fh, ensure_ascii=False)
+        missing = os.path.join(tree, "packaged", "zh.json")
+        with (
+            mock.patch.object(self.mod._config, "default_path", return_value=missing),
+            mock.patch.object(
+                self.mod, "policy_dir", return_value=os.path.join(tree, "data", "config")
+            ),
+        ):
+            produced = self.mod._language_pack("en")
+        self.assertEqual(produced["code"], "en")
+        self.assertEqual(produced["sections"], {"summary": "小结"})
+
+    def test_a_book_inside_the_container_keeps_policy_with_the_tree(self):
+        tree = os.path.join(self.tmp.name, "container")
+        os.makedirs(os.path.join(tree, "data", "config"))
+        target = os.path.join(tree, "data", "books", "new-book")
+        rel = self.mod.rel_paths(target)
+        self.assertEqual(rel["book"], "book")
+        self.assertEqual(rel["manuscript"], "manuscript")
+        self.assertEqual(rel["templates"], "templates")
+        self.assertEqual(rel["config"], os.path.join("..", "..", "..", "data", "config"))
+        self.assertEqual(rel["language"], os.path.join("..", "..", "..", "data", "language"))
+
+    def test_policy_dir_is_the_directory_holding_the_config_file(self):
+        with mock.patch.object(
+            self.mod._config, "config_path", return_value="/tree/data/config/base.json"
+        ):
+            self.assertEqual(self.mod.policy_dir(), "/tree/data/config")
+
+    def test_policy_dir_answers_without_parsing_a_broken_config(self):
+        broken = self.mod._config.ConfigError("bad policy")
+        with (
+            mock.patch.object(self.mod._config, "config_path", side_effect=broken),
+            mock.patch.object(self.mod._config, "resolve_book_root", return_value="/tree/books/x"),
+            mock.patch.object(self.mod._config, "tree_root_of", return_value="/tree"),
+        ):
+            self.assertEqual(self.mod.policy_dir(), os.path.join("/tree", "data", "config"))
+
+    def test_template_source_falls_back_to_the_tree_when_packaged_is_absent(self):
+        tree = os.path.join(self.tmp.name, "tpl-tree")
+        candidate = os.path.join(tree, "data", "templates", "templates.toml")
+        os.makedirs(os.path.dirname(candidate), exist_ok=True)
+        with open(candidate, "w", encoding="utf-8") as fh:
+            fh.write("tree copy")
+        missing = os.path.join(tree, "packaged", "templates.toml")
+        with (
+            mock.patch.object(self.mod._config, "default_path", return_value=missing),
+            mock.patch.object(
+                self.mod, "policy_dir", return_value=os.path.join(tree, "data", "config")
+            ),
+        ):
+            self.assertEqual(self.mod.template_source(), candidate)
+
+    def test_template_source_returns_the_packaged_path_when_the_tree_has_none(self):
+        tree = os.path.join(self.tmp.name, "empty-tpl-tree")
+        missing = os.path.join(tree, "packaged", "templates.toml")
+        with (
+            mock.patch.object(self.mod._config, "default_path", return_value=missing),
+            mock.patch.object(
+                self.mod, "policy_dir", return_value=os.path.join(tree, "data", "config")
+            ),
+        ):
+            self.assertEqual(self.mod.template_source(), missing)
+
+    def test_an_english_style_with_captions_clears_the_chinese_phrase_lists(self):
+        with open(self.mod._config.default_path("style.json"), encoding="utf-8") as fh:
+            style = json.load(fh)
+        style["captions"] = {
+            "leading_verbs": ["甲"],
+            "vague_trailing": ["乙"],
+            "keep": "值",
+        }
+        with self.only_packaged("style.json", json.dumps(style, ensure_ascii=False)):
+            produced = self.mod.style_for("en")
+        self.assertEqual(
+            produced["captions"],
+            {"leading_verbs": [], "vague_trailing": [], "keep": "值"},
+        )
+
+    def test_a_non_table_section_in_the_style_template_is_left_alone(self):
+        with open(self.mod._config.default_path("style.json"), encoding="utf-8") as fh:
+            style = json.load(fh)
+        style["limits"] = "keep-me"
+        with self.only_packaged("style.json", json.dumps(style, ensure_ascii=False)):
+            produced = self.mod.style_for("zh")
+        self.assertEqual(produced["limits"], "keep-me")
+        self.assertEqual(produced["thresholds"], {})
+
+    def test_copy_manuscript_copies_the_active_chapters(self):
+        target = self.target("copied")
+        created = self.mod.scaffold(target, "新书", "zh", True)
+        self.assertIn("data/manuscript/ch1-test.md", created)
+        self.assertTrue(os.path.isfile(os.path.join(target, "data", "manuscript", "ch1-test.md")))
+
+    def test_with_source_line_appends_the_table_when_the_file_has_none(self):
+        text = self.mod._with_source_line(
+            '[book]\ntitle = "旧书"\n', "src_main", 'src_main = "src"'
+        )
+        self.assertTrue(text.endswith('[sources]\nsrc_main = "src"\n'))
+        self.assertIn("[book]", text)
+
+    def test_a_book_in_a_repository_finds_the_shared_workflow_directory(self):
+        repo = os.path.join(self.tmp.name, "repo")
+        book = os.path.join(repo, "books", "sample")
+        os.makedirs(os.path.join(repo, ".github", "workflows"))
+        expected = os.path.join(repo, ".github", "workflows", "book-sample-content.yml")
+        self.assertEqual(self.mod.content_workflow_path(book), expected)
+
+    def test_write_content_workflow_creates_the_book_job_once(self):
+        repo = os.path.join(self.tmp.name, "wf-repo")
+        os.makedirs(os.path.join(repo, ".github", "workflows"))
+        book = os.path.join(repo, "books", "sample")
+        path = self.mod.write_content_workflow(book)
+        expected = os.path.join(repo, ".github", "workflows", "book-sample-content.yml")
+        self.assertEqual(path, expected)
+        with open(path, encoding="utf-8") as fh:
+            text = fh.read()
+        self.assertIn("name: Book content (sample)", text)
+        self.assertEqual(self.mod.write_content_workflow(book), "")
+
+    def test_create_book_appends_the_content_workflow_when_the_repo_has_one(self):
+        repo = os.path.join(self.tmp.name, "cb-repo")
+        os.makedirs(os.path.join(repo, ".github", "workflows"))
+        base = os.path.join(repo, "books")
+        _root, created = self.mod.create_book("Workflow Book", base_dir=base)
+        workflow = os.path.join(repo, ".github", "workflows", "book-workflow-book-content.yml")
+        self.assertIn(workflow, created)
+        self.assertTrue(os.path.isfile(workflow))
 
     def test_a_repository_is_recorded_as_repo_and_a_directory_as_src_main(self):
         book = self.target("target")

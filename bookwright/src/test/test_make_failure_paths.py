@@ -269,6 +269,23 @@ class MakeEdgePathsTest(unittest.TestCase):
             self.assertEqual(self.make._run_steps(self.args(timings=False)), 0)
         self.assertIn("ok   demo (1.50s)", buffer.getvalue())
 
+    def test_a_passing_run_prints_the_artifacts_and_renderer_decisions(self):
+        buffer = io.StringIO()
+        with (
+            mock.patch.object(self.make, "_select", return_value=[("demo", "x", (), "build")]),
+            mock.patch.object(self.make, "run_step", return_value=("demo", 0, 1.5)),
+            mock.patch.object(self.make._stages, "artifact_lines", return_value=["dist/a.pdf"]),
+            mock.patch.object(self.make._stages, "weld_lines", return_value=["weld 1"]),
+            mock.patch.object(self.make._stages, "scale_lines", return_value=["scale 1"]),
+            redirect_stdout(buffer),
+        ):
+            self.assertEqual(self.make._run_steps(self.args()), 0)
+        output = buffer.getvalue()
+        self.assertIn("=== 产物（1） ===", output)
+        self.assertIn("  dist/a.pdf", output)
+        self.assertIn("  weld 1", output)
+        self.assertIn("  scale 1", output)
+
     def test_timings_adds_the_total(self):
         buffer = io.StringIO()
         with (
@@ -284,6 +301,7 @@ class MakeEdgePathsTest(unittest.TestCase):
             mock.patch.dict(self.make._config.POLICY, {"toolchain": {"test_timeout_s": 120}}),
             mock.patch.dict(os.environ),
             mock.patch.object(self.make, "coverage", return_value=0) as covered,
+            mock.patch.object(self.make, "_run_tool", return_value=0) as reported,
             mock.patch.object(self.make, "mutation", return_value=0) as mutated,
         ):
             self.assertEqual(self.make.main(["cover"]), 0)
@@ -296,7 +314,19 @@ class MakeEdgePathsTest(unittest.TestCase):
             [120.0, _runner.DEFAULT_STEP_TIMEOUT_S],
         )
         self.assertEqual([call.kwargs["full"] for call in covered.call_args_list], [False, True])
+        self.assertEqual(reported.call_count, 2)
+        self.assertEqual(reported.call_args.args[0], "audit/coverage_report.py")
         mutated.assert_called_once()
+
+    def test_a_failed_cover_does_not_rewrite_the_report(self):
+        with (
+            mock.patch.dict(self.make._config.POLICY, {"toolchain": {"test_timeout_s": 120}}),
+            mock.patch.dict(os.environ),
+            mock.patch.object(self.make, "coverage", return_value=2),
+            mock.patch.object(self.make, "_run_tool") as reported,
+        ):
+            self.assertEqual(self.make.main(["cover"]), 2)
+        reported.assert_not_called()
 
 if __name__ == "__main__":
     unittest.main()

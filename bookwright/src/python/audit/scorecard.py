@@ -132,7 +132,10 @@ def interaction_score() -> tuple[int, list[str]]:
 
 def code_score() -> tuple[int, list[str]]:
     notes: list[str] = []
-    code, _out = _run(["uvx", "ruff", "check", PY_REL, TEST_REL])
+    # The toolchain's own ruff, not one fetched off the network: `uvx ruff` resolves the
+    # newest release, so the release score moved when ruff shipped a new rule and not when
+    # the code changed. The pinned version is `requirements-dev.txt`.
+    code, _out = _run([sys.executable, "-m", "ruff", "check", PY_REL, TEST_REL])
     points = 50 if code == 0 else 20
     if code != 0:
         notes.append("ruff findings")

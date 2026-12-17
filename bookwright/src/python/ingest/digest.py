@@ -22,6 +22,7 @@ Usage:
 from __future__ import annotations
 
 import argparse
+import datetime
 import json
 import os
 import sys
@@ -56,6 +57,7 @@ def digest(root: str, selected: list[str] | None = None) -> dict:
         "root": os.path.abspath(root),
         "source_version": _config.source_version(root),
         "source_digest": "",
+        "updated_at": datetime.date.today().isoformat(),
         "tool_version": _config.tool_version(),
         "languages": langs,
         "invariant_words": [],
@@ -100,6 +102,7 @@ def merge_roots(per_root: list[tuple[str, dict]]) -> dict:
     report the other.
     """
     merged: dict = {
+        "updated_at": datetime.date.today().isoformat(),
         "roots": {},
         "languages": sorted(
             {lang for _label, inv in per_root for lang in (inv.get("languages") or [])}

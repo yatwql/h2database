@@ -15,11 +15,15 @@ _sys.path.insert(0, _os.path.dirname(_os.path.dirname(_os.path.abspath(__file__)
 import glob as _glob
 import json as _json
 import os
+import subprocess
 import time as _time
 
 from lib import _config, _facts, _fsutil, _mdutil, _source_state
 
 _fsutil.pin_stdout_utf8()
+
+# How long `git log` may take before the cover falls back to the inventory stamp.
+GIT_TIMEOUT = 20
 
 docs_dir = _config.TOOLCHAIN_ROOT
 src_dir = _config.MANUSCRIPT_DIR
@@ -99,6 +103,37 @@ def _language_label() -> str:
     return languages[0].capitalize() if len(languages) == 1 else ""
 
 
+def _source_changed_date() -> str:
+    """The date the analysed tree last changed, read from its own history.
+
+    The cover's row is called 源码变更, so it has to answer a question about the source:
+    the last commit that touched that tree. The inventory's file timestamp answers a
+    different question (when this toolchain last re-read the tree) and used to be printed
+    here instead — it moves on every re-ingest, whether or not a line of the source did.
+    """
+    try:
+        tree = _config.source_tree("src_main")
+    except _config.ConfigError:
+        return ""
+    # The tree may be its own checkout or a directory inside a larger one; the date has to
+    # be the last change *to this subtree*, so walk up to the repository and keep the path.
+    root = tree
+    while os.path.dirname(root) != root and not os.path.isdir(os.path.join(root, ".git")):
+        root = os.path.dirname(root)
+    pathspec = os.path.relpath(tree, root) or "."
+    try:
+        result = subprocess.run(
+            ["git", "-C", root, "log", "-1", "--format=%cs", "--", pathspec],
+            capture_output=True,
+            text=True,
+            timeout=GIT_TIMEOUT,
+            check=False,
+        )
+    except (OSError, subprocess.SubprocessError):
+        return ""
+    return (result.stdout or "").strip()
+
+
 def source_facts() -> dict[str, str]:
     """The source-info table's values, as the tokens the render resolves.
 
@@ -132,7 +167,11 @@ def source_facts() -> dict[str, str]:
     if inventory and os.path.isfile(inventory_path):
         stamp = _time.strftime("%Y-%m-%d", _time.localtime(os.path.getmtime(inventory_path)))
     rows = _config.book_section("cover")
-    changed = str(rows.get("changed_note") or "") or (f"{stamp}（源清单刷新）" if stamp else "")
+    changed = (
+        str(rows.get("changed_note") or "")
+        or _source_changed_date()
+        or (f"{stamp}（源清单刷新）" if stamp else "")
+    )
     suffix = f" {language}" if language else ""
     values = {
         "source_version": version if version != "unknown" else "",

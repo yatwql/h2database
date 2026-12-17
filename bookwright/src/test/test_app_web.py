@@ -232,6 +232,219 @@ class WebConsoleTest(unittest.TestCase):
         self.assertIn("bye", buffer.getvalue())
 
 
+class SnapshotRoutesTest(unittest.TestCase):
+    """The snapshot routes only parse and answer; the service supplies every word.
+
+    The replies are pinned here as `actions.run`'s return values, because that is the
+    boundary: what the page gets is the service's sentence, unchanged, plus the status
+    the page keys its overwrite/restore question on.
+    """
+
+    @classmethod
+    def setUpClass(cls):
+        cls.tmp = tempfile.TemporaryDirectory()
+        cls.root = _fixture.build_book(cls.tmp.name)
+        cls.web = _fixture.load_module(cls.root, "web")
+        cls.httpd = server.ThreadingHTTPServer(("127.0.0.1", 0), cls.web.Handler)
+        cls.port = cls.httpd.server_address[1]
+        cls.thread = threading.Thread(target=cls.httpd.serve_forever, daemon=True)
+        cls.thread.start()
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.httpd.shutdown()
+        cls.httpd.server_close()
+        cls.thread.join(timeout=5)
+        cls.tmp.cleanup()
+
+    def request(self, method: str, path: str, body: bytes | None = None):
+        conn = http.client.HTTPConnection("127.0.0.1", self.port, timeout=30)
+        headers = {"Content-Type": "application/json"} if body is not None else {}
+        conn.request(method, path, body=body, headers=headers)
+        response = conn.getresponse()
+        payload, status = response.read(), response.status
+        conn.close()
+        return status, payload
+
+    def post(self, path: str, payload: dict):
+        return self.request("POST", path, json.dumps(payload).encode())
+
+    def test_the_listing_is_what_the_service_says(self):
+        one = {"label": "2026-06-15-a", "kind": "pair", "companions": ["x"], "holds": "manuscript",
+               "batch_agrees": True, "files": 2, "bytes": 30}
+        with mock.patch.object(self.web.snapshots, "list_snapshots", return_value=[one]):
+            status, raw = self.request("GET", "/api/snapshots")
+        self.assertEqual(status, 200)
+        self.assertEqual(json.loads(raw)["snapshots"], [one])
+
+    def test_the_trash_listing_is_what_the_service_says(self):
+        one = {"entry": "a-20260101-010101", "name": "a", "label": "a",
+               "deleted_at": "2026-01-01T01:01:01", "files": 1, "bytes": 9}
+        with mock.patch.object(self.web.snapshots, "list_trash", return_value=[one]):
+            status, raw = self.request("GET", "/api/snapshots/trash")
+        self.assertEqual(status, 200)
+        self.assertEqual(json.loads(raw)["trash"], [one])
+
+    def test_each_kind_reaches_its_own_action_with_both_switches(self):
+        cases = {
+            "manuscript": "snapshot-manuscript",
+            "artifacts": "snapshot-artifacts",
+            "pair": "snapshot-pair",
+        }
+        for kind, action in cases.items():
+            with mock.patch.object(self.web.actions, "run", return_value=(0, "已建立")) as run:
+                status, raw = self.post(
+                    "/api/snapshots", {"kind": kind, "label": "L", "force": True, "suffix": False}
+                )
+            self.assertEqual(status, 200)
+            self.assertEqual(json.loads(raw)["output"], "已建立")
+            self.assertEqual(run.call_args.args[0], action)
+            self.assertEqual(run.call_args.kwargs["label"], "L")
+            self.assertTrue(run.call_args.kwargs["force"])
+            self.assertFalse(run.call_args.kwargs["suffix"])
+
+    def test_an_unknown_kind_is_400_and_runs_nothing(self):
+        with mock.patch.object(self.web.actions, "run") as run:
+            status, _raw = self.post("/api/snapshots", {"kind": "everything"})
+        self.assertEqual(status, 400)
+        run.assert_not_called()
+
+    def test_a_refusal_answers_409_so_the_page_can_offer_the_overwrite(self):
+        with mock.patch.object(
+            self.web.actions, "run", return_value=(2, "快照 L 已经存在；同名不覆盖")
+        ):
+            status, raw = self.post("/api/snapshots", {"kind": "artifacts", "label": "L"})
+        self.assertEqual(status, 409)
+        self.assertIn("已经存在", json.loads(raw)["output"])
+
+    def test_delete_and_restore_and_empty_reach_their_actions(self):
+        for path, payload, action in (
+            ("/api/snapshots/delete", {"label": "a"}, "snapshot-delete"),
+            ("/api/snapshots/restore", {"label": "a", "force": True}, "snapshot-restore"),
+            ("/api/snapshots/empty-trash", {}, "snapshot-empty-trash"),
+        ):
+            with mock.patch.object(self.web.actions, "run", return_value=(0, "好")) as run:
+                status, _raw = self.post(path, payload)
+            self.assertEqual(status, 200)
+            self.assertEqual(run.call_args.args[0], action)
+
+    def test_the_archive_listing_and_its_trash_are_what_the_service_says(self):
+        one = {"date": "2026-12-01", "kinds": ["dist"], "files": 2, "bytes": 20, "retention_days": 45}
+        gone = {"entry": "2026-12-01-20261202-101010", "date": "2026-12-01", "files": 2, "bytes": 20}
+        with mock.patch.object(self.web.archives, "list_archives", return_value=[one]):
+            status, raw = self.request("GET", "/api/archives")
+        self.assertEqual(status, 200)
+        self.assertEqual(json.loads(raw)["archives"], [one])
+        with mock.patch.object(self.web.archives, "trash", return_value=[gone]):
+            status, raw = self.request("GET", "/api/archives/trash")
+        self.assertEqual(status, 200)
+        self.assertEqual(json.loads(raw)["trash"], [gone])
+
+    def test_a_payload_that_does_not_parse_runs_no_archive_verb(self):
+        with mock.patch.object(self.web.actions, "run") as run:
+            status, _raw = self.request("POST", "/api/archives/restore", b"{not json")
+        self.assertEqual(status, 400)
+        run.assert_not_called()
+
+    def test_an_archive_payload_that_is_not_an_object_runs_no_verb(self):
+        for path in ("/api/archives/delete", "/api/archives/restore"):
+            with self.subTest(path=path):
+                with mock.patch.object(self.web.actions, "run") as run:
+                    status, _raw = self.request("POST", path, b"[1, 2]")
+                self.assertEqual(status, 400)
+                run.assert_not_called()
+
+    def test_the_three_archive_verbs_reach_their_actions(self):
+        for path, payload, action, key in (
+            ("/api/archives/delete", {"date": "2026-12-01"}, "archive-delete", "date"),
+            ("/api/archives/restore", {"date": "2026-12-01-20261202-101010"}, "archive-restore", "date"),
+            ("/api/archives/empty-trash", {}, "archive-empty-trash", None),
+        ):
+            with mock.patch.object(self.web.actions, "run", return_value=(0, "好")) as run:
+                status, raw = self.post(path, payload)
+            self.assertEqual(status, 200)
+            self.assertEqual(json.loads(raw)["output"], "好")
+            self.assertEqual(run.call_args.args[0], action)
+            if key:
+                self.assertEqual(run.call_args.kwargs[key], payload[key])
+            else:
+                self.assertEqual(run.call_args.kwargs, {})
+
+    def test_a_comparison_answers_with_the_report_and_the_file_it_landed_in(self):
+        detail = {
+            "label": "june",
+            "sides": ("manuscript",),
+            "code": 0,
+            "text": "报告正文\n",
+            "report": "/reports/compare-june.md",
+        }
+        with mock.patch.object(
+            self.web.actions, "snapshot_compare_detail", return_value=detail
+        ) as compare:
+            status, raw = self.post("/api/snapshots/compare", {"label": "june"})
+        body = json.loads(raw)
+        self.assertEqual(status, 200)
+        self.assertEqual(body["output"], "报告正文\n")
+        self.assertEqual(body["report"], "/reports/compare-june.md")
+        self.assertEqual(compare.call_args.args[0], "june")
+
+    def test_a_refused_comparison_is_409_with_the_services_sentence(self):
+        detail = {
+            "label": "x",
+            "sides": (),
+            "code": 2,
+            "text": "error: 这份快照的产物侧没有可比的读数\n",
+            "report": "",
+        }
+        with mock.patch.object(self.web.actions, "snapshot_compare_detail", return_value=detail):
+            status, raw = self.post("/api/snapshots/compare", {"label": "x"})
+        self.assertEqual(status, 409)
+        self.assertIn("没有可比的读数", json.loads(raw)["output"])
+
+    def test_every_snapshot_route_refuses_a_body_that_is_not_an_object(self):
+        for path in (
+            "/api/snapshots",
+            "/api/snapshots/delete",
+            "/api/snapshots/restore",
+            "/api/snapshots/compare",
+        ):
+            with self.subTest(path=path):
+                with mock.patch.object(self.web.actions, "run") as run:
+                    status, raw = self.request("POST", path, json.dumps([1, 2]).encode())
+                self.assertEqual(status, 400)
+                self.assertIn("JSON object", json.loads(raw)["output"])
+                run.assert_not_called()
+
+    def test_a_snapshot_route_refuses_a_body_that_is_not_json(self):
+        for path in ("/api/snapshots/delete", "/api/snapshots/restore", "/api/snapshots/compare"):
+            with self.subTest(path=path):
+                status, raw = self.request("POST", path, b"{not json")
+                self.assertEqual(status, 400)
+                self.assertIn("invalid JSON", json.loads(raw)["output"])
+
+    def test_a_failing_comparison_answers_500_without_pretending_it_ran(self):
+        with mock.patch.object(
+            self.web.actions, "snapshot_compare_detail", side_effect=RuntimeError("broken")
+        ):
+            status, raw = self.post("/api/snapshots/compare", {"label": "june"})
+        self.assertEqual(status, 500)
+        self.assertEqual(json.loads(raw)["code"], 1)
+        self.assertEqual(json.loads(raw)["report"], "")
+        self.assertIn("broken", json.loads(raw)["output"])
+
+    def test_a_failing_snapshot_action_answers_500(self):
+        with mock.patch.object(self.web.actions, "run", side_effect=RuntimeError("broken")):
+            status, raw = self.post("/api/snapshots/delete", {"label": "june"})
+        self.assertEqual(status, 500)
+        self.assertIn("broken", json.loads(raw)["output"])
+
+    def test_a_malformed_body_creates_nothing(self):
+        with mock.patch.object(self.web.actions, "run") as run:
+            status, _raw = self.request("POST", "/api/snapshots", b"{not json")
+        self.assertEqual(status, 400)
+        run.assert_not_called()
+
+
 class WebScriptGuardTest(unittest.TestCase):
     """`web.py` run as a script: `--help` leaves before a port is bound."""
 

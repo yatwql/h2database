@@ -3,6 +3,12 @@
 
 Every channel funnels into these functions so behaviour stays identical
 regardless of how the toolchain is started.
+
+The snapshot actions take their arguments as keyword arguments of `run`, and every
+channel passes them the same way: `label` (the edition label; `""` means today),
+`force` (a label already in use is replaced; the old snapshot goes to the trash) and
+`suffix` (take `<label>-2` instead of replacing). `snapshot-delete` takes `label`
+only. The work itself is `core/snapshots.py`; this module renders it.
 """
 
 from __future__ import annotations
@@ -19,6 +25,9 @@ import threading
 import time
 
 from lib import _config, _llm, _log
+
+from core import archives, progress, snapshots
+from core import snapshot_compare as compare_service
 
 PY_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
@@ -41,9 +50,10 @@ LOG = _log.get_logger("app")
 
 ACTIONS = {
     "status": "显示书籍、配置与 LLM 状态",
-    "analyze": "源码 → 手稿（digest → outline → chapters）",
+    "analyze": "源码 → 手稿：缺文件的章写整章骨架，已有文件只重算标记块",
     "analyze-llm": "源码 → 手稿（导读/小结用 LLM 润色，事实仍确定性）",
-    "analyze-refresh": "源码 → 手稿（只刷新已标记的事实块，正文不动）",
+    "analyze-refresh": "重算手稿里的表格与坐标：只改已标记的事实块，正文不动",
+    "analyze-markers": "预览事实块标记的插入位置（不写入）；按提示用 --block/--at 逐章应用",
     "build": "手稿 → 合并 Markdown + HTML",
     "check": "运行全部质量门禁",
     "test": "运行测试套件",
@@ -51,12 +61,56 @@ ACTIONS = {
     "deliver-all": "手稿 → Markdown + HTML + EPUB + 标准版与印刷版 PDF",
     "print": "生成印刷版 PDF（章封面、点线目录、页眉页脚）",
     "llm-ask": "用配置的 provider 回答一个问题",
-    "doctor": "依赖与环境自检",
+    "doctor": "检查依赖与环境：缺什么、怎么装",
     "settings": "查看可修改的配置项",
-    "content-audit": "内容自查：图号顺序、图注与图源、未被引用的图",
-    "content-check": "内容门禁：本书 content 类全量（用当前合并稿）",
-    "artifact-check": "产物判据：已生成的 PDF / EPUB / 印刷版",
+    "content-audit": "检查手稿中图的编号与引用：图号顺序、图注章号、图注与图源、未被引用与悬空引用",
+    "content-check": "检查手稿中全文内容：本书 content 类全部判据（用当前合并稿）",
+    "content-report": "产物与手稿的全维度分析报告",
+    "artifact-check": "核对产物是否过期（不重建）：已生成的 PDF / EPUB / 印刷版与当前正文对不上就点名",
+    "snapshot-list": "列出当前书的快照：单边／成对、是否同批、文件与字节",
+    "snapshot-manuscript": "冻结当前手稿为一个快照（<标签>-manuscript）",
+    "snapshot-artifacts": "冻结当前产物（dist）为一个快照（<标签>）",
+    "snapshot-pair": "成对冻结手稿与产物：互记关联、共享同一个批次",
+    "snapshot-delete": "把快照移进快照根下的 .trash（可找回，不删除）",
+    "snapshot-trash-list": "列出回收站里的快照：原标签、删除时间、大小",
+    "snapshot-restore": "把回收站里的某一份恢复回书里（同名在用时 --force 先移走现在那份）",
+    "snapshot-empty-trash": "清空回收站：彻底删除里面所有快照",
+    "compare-snapshot": "与一份快照比对：只比它承载的那一侧（手稿／产物／两侧）",
+    "archive-list": "列出这本书的归档副本：日期、含手稿还是产物、文件数与占用",
+    "archive-delete": "把一份归档副本移进归档目录下的 .trash（可恢复，不删除）",
+    "archive-trash-list": "列出归档回收站：目录名、原日期、删除时间、文件与占用",
+    "archive-restore": "把回收站里的一份归档按原日期放回去（日期已被占用就拒绝）",
+    "archive-empty-trash": "清空归档回收站：彻底删除里面所有副本",
 }
+
+# Snapshot actions, split by whether they write: only a creation takes a label plus the
+# two name switches, which is what the CLI validates its flags against.
+SNAPSHOT_CREATE_ACTIONS = frozenset({"snapshot-manuscript", "snapshot-artifacts", "snapshot-pair"})
+SNAPSHOT_TRASH_ACTIONS = frozenset(
+    {"snapshot-trash-list", "snapshot-restore", "snapshot-empty-trash"}
+)
+# Only these take `force`: creating over a label, and restoring over a live snapshot.
+SNAPSHOT_FORCE_ACTIONS = frozenset({*SNAPSHOT_CREATE_ACTIONS, "snapshot-restore"})
+# The archive manager: one listing, one deletion by date. No `force` and no suffix —
+# a date happens once, so there is nothing to overwrite.
+ARCHIVE_ACTIONS = frozenset(
+    {
+        "archive-list",
+        "archive-delete",
+        "archive-trash-list",
+        "archive-restore",
+        "archive-empty-trash",
+    }
+)
+SNAPSHOT_ACTIONS = frozenset(
+    {
+        "snapshot-list",
+        "snapshot-delete",
+        "compare-snapshot",
+        *SNAPSHOT_CREATE_ACTIONS,
+        *SNAPSHOT_TRASH_ACTIONS,
+    }
+)
 
 
 # The book (and edition) the current run works on. Every child process reads it
@@ -223,14 +277,13 @@ def status() -> tuple[int, str]:
 
     stamp = source_stamp(str(versions["source"]), str(versions.get("source_digest") or ""))
     # the line already labels the column, so drop the stamp's own `source=` prefix
-    source = stamp.split("=", 1)[1] if stamp.startswith("source=") else (stamp or versions["source"])
+    source = (
+        stamp.split("=", 1)[1] if stamp.startswith("source=") else (stamp or versions["source"])
+    )
     lines = [
         f"app       : {_config.app_title()}",
         f"book      : {_config.TITLE or '(untitled)'} v{_config.VERSION}",
-        (
-            f"versions  : tool {versions['tool']}  "
-            f"source {source}  doc {versions['doc']}"
-        ),
+        (f"versions  : tool {versions['tool']}  source {source}  doc {versions['doc']}"),
         f"manuscript: {_config.MANUSCRIPT_DIR}",
         f"dist      : {_config.DIST_DIR}",
         f"chapters  : {len(_config.chapter_files())} file(s)",
@@ -282,7 +335,9 @@ def _llm_lines(before: dict | None = None) -> str:
         return f"LLM：用量记账不可用（{exc}）"
 
 
-def analyze(use_llm: bool = False, force: bool = False, refresh: bool = False) -> tuple[int, str]:
+def analyze(
+    use_llm: bool = False, force: bool = False, refresh: bool = False, markers: bool = False
+) -> tuple[int, str]:
     """Run stage 1: digest the source tree, plan the outline, render chapters.
 
     With ``use_llm`` the chapter lead-in and summary paragraphs may be drafted by
@@ -300,6 +355,12 @@ def analyze(use_llm: bool = False, force: bool = False, refresh: bool = False) -
         extra = []
         if script.endswith("chapters.py"):
             extra = ["--llm"] if use_llm else []
+            # Markers are inserted first and only added: the blocks a hand-written
+            # chapter never carried become refreshable from then on.
+            # Preview only: the plan names the line and the heading each block would
+            # land on, and a block that does not belong in that chapter (an appendix
+            # does not carry a package table) must not be written on a single keypress.
+            extra += ["--insert-markers"] if markers else []
             extra += ["--refresh-facts"] if refresh else (["--force"] if force else [])
         code, text = _run(script, *extra)
         out.append(text)
@@ -352,6 +413,20 @@ def content_audit(on_line=None) -> tuple[int, str]:
     sees the counts here, and decides.
     """
     return _make("check", "--only", "content_contract", on_line=on_line)
+
+
+CONTENT_REPORT_SCRIPT = "audit/content_report.py"
+
+
+def content_report(json: bool = False, on_line=None, width: int = 0) -> tuple[int, str]:
+    """产物与手稿的全维度分析报告：Markdown（默认）或 `--json` 的结构化结果。
+
+    `width` > 0 renders the compact bullet layout for a terminal of that many columns.
+    """
+    args = ["--json"] if json else []
+    if not json and width > 0:
+        args += ["--width", str(int(width))]
+    return _run(CONTENT_REPORT_SCRIPT, *args, on_line=on_line)
 
 
 def test(on_line=None) -> tuple[int, str]:
@@ -437,6 +512,224 @@ def doctor() -> tuple[int, str]:
     return _make("doctor")
 
 
+# How a record reads in a channel's listing: the words themselves are the service's, so
+# a CLI table and a terminal row cannot end up calling the same half two things.
+HOLDS_TEXT = snapshots.HOLDS_TEXT
+BATCH_TEXT = snapshots.BATCH_TEXT
+
+
+def _shown_path(path: str) -> str:
+    """A path the way the rest of the tool prints them: relative to the tree."""
+    return os.path.relpath(path, _config.TOOLCHAIN_ROOT)
+
+
+def snapshot_list() -> tuple[int, str]:
+    """Every snapshot of the current book, with what each one is and how big."""
+    records = snapshots.list_snapshots()
+    if not records:
+        return 0, "这本书还没有快照\n"
+    rows = [("标签", "日期", "内容", "成对", "同批", "文件", "字节")]
+    for record in records:
+        rows.append(
+            (
+                record["label"],
+                record["date"] or "-",
+                HOLDS_TEXT.get(record["holds"], record["holds"]),
+                ", ".join(record["companions"]) or "单边",
+                BATCH_TEXT[record["batch_agrees"]],
+                str(record["files"]),
+                str(record["bytes"]),
+            )
+        )
+    widths = [max(len(row[i]) for row in rows) for i in range(len(rows[0]))]
+    lines = ["  " + "  ".join(text.ljust(widths[i]) for i, text in enumerate(row)) for row in rows]
+    return 0, "\n".join(lines) + "\n"
+
+
+def snapshot_create(
+    action: str, label: str = "", force: bool = False, suffix: bool = False
+) -> tuple[int, str]:
+    """Create one snapshot of the current book and report what was frozen.
+
+    `force` replaces a label already in use; `suffix` takes the next free number
+    instead. Neither asks a question: that is the interactive channel's step.
+    """
+    creator = {
+        "snapshot-manuscript": snapshots.create_manuscript,
+        "snapshot-artifacts": snapshots.create_artifacts,
+        "snapshot-pair": snapshots.create_pair,
+    }[action]
+    try:
+        records = creator(label=label, force=force, suffix=suffix)
+    except snapshots.SnapshotError as exc:
+        return 2, f"error: {exc}\n"
+    lines = [
+        f"快照已建立：{record['label']}（{HOLDS_TEXT.get(record['holds'], record['holds'])}，"
+        f"{record['files']} 个文件，{record['bytes']} 字节）"
+        for record in records
+    ]
+    return 0, "\n".join(lines) + "\n"
+
+
+def archive_list() -> tuple[int, str]:
+    """Every dated archive of this book, newest first, with what each one holds."""
+    try:
+        records = archives.list_archives()
+    except OSError as exc:
+        return 2, f"error: 读不出归档目录：{exc}\n"
+    if not records:
+        return 0, "这本书还没有归档副本（`make.py build` 每次会留一份）\n"
+    rows = [("日期", "内容", "文件", "占用", "保留")]
+    for record in records:
+        rows.append(
+            (
+                record["date"],
+                archives.holds_text(record["kinds"]),
+                str(record["files"]),
+                _megabytes(record["bytes"]),
+                f"{record['retention_days']} 天",
+            )
+        )
+    widths = [max(len(row[i]) for row in rows) for i in range(len(rows[0]))]
+    lines = ["  " + "  ".join(text.ljust(widths[i]) for i, text in enumerate(row)) for row in rows]
+    gone = archives.trash()
+    if gone:
+        lines.append(
+            f"\n回收站里还有 {len(gone)} 份（{archives._shown(os.path.dirname(gone[0]['path']))}）"
+        )
+    return 0, "\n".join(lines) + "\n"
+
+
+def archive_delete(date: str = "") -> tuple[int, str]:
+    """Move one dated archive into the trash and say where it went."""
+    try:
+        record = archives.delete(date)
+    except archives.ArchiveError as exc:
+        return 2, f"error: {exc}\n"
+    return 0, (
+        f"已移进归档回收站：{record['date']} → {record['moved_to']}\n"
+        f"回收站：{record['trash']}（手动 mv 回去即可恢复）；还剩下 {record['remaining']} 份归档\n"
+    )
+
+
+def archive_trash_list() -> tuple[int, str]:
+    """Every trashed archive of this book, newest first, and where each one sits."""
+    try:
+        records = archives.trash()
+    except OSError as exc:
+        return 2, f"error: 读不出归档回收站：{exc}\n"
+    if not records:
+        return 0, "归档回收站是空的\n"
+    rows = [("目录", "原日期", "文件", "占用")]
+    for record in records:
+        rows.append(
+            (record["entry"], record["date"], str(record["files"]), _megabytes(record["bytes"]))
+        )
+    widths = [max(len(row[i]) for row in rows) for i in range(len(rows[0]))]
+    lines = ["  " + "  ".join(text.ljust(widths[i]) for i, text in enumerate(row)) for row in rows]
+    lines.append("\n恢复：archive-restore --archive-date <目录名>；彻底删掉：archive-empty-trash")
+    return 0, "\n".join(lines) + "\n"
+
+
+def archive_restore(entry: str = "") -> tuple[int, str]:
+    """Put one trashed archive back under its own date."""
+    try:
+        record = archives.restore(entry)
+    except archives.ArchiveError as exc:
+        return 2, f"error: {exc}\n"
+    return 0, f"已恢复：{record['entry']} → {record['date']}\n"
+
+
+def archive_empty_trash() -> tuple[int, str]:
+    """Remove every trashed archive for good."""
+    try:
+        gone = archives.empty_trash()
+    except archives.ArchiveError as exc:
+        return 2, f"error: {exc}\n"
+    return 0, f"归档回收站已清空：{len(gone)} 份（{', '.join(gone) or '—'}）\n"
+
+
+def _megabytes(count: int) -> str:
+    """Bytes as MB with one decimal: the unit an archive size is read in."""
+    return f"{count / (1024 * 1024):.1f} MB"
+
+
+def snapshot_trash_list() -> tuple[int, str]:
+    """Every trashed snapshot of this book, newest first, and where each one sits."""
+    records = snapshots.list_trash()
+    if not records:
+        return 0, "回收站是空的\n"
+    rows = [("目录", "原标签", "删除于", "文件", "字节")]
+    for record in records:
+        rows.append(
+            (
+                record["entry"],
+                record["label"],
+                record["deleted_at"] or "-",
+                str(record["files"]),
+                str(record["bytes"]),
+            )
+        )
+    widths = [max(len(row[i]) for row in rows) for i in range(len(rows[0]))]
+    lines = ["  " + "  ".join(text.ljust(widths[i]) for i, text in enumerate(row)) for row in rows]
+    return 0, "\n".join(lines) + "\n"
+
+
+def snapshot_restore(label: str = "", force: bool = False) -> tuple[int, str]:
+    """Put one trashed snapshot back; `force` moves a live one of that label aside first."""
+    try:
+        restored = snapshots.restore(label, force=force)
+    except snapshots.SnapshotError as exc:
+        return 2, f"error: {exc}\n"
+    return 0, f"已恢复：{restored}\n"
+
+
+def snapshot_empty_trash() -> tuple[int, str]:
+    """Delete everything in the trash for good, and report each directory that went."""
+    try:
+        gone = snapshots.empty_trash()
+    except snapshots.SnapshotError as exc:
+        return 2, f"error: {exc}\n"
+    if not gone:
+        return 0, "回收站已经是空的\n"
+    return 0, "已清空回收站：\n" + "\n".join(f"  {entry}" for entry in gone) + "\n"
+
+
+def snapshot_delete(label: str = "") -> tuple[int, str]:
+    """Move one snapshot of the current book into the trash, and say where it went."""
+    try:
+        moved = snapshots.delete(label)
+    except snapshots.SnapshotError as exc:
+        return 2, f"error: {exc}\n"
+    return 0, f"已移入回收站：{_shown_path(moved)}（可以手工移回来）\n"
+
+
+def snapshot_compare_detail(label: str = "") -> dict:
+    """The comparison with one snapshot, and where its report went.
+
+    The side is the snapshot's own (`core/snapshot_compare.py`); the report file is
+    `make.py compare`'s. A refusal — no such snapshot, or nothing to measure on either
+    end — comes back as code 2 with the responsible sentence, so a channel can quote it
+    instead of inventing a second wording for the same refusal.
+    """
+    try:
+        return compare_service.compare(label, lambda args: _make("compare", *args))
+    except snapshots.SnapshotError as exc:
+        return {
+            "label": label,
+            "sides": (),
+            "code": 2,
+            "text": f"error: {exc}\n",
+            "report": "",
+        }
+
+
+def snapshot_compare(label: str = "") -> tuple[int, str]:
+    """Compare with one snapshot: its side's report as text, plus where it was saved."""
+    result = snapshot_compare_detail(label)
+    return int(result["code"]), str(result["text"])
+
+
 def settings_table() -> tuple[int, str]:
     """List the writable settings with their current values."""
     from core import settings as settings_module
@@ -454,19 +747,31 @@ DISPATCH = {
     "analyze": analyze,
     "analyze-llm": lambda: analyze(use_llm=True),
     "analyze-refresh": lambda: analyze(refresh=True),
+    "analyze-markers": lambda: analyze(markers=True),
     "build": build,
     "check": check,
     "content-audit": content_audit,
     "content-check": content_check,
+    "content-report": content_report,
     "artifact-check": artifact_check,
     "test": test,
     "deliver": deliver,
     "deliver-all": deliver_all,
     "print": print_edition,
+    "snapshot-list": snapshot_list,
+    "snapshot-manuscript": lambda: snapshot_create("snapshot-manuscript"),
+    "snapshot-artifacts": lambda: snapshot_create("snapshot-artifacts"),
+    "snapshot-pair": lambda: snapshot_create("snapshot-pair"),
+    "snapshot-delete": snapshot_delete,
+    "snapshot-trash-list": snapshot_trash_list,
+    "snapshot-restore": snapshot_restore,
+    "snapshot-empty-trash": snapshot_empty_trash,
+    "compare-snapshot": snapshot_compare,
 }
 
 # Actions whose renderer step takes switches; forwarded to `analyze` as-is.
-ANALYZE_ACTIONS = frozenset({"analyze", "analyze-llm", "analyze-refresh"})
+ANALYZE_ACTIONS = frozenset({"analyze", "analyze-llm", "analyze-refresh", "analyze-markers"})
+ARTIFACT_ACTIONS = frozenset({"build", "deliver", "print", "deliver-all"})
 
 
 def run(action: str, **kwargs) -> tuple[int, str]:
@@ -510,19 +815,73 @@ def _run_build_action(action: str, on_line) -> tuple[int, str]:
     return deliver(on_line)
 
 
+def _dispatch_snapshot(action: str, kwargs) -> tuple[int, str]:
+    """Route a snapshot action's `label`/`force`/`suffix` to the service.
+
+    The arguments are keyword arguments of `run` rather than of the action table, because
+    a channel that has no label to give (or asks for one itself) must be able to call the
+    same name and get the same refusal.
+    """
+    label = str(kwargs.get("label") or "")
+    if action == "snapshot-delete":
+        return snapshot_delete(label)
+    if action == "snapshot-list":
+        return snapshot_list()
+    if action == "snapshot-trash-list":
+        return snapshot_trash_list()
+    if action == "snapshot-empty-trash":
+        return snapshot_empty_trash()
+    if action == "snapshot-restore":
+        return snapshot_restore(label, force=bool(kwargs.get("force")))
+    if action == "compare-snapshot":
+        return snapshot_compare(label)
+    return snapshot_create(
+        action, label=label, force=bool(kwargs.get("force")), suffix=bool(kwargs.get("suffix"))
+    )
+
+
 def _dispatch(action: str, **kwargs) -> tuple[int, str]:
+    if action in SNAPSHOT_ACTIONS:
+        LOG.info("action %s start (pid=%d, parent=%d)", action, os.getpid(), os.getppid())
+        code, text = _dispatch_snapshot(action, kwargs)
+        LOG.info("action %s done rc=%s (%d chars, pid=%d)", action, code, len(text), os.getpid())
+        return code, text
+    if action in ARCHIVE_ACTIONS:
+        if action == "archive-delete":
+            return archive_delete(kwargs.get("date", ""))
+        if action == "archive-trash-list":
+            return archive_trash_list()
+        if action == "archive-restore":
+            return archive_restore(kwargs.get("date", ""))
+        if action == "archive-empty-trash":
+            return archive_empty_trash()
+        return archive_list()
     if action == "llm-ask":
         return llm_ask(kwargs.get("prompt", ""), kwargs.get("scenario", "summary"))
+    if action == "content-report":
+        LOG.info("action %s start (pid=%d, parent=%d)", action, os.getpid(), os.getppid())
+        code, text = content_report(
+            json=bool(kwargs.get("json")),
+            on_line=kwargs.get("on_progress"),
+            width=int(kwargs.get("width") or 0),
+        )
+        LOG.info("action %s done rc=%s (%d chars, pid=%d)", action, code, len(text), os.getpid())
+        return code, text
     if action in ("build", "check", "test", "deliver", "print"):
-        return _dispatch_build(action, kwargs.get("on_progress"))
+        code, text = _dispatch_build(action, kwargs.get("on_progress"))
+        if action in ARTIFACT_ACTIONS:
+            text = progress.format_output(action, text)
+        return code, text
     if action == "deliver-all":
         # the longest action: without a callback the caller sees silence for minutes
-        return deliver_all(on_line=kwargs.get("on_progress"))
+        code, text = deliver_all(on_line=kwargs.get("on_progress"))
+        return code, progress.format_output(action, text)
     if action in ANALYZE_ACTIONS:
         LOG.info("action %s start", action)
         code, text = analyze(
             use_llm=action == "analyze-llm" or bool(kwargs.get("use_llm")),
             refresh=action == "analyze-refresh" or bool(kwargs.get("refresh")),
+            markers=action == "analyze-markers" or bool(kwargs.get("markers")),
             force=bool(kwargs.get("force")),
         )
         LOG.info("action %s done rc=%s (%d chars, pid=%d)", action, code, len(text), os.getpid())

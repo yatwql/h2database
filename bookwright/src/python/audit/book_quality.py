@@ -22,16 +22,92 @@ import json
 import os
 import re
 import sys
+from collections import Counter
+from collections.abc import Sequence
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from lib import _config, _errors, _fsutil, _mdutil, write_checks
+from lib import _baseline, _config, _errors, _fsutil, _mdutil, _sentences, write_checks
 
-LADDER = ("模块版图", "核心类型", "关键 API 与源码坐标", "阅读路径")
-EXERCISE_RE = re.compile(r"^\*\*\d+\.\s*([🟢🔵🟠])(★+)", re.MULTILINE)
+# What this gate reads, for `audit/judgement_map.py`: 长行按物理行数，均句按合并后的句子读；两者共用同一份正文归约.
+READS = {
+    "unit": "line / sentence",
+    "marks": "—",
+    "baseline": "chapter-lines",
+    "writer": "--update-baseline",
+}
+
+# The growth ratchet's file. `base.json [baselines]` does not name it, so `path_for`
+# resolves it to `<book>/baselines/chapter-lines.json`.
+BASELINE_NAME = "chapter-lines"
+
+# The four-layer information ladder is one book's table of contents, not the toolchain's
+# opinion: `book.toml [chapters] ladder` names the layers this book uses. A book that
+# declares none is not judged on it — its chapters may be organised any other way — and the
+# report says `n/a` rather than `0/4`, so a missing ladder cannot read as a missing layer.
+DEFAULT_LADDER = ("模块版图", "核心类型", "关键 API 与源码坐标", "阅读路径")
+
+
+def ladder_names() -> tuple[str, ...]:
+    """The layer headings this book declares, or `()` when it uses none."""
+    try:
+        declared = _config.current().book_section("chapters").get("ladder")
+    except (_config.ConfigError, KeyError, TypeError):
+        return ()
+    if declared is None:
+        return DEFAULT_LADDER
+    return tuple(str(name) for name in declared if str(name).strip())
+
+
+# The exercise shape lives in `_mdutil`, where the ledger that reports it per chapter also
+# reads it: one regex, one count of what an exercise line is.
+EXERCISE_RE = _mdutil.EXERCISE_RE
 
 
 H2_RE = re.compile(r"^## \d+\.(\d+)\s+(.+)$", re.MULTILINE)
+
+# How long a chapter of *this* book runs is a property of its subject, not of the
+# toolchain: a band written for a short book judges a long one red forever, and widening
+# the global default only passes the next short book. So the book declares the pair in
+# `book.toml [quality] chapter_lines`, and `style.json [quality] min/max_chapter_lines`
+# is what a book that declares none falls back to — the report says which one judged it.
+DEFAULT_CHAPTER_LINES = (150, 450)
+
+
+def chapter_lines_band() -> tuple[int, int, bool]:
+    """(floor, ceiling, declared?) for one body chapter's non-blank line count.
+
+    The count is non-blank lines, the same reading `code_density` and `content_volume`
+    use, and it is measured per **file**: one file often holds two chapters, so a band
+    stated in chapters would be a band nobody can check.
+    """
+    quality = _config.POLICY.get("quality") or {}
+    fallback = (
+        int(quality.get("min_chapter_lines", DEFAULT_CHAPTER_LINES[0])),
+        int(quality.get("max_chapter_lines", DEFAULT_CHAPTER_LINES[1])),
+    )
+    try:
+        declared = _config.current().book_section("quality").get("chapter_lines")
+    except (_config.ConfigError, KeyError, TypeError):
+        return (*fallback, False)
+    if not isinstance(declared, (list, tuple)) or len(declared) != 2:
+        return (*fallback, False)
+    try:
+        floor, ceiling = int(declared[0]), int(declared[1])
+    except (TypeError, ValueError):
+        return (*fallback, False)
+    return (floor, ceiling, True) if 0 < floor <= ceiling else (*fallback, False)
+
+
+def growth_limit_pct() -> float:
+    """How much longer than its recorded count a body file may run, in percent.
+
+    The band cannot see growth: a file long because the book is long sits inside any band
+    wide enough to hold it, so a chapter that doubled overnight stays green. The baseline
+    records today's count per file and the gate judges growth against it.
+    """
+    return float((_config.POLICY.get("quality") or {}).get("max_chapter_growth_pct", 10))
+
 
 # A line this long reads as a wall of characters rather than a sentence. The bounded
 # reading is the same one for every book, but the boundary is a property of the book's
@@ -48,10 +124,17 @@ def long_line_chars() -> int:
         return LONG_LINE_CHARS
 
 
-def _sentences(text: str) -> list[str]:
-    body = _mdutil.strip_fences(text)
-    prose = "\n".join(line for line in body.split("\n") if not line.lstrip().startswith(("|", ">")))
-    return [s.strip() for s in _mdutil.sentence_split_re().split(prose) if len(s.strip()) > 8]
+def _measured_sentences(text: str) -> list[str]:
+    """The sentences of the running prose, for the average-length reading.
+
+    Read through `_mdutil.prose_sentences`, the toolchain's one reader of "what is a
+    sentence here": a fenced block, a table row, a caption, a heading and a four-space
+    indented code block are layout, not writing, and a line the author wrapped is one
+    sentence with the line it was wrapped from. Passing them through measured the
+    drawings as prose — an ASCII diagram drawn at four spaces of indent counted as one
+    1750-character sentence, and 178 such blocks carried 11% of the sentence pool.
+    """
+    return _sentences.prose_sentences(text, min_chars=8)
 
 
 def _avg_sentence_limit(_quality: dict) -> float:
@@ -63,6 +146,62 @@ def _avg_sentence_limit(_quality: dict) -> float:
     return float((_config.STYLE_POLICY.get("prose") or {}).get("avg_sentence_bad", 45))
 
 
+def _duplicate_limit() -> float:
+    """The duplicated-sentence ceiling: `prose.dup_bad`, the score band's bad end.
+
+    One number for one reading. `[quality].max_duplicate_ratio` used to hold a second
+    ceiling, so a change to one of them left the other judging the same ratio by a
+    different line and nothing said which one was meant.
+    """
+    return float((_config.STYLE_POLICY.get("prose") or {}).get("dup_bad", 20))
+
+
+def _duplicate_keys(sentences: list[str]) -> list[str]:
+    """The key each sentence is deduplicated by; the same trim for every reading.
+
+    Two sentences are the same sentence when their words are: the key drops punctuation
+    and stops at 40 characters, so a sentence renamed in its tail still counts once. A key
+    of 20 characters or fewer is too short to be evidence of repetition.
+    """
+    keys: list[str] = []
+    for sentence in sentences:
+        key = _mdutil.TERM_KEY_RE.sub("", sentence)[:40]
+        if len(key) > 20:
+            keys.append(key)
+    return keys
+
+
+def merged_duplicates() -> dict | None:
+    """The duplicated-sentence reading of the merged document, or `None` if not built.
+
+    `duplicate_ratio` reads the chapter files, so a sentence repeated *inside* one file —
+    the header a generated block writes again for every figure — counts for nothing
+    there, while a reader of the merged document meets every one of them. One artifact is
+    one file, so the same formula counts a key that repeats within it: repeated keys over
+    distinct keys, judged by the same ceiling (`prose.dup_bad`) as the manuscript reading.
+
+    A build that has not run yet leaves no merged document. That is a missing reading, not
+    a clean one, so the report says so instead of passing quietly.
+    """
+    path = _config.merged_md()
+    if not os.path.isfile(path):
+        return None
+    sentences = _measured_sentences(_fsutil.read_text(path))
+    counts = Counter(_duplicate_keys(sentences))
+    repeated = sum(1 for count in counts.values() if count > 1)
+    return {
+        "name": os.path.basename(path),
+        "sentences": len(sentences),
+        "duplicate_sentences": repeated,
+        "duplicate_ratio": round(100 * repeated / max(1, len(counts)), 1),
+    }
+
+
+def _prose_for_long_lines(line: str) -> bool:
+    """Whether an overlong line is prose: the wrapper and this gate read one rule."""
+    return _mdutil.long_line_prose(line)
+
+
 def measure() -> dict:
     """Compute the metrics for the current manuscript."""
     terms = [
@@ -72,10 +211,12 @@ def measure() -> dict:
         )
     ]
     dup_index: dict[str, set[str]] = {}
+    prose_lines: list[str] = []
     per_file: dict[str, dict] = {}
     lines: list[str] = []
     sentences: list[str] = []
 
+    ladder = ladder_names()
     for path in _config.chapter_files(include_cover=False):
         enabled = os.path.isfile(path)
         if not enabled:
@@ -84,16 +225,21 @@ def measure() -> dict:
         name = os.path.basename(path)
         file_lines = [line for line in text.split("\n") if line.strip()]
         lines += file_lines
-        file_sentences = _sentences(text)
+        # The overlong-line reading is about prose that reads as a wall of characters. A
+        # table row is a row of cells and a caption is one labelled line: neither is a
+        # sentence a reader parses left to right, and counting them would push a book to
+        # wrap tables to satisfy a rule about paragraphs.
+        prose_lines += [line for line in text.split("\n") if _prose_for_long_lines(line)]
+        file_sentences = _measured_sentences(text)
         sentences += file_sentences
-        for sentence in file_sentences:
-            key = _mdutil.TERM_KEY_RE.sub("", sentence)[:40]
-            if len(key) > 20:
-                dup_index.setdefault(key, set()).add(name)
+        for key in _duplicate_keys(file_sentences):
+            dup_index.setdefault(key, set()).add(name)
         per_file[name] = {
             "lines": len(file_lines),
             "coords": _mdutil.coord_count(text),
-            "ladder": sum(bool(re.search(rf"## \d+\.\d+ {stage}", text)) for stage in LADDER),
+            "ladder": sum(
+                bool(re.search(rf"## \d+\.\d+ {re.escape(stage)}", text)) for stage in ladder
+            ),
             "max_table_rows": write_checks.max_table_rows(text),
             "cross_refs": len(re.findall(r"详见第\d+章", text)),
             "exercises": len(EXERCISE_RE.findall(text)),
@@ -110,7 +256,7 @@ def measure() -> dict:
             "sentences": len(sentences),
             "avg_sentence_chars": round(sum(map(len, sentences)) / max(1, len(sentences)), 1),
             "long_line_chars": limit,
-            "long_lines": sum(1 for line in lines if len(line) > limit),
+            "long_lines": sum(1 for line in prose_lines if len(line) > limit),
             "coords": sum(v["coords"] for v in per_file.values()),
             "duplicate_sentences": duplicated,
             "duplicate_ratio": round(100 * duplicated / max(1, len(dup_index)), 1),
@@ -118,7 +264,66 @@ def measure() -> dict:
             "table_rows": sum(v["max_table_rows"] for v in per_file.values()),
         },
         "per_file": per_file,
+        "merged": merged_duplicates(),
     }
+
+
+def _body_problems(
+    body: dict, per_file: dict, ladder: Sequence[str], q: dict, check
+) -> None:
+    """The per-chapter floors: coordinates, ladder, length, growth, tables, refs, terms."""
+    check(
+        "chapter_coords",
+        min(v["coords"] for v in body.values()) >= q.get("min_coords_per_chapter", 15),
+        f"min {min(v['coords'] for v in body.values())}",
+    )
+    if ladder:
+        check(
+            "chapter_ladder",
+            all(v["ladder"] == len(ladder) for v in body.values()),
+            f"a body chapter misses a ladder layer (of {len(ladder)})",
+        )
+    lines_min, lines_max, _declared = chapter_lines_band()
+    check(
+        "chapter_length",
+        all(lines_min <= v["lines"] <= lines_max for v in body.values()),
+        f"outside {lines_min}-{lines_max} 非空行: "
+        f"{[n for n, v in body.items() if not lines_min <= v['lines'] <= lines_max]}",
+    )
+    recorded = _baseline.load_counts(BASELINE_NAME)
+    if recorded is not None:
+        limit = growth_limit_pct()
+        # a file the ledger never recorded has a recorded count of zero, so a new one
+        # is growth: a chapter cannot pass by being absent from the baseline
+        grown = [
+            f"{n}: {v['lines']} 非空行 > 记录值 {recorded.get(n, 0)} 的 +{limit:g}%"
+            for n, v in sorted(body.items())
+            if v["lines"] > recorded.get(n, 0) * (1 + limit / 100)
+        ]
+        check("chapter_growth", not grown, "; ".join(grown))
+    check(
+        "table_rows",
+        max(v["max_table_rows"] for v in per_file.values()) <= write_checks.table_row_budget(),
+        f"max {max(v['max_table_rows'] for v in per_file.values())}",
+    )
+    check(
+        "cross_refs",
+        all(v["cross_refs"] >= 1 for v in per_file.values()),
+        "a file has no cross reference",
+    )
+    check(
+        "terms",
+        min(v["terms"] for v in per_file.values()) >= q.get("min_terms_per_chapter", 5),
+        f"min {min(v['terms'] for v in per_file.values())}",
+    )
+    # the floor lives in `[thresholds]` and `exercises.py` judges the same number;
+    # a second copy under [quality] let a chapter pass one gate and fail the other
+    floor = int(_config.THRESHOLDS.get("exercises_min_per_chapter", 3))
+    check(
+        "exercises",
+        min(v["exercises"] for v in per_file.values()) >= floor,
+        f"min {min(v['exercises'] for v in per_file.values())} < {floor}",
+    )
 
 
 def failures(report: dict) -> list[str]:
@@ -131,12 +336,21 @@ def failures(report: dict) -> list[str]:
         if not ok:
             problems.append(f"{name}: {detail}")
 
+    ladder = ladder_names()
     body = {n: v for n, v in per_file.items() if n.startswith("ch")}
     check(
         "duplicate_ratio",
-        totals["duplicate_ratio"] <= q.get("max_duplicate_ratio", 12),
-        f"{totals['duplicate_ratio']}% > {q.get('max_duplicate_ratio', 12)}%",
+        totals["duplicate_ratio"] <= _duplicate_limit(),
+        f"{totals['duplicate_ratio']}% > {_duplicate_limit()}%",
     )
+    merged = report.get("merged")
+    if merged is not None:
+        check(
+            "merged_duplicate_ratio",
+            merged["duplicate_ratio"] <= _duplicate_limit(),
+            f"合并稿 {merged['name']} 重复句比 {merged['duplicate_ratio']}%"
+            f"（{merged['duplicate_sentences']} 句）> {_duplicate_limit()}%",
+        )
     check(
         "avg_sentence_chars",
         totals["avg_sentence_chars"] <= _avg_sentence_limit(q),
@@ -148,48 +362,29 @@ def failures(report: dict) -> list[str]:
         f"{totals['long_lines']} > {q.get('max_long_lines', 40)}",
     )
     if body:
-        check(
-            "chapter_coords",
-            min(v["coords"] for v in body.values()) >= q.get("min_coords_per_chapter", 15),
-            f"min {min(v['coords'] for v in body.values())}",
-        )
-        check(
-            "chapter_ladder",
-            all(v["ladder"] == 4 for v in body.values()),
-            "a body chapter misses a ladder layer",
-        )
-        lines_min = q.get("min_chapter_lines", 150)
-        lines_max = q.get("max_chapter_lines", 450)
-        check(
-            "chapter_length",
-            all(lines_min <= v["lines"] <= lines_max for v in body.values()),
-            f"outside {lines_min}-{lines_max}: "
-            f"{[n for n, v in body.items() if not lines_min <= v['lines'] <= lines_max]}",
-        )
-        check(
-            "table_rows",
-            max(v["max_table_rows"] for v in per_file.values()) <= write_checks.table_row_budget(),
-            f"max {max(v['max_table_rows'] for v in per_file.values())}",
-        )
-        check(
-            "cross_refs",
-            all(v["cross_refs"] >= 1 for v in per_file.values()),
-            "a file has no cross reference",
-        )
-        check(
-            "terms",
-            min(v["terms"] for v in per_file.values()) >= q.get("min_terms_per_chapter", 5),
-            f"min {min(v['terms'] for v in per_file.values())}",
-        )
-        # the floor lives in `[thresholds]` and `exercises.py` judges the same number;
-        # a second copy under [quality] let a chapter pass one gate and fail the other
-        floor = int(_config.THRESHOLDS.get("exercises_min_per_chapter", 3))
-        check(
-            "exercises",
-            min(v["exercises"] for v in per_file.values()) >= floor,
-            f"min {min(v['exercises'] for v in per_file.values())} < {floor}",
-        )
+        _body_problems(body, per_file, ladder, q, check)
     return problems
+
+
+def record_growth_baseline(report: dict) -> int:
+    """Write today's per-file non-blank line count as the growth ratchet's floor.
+
+    Body files only: an appendix is a table a reader looks things up in, and a tenth more
+    rows is an edit, not a chapter that ran away.
+    """
+    files = {
+        name: value["lines"] for name, value in report["per_file"].items() if name.startswith("ch")
+    }
+    _baseline.save_at(
+        _baseline.path_for(BASELINE_NAME),
+        {"files": files},
+        note="正文每文件的非空行数记录值：只许长 max_chapter_growth_pct，附录不在内。",
+        gate="book_quality",
+        kind="records",
+        keyed_by="manuscript-path",
+    )
+    print(f"chapter-lines baseline updated: {len(files)} 个正文文件")
+    return 0
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -198,9 +393,16 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument("--json", action="store_true", help="machine-readable output")
     parser.add_argument("--warn-only", action="store_true", help="always exit 0")
+    parser.add_argument(
+        "--update-baseline",
+        action="store_true",
+        help="record today's per-file non-blank line count as the growth baseline",
+    )
     args = parser.parse_args(argv)
 
     report = measure()
+    if args.update_baseline:
+        return record_growth_baseline(report)
     problems = failures(report)
 
     if args.json:
@@ -209,16 +411,38 @@ def main(argv: list[str] | None = None) -> int:
 
     t = report["totals"]
     configured = "" if "long_line_chars" in _config.THRESHOLDS else "（默认值）"
+    lines_min, lines_max, declared = chapter_lines_band()
     print("=" * 72)
     print(
         f"技术图书质量度量  文件 {t['files']}  行 {t['lines']}  坐标 {t['coords']}  "
         f"重复句 {t['duplicate_sentences']}（{t['duplicate_ratio']}%）"
     )
     print(f"超长行 > {t['long_line_chars']} 字{configured}，共 {t['long_lines']} 行")
+    merged = report.get("merged")
+    if merged is None:
+        print(
+            f"重复句（合并稿）：{os.path.basename(_config.merged_md())} 未生成，"
+            "跳过（build 后再判）"
+        )
+    else:
+        print(
+            f"重复句（合并稿）：{merged['duplicate_sentences']}"
+            f"（{merged['duplicate_ratio']}%）← {merged['name']}"
+        )
+    print(
+        f"章长区间 {lines_min}-{lines_max} 非空行/文件"
+        f"{'（书声明）' if declared else '（默认值：书未声明 chapter_lines）'}"
+    )
+    if _baseline.load_counts(BASELINE_NAME) is None:
+        print("增速棘轮：未记录（只报读数，不判；`--update-baseline` 记账）")
+    else:
+        print(f"增速棘轮：相对记录值只许长 {growth_limit_pct():g}%")
     print("=" * 72)
+    ladder = ladder_names()
     for name, v in report["per_file"].items():
         print(
-            f"  {name:<34} 行 {v['lines']:>4}  坐标 {v['coords']:>3}  阶梯 {v['ladder']}/4  "
+            f"  {name:<34} 行 {v['lines']:>4}  坐标 {v['coords']:>3}  "
+            f"阶梯 {v['ladder']}/{len(ladder) if ladder else 'n/a'}  "
             f"表 {v['max_table_rows']:>2}  引用 {v['cross_refs']}  练习 {v['exercises']}  术语 {v['terms']}"
         )
     if problems:

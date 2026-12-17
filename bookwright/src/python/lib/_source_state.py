@@ -132,10 +132,16 @@ def change_line(current: str, previous: str) -> tuple[str, bool]:
     if not os.path.isfile(previous):
         return "源码清单：首次 ingest（无上次记录可比）", True
     try:
-        same = _fsutil.read_text(previous) == _fsutil.read_text(current)
+        _fsutil.read_text(previous)
+        _fsutil.read_text(current)
     except OSError:
         return "源码清单：上次记录不可读，按已变化处理", True
     old, new = load(previous), load(current)
+    # `updated_at` records when the digest ran, not what it saw: two readings of the
+    # same tree differ in that field, so the pre-identity comparison ignores it.
+    same = {k: v for k, v in old.items() if k != "updated_at"} == {
+        k: v for k, v in new.items() if k != "updated_at"
+    }
     when = _stamp(previous)
     tail = f"，上次分析 {when}" if when else ""
     before, after = content_identity(old), content_identity(new)
@@ -148,3 +154,25 @@ def change_line(current: str, previous: str) -> tuple[str, bool]:
         return "源码清单：与上次一致（源码树无变化，事实块不应变）", False
     moved = summary(diff(old, new))
     return f"源码清单：已变化（{moved}{tail}）", True
+
+_UPDATED: dict[str, str] = {}
+
+
+def updated_at(path: str) -> str:
+    """The day the source inventory was recorded, as ``YYYY-MM-DD``.
+
+    The header shows it so a reader can tell "this book describes a tree from last week"
+    from "the tree moved under the book". The inventory records the day the digest ran
+    (``updated_at``); records written before that field existed fall back to the file's
+    own mtime. It never asks git, so commits to the toolchain in the same repository
+    do not move the source date. Cached per path: the header redraws on every keypress.
+    """
+    if not path:
+        return ""
+    if path in _UPDATED:
+        return _UPDATED[path]
+    day = str(load(path).get("updated_at") or "")
+    if not day:
+        day = _stamp(path)
+    _UPDATED[path] = day
+    return day

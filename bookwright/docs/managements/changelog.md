@@ -2,8 +2,8 @@
 
 格式基于 [Keep a Changelog](https://keepachangelog.com/)。
 
-> 软件：bookwright — 源码分析成书工具 v0.8
-> 版本：v0.8
+> 软件：bookwright — 源码分析成书工具 v0.9
+> 版本：v0.9
 > 定位：**版本变更记录，只留当前开发段**——写“变了什么”；问题编号与修复细节见
 > `review-findings.md`，设计理由见 `technical.md`。已发布版本由 git 标签保留。
 
@@ -16,3 +16,4 @@
 - [`archived_changelog.0.6.md`](../archive/v0.6/archived_changelog.0.6.md) — 0.6
 - [`archived_changelog.0.7.md`](../archive/v0.7/archived_changelog.0.7.md) — 0.7
 - [`archived_changelog.0.8.md`](../archive/v0.8/archived_changelog.0.8.md) — 0.8
+- [`archived_changelog.0.9.md`](../archive/v0.9/archived_changelog.0.9.md) — 0.9

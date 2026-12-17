@@ -29,10 +29,18 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from lib import _baseline, _config, _errors, _fsutil, _mdutil, write_checks
 
+# What this gate reads, for `audit/judgement_map.py`: 按行判标点与间距，列表项的结尾标点逐项比.
+READS = {
+    "unit": 'line / list item',
+    "marks": '。，；',
+    "baseline": 'style-rules',
+    "writer": '--update-baseline',
+}
+
 RULES = _config.STYLE_POLICY.get("style_rules") or {}
 HEADING_RE = _mdutil.HEADING_LINE_RE
 LINK_RE = re.compile(r"\[([^\]]+)\]\([^)]*\)")
-CJK = r"\u4e00-\u9fff"
+CJK = _mdutil.CJK_RANGE
 CJK_LATIN_RE = re.compile(rf"[{CJK}][A-Za-z0-9]|[A-Za-z0-9][{CJK}]")
 LIST_ITEM_RE = re.compile(r"^\s*(?:[-*+]|\d+\.)\s+(.*)$")
 # Chinese typography keeps these tight: 第3章 / 图 X-Y / §6.2 / 附录 A
@@ -179,6 +187,9 @@ def save_baseline(findings: list[dict]) -> None:
         baseline_path(),
         {"accepted": sorted({_key(item) for item in findings})},
         note="Accepted style-rule findings. Refresh with --update-baseline.",
+        gate="style_rules",
+        kind="accepted",
+        keyed_by="manuscript-path::rule::detail",
     )
 
 

@@ -1,6 +1,6 @@
 # 立项：工具链通用化（去 H2 特化，成为通用源码分析出版工具）
 
-> 版本：0.1 · 2026-06-16 · 状态：进行中（第 1 批已落地）
+> 版本：0.1 · 2026-06-16 · 状态：进行中（第1组已落地）
 > 关联：`plan.md` §9、`books/README.md`
 
 ## 1. 现状盘点（脚本内与具体源码/书名绑定的位置）
@@ -16,18 +16,18 @@
 | `audit/balance_check.py` | 章节→章节号硬编码 | **已迁到 `[chapters.coverage]`** |
 | `audit/_audit_exercises.py` / `check_style.py` / `_annotate_terms.py` | 中文写作规则、术语提示语 | 待抽成 `[language.zh]` 语言包 |
 
-已完成的第 3 批（配置分三类）：`base.json` 与 `style.json` 从原 `config.json` 拆分，
+已完成的第3组（配置分三类）：`base.json` 与 `style.json` 从原 `config.json` 拆分，
 `_config` 合并为同一视图并保留对旧单文件的兼容；文档（`folder.md`、`README.md`、
 `how-to-use.md`）与测试 fixture 同步更新。
 
-已完成的第 1 批：
+已完成的第1组：
 
 - `[chapters.titles]` / `[chapters.numbering]` / `[chapters.coverage]` 三张表进 `book.toml`，
   章节号与标题不再写死在脚本里；`balance_check`、`build_manuscript` 改为读取配置。
 - 生成文案（四段引言、深读要点）进 `config.json [generation.templates]`。
 - 度量与阈值进 `config.json [quality]`。
 
-## 2. 目标模型（第 3 批已落地前三层）
+## 2. 目标模型（第3组已落地前三层）
 
 ```text
 data/tmpl/book.toml        数据组织：书籍元信息、路径、章节、标题、编号、包映射

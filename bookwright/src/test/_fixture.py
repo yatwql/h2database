@@ -63,16 +63,65 @@ BOOK_DIR = BOOK_ROOT
 def isolate() -> None:
     """Keep the suite out of the checked-out book, the network and the ledger.
 
-    Three guards, all installed at import so unittest and pytest behave alike:
-    writes under the real manuscript/artifacts raise, logs go to a temp dir, and
-    a non-mock LLM provider refuses to run at all.
+    Guards installed at import so unittest and pytest behave alike: writes into any
+    production output/log/state/tmp path raise (in this process and in child Python
+    processes), logs go to a session temp dir, and a non-mock LLM provider refuses
+    to run at all.
     """
     global _ISOLATION_DIR
     if _ISOLATION_DIR is not None:
         return
     _ISOLATION_DIR = tempfile.mkdtemp(prefix="book-isolation-")
     os.environ["BOOK_TEST_GUARD"] = TOOLCHAIN_ROOT
+    os.environ["BOOK_TEST_TOOLS_DIR"] = TOOLS_DIR
+    os.environ["BOOK_TEST_ISOLATION_FILE"] = os.path.join(
+        os.path.dirname(os.path.abspath(__file__)), "_isolation.py"
+    )
+    _redirect = os.path.join(_ISOLATION_DIR, "mirror")
+    os.environ["BOOK_TEST_REDIRECT"] = _redirect
+    # Seed the mirror with the real book's derived state/cache/scratch so read-only
+    # tests see today's numbers while any test write lands in the mirror copy.
+    try:
+        source_book = _book_root()
+        for sub in ("state", "cache", "tmp"):
+            source = os.path.join(source_book, sub)
+            target = os.path.join(_redirect, os.path.relpath(source, TOOLCHAIN_ROOT))
+            if os.path.isdir(source):
+                shutil.copytree(source, target, dirs_exist_ok=True)
+    except (OSError, shutil.Error):
+        pass
+    os.environ["BOOK_LOG_DIR"] = os.path.join(_ISOLATION_DIR, "logs")
     os.environ["BOOK_LLM_OFFLINE"] = "1"
+    # Python children inherit the guard through a generated sitecustomize.
+    shim = os.path.join(_ISOLATION_DIR, "shim")
+    os.makedirs(shim, exist_ok=True)
+    with open(os.path.join(shim, "sitecustomize.py"), "w", encoding="utf-8") as fh:
+        fh.write(
+            "import importlib.util, os, sys\n"
+            "root = os.environ.get('BOOK_TEST_GUARD')\n"
+            "tools = os.environ.get('BOOK_TEST_TOOLS_DIR')\n"
+            "guard_file = os.environ.get('BOOK_TEST_ISOLATION_FILE')\n"
+            "if root and tools and guard_file and os.path.isfile(guard_file):\n"
+            "    if tools not in sys.path:\n"
+            "        sys.path.append(tools)\n"
+            "    spec = importlib.util.spec_from_file_location('_book_test_isolation', guard_file)\n"
+            "    module = importlib.util.module_from_spec(spec)\n"
+            "    spec.loader.exec_module(module)\n"
+            "    module.install_write_guard()\n"
+            "    module.install_config_redirect()\n"
+        )
+    previous = os.environ.get("PYTHONPATH", "")
+    os.environ["PYTHONPATH"] = shim + (os.pathsep + previous if previous else "")
+    # Install the audit hook now; also cover a unittest run that imports no conftest.
+    try:
+        import _isolation
+
+        _isolation.install_write_guard()
+        if TOOLS_DIR not in sys.path:
+            sys.path.insert(0, TOOLS_DIR)
+        _isolation.install_config_redirect()
+    except ImportError:
+        pass
     # fixture books already log into their own root; the ledger of an LLM run
     # only ever lands there too, so no repo log is touched by a fixture test.
 
@@ -264,6 +313,7 @@ BASE_JSON = {
         "epub_max_mb": 10,
         "ascii_max_cols": 100,
         "max_style_warnings": 99,
+        "layout_print_code_min_px": 6,
     },
 }
 
@@ -288,7 +338,6 @@ STYLE_JSON = {
         "chapters_min_cross_refs": 1,
     },
     "quality": {
-        "max_duplicate_ratio": 100,
         "max_avg_sentence": 80,
         "max_long_lines": 200,
         "min_coords_per_chapter": 0,
@@ -450,17 +499,21 @@ FILES = {
 SUBDIRS = ("", "lib", "audit", "manuscript", "render", "ingest", "app", "core")
 
 
-def resolve_script(script: str) -> str:
+def resolve_script(script: str, sub: str | None = None) -> str:
     """Locate a delivery script by basename under bookwright/src/python.
 
     An absolute path is taken as it is: a case that copies a script elsewhere
     runs that copy, since the script resolves its own neighbours from
     ``__file__`` and the copy must not reach back into the repository.
+
+    `sub` names the one package directory to look in. Two scripts share a basename
+    (`figures.py` is in both `audit/` and `manuscript/`), and the first match wins, so a
+    case that means one of them has to say which.
     """
     if os.path.isabs(script):
         return script
-    for sub in SUBDIRS:
-        candidate = os.path.join(TOOLS_DIR, sub, script)
+    for name in (SUBDIRS if sub is None else (sub,)):
+        candidate = os.path.join(TOOLS_DIR, name, script)
         if os.path.isfile(candidate):
             return candidate
     raise FileNotFoundError(f"script not found: {script}")
@@ -505,6 +558,8 @@ OTHER_STALE_MODULES = (
     "core.settings",
     "html_cache",
     "factblocks",
+    "epubcheck",
+    "render.epubcheck",
 )
 
 
@@ -518,6 +573,26 @@ def stale_modules() -> tuple[str, ...]:
     return tuple(sorted(keys | set(OTHER_STALE_MODULES)))
 
 
+# Every `lib._config` module object ever imported in this process. Modules that did
+# `from lib import _config` hold one of these; replacing the module in sys.modules
+# leaves them bound to a root that may be a deleted fixture. Rebind all generations.
+_CONFIG_GENERATIONS: list = []
+
+
+def _remember_config(module) -> None:
+    if module is not None and all(item is not module for item in _CONFIG_GENERATIONS):
+        _CONFIG_GENERATIONS.append(module)
+
+
+def _rebind_generations(root: str) -> None:
+    for module in _CONFIG_GENERATIONS:
+        try:
+            vars(module)["_IMPORT_ROOT"] = root
+            vars(module)["_ACTIVE"] = None
+        except TypeError:  # pragma: no cover - a non-module stub in a test
+            continue
+
+
 def refresh_config(root: str) -> None:
     """Point lib._config at ``root`` and drop every cached config module."""
     # One substitution, and only for the toolchain tree: a case that hands the loader
@@ -527,6 +602,7 @@ def refresh_config(root: str) -> None:
     # rather than silently read production content.
     if os.path.abspath(root) == os.path.abspath(TOOLCHAIN_ROOT):
         root = _book_root()
+    _remember_config(sys.modules.get("lib._config"))
     os.environ["BOOK_ROOT"] = root
     for key in stale_modules():
         sys.modules.pop(key, None)
@@ -541,7 +617,17 @@ def refresh_config(root: str) -> None:
     # Re-import the config *here*, while `BOOK_ROOT` still names this book: a module that
     # resolves `lib._config` on use rather than at import (`lib._lazy`) would otherwise
     # import it after the caller restores the environment, binding the checkout instead.
-    importlib.import_module("lib._config")
+    module = importlib.import_module("lib._config")
+    _remember_config(module)
+    _rebind_generations(vars(module)["_IMPORT_ROOT"])
+    try:
+        import _isolation
+
+        _isolation.install_config_redirect(module)
+        for old in _CONFIG_GENERATIONS:
+            _isolation.install_config_redirect(old)
+    except ImportError:  # pragma: no cover - helper always present in src/test
+        pass
 
 
 def drop_stale_book_env() -> None:
@@ -558,18 +644,18 @@ def drop_stale_book_env() -> None:
     if root and not os.path.isfile(os.path.join(root, "data", "book", "book.toml")):
         os.environ.pop("BOOK_ROOT", None)
     module = sys.modules.get("lib._config")
+    _remember_config(module)
     bound = getattr(module, "_IMPORT_ROOT", "")
-    if bound and not os.path.isfile(os.path.join(bound, "data", "book", "book.toml")):
-        # Dropping the module is not enough. A test module that did
-        # `from lib import _config` at import time holds the old module object, and
-        # that object is the one its friends still answer from: its `_ACTIVE` is a
-        # `Config` for the removed tree and its `_IMPORT_ROOT` was frozen while the
-        # variable was stale. The object is shared, so clearing it in place is what
-        # makes the next `current()` rediscover instead of re-raising.
-        # a module global, so reached through its namespace: the names are set in
-        # lib/_config.py at import and a static reader cannot see them
+    if module is not None and bound and not os.path.isfile(
+        os.path.join(bound, "data", "book", "book.toml")
+    ):
+        # Clearing every generation of the module in place makes the next `current()`
+        # rediscover instead of re-raising for a removed tree, including modules that
+        # imported an older generation by name.
+        discovered = vars(module)["discover_root"]()
         vars(module)["_ACTIVE"] = None
-        vars(module)["_IMPORT_ROOT"] = vars(module)["discover_root"]()
+        vars(module)["_IMPORT_ROOT"] = discovered
+        _rebind_generations(discovered)
         sys.modules.pop("lib._config", None)
         lib = sys.modules.get("lib")
         if lib is not None and hasattr(lib, "_config"):
@@ -700,6 +786,7 @@ def run_inproc(root: str, script: str, *args: str) -> tuple[int, str]:
         lib_mod = sys.modules.get("lib")
         if lib_mod is not None and hasattr(lib_mod, "_config"):
             delattr(lib_mod, "_config")
+        _rebind_generations(vars(_CONFIG_GENERATIONS[-1])["discover_root"]() if _CONFIG_GENERATIONS else "")
     return code, buffer.getvalue()
 
 
@@ -727,8 +814,12 @@ def _restore_config(previous) -> None:
         pass
 
 
-def load_module(root: str, name: str):
-    """Import (or re-import) a delivery module with BOOK_ROOT pointed at root."""
+def load_module(root: str, name: str, sub: str | None = None):
+    """Import (or re-import) a delivery module with BOOK_ROOT pointed at root.
+
+    `sub` is `resolve_script`'s: the directory the module has to come from, for the
+    basename two scripts share.
+    """
     ensure_tools_path()
     previous_root = os.environ.get("BOOK_ROOT")
     previous_log = os.environ.get("BOOK_LOG_DIR")
@@ -736,7 +827,7 @@ def load_module(root: str, name: str):
     refresh_config(root)
     try:
         sys.modules.pop(name, None)
-        module_path = resolve_script(name + ".py")
+        module_path = resolve_script(name + ".py", sub)
         spec = importlib.util.spec_from_file_location(name, module_path)
         if spec is None or spec.loader is None:  # pragma: no cover - unreadable file
             raise ImportError(f"cannot load {name} from {module_path}")
@@ -747,6 +838,12 @@ def load_module(root: str, name: str):
         except SystemExit:
             # a delivery script runs its gate at import time; loading it to reach a
             # helper must not turn the gate's verdict into a test error
+            pass
+        try:
+            import _isolation
+
+            _isolation.install_check_runner_redirect(module)
+        except ImportError:  # pragma: no cover - helper always present in src/test
             pass
         return module
     finally:

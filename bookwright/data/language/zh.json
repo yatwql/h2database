@@ -26,12 +26,13 @@
     "reference_label": "图"
   },
   "style": {
-    "sentence_endings": "。！？；"
+    "sentence_endings": "。！？；",
+    "_note": "`sentence_endings` 是**切句候选**：判据按它把一段文本切成句子来测量，所以它含全部句末标记，外加一个在测量里按句计的分句符（`；`）——并列分句各算一句，一句里的两半不至于并成一条长句。它必须包含 `punctuation.sentence_end` 的每一个标记（`test_lib_punctuation` 钉住），多出来的只能是 `punctuation.line_end` 里也有的标记。"
   },
   "punctuation": {
-    "_note": "句读的三类：句末（句子可在这里收尾）、子句（一句之内的两半之间）、行末（一行写完时的收尾）。拉丁的 `!?`（句末）与 `.!?;:`（行末）不属于哪一种语言，由 lib/_mdutil 并进，不写在这里。换一种语言写正文时改这里，不改判据。",
+    "_note": "句读的三类，各答各的问题，关系由 `test_lib_punctuation` 钉住：`sentence_end` 是**句末**（句子可以在这里收尾，`。！？`）；`clause` 是**分句界**（一句之内的两半之间，切句器只在这里下刀，`，：`）；`line_end` 是**行末**（一行写完时的收尾，含全部句末与能收尾的分句符）。三条不变式：`clause` 与 `sentence_end` 不相交；`sentence_end` 的每个标记都在 `line_end` 里；`style.sentence_endings`（切句候选）在两者之间，`sentence_end` ⊆ `sentence_endings` ⊆ `line_end`。拉丁的 `!?`（句末）与 `.!?;:`（行末）不属于哪一种语言，由 lib/_mdutil 并进，不写在这里。换一种语言写正文时改这里，不改判据。",
     "sentence_end": "。！？",
-    "clause": "，",
+    "clause": "，：",
     "line_end": "。！？；："
   },
   "prompts": {

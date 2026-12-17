@@ -96,12 +96,18 @@ class TestReadabilityBranches(FixtureCase):
         self.assertEqual(code, 0, out[-400:])
         self.assertIn("inline visual-aid lines", out)
 
-    def test_overlong_diagram_block_reports_its_length(self):
+    def test_an_overlong_block_is_recorded_then_ratcheted(self):
+        """A block over the reading budget fails until its file's record accepts it."""
         block = "```text\n┌" + "─" * 4 + "┐\n" + "│ 一行\n" * 82 + "└" + "─" * 4 + "┘\n```\n"
         self.write("data/manuscript/ch1-test.md", "# 第1章 测试章节\n\n" + block)
         code, out = self.run_script("readability.py")
+        self.assertEqual(code, 1, out[-400:])
+        self.assertIn("1 block(s) over 80 lines > accepted 0", out)
+        code, out = self.run_script("readability.py", "--update-baseline")
         self.assertEqual(code, 0, out[-400:])
-        self.assertIn("diagram/code block length", out)
+        code, out = self.run_script("readability.py")
+        self.assertEqual(code, 0, out[-400:])
+        self.assertIn("(accepted 1)", out)
 
 
 if __name__ == "__main__":

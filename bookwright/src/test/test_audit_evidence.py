@@ -69,12 +69,12 @@ class DensityFloorTest(FixtureCase):
 
     def test_a_zero_floor_reports_and_never_fails(self):
         evidence = self.module("evidence")
-        numbers = {"a.md": {"coords_per_1000": 0.0, "symbols_per_1000": 0.0, "coverage_pct": 0}}
+        numbers = {"a.md": {"coords_per_1000_chars": 0.0, "symbols_per_1000_chars": 0.0, "coverage_pct": 0}}
         self.assertEqual(evidence.shortfalls(numbers, self.floors()), [])
 
     def test_a_positive_floor_names_the_chapter_and_the_number(self):
         evidence = self.module("evidence")
-        numbers = {"a.md": {"coords_per_1000": 1.0, "symbols_per_1000": 9.0, "coverage_pct": 10}}
+        numbers = {"a.md": {"coords_per_1000_chars": 1.0, "symbols_per_1000_chars": 9.0, "coverage_pct": 10}}
         problems = evidence.shortfalls(numbers, self.floors(coords=5, symbols=20, coverage=40))
         self.assertEqual(len(problems), 3)
         self.assertIn("a.md", problems[0])

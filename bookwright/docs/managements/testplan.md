@@ -1,11 +1,13 @@
 # 质量标准与测试计划
 
-> 软件：bookwright — 源码分析成书工具 v0.8
-> 版本：v0.8
+> 软件：bookwright — 源码分析成书工具 v0.9
+> 版本：v0.9
 > 定位：**判据与验证命令的唯一权威**——每道门禁判什么、到什么级别、怎么跑；
 > 不写实现结构（看 `technical.md`），也不写写作规则（看 `../manuals/how-to-write.md`）。
 
 ## 1. 权威验证流程
+
+### 1.1 入口与命令
 
 日常只用一个入口，不靠手工按顺序调用脚本：
 
@@ -21,7 +23,7 @@ python bookwright/src/python/make.py doctor     # 可选依赖检查（pandoc / 
 最终交付 PDF / EPUB 时：
 
 ```bash
-python bookwright/src/python/make.py deliver    # to_pdf（内含 TOC 链接）+ verify_pdf + to_epub + verify_epub + archive_release
+python bookwright/src/python/make.py deliver    # 逐步骤跑交付组；成员见 make.py 的 GROUPS、次序见 STEPS
 python bookwright/src/python/make.py print      # print_pdf（渲染 + 写回目录链接目标）+ verify_print（同一套 PDF 判据）
 ```
 
@@ -33,37 +35,89 @@ PDF 生成较慢；日常编辑只要求 `make.py check` + `make.py build` 通�
 python bookwright/src/python/test_report.py run     # 跑快档并写 bookwright/test-reports/<时间戳>/
 python bookwright/src/python/test_report.py last    # 解出最新报告的失败用例 + 只重跑这些模块的命令
 python bookwright/src/python/test_report.py perf    # 各步骤近期耗时与回退提示
-```CI（`.github/workflows/bookwright.yml`）自动执行 lint + 单元测试 + 门禁 + 构建 + 幂等性校验；
+```
+
+CI（`.github/workflows/bookwright.yml`）自动执行 lint + 单元测试 + 门禁 + 构建 + 幂等性校验；
 `dev` 推送也触发 lint／fast／windows 三个 job（重活仍在 master 与标签上）；
 另有一个 `windows-latest` job 实跑 `scripts/bookctl.ps1` 与 `scripts/check.ps1 p0`——`.ps1`
 包装器不执行就没有证据，它与 `.sh` 的等价性只能靠这一步验。
 
-## 1.2 交付分档
+### 1.2 交付分档
 
-同一套门禁按"什么时候跑"分三档，本地脚本与 CI 一致（`.github/workflows/bookwright.yml`）。
-档位由 check_runner.py 的 `--mode` 给出（`fast`/`full`/`release` 是 `p0`/`p1`/`p2` 的
-alias），与 §2.1 的**门禁级别**是两个轴：档位决定跑多少，级别决定某一项检查是否阻塞。
+同一套门禁按"什么时候跑"分档，本地脚本与 CI 一致（`.github/workflows/bookwright.yml`）。
+**每档跑哪些步骤只写在 src/python/check_runner.py 的 `MODES` 表里**，`ALIASES` 表只给它起别名
+（映射见 `technical.md` §4.6）；本节记的是什么时候选它、怎么调用，不复述步骤清单——改档位就是改那一张表。
+档位与 §2.1 的**门禁级别**是两个轴：档位决定跑多少，级别决定某一项检查是否阻塞。
 
-| 档 | 触发 | 内容 | 本地命令 |
-| --- | --- | --- | --- |
-| fast | 每次提交（`pre-commit` 钩子） | ruff + 结构门禁 + 单元套件（秒级） | `scripts/check-fast.sh` |
-| full | 合入 master / 发布前 | 全部门禁（`make.py check --keep-going`） | `scripts/check-full.sh` |
-| release | 打版本标签 | p1 的全部 + 只跑 `tier_slow` 的用例（`tests` 已跑完其余，两段合起来是全集、不重复）+ 顺序依赖探测 + `make.py deliver` 出产物 | `scripts/check-release.sh` |
+| 档 | 触发 | 本地命令 |
+| --- | --- | --- |
+| `p0` | 提交工具链代码（`pre-commit` 按 `--mode auto --staged` 选到它） | `scripts/check.sh p0` |
+| `p1` | 合入 master / 发布前 | `scripts/check.sh p1` |
+| `p2` | 打版本标签 | `scripts/check.sh p2`（含 `cover` 一步：量一次覆盖率并渲染 `test-coverage.md`） |
 
-推送时由 `--mode auto` 按**变更类别**选档（`pre-push` 钩子调它），四类变更各自失败在不同处，
-所以控制不同：
+各档实测秒数用 `--estimate` 取（src/python/check_runner.py）：它读耗时历史里每一档最近一次的实际耗时（该档从头跑到尾的秒数），不是各步耗时之和。`quick` 另有单步上限 300 秒：比它慢的一步在 `quick` 下会超时而失败、在 `p1` 下能过——那是等待上限，不是判据放宽。
 
-| 变更类别 | 路径 | 跑什么 | 量级 |
-| --- | --- | --- | --- |
-| 管理/用户文档 | `docs/`、`README.md`、`CLAUDE.md` | 文档与仓库一致性：漂移、归档布局、迭代覆盖、过程痕迹、链接 | 秒级 |
-| 书籍内容 | `books/<书标识>/manuscript/` | 内容门禁：结构完整、图注与引用、篇幅与术语、编辑要素、练习指向 | 秒级 |
-| 配置 | `data/config/`、`book.toml`、`language/`、`templates/` | 常设门禁 + 配置类门禁：阈值仍然生效、规则仍然可读、篇幅读数随配置走 | 十秒级 |
-| 工具链代码 | `src/python/` | p0（ruff + 结构门禁 + 单元套件） | ~30s |
-| 测试代码 | `src/test/` | 只跑改动涉及的测试模块 | 秒级 |
-| 混合 / 基础设施 | 其余（`.github/`、`scripts/`、依赖） | p1（全部门禁 + 单元套件） | ~70s |
+**五个域各有专属档，第六个域（基础设施）退回 `p1`；提交与推送同一套判断**：`pre-commit` 与 `pre-push` 都调 `--mode auto`，提交时只看**暂存区**（`--staged`）。域到模式的对应只在 check_runner.py 的 `auto_mode()` 里，下表写的是这张映射读出来是什么；**量级不写在这里**，各档实测秒数唯一来源是 `--estimate`（它读每一档最近一次从头跑到尾的秒数，不是各步之和）：
+
+> 推送时每步限时默认 3600 秒（`BOOK_PUSH_TIMEOUT_S` 可覆盖）；提交门禁仍是 1800 秒。用例里起的运行器（`BOOK_TEST_MODE=1`）与已在覆盖率里的运行不再追加 `cover-changed`。**覆盖率在推送默认关**：只有 `BOOK_COVERAGE_PUSH=1` 或 `check_runner --coverage` 才在推送时量；一旦开启就与 `tests` 合并为一次带覆盖率+junit 的量测（`cover-changed` 只判已有数据，`make.py cover --changed --judge-only`）。发版档的 `cover` 步始终执行。`p1`/`mixed` 的只读门禁与量测套件按相位并行（相位表由运行器加载）。
+
+| 域 | 路径 | 档位（`--mode` 的取值） |
+| --- | --- | --- |
+| 工具链代码 | `src/python/`、`scripts/`、`.githooks/` | `--mode p0` |
+| 工具链测试 | `src/test/` | `--mode tests` |
+| 工具链配置 | `data/config/`、`data/language/`、`data/templates/`、`src/python/lib/_defaults/` | `--mode config` |
+| 工具链文档 | `docs/`、`README.md`、`CLAUDE.md` | `--mode docs` |
+| 书籍 | `books/<书标识>/`（手稿、`meta/`、`baselines/`、`state/`） | `--mode manuscript` |
+| 基础设施 | `.github/`、依赖清单 | `--mode p1` |
+
+推时由 `--mode auto` 按**变更类别**选档：单个域走该域窄档，多个已知域按域取步骤并集（代码域用 `p0`，按步骤名去重），认不出含基础设施/未知域就退回 `p1`。每条改动集能拆到哪个域、那个域在提交时该跑哪几步，写在 §1.3；不要在这里再列一份「跑什么」，否则它和 `MODES` 只会有时差。
+
+### 1.3 按域的质量控制
+
+一次提交只落在一个域里（`core/commit_domain.py` 在 `pre-commit` 里判，只看暂存路径），
+每个域跑自己的那一档，不替别的域付钱：
+
+| 域 | 提交前必跑 | 不必跑 |
+| --- | --- | --- |
+| 工具链代码 | `make.py check --category toolchain`（lint、结构、契约、版本、文档漂移）；改动模块对应的测试模块；改动集含 `src/python/**` 时加 `cover --changed`（提交时 `--staged` 不跑这一步） | 内容门禁、成书产物 |
+| 工具链测试 | 改动的测试模块 + `test_meta_taxonomy`（新套件要登记） | 结构门禁全集 |
+| 工具链配置 | `config_schema`、`style_schema`，加一条「这个阈值仍生效」的读数复核 | 内容门禁全集 |
+| 工具链文档 | `doc_drift`、`traces`、`doc_archive`、`plan_coverage`、`judgement_map` | 代码与测试、内容门禁 |
+| 书籍 | 这本书自己的入口：`scripts/check-book.sh`；改稿过程中先跑四问（顺序见 `meta/content-process.md`） | 工具链门禁 |
+| 基础设施 | p1 | 内容门禁 |
+
+域分别对应哪些路径、选中哪一档，只在 §1.2 的表里；这张表只说一个域该跑哪几步。
+
+五条纪律把这张表变成省时间的：
+
+1. **跨域就拆提交**，`pre-commit` 直接拒绝——不是提醒，是拦住，因为混提交之后每个档都得跑满。
+2. **同一输入内容（整档/步骤指纹）、窗口内已通过的整档与步骤会被复用**（`check_record`/`check_runner` 的复用；旧记录退回同一 `HEAD` + 干净工作区），
+   所以改一个域只跑一次，已绿的步骤不会被重复跑；产物依赖步骤与没有 junit 报告的 `tests` 不复用。
+3. **失败只重跑那一条**：`test_report.py last` 给出只含失败模块的 rerun 命令，整套重跑不给新信息。
+4. **便宜的先跑，昂贵的只跑一次**：单章/单用例 → 四问 → 内容门禁全集；`make.py deliver`、`make.py print`各要两三分钟的渲染，只在前面都绿之后跑一次。改了步骤表先跑 `--only architecture,script_contract` 与 `test_toolchain_contract`——组没同步这类错，静态判据一秒就抓到，不必等一次全链路。
+5. **台账改完先校验形状**：`audit/plan_coverage.py` 会比对每行单元格数与表头，一行把内容挪进隔壁列即报；手写或脚本改 `review-findings.md`／`plan.md` 之后跑一次。
 
 判据取向：**跑这份 diff 能弄坏的最宽一档，不多跑一档**；认不出或混了就退回 p1——
 几分钟门禁远比猜错工具链便宜。分类只有一处（`check_runner.auto_mode()`），本地钩子与 CI 共用。
+
+内容改动的两条通用口径：**判据读什么先看表**（`technical.md` §4.5，由 `audit/judgement_map.py` 生成）——按行读的门禁会被拆行影响，认某个字符为标记的门禁会被「把那个字符改成别的标点」影响；**回归改原文，不重记基线**——只有口径本身变了才重记，并在台账写明是哪一种，`lib/_baseline.drift()` 会在记录值偏离实测 20% 以上时提醒复核。一本书自己的整改顺序写在 `books/<书标识>/meta/content-process.md`，不写在工具链文档里。
+
+### 1.4 只能上 Windows 才能验的事
+
+本机是 Linux，平台分支写了、单测在 Linux 上也过，但**行为差异只有 Windows runner 能证明**。
+`Windows wrappers` 作业（`.github/workflows/bookwright.yml`）现在跑四步，前三步各对应一条判据：
+
+| 项 | 期望 | 作业里的判据 |
+| --- | --- | --- |
+| p0 的门禁在 Windows 上不挂起 | `check.ps1 p0 --only "lint,fast-gates"` 在超时内给出结论 | 第二步的门禁日志 |
+| 套件不交给 xdist | `tests_command()` 拼出的命令行里没有 `-n` | 第三步直接断言命令内容并打印出来 |
+| 平台分支的用例通过 | `test_lib_proc`、`test_lib_pdf_pages`、`test_check_runner_units` 全绿 | 第四步的 pytest 输出 |
+| PDF 文本层串行（**尚未覆盖**） | `pdf_pages.page_workers()` 返回 1、`verify_pdf` 读得出文字层 | 作业不构建产物，这一条没有 Windows 证据 |
+
+**一次性证据**：`Windows full suite (evidence)`（`.github/workflows/windows-full-suite.yml`，`workflow_dispatch`）在 `windows-latest` 上串行跑整套 `tier_fast`，先断言命令行没有 `-n`，再记录总耗时。它不进推送路径（一次约半小时），读的是「能不能跑完、要多久」，不是回归判据；跑一次把两个数字记进台账的相应条目即可。
+
+整套单测仍不在 Windows 上跑：那是三十分钟串行 pytest，`fast` 作业已在两个 Python 版本上跑过全集。
+Linux 全绿只说明平台分支没碰坏 POSIX，不得当成上表任何一条的证据。
 
 取正文读数的门禁（句长、文风、图引用、图被引导）一律在「正文视图」上取数：围栏、图注、图片行、
 标题都不算正文。理由是一个真缺陷——图注与图片行本身各写一次 `图 N-M`，按全文计数时它们替一张
@@ -77,8 +131,8 @@ alias），与 §2.1 的**门禁级别**是两个轴：档位决定跑多少，�
 顺序依赖探测（`order`）的两遍都不分派——它量的是同一个进程里前面的模块留下什么，
 切成 N 个进程之后，反序那一遍比的已经不是同一件事了。
 
-度量类单独命名：`scripts/eval-score.sh`（六维评分）、`scripts/test-eval-coverage.sh`
-（覆盖率棘轮）。分档只决定"跑到哪一步"，判据本身不分档。
+度量类走 `make.py report`（六维评分）与 `make.py cover`（覆盖率棘轮），不再为度量
+另设 `eval-` 包装。分档只决定"跑到哪一步"，判据本身不分档。
 
 `release` 档的两处加速不改变上面那张表的内容：同一 `HEAD` 上刚通过的 `p1` 已经答过的
 步骤直接认下（`deliver` 仍必跑：`p1` 不出产物），互不依赖的步骤并行执行。
@@ -134,25 +188,25 @@ python bookwright/src/python/audit/structure.py --gate-level p0  # 仅 p0
 
 | 类别 | 通过标准 | 验证方式 | 级别 |
 | --- | --- | --- | --- |
-| 章节结构 | 内容覆盖表的章节槽 + 附录文件齐全，H1/H2/H3/H4 层级连续；配置的必备段落齐备 | `structure.py`（heading hierarchy / required sections；逐章统计按内容覆盖表取章号） | P0 |
-| 图号与图引用 | 每章图号唯一且完整；正文图号引用可解析；允许历史补号导致非严格位置顺序 | `structure.py`（figure numbering）、`figures.py` | P0 |
+| 章节结构 | 内容覆盖表的章节槽 + 附录文件齐全，H1/H2/H3/H4 层级连续；**H2/H3 标题不写呈现方式**——标题里出现 `ASCII`／`SVG`／`Mermaid`／`围栏`／`代码块`（不分大小写）即判红并报 `文件:行号` 与该词的原写法：标题说的是这一节讲什么，不是它用什么画的（写作侧规矩见 `how-to-write.md` §3.4）。`流程图`／`示意图` 是内容名词，不判；H1、H4、正文、围栏内的行与图注都不是标题，不看；配置的必备段落齐备 | `structure.py`（heading hierarchy / heading wording / required sections；逐章统计按内容覆盖表取章号） | P0 |
+| 图号与图引用 | 每章图号唯一且完整；正文图号引用可解析；允许历史补号导致非严格位置顺序。`figures.py` 数的是**全书图注**，并按三类分开打印——章内 1…N 序列、字母变体（`图 6-72b` 这类插在已有号码之后的）、附录的字母序列（`图 A-3`）；三类之和就是它报的总数，其中第一类才是 `content_contract` 判的那一个数 | `structure.py`（figure numbering）、`figures.py` | P0 |
 | 图表覆盖 | 内容型 `###` 小节的图数达下限，模板型小节达下限（下限取配置） | `smart.py` | P0 |
 | 代码围栏与合并稿 | 所有围栏成对；源文件总行数与合并稿一致（合并稿 mtime 落后于手稿时不判：那不是结构缺陷，只报「先 build」并跳过这一项比对）；合并顺序与前后件齐备 | `structure.py`（code fence balance / Merged Doc）、`render/merge.py` | P0 |
 | 跨章引用 | 章节互引 ≥ 1，且 `详见第X章《…》` 与真实 H1 一致 | `structure.py`（cross-references）、`crossrefs.py` | P0 |
 | HTML 目录与渲染钩子 | TOC 与内容标题 1:1、零断链；标题锚点与侧边栏/印刷目录齐备；样式与锚点钩子齐备（清单见 `technical.md` §4.4） | `structure.py`（HTML TOC / style hooks）、`render/to_html.py` | P0 |
 | 编码 | 合并稿与 HTML 均为有效 UTF-8 | `structure.py`（UTF-8 encoding） | P0 |
 | 链接与锚点 | 所有相对链接指向存在的文件；`#anchor` 命中真实标题；代码围栏内不检查 | `links.py` | P0 |
-| 配置结构 | `book.toml` 各章节键都在阅读顺序里、列出的章节都存在且无重复；`style.json` 只含已知顶层键、阈值区间合理；每个键在登记表（`lib/_defaults/config-schema.json`）里都有读者，且不在两个文件里重复声明 | `config_schema.py`、`doc_drift.py`（CONFIG）、`style_schema.py`、`test_config` 用例 | P0 |
+| 配置结构 | `book.toml` 各章节键都在阅读顺序里、列出的章节都存在且无重复；`style.json` 只含已知顶层键、阈值区间合理；每个键在登记表（`lib/_defaults/config-schema.json`）里都有读者，且不在两个文件里重复声明；`THRESHOLDS.get(键, 数字)` 的兜底值等于 `lib/_defaults/` 的打包默认 | `config_schema.py`、`doc_drift.py`（CONFIG）、`style_schema.py`、`test_config` 用例 | P0 |
 | 构建幂等 | 连续两次 `make.py build` 的 HTML 哈希一致 | `.github/workflows/bookwright.yml` | P0 |
 | 索引完整性 | 索引条目总数、每章条数、主条目/子条目/see-also 各自有下限（取值见配置）；条目与 see-also 全部可解析；子条目章节 ∈ 1-12 | `structure.py`、`index_xrefs.py` | P1 |
 | 术语完整性 | 术语条数达下限（取值见配置）；每条有对应章节引用；引用章节号 ∈ 1-12 | `structure.py`（glossary content） | P1 |
-| 图注动宾结构 | 全书图注以批准动词起首；长度 ∈ [8, 30] 字；无模糊后缀；**图注行闭合加粗之后不得再有正文**（尾随文字既不在长度/动词判定里，也不在图号检查的跨度内）；**图注还要与它所在 `###` 小节的标题比词**：邻图证据（相邻图体比本图体更像图注所写）为否、且本图体或所在小节标题至少一方为否即判红——图注写的是另一节题目、图体画的是本节这一类由此不再靠「图注与本图体词重合够」侥幸过关；本书的图注点标识符、标题点小节主题，两者本就不重合时这条只作旁证、不单独判红（阈值取 `[captions]` 里的三条比例）；strict 阈值下违规 = 0 | `captions.py --threshold strict` | P2 |
+| 图注动宾结构 | 全书图注以批准动词起首；长度 ∈ [8, 30] 字；无模糊后缀；**图注行闭合加粗之后不得再有正文**（尾随文字既不在长度/动词判定里，也不在图号检查的跨度内）；**图注还要与它所在 `###` 小节的标题比词**：邻图证据（相邻图体比本图体更像图注所写）为否、且本图体或所在小节标题至少一方为否即判红——图注写的是另一节题目、图体画的是本节这一类由此不再靠「图注与本图体词重合够」侥幸过关；本书的图注点标识符、标题点小节主题，两者本就不重合时这条只作旁证、不单独判红（阈值取 `[captions]` 里的三条比例）；**另有一条绝对读法 `BODY`**：图注标题与图体的词表必须至少共有一个实词——图体的词取围栏里读者看得到的标签行、图自己的 `示意：` 行、以及该图 SVG 的`<text>`，不含 `源：`／`省略：`／围栏 id（那是出处，不是图说的话，图注只与它对得上正是图注没跟图一起搬的那种错位）；一个实词都不共有即判红。口径为什么取这一档：本书的图注写主题、图体标标识符，「半数实词命中」会判红 351/507 张图、「每个标识符命中」会判红 40 张，都是判据不懂这本书而不是书有错；门禁按 normal 区间跑，strict 只用来量差距（实测 66 条，都是长度带与缺动词，存量基线按 normal 的条目记） | `captions.py`（默认阈值） | P2 |
 | 图体空壳 | 每块 `text` 围栏问一句「画的是图，还是只有模板的框」：①书自己声明的模板句（`book.toml [figures].template_phrases`）出现在围栏体里即判空壳，判定到此为止——这一条排在结构判断之前，模板把框画成表、画成 `┴├┤┼` 交汇也还是模板；②没有命中模板句时按结构判——先把围栏体分成「画的」（带绘图字符的行）与「说的」（图题、`示意：`、`源：`、`省略：`、围栏 id），带 `示意：` 行的围栏体不走结构判（示意画本来就没有源里的名字可写；这句声明是作者下的判断，图源审计会逐条数出并审，取巧要留下可评审的痕迹）；画的部分有竖墙、没有 `┴├┤┼` 交汇（不是表也不是树）、并排两块以上内容的行都带箭头（不是摆成两列）、每格都是标签（≤ 6 字、≤ 8 块），且整段没有标识符也没有 `路径:行号` 坐标（整格只有数字的框只在被箭头串起来时算内容，`│ 1 │ → │ 2 │ → │ 3 │` 是流水线，脱钩的数字格仍是碎片），即判空壳。判据本身与书无关，模板句是书的配置。存量按 `books/<书标识>/baselines/placeholders.json` 的每文件计数棘轮：只许降，任一文件上涨即判红；记过账之后基线里没有的文件按 0 判 | `audit/placeholders.py` | 内容 |
 | 图簇桥接 | 连续出现的多张图构成"图簇"时，前置一句桥接叙事点名所有图（张数与行距取配置） | `figure_clusters.py`（`--needs-bridge` 应输出空清单）、`structure.py`（图簇小节） | P2 |
 | 延伸思考 | 12 章全部含 `## N.X 延伸思考`；每章与全书的题量达下限（取值见配置）；每题含难度/题型 emoji + 提示行 + 含锚点的回顾行 | `structure.py`、`exercises.py` | P2 |
 | 写作风格 | 每章 WARN 计数为 0 | `style.py` | P2 |
 | 版本一致 | 工具/源码/书籍三版本可解析且各有唯一事实位；管理文档头齐全且取软件版本、标题不再另写一份版本；封面版本回写自 `book.toml`；合并稿 manifest 与三者一致 | `version_consistency.py`、`manuscript/cover.py` | P0 |
-| 手稿契约 | 图号在每章内按阅读顺序 1…N；图注的图源不得引用另一张图；引用必须指向存在的图；**图源与图注的距离**受约束——图可先于注也可后于注，但不得被正文或表格隔开，相邻图注共用下方同一张图；每条图有正文引用（advisory）；正文图引用只认 `如图 X-M 所示` 一种写法，枚举（`图 3-20、图 3-21 所示`）也算变体——这一项按 `baselines/figure-refs.json` 的每文件已接受数棘轮，只许降，升高即判红 | `content_contract.py` | P2 |
+| 手稿契约 | 图号在每章内按阅读顺序 1…N（本判据只数**章内 1…N 序列**的图注：附录的字母序列与 `图 6-72b` 这类字母变体自成序列、不在内，全书图注数与三类分解由 `figures.py` 打印，两个数不等是设计而不是分歧）；图注的图源不得引用另一张图；引用必须指向存在的图；**图源与图注的距离**受约束——图可先于注也可后于注，但不得被正文或表格隔开，相邻图注共用下方同一张图；每条图有正文引用（advisory）；正文图引用只认 `如图 X-M 所示` 一种写法，枚举（`图 3-20、图 3-21 所示`）也算变体——这一项按 `baselines/figure-refs.json` 的每文件已接受数棘轮，只许降，升高即判红 | `content_contract.py` | P2 |
 | 围栏身份 | 每块 `text` 围栏在围栏内携带一行稳定 id：有图注的用图号，没有图注的用内容寻址 slug；每个 id 恰好出现一次，且与按图号或按内容推导的应该值一致（改写围栏内容或重编图号后未重写即判红）；搬动以 id 表达，源与目标都可寻址，且不改变 id 集合与图注归属 | `fence_ids.py`（`manuscript/fence_ids.py --check`） | P2 |
 | 图内容 | 带出处标记的图，其声明的字段与方法必须出现在图内或该图的「省略」行里；没有出处标记的图记为「未标注」，只有 `book.toml [figures].provenance_required` 列出的章在 `--require-provenance` 时判红——清单为空（或没有 `[figures]` 表）时没有章被判，已有出处的图仍逐张核对；清单里列了不存在的章判红（棘轮指着没人读的章）；图里丢了声明成员不看清单，任何时候都判红；`源：` 区间与图无关（区间里没有一个图里点到的成员，或图画的是两个以上不同文件里的类型却只声明一个文件的区间）判 `UNRELATED_RANGE`，跨类型的图应写 `示意：`——这一项按 `baselines/figure-ranges.json` 的每文件已接受数棘轮，只许降；带 `示意：` 的图不判 | `audit/figure_facts.py` | 内容 |
 | 宽判据：盒宽切断 | 围栏里的词按两条读法合并取并集：其一为**带内大写**（反引号与否、是否调用都算；**全大写词不算**——那是图在陈述的词，不是树的声明；**三个字符及以下不算**——那不是标识符），其二为**前缀读数**——围栏里任一个 **≥5 字符**、树不拼写、且**紧贴着框墙**的词（词后除空格外第一个字符是框线；`FOOTER 字节缺失)`、`Fletcher-32`、`Alter*` 这类完整标签因此不算），若树里有一个标识符以它开头，它就是被盒宽切断的残片（`Colle` 切自 `Collection`，这类残片没有内层大写，只有这条读法看得见）。并集减去树里已有的词之后分两类：树中有标识符以它开头的记「被切断」（盒子比名字窄，读者看到源码里不存在的名字），其余记「不存在」；`示意：` 的图不判；两类计数按 `books/<书标识符>/baselines/figure-wide.json` 的每文件已接受数棘轮，只许降，任一上涨即判红；**没有可读源码树（一个名字也没读出来）时 exit 0、不判**——那时的读数说的是这棵树，不是这张图 | `figure_members.py`（`--wide --gate`；单给 `--wide` 只报读数，有名字即退 1） | 内容 |
@@ -169,7 +223,7 @@ python bookwright/src/python/audit/structure.py --gate-level p0  # 仅 p0
 > 不写进 `src/test/`——工具链的单测只回答「工具对不对」，一本书的正文状态不该让工具链的套件变红。
 > 检查器本身有单测，且都跑在夹具手稿上（见 `folder.md` 的测试清单）：检查器对不对是工具的事，
 > 本书的图号是多少是内容的事。
-| 计划覆盖 | 每个 `docs/plan/<主题>/` 恰好被一个计划项或待归档行认领；计划项齐备现状/动作/验收/事实位；`plan-N` 唯一且 `plan-next` 递增；概述的在办项数与分档数字与实际一致；`review-findings.md` 里「待处理」的行不得自称已修复、「已修复」的行必须写明证据 | `plan_coverage.py` | P1 |
+| 计划覆盖 | 每个 `docs/plan/<主题>/` 恰好被一个计划项或待归档行认领；计划项齐备现状/动作/验收/事实位；`plan-N` 唯一且 `plan-next` 递增；概述的在办项数与分档数字与实际一致；`review-findings.md` 里「待处理」的行不得自称已修复、「已修复」的行必须写明证据；已完成／已修复表的行序相对 `HEAD` 只许移除或尾部追加（重排与中间插行判红） | `plan_coverage.py` | P1 |
 | 版本归档 | 已发布版本的台账与完成的迭代设计只在版本目录里：三份归档文件与头行齐备、主文档索引可打开、已归档版本不再留在主文档；迭代目录名不含追踪编号 | `doc_archive.py` | P1 |
 | 源码坐标 | `Class.java:行号` 可解析、行号在文件长度内、方法存在；摘录头有两种写法，都核对：按 `文件:起-止` 时逐行核（有 `// ...` 时按顺序子序列核，跳过行未标注即漂移），按 `文件.后缀:方法名` 时先把方法体从树里解出来，第一段须落在该方法体内、`// ...` 之后的每一段按源序往后接（头点的方法不存在即判红）；已知漂移进基线，仅"新增漂移"阻塞 | `source_refs.py`、`content_depth.py`、`bookwright/books/<书标识>/baselines/source-symbols.json` | P1 |
 | PDF 渲染与 TOC 链接注入 | HTML → PDF 成功、页面数据可读；每个印刷 TOC 条目在对应页上加一条 link annotation，目标页按 outline 位置映射（链接由 `to_pdf` 在渲染末尾调用，不单独成步） | `render/to_pdf.py` | P1 |
@@ -177,7 +231,7 @@ python bookwright/src/python/audit/structure.py --gate-level p0  # 仅 p0
 | PDF 分片缩放 | 交付的每一版 PDF 里，每个 chapter part 的缩放（渲染时由 `pdf_split` 从页面变换量出，记在 `books/<书标识>/state/pdf-part-scale.json`）不低于 `base.json [toolchain] pdf_part_scale_min`；低于下限的 part 按 `books/<书标识>/baselines/pdf-part-scale.json` 的每手稿文件 `worst` 棘轮——记过的深度通过，未记过或比记过的更深的判红；`--update-baseline` 只许收紧（更深的读数整份拒绝写入），不再缩的文件从基线里删掉，好转的读数当场提示收紧；没有 state 文件时跳过并说明（只报「没有交付读数」，不声称本书没交付过）；前置件（封面与印刷目录）不是章节正文，只报读数不判；读数只对写它的那一版有效——state 里该版的 `size`/`mtime_ns` 与 `dist/` 里当前 PDF 不符时整条不判（`_stages._describes`），跳过行说明「本门禁没判」而不声称健康；每版另报「记了 N 页 / 全 M 页 · 未归属 K 页」，K=PDF 页数−读数页数之和（1:1 印或变换读不出的页，不判）；首行标题被两份手稿同时声明时该读数只报不判并点名两个文件；`--update-baseline` 在一条也没量到时拒绝写入空棘轮 | `audit/pdf_part_scale.py` | 内容 |
 | EPUB 结构 | mimetype 首条且未压缩；container/OPF/manifest/spine/nav 全部可解析、导航链接全部命中；元数据齐备；每个正文文件恰好一个 `h1`（`CHAPTERS`，图注被当成标题时当场报警）；体积不超过配置的 EPUB 预算 | `render/verify_epub.py` | P1 |
 | EPUB 生成 | pandoc 可用时由 `to_epub.py` 生成 EPUB（在 `deliver` 组内，生成后由 `verify_epub.py` 校验） | `render/to_epub.py` | P1 |
-| EPUB 阅读侧（`deliver` 组，跑在 `to_epub` 之后） | `dist/epubcheck.json` 里 `error`（含 `fatal`）为 0：warning 只记录，不阻塞；`epubcheck` 未安装或本次交付没有产出读数时跳过并说明（工具可选，缺失不判红） | `render/epubcheck.py` | P1 |
+| EPUB 阅读侧（`deliver` 组，跑在 `to_epub` 之后） | `dist/epubcheck.json` 里 `error`（含 `fatal`）为 0：warning 只记录，不阻塞；`epubcheck` 未安装或本次交付没有产出读数时跳过并说明（工具可选，缺失不判红） | `render/epubcheck.py` | P1（条件式：装了 `epubcheck` 时才成立；未装按 `[skip]` 记录，不成 P1） |
 | 可读性 | 长句、宽 ASCII 图、图注质量；框线闭合按文件记账（`books/<书标识>/baselines/readability.json`）：某文件条数上涨或出现基线外的文件即失败，下降提示收紧记录 | `readability.py` | P1 |
 | 框墙列对齐 | 每个闭合框逐行比墙列（按显示列计，CJK 记 2 列）：一行只有在两侧都紧邻该框的墙时才算这个框的行，兄弟框、嵌套格、连接行、树形行因此不参与判定。读数取自 `boxgraph.wall_rows`，`readability.py` 打印 `READ:` 与 `--json` 的 `edge_alignment`，并按文件记进 `books/<书标识>/baselines/box-alignment.json`（每个手稿文件一条，0 也写明）：某文件行数上涨即判红，下降提示收紧记录。把它放回去的命令是 `manuscript/align_boxes.py`——整框按顶边的两列重铺每一行，只增删空白（一个非空白字符都不插入、不删除，也不折行），重铺后 `wall_rows` 必须为空才落盘。两类不动、只列的行各有自己的名字：`格内文字比顶边宽`（一个字符都省不掉，属于加宽批法，本命令不加宽框）、`墙边借不到空白`；`--check` 只在「本命令能修而还没修」的行上判红（红即跑 `--write`），跳过类只列不判 | `readability.py`（`check_edge_alignment`）、`manuscript/align_boxes.py`（`--check` 判、`--write` 落盘、`--chapter` 单章） | P1 |
 | 术语与排版规则 | 同一概念不混用两种写法；标题无尾标点；链接文字可读；中英之间留空格；列表标点一致；相邻句读标点不并列（`：。`／`。。`／`！！`／`？？`／`，，`／`；，`／`：，` 判红，`：。` 另有单独报语——那是句子拆了一半的形状；`……` 是写两次的同一个省略号，不算）；段落 ≤ 上限（已知项走基线） | `style_rules.py` | P1 |
@@ -192,22 +246,24 @@ python bookwright/src/python/audit/structure.py --gate-level p0  # 仅 p0
 | 产物稳定性 | 每份产物的页数/字节/字数/汉字数，以及 PDF 的每页行数/正文 pt/行距系数（排版读数，5% 容差），与上一次被接受的构建记录逐项比较，落在配置比例之外即报告（页数是派生量，小幅变动正常，同一手稿落到六十页之外却是没人做过的决定） | `audit/stability.py`、`bookwright/books/<书标识>/baselines/stability.json` | P1 |
 | 基线清单 | `books/<书标识>/baselines/` 每个文件的形态、条数、更新时间、归属门禁；`--check` 报空账本、无法读取、无门禁认领 | `manuscript/baselines.py` | P3 |
 | 断言依据 | 强断言（总是/绝不/唯一…）句内必须带依据：`path:行号`、`Class.method(` 或反引号类名；按章计数走基线棘轮，新增即失败 | `audit/claims.py` | P1 |
-| 依据密度 | 按章算坐标/千行、符号/千行、段落依据率；阈值取自 `style.json [evidence]`，0 表示只报数，正数表示低于即失败 | `audit/evidence.py` | P2 |
-| 代码密度 | 每章的符号/千行与坐标/千行不得低于 `baselines/code-density.json` 的记录值（只许升），代码块占比不得高于 `[toolchain] code_share_max_pct`；两条读数与占比逐章打印 | `audit/code_density.py` | P2 |
+| 依据密度 | 按章算坐标/千字符、符号/千字符、段落依据率；阈值取自 `style.json [evidence]`，0 表示只报数，正数表示低于即失败 | `audit/evidence.py` | P2 |
+| 代码密度 | 每章的符号/千字符与坐标/千字符不得低于 `baselines/code-density.json` 的记录值（只许升），代码块占比不得高于 `[toolchain] code_share_max_pct`；两条读数与占比逐章打印 | `audit/code_density.py` | P2 |
+| 章长 | 正文每个文件的**非空行数**落在书声明的区间内（`book.toml [quality] chapter_lines`；书未声明时退回 `style.json [quality] min/max_chapter_lines`，报文写明「默认值：书未声明」）；并相对 `baselines/chapter-lines.json` 的记录值只许长 `style.json [quality] max_chapter_growth_pct`（默认 10），基线里没有的文件按 0 判。**量的是文件的非空行数，不是章数**——一个文件常装两章，按章数写的界没人能核；也不判「这一章写得够不够」，那是内容评审判的。区间是**正常范围而非最优范围**，只把腰斩与暴涨挡在外面；定宽区间看不见的「还在界内但一夜翻倍」由棘轮判，两者缺一不可。附录不在两条判据内：附录是查表，多十行是编辑不是章跑长了 | `audit/book_quality.py`、`bookwright/books/<书标识>/baselines/chapter-lines.json` | 报告类（不计级别） |
+| 合并稿重复句 | 合并稿（构建写出的那一份 `.md`）里的重复句比：同一去重键、同一上限（`style.json [prose] dup_bad`）——重复句数 / 去重后句数。这一面单独判，因为手稿侧的读数只见单个文件内部：「为每张图重写一次的表头与说明句」在单文件里数不到，而读者拿到的 PDF 里每一句都在。超限即判红，报文点名合并稿文件名、句数与比值；合并稿尚未构建时只报「缺读数」并跳过，不当成干净的 0 | `audit/book_quality.py`（`merged_duplicates()`、`merged_duplicate_ratio`） | 报告类（不计级别；报告类记分板（人工复核） 自身退 1，读数由 `make.py report` 的 `scorecard` 步经 `--json` 读取） |
 | 图片资产 | 每个图片资产的墨色亮度 ≤0.55、线宽 ≥1.2px、字号 ≥11pt；`ascii` 形态不留下配了围栏的图片、`image` 形态不丢一张图片；`meta/figure-manifest.json` 上一次记录的形态必须是 `book.toml` 的形态（清单由本步重写，换过形态后第一次判红） | `manuscript/diagram_assets.py`（`--gate`） | P2 |
 | 读者侧 | 三项代理指标不低于 `style.json [comprehension]` 的下限，且任一章不低于记录值：首句结论率、摘录解释率、图示引用率；其余三项只报数 | `comprehension.py` | P2 |
 | 编辑要素 | 学习目标、要点回顾、常见误区、代码清单、术语中英对照、提示类区块、表格密度按风格档判定：必选元素低于下限、或必选元素的计数低于记录基线、或记录基线是在另一档下量的（先 `--update-baseline` 重记）即失败；未启用的元素只报告；另有**同形句**判定——把号码、标识符、代码片段与数字遮掉之后，独句段落的形状在全书出现超过配置阈值即失败（模板句的痕迹） | `audit/editorial.py` | P2 |
 | 类型检查 | pyright 可用时检查工具链类型（缺失则跳过） | `typecheck.py` | P1 |
-| 门禁追溯 | `make.py` 里每个判定步骤（`verify` 组）在 testplan 有登记；testplan 点名的脚本存在且已接线；build/deliver/report 组是流水线里的位置，不要求登记（顺序归 `technical.md`） | `gate_trace.py` | P0 |
+| 门禁追溯 | `make.py` 里每个判定步骤（`verify` 组）在 testplan 有登记；testplan 点名的脚本存在且已接线；build/deliver/report 组是流水线里的位置，不要求登记（顺序归 `technical.md`）；`check_runner.MODES` 里每个档位点的步骤都真的能跑（`make.py` 的步骤或 `check_runner` 自己的步骤），testplan §1 点名的档位都存在、且给某档列出的步骤集合就是 `MODES` 给那一档的 | `gate_trace.py` | P0 |
 | 需求追溯 | `requirements.md` 的每条 FR/IR/NFR 在 §2.4 有且只有一条判据行，判据点名的载体在仓库里存在 | `requirement_trace.py` | P0 |
 | 内容体积 | 每个章节的字节数与行数不低于基线比例、手稿总量不缩水、交付页数与 EPUB 体积不低于基线比例（比例取值见配置）；新增文件允许，删除须同步 `book.toml` 并重设基线；重设基线须稿子已提交、评审人具名、不得降低下限，收缩须显式接受并记理由 | `content_volume.py`、`bookwright/books/<书标识>/baselines/content-volume.json` | P0 |
 | 文件长度 | 源码/测试/文档/手稿四档行数均不超过各自预算；四档预算须在配置里显式声明（不靠默认值）；手稿正文与附录同档 | `file_length.py` | P0 |
 | 脚本契约 | 每个入口脚本有模块说明、可执行入口、必要时说明退出码与 `--json` | `script_contract.py` | P0 |
-| 文档一致性 | 文档与配置的引用对象存在（路径、脚本、章节名、管理目录与目录树、编号源）；同一事实只声明一次（章节键、门禁级别）；管理文档头部必须有一行 `> 定位：`；跨项目的内容标准只能指向 `../manuals/how-to-write.md`；引用的交付链路与脚本名前缀清单等于 `make.py` / `check_architecture.py` 里的声明 | `doc_drift.py` | P0 |
-| 测试隔离 | 全程零出站：`_netguard` 只允许回环，任何真实建连（含 LLM provider）立即失败；写入真实 `books/<书标识>/manuscript`、`books/<书标识>/baselines`、`books/<书标识>/state`、`logs`、`dist` 一律被守卫拒绝（`BOOK_TEST_GUARD`，含 `ensure_dir`）；夹具书自建在临时目录，日志、性能历史与用量账本只落在其中，测试进程也拿不到仓库的日志目录（`log_dir()` 拒绝指向仓库的 `BOOK_LOG_DIR`）；LLM 用例一律 mock，Playwright 用假引擎 | `src/test/_netguard.py`、`src/test/test_network_isolation.py`、`src/test/test_isolation.py` | P0 |
+| 文档一致性 | 文档与配置的引用对象存在（路径、脚本、章节名、管理目录与目录树、编号源）；同一事实只声明一次（章节键、门禁级别）；管理文档头部必须有一行 `> 定位：`；`src/python/` 的每个模块都在文件夹地图里点名（裸名或带目录前缀都算）；`folder.md` 写的用例总数等于 `src/test/` 的实测数；跨项目的内容标准只能指向 `../manuals/how-to-write.md`；引用的交付链路与脚本名前缀清单等于 `make.py` / `check_architecture.py` 里的声明；`docs/manuals/` 里为某个配置键写出的数值等于配置解析出的值（打包缺省与书的覆盖各算一侧，手册标「默认」的可等于打包缺省；没写数值、带单位的超时、区间与公式里的数字不判） | `doc_drift.py`（VALUE、MODULE、TOTAL） | P0 |
+| 测试隔离 | 全程零出站：`_netguard` 只允许回环，任何真实建连（含 LLM provider）立即失败；写入生产树任何位置一律被守卫拒绝（`BOOK_TEST_GUARD` 覆盖书内 `manuscript/baselines/state/tmp/cache/dist`、树 `data/tmp`、`logs`、`dist`，本进程与 Python 子进程的 audit hook 同时拦截直接 `open`/`os.replace`/`remove`/`mkdir`）；夹具书自建在临时目录，测试读写的生产书派生目录与 `check_runner` 日志/journal 经 `BOOK_TEST_REDIRECT` 落到会话镜像，测试日志默认指向会话临时目录；`lib._config` 跨代重绑定，旧模块不会解析到已删除的夹具；LLM 用例一律 mock，Playwright 用假引擎 | `src/test/_netguard.py`、`src/test/test_network_isolation.py`、`src/test/test_isolation.py` | P0 |
 | 失败语义 | 工具层失败一律抛同一类异常并携带消息与退出码，入口只做一次转换；仓库内不存在“先打印再 `sys.exit(1)`”的失败路径，退出码与消息由用例成对断言 | `src/test/test_lib_errors.py`、`audit/script_contract.py` | P1 |
-| 覆盖率 | 分支覆盖率不低于配置的红线；两个逐文件判据分工——**登记在 `books/<书标识>/baselines/coverage.json` 的文件只许涨不许跌**，**没登记的文件（新模块）必须达到配置里的逐文件下限**。红线对两档一样，快档每次提交量，带 chromium/pandoc 的完整档另量一次，避免“只有慢档才走到的路径”被当成无人可达。只登记过一次的文件不再向它要固定下限：剩下的行只有真浏览器或真 PDF 才走得到，那是写单测付不掉的债，硬要就会变成一跑就红的门禁。重记基线是评审动作：`make.py cover --update-baseline`（登记时跳过下限判定，否则永远记不上） | `make.py cover`（快档）、`make.py cover --full`（含慢档） | P1 |
-| 历史痕迹 | 文档、代码注释、脚本/钩子/CI 注释与配置 `_note` 只描述当前状态 | `traces.py` | P0 |
+| 覆盖率 | 分支覆盖率不低于配置的红线；两个逐文件判据分工——**登记在 `books/<书标识>/baselines/coverage.json` 的文件只许涨不许跌**，**没登记的文件（新模块）必须达到配置里的逐文件下限**。红线对两档一样，快档每次提交量，带 chromium/pandoc 的完整档另量一次，避免“只有慢档才走到的路径”被当成无人可达。只登记过一次的文件不再向它要固定下限：剩下的行只有真浏览器或真 PDF 才走得到，那是写单测付不掉的债，硬要就会变成一跑就红的门禁。重记基线是评审动作：`make.py cover --update-baseline`（登记时跳过下限判定，否则永远记不上）。**分母不算 CLI 壳**：`pyproject.toml [tool.coverage.report] exclude_lines` 排除整段模块级 `main()` 与 `if __name__ == "__main__":` 守卫及其体，量的是模块的逻辑而不是 `argparse` 的参数表；**推送只判改动文件且默认关**：`make.py cover --only <路径>`／`--changed` 只收窄「逐文件下限与棘轮看哪些文件」，量测仍是整条快档套件（切片的读数不是读数）；推送侧只有 `BOOK_COVERAGE_PUSH=1` 或 `check_runner --coverage` 才量，开启时与 `tests` 合并为一次带覆盖率+junit 的量测、`cover-changed` 只判已有数据（`make.py cover --changed --judge-only`），发版档的 `cover` 步始终执行——一次完整量测是分钟级，放进每次提交门禁会推翻 `check_runner` 的分档设计。**量测本身与 `tests` 同一并行规则**：装了 `pytest-cov` 时套件按 `-n --dist loadfile` 分到各 worker，会话结束合并成一份覆盖率数据，逐文件读数与串行一致；没装时退回串行的 `coverage run`。`--changed` 的改动集为空时明确跳过并说明理由，不算失败 | `make.py cover`（快档）、`make.py cover --full`（含慢档）、推送侧的 `check_runner` 的 `cover-changed` 步（`make.py cover --changed`） | P1 |
+| 历史痕迹 | 文档、代码注释、脚本/钩子/CI 注释与配置 `_note` 只描述当前状态：判**过程标签**（「第 N 轮」「第 N 批」、日期迭代）与**过程叙事**（尝试句按否定收尾、草稿叙事、带历史标记的回退、改了之前与之后成对的读数、台账证据栏里以连接词起头的承接）；不判的是单次读数（`long_lines 336 → 41`）、描述今天行为分支的回退（`缺失时回退到默认值`）、成段散文里的「另外，…」、`changelog.md`（版本历史归它）与 `plan.md`／`review-findings.md` 的 `rf-N`／`plan-N` 编号（编号归它们） | `traces.py`（`--kind docs\|code\|all`） | P0 |
 | 多入口一致 | CLI/TUI/Web 三个渠道共用 `core/actions.py`，`status` 与 `llm-ask` 均可运行 | `src/test/test_llm.py` | P1 |
 | LLM 配置 | provider 路由按 章节>书籍>场景 优先级解析；密钥只读环境变量；默认 mock 离线可跑 | `src/test/test_llm.py`、`data/config/llm_*.json` | P1 |
 | 运行日志 | 日志写 `bookwright/logs/`，按天回滚；级别 `BOOK_LOG_LEVEL` > 配置 > INFO | `src/test/test_logging.py` | P1 |
@@ -218,7 +274,7 @@ python bookwright/src/python/audit/structure.py --gate-level p0  # 仅 p0
 
 `structure.py` 默认（`--gate-level p2`）必须达到全部检查通过。
 
-## 2.3 一道门禁一个目的
+### 2.3 一道门禁一个目的
 
 每道门禁只回答一个问题；出现第二个问题时拆新门禁，不叠加。`gate_trace.py`
 校验"`make.py` 的判定步骤（`verify` 组）↔ 本节"一致，并要求本节点名过的脚本
@@ -229,18 +285,20 @@ python bookwright/src/python/audit/structure.py --gate-level p0  # 仅 p0
 | `structure.py` | 章节结构与图号/围栏/标题层级是否成立 | 只管"骨架"，不管文字好坏 |
 | `links.py` | 链接与锚点能否解析 | 只验可达性，不验内容 |
 | `crossrefs.py` | `详见第X章《…》` 是否指向真实章节 | 只验跨章引用，不验链接语法 |
-| `doc_drift.py` | 文档与配置的引用对象存在；同一事实只声明一次 | 只验"引用成立、声明唯一"，不验可达性 |
+| `doc_drift.py` | 文档与配置的引用对象存在；同一事实只声明一次；每个模块都在文件夹地图里；用例总数等于实测；手册写出的阈值等于配置的值 | 只验"引用成立、声明唯一、数值相符"，不验可达性；手册里的数值只与 `docs/manuals/` 比，判据表里点名的键留给 `check_threshold_keys` |
+| `web_routes.py` | `DESIGN-WEB.md` 的路由表与 `app/web.py` 的路由集合同名同数 | 只管「表与实现一致」，不判响应体形状（那由 web 的用例逐条断言） |
 | `index_xrefs.py` | 索引条目/see-also 是否指回真实位置 | 只针对索引文件 |
 | `captions.py` | 图注句式（动词开头、长度、含糊后缀）与图注/图体/所在小节标题是否同指一张图 | 图注文字与围栏图体、`###` 小节标题的对应关系 |
 | `placeholders.py` | 围着图体的框里有没有这张图自己的内容（空壳模板） | 只看图体有没有内容；内容对不对、成员在不在归 `figure_facts` / `figure_members` |
-| `figures.py` | 图号格式与正文引用是否配对 | 只管编号与引用计数 |
+| `figures.py` | 图号格式与正文引用是否配对 | 只管编号与引用计数；总数按三类（章内序列 / 字母变体 / 附录）分开打印，第一个数就是 `content_contract` 报的那个序列数 |
 | `figure_clusters.py` | 图簇是否需要桥接句 | 只管多图成组的可读性 |
 | `diagrams.py` | ASCII 图宽度与边框闭合 | 只管 ```text 图块 |
 | `smart.py` | 图表覆盖密度（每章是否有足够图示） | 只出覆盖率，不评判单图 |
 | `exercises.py` | 延伸思考的数量/难度/提示/锚点 | 只管练习段 |
+| `prose_quality.py` | 逐章长句比对着 `books/<书标识>/baselines/prose_chapters.json` 的记录值只许降（`--ratchet`，门禁只跑这一半）；综合分归 `make.py report` 的记分板 | 不判综合分，不设第二个全局上限 |
 | `style.py` | 写作硬规则（重复句、超长段、表格规模） | 只管结构化的文字规则 |
 | `style_rules.py` | `style.json [style_rules]` 的词表与排版规则 | 配置驱动，改词表不动代码 |
-| `style_schema.py` | `style.json` 结构是否合法、文档/配置是否混放 | 只验配置形状 |
+| `style_schema.py` | `style.json` 结构是否合法、文档/配置是否混放、读方的兜底值是否等于打包默认 | 只验配置形状 |
 | `config_schema.py` | 每个配置键都有登记与读者；同一键不得在两个配置文件里各写一遍 | 只管登记，不评判取值 |
 | `content_depth.py` | 内容深度（前向引用、术语覆盖、摘录新鲜度、练习指向） | 只管"读者能不能跟上" |
 | `source_refs.py` | 源码坐标与符号是否仍然有效 | 只验坐标，不验内容 |
@@ -248,9 +306,9 @@ python bookwright/src/python/audit/structure.py --gate-level p0  # 仅 p0
 | `check_architecture.py` | 分层、依赖矩阵、渠道纯净、命名、docstring | 只管结构约束 |
 | `script_contract.py` | 每个脚本的入口契约（docstring/main/退出码/`--json`） | 只管脚本外形 |
 | `llm_policy.py` | LLM 只允许出现在散文场景与允许的层；密钥文件不入库 | 只管 LLM 边界 |
-| `traces.py` | 文档与代码注释不得有过程痕迹（`--kind docs\|code\|all`） | 一个门禁两个范围，一个目的 |
+| `traces.py` | 文档与代码注释不得有过程痕迹（`--kind docs\|code\|all`） | 一个门禁两个范围，一个目的；只判过程标签与过程叙事，单次读数、行为分支式的回退、成段散文里的连接词不判（台账文件只判其证据栏） |
 | `file_length.py` | 文件行数预算 | 只管规模；台账写回归 `core/ledger.py`（`make.py ledger`） |
-| `gate_trace.py` | 门禁表与实现的可追溯：判定步骤必须在表里、表里点的脚本必须接线 | 只管登记一致性 |
+| `gate_trace.py` | 门禁表与实现的可追溯：判定步骤必须在表里、表里点的脚本必须接线；档位的步骤集合必须能跑，且与 testplan §1 所述一致 | 只管登记一致性，不判档位之间谁包含谁 |
 | `requirement_trace.py` | 每条需求是否有判据载体 | 只管追溯，不评判据本身是否够强 |
 | `portability.py` | 移植性：文本 `open()` 均显式 encoding；ASCII locale 下入口可运行 | 只管环境适配，不评判内容 |
 | `test_redundancy.py` | 测试套件卫生：重复用例体、被别处完全覆盖的整个套件（按 AST 追踪 `self.mod.<sym>`/`load_module`/`import_module` 绑定，同一模块的符号集是真子集且不少于四个）、无断言用例、非 TestCase 内的 test_*、同名遮蔽；松散断言（按断言接受的退出码判断，成功与失败都接受即为松散）与被子集覆盖的套件只登记存量（`books/<书标识>/baselines/test-redundancy.json`）、新增即失败 | 只管测试代码，不判业务 |
@@ -262,7 +320,7 @@ python bookwright/src/python/audit/structure.py --gate-level p0  # 仅 p0
 目的不同只是对象相近 → 保持独立（`captions`/`figures`/`diagrams` 都看图，但判据互不重叠）。
 
 报告类（不是门禁，不进 `make.py check`，因此不写入上表）：六维计分卡（`make.py
-report` / `eval-score.sh`）、`balance` 的计量输出（`--json`），以及计分卡使用的
+report`）、`balance` 的计量输出（`--json`），以及计分卡使用的
 文档风格度量（prose_quality，句长/列表/坐标密度），它出分不拦截；`make.py
 compare`（两个状态的手稿与产物全维度比对，报告写到 `[reports].dir`），以及读者侧度量
 （`audit/comprehension.py`：首句、摘录解释、图示引用等六项代理指标，先只报数），
@@ -287,7 +345,7 @@ compare`（两个状态的手稿与产物全维度比对，报告写到 `[report
 | FR-04 | 章间引用指向真实章节 | `crossrefs.py` |
 | FR-05 | 术语表覆盖高频术语并有章节指引 | `src/python/manuscript/glossary.py` |
 | FR-06 | 索引三档条目均指回真实章节 | `index_xrefs.py` |
-| FR-07 | 章末四段齐备且顺序固定 | `structure.py` |
+| FR-07 | 章末必备段落齐备（哪几段由书的 `[sections] per_chapter` 声明，叫什么由语言包给出；本章小结→延伸思考→延展阅读的先后由 `exercises.py` 判） | `structure.py`、`src/python/audit/exercises.py` |
 | FR-08 | 每章题量、难度、提示行、回顾锚点齐备 | `exercises.py` |
 | FR-09 | ASCII 图宽度、框线一致、无行尾空白 | `diagrams.py` |
 | FR-10 | 图注动宾起首、长度在区间、图簇有桥接句 | `captions.py`、`figure_clusters.py` |
@@ -300,6 +358,13 @@ compare`（两个状态的手稿与产物全维度比对，报告写到 `[report
 | FR-17 | 术语与排版统一，无新增违规 | `style_rules.py` |
 | FR-18 | 代码摘录与源码当前版本一致 | `content_depth.py`、`source_refs.py` |
 | FR-19 | 换书、换系统、换字体只改配置：字号与行距由栏宽与每行字数推导；纸面字体须存在且可嵌入、屏幕字体只声明不嵌入；判据取 `DENSITY` 与 `CHAPTERS` | `verify_pdf.py`、`verify_epub.py` |
+| FR-20 | 历史状态可冻结可回收：列／建（手稿／产物／成对）／删（进回收站、可恢复、可清空）／比对（只比它承载的一侧），三处入口一致 | 人工复核（快照三入口各一遍：命令行、交互界面、网页） |
+| FR-21 | 构建副本可管理：按日期列出（日期、内容、文件数、占用、保留天数）、删除进回收站、按原日期恢复（占用即拒绝）、清空 | 人工复核（归档三入口各一遍：命令行、交互界面、网页） |
+| FR-22 | 产物与正文同版：交付记录写下正文摘要与产物尺寸，检查判 `dist/` 是否由当前正文生成，不同版即报「重新交付」 | `artifact_manifest.py`（步骤 `artifact_freshness`） |
+| FR-23 | 改动集合的覆盖率受约束：逐文件覆盖率不低于该书记录基线；量测用同一条快档套件 | CI 编排（发版 `cover` 步始终量；推送侧 `cover-changed` 默认关、由 `BOOK_COVERAGE_PUSH=1`／`--coverage` 打开并与 `tests` 合并；逐文件基线记在书的基线文件里） |
+| FR-24 | 文风读数按章棘轮收敛：逐章长句比只许降（允许在约定容差内抖动）；合并稿重复句比受同一上限约束 | `prose_quality.py`（步骤 `prose_ratchet`）；合并稿读数在报告类记分板上，人工复核 |
+| FR-25 | 生成块按章可配置：声明白名单即只插其中的块，空列表＝不插，未声明＝全量，写错块名即退 2 | 人工复核（改书的白名单后跑标记预览，逐章对块数） |
+| FR-26 | 产物与手稿全维度分析报告可从 CLI/Web/TUI 触发、Agent 用 `--json` 读；读数与快照比对共用 `src/python/lib/metrics.py`；三端格式一致，TUI 可滚动查看完整报告 | `src/python/audit/content_report.py`、`src/python/lib/metrics.py`、`src/test/test_audit_content_report.py`、`src/test/test_core_content_report_action.py`、`src/test/test_app_web_content_report.py`、`src/test/test_app_tui_content_report.py` |
 | IR-01 | 单一入口跑完一次完整检查 | `make.py` |
 | IR-02 | 按改动域分档，编辑期单次检查 ≤ 5 秒 | `src/python/check_runner.py`、`perf_baseline.py` |
 | IR-10 | 换一本书只换书根：路径、派生状态、基线、产物随之改变，互不覆盖 | `src/test/test_lib_config_books.py` |
@@ -307,7 +372,7 @@ compare`（两个状态的手稿与产物全维度比对，报告写到 `[report
 | IR-12 | 已发布版本只在归档里：版本目录含三份台账、索引可打开、主文档不再留有已归档版本 | `src/python/audit/doc_archive.py` |
 | IR-13 | 多份手稿互不覆盖：状态、基线与产物名按版本分开，单版本行为不变 | `src/python/lib/_config.py` |
 | IR-14 | 分析语言由配置声明：新增语言＝适配器 + 注册表一行，后缀与坐标匹配取 `sources.suffixes` | `src/python/ingest/languages/__init__.py`、`src/test/test_languages.py` |
-| IR-03 | 分档不改判据，提交/发布跑全集 | `src/python/check_runner.py` |
+| IR-03 | 分档不改判据：只改现在跑哪些步骤，跑到的步骤用同一套判据，不因档位抽样或放宽 | `src/python/check_runner.py` |
 | IR-04 | 失败给出文件与行号，退出码非 0 即失败 | `script_contract.py` |
 | IR-05 | 检查与构建离线完成 | `src/test/_netguard.py`、`src/test/test_network_isolation.py` |
 | IR-06 | 三入口共享同一份动作与状态 | `src/test/test_llm.py`、`src/test/test_app_web.py` |

@@ -136,10 +136,22 @@ class ContractTest(unittest.TestCase):
         self.assertEqual(len(report["order"]), 1)
         self.assertEqual(len(report["sources"]), 1)
 
-    def test_strict_is_what_fails_and_default_is_advisory(self):
+    def test_figure_order_fails_the_run_with_no_flag(self):
+        # the book's own check runs this gate with no flag (`scripts/check-book.sh` ->
+        # `make.py check --category content`, the same command this book's CI runs), so
+        # a chapter that does not read 1…N has to fail there: a `--strict`-only finding
+        # is green by default, which is how a mis-numbered chapter sat behind a green line
         self.write(os.path.basename(self.chapter), self.figure(1, 5, "甲"))
-        # the citation ratchet is what fails on its own; with it recorded, every other
-        # finding waits for --strict
+        write_citation_baseline(self.root, self.mod)  # so only the numbering can fail
+        self.assertEqual(self.mod.main([]), 1)
+
+    def test_strict_is_still_what_carries_the_other_findings(self):
+        # the drawing under a caption citing another figure: advisory by default, and
+        # `--strict` is a review's switch for turning the rest into a failure
+        self.write(
+            os.path.basename(self.chapter),
+            self.figure(1, 1, "甲", body="┌──┐\n如图 1-2 所示，\n└──┘") + self.figure(1, 2, "乙"),
+        )
         write_citation_baseline(self.root, self.mod)
         self.assertEqual(self.mod.main([]), 0)
         self.assertEqual(self.mod.main(["--strict"]), 1)
@@ -369,13 +381,13 @@ class ReferenceFormTest(unittest.TestCase):
         self.chapter("**图 1-1: 说明**\n")
         self.assertEqual(self.problems(), [])
 
-    def test_a_count_equal_to_the_baseline_passes(self):
+    def test_reference_form_count_equal_to_baseline_passes(self):
         self.chapter("图 1-1 所示，这里解释一下。\n")
         self.write_baseline(self.cc.reference_counts(self.cc.reference_form_problems()))
         write_citation_baseline(self.root, self.cc)  # this case is about the other ratchet
         self.assertEqual(self.cc.main([]), 0)
 
-    def test_a_count_above_the_baseline_fails(self):
+    def test_reference_form_count_above_baseline_fails(self):
         self.chapter("图 1-1 所示，这里解释一下。\n")
         counts = self.cc.reference_counts(self.cc.reference_form_problems())
         counts[self.name] -= 1  # the baseline was written before the prose added a variant
@@ -429,17 +441,129 @@ class CitationTest(unittest.TestCase):
         self.chapter(self.picture() + "分界键把键空间切成叶子区段，如图 1-1 所示。\n")
         self.assertEqual(self.uncited(), [])
 
-    def test_a_count_equal_to_the_baseline_passes(self):
+    def test_citation_count_equal_to_baseline_passes(self):
         self.chapter(self.picture())
         self.write_baseline(self.cc.citation_counts(self.cc.citation_problems(self.cc.figures())))
         self.assertEqual(self.cc.main([]), 0)
 
-    def test_a_count_above_the_baseline_fails(self):
+    def test_citation_count_above_baseline_fails(self):
         self.chapter(self.picture())
         counts = self.cc.citation_counts(self.cc.citation_problems(self.cc.figures()))
         counts[self.name] -= 1  # the baseline was written before the figure lost its lead
         self.write_baseline(counts)
         self.assertEqual(self.cc.main([]), 1)
+
+
+class CaptionChapterTest(unittest.TestCase):
+    """A caption's chapter number is the chapter of the file it sits in (rf-326 ①)."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.root = _fixture.build_book(self.tmp.name)
+        self.cc = _fixture.load_module(self.root, "content_contract")
+        self.config = _fixture.load_module(self.root, "_config")
+        names = [os.path.basename(path) for path in self.config.chapter_files()]
+        self.first = [name for name in names if "ch1" in name][0]
+        self.second = [name for name in names if "ch2" in name][0]
+
+    def chapter(self, name: str, body: str) -> None:
+        path = os.path.join(self.root, "data", "manuscript", name)
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path, "w", encoding="utf-8") as handle:
+            handle.write(body)
+
+    def figure(self, chapter: int, number: int, title: str) -> str:
+        return FIGURE.format(chapter=chapter, number=number, title=title, body="|──|")
+
+    def test_the_fixture_books_own_captions_are_clean(self):
+        self.assertEqual(self.cc.chapter_mismatch_problems(self.cc.figures()), [])
+
+    def test_a_caption_numbered_into_another_chapter_is_reported(self):
+        # the shape chapter ten had: its first figure numbered into chapter nine's series,
+        # so chapter nine read 1…4 in order and chapter ten read 1…1 — both sides green
+        self.chapter(
+            self.first,
+            self.figure(1, 1, "甲") + self.figure(1, 2, "乙") + self.figure(1, 3, "丙"),
+        )
+        self.chapter(self.second, self.figure(1, 4, "丁") + self.figure(2, 1, "戊"))
+        report = self.cc.check()
+        self.assertEqual(report["order"], [])
+        found = report["chapter"]
+        self.assertEqual([(item["chapter"], item["number"]) for item in found], [(1, 4)])
+        self.assertIn(self.second, found[0]["detail"])
+
+    def test_a_caption_numbered_into_another_chapter_fails_the_run_with_no_flag(self):
+        self.chapter(
+            self.first,
+            self.figure(1, 1, "甲") + self.figure(1, 2, "乙"),
+        )
+        self.chapter(self.second, self.figure(1, 3, "丙") + self.figure(2, 1, "丁"))
+        write_citation_baseline(self.root, self.cc)
+        self.assertEqual(self.cc.main([]), 1)
+
+    def test_a_lettered_appendix_caption_is_not_judged(self):
+        # an appendix figures itself A-1…: the letter is not part of any 1…N series, and
+        # the file's H1 number has nothing to say about it
+        self.chapter(
+            self.first,
+            self.figure(1, 1, "甲") + "**图 A-1: 乙**\n\n```text\n|──|\n```\n",
+        )
+        self.assertEqual(self.cc.chapter_mismatch_problems(self.cc.figures()), [])
+
+
+class FigureCountParityTest(unittest.TestCase):
+    """The two counters read different caps of the same captions, and say which (rf-338).
+
+    `figures.py` counts the book's captions; `content_contract` judges the chapter 1…N
+    series alone. Both printed a number and neither said what it left out, so 595 next to
+    574 read as two answers to one question. The difference stays nameable only while one
+    report prints the breakdown and the other names the class it counts.
+    """
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.root = _fixture.build_book(self.tmp.name)
+        self.cc = _fixture.load_module(self.root, "content_contract")
+        self.config = _fixture.load_module(self.root, "_config")
+        self.figures = _fixture.load_module(self.root, "figures")
+        names = [os.path.basename(path) for path in self.config.chapter_files()]
+        self.first = [name for name in names if "ch1" in name][0]
+        self.second = [name for name in names if "ch2" in name][0]
+
+    def chapter(self, name: str, body: str) -> None:
+        path = os.path.join(self.root, "data", "manuscript", name)
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path, "w", encoding="utf-8") as handle:
+            handle.write(body)
+
+    def figure(self, figure_id: str, title: str) -> str:
+        return f"**图 {figure_id}: {title}**\n\n```text\n|──|\n```\n\n"
+
+    def test_a_lettered_variant_and_an_appendix_figure_are_counted_apart(self):
+        # neither joins a 1…N run: `1-2b` sits after a number the run already has, and
+        # `A-1` starts an appendix's letter series
+        self.chapter(
+            self.first,
+            self.figure("1-1", "甲") + self.figure("1-2b", "乙") + self.figure("A-1", "丙"),
+        )
+        self.chapter(self.second, "")
+        result = self.figures.audit(self.config.chapter_files(include_cover=False))
+        self.assertEqual(result["counts"], {"chapter": 1, "variant": 1, "appendix": 1})
+        self.assertEqual(result["total_figures"], 3)
+        self.assertEqual(
+            result["total_figures"],
+            len(self.cc.figures()) + result["counts"]["variant"] + result["counts"]["appendix"],
+        )
+
+    def test_the_figure_report_names_the_class_the_other_gate_counts(self):
+        self.chapter(self.first, self.figure("1-1", "甲") + self.figure("1-2b", "乙"))
+        self.chapter(self.second, "")
+        code, output = _fixture.run_inproc(self.root, "figures.py")
+        self.assertEqual(code, 0)
+        self.assertIn("by class: chapter series 1 · lettered variants 1 · appendix 0", output)
+        self.assertIn("content_contract judges the chapter series alone: 1", output)
 
 
 if __name__ == "__main__":

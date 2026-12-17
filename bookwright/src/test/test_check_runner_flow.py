@@ -94,6 +94,11 @@ class StepCommandTest(unittest.TestCase):
             any(c.endswith("order_dependence.py") for c in self.runner._command("order"))
         )
 
+    def test_the_cover_step_runs_the_measured_cover_command(self):
+        command = self.runner._command("cover")
+        self.assertTrue(command[1].endswith("make.py"))
+        self.assertEqual(command[2:], ["cover"])
+
     def test_unknown_step_raises(self):
         with self.assertRaises(KeyError):
             self.runner._command("nope")
@@ -189,7 +194,7 @@ class MarkerSelectionTest(unittest.TestCase):
     def test_run_passes_the_tier_marker_to_the_steps(self):
         seen = []
 
-        def fake_step(step, log_path, timeout=0, marker="", domains=None, junit=""):
+        def fake_step(step, log_path, timeout=0, marker="", domains=None, junit="", measured=False):
             seen.append((step, marker))
             return {"step": step, "code": 0, "seconds": 0.0}
 
@@ -213,7 +218,7 @@ class MarkerSelectionTest(unittest.TestCase):
     def test_explicit_marker_overrides_the_tier_default(self):
         seen = []
 
-        def fake_step(step, log_path, timeout=0, marker="", domains=None, junit=""):
+        def fake_step(step, log_path, timeout=0, marker="", domains=None, junit="", measured=False):
             seen.append(marker)
             return {"step": step, "code": 0, "seconds": 0.0}
 

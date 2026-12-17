@@ -19,7 +19,8 @@ import os
 import sys
 import tempfile
 import unittest
-from contextlib import redirect_stdout
+from contextlib import redirect_stderr, redirect_stdout
+from unittest import mock
 
 import _fixture
 
@@ -445,16 +446,21 @@ class ApplyTest(SourceCase):
         self.assertEqual(text.count("<!-- 源："), 1)
         self.assertIn("pkg/Widget.java:1-6", text)
 
+    def test_a_chapter_that_cannot_be_written_is_reported_and_the_run_fails(self):
+        # a chapter that cannot be rewritten is one failure, not a silent skip: the tag it
+        # did not get is the claim the gate reads
+        self.source("pkg/Widget.java", WIDGET)
+        path = self.chapter(DRAWN)
+        with (
+            mock.patch.object(self.mod._fsutil, "write_text", side_effect=OSError("满磁盘")),
+            redirect_stderr(io.StringIO()) as errors,
+        ):
+            self.assertEqual(self._apply(path), 1)
+        self.assertIn("error: ch1-test.md: 满磁盘", errors.getvalue())
 
-class LedgerCheckTest(unittest.TestCase):
-    """The ledger's `caption_line`/`fence_line` are a copy of the manuscript's — copies drift.
 
-    A campaign document records where each figure's caption and fence sat when the tables
-    were written. A paragraph added above them moves every line under it and nothing in the
-    document notices, so the recorded number reads like a measurement long after it stopped
-    being one. `--check` measures; `--write` rewrites both halves of the document from that
-    one measurement.
-    """
+class LedgerCase(unittest.TestCase):
+    """A fixture book, one chapter and one campaign ledger for the two halves to disagree about."""
 
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
@@ -469,8 +475,31 @@ class LedgerCheckTest(unittest.TestCase):
         rows[2:2] = ["空行。", ""] * above
         _write(os.path.join(self.root, "data", "manuscript", "ch1-test.md"), "\n".join(rows))
 
-    def recorded(self, caption: int, fence: int, table_caption: int | None = None) -> None:
-        """A ledger in the campaign's shape: one table row and the json copy at the end."""
+    def recorded(
+        self,
+        caption: int,
+        fence: int,
+        table_caption: int | None = None,
+        extra: tuple[tuple[str, int, int], ...] = (),
+    ) -> None:
+        """A ledger in the campaign's shape: table rows and the json copy at the end.
+
+        `extra` adds `(figure, caption_line, fence_line)` records the manuscript no longer
+        answers — the rows `--write` has no measurement to put in.
+        """
+        cells = [
+            f"| 1-1（L{table_caption if table_caption is not None else caption}） | 示意/示例 |"
+        ]
+        entries = [
+            f'  {{"chapter": "ch1-test.md", "figure": "1-1", "caption_line": {caption},'
+            f' "fence_line": {fence}, "class": "示意/示例"}}'
+        ]
+        for figure, line, fence_line in extra:
+            cells.append(f"| {figure}（L{line}） | 已移除 |")
+            entries.append(
+                f'  {{"chapter": "ch1-test.md", "figure": "{figure}",'
+                f' "caption_line": {line}, "fence_line": {fence_line}, "class": "已移除"}}'
+            )
         os.makedirs(os.path.dirname(self.ledger), exist_ok=True)
         _write(
             self.ledger,
@@ -482,13 +511,12 @@ class LedgerCheckTest(unittest.TestCase):
                     "",
                     "| 图 | 类 |",
                     "| --- | --- |",
-                    f"| 1-1（L{table_caption if table_caption is not None else caption}） | 示意/示例 |",
+                    *cells,
                     "",
                     "```json",
                     "{",
                     ' "entries": [',
-                    f'  {{"chapter": "ch1-test.md", "figure": "1-1", "caption_line": {caption},'
-                    f' "fence_line": {fence}, "class": "示意/示例"}}',
+                    ",\n".join(entries),
                     " ]",
                     "}",
                     "```",
@@ -502,6 +530,17 @@ class LedgerCheckTest(unittest.TestCase):
         with redirect_stdout(buffer):
             code = self.mod.main(list(args))
         return code, buffer.getvalue()
+
+
+class LedgerCheckTest(LedgerCase):
+    """The ledger's `caption_line`/`fence_line` are a copy of the manuscript's — copies drift.
+
+    A campaign document records where each figure's caption and fence sat when the tables
+    were written. A paragraph added above them moves every line under it and nothing in the
+    document notices, so the recorded number reads like a measurement long after it stopped
+    being one. `--check` measures; `--write` rewrites both halves of the document from that
+    one measurement.
+    """
 
     def test_a_ledger_that_matches_the_manuscript_passes(self):
         self.chapter()
@@ -535,6 +574,16 @@ class LedgerCheckTest(unittest.TestCase):
         self.assertIn('"caption_line": 5, "fence_line": 7', text)
         code, output = self.run_action("--check")
         self.assertEqual(code, 0, output)
+
+    def test_a_ledger_that_already_agrees_is_not_written_at_all(self):
+        # a document with nothing to renumber stays byte-identical: a timestamp is not a change
+        self.chapter()
+        self.recorded(3, 5)
+        before = _read(self.ledger)
+        code, output = self.run_action("--write")
+        self.assertEqual(code, 0, output)
+        self.assertIn("改 0 行（json 0 · 表 0）", output)
+        self.assertEqual(_read(self.ledger), before)
 
     def test_a_figure_the_manuscript_no_longer_has_is_not_given_a_number(self):
         self.chapter()
@@ -607,6 +656,293 @@ class VetoTest(SourceCase):
         before = _read(path)
         self.assertEqual(self.mod.apply([path]), 0)
         self.assertEqual(_read(path), before)
+
+    def test_a_drawing_that_names_nothing_is_not_vetoed(self):
+        # a veto is a ratio of what the drawing names: with no names there is nothing to
+        # compare, and the answer it gets is `无候选` further up, not a veto here
+        self.assertEqual(self.mod.veto_reason(["┌──┐", "└──┘"], ("A.java", 1, 2), []), "")
+
+    def test_an_omission_list_for_no_tree_is_empty(self):
+        self.assertEqual(self.mod.omitted_names(["┌──┐"], ("pkg/Widget.java", 1, 2), None), [])
+
+    def test_an_omission_list_for_a_path_no_root_has_is_empty(self):
+        self.source("pkg/Widget.java", WIDGET)
+        tree = self.mod.SourceDeclarations.of_book()
+        self.assertEqual(self.mod.omitted_names(["┌──┐"], ("nope/Missing.java", 1, 2), tree), [])
+
+
+class LookupTest(SourceCase):
+    """The two joins a written `源：` path has to satisfy: root-relative out, file back in."""
+
+    def test_a_path_outside_every_root_is_written_as_its_basename(self):
+        # nothing about a file the tree does not hold can be said relatively to it
+        self.source("pkg/Widget.java", WIDGET)
+        tree = self.mod.SourceDeclarations.of_book()
+        self.assertEqual(tree.relative(os.path.join(self.root, "elsewhere", "X.java")), "X.java")
+
+    def test_a_written_path_no_root_has_names_no_file(self):
+        self.source("pkg/Widget.java", WIDGET)
+        tree = self.mod.SourceDeclarations.of_book()
+        self.assertIsNone(tree.absolute("nope/Missing.java"))
+
+    def test_a_configuration_that_cannot_be_read_leaves_no_tree(self):
+        with mock.patch.object(
+            self.mod._config, "source_roots", side_effect=self.mod._config.ConfigError("坏了")
+        ):
+            self.assertIsNone(self.mod.SourceDeclarations.of_book())
+
+    def test_a_book_whose_roots_are_all_missing_leaves_no_tree(self):
+        with mock.patch.object(
+            self.mod._config, "source_roots", return_value=[{"label": "main", "path": "gone"}]
+        ):
+            self.assertIsNone(self.mod.SourceDeclarations.of_book())
+
+    def test_one_name_each_in_two_files_is_left_to_a_human(self):
+        # neither name is a declared type, so the cross-class reading stays silent and the
+        # tie between two files is the whole answer: `多候选`
+        self.source("pkg/Widget.java", "public class Widget {\n  void render() {}\n}\n")
+        self.source("pkg/Gadget.java", "public class Gadget {\n  void compute() {}\n}\n")
+        rows = self.survey(self.chapter("┌──────────┐\n│ render()  │\n│ compute() │\n└──────────┘"))
+        self.assertIsNone(rows[0]["candidate"])
+        self.assertEqual(rows[0]["reason"], _mdfigures.CANDIDATE_MANY)
+
+
+class ReadingTest(SourceCase):
+    """`--report` and `--propose`: what each chapter holds, and what each figure can say.
+
+    Both are readings, not verdicts: the numbers are what the ratchet would find, and an
+    untraceable drawing is reported with the row that can answer for it.
+    """
+
+    def three_figures(self) -> str:
+        """One traced figure, one sketch and one with nothing: the three counts."""
+        path = os.path.join(self.root, "books", "test-book", "manuscript", "ch1-test.md")
+        _write(
+            path,
+            "\n".join(
+                [
+                    "# 第1章 测试",
+                    "",
+                    "**图 1-1: 有出处的一张图**",
+                    "",
+                    "```text",
+                    _mdfigures.source_tag("pkg/Widget.java", 1, 6),
+                    "┌──┐",
+                    "└──┘",
+                    "```",
+                    "",
+                    "**图 1-2: 示意的一张图**",
+                    "",
+                    "```text",
+                    "<!-- 示意：跨类的责任图 -->",
+                    "┌──┐",
+                    "└──┘",
+                    "```",
+                    "",
+                    "**图 1-3: 无出处的一张图**",
+                    "",
+                    "```text",
+                    "┌──┐",
+                    "└──┘",
+                    "```",
+                    "",
+                ]
+            ),
+        )
+        return path
+
+    def test_a_chapter_reads_as_its_three_counts(self):
+        path = self.three_figures()
+        buffer = io.StringIO()
+        with redirect_stdout(buffer):
+            self.assertEqual(self.mod.report([path]), 0)
+        self.assertEqual(
+            buffer.getvalue().splitlines(),
+            [
+                "ch1-test.md · 图 3 · 有出处 1 · 示意 1 · 未标注 1",
+                "合计 · 图 3 · 有出处 1 · 示意 1 · 未标注 1",
+            ],
+        )
+
+    def test_propose_lists_every_open_figure_and_the_next_step_of_a_refusal(self):
+        self.source("pkg/Widget.java", WIDGET)
+        self.source("pkg/Node.java", NODE)
+        path = os.path.join(self.root, "books", "test-book", "manuscript", "ch1-test.md")
+        _write(
+            path,
+            "\n".join(
+                [
+                    "# 第1章 测试",
+                    "",
+                    "**图 1-1: 画了两个方法**",
+                    "",
+                    "```text",
+                    *DRAWN.split("\n"),
+                    "```",
+                    "",
+                    "**图 1-2: 画了一个方法**",
+                    "",
+                    "```text",
+                    "┌──────────────┐",
+                    "│ Node.link()  │",
+                    "└──────────────┘",
+                    "```",
+                    "",
+                    "**图 1-3: 什么都没画名字**",
+                    "",
+                    "```text",
+                    "┌──┐",
+                    "└──┘",
+                    "```",
+                    "",
+                    "**图 1-4: 一张示意图**",
+                    "",
+                    "```text",
+                    "<!-- 示意：跨类的责任图 -->",
+                    "┌──┐",
+                    "└──┘",
+                    "```",
+                    "",
+                ]
+            ),
+        )
+        buffer = io.StringIO()
+        with redirect_stdout(buffer):
+            self.assertEqual(self.mod.propose([path]), 0)
+        printed = buffer.getvalue()
+        self.assertIn("图 1-1 候选 pkg/Widget.java:1-6 · 省略 1", printed)
+        self.assertIn("图 1-2 候选 pkg/Node.java:1-2 · 无省略", printed)
+        self.assertIn(f"图 1-3 {_mdfigures.CANDIDATE_NONE} {self.mod.SKETCH_HINT}", printed)
+        self.assertNotIn("图 1-4", printed)
+        self.assertIn(
+            "候选 2 · 多候选 0 · 无候选 1 · 省略过多 0 · 跨度过宽 0 · 已有示意 1", printed
+        )
+
+    def test_a_stated_figure_is_described_by_its_statement_not_by_a_suggestion(self):
+        row = {"candidate": None, "reason": self.mod.ALREADY_TRACED, "omitted": []}
+        self.assertEqual(self.mod._describe(row), self.mod.ALREADY_TRACED)
+
+
+class LimitTest(unittest.TestCase):
+    """A mistyped threshold falls back to the calibrated default, never to a crash."""
+
+    def setUp(self):
+        self.mod = _fixture.load_module(_fixture.BOOK_ROOT, "figure_provenance")
+
+    def test_a_number_from_the_configuration_is_taken(self):
+        with mock.patch.dict(self.mod._config.THRESHOLDS, {"provenance_span_stretch_max": 4}):
+            self.assertEqual(self.mod._limit("provenance_span_stretch_max", 10.0), 4.0)
+
+    def test_a_mistyped_value_falls_back_to_the_default(self):
+        with mock.patch.dict(self.mod._config.THRESHOLDS, {"provenance_span_stretch_max": "wide"}):
+            self.assertEqual(self.mod._limit("provenance_span_stretch_max", 10.0), 10.0)
+
+
+class LedgerShapeTest(LedgerCase):
+    """A ledger this command cannot compare against stops it, with the reason."""
+
+    def read_failure(self, text: str) -> str:
+        os.makedirs(os.path.dirname(self.ledger), exist_ok=True)
+        _write(self.ledger, text)
+        self.chapter()
+        with self.assertRaises(self.mod._errors.ToolError) as caught:
+            self.mod.check([], self.ledger)
+        return caught.exception.message
+
+    def test_a_ledger_without_the_json_copy_is_not_comparable(self):
+        self.assertIn("无从比对行号", self.read_failure("# 台账\n\n### ch1-test.md\n"))
+
+    def test_an_unclosed_json_copy_is_not_comparable(self):
+        self.assertIn("没有闭合", self.read_failure("# 台账\n\n```json\n{}\n"))
+
+    def test_json_that_does_not_parse_is_reported_as_such(self):
+        self.assertIn("解析不了", self.read_failure("# 台账\n\n```json\n{坏了}\n```\n"))
+
+    def test_a_record_the_manuscript_cannot_confirm_stops_the_write(self):
+        # `--write` renumbers what it measured; a figure the manuscript no longer has is a
+        # record no measurement can answer, so the document is left as it is
+        self.chapter()
+        self.recorded(3, 5, extra=(("9-9", 70, 72),))
+        before = _read(self.ledger)
+        with redirect_stderr(io.StringIO()) as errors:
+            self.assertEqual(self.run_action("--write")[0], 1)
+        self.assertIn("手稿里没有这张图", self.run_action("--check")[1])
+        self.assertIn("写不进去", errors.getvalue())
+        self.assertEqual(_read(self.ledger), before)
+
+
+class RewriteTest(unittest.TestCase):
+    """One line of a ledger each: the json entry and the `（L####）` cell."""
+
+    def test_an_entry_for_a_figure_this_run_did_not_measure_is_left_alone(self):
+        line = '  {"chapter": "ch9.md", "figure": "9-9", "caption_line": 3}'
+        self.assertEqual(figure_provenance._rewrite_entry(line, {}, {"ch1-test.md"}), (line, 0))
+
+    def test_a_cell_for_a_figure_this_run_did_not_measure_is_left_alone(self):
+        line = "| 9-9（L3） | 已移除 |"
+        self.assertEqual(
+            figure_provenance._rewrite_cell(line, "ch1-test.md", {}, {"ch1-test.md"}), (line, 0)
+        )
+
+    def test_a_row_outside_the_measured_chapters_is_not_called_stale(self):
+        rows = [
+            {
+                "half": "json",
+                "chapter": "ch9.md",
+                "figure": "9-9",
+                "field": "caption_line",
+                "recorded": 3,
+            }
+        ]
+        self.assertEqual(figure_provenance.drift(rows, {}, {"ch1-test.md"}), [])
+
+
+class MainTest(unittest.TestCase):
+    """`main()` is a dispatcher and a usage check; every verdict lives below it."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.root = _fixture.build_book(self.tmp.name)
+        self.mod = _fixture.load_module(self.root, "figure_provenance")
+
+    def action(self, *args: str) -> tuple[int, str, str]:
+        out, err = io.StringIO(), io.StringIO()
+        with redirect_stdout(out), redirect_stderr(err):
+            code = self.mod.main(list(args))
+        return code, out.getvalue(), err.getvalue()
+
+    def test_each_action_is_dispatched_to_its_own_reading(self):
+        # each action names its own reading on the first column of a line, so a dispatcher
+        # that swapped two of them cannot pass on the exit code alone
+        signatures = {
+            "--report": "ch1-test.md · 图 ",
+            "--propose": "候选 ",
+            "--apply": "写 ",
+        }
+        for action, signature in signatures.items():
+            with self.subTest(action=action):
+                code, out, _err = self.action(action)
+                self.assertEqual(code, 0)
+                self.assertTrue(any(line.startswith(signature) for line in out.splitlines()), out)
+
+    def test_a_chapter_the_book_does_not_have_is_a_usage_error(self):
+        code, _out, err = self.action("--report", "--chapter", "nope.md")
+        self.assertEqual(code, 2)
+        self.assertIn("没有这个手稿文件：nope.md", err)
+
+    def test_a_book_listing_no_chapters_is_a_usage_error(self):
+        with mock.patch.object(self.mod._config, "chapter_files", lambda **_kwargs: []):
+            code, _out, err = self.action("--report")
+        self.assertEqual(code, 2)
+        self.assertIn("这本书没有列出任何手稿文件", err)
+
+    def test_the_entry_point_exits_with_the_code_main_returned(self):
+        # run as `__main__`, so `sys.exit(_errors.run(main))` is the statement under test
+        code, out = _fixture.run_inproc(self.root, "figure_provenance.py", "--report")
+
+        self.assertEqual(code, 0)
+        self.assertIn("合计 · 图 ", out)
 
 
 if __name__ == "__main__":

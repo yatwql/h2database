@@ -39,6 +39,8 @@ def scripts() -> list[str]:
         # the lane executor of the tier runner: concurrency only, loaded by
         # `check_runner.py` and by the tests, never run on its own
         os.sep + "python" + os.sep + "check_lanes.py",
+        # the tier phase tables: data and one pure helper, never run on its own
+        os.sep + "python" + os.sep + "check_phases.py",
         os.sep + "core" + os.sep + "actions.py",
         os.sep + "core" + os.sep + "settings.py",
         os.sep + "core" + os.sep + "menu.py",
@@ -68,6 +70,8 @@ def scripts() -> list[str]:
         os.sep + "render" + os.sep + "pdf_marker_text.py",
         # anchor uniqueness on the assembled HTML, after the fragments are joined
         os.sep + "render" + os.sep + "html_anchors.py",
+        # inline markdown to HTML, called by the page renderer for every line
+        os.sep + "render" + os.sep + "inline_md.py",
         # Markdown fixes applied before pandoc, driven by render/to_epub.py
         os.sep + "render" + os.sep + "epub_source.py",
     )

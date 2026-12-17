@@ -1,9 +1,5 @@
 #!/usr/bin/env python3
-"""Unit tests for the helper functions behind the audits.
-
-These target the pure logic (counting, parsing, clustering, PDF checks) that the
-end-to-end tests exercise only indirectly.
-"""
+"""Balance audit: helper functions plus the JSON, baseline and diff CLI modes."""
 
 import json
 import os
@@ -145,6 +141,24 @@ class TestBalanceCheckHelpers(FixtureCase):
         bc = self.module("balance")
         self.assertEqual(bc.BODY_FILES, [])
         self.assertEqual(bc.main([]), 1)
+
+
+
+class BalanceCliTest(FixtureCase):
+    def test_json_and_baseline_round_trip(self):
+        code, out = self.run_script("balance.py", "--json")
+        self.assertEqual(code, 0, out[-200:])
+        self.assertIn('"files"', out)
+        baseline = os.path.join(self.root, "dist", "baseline.json")
+        code, _ = self.run_script("balance.py", "--baseline", baseline)
+        self.assertEqual(code, 0)
+        code, out = self.run_script("balance.py", "--diff", baseline)
+        self.assertEqual(code, 0, out[-200:])
+
+    def test_diff_missing_baseline_reports_the_missing_file(self):
+        code, out = self.run_script("balance.py", "--diff", os.path.join(self.root, "nope.json"))
+        self.assertEqual(code, 1)
+        self.assertIn("基线文件不存在", out)
 
 
 if __name__ == "__main__":

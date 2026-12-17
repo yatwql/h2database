@@ -22,7 +22,6 @@ from __future__ import annotations
 import argparse
 import datetime
 import importlib.util
-import json
 import os
 import shutil
 import subprocess
@@ -31,7 +30,11 @@ import time
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
-from lib import _config, _errors, _fsutil, _log, _proc, _stages, fonts, metrics
+from lib import _config, _errors, _fsutil, _log, _proc, _stages, fonts
+
+# The comparison command measures and saves in its own module, the way the coverage
+# gate does: the entry point stays a dispatcher.
+from lib._compare import compare
 
 # The coverage gate measures and ratchets in its own module; the names stay
 # importable from here, so `make.coverage()` and the `cover` step keep working.
@@ -223,7 +226,10 @@ STEPS: list[Step] = [
     ("file_length", "audit/file_length.py", (), "verify"),
     ("script_contract", "audit/script_contract.py", (), "verify"),
     ("traces", "audit/traces.py", (), "verify"),
+    ("coverage_doc", "audit/coverage_report.py", (), "cover"),
+    ("judgement_map", "audit/judgement_map.py", ("--check",), "verify"),
     ("doc_drift", "audit/doc_drift.py", (), "verify"),
+    ("web_routes", "audit/web_routes.py", (), "verify"),
     ("doc_archive", "audit/doc_archive.py", (), "verify"),
     ("plan_coverage", "audit/plan_coverage.py", (), "verify"),
     ("stability", "audit/stability.py", (), "verify"),
@@ -246,6 +252,9 @@ STEPS: list[Step] = [
     ("editorial", "audit/editorial.py", (), "verify"),
     ("source_refs", "audit/source_refs.py", (), "verify"),
     ("readability", "audit/readability.py", (), "verify"),
+    # Only the ratchet: the composite is an editorial scoreboard the scorecard reads,
+    # while a chapter drifting back toward harder reading is a gate's business.
+    ("prose_ratchet", "audit/prose_quality.py", ("--ratchet",), "verify"),
     ("style", "audit/style.py", (), "verify"),
     ("style_rules", "audit/style_rules.py", (), "verify"),
     ("content_depth", "audit/content_depth.py", (), "verify"),
@@ -254,17 +263,24 @@ STEPS: list[Step] = [
     ("content_volume", "audit/content_volume.py", (), "verify"),
     ("pdf_part_scale", "audit/pdf_part_scale.py", (), "verify"),
     # ---- deliver ----
-    ("to_pdf", "render/to_pdf.py", (), "deliver"),
-    ("verify_pdf", "render/verify_pdf.py", ("--require-toc-links",), "deliver"),
+    # EPUB first, matching the progress order (3/5 EPUB, 4/5 standard PDF): both read
+    # the merged HTML and are independent, so the numbering follows the run
     ("to_epub", "render/to_epub.py", (), "deliver"),
     ("verify_epub", "render/verify_epub.py", (), "deliver"),
     # reading-side check: it reads the summary `to_epub` writes, so it belongs in the
     # delivery after the artifact exists — in `check` it would judge last build's EPUB
     # or nothing at all. Absent tool or summary is a skip; only reported errors fail
     ("epub_check", "render/epubcheck.py", (), "deliver"),
+    ("to_pdf", "render/to_pdf.py", (), "deliver"),
+    ("verify_pdf", "render/verify_pdf.py", ("--require-toc-links",), "deliver"),
     ("archive_release", "manuscript/archive.py", ("--kind", "all"), "deliver"),
     ("print_pdf", "render/print_pdf.py", ("--skip-html",), "print"),
     ("verify_print", "render/verify_pdf.py", ("--print", "--require-toc-links"), "print"),
+    # The record and its freshness check come last in both groups: the step order here is
+    # what a run follows, so a record written before the print PDF, or a freshness check
+    # that runs before the record, silently judges a state nobody ships.
+    ("artifact_manifest", "render/artifact_manifest.py", ("--write",), "deliver"),
+    ("artifact_freshness", "render/artifact_manifest.py", ("--check",), "deliver"),
 ]
 
 # What a step is responsible for: the toolchain's own health, the book's content, or the
@@ -275,18 +291,18 @@ CATEGORIES: dict[str, str] = {
     "toolchain": (
         "architecture,book_layout,llm_policy,gate_trace,requirement_trace,versions,typecheck,portability,"
         "test_redundancy,perf_baseline,config_schema,style_schema,file_length,script_contract,"
-        "traces,doc_drift,doc_archive,plan_coverage"
+        "traces,doc_drift,doc_archive,plan_coverage,judgement_map,web_routes,coverage_doc"
     ),
     "content": (
         "content_contract,figure_assets,asset_orphans,align_boxes,fence_ids,figure_facts,figure_wide,stability,audit_links,audit_ascii,audit_smart,captions,placeholders,audit_figures,"
         "crossrefs,audit_exercises,figure_clusters,audit_index_xrefs,balance_check,claims,"
         "evidence,code_density,comprehension,editorial,source_refs,readability,style,style_rules,"
-        "content_depth,structure,unfenced_samples,content_volume,pdf_part_scale"
+        "content_depth,structure,unfenced_samples,content_volume,pdf_part_scale,prose_ratchet"
     ),
     # artifact judges what a delivery produced; deliver builds it. A content check in the
     # menu wants the first without paying for the second.
-    "artifact": "verify_pdf,verify_epub,epub_check,verify_print",
-    "deliver": "to_pdf,to_epub,print_pdf,archive_release",
+    "artifact": "verify_pdf,verify_epub,epub_check,verify_print,artifact_freshness",
+    "deliver": "to_epub,to_pdf,print_pdf,archive_release,artifact_manifest",
     "build": "cover_stats,rebuild_merged,to_html,archive,baselines",
 }
 CATEGORY_NAMES = tuple(CATEGORIES)
@@ -313,20 +329,31 @@ GROUPS = {
     "build": ("cover_stats", "rebuild_merged", "to_html", "archive"),
     "verify": tuple(n for n, _s, _a, g in STEPS if g == "verify"),
     "deliver": (
-        "to_pdf",
-        "verify_pdf",
         "to_epub",
         "verify_epub",
         "epub_check",
+        "to_pdf",
+        "verify_pdf",
         "archive_release",
+        "artifact_manifest",
+        # 判「产物是不是这一版正文生成的」，必须排在写出交付记录之后
+        "artifact_freshness",
     ),
     # the print edition has its own PDF and its own typography: build it, then judge
     # it with the same rules (density, TOC links) the delivery edition is judged by
-    "print": ("print_pdf", "verify_print"),
+    "print": (
+        "print_pdf",
+        "verify_print",
+        "artifact_manifest",
+        # 印刷版也是一份产物：记录写完、并且判过「记录与磁盘一致」，这一轮才算收口
+        "artifact_freshness",
+    ),
 }
 GROUPS["check"] = GROUPS["verify"]
 GROUPS["test"] = ("unittest",)
-GROUPS["cover"] = ("coverage",)
+# the document is rendered from the data the coverage step just wrote: one
+# measured run, two outputs
+GROUPS["cover"] = ("coverage", "coverage_doc")
 GROUPS["report"] = ("scorecard",)
 
 OPTIONAL_TOOLS = {
@@ -531,79 +558,6 @@ def _run_tool(script: str, extra: list[str] | None = None) -> int:
     return proc.returncode
 
 
-def compare(extra: list[str] | None = None) -> int:
-    """Quality comparison against a snapshot: print it, then save markdown + JSON.
-
-    The measurement lives in `audit/compare.py` (a reader: it prints and decides
-    nothing); saving the report is this layer's job, into `[reports].dir`. `--between
-    <before> <after>` is the other question: the four readings two snapshots moved,
-    which is a batch's acceptance and needs no report file; `--json` prints that same
-    structure instead of the table rendered from it.
-    """
-    import importlib.util
-
-    path = os.path.join(TOOLS_DIR, "audit", "compare.py")
-    spec = importlib.util.spec_from_file_location("_compare", path)
-    if spec is None or spec.loader is None:  # pragma: no cover - readable file
-        print(f"cannot load {path}")
-        return 1
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-
-    parser = argparse.ArgumentParser()
-    parser.add_argument("--manuscript", metavar="SNAPSHOT")
-    parser.add_argument("--artifacts", metavar="SNAPSHOT")
-    parser.add_argument("--between", nargs=2, metavar=("BEFORE", "AFTER"))
-    parser.add_argument(
-        "--json", action="store_true", help="machine-readable batch readings (with --between)"
-    )
-    args = parser.parse_args(extra or [])
-
-    if args.between:
-        if args.json:
-            print(
-                json.dumps(
-                    {"batch": module.batch_report(*args.between)}, ensure_ascii=False, indent=2
-                )
-            )
-        else:
-            print(module.batch_table(*args.between))
-        return 0
-    if args.json:
-        parser.error("--json 只与 --between 一起用；报告本身另存 JSON 到 [reports].dir")
-
-    old_manuscript = (
-        module.snapshot_root(args.manuscript, "manuscript")
-        if args.manuscript
-        else module._newest("manuscript")
-    )
-    old_artifacts = (
-        module.snapshot_root(args.artifacts, "artifacts")
-        if args.artifacts
-        else module._newest("artifacts")
-    )
-    old = module.measure_side(old_manuscript, old_artifacts)
-    new = module.measure_side(_config.MANUSCRIPT_DIR, _config.DIST_DIR)
-    label = args.manuscript or os.path.basename(os.path.dirname(old_manuscript))
-    text = module.report(old, new, {"old": label})
-    print(text)
-
-    folder = _config.current().reports_dir()
-    try:
-        os.makedirs(folder, exist_ok=True)
-    except OSError as exc:
-        print(f"\n报告未保存：{exc}", file=sys.stderr)
-        return 1
-    stamp = datetime.datetime.now().strftime("%Y%m%d-%H%M")
-    target = os.path.join(folder, f"compare-{label}-{stamp}.md")
-    _fsutil.write_text(target, text)
-    metrics.dump(
-        {"labels": {"old": label}, "old": old, "new": new}, os.path.splitext(target)[0] + ".json"
-    )
-    print(f"\n报告已保存：{os.path.relpath(target, _config.TOOLCHAIN_ROOT)}")
-    return 0
-
-
 def _missing_book_toml() -> str:
     """The selected book root when it holds no ``data/book/book.toml``.
 
@@ -688,7 +642,7 @@ def _parser() -> argparse.ArgumentParser:
             "snapshot",
         ],
     )
-    parser.add_argument("--only", help="comma-separated step names")
+    parser.add_argument("--only", help="comma-separated step names (for `cover`: source paths)")
     parser.add_argument(
         "--snapshot-label", default="", help="snapshot label prefix (default: today's date)"
     )
@@ -714,6 +668,12 @@ def _parser() -> argparse.ArgumentParser:
         "--update-baseline",
         action="store_true",
         help="re-record the per-file coverage baseline (review first)",
+    )
+    parser.add_argument("--changed", action="store_true", help="`cover`: judge the change set")
+    parser.add_argument(
+        "--judge-only",
+        action="store_true",
+        help="`cover`: judge the `.coverage` already measured (do not run the suite again)",
     )
     parser.add_argument(
         "--book",
@@ -953,13 +913,20 @@ def main(argv: list[str] | None = None) -> int:
         return invalid
 
     if args.command == "cover":
-        # The coverage gate measures and judges; the bound is the caller's, and the fast
-        # and full halves are different amounts of work (`coverage_timeout`).
-        return coverage(
+        # The bound is the caller's (`coverage_timeout`); `--only` names source paths here.
+        code = coverage(
             full=args.full,
             update_baseline=args.update_baseline,
+            judge=args.only or "",
             timeout=coverage_timeout(args.full),
+            changed=args.changed,
+            judge_only=args.judge_only,
         )
+        if code:
+            return code
+        # One measured run, two outputs: the report is rendered from the data the
+        # coverage step just wrote, never from a second run of the suite.
+        return _run_tool("audit/coverage_report.py")
     if args.command == "snapshot":
         return snapshot_pair(args.snapshot_label, args.snapshot_date)
     if args.command == "mutation":

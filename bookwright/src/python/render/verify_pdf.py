@@ -37,6 +37,7 @@ from typing import Any
 
 from lib import _baseline, _config, _errors, _fsutil, _mdutil, _stages
 from lib import layout as _layout
+from lib.pdf_fonts import font_families, non_embedded_fonts, type3_fonts, type3_glyphs
 
 try:
     from pypdf import PdfReader
@@ -100,7 +101,6 @@ def toc_link_annotations(reader) -> list[tuple[int, int, Any]]:
     return annots
 
 
-FONT_PROGRAM_KEYS = ("/FontFile", "/FontFile2", "/FontFile3")
 # the font families of the last reviewed build, per edition; see `_check_font_swap`
 FONT_RECORD = "pdf-fonts.json"
 CJK_RECORD = "cjk-spacing.json"
@@ -109,128 +109,12 @@ FONTS_NOTE = "上次审阅的字体集；字体变了就该重测 gs 会不会�
 SPACING_NOTE = "已接受的文本层汉字空格比（每版一条）。超出即失败；收紧要评审，放宽等于承认退化。"
 
 
-def _has_program(font) -> bool:
-    """True when this font dictionary declares an embedded program."""
-    descriptor = font.get("/FontDescriptor")
-    if descriptor and any(key in descriptor for key in FONT_PROGRAM_KEYS):
-        return True
-    for child in font.get("/DescendantFonts") or []:
-        # a composite face keeps its program on the descendant, not on the parent
-        child_obj = child.get_object() if hasattr(child, "get_object") else child
-        child_descriptor = child_obj.get("/FontDescriptor")
-        if child_descriptor and any(key in child_descriptor for key in FONT_PROGRAM_KEYS):
-            return True
-    return False
-
-
-def font_is_embedded(font) -> bool | None:
-    """Whether one font dictionary carries its glyphs; None when unreadable.
-
-    Type3 glyphs are drawn as procedures, which *is* embedding; a dictionary that
-    cannot be read is unclassifiable, and the caller skips it rather than guessing.
-    """
-    try:
-        if str(font.get("/Subtype", "")) == "/Type3":
-            return True
-        return _has_program(font)
-    except (AttributeError, TypeError):
-        return None
-
-
-def non_embedded_fonts(reader) -> list[str]:
-    """Names of fonts without an embedded font program."""
-    seen: set[str] = set()
-    missing: set[str] = set()
-    for page in reader.pages:
-        resources = page.get("/Resources") or {}
-        fonts = resources.get("/Font") or {}
-        try:
-            items = fonts.values() if hasattr(fonts, "values") else []
-        except AttributeError:
-            items = []
-        for font_ref in items:
-            font = font_ref.get_object() if hasattr(font_ref, "get_object") else font_ref
-            try:
-                name = str(font.get("/BaseFont", "")).strip()
-            except (AttributeError, TypeError):
-                continue
-            if not name or name in seen:
-                continue
-            seen.add(name)
-            if font_is_embedded(font) is False:
-                missing.add(name)
-    return sorted(missing)
-
-
 def _as_float(value, fallback: float) -> float:
     """Threshold read from JSON might be a string or missing; fall back quietly."""
     try:
         return float(value)
     except (TypeError, ValueError):
         return fallback
-
-
-def _type3_fonts(reader) -> set[int]:
-    """Object ids of Type3 fonts in use.
-
-    A Type3 font is a set of glyph procedures, not an embedded font program, and
-    Chromium only produces one when it cannot embed the face: a `.ttc` collection,
-    a synthesised bold, or a missing glyph. A handful is tolerable; thousands mean
-    the font stack resolved to something unembeddable and the file is bloated.
-    """
-    seen: set[int] = set()
-    for page in reader.pages:
-        resources = page.get("/Resources")
-        if not resources:
-            continue
-        fonts = resources.get_object().get("/Font")
-        if not fonts:
-            continue
-        for ref in fonts.get_object().values():
-            try:
-                if ref.get_object().get("/Subtype") == "/Type3":
-                    seen.add(getattr(ref, "idnum", id(ref)))
-            except (AttributeError, KeyError, TypeError):
-                # a malformed font resource cannot be classified; skip it
-                continue
-    return seen
-
-
-def type3_glyphs(reader) -> list[str]:
-    """The characters a Type3 font had to draw, one entry per codepoint.
-
-    A Type3 font is Chromium's last resort for a character no embeddable face covers,
-    and the font welder refuses the whole document over one of them — so the useful
-    message is not "there is a Type3 font" but "this character has no glyph" (
-    one circled eleven cost 39% of the file). Best effort: a font without a
-    `/ToUnicode` map contributes nothing rather than a guess.
-    """
-    found: list[str] = []
-    seen: set[int] = set()
-    for page in reader.pages:
-        resources = page.get("/Resources")
-        if not resources:
-            continue
-        fonts = resources.get_object().get("/Font")
-        if not fonts:
-            continue
-        for ref in fonts.get_object().values():
-            try:
-                font = ref.get_object()
-                if font.get("/Subtype") != "/Type3" or getattr(ref, "idnum", 0) in seen:
-                    continue
-                seen.add(getattr(ref, "idnum", 0))
-                mapping = font.get("/ToUnicode")
-                if not mapping:
-                    continue
-                data = mapping.get_object().get_data().decode("latin-1")
-                for _src, code in re.findall(r"<([0-9A-Fa-f]{2,4})>\s*<([0-9A-Fa-f]{4,8})>", data):
-                    char = chr(int(code, 16))
-                    if char not in found:
-                        found.append(char)
-            except (AttributeError, KeyError, TypeError, ValueError):
-                continue
-    return found
 
 
 def _size_budget(pages: int) -> float:
@@ -260,7 +144,7 @@ def _open_inputs(report: Report, pdf_path: str, html_path: str):
     report.add("EXISTS", True)
 
     reader = PdfReader(pdf_path)
-    type3 = _type3_fonts(reader)
+    type3 = type3_fonts(reader)
     limit = _as_float(_config.THRESHOLDS.get("pdf_type3_max"), 50.0)
     characters = type3_glyphs(reader) if type3 else []
     detail = (
@@ -570,24 +454,6 @@ def _check_fonts(report: Report, reader) -> None:
     )
 
 
-def font_families(reader) -> list[str]:
-    """Every distinct font family the document draws with, sorted.
-
-    The families, not the subset prefixes: `ABCDEF+DroidSansFallback` and
-    `GHIJKL+DroidSansFallback` are the same face cut twice, which is exactly what a
-    change of font would disturb.
-    """
-    families: set[str] = set()
-    for page in reader.pages:
-        resources = page.get("/Resources") or {}
-        for font in (resources.get("/Font") or {}).values():
-            font = font.get_object()
-            name = str(font.get("/BaseFont") or "")
-            if name:
-                families.add(name.split("+", 1)[-1])
-    return sorted(families)
-
-
 def _check_font_swap(report: Report, reader, kind: str) -> None:
     """FONT_SWAP: say when the faces changed, because the compression answer follows them.
 
@@ -663,11 +529,17 @@ def spacing_limit(kind: str) -> tuple[float, str]:
     caller compares against `spacing_tolerance()` above the recorded value, so reflow
     noise does not read as a regression.
 
+    The two are meant to sit apart. The ceiling is the reader's floor and is set above
+    every edition's reading on purpose; the record is the daily judge. When the ceiling
+    equals a recorded value the ratchet adds nothing to that edition and the headroom
+    collapses to the noise band -- so a raise that a content batch makes legitimately
+    has nowhere to be recorded, and the ceiling becomes a knob for the current value.
+
     The ceiling is one number for both editions and the record is per edition, so the
     recorded value is what binds the print edition: 0.019 there against 0.028 for the
     delivery edition, both under the configured ceiling.
     """
-    ceiling = float(_config.THRESHOLDS.get("pdf_cjk_spacing_max", 0.042))
+    ceiling = float(_config.THRESHOLDS.get("pdf_cjk_spacing_max", 0.06))
     recorded = recorded_spacing(kind)
     if recorded and (not ceiling or recorded <= ceiling):
         return recorded, f"recorded {recorded:.3f}, ratchet"
@@ -705,7 +577,7 @@ def record_spacing(kind: str, value: float) -> str:
     fail. Raising the ceiling is a reviewed edit of the configuration, not a side effect
     of a delivery run.
     """
-    ceiling = float(_config.THRESHOLDS.get("pdf_cjk_spacing_max", 0.042))
+    ceiling = float(_config.THRESHOLDS.get("pdf_cjk_spacing_max", 0.06))
     if ceiling and float(value) > ceiling:
         raise _errors.ToolError(
             f"空格比 {float(value):.4f} 高于配置上限 pdf_cjk_spacing_max={ceiling:g}，拒绝记录："

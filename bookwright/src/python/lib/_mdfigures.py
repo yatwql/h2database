@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
 """One figure source per figure: the image line, or the ASCII fallback behind it.
 
-A picture may carry both forms. `[toolchain] diagram_form` (and `book.toml [book]
-diagram_form` above it) decides which one reaches the merged document, so a reader
-that cannot take SVG is answered by one key instead of a re-edit of every figure.
+A picture may carry both forms. The book's own `book.toml [book] diagram_form`
+decides which one reaches the merged document (`figurequality.configured_form()`),
+so a reader that cannot take SVG is answered by one book key instead of a re-edit of
+every figure; the toolchain has no tree-level diagram form.
 
 The rule lives here rather than in the renderer because the structure gate has to
 count the same lines the renderer would emit: `audit` may not import `render`, and
@@ -670,16 +671,9 @@ def apply_diagram_form(text: str, form: str) -> tuple[str, dict[str, int]]:
                     probe += 1
             if fence_end is not None:
                 counts["fallbacks"] += 1
-                if form == "ascii":
-                    for keep in lines[index + 1 : fence_end]:
-                        if keep.strip() != ASCII_MARK:
-                            out.append(keep)
-                else:
-                    out.append(line)
+                out.append(line)
                 index = fence_end
                 continue
-            if form == "ascii":
-                counts["without_fallback"] += 1
             out.append(line)
             index += 1
             continue

@@ -35,7 +35,7 @@ import re
 import subprocess
 import sys
 
-from lib import _config, _fsutil, _mdfigures, _mdutil
+from lib import _config, _fsutil, _mdfigures, _mdutil, figurequality
 
 # ── Gate-level argument parsing ──────────────────────────────────────────
 _arg_parser = argparse.ArgumentParser(add_help=False)
@@ -320,6 +320,44 @@ for f in CHAPTERS:
     if not has_jump:
         check(True, f"{f}: {len(headings)} headings, no level jumps")
 
+# 4b. Heading wording: a section title says what the section is about, not how the book
+# draws it (`docs/manuals/how-to-write.md` §3.4). The words are the presentation methods
+# this toolchain renders diagrams and listings in, so `ASCII`／`SVG`／`Mermaid`／`围栏`／
+# `代码块` turned into a title lifts the means to the same level as the subject — and a
+# reader paging the contents learns nothing from it. `流程图`／`示意图` are not on the
+# list: those say what the picture is about, which is a subject. Only H2/H3 titles are
+# judged: H1 is the chapter and H4 is a sub-point of a section, and prose, fenced
+# listings and figure captions are not titles at all.
+PRESENTATION_WORDS = ("ascii", "svg", "mermaid", "围栏", "代码块")
+section("p0", "Heading Wording")
+wording_problems: list[str] = []
+for f in CHAPTERS:
+    lines = safe_lines(f)
+    in_fence = _mdutil.fence_mask(lines)
+    for index, line in enumerate(lines):
+        if in_fence[index]:
+            continue
+        m = re.match(r"^#{2,3}\s+(.*)", line)
+        if m is None:
+            continue
+        title = m.group(1).strip()
+        for word in PRESENTATION_WORDS:
+            hit = re.search(re.escape(word), title, re.IGNORECASE)
+            if hit is not None:
+                wording_problems.append(
+                    f"{_config.manuscript_rel(f)}:{index + 1}「{hit.group(0)}」{title}"
+                )
+for problem in wording_problems:
+    print(f"  FAIL: {problem}")
+check(
+    not wording_problems,
+    (
+        f"Heading wording: {len(wording_problems)} 个 H2/H3 标题写了呈现方式"
+        if wording_problems
+        else "Heading wording: no H2/H3 title names a presentation method"
+    ),
+)
+
 # 5. UTF-8 encoding
 section("p0", "UTF-8 Encoding")
 for f in CHAPTERS + [_config.merged_md(), _config.merged_html()]:
@@ -390,8 +428,7 @@ try:
     # carry both an image line and its ASCII fallback, and only one of them reaches
     # the document. Counting the raw files made the two numbers differ by exactly the
     # fallbacks (84 lines on the first two pilot figures).
-    form = str((_config.current().cfg.get("book") or {}).get("diagram_form") or "")
-    form = form or str((_config.POLICY.get("toolchain") or {}).get("diagram_form") or "ascii")
+    form = figurequality.configured_form()
     # Mirror the merge exactly: same concatenation, same separator, one transform over
     # the whole text (a per-file pass counted differently when a fallback fence ended
     # a file).

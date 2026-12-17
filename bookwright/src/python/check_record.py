@@ -13,6 +13,7 @@ function here and see the runner call the replacement.
 from __future__ import annotations
 
 import datetime
+import hashlib
 import importlib
 import json
 import os
@@ -82,6 +83,208 @@ def git_state(root: str) -> dict:
         "commit": run("rev-parse", "--short", "HEAD"),
         "dirty": bool(run("status", "--porcelain")),
     }
+
+
+_OTHER_BOOKS: dict[str, tuple[str, ...]] = {}
+
+
+def other_book_roots(active: str) -> tuple[str, ...]:
+    """Real paths of the other books beside ``active``, cached per process.
+
+    `domain_of` asks this for every tracked path; rebuilding the candidate list
+    reads every book's configuration each time, which made fingerprints seconds.
+    """
+    key = os.path.realpath(active)
+    cached = _OTHER_BOOKS.get(key)
+    if cached is None:
+        cached = tuple(
+            real
+            for real in (os.path.realpath(path) for path in _config.candidate_books(active))
+            if real != key
+        )
+        _OTHER_BOOKS[key] = cached
+    return cached
+
+
+def tracked_files(root: str) -> list[str]:
+    """Repo-relative files git tracks, so a fingerprint can pick its own scope."""
+    try:
+        proc = subprocess.run(
+            ["git", "ls-files"],
+            cwd=root,
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            check=False,
+            timeout=GIT_TIMEOUT,
+        )
+    except (OSError, subprocess.SubprocessError):  # pragma: no cover - no git
+        return []
+    if proc.returncode != 0:  # pragma: no cover - not a checkout
+        return []
+    return [line for line in proc.stdout.splitlines() if line]
+
+
+_FILE_DIGESTS: dict[tuple[str, int, int], str] = {}
+
+
+def _file_digest(path: str) -> str:
+    """Content hash of one file, cached by (path, mtime_ns, size) for the process."""
+    try:
+        stat = os.stat(path)
+    except OSError:
+        return ""
+    key = (path, stat.st_mtime_ns, stat.st_size)
+    cached = _FILE_DIGESTS.get(key)
+    if cached is not None:
+        return cached
+    try:
+        with open(path, "rb") as fh:
+            data = fh.read()
+    except OSError:  # pragma: no cover - vanished between stat and read
+        return ""
+    digest = hashlib.sha256(data).hexdigest()
+    _FILE_DIGESTS[key] = digest
+    return digest
+
+
+def content_fingerprint(root: str, paths: list[str], extra: str = "") -> str:
+    """Short digest of the working-tree content of ``paths``, plus ``extra``.
+
+    The key a later run compares instead of `HEAD`: staged content judged at commit
+    time keeps the same digest after the commit, and a change outside the step's
+    scope does not invalidate it. An empty selection has no identity (``''``).
+    """
+    selected = sorted(set(paths))
+    if not selected and not extra:
+        return ""
+    digest = hashlib.sha256()
+    for rel in selected:
+        content = _file_digest(os.path.join(root, rel))
+        if not content:
+            digest.update(f"{rel}\0missing\0".encode())
+            continue
+        digest.update(f"{rel}\0{content}\0".encode())
+    if extra:
+        digest.update(f"\0extra\0{extra}".encode())
+    return digest.hexdigest()[:12]
+
+
+def scope_fingerprint(
+    root: str,
+    tracked: list[str],
+    domains: tuple[str, ...] | None,
+    classify,
+    extra: str = "",
+) -> str:
+    """Content fingerprint of the tracked files in ``domains`` (infra always in)."""
+    if domains is None:
+        paths = tracked
+    else:
+        allowed = set(domains) | {"infra"}
+        paths = [path for path in tracked if classify(path) in allowed]
+    return content_fingerprint(root, paths, extra)
+
+
+def borrowed_from_tier(
+    key: str,
+    steps: tuple[str, ...],
+    force: bool,
+    selection: dict,
+    marker: str,
+    subsumes: tuple[str, ...],
+) -> tuple[str, ...]:
+    """Steps an earlier p1 already answered for this tree (see ``SUBSUMES``)."""
+    if force or any(selection.values()):
+        return ()
+    wanted = tuple(step for step in subsumes if step in steps)
+    if not wanted:
+        return ()
+    previous = redundant_run("p1", datetime.datetime.now(), {})
+    if (previous.get("marker") or "") != marker:
+        return ()
+    answered = {row.get("step") for row in previous.get("steps") or ()}
+    borrowed = tuple(step for step in wanted if step in answered)
+    if borrowed:
+        print(
+            f"=== check {key}: {', '.join(borrowed)} answered by the p1 that passed "
+            f"{previous.get('seconds', 0):.0f}s ago (same tree, "
+            f"{RERUN_WINDOW_MINUTES} min window) ==="
+        )
+    return borrowed
+
+
+def same_input_steps(
+    steps: tuple[str, ...],
+    fingerprints: dict[str, str],
+    force: bool,
+    selection: dict,
+    when: datetime.datetime,
+    tests_report: bool = False,
+) -> dict[str, dict]:
+    """Passing step rows from the window that were judged on the same inputs."""
+    if force or any(selection.values()):
+        return {}
+    borrowed: dict[str, dict] = {}
+    for step in steps:
+        fingerprint = fingerprints.get(step, "")
+        if step in NON_BORROWABLE_STEPS or not fingerprint:
+            continue
+        if step == "tests" and not tests_report:
+            continue
+        row = passed_step(step, fingerprint, when)
+        if row:
+            borrowed[step] = row
+    return borrowed
+
+
+def passed_step(step: str, fingerprint: str, when: datetime.datetime) -> dict:
+    """The newest passing row for ``step`` recorded against ``fingerprint`` today.
+
+    A step answered on the same inputs inside the re-run window does not need to run
+    again just because a later commit moved `HEAD` or carried another tier.
+    """
+    if not fingerprint:
+        return {}
+    directory = os.path.dirname(report_paths("p0", when)[1])
+    try:
+        names = sorted(os.listdir(directory))
+    except OSError:  # pragma: no cover - no logs yet
+        return {}
+    suffix = f"-{when:%Y-%m-%d}.jsonl"
+    best: dict = {}
+    best_at: datetime.datetime | None = None
+    for name in names:
+        if not (name.startswith("check-") and name.endswith(suffix)):
+            continue
+        try:
+            lines = _fsutil.read_text(os.path.join(directory, name)).splitlines()
+        except (OSError, ValueError):  # pragma: no cover - unreadable journal
+            continue
+        for line in lines:
+            try:
+                payload = json.loads(line)
+            except ValueError:  # pragma: no cover - half-written line
+                continue
+            if not isinstance(payload, dict):  # pragma: no cover - foreign shape
+                continue
+            recorded = (payload.get("step_fingerprints") or {}).get(step)
+            if recorded != fingerprint:
+                continue
+            try:
+                started = datetime.datetime.fromisoformat(str(payload.get("started_at")))
+            except (TypeError, ValueError):  # pragma: no cover - unreadable stamp
+                continue
+            if (when - started).total_seconds() > RERUN_WINDOW_MINUTES * 60:
+                continue
+            if started > when:  # pragma: no cover - clock moved backwards
+                continue
+            for row in payload.get("steps") or []:
+                if row.get("step") != step or row.get("code") != 0:
+                    continue
+                if best_at is None or started > best_at:
+                    best, best_at = row, started
+    return best
 
 
 def last_durations() -> dict[str, float]:
@@ -174,6 +377,15 @@ def _log_size(path: str) -> int:
 # row buys nothing (the tree did not change, so neither will the answer). This is the
 # rule `CLAUDE.md` used to ask a reader to remember, moved into the code.
 RERUN_WINDOW_MINUTES = 10
+# Path domains each step reads; a step outside this table reads the whole tree.
+STEP_FINGERPRINT_DOMAINS: dict[str, tuple[str, ...]] = {
+    "lint": ("code", "tests", "config"),
+    "lint-changed": ("code", "tests", "config"),
+    "build": ("code", "config", "manuscript"),
+    "tests-changed": ("code", "tests", "config"),
+}
+# Steps whose answer depends on files another step wrote are never borrowed.
+NON_BORROWABLE_STEPS = frozenset({"build", "artifact-gates", "deliver", "order"})
 # `dist/` is gitignored, so `HEAD` and the tree cannot say whether a delivery happened.
 # What says it is the run's own record of the files it left behind, and the only thing
 # left to compare is their timestamps: a filesystem stamps a coarse mtime, so a run's
@@ -240,24 +452,35 @@ def last_run(mode: str, when: datetime.datetime) -> dict:
     return {}
 
 
-def redundant_run(mode: str, when: datetime.datetime, selection: dict | None = None) -> dict:
+def redundant_run(
+    mode: str, when: datetime.datetime, selection: dict | None = None, fingerprint: str = ""
+) -> dict:
     """The earlier run that makes this one a repeat, or {} when it is worth running.
 
-    Only a *passing* run of the same `HEAD` with a clean tree counts: a dirty tree can
-    differ between two runs with the same revision, and a failing run is exactly what a
-    re-run is for. A narrowed run (`--only`, `--skip`, `--marker`) is never a repeat of
-    the full tier: it answers a different question about the same tree.
+    Only a *passing* run of the same tree counts: two runs with the same content
+    fingerprint saw the same inputs, so moving `HEAD` (or a staged change becoming a
+    commit) does not force a re-run. A record written before fingerprints existed falls
+    back to the same `HEAD` with a clean tree. A failing run is exactly what a re-run is
+    for, and a narrowed run (`--only`, `--skip`, `--marker`) answers another question.
     """
     if any(value for value in (selection or {}).values()):
         return {}
     previous = last_run(mode, when)
     if not previous or not previous.get("ok"):
         return {}
-    recorded = previous.get("git") or {}
-    current = git_state(repo_root())
-    if recorded.get("dirty") or current.get("dirty"):
-        return {}
-    if not recorded.get("commit") or recorded.get("commit") != current.get("commit"):
+    recorded_fp = str(previous.get("fingerprint") or "")
+    if fingerprint and recorded_fp:
+        same_tree = recorded_fp == fingerprint
+    else:
+        recorded = previous.get("git") or {}
+        current = git_state(repo_root())
+        same_tree = (
+            not recorded.get("dirty")
+            and not current.get("dirty")
+            and bool(recorded.get("commit"))
+            and recorded.get("commit") == current.get("commit")
+        )
+    if not same_tree:
         return {}
     try:
         started = datetime.datetime.fromisoformat(str(previous.get("started_at")))

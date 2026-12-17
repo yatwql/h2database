@@ -42,7 +42,7 @@ class StructureMutationTest(unittest.TestCase):
     def test_figure_number_gap_is_reported(self):
         self.mutate("ch2-test.md", "**图 2-1:", "**图 2-3:")
         code, out = self.run_gate()
-        self.assertIn(code, (0, 1))
+        self.assertEqual(code, 1)
         self.assertIn("Figure Numbering", out)
 
     def test_duplicate_figure_number_is_reported(self):
@@ -70,10 +70,28 @@ class StructureMutationTest(unittest.TestCase):
         _code, out = self.run_gate()
         self.assertIn("Heading Hierarchy", out)
 
+    def test_a_title_that_names_the_presentation_method_is_reported(self):
+        """`ASCII`／`SVG`／`Mermaid`／`围栏`／`代码块` say how the book draws, not what
+        the section is about: a title that names one is reported with its line and the
+        word as it was written."""
+        self.mutate("ch1-test.md", "## 1.1 小节", "## 1.1 ASCII 优化流程图")
+        _code, out = self.run_gate()
+        self.assertIn("Heading Wording", out)
+        self.assertRegex(out, r"ch1-test\.md:\d+「ASCII」1\.1 ASCII 优化流程图")
+
+    def test_a_title_that_names_what_the_picture_is_about_is_allowed(self):
+        """`流程图`／`示意图` are subjects, not drawing methods: the same title with the
+        word dropped must be green, or the rule has become 'no picture words in a title'."""
+        self.mutate("ch1-test.md", "## 1.1 小节", "## 1.1 优化流程图")
+        _code, out = self.run_gate()
+        section = out.split("Heading Wording", 1)[-1].split("=== ", 1)[0]
+        self.assertNotIn("FAIL:", section)
+        self.assertIn("no H2/H3 title names a presentation method", section)
+
     def test_missing_artifacts_are_reported_not_raised(self):
         """The HTML and merged-doc sections must degrade to a finding."""
         code, out = self.run_gate()
-        self.assertIn(code, (0, 1))
+        self.assertEqual(code, 1)
         self.assertNotIn("Traceback", out)
         self.assertIn("HTML file not found", out)
         self.assertIn("Merged doc not found", out)
@@ -87,7 +105,7 @@ class StructureMutationTest(unittest.TestCase):
         with open(html, "w", encoding="utf-8") as fh:
             fh.write(text.replace('href="#', 'href="#missing-', 1))
         code, out = self.run_gate()
-        self.assertIn(code, (0, 1))
+        self.assertEqual(code, 1)
         self.assertIn("broken anchors", out)
 
     def test_missing_chapter_file_is_reported(self):

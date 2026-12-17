@@ -13,6 +13,7 @@ skips the weld and an unusable entry falls back to it. The rewrite that spends t
 from __future__ import annotations
 
 import importlib
+import io
 import os
 import sys
 import tempfile
@@ -116,6 +117,115 @@ class PlanTest(unittest.TestCase):
         plan = plans["Face"]
         self.assertEqual(plan["codes"]["a"][font_plan.SPACE_CODE], font_plan.SPACE_CODE)
         self.assertEqual(plan["text"][font_plan.SPACE_CODE], font_plan.SPACE)
+
+
+class PlanRefusalTest(unittest.TestCase):
+    def test_a_face_that_cannot_be_planned_abandons_the_pass(self) -> None:
+        tables = [{"a": record("Face", [EMPTY], [1000], {1: "甲"}, digest="a")}]
+        with mock.patch.object(font_plan, "face_plan", return_value="bad"):
+            plans, problem = font_plan.face_plans(tables)
+        self.assertEqual((plans, problem), ({}, "bad"))
+
+    def test_a_face_that_needs_too_many_codes_is_refused(self) -> None:
+        tables = [
+            {"a": record("Face", [EMPTY, SQUARE], [1000, 1000], {1: "甲"}, digest="a")}
+        ]
+        with mock.patch.object(font_plan, "allocate", return_value=None):
+            plans, problem = font_plan.face_plans(tables)
+        self.assertEqual(plans, {})
+        self.assertIn("字形超过", problem)
+
+    def test_allocate_refuses_past_the_two_byte_limit(self) -> None:
+        plan = {
+            "sources": [None] * (font_plan.MAX_CODES + 2),
+            "widths": [1000],
+            "text": [None],
+            "cid_of": {},
+        }
+        self.assertIsNone(font_plan.allocate(plan, (b"x", 500.0, "甲"), "d", 1))
+
+
+class WeldGlyphTest(unittest.TestCase):
+    def _program(self) -> bytes:
+        from fontTools.fontBuilder import FontBuilder
+        from fontTools.pens.ttGlyphPen import TTGlyphPen
+
+        def box():
+            pen = TTGlyphPen(None)
+            pen.moveTo((0, 0))
+            pen.lineTo((100, 0))
+            pen.lineTo((100, 100))
+            pen.lineTo((0, 100))
+            pen.closePath()
+            return pen.glyph()
+
+        empty = TTGlyphPen(None).glyph()
+        box_glyph = box()
+        pen = TTGlyphPen({"box": box_glyph, ".notdef": empty})
+        pen.addComponent("box", (1, 0, 0, 1, 0, 0))
+        composite = pen.glyph()
+        builder = FontBuilder(1000, isTTF=True)
+        builder.setupGlyphOrder([".notdef", "box", "comp"])
+        builder.setupCharacterMap({0x61: "box", 0x62: "comp"})
+        builder.setupGlyf({".notdef": empty, "box": box_glyph, "comp": composite})
+        builder.setupHorizontalMetrics(
+            {".notdef": (500, 0), "box": (600, 0), "comp": (700, 0)}
+        )
+        builder.setupHorizontalHeader(ascent=800, descent=-200)
+        builder.setupNameTable({"familyName": "Fixture", "styleName": "Regular"})
+        builder.setupOS2()
+        builder.setupPost()
+        buffer = io.BytesIO()
+        builder.font.save(buffer)
+        return buffer.getvalue()
+
+    def plan(self) -> dict:
+        tpl = "tpl"
+        return {
+            "face": "Face",
+            "template": tpl,
+            "records": {
+                tpl: {
+                    "face": "Face",
+                    "glyphs": (b"", b"boxes", b"comps"),
+                    "widths": array("d", [1000, 600, 700]),
+                }
+            },
+            "cid_of": {},
+            "sources": [None, None, (tpl, 2)],
+            "widths": [500.0, 500.0, 700.0],
+            "text": [None, None, "甲"],
+        }
+
+    def test_weld_copies_placeholders_and_composite_components(self) -> None:
+        try:
+            import fontTools  # noqa: F401
+        except ImportError:
+            self.skipTest("fontTools not installed")
+        data, problem = font_program.weld(self.plan(), lambda digest: self._program())
+        self.assertEqual(problem, "")
+        self.assertTrue(data)
+
+    def test_a_component_past_the_two_byte_limit_is_refused(self) -> None:
+        try:
+            from fontTools.ttLib import TTFont
+        except ImportError:
+            self.skipTest("fontTools not installed")
+        source = TTFont(io.BytesIO(self._program()))
+        plan = self.plan()
+        component = source["glyf"]["comp"].components[0]
+        with mock.patch.object(font_program.pdf_font_plan, "allocate", return_value=None):
+            with self.assertRaises(ValueError):
+                font_program._component_cid(plan, "tpl", component, source)
+
+    def test_an_unreadable_program_comes_back_as_a_problem(self) -> None:
+        try:
+            import fontTools  # noqa: F401
+        except ImportError:
+            self.skipTest("fontTools not installed")
+        data, problem = font_program.weld(self.plan(), lambda digest: b"not a font")
+        self.assertEqual(data, b"")
+        self.assertTrue(problem)
 
 
 class WeldCacheTest(unittest.TestCase):
@@ -244,6 +354,22 @@ class WeldCacheTest(unittest.TestCase):
         line = font_merge.summary_line("b.pdf", result)
         self.assertNotIn("直接取自", line)
         self.assertIn("字体合并 b.pdf：2 面", line)
+
+    def test_a_cache_that_cannot_be_written_is_not_a_failure(self) -> None:
+        with mock.patch.object(font_program.os, "makedirs", side_effect=OSError("ro")):
+            self.assertIsNone(font_program.store_program("key", b"\x00\x01\x00\x00x"))
+
+    def test_a_face_that_cannot_be_welded_stops_the_pass(self) -> None:
+        plan = self.plan()
+        log = mock.Mock()
+        result = {"reason": ""}
+        with mock.patch.object(
+            font_program, "welded_program", return_value=(b"", "bad", False)
+        ):
+            welded = font_program.weld_all({"F": plan}, lambda digest: b"", log, "b.pdf", result)
+        self.assertIsNone(welded)
+        self.assertIn("焊接失败", result["reason"])
+        self.assertTrue(log.info.called)
 
     def test_the_switch_forces_a_fresh_weld(self) -> None:
         calls: list = []

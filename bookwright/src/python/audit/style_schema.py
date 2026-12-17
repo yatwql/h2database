@@ -5,6 +5,7 @@ Checks
   KEYS      only known top-level sections (a typo would otherwise be ignored)
   SHAPE     required keys present with the right types
   RANGE     thresholds are sane (min < max, ratios 0-100, positive budgets)
+  COPIES    a reader's fallback number equals the number the configuration declares
 
 Exit 1 on any finding.
 
@@ -18,6 +19,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import re
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -67,13 +69,12 @@ REQUIRED = {
         "min_chapter_lines",
         "max_chapter_lines",
         "max_table_rows",
-        "max_duplicate_ratio",
         "min_figures_per_section",
     ),
     "claims": ("markers",),
     "evidence": (
-        "min_coords_per_1000_lines",
-        "min_symbols_per_1000_lines",
+        "min_coords_per_1000_chars",
+        "min_symbols_per_1000_chars",
         "min_paragraph_coverage_pct",
     ),
     "prose": ("avg_sentence_good", "avg_sentence_bad", "min_composite"),
@@ -100,6 +101,7 @@ def validate(style: dict) -> list[str]:
     problems += _check_rules_and_depth(style)
     problems += _check_templates(style)
     problems += _check_limits(style)
+    problems += _check_threshold_fallbacks(style)
     return problems
 
 
@@ -149,9 +151,8 @@ def _check_quality(style: dict) -> list[str]:
         and quality["min_chapter_lines"] >= quality["max_chapter_lines"]
     ):
         problems.append("[quality]: min_chapter_lines must be < max_chapter_lines")
-    ratio = quality.get("max_duplicate_ratio")
-    if not isinstance(ratio, (int, float)) or not 0 <= ratio <= 100:
-        problems.append("[quality].max_duplicate_ratio must be within 0-100")
+    # `max_duplicate_ratio` used to live here; the duplicate-sentence ceiling is
+    # `prose.dup_bad` alone, so there is no second number left to validate.
     # One floor for exercises: the skeleton generator must not promise fewer than the
     # gates judge, and the gates must not each carry their own copy of the number.
     made = (style.get("generation") or {}).get("exercises_per_chapter")
@@ -177,15 +178,14 @@ def _check_prose(style: dict) -> list[str]:
         if good in prose and bad in prose and prose[good] > prose[bad]:
             problems.append(f"[prose].{good} must be <= {bad}")
     sections_cfg = prose.get("sections")
-    if not isinstance(sections_cfg, dict) or set(sections_cfg) != {"body", "caption", "exercise"}:
-        problems.append("[prose].sections must define body/caption/exercise")
+    # `caption` used to sit here with a `max_chars` nobody read: the caption budget is
+    # `captions.presets`, so a second number under `sections` only looked authoritative.
+    if not isinstance(sections_cfg, dict) or set(sections_cfg) != {"body", "exercise"}:
+        problems.append("[prose].sections must define body/exercise")
     else:
         body = sections_cfg.get("body") or {}
         if body.get("avg_sentence_good", 0) > body.get("avg_sentence_bad", 0):
             problems.append("[prose.sections.body] good must be <= bad")
-        caption = sections_cfg.get("caption") or {}
-        if not isinstance(caption.get("max_chars"), int):
-            problems.append("[prose.sections.caption].max_chars must be an int")
         exercise = sections_cfg.get("exercise") or {}
         if not isinstance(exercise.get("min_items"), int) or exercise["min_items"] < 1:
             problems.append("[prose.sections.exercise].min_items must be >= 1")
@@ -251,11 +251,65 @@ def _check_templates(style: dict) -> list[str]:
 
 
 def _check_limits(style: dict) -> list[str]:
-    """Per-kind file budgets."""
+    """Per-kind file budgets. A `_note` explains the table, it is not a budget."""
     problems: list[str] = []
     for kind, values in (style.get("limits") or {}).items():
+        if kind.startswith("_"):
+            continue
         if not isinstance(values, dict) or "limit" not in values:
             problems.append(f"[limits].{kind} needs limit/warn")
+    return problems
+
+
+def _number(value: object) -> float | None:
+    """A configured number, or None when the value is not one (reported elsewhere)."""
+    try:
+        return float(value)  # type: ignore[arg-type]
+    except (TypeError, ValueError):
+        return None
+
+
+def _packaged_thresholds() -> dict:
+    """The defaults a book that declares nothing gets: `lib/_defaults/` alone."""
+    payload: dict = {}
+    for parts in (( "base.json",), ("style.json",)):
+        path = _config.default_path(*parts)
+        try:
+            with open(path, encoding="utf-8") as fh:
+                payload.update(json.load(fh))
+        except (OSError, json.JSONDecodeError):
+            continue
+    return {**(payload.get("toolchain") or {}), **(payload.get("thresholds") or {})}
+
+
+def _check_threshold_fallbacks(style: dict) -> list[str]:
+    """A reader's fallback number must be the number a book that declares none gets.
+
+    `_config.THRESHOLDS.get(key, n)` carries a second copy of a threshold: the one used
+    when neither the checkout nor the book declares the key. The packaged default in
+    `lib/_defaults/` is that value's only home, so a fallback that disagrees is a quieter
+    gate waiting to switch on — the run says nothing, and the verdict moves to a number
+    nobody declared. Keys the packaged defaults do not carry are the code's own scale
+    (a measurement, not a policy) and are left alone; `lib/_config.py` is where the table
+    is merged and never reads one.
+    """
+    problems: list[str] = []
+    declared = _packaged_thresholds()
+    pattern = re.compile(r"THRESHOLDS\.get\(\s*[\"']([a-z_0-9]+)[\"']\s*,\s*([0-9.]+)\s*\)")
+    src_root = os.path.join(_config.TOOLCHAIN_ROOT, "src", "python")
+    for path in _fsutil.python_files(src_root):
+        name = os.path.relpath(path, _config.TOOLCHAIN_ROOT).replace(os.sep, "/")
+        if name == "src/python/lib/_config.py":
+            continue
+        for lineno, line in enumerate(_fsutil.read_lines(path), start=1):
+            for key, fallback in pattern.findall(line):
+                if key not in declared or isinstance(declared[key], dict):
+                    continue
+                if _number(fallback) != _number(declared[key]):
+                    problems.append(
+                        f"{name}:{lineno}: THRESHOLDS.get('{key}', {fallback}) "
+                        f"disagrees with the packaged default ({declared[key]})"
+                    )
     return problems
 
 

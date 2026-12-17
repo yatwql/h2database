@@ -59,15 +59,6 @@ def glossary_link() -> str:
 glossary_path = os.path.join(src_dir, glossary_link())
 
 
-def _write_text(path: str, text: str) -> None:
-    """Write a UTF-8 text file, failing with a clean message on I/O error."""
-    try:
-        with open(path, "w", encoding="utf-8") as fh:
-            fh.write(text)
-    except OSError as exc:
-        raise _errors.ToolError(f"error: cannot write {path}: {exc}") from exc
-
-
 def parse_glossary_terms(path: str) -> dict[str, list[int]]:
     """Parse glossary.md and return a mapping of term names to chapter numbers.
 
@@ -405,7 +396,7 @@ def main(argv: list[str]) -> int:
         if last_guide_line >= 0:
             lines.insert(last_guide_line + 1, glossary_ref.rstrip("\n"))
             content = "\n".join(lines)
-            _write_text(fpath, content)
+            _fsutil.write_text(fpath, content)
             count += 1
             print(f"  Added to {os.path.basename(fpath)}")
         else:

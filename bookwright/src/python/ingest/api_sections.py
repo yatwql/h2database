@@ -95,7 +95,7 @@ def _coord_intro(rows: list[tuple[str, str, str]], cap: int) -> str:
     shown, hidden = rows[:cap], rows[cap:]
     return (
         f"本章主责包中 {len(rows)} 个公开入口的坐标，按类聚簇；"
-        f"下表按 {cap} 行封顶，只列出 {counted_packages(shown)}，"
+        f"下表按 {cap} 行封顶，只列出 {counted_packages(shown)}。"
         f"其余 {len(hidden)} 条（{counted_packages(hidden)}）不在表内。"
     )
 

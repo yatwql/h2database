@@ -3,11 +3,12 @@
   "gate": "content_contract.figure_citations",
   "kind": "counts",
   "keyed_by": "manuscript-path",
-  "updated": "2026-12-09",
+  "updated": "2026-12-12",
   "note": "Accepted figures whose prose never mentions them, per file. A count may fall, never rise: it shrinks by a lead sentence added in a reviewed pass, and it is measured on the prose view, so a caption or a picture line cannot stand in for one.",
   "files": {
     "appendix-a-case-studies.md": 0,
     "ch1-2-architecture.md": 0,
+    "ch10-locking-concurrency.md": 0,
     "ch11-12-guide-summary.md": 0,
     "ch3-packages.md": 0,
     "ch4-5-modules-processes.md": 0,
@@ -16,6 +17,6 @@
     "ch6-3-query-algorithms.md": 0,
     "ch7-sql-execution.md": 0,
     "ch8-query-optimizer.md": 0,
-    "ch9-10-persistence-locking.md": 0
+    "ch9-persistence-engine.md": 0
   }
 }

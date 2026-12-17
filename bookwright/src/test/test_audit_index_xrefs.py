@@ -1,9 +1,5 @@
 #!/usr/bin/env python3
-"""Branch coverage for the audit/report paths.
-
-These exercise the error and edge branches (missing files, empty inputs,
-threshold violations, alternate CLI modes) that the happy-path tests skip.
-"""
+"""Index cross-reference gate: parser modes, edge branches and CLI output."""
 
 import io
 import json
@@ -15,7 +11,7 @@ from contextlib import redirect_stdout
 from unittest import mock
 
 import _fixture
-from _cases import FixtureCase
+from _cases import FixtureCase, TempFile
 
 TAGS = ("layer:audit", "tier:fast")
 
@@ -201,6 +197,36 @@ class IndexXrefUnitTest(unittest.TestCase):
         self.assertEqual(list(payload), ["issues"])
         self.assertIsInstance(payload["issues"], int)
         self.assertGreaterEqual(payload["issues"], 0)
+
+
+
+class IndexParserFixtureTest(unittest.TestCase):
+    """Inline fixtures for the parser shapes the gate relies on."""
+
+    INDEX = """# 索引
+
+## A
+
+- ACID —— §10.5
+  - 与 MVCC 的关系 —— §9.6
+  参见： MVCC, Undo Log
+
+## B
+
+- B-Tree —— §6.2
+"""
+
+    def test_main_entries_parsed(self):
+        with TempFile(self.INDEX) as path:
+            main, _sub, _sa, sections = _fixture.load_module(BOOK_ROOT, "index_xrefs").parse_index(path)
+        self.assertTrue(sections)
+        self.assertIn("acid", " ".join(main).lower())
+
+    def test_see_also_parsed(self):
+        with TempFile(self.INDEX) as path:
+            _main, _sub, see_alsos, _sections = _fixture.load_module(BOOK_ROOT, "index_xrefs").parse_index(path)
+        targets = [t for sa in see_alsos for t in sa["targets"]]
+        self.assertIn("MVCC", targets)
 
 
 if __name__ == "__main__":

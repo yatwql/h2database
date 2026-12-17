@@ -72,9 +72,7 @@ class EpubVerifySyntheticTest(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
-        self.mod = _fixture.load_module(
-            _fixture.BOOK_ROOT, "verify_epub"
-        )
+        self.mod = _fixture.load_module(_fixture.BOOK_ROOT, "verify_epub")
         # a synthetic package is not this book's output: the picture check counts
         # references in the merged document, and these packages carry none
         plain = os.path.join(self.tmp.name, "merged.md")
@@ -301,6 +299,88 @@ class ImageResourceTest(unittest.TestCase):
         with mock.patch.object(self.mod._config, "merged_md", lambda: self.merged(0)):
             self.mod._check_images(report, [], self.manifest(0), "OEBPS")
         self.assertTrue(report.to_dict()["ok"])
+
+
+class Archive:
+    """The one thing the page check reads an archive for: a named document's bytes."""
+
+    def __init__(self, documents: dict[str, str]) -> None:
+        self.documents = documents
+
+    def read(self, name: str) -> bytes:
+        return self.documents[name].encode("utf-8")
+
+
+class PageImageTest(unittest.TestCase):
+    """A page must point at the picture the archive actually holds.
+
+    Counting references against resources cannot see this: a reference pandoc could not
+    fetch is written into the chapter verbatim, so the chapter shows a path relative to
+    its own directory that names nothing in the zip. One resource, one reference, and a
+    hole on the page.
+    """
+
+    def setUp(self):
+        self.mod = _fixture.load_module(_fixture.BOOK_ROOT, "verify_epub")
+
+    def manifest(self, **extra: str) -> dict:
+        out = {
+            "ch1": {"href": "text/ch1.xhtml", "media_type": "application/xhtml+xml"},
+            "img0": {"href": "media/file0.svg", "media_type": "image/svg+xml"},
+        }
+        for key, href in extra.items():
+            out[key] = {"href": href, "media_type": "application/xhtml+xml"}
+        return out
+
+    def check(self, page: str, names: list[str], manifest: dict | None = None) -> tuple[bool, str]:
+        report = self.mod.Report()
+        self.mod._check_page_images(
+            report,
+            Archive({"OEBPS/text/ch1.xhtml": page}),
+            names,
+            manifest if manifest is not None else self.manifest(),
+            "OEBPS",
+        )
+        for name, ok, detail in report.checks:
+            if name == "PAGE_IMAGES":
+                return ok, detail
+        self.fail(f"PAGE_IMAGES missing from {[c[0] for c in report.checks]}")
+
+    def test_a_page_showing_a_packaged_picture_passes(self):
+        ok, detail = self.check(
+            '<html><body><img src="../media/file0.svg" alt="图 1-1"/></body></html>',
+            ["OEBPS/media/file0.svg"],
+        )
+        self.assertTrue(ok, detail)
+        self.assertIn("1 picture(s)", detail)
+
+    def test_a_page_showing_a_picture_the_archive_lacks_fails(self):
+        ok, detail = self.check(
+            '<html><body><img src="../assets/diagrams/fig-1-2.svg"/></body></html>',
+            ["OEBPS/media/file0.svg"],
+        )
+        self.assertFalse(ok)
+        self.assertIn("ch1.xhtml shows ../assets/diagrams/fig-1-2.svg", detail)
+
+    def test_a_picture_in_the_archive_but_not_in_the_manifest_fails(self):
+        ok, detail = self.check(
+            '<html><body><img src="../media/undeclared.svg"/></body></html>',
+            ["OEBPS/media/undeclared.svg"],
+        )
+        self.assertFalse(ok)
+        self.assertIn("undeclared.svg", detail)
+
+    def test_an_inlined_data_uri_is_not_a_file_to_resolve(self):
+        ok, detail = self.check(
+            '<html><body><img src="data:image/svg+xml;base64,PHN2Zy8+"/></body></html>', []
+        )
+        self.assertTrue(ok, detail)
+        self.assertIn("no picture", detail)
+
+    def test_a_page_that_was_not_packaged_is_left_to_the_manifest_check(self):
+        report = self.mod.Report()
+        self.mod._check_page_images(report, Archive({}), [], self.manifest(), "OEBPS")
+        self.assertTrue(report.to_dict()["ok"], report.to_dict())
 
 
 if __name__ == "__main__":

@@ -1,7 +1,7 @@
 # CLI 使用
 
 > 维度：**命令行——入口、参数、退出码与组合用法**
-> 软件：bookwright — 源码分析成书工具 v0.8
+> 软件：bookwright — 源码分析成书工具 v0.9
 
 命令行入口是 `bookwright/src/python/app/cli.py`。日常请用薄封装 `bookwright/scripts/bookctl`
 （Windows：`bookctl.ps1`），它用 `bookwright/.venv` 的解释器（`$PYTHON` 可覆盖，缺失即报错），
@@ -9,11 +9,19 @@
 
 ```bash
 bookwright/scripts/bookctl status              # 书籍 + 配置 + LLM 状态
-bookwright/scripts/bookctl analyze             # 源码 → 手稿：默认只刷新事实块，正文不动
+bookwright/scripts/bookctl analyze             # 源码 → 手稿：缺文件的章写整章骨架，已有文件的标记块就地重算，正文不动
 bookwright/scripts/bookctl analyze-llm         # 同上，并给新写/重写的章节用 LLM 起草导读/小结
-bookwright/scripts/bookctl analyze --refresh-facts   # 显式声明“只刷事实块”（与默认同义，脚本直调时用）
+bookwright/scripts/bookctl analyze --refresh-facts   # 只重算标记块：缺文件的章跳过并报告（不写新骨架）
 bookwright/scripts/bookctl analyze --force     # 整篇重写（旧正文会先备份，见《怎么用》§2）
 bookwright/scripts/bookctl build               # 手稿 → 合并 Markdown + HTML
+bookwright/scripts/bookctl archive-list      # 归档副本：日期、含手稿还是产物、文件数、占用、保留天数
+bookwright/scripts/bookctl archive-delete --archive-date 2026-12-07   # 移进 <archive>/.trash/（可恢复）
+bookwright/scripts/bookctl archive-trash-list # 归档回收站：目录名、原日期、删除时间
+bookwright/scripts/bookctl archive-restore --archive-date <目录名>    # 按原日期放回（日期被占用就拒绝）
+bookwright/scripts/bookctl archive-empty-trash                        # 彻底删除回收站里的副本
+bookwright/scripts/bookctl content-report     # 全维度分析报告：产物字体/版式/文本层/图片/链接/表格 + 手稿句长/图注/坐标/密度
+bookwright/scripts/bookctl content-report --json  # 同一份报告的结构化 JSON（Web 与 Agent 读它；读数与快照比对同源）
+bookwright/scripts/bookctl make cover --judge-only  # 只判已有 .coverage（配合合并量测）
 bookwright/scripts/bookctl check               # 全部质量门禁
 bookwright/scripts/bookctl test --full         # 含 chromium/pandoc 的完整测试
 bookwright/scripts/bookctl deliver             # PDF + EPUB
@@ -32,6 +40,8 @@ bookwright/scripts/launch.sh cli status         # 书籍 + 配置 + LLM 状态
 bookwright/scripts/launch.sh cli analyze        # 源码 → 手稿（digest → outline → chapters）
 bookwright/scripts/launch.sh cli analyze-llm     # 同上，导读/小结由 LLM 起草
 bookwright/scripts/launch.sh cli build          # 手稿 → 合并 Markdown + HTML
+bookwright/scripts/launch.sh cli content-report # 产物与手稿全维度分析报告
+python bookwright/src/python/audit/content_report.py --width 80  # 窄终端竖排折行版（--json 为结构化）
 bookwright/scripts/launch.sh cli check          # 全部质量门禁
 bookwright/scripts/launch.sh cli test           # 测试套件
 bookwright/scripts/launch.sh cli deliver        # 按需：PDF + EPUB + 校验

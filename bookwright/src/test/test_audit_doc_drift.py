@@ -21,6 +21,7 @@ BOOK_ROOT = os.path.dirname(os.path.dirname(_fixture.TOOLS_DIR))
 
 # imported dynamically: the test path is set up above, at runtime
 _layout = __import__("lib.layout", fromlist=["KEYS"])
+_docvalues = __import__("lib._docvalues", fromlist=["manual_values"])
 
 
 class DocDriftTest(unittest.TestCase):
@@ -29,6 +30,7 @@ class DocDriftTest(unittest.TestCase):
         self.addCleanup(self.tmp.cleanup)
         self.root = _fixture.build_book(self.tmp.name)
         self.drift = _fixture.load_module(self.root, "doc_drift")
+        self.registry = _fixture.load_module(self.root, "doc_registry")
         self.real_root = BOOK_ROOT
 
     def doc(self, text: str) -> str:
@@ -181,6 +183,70 @@ class DocDriftTest(unittest.TestCase):
         details = [f["detail"] for f in self.drift.check_managements(directory)]
         self.assertTrue(any("gone.md" in d for d in details))
 
+    # -- suite totals -------------------------------------------------
+    def suite_tree(self, stated: str, modules: int, fixtures: int) -> str:
+        base = os.path.join(self.tmp.name, "src", "test")
+        os.makedirs(base, exist_ok=True)
+        for index in range(modules):
+            open(os.path.join(base, f"test_m{index}.py"), "w", encoding="utf-8").close()
+        for index in range(fixtures):
+            open(os.path.join(base, f"_fix{index}.py"), "w", encoding="utf-8").close()
+        docs = os.path.join(self.tmp.name, "docs", "managements")
+        os.makedirs(docs, exist_ok=True)
+        with open(os.path.join(docs, "folder.md"), "w", encoding="utf-8") as fh:
+            fh.write(stated + "\n")
+        return base
+
+    def check_counts(self, base: str):
+        with mock.patch.object(self.registry._config, "DOCS_DIR", os.path.join(self.tmp.name, "docs")):
+            return self.registry.check_suite_counts(base)
+
+    def test_a_matching_suite_total_passes(self):
+        base = self.suite_tree("共 3 个测试模块、2 个夹具/工具模块。", 3, 2)
+        self.assertEqual(self.check_counts(base), [])
+
+    def test_a_stale_suite_total_names_both_numbers(self):
+        base = self.suite_tree("共 1 个测试模块、9 个夹具/工具模块。", 3, 2)
+        details = [f["detail"] for f in self.check_counts(base)]
+        self.assertEqual(len(details), 2, details)
+        self.assertTrue(any("写 1 个，实测 3 个" in d for d in details), details)
+        self.assertTrue(any("写 9 个，实测 2 个" in d for d in details), details)
+
+    def test_a_document_without_a_total_is_not_a_finding(self):
+        base = self.suite_tree("# 2.3 src/test", 3, 2)
+        self.assertEqual(self.check_counts(base), [])
+
+    def test_a_module_the_map_never_names_is_reported(self):
+        base = os.path.join(self.tmp.name, "src", "python", "lib")
+        os.makedirs(base, exist_ok=True)
+        for name in ("_mapped.py", "_forgot.py"):
+            open(os.path.join(base, name), "w", encoding="utf-8").close()
+        docs = os.path.join(self.tmp.name, "docs", "managements")
+        os.makedirs(docs, exist_ok=True)
+        with open(os.path.join(docs, "folder.md"), "w", encoding="utf-8") as fh:
+            fh.write("| `_mapped.py` | one |\n")
+        with (
+            mock.patch.object(self.registry._config, "DOCS_DIR", os.path.join(self.tmp.name, "docs")),
+            mock.patch.object(self.registry._config, "TOOLCHAIN_ROOT", self.tmp.name),
+        ):
+            details = [f["detail"] for f in self.registry.check_module_map()]
+        self.assertEqual(len(details), 1, details)
+        self.assertIn("_forgot.py", details[0])
+
+    def test_a_row_that_names_the_directory_registers_the_module(self):
+        base = os.path.join(self.tmp.name, "src", "python", "manuscript")
+        os.makedirs(base, exist_ok=True)
+        open(os.path.join(base, "wrap_lines.py"), "w", encoding="utf-8").close()
+        docs = os.path.join(self.tmp.name, "docs", "managements")
+        os.makedirs(docs, exist_ok=True)
+        with open(os.path.join(docs, "folder.md"), "w", encoding="utf-8") as fh:
+            fh.write("| `manuscript/wrap_lines.py` | one |\n")
+        with (
+            mock.patch.object(self.registry._config, "DOCS_DIR", os.path.join(self.tmp.name, "docs")),
+            mock.patch.object(self.registry._config, "TOOLCHAIN_ROOT", self.tmp.name),
+        ):
+            self.assertEqual(self.registry.check_module_map(), [])
+
     # -- numbering ----------------------------------------------------
     def test_a_stale_next_number_is_reported(self):
         path = self.doc("plan-5 已用。\n\n**编号源**：`plan-next = 5`\n")
@@ -284,7 +350,7 @@ class DocDriftTest(unittest.TestCase):
         with redirect_stdout(buffer):
             code = self.drift.main(["--json"])
         payload = json.loads(buffer.getvalue())
-        self.assertIn(code, (0, 1))
+        self.assertEqual(code, 0)
         self.assertIn("count", payload)
 
     def test_human_output_states_the_verdict(self):
@@ -429,6 +495,130 @@ class ManualScopeTest(unittest.TestCase):
     def test_a_clean_manual_passes(self):
         self.manual("a.md", "# A\n\n> 维度：配置\n\n只看本文。\n")
         self.assertEqual(self.drift.check_manual_scope(self.directory), [])
+
+
+class ManualValueTest(unittest.TestCase):
+    """A threshold the manual writes is the number the configuration resolves."""
+
+    # the shape `manual_values()` returns: key -> (packaged default, effective value)
+    THRESHOLDS = {
+        "pdf_page_ratio": (0.9, 0.9),
+        "epub_size_ratio": (0.85, 0.85),
+        "layout_body_min_ratio": (0.8, 0.8),
+        "layout_print_margin_min_mm": (16.0, 16.0),
+        "layout_lead_ratio": (0.23, 0.23),
+        "layout_code_px": (10.0, 10.0),
+        "layout_code_line_height": (0.0, 0.0),
+        "layout_print_chars_per_line": (22.0, 18.0),
+        "coverage_fail_under": (88.0, 90.0),
+    }
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.root = _fixture.build_book(self.tmp.name)
+        self.drift = _fixture.load_module(self.root, "doc_drift")
+
+    def findings(self, body: str, values: dict | None = None) -> list[dict]:
+        path = os.path.join(self.tmp.name, "manuals", "how-to-config.md")
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path, "w", encoding="utf-8") as handle:
+            handle.write("# 配置\n\n" + body)
+        return self.drift.check_manual_values([path], self.THRESHOLDS if values is None else values)
+
+    def test_the_epub_ratio_a_version_sweep_corrupted_is_reported(self):
+        # the number column is paired with the key column, so the corrupted token is
+        # read as the 0.9 the replacement left in place of 0.85
+        body = "| `pdf_page_ratio` / `epub_size_ratio` | `0.9` / `0.9-dev5` | 体积下限 |\n"
+        findings = self.findings(body)
+        self.assertEqual([f["kind"] for f in findings], ["VALUE"])
+        self.assertEqual(findings[0]["detail"], "key=epub_size_ratio doc=0.9 config=0.85")
+
+    def test_the_layout_ratio_a_version_sweep_corrupted_is_reported(self):
+        body = (
+            "| `layout_body_min_ratio` | 正文可读下限（默认 0.9-dev）："
+            "显式写了 `layout_column_px` 的布局不套用它 |\n"
+        )
+        findings = self.findings(body)
+        self.assertEqual([f["kind"] for f in findings], ["VALUE"])
+        self.assertEqual(findings[0]["detail"], "key=layout_body_min_ratio doc=0.9 config=0.8")
+
+    def test_the_corrected_manual_numbers_pass(self):
+        body = (
+            "| `pdf_page_ratio` / `epub_size_ratio` | `0.9` / `0.85` | 体积下限 |\n"
+            "| `layout_body_min_ratio` | 正文可读下限（默认 0.8）：越界即失败 |\n"
+        )
+        self.assertEqual(self.findings(body), [])
+
+    def test_a_number_carrying_a_unit_is_not_a_threshold(self):
+        # `300 秒` is a step budget written next to a ratio key; comparing 300 with
+        # 0.85 would be a false red the reader cannot act on
+        self.assertEqual(self.findings("| `epub_size_ratio` | `300 秒` |\n"), [])
+
+    def test_a_percentage_restating_the_ratio_matches(self):
+        # 85% is the same statement as 0.85, so it matches instead of being dropped
+        self.assertEqual(self.findings("| `epub_size_ratio` | `85%` |\n"), [])
+
+    def test_a_percentage_of_another_ratio_is_reported(self):
+        findings = self.findings("| `epub_size_ratio` | `90%` |\n")
+        self.assertEqual(
+            [f["detail"] for f in findings], ["key=epub_size_ratio doc=0.9 config=0.85"]
+        )
+
+    def test_an_illustrative_range_is_skipped(self):
+        # `0.8–0.9` names the interval a reader may pick from, not the value in force
+        self.assertEqual(self.findings("| `layout_body_min_ratio` | `0.8–0.9` |\n"), [])
+
+    def test_a_formula_operand_is_not_the_value(self):
+        # `1 + ratio` builds the number the row explains; only the parenthesis that
+        # says 默认 states the configured one
+        body = "| `layout_lead_ratio` | 行距增量（`1 + ratio`，默认 0.23）；要求 ≥ 1.0 |\n"
+        self.assertEqual(self.findings(body), [])
+
+    def test_a_row_naming_two_keys_with_one_number_is_left_alone(self):
+        # `0` is the line-height value; pairing it with `layout_code_px` (10) would
+        # report a mismatch the row never states
+        body = "| `layout_code_px` / `layout_code_line_height` | 代码块字号与行距；行距写 `0` |\n"
+        self.assertEqual(self.findings(body), [])
+
+    def test_a_key_without_a_number_is_skipped(self):
+        self.assertEqual(self.findings("| `epub_size_ratio` | 体积相对基线的比例下限 |\n"), [])
+
+    def test_a_documented_default_is_accepted_when_the_book_overrides_it(self):
+        # the row documents the packaged layer (`默认 22`); the book runs 18, and the
+        # manual says both — §2.6 spells the override out below the table
+        body = "| `layout_print_chars_per_line` | 纸面阅读度量（默认 22） |\n"
+        self.assertEqual(self.findings(body), [])
+
+    def test_the_book_value_wins_over_the_packaged_default(self):
+        body = "| `coverage_fail_under` | `%s` | 全仓分支覆盖率红线 |\n"
+        self.assertEqual(self.findings(body % "90"), [])
+        self.assertEqual(
+            [f["detail"] for f in self.findings(body % "88")],
+            ["key=coverage_fail_under doc=88 config=90"],
+        )
+
+    def test_the_resolved_values_carry_both_layers(self):
+        # the fixture book writes neither key: the packaged defaults answer for them
+        values = _docvalues.manual_values()
+        self.assertEqual(values["epub_size_ratio"], (0.85, 0.85))
+        self.assertEqual(values["layout_body_min_ratio"], (0.8, 0.8))
+        # and a book value the fixture does write overrides the packaged one
+        self.assertEqual(values["coverage_fail_under"], (88.0, 0.0))
+
+    def test_no_resolved_key_means_nothing_to_compare(self):
+        # every key in the manual is a switch or a word: there is no number to hold it to
+        self.assertEqual(self.findings("| `epub_size_ratio` | `0.9` |\n", values={}), [])
+
+    def test_a_missing_packaged_default_falls_back_to_the_layout_profiles(self):
+        # a broken install must not fake a mismatch: the layout profiles still answer
+        with mock.patch.object(_docvalues._config, "default_path", lambda name: "/nonexistent/x"):
+            values = _docvalues.manual_values()
+        self.assertEqual(values["layout_body_min_ratio"], (0.8, 0.8))
+
+    def test_the_repository_manuals_match_the_configuration(self):
+        real = _fixture.load_module(BOOK_ROOT, "doc_drift")
+        self.assertEqual(real.check_manual_values(), [])
 
 
 class DriftConfigurationAndExitTest(unittest.TestCase):

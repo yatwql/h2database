@@ -113,12 +113,15 @@ the word for it is not the word for a reading."""
 FRONT_PART = "前置"
 """The name the front part carries in the report: cover and printed TOC."""
 
-UNREAD_NO_SHEETS = "没有保留任何页"
-"""Why a part has no reading: the merge kept no sheet of it, so there is nothing to read.
+UNREAD_NO_SHEETS = "该分部不含正文页，无可读变换"
+"""Why a part has no reading: the part printed no body sheet of its own, so there is
+no content to measure — a narrowed part of the book, not a page the build lost.
 
 Worded apart from `UNREAD_NO_TRANSFORM` because the two ask different things of the
-reader: a part with no sheets prints nothing (nothing to look at), while a part whose
-sheets came back without a page transform is a reading that failed (something to fix).
+reader: a part with no body sheets prints nothing (nothing to look at), while a part
+whose sheets came back without a page transform is a reading that failed (something to
+fix). Neither is a page count: what a part holds is `pages`, and the book's own count is
+the sum of the parts (`page_count_gap`).
 """
 
 UNREAD_NO_TRANSFORM = "页面变换全部读不出"
@@ -205,9 +208,7 @@ def part_scales(spans: list[dict], scales: list[float | None]) -> list[dict]:
         )
     unread = unread_spans(spans, scales)
     if unread_pages or unread:
-        named = "；".join(
-            f"{part['name']}（{part['pages']} 页，{part['reason']}）" for part in unread
-        )
+        named = "；".join(unread_line(part) for part in unread)
         _log.get_logger("render.pdf_split").warning(
             "缩放读数：%d 页无可读变换，%d 个分部没有读数：%s",
             unread_pages,
@@ -217,15 +218,46 @@ def part_scales(spans: list[dict], scales: list[float | None]) -> list[dict]:
     return rows
 
 
+def unread_line(part: dict) -> str:
+    """One unread part said where the reader can find it: place in the book, then why.
+
+    A warning about a chapter is worth what its name and place are worth: the name is
+    what to open, the place is where it sits in the file. A part with no body sheets has
+    nothing else to say — it occupies no page, it sits between two — so its place is
+    worded as the sheet it follows rather than as a page range it does not have.
+    """
+    start = int(part.get("start") or 0)
+    count = int(part.get("pages") or 0)
+    if count == 0:
+        place = f"整册第 {start} 页之后" if start else "整册开头"
+    else:
+        place = f"整册第 {start + 1}–{start + count} 页"
+    return f"{part['name']}（{place}，{part['reason']}）"
+
+
+def page_count_gap(spans: list[dict], total_pages: int) -> int:
+    """Sheets the parts do not account for: 0 when the book is the sum of its parts.
+
+    `spans` is what the merge says it wrote and `total_pages` is what the produced file
+    holds. The two agree unless a sheet was written with no part or dropped from one,
+    which is the one arithmetic that tells 「这一部没有印出正文页」 from 「这次构建丢了页」：the
+    two look the same in a log that only says a reading is missing. Nothing is judged on
+    it — a mismatch is reported, because a reading the parts cannot be summed into is a
+    defect worth a line, not a reason to fail a build.
+    """
+    return total_pages - sum(int(span.get("pages") or 0) for span in spans)
+
+
 def unread_spans(spans: list[dict], scales: list[float | None]) -> list[dict]:
     """The parts this reading cannot speak for: one record each, with why it is missing.
 
     A part is either measured (`part_scales`) or named here — never both, and the whole
     of `spans` is covered by the two of them. Naming matters because a bare count reports
     that a gap exists without the chapter it is about, and the chapter is what a reader
-    has to open. `reason` is one of `UNREAD_NO_SHEETS` and `UNREAD_NO_TRANSFORM`, and it
-    is not decoration: one of the two says the build lost a reading and the other says
-    the part printed nothing.
+    has to open. So the record carries the part's place as well as its name
+    (`unread_line`). `reason` is one of `UNREAD_NO_SHEETS` and `UNREAD_NO_TRANSFORM`, and
+    it is not decoration: one of the two says the transform could not be read, and the
+    other says the part carries no body sheet to read in the first place.
     """
     out: list[dict] = []
     for span in spans:
@@ -236,6 +268,7 @@ def unread_spans(spans: list[dict], scales: list[float | None]) -> list[dict]:
         out.append(
             {
                 "name": str(span.get("name") or "未命名"),
+                "start": start,
                 "pages": count,
                 "reason": UNREAD_NO_SHEETS if count == 0 else UNREAD_NO_TRANSFORM,
             }
@@ -543,6 +576,7 @@ def _optimize(pdf_path: str) -> None:
     finally:
         try:
             os.remove(tmp)
+        # 临时文件已经不在，正是收尾要的结果
         except OSError:
             pass
 
@@ -655,9 +689,11 @@ def render(page, pdf_path: str, pdf_kwargs: dict, headings: list[dict]) -> int:
     (`lib/_stages.record_part_scales`) and named in the log: the artifact block prints it
     where a person reads the result, and the log keeps the line with the step that caused
     it. The scale is read off the merged file (`part_scales`), not predicted from the
-    content: what a reader sees is what gets reported. Nothing here fails a build over it —
-    a shrunk part is a typographic defect, and the readings around it (page count, body
-    size) are what judge it.
+    content: what a reader sees is what gets reported. A file whose page count is not
+    the sum of its parts is reported too (`page_count_gap`), so an unread part reads as
+    a part with nothing in it and not as pages the build lost. Nothing here fails a
+    build over either — a shrunk part is a typographic defect, and the readings around
+    it (page count, body size) are what judge it.
     """
     work = tempfile.mkdtemp(prefix="pdf-split-")
     timer = _stages.Timer()
@@ -669,6 +705,14 @@ def render(page, pdf_path: str, pdf_kwargs: dict, headings: list[dict]) -> int:
         _stages.record_part_scales(pdf_path, shrunk)
         for row in shrunk:
             _log.get_logger("render.pdf_split").warning("%s", _stages.scale_line(row))
+        gap = page_count_gap(spans, count)
+        if gap:
+            _log.get_logger("render.pdf_split").warning(
+                "分卷页数：各分部页数之和 %d，整册 %d 页，相差 %d 页",
+                count - gap,
+                count,
+                gap,
+            )
         print(f"  Rendered {len(parts) - 1} chapter part(s) + front matter: {count} pages")
         print(f"  Outline entries: {len(entries)}")
         return count

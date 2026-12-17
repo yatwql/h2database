@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import tempfile
@@ -210,6 +211,15 @@ class CacheFailureTest(unittest.TestCase):
             handle.write("{}")
         with mock.patch.object(self.cache.os, "remove", side_effect=OSError("ro")):
             self.assertEqual(self.cache.prune(set()), 0)
+
+    def test_a_missing_renderer_file_hashes_a_stable_constant(self):
+        fallback = hashlib.sha256(b"v1").hexdigest()[:16]
+        self.assertEqual(self.cache.file_digest(os.path.join(self.tmp.name, "gone.py")), fallback)
+
+    def test_the_asset_digest_moves_the_fragment_key(self):
+        plain = self.cache.key_for(["x\n"], "renderer")
+        with_assets = self.cache.key_for(["x\n"], "renderer", "abc123")
+        self.assertNotEqual(plain, with_assets)
 
 
 class TableKnobCacheTest(unittest.TestCase):

@@ -37,6 +37,14 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from lib import _baseline, _config, _errors, _fsutil, _mdutil
 
+# What this gate reads, for `audit/judgement_map.py`: 一条断言与它的出处要在同一行：拆行会把出处留在上一行.
+READS = {
+    "unit": 'line',
+    "marks": '。！？',
+    "baseline": 'claims',
+    "writer": '--update-baseline',
+}
+
 BASELINE_KEY = "claims"
 HEADING_RE = _mdutil.HEADING_PREFIX_RE
 TABLE_RE = _mdutil.TABLE_PREFIX_RE

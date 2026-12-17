@@ -7,8 +7,13 @@ import importlib
 import os
 import re
 import sys
+import tempfile
 import unittest
 from collections import Counter
+from unittest import mock
+
+from pypdf import PdfReader, PdfWriter
+from pypdf.generic import DecodedStreamObject, DictionaryObject, NameObject
 
 TAGS = ("layer:render", "tier:fast")
 
@@ -33,6 +38,41 @@ def declared_counts(stream: str) -> list[tuple[str, int, int]]:
 
 def counts(text: str) -> Counter:
     return layer.char_counts(text)
+
+
+# Chromium's CMap for the subset that printed 昀 where the source said 最
+def cmap_stream(*blocks: str) -> str:
+    return (
+        "begincmap\n1 begincodespacerange\n<0000><FFFF>\nendcodespacerange\n"
+        + "\n".join(blocks)
+        + "\nendcmap"
+    )
+
+
+def build_pdf(path: str, cmap: str | None) -> None:
+    """A one-page PDF with one font, carrying `cmap` as its `/ToUnicode` stream."""
+    writer = PdfWriter()
+    page = writer.add_blank_page(width=200, height=200)
+    font = DictionaryObject()
+    font[NameObject("/Type")] = NameObject("/Font")
+    font[NameObject("/Subtype")] = NameObject("/Type1")
+    font[NameObject("/BaseFont")] = NameObject("/Helvetica")
+    if cmap is not None:
+        stream = DecodedStreamObject()
+        stream.set_data(cmap.encode("latin-1"))
+        font[NameObject("/ToUnicode")] = writer._add_object(stream)
+    fonts = DictionaryObject()
+    fonts[NameObject("/F1")] = writer._add_object(font)
+    resources = DictionaryObject()
+    resources[NameObject("/Font")] = fonts
+    page[NameObject("/Resources")] = resources
+    with open(path, "wb") as handle:
+        writer.write(handle)
+
+
+def windowed(char: str, indexes) -> str:
+    """One occurrence of `char` per index, each between its own 8-character neighbours."""
+    return "".join(f"L{index:02d}abcde{char}R{index:02d}vwxyz" for index in indexes)
 
 
 class PlanTest(unittest.TestCase):
@@ -61,6 +101,32 @@ class PlanTest(unittest.TestCase):
         mapping, notes = layer.plan("甲甲甲", source, shown, "甲丙")
         self.assertEqual(mapping, {})
         self.assertTrue(notes)
+
+    def test_a_surplus_no_count_matches_is_still_paired_when_one_byte_away(self):
+        # four 刺 shown, three 区 and one 甲 short: no count pairs up, but 刺 0x523A is
+        # exactly one byte from 区 0x533A and only that neighbour is a character the
+        # book uses, so the pair is evidence
+        source_text, pdf_text = "区分区和区域甲", "刺分刺和刺域刺"
+        mapping, notes = layer.plan(source_text, counts(source_text), counts(pdf_text), pdf_text)
+        self.assertEqual(mapping, {"刺": "区"})
+        self.assertEqual(notes, ["源文 甲×1，文本层少 1 次"])
+
+    def test_a_byte_neighbour_pair_that_does_not_close_the_shortfall_is_reported(self):
+        # two 刺 shown, three 区 short: the neighbour still fixes which character was
+        # meant, and the occurrence it does not explain stays in the notes
+        source_text, pdf_text = "区分区和区域", "刺分刺和域"
+        mapping, notes = layer.plan(source_text, counts(source_text), counts(pdf_text), pdf_text)
+        self.assertEqual(mapping, {"刺": "区"})
+        self.assertEqual(notes, ["源文 区×3，文本层少 1 次"])
+
+    def test_a_vote_that_settles_part_of_a_shortfall_leaves_the_rest_reported(self):
+        # 甲 is short six times but only four of its occurrences are printed as 丙; the
+        # other two are a different stray, so the pair covers four and two are reported
+        source_text = windowed("甲", range(6))
+        pdf_text = windowed("丙", range(4)) + windowed("丁", range(4, 6))
+        mapping, notes = layer.plan(source_text, counts(source_text), counts(pdf_text), pdf_text)
+        self.assertEqual(mapping, {"丙": "甲"})
+        self.assertIn("源文 甲×6，文本层少 2 次", notes)
 
 
 class RepairTest(unittest.TestCase):
@@ -101,6 +167,163 @@ class RepairTest(unittest.TestCase):
         self.assertEqual(
             layer.repair("/nonexistent.pdf", {}), {"fonts": 0, "entries": 0, "blocked": []}
         )
+
+
+class SourceCountsTest(unittest.TestCase):
+    """The merged document is the ground truth: what the renderers were handed."""
+
+    def test_only_the_characters_a_reader_would_search_for_are_counted(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = os.path.join(tmp, "merged.md")
+            with open(path, "w", encoding="utf-8") as handle:
+                handle.write("最怕昀光，ＡＢＣ　abc\n")
+            self.assertEqual(
+                layer.source_counts(path),
+                Counter(
+                    {
+                        "最": 1,
+                        "怕": 1,
+                        "昀": 1,
+                        "光": 1,
+                        "，": 1,
+                        "Ａ": 1,
+                        "Ｂ": 1,
+                        "Ｃ": 1,
+                        "　": 1,
+                    }
+                ),
+            )
+
+    def test_a_merged_document_that_is_not_there_is_no_baseline(self):
+        self.assertEqual(layer.source_counts("/nonexistent/merged.md"), Counter())
+        self.assertEqual(layer.read_source("/nonexistent/merged.md"), "")
+
+
+class ContextVoteTest(unittest.TestCase):
+    """Neighbours identify where in the source an occurrence was printed from."""
+
+    def test_the_character_between_its_own_neighbours_wins_the_vote(self):
+        source = windowed("甲", range(3))
+        shown = windowed("丙", range(3))
+        self.assertEqual(layer._context_vote("丙", shown, source), ("甲", 3, 0))
+
+    def test_a_repeated_neighbourhood_is_searched_again_until_the_context_matches(self):
+        # both occurrences share their left neighbours; only the second is the same place
+        left, right = "L00abcde", "R00vwxyz"
+        source = left + "乙" + "X" * 8 + left + "甲" + right
+        self.assertEqual(layer._context_vote("丙", left + "丙" + right, source), ("甲", 1, 0))
+
+    def test_a_character_the_context_never_places_gets_no_vote(self):
+        self.assertEqual(layer._context_vote("丙", "丙", "甲乙"), (None, 0, 0))
+
+    def test_a_context_that_occurs_once_with_other_neighbours_gets_no_vote(self):
+        # the left neighbours are there in the source, but never with these on the right
+        self.assertEqual(
+            layer._context_vote("丙", "L00abcde丙R00vwxyz", "L00abcde乙XXXXXXXX"), (None, 0, 0)
+        )
+
+    def test_a_split_vote_reports_its_runner_up(self):
+        source = windowed("甲", [0]) + windowed("乙", [1])
+        shown = windowed("丙", [0, 1])
+        best, votes, runner = layer._context_vote("丙", shown, source)
+        self.assertEqual((best, votes, runner), ("甲", 1, 1))
+
+    def test_a_clear_majority_repairs_a_many_to_one_mapping(self):
+        # six 甲 and two 乙 printed as one character: no count can unpick it, the
+        # neighbourhoods can, and the surplus that the vote settles is left empty
+        source_text = windowed("甲", range(6)) + windowed("乙", range(6, 8))
+        pdf_text = windowed("丙", range(8))
+        mapping, notes = layer.plan(source_text, counts(source_text), counts(pdf_text), pdf_text)
+        self.assertEqual(mapping, {"丙": "甲"})
+        self.assertEqual(notes, ["源文 乙×2，文本层少 2 次"])
+
+
+class SyntheticPdfTest(unittest.TestCase):
+    """A PDF with one font and one CMap: the smallest file `repair` can act on."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.pdf = os.path.join(self.tmp.name, "figure.pdf")
+
+    def stream(self) -> str:
+        fonts = layer._fonts(PdfReader(self.pdf))
+        return next(iter(fonts.values()))["/ToUnicode"].get_object().get_data().decode("latin-1")
+
+    def test_the_font_that_carries_a_to_unicode_stream_is_the_one_repaired(self):
+        build_pdf(self.pdf, cmap_stream("1 beginbfchar\n<0001><6600>\nendbfchar"))
+        self.assertEqual(
+            layer.repair(self.pdf, {"昀": "最"}), {"fonts": 1, "entries": 1, "blocked": []}
+        )
+        self.assertIn("<0001><6700>", self.stream())
+        self.assertNotIn("<6600>", self.stream())
+
+    def test_a_font_already_right_is_counted_and_left_alone(self):
+        build_pdf(self.pdf, cmap_stream("1 beginbfchar\n<0001><6600>\nendbfchar"))
+        self.assertEqual(layer.repair(self.pdf, {"昀": "最"})["entries"], 1)
+        self.assertEqual(
+            layer.repair(self.pdf, {"昀": "最"}), {"fonts": 1, "entries": 0, "blocked": []}
+        )
+
+    def test_a_wide_range_that_hides_the_character_is_reported_rather_than_split(self):
+        build_pdf(self.pdf, cmap_stream("1 beginbfrange\n<0001><0003><6600>\nendbfrange"))
+        result = layer.repair(self.pdf, {"昀": "最"})
+        self.assertEqual(result["entries"], 0)
+        self.assertEqual(result["blocked"], ["区间 <0001..0003> 含可疑字符"])
+
+    def test_a_pdf_with_no_font_resources_carries_no_stream(self):
+        writer = PdfWriter()
+        writer.add_blank_page(width=200, height=200)
+        with open(self.pdf, "wb") as handle:
+            writer.write(handle)
+        self.assertEqual(layer._fonts(PdfReader(self.pdf)), {})
+        self.assertEqual(
+            layer.repair(self.pdf, {"昀": "最"}), {"fonts": 0, "entries": 0, "blocked": []}
+        )
+
+    def test_a_font_without_a_to_unicode_stream_is_not_a_font_to_repair(self):
+        build_pdf(self.pdf, None)
+        self.assertEqual(layer._fonts(PdfReader(self.pdf)), {})
+        self.assertEqual(
+            layer.repair(self.pdf, {"昀": "最"}), {"fonts": 0, "entries": 0, "blocked": []}
+        )
+
+    def test_a_pdf_that_cannot_be_written_back_is_reported_not_raised(self):
+        build_pdf(self.pdf, cmap_stream("1 beginbfchar\n<0001><6600>\nendbfchar"))
+        with mock.patch.object(PdfWriter, "write", side_effect=OSError("read-only")):
+            result = layer.repair(self.pdf, {"昀": "最"})
+        self.assertEqual(result["entries"], 0)
+        self.assertEqual(result["blocked"], ["写回失败：read-only"])
+
+    def test_apply_without_a_merged_document_says_so_and_measures_nothing(self):
+        self.assertEqual(
+            layer.apply("/nonexistent.pdf", "/nonexistent/merged.md"),
+            {
+                "mapping": {},
+                "entries": 0,
+                "blocked": [],
+                "notes": ["没有可对照的合并稿"],
+                "missing_after": [],
+                "suspicious_after": [],
+            },
+        )
+
+    def test_apply_reads_plans_rewrites_and_re_measures(self):
+        # the text layer says 昀 eight times; the merged document says 最, so the two
+        # readings pair up and the re-measure after the rewrite finds nothing left
+        build_pdf(self.pdf, cmap_stream("1 beginbfchar\n<0001><6600>\nendbfchar"))
+        merged = os.path.join(self.tmp.name, "merged.md")
+        with open(merged, "w", encoding="utf-8") as handle:
+            handle.write("最" * 8)
+        before, after = "昀" * 8, "最" * 8
+        with mock.patch.object(
+            layer.pdf_pages, "cached_page_texts", side_effect=[[before], [after]]
+        ):
+            result = layer.apply(self.pdf, merged)
+        self.assertEqual(result["mapping"], {"昀": "最"})
+        self.assertEqual(result["entries"], 1)
+        self.assertEqual(result["missing_after"], [])
+        self.assertEqual(result["suspicious_after"], [])
 
 
 if __name__ == "__main__":

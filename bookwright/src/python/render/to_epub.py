@@ -239,6 +239,55 @@ print(
     f"{_fixes['dropped']} decorative underline(s)"
 )
 
+# The roots pandoc searches for a picture, in the order it searches them: beside the
+# input file first, then `--resource-path`. One tuple, because the check below and the
+# flag must answer "is this reference fetchable?" the same way — two spellings of it
+# would let this script accept a picture the writer it calls cannot find.
+RESOURCE_ROOTS = (_config.MANUSCRIPT_DIR, _config.DIST_DIR)
+
+
+# A picture reference in markdown: `![alt](path)`. The path stops at whitespace, because
+# a `"title"` may follow it, and a reference with no closing paren is not a reference.
+PICTURE_REFERENCE = re.compile(r"!\[[^\]]*\]\(([^)\s]+)\)")
+
+
+def pictures(text: str, source_dir: str) -> tuple[int, list[str]]:
+    """(references pandoc can package, references naming no file in the tree).
+
+    Pandoc copies a referenced picture into the archive only when it can find the file.
+    When it cannot, it prints a warning and writes the *reference* into the chapter —
+    a path relative to the chapter's own directory that names nothing in the zip — so
+    the reader is shown a hole where the figure should be and this script still exits
+    0. Refusing here is what keeps "the book has pictures" from depending on a warning
+    nobody reads: it names the references to write or fix.
+
+    A reference with a scheme (`https://…`) or a `data:` URI is not a file this tree
+    holds, and fetching it is not this script's promise: it is left to the reader.
+    """
+    roots = (source_dir, *RESOURCE_ROOTS)
+    packable, missing = 0, []
+    for match in PICTURE_REFERENCE.finditer(text):
+        reference = match.group(1)
+        if "://" in reference or reference.startswith("data:"):
+            continue
+        if any(os.path.isfile(os.path.join(root, reference)) for root in roots):
+            packable += 1
+        else:
+            missing.append(reference)
+    return packable, missing
+
+
+_packable_pictures, _missing_pictures = pictures(_epub_text, os.path.dirname(epub_src))
+if _missing_pictures:
+    raise _errors.ToolError(
+        f"EPUB not built: {len(_missing_pictures)} picture(s) the merged document shows are "
+        "not in the tree, so the archive would carry a broken image:\n"
+        + "\n".join(f"  {reference}" for reference in _missing_pictures)
+        + "\nWrite the asset, or fix the reference."
+    )
+if _packable_pictures:
+    print(f"  Pictures packaged: {_packable_pictures}")
+
 print(f"\n=== Step 2: Converting {merged_md} -> EPUB ===")
 
 cmd = [
@@ -261,7 +310,7 @@ cmd = [
     "--metadata=lang:zh-CN",
     # the merged document references pictures by manuscript-relative path; pandoc runs
     # from a scratch file, so without this it writes the reference and ships no image
-    f"--resource-path={_config.MANUSCRIPT_DIR}{os.pathsep}{_config.DIST_DIR}",
+    f"--resource-path={os.pathsep.join(RESOURCE_ROOTS)}",
 ]
 
 print("  Command: pandoc <metadata> <merged.md> -o <epub>")

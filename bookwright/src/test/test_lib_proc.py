@@ -49,6 +49,7 @@ class BoundedRunTest(unittest.TestCase):
         self.assertEqual(result.stdout.strip(), "out")
         self.assertEqual(result.stderr.strip(), "err")
 
+    @unittest.skipIf(os.name == "nt", "进程组是 POSIX 的保证：Windows 只结束直接子进程")
     def test_a_timeout_leaves_no_child_running(self):
         started = time.perf_counter()
         with self.assertRaises(subprocess.TimeoutExpired):
@@ -70,6 +71,7 @@ class BoundedRunTest(unittest.TestCase):
                 time.sleep(0.05)
         self.assertFalse(alive, f"grandchild {grandchild} outlived the bound")
 
+    @unittest.skipIf(os.name == "nt", "killpg 在 Windows 上不存在，走的是 proc.kill() 分支")
     def test_a_group_that_cannot_be_signalled_still_kills_the_child(self):
         proc = mock.Mock(pid=4321, returncode=-9)
         proc.communicate.side_effect = [subprocess.TimeoutExpired("cmd", 1), ("", "")]
@@ -80,6 +82,51 @@ class BoundedRunTest(unittest.TestCase):
         ):
             _proc.run_in_own_group(["demo"], timeout=1)
         proc.kill.assert_called_once()
+
+
+class PlatformTest(unittest.TestCase):
+    """Windows has no session to start: the child gets a process group instead."""
+
+    def setUp(self):
+        self.mod = __import__("lib._proc", fromlist=["x"])
+
+    def spawned_kwargs(self, on_windows: bool) -> dict:
+        seen: dict = {}
+
+        class FakeProc:
+            pid = 1
+            returncode = 0
+
+            def communicate(self, timeout=None):
+                return "", ""
+
+        def fake_popen(cmd, **kwargs):
+            seen.update(kwargs)
+            return FakeProc()
+
+        with (
+            mock.patch.object(self.mod, "windows", return_value=on_windows),
+            mock.patch.object(self.mod.subprocess, "Popen", side_effect=fake_popen),
+        ):
+            self.mod.run_in_own_group(["echo", "x"])
+        return seen
+
+    def test_windows_starts_a_process_group_not_a_session(self):
+        kwargs = self.spawned_kwargs(True)
+        self.assertNotIn("start_new_session", kwargs)
+        self.assertIn("creationflags", kwargs)
+
+    def test_posix_starts_a_session(self):
+        kwargs = self.spawned_kwargs(False)
+        self.assertTrue(kwargs.get("start_new_session"))
+        self.assertNotIn("creationflags", kwargs)
+
+    def test_the_group_flag_is_zero_where_the_constant_is_missing(self):
+        class NoFlags:
+            """A `subprocess` module without the Windows-only constant."""
+
+        with mock.patch.object(self.mod, "subprocess", NoFlags()):
+            self.assertEqual(self.mod.new_group_flag(), 0)
 
 
 if __name__ == "__main__":

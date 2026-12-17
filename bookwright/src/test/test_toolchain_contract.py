@@ -177,6 +177,21 @@ class DeliveryOrderCase(unittest.TestCase):
         ).read()
         self.assertEqual(split.count("_optimize("), 2)  # the definition and its one caller
 
+    def test_the_delivery_record_closes_every_group_that_writes_artifacts(self):
+        """The record is written after the last artifact, and judged after it is written.
+
+        Both halves are one invariant: a record written before the print PDF describes the
+        previous one, and a freshness check that runs before the record or the rebuild
+        judges a state nobody ships. Pinned here so appending a step to either group
+        cannot quietly reopen it.
+        """
+        for group, writer in (("deliver", "to_pdf"), ("print", "print_pdf")):
+            order = self.group_names(group)
+            self.assertEqual(
+                order[-2:], ["artifact_manifest", "artifact_freshness"], f"{group}: {order[-3:]}"
+            )
+            self.assertLess(order.index(writer), order.index("artifact_manifest"))
+
     def test_each_gate_runs_after_its_producer(self):
         for group in self.make.GROUPS:
             order = self.group_names(group)

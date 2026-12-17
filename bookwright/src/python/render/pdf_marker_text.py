@@ -182,6 +182,19 @@ def _space_code(table: dict[int, str], width: int) -> bytes | None:
     return None
 
 
+def _is_text(item: Any) -> bool:
+    """Whether an item of a `TJ` array is text this pass can rewrite.
+
+    Only pikepdf's own objects are: the array's other items are the numbers between its
+    strings (pikepdf hands a PDF real back as a `Decimal`), and pikepdf decodes a PDF
+    `null` to `None`. `bytes()` on any of those raises and would take the delivery down
+    with it, so the predicate states what text is rather than what it is not.
+    """
+    import pikepdf  # noqa: PLC0415 - the caller has already imported it
+
+    return isinstance(item, pikepdf.Object)
+
+
 def _strip_run(instruction: Any, face: dict, operator: str) -> tuple[Any, int]:
     """(the instruction with its markers rewritten, how many markers it carried)."""
     if operator in SHOW_MANY:
@@ -189,8 +202,8 @@ def _strip_run(instruction: Any, face: dict, operator: str) -> tuple[Any, int]:
         markers = 0
         items = []
         for item in sequence:
-            if isinstance(item, str) or not hasattr(item, "get_object"):
-                items.append(item)  # a kerning number: the operand of `TJ` either way
+            if not _is_text(item):
+                items.append(item)  # the operand of `TJ` either way
                 continue
             updated, found = _strip_bytes(bytes(item), face)
             markers += found

@@ -161,7 +161,7 @@ def repair(lines: list[str]) -> tuple[list[str], list[str], list[str]] | None:
     for box in broken:
         best: tuple[tuple[int, int], int, list[str], str] | None = None
         for target in _candidates(fixed, box):
-            if target == box.right and target == box.bottom_right:
+            if target == box.right and target == box.bottom_right:  # pragma: no cover - skewed
                 continue
             if not _fits(fixed[box.top], box.right, target):
                 continue

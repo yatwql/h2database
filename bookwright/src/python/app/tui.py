@@ -14,7 +14,6 @@ from __future__ import annotations
 
 import argparse
 import os
-import re
 import sys
 import threading
 import time
@@ -22,10 +21,28 @@ import unicodedata
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from core import actions, menu, settings
+from core import actions, menu, progress, settings
+from core.progress import (
+    STEP_FAIL as STEP_FAIL,
+)
+from core.progress import (
+    STEP_OK as STEP_OK,
+)
+from core.progress import (
+    STEP_START as STEP_START,
+)
+from core.progress import (
+    _alive_text,
+)
+from core.progress import (
+    _Completion as _Completion,
+)
+from core.progress import (
+    _stage_text as _stage_text,
+)
 from lib import _config, _errors, _fsutil, _source_state, status
 
-from app import keys
+from app import keys, tui_archives, tui_snapshots
 
 _fsutil.pin_stdout_utf8()
 
@@ -80,8 +97,10 @@ def _c(text: str, code: str) -> str:
 def _header_facts(info: dict) -> list[tuple[str, str]]:
     """Label/value pairs: labels are muted, values near-white."""
     source = info["source_dir"] or "(未配置)"
+    updated = str(info.get("source_updated") or "")
+    stamp = f"{info['source_version']} · 更新 {updated}" if updated else info["source_version"]
     return [
-        ("源码", f"{source}  {_c('(' + info['source_version'] + ')', PALETTE['hint'])}"),
+        ("源码", f"{source}  {_c('(' + stamp + ')', PALETTE['hint'])}"),
         ("手稿", info["manuscript"]),
         ("产物", info["dist"]),
         (
@@ -165,6 +184,14 @@ def header() -> str:
 
 def screen_rows(screen: str) -> list[tuple[str, str, str]]:
     """(key, action, label) rows for any screen; dynamic screens build theirs."""
+    if screen == menu.SNAPSHOTS_SCREEN:
+        return tui_snapshots.snapshot_rows()
+    if screen == menu.SNAPSHOT_TRASH_SCREEN:
+        return tui_snapshots.trash_rows()
+    if screen == menu.ARCHIVES_SCREEN:
+        return tui_archives.archive_rows()
+    if screen == menu.ARCHIVE_TRASH_SCREEN:
+        return tui_archives.trash_rows()
     if screen == menu.SETTINGS_SCREEN:
         rows = [
             (str(index), "@set:" + row["key"], f"{row['key']} = {row['value']}")
@@ -218,6 +245,23 @@ def _row_text(
     )
 
 
+# The one extra key a screen adds beyond digits and Enter; a screen that is only a list
+# says nothing here, because `menu_text` already prints the generic hint.
+SNAPSHOT_HINTS = {
+    menu.SNAPSHOTS_SCREEN: (
+        f"{_key('Enter')} 比对选中的快照（只比它承载的那一侧）· "
+        f"{_key(menu.SNAPSHOT_DELETE_KEY)} 移进回收站 · {_key(menu.SNAPSHOT_TRASH_ROW)} 回收站"
+    ),
+    menu.SNAPSHOT_TRASH_SCREEN: (
+        f"{_key('Enter')} 恢复选中的快照 · {_key('x')} 清空回收站（不可撤销）"
+    ),
+    menu.ARCHIVES_SCREEN: f"{_key('x')} 把光标那一份归档移进回收站（可恢复）",
+    menu.ARCHIVE_TRASH_SCREEN: (
+        f"{_key('Enter')} 恢复光标那一份（按原日期放回）· {_key('x')} 清空回收站（不可撤销）"
+    ),
+}
+
+
 def menu_text(screen: str = "main", cursor: int | None = None) -> str:
     """One screen; `cursor` highlights a row (↑/↓ moves it).
 
@@ -230,14 +274,14 @@ def menu_text(screen: str = "main", cursor: int | None = None) -> str:
     groups = menu.groups_for(screen)
     if groups:
         index_of = {key: index for index, (key, _action, _label) in enumerate(rows)}
-        grouped = {key for _title, keys in groups for key in keys}
-        for title, keys in groups:
-            members = [index_of[key] for key in keys if key in index_of]
-            if not members:
+        grouped = {key for _title, group_keys in groups for key in group_keys}
+        for title, group_keys in groups:
+            indices = [index_of[key] for key in group_keys if key in index_of]
+            if not indices:
                 continue
             lines.append("")
             lines.append(f"   {_c(title, PALETTE['group'])}")
-            for index in members:
+            for index in indices:
                 key, action, label = rows[index]
                 lines.append(_row_text(screen, index, key, action, label, cursor))
         for index, (key, action, label) in enumerate(rows):
@@ -248,6 +292,9 @@ def menu_text(screen: str = "main", cursor: int | None = None) -> str:
         for index, (key, action, label) in enumerate(rows):
             lines.append(_row_text(screen, index, key, action, label, cursor))
     lines.append("")
+    hint = SNAPSHOT_HINTS.get(screen)
+    if hint:
+        lines.append(f"   {hint}")
     if screen == "main":
         lines.append(f"   {_key('0')} 退出  {_key('q')} / {_key('Ctrl+C')} 退出")
     else:
@@ -355,7 +402,7 @@ def run_entry(action: str, label: str, force: bool = False) -> str:
     if ordered:
         sys.stdout.write(_c(f"  产物：{ordered}\n", PALETTE["hint"]))
         sys.stdout.flush()
-    progress = f"⠿ 正在重建 {short}…" if short else f"⠿ 正在执行 {label}…"
+    progress = f"⠿ 正在构建 {short}…" if short else f"⠿ 正在执行 {label}…"
     estimate = menu.estimate(action)
     if estimate:
         sys.stdout.write(
@@ -379,7 +426,7 @@ def run_entry(action: str, label: str, force: bool = False) -> str:
         verdict = ("已完成" if outcome.ok else f"失败（退出码 {outcome.code}）") + f"，{spent}"
     else:
         verdict = (
-            f"已重建：{rewritten}"
+            f"已构建：{rewritten}"
             if outcome.ok
             else f"失败（退出码 {outcome.code}）：{rewritten} 未更新"
         ) + f"，{spent}"
@@ -405,116 +452,9 @@ def run_entry(action: str, label: str, force: bool = False) -> str:
 TICK_SECONDS = 10
 
 # A stage line in the log is the only honest progress an action can report; showing
-# it beats a spinner that says nothing for two minutes.
-LOG_LINE = re.compile(r"^\S+ \S+ \w+\s+[\w.]+\s+(.*)$")
-
-# make.py names each step after its script. Someone waiting for five artifacts does not
-# want `.. to_pdf`; they want to know which artifact is being built. Shared steps get
-# the artifact they belong to, so the PDF pipeline reads as one artifact's stages.
-STEP_ARTIFACT = {
-    "cover_stats": "Markdown",
-    "rebuild_merged": "Markdown",
-    "to_html": "HTML",
-    "archive": "归档",
-    "to_pdf": "标准版 PDF",
-    "pdf_toc_links": "标准版 PDF · 目录链接",
-    "verify_pdf": "标准版 PDF · 校验",
-    "to_epub": "EPUB",
-    "verify_epub": "EPUB · 校验",
-    "archive_release": "归档",
-    "print_pdf": "印刷版 PDF",
-    "verify_print": "印刷版 PDF · 校验",
-    "unittest": "测试",
-    "coverage": "覆盖率",
-}
-# An artifact can be built by more than one step (`Markdown` is cover_stats then
-# rebuild_merged; `归档` is archive then archive_release). A reader wants to know when
-# the *artifact* is finished, not when each of its steps stopped — two `完成` lines for
-# one file read as two different files finishing.
-ARTIFACT_STEPS: dict[str, tuple[str, ...]] = {}
-for _step, _artifact in STEP_ARTIFACT.items():
-    ARTIFACT_STEPS.setdefault(_artifact, ())
-    ARTIFACT_STEPS[_artifact] += (_step,)
-
-
-class _Completion:
-    """Collapse per-step timings into one completion line per artifact."""
-
-    def __init__(self) -> None:
-        self.remaining = {name: set(steps) for name, steps in ARTIFACT_STEPS.items()}
-        self.total = dict.fromkeys(ARTIFACT_STEPS, 0.0)
-
-    def feed(self, line: str) -> str | None:
-        """The line to show for this step result, or None while the artifact is unfinished."""
-        done = STEP_OK.match(line)
-        if done and done.group(1) in STEP_ARTIFACT:
-            # the pattern only matches digits and a dot, so no parse guard is needed
-            seconds = float(done.group(2))
-            step = done.group(1)
-            artifact = STEP_ARTIFACT[step]
-            self.total[artifact] += seconds
-            self.remaining[artifact].discard(step)
-            if self.remaining[artifact]:
-                return None  # its start line already said this step began
-            return f"{artifact}：完成（{self.total[artifact]:.2f}s）"
-        failed = STEP_FAIL.match(line)
-        if failed and failed.group(1) in STEP_ARTIFACT:
-            return f"{STEP_ARTIFACT[failed.group(1)]}：失败（{failed.group(2)}）"
-        return None
-
-
-STEP_START = re.compile(r"^\s*\.\.\s+(\w+)\s*$")
-STEP_OK = re.compile(r"^\s*ok\s+(\w+)\s+\(([\d.]+)s\)\s*$")
-STEP_FAIL = re.compile(r"^\s*FAIL\s+(\w+)\s+\(([^)]*)\)\s*$")
-PHASE_LINE = re.compile(r"^=== make (\w+): (\d+) step")
-# Detail worth a line in a terminal: what the renderer produced, and warnings. The
-# rest of the child's output (per-file lines, resource counts) is for the log file.
-DETAIL_LINE = re.compile(r"^\s*(?:Rendered|EPUB|Size|TOC links|WARN|\[WARN\]|\S+：)")
-
-
-def _stage_text(line: str) -> str:
-    """A user-readable stage line: which artifact, which stage.
-
-    The child prints `.. to_pdf` and `ok to_pdf (12.3s)`; a reader waiting for five
-    artifacts needs `标准版 PDF：开始/完成（12.3s）`, and the shared PDF steps need to be
-    attributed to the artifact they belong to.
-    """
-    started = STEP_START.match(line)
-    if started and started.group(1) in STEP_ARTIFACT:
-        return f"{STEP_ARTIFACT[started.group(1)]}：开始"
-    done = STEP_OK.match(line)
-    if done and done.group(1) in STEP_ARTIFACT:
-        return f"{STEP_ARTIFACT[done.group(1)]}：完成（{done.group(2)}s）"
-    failed = STEP_FAIL.match(line)
-    if failed and failed.group(1) in STEP_ARTIFACT:
-        return f"{STEP_ARTIFACT[failed.group(1)]}：失败（{failed.group(2)}）"
-    phase = PHASE_LINE.match(line)
-    if phase:
-        labels = {
-            "build": "构建",
-            "deliver": "交付",
-            "print": "印刷版",
-            "verify": "门禁",
-            "check": "门禁",
-            "test": "测试",
-            "cover": "覆盖率",
-        }
-        label = labels.get(phase.group(1), phase.group(1))
-        return f"{label}：{phase.group(2)} 步"
-    match = LOG_LINE.match(line)
-    text = (match.group(1) if match else line).strip()
-    # an untranslated line is either a detail worth seeing or developer noise; the
-    # log file keeps all of it, the terminal gets the first kind only
-    return text if DETAIL_LINE.match(text) else ""
-
-
-def _alive_text(where: str) -> str:
-    """The heartbeat's subject: the artifact a step is working on, not the stage it entered.
-
-    Repeating `标准版 PDF：开始` for two minutes reads as a stall; the reader wants to know
-    what is still running, and the stage name adds nothing until it changes.
-    """
-    return (where or "准备中").replace("：开始", "")
+# it beats a spinner that says nothing for two minutes. The pattern is
+# `core.progress.LOG_LINE` — one definition for the channel that reads the line and
+# the one that formats it.
 
 
 def _run_with_progress(action: str, label: str, force: bool) -> menu.Outcome:
@@ -524,18 +464,15 @@ def _run_with_progress(action: str, label: str, force: bool) -> menu.Outcome:
     without polling. Consecutive repeats are collapsed so a spinner-free progress
     list stays readable.
     """
-    seen: set[str] = set()
+    lines = progress.ProgressLines(action)
     last = [""]
     began = [time.perf_counter()]
     stop = threading.Event()
 
-    completion = _Completion()
-
     def show(line: str) -> None:
-        text = completion.feed(line) or _stage_text(line)
-        if not text or text == last[0] or text in seen:
+        text = lines.feed(line)
+        if not text:
             return
-        seen.add(text)
         last[0] = text
         stamp = _duration(time.perf_counter() - began[0])
         sys.stdout.write(f"   [{stamp:>5}] {_c(text[:100], PALETTE['hint'])}\n")
@@ -550,7 +487,7 @@ def _run_with_progress(action: str, label: str, force: bool) -> menu.Outcome:
         while not stop.wait(TICK_SECONDS):
             stamp = _duration(time.perf_counter() - began[0])
             where = _alive_text(last[0])
-            sys.stdout.write(f"   [{stamp:>5}] {_c(f'仍在进行：{where}', PALETTE['hint'])}\n")
+            sys.stdout.write(f"   [{stamp:>5}] {_c(f'仍在构建：{where}', PALETTE['hint'])}\n")
             sys.stdout.flush()
 
     ticker = threading.Thread(target=heartbeat, daemon=True)
@@ -561,7 +498,7 @@ def _run_with_progress(action: str, label: str, force: bool) -> menu.Outcome:
         stop.set()
     count = len(menu.ORDERED_ARTIFACTS.get(action, ()))
     if outcome.code == 0:
-        summary = f"完成 {count} 份产物" if count else "完成"
+        summary = f"共构建 {count} 份产物" if count else "完成"
         sys.stdout.write(
             _c(f"   ✅ {summary}，用时 {_duration(outcome.elapsed)}\n", PALETTE["value_ok"])
         )
@@ -609,6 +546,124 @@ def edit_provider(name: str, reader=input) -> str:
     return f"优先级：{order}"
 
 
+def create_snapshot(kind: str, reader=None) -> str:
+    """Freeze one snapshot of the current book; a taken label asks about the old copy.
+
+    The label is the operator's, the refusal is the service's: a name already in use
+    comes back as a sentence naming it, and the only thing this screen decides is
+    whether to ask the one question that answer makes possible.
+    """
+    action = menu.SNAPSHOT_KINDS.get(kind)
+    if action is None:
+        return _c(f"未知的快照类型 {kind!r}", PALETTE["warn"])
+    ask = reader or input
+    label = (ask("快照标签（回车用今天的日期）：") or "").strip()
+    code, text = actions.run(action, label=label)
+    if code != 0:
+        if not confirm(f"{text.strip()}\n用同一个标签覆盖（旧的先移进回收站）？"):
+            return _c(text.strip(), PALETTE["warn"])
+        code, text = actions.run(action, label=label, force=True)
+    return _c(text.strip(), PALETTE["value_ok"] if code == 0 else PALETTE["warn"])
+
+
+def delete_snapshot(label: str) -> str:
+    """Move one snapshot into the trash, after the one question worth asking."""
+    if not label:
+        return _c("这一行不是快照：先把光标移到要删的那一份", PALETTE["warn"])
+    if not confirm(f"把快照 {label} 移进回收站？（不删除，可以恢复）"):
+        return _c(f"已取消，{label} 未移动", PALETTE["hint"])
+    code, text = actions.run("snapshot-delete", label=label)
+    return _c(text.strip(), PALETTE["value_ok"] if code == 0 else PALETTE["warn"])
+
+
+def restore_snapshot(entry: str) -> str:
+    """Put one trashed snapshot back; a live copy of the label asks before it moves."""
+    if not entry:
+        return _c("这一行不是回收站里的快照", PALETTE["warn"])
+    code, text = actions.run("snapshot-restore", label=entry)
+    if code != 0:
+        if not confirm(f"{text.strip()}\n把书里现在那份移进回收站再恢复？"):
+            return _c(text.strip(), PALETTE["warn"])
+        code, text = actions.run("snapshot-restore", label=entry, force=True)
+    return _c(text.strip(), PALETTE["value_ok"] if code == 0 else PALETTE["warn"])
+
+
+def empty_trash() -> str:
+    """Delete everything in the trash for good — the one step that cannot be undone."""
+    if not confirm("彻底删除回收站里的所有快照？这一步不能撤销。"):
+        return _c("已取消，回收站未改动", PALETTE["hint"])
+    code, text = actions.run("snapshot-empty-trash")
+    return _c(text.strip(), PALETTE["value_ok"] if code == 0 else PALETTE["warn"])
+
+
+def _viewer_height() -> int:
+    """Lines the report viewer shows at once, leaving room for its header and footer."""
+    try:
+        rows = os.get_terminal_size().lines
+    except OSError:  # piped output: the size is nobody's answer, a default is
+        rows = 24
+    return max(5, rows - 5)
+
+
+def viewer(text: str, title: str = "", reader=None) -> None:
+    """Show a long text and let the reader scroll it.
+
+    A report is many screens long; printing it once leaves the reader looking at its
+    last page. ↑/↓ (or j/k) move a line, Space and b a page, and q/Esc/Enter close —
+    the same keys the menu itself uses, so nothing new has to be learned.
+    """
+    lines = text.splitlines() or ["（报告是空的）"]
+    read = reader or keys.read_key
+    height = _viewer_height()
+    top = 0
+    while True:
+        clear_screen()
+        window = lines[top : top + height]
+        head = f" {title}  {top + 1}-{min(top + height, len(lines))}/{len(lines)}"
+        footer = f" {_key('↑/↓')} 滚动 · {_key('空格')} 翻页 · {_key('q')} 关闭"
+        sys.stdout.write(
+            "\n".join([_c(head, PALETTE["group"]), "", *window, "", _c(footer, PALETTE["hint"])])
+            + "\n"
+        )
+        sys.stdout.flush()
+        pressed = keys.normalize(read())
+        if pressed in ("q", keys.KEY_ESC, keys.KEY_ENTER, "0"):
+            return
+        last = max(0, len(lines) - height)
+        if pressed in (keys.KEY_UP, "k"):
+            top = max(0, top - 1)
+        elif pressed in (keys.KEY_DOWN, "j"):
+            top = min(last, top + 1)
+        elif pressed == " ":
+            top = min(last, top + height)
+        elif pressed == "b":
+            top = max(0, top - height)
+
+
+def compare_snapshot(label: str) -> str:
+    """Compare with one snapshot: say it started, then show the report it saved."""
+    return tui_snapshots.compare(label, actions.snapshot_compare_detail, _paint, viewer, _say)
+
+
+def _terminal_columns() -> int:
+    try:
+        return max(40, os.get_terminal_size().columns)
+    except OSError:
+        return 80
+
+
+def content_report() -> str:
+    """Run the built-in analysis and show its complete Markdown in the viewer."""
+    _say("⠿ 正在汇总产物与手稿全维度分析报告…")
+    started = time.perf_counter()
+    code, text = actions.run("content-report", width=_terminal_columns())
+    elapsed = time.perf_counter() - started
+    if code != 0:
+        return _paint(code, text.strip() or f"分析报告失败（退出码 {code}）")
+    viewer(text, "产物与手稿全维度分析")
+    return _paint(0, f"分析报告已查看（用时 {elapsed:.0f} 秒）")
+
+
 def handle(action: str, label: str, screen: str) -> tuple[bool, str, str]:
     """Apply one menu action: (quit now?, screen to show, status line)."""
     if action == menu.QUIT_ACTION:
@@ -626,6 +681,18 @@ def handle(action: str, label: str, screen: str) -> tuple[bool, str, str]:
         return False, screen, new_book()
     if action.startswith(menu.BOOK_ACTION_PREFIX):
         return False, screen, switch_book(action[len(menu.BOOK_ACTION_PREFIX) :])
+    if action.startswith(menu.SNAPSHOT_CREATE_PREFIX):
+        return False, screen, create_snapshot(action[len(menu.SNAPSHOT_CREATE_PREFIX) :])
+    if action.startswith(menu.SNAPSHOT_DELETE_PREFIX):
+        return False, screen, delete_snapshot(action[len(menu.SNAPSHOT_DELETE_PREFIX) :])
+    if action.startswith(menu.SNAPSHOT_COMPARE_PREFIX):
+        return False, screen, compare_snapshot(action[len(menu.SNAPSHOT_COMPARE_PREFIX) :])
+    if action.startswith(menu.SNAPSHOT_RESTORE_PREFIX):
+        return False, screen, restore_snapshot(action[len(menu.SNAPSHOT_RESTORE_PREFIX) :])
+    if action == menu.SNAPSHOT_EMPTY_TRASH_ACTION:
+        return False, screen, empty_trash()
+    if action == "content-report":
+        return False, screen, content_report()
     if action == "analyze-llm":
         # Overwriting written prose is the only way this action reaches the
         # provider on a finished book, so ask first and default to "no".
@@ -756,6 +823,46 @@ def main(argv: list[str] | None = None) -> int:
         return 130
 
 
+def _say(line: str) -> None:
+    """One line on the console, flushed: a progress line is useless if it sits in a buffer."""
+    sys.stdout.write(_c(line, PALETTE["hint"]) + "\n")
+    sys.stdout.flush()
+
+
+def _paint(code: int, text: str) -> str:
+    """The channel's colours for one archive outcome: green when it went, amber otherwise."""
+    return _c(text, PALETTE["value_ok"] if code == 0 else PALETTE["warn"])
+
+
+# The one extra key each screen adds beyond digits and Enter: `x` acts on the row under
+# the cursor, and what "delete" means is the screen's business (a snapshot label, a date).
+DELETE_KEYS = {
+    menu.SNAPSHOTS_SCREEN: lambda r, c: tui_snapshots.delete(r, c, confirm, _paint, actions.run),
+    menu.ARCHIVES_SCREEN: lambda r, c: tui_archives.delete(r, c, confirm, _paint, actions.run),
+    menu.ARCHIVE_TRASH_SCREEN: lambda r, c: tui_archives.empty_trash(confirm, _paint, actions.run),
+}
+
+
+def _screen_key(screen: str, rows: list, cursor: int, pressed: str) -> str | None:
+    """Keys a screen adds beyond digits and Enter; None when this one is not ours.
+
+    `x` acts on the row under the cursor (what "delete" means is the screen's business),
+    Enter restores a trashed archive, and `?`/`r` mean the same everywhere.
+    """
+    if screen == menu.ARCHIVE_TRASH_SCREEN and pressed == keys.KEY_ENTER:
+        return tui_archives.restore(rows, cursor, _paint, actions.run)
+    delete = DELETE_KEYS.get(screen)
+    if delete and pressed == menu.SNAPSHOT_DELETE_KEY:
+        return delete(rows, cursor)
+    if pressed in ("?", "h"):
+        print(help_text())
+        return ""
+    if pressed == "r":
+        settings._reload()
+        return _c("配置已重新读取", PALETTE["value_ok"])
+    return None
+
+
 def _menu(args) -> int:
     screen = "main"
     cursors = {name: menu.default_cursor(name) for name in menu.TITLES}
@@ -785,18 +892,12 @@ def _menu(args) -> int:
 
         rows = screen_rows(screen)
         cursor = cursors.get(screen, 0) % len(rows) if rows else 0
-        if pressed == keys.KEY_UP:
-            cursors[screen] = (cursor - 1) % len(rows)
+        if pressed in (keys.KEY_UP, keys.KEY_DOWN):
+            step = -1 if pressed == keys.KEY_UP else 1
+            cursors[screen] = (cursor + step) % len(rows)
             continue
-        if pressed == keys.KEY_DOWN:
-            cursors[screen] = (cursor + 1) % len(rows)
-            continue
-        if pressed in ("?", "h"):
-            print(help_text())
-            continue
-        if pressed == "r":
-            settings._reload()
-            status = _c("配置已重新读取", PALETTE["value_ok"])
+        status = _screen_key(screen, rows, cursor, pressed)
+        if status is not None:
             continue
 
         chosen = _row_for(screen, pressed, rows, cursor)

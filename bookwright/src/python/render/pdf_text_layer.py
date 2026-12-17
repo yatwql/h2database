@@ -144,7 +144,8 @@ def plan(
     # 則 0x5247), and a stray character has at most two such neighbours — so "exactly
     # one of them is a character the book uses and the text layer lacks" is a decision
     for char, number in sorted(list(surplus.items())):
-        if char in mapping:
+        # pass one already removed every mapped character from `surplus`
+        if char in mapping:  # pragma: no cover
             continue
         candidates = [
             chr(code)
@@ -167,8 +168,7 @@ def plan(
         else:
             notes.append(f"{char}×{number} 无法定论（投票 {best}={votes}，次高 {runner}）")
     for char, number in sorted(shortfall.items()):
-        if number > 0:
-            notes.append(f"源文 {char}×{source[char]}，文本层少 {number} 次")
+        notes.append(f"源文 {char}×{source[char]}，文本层少 {number} 次")
     return mapping, notes
 
 

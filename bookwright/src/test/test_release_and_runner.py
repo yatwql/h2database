@@ -56,7 +56,7 @@ class RunnerModesTest(unittest.TestCase):
     def test_run_stops_at_the_first_failure_and_archives(self):
         calls = []
 
-        def fake_run_step(step, log_path, timeout=0, marker="", domains=None, junit=""):
+        def fake_run_step(step, log_path, timeout=0, marker="", domains=None, junit="", measured=False):
             calls.append(step)
             return {"step": step, "code": 1 if step == "fast-gates" else 0, "seconds": 0.0}
 
@@ -179,6 +179,8 @@ class HookWiringTest(unittest.TestCase):
         text = self.hook("pre-commit")
         self.assertIn("--mode p0", text)
         self.assertIn("check_runner.py", text)
+        self.assertIn("BOOK_FAST_COMMIT", text)
+        self.assertIn("verify-pending.json", text)
 
     def test_pre_push_runs_the_tier_the_change_set_needs(self):
         # not p1 unconditionally: a manuscript-only push is judged by the content gates,
@@ -188,12 +190,11 @@ class HookWiringTest(unittest.TestCase):
         self.assertIn("check_runner.py", text)
 
     def test_installer_points_git_at_the_tracked_hooks(self):
-        installer = os.path.join(
-            os.path.dirname(os.path.dirname(PY_ROOT)), "scripts", "install-hooks.sh"
-        )
+        installer = os.path.join(PY_ROOT, "core", "install_hooks.py")
         with open(installer, encoding="utf-8") as fh:
             text = fh.read()
-        self.assertIn("core.hooksPath .githooks", text)
+        self.assertIn("core.hooksPath", text)
+        self.assertIn(".githooks", text)
 
 
 if __name__ == "__main__":

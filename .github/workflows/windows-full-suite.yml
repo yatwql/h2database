@@ -13,6 +13,12 @@ name: Windows full suite (evidence)
 
 on:
   workflow_dispatch:
+  # A push that touches this file runs it once: the dispatch API needs `actions: write`,
+  # which a checkout's usual token does not have, and a one-off evidence run should not
+  # require a personal token with that scope.
+  push:
+    branches: [dev]
+    paths: ['.github/workflows/windows-full-suite.yml']
 
 concurrency:
   group: windows-full-suite

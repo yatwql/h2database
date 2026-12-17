@@ -7,6 +7,10 @@ result was found by reading a rendered chapter: one caption kept the drawing of 
 figure, and four chapters ran two interleaved number series (the plain ones and a
 second series the edits left behind).
 
+The series is the file's, not the caption's: a caption's chapter number has to be one
+its own file carries (`book.toml [chapters]`), or `图 9-40` inside chapter ten's file
+joins chapter nine's series and both checks read it as ordered.
+
 A reference in prose has one accepted form, `如图 X-M 所示`. Every other spelling is a
 finding, and the count is a ratchet over `baselines/figure-refs.json`: reviewing a
 chapter lowers its number, prose that adds a variant raises it and fails the run.
@@ -18,9 +22,10 @@ is a ratchet over `baselines/figure-citations.json` too — a chapter's number m
 never rise.
 
 Advisory by default — the manuscript is the author's, and a mass renumber is a review
-decision. `--strict` turns the same findings into a failure for whoever is doing that
-review; the reference-form ratchet fails on its own, because a rise is new prose and
-not a backlog being worked through.
+decision. Two kinds fail without it: the numbering (a chapter that does not read 1…N, a
+caption numbered into another chapter's series) and the reference-form ratchet, because
+a rise is new prose and not a backlog being worked through. `--strict` turns the rest
+into a failure for whoever is doing that review.
 
 Usage:
   python audit/content_contract.py            # report
@@ -38,7 +43,24 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from lib import _baseline, _config, _errors, _fsutil, _mdfigures, _mdutil, write_checks
+from lib import (
+    _baseline,
+    _config,
+    _errors,
+    _fsutil,
+    _mdfigures,
+    _mdutil,
+    figurenumbers,
+    write_checks,
+)
+
+# What this gate reads, for `audit/judgement_map.py`: 图号、图注与引用按段落读，比例按章记.
+READS = {
+    "unit": "paragraph",
+    "marks": "图 X-Y",
+    "baseline": "figure-refs / figure-citations",
+    "writer": "（无写入器）",
+}
 
 FENCE_RE = _mdutil.FENCE_LINE_RE
 Figure = tuple[str, int, int, str]  # path, chapter, number, title
@@ -47,14 +69,6 @@ Figure = tuple[str, int, int, str]  # path, chapter, number, title
 def reference_re() -> re.Pattern[str]:
     """The figure-reference shape of the book in force now (`_mdutil.figure_shapes`)."""
     return _mdutil.figure_shapes()["reference"]
-
-
-def _split_id(figure_id: str) -> tuple[int, int]:
-    """`7-9` -> (7, 9); an appendix id is not this book's numbering and is skipped."""
-    chapter, _, number = figure_id.partition("-")
-    if not chapter.isdigit() or not number.isdigit():
-        return -1, -1
-    return int(chapter), int(number)
 
 
 def _markdown_in(folder: str) -> list[str]:
@@ -75,7 +89,15 @@ def chapters_in_order() -> list[str]:
 
 
 def figures() -> list[Figure]:
-    """Every caption outside a fence, in reading order."""
+    """Every caption of a chapter's 1…N series, outside a fence, in reading order.
+
+    The two classes left out are `figurenumbers.caption_kind`'s other readings: an
+    appendix figure (`图 A-N`) runs a letter series of its own, and a lettered variant
+    (`图 N-Mb`) sits between two numbers of a run already complete. Neither joins a
+    1…N sequence, so neither is numbered or cited here. `figures.py` reports the
+    book's whole caption total with those two counted apart — that breakdown is what
+    keeps this count and that total from reading as two answers to one question.
+    """
     found: list[Figure] = []
     for path in chapters_in_order():
         in_fence = False
@@ -87,8 +109,8 @@ def figures() -> list[Figure]:
                 continue
             match = _mdutil.figure_shapes()["caption"].match(line.strip())
             if match:
-                chapter, number = _split_id(match.group(1))
-                if chapter < 0:  # an appendix figure has its own sequence
+                chapter, number = figurenumbers.split_id(match.group(1))
+                if chapter < 0:  # appendix letter series, or a lettered variant
                     continue
                 found.append((path, chapter, number, match.group(2).strip()))
     return found
@@ -108,7 +130,7 @@ def sources() -> dict[tuple[str, int, int], str]:
             match = _mdutil.figure_shapes()["caption"].match(line.strip())
             if not match:
                 continue
-            chapter, number = _split_id(match.group(1))
+            chapter, number = figurenumbers.split_id(match.group(1))
             if chapter < 0:
                 continue
             key = (path, chapter, number)
@@ -156,6 +178,38 @@ def order_problems(found: list[Figure]) -> list[dict]:
     return problems
 
 
+def chapter_mismatch_problems(found: list[Figure]) -> list[dict]:
+    """A caption's chapter number has to be one its own file carries.
+
+    `order_problems()` groups by the chapter a caption *reports*, so `图 9-40` written
+    inside chapter ten's file joined chapter nine's series: that chapter then read
+    1…40, in order, and both sides passed while the first figure of chapter ten was
+    numbered into another chapter. Which chapters a file carries is the book's own
+    table (`book.toml [chapters]`: `numbering`, or `coverage` for a file that continues
+    a chapter another file opened), read through the same `chapters_by_file` the
+    renumbering pass groups by — one answer to "whose series is this caption in".
+    """
+    allowed = figurenumbers.chapters_by_file(chapters_in_order())
+    out: list[dict] = []
+    for path, chapter, number, _title in found:
+        chapters = allowed.get(path) or []
+        if not chapters or chapter in chapters:
+            continue
+        out.append(
+            {
+                "kind": "CHAPTER",
+                "path": path,
+                "chapter": chapter,
+                "number": number,
+                "detail": (
+                    f"{os.path.basename(path)} 里的图 {chapter}-{number} 不属于本文件"
+                    f"（第 {'/'.join(str(item) for item in chapters)} 章）"
+                ),
+            }
+        )
+    return out
+
+
 def source_problems(found: list[Figure], bodies: dict) -> list[dict]:
     """A figure's own source must not cite a different figure.
 
@@ -171,7 +225,7 @@ def source_problems(found: list[Figure], bodies: dict) -> list[dict]:
             lines = lines[1:]
         body = "\n".join(lines)
         for match in reference_re().finditer(body):
-            other = _split_id(match.group(1))
+            other = figurenumbers.split_id(match.group(1))
             if other != (chapter, number):
                 problems.append(
                     {
@@ -219,7 +273,7 @@ def detached_problems(found: list[Figure], max_gap: int) -> list[dict]:
         caption_at = None
         for index, line in enumerate(lines):
             match = _mdutil.figure_shapes()["caption"].match(line.strip())
-            if match and _split_id(match.group(1)) == (chapter, number):
+            if match and figurenumbers.split_id(match.group(1)) == (chapter, number):
                 caption_at = index
                 break
         if caption_at is None:
@@ -462,7 +516,7 @@ def citation_problems(found: list[Figure]) -> list[dict]:
     prose = "\n".join(
         text for path in chapters_in_order() for _first, text in prose_paragraphs(path)
     )
-    named = {_split_id(match.group(1)) for match in reference_re().finditer(prose)}
+    named = {figurenumbers.split_id(match.group(1)) for match in reference_re().finditer(prose)}
     uncited: list[dict] = []
     for path, chapter, number, title in found:
         if (chapter, number) in named:
@@ -491,7 +545,7 @@ def dangling_problems(found: list[Figure]) -> list[dict]:
     seen: set[tuple[int, int]] = set()
     for path in chapters_in_order():
         for match in reference_re().finditer(_fsutil.read_text(path)):
-            key = _split_id(match.group(1))
+            key = figurenumbers.split_id(match.group(1))
             if key[0] < 0 or key in known or key in seen:
                 continue
             seen.add(key)
@@ -518,6 +572,7 @@ def check() -> dict:
     return {
         "figures": len(found),
         "order": order_problems(found),
+        "chapter": chapter_mismatch_problems(found),
         "sources": source_problems(found, bodies),
         "detached": detached_problems(found, figure_gap()),
         "lead_dup": lead_dup_problems(),
@@ -534,9 +589,10 @@ def check() -> dict:
 
 
 def render(report: dict) -> None:
-    """Print the reading: the four finding kinds, the reference-form count and any rise."""
+    """Print the reading: the finding kinds, the reference-form count and any rise."""
     total = (
         len(report["order"])
+        + len(report["chapter"])
         + len(report["sources"])
         + len(report["detached"])
         + len(report["lead_dup"])
@@ -544,8 +600,11 @@ def render(report: dict) -> None:
     accepted = report["accepted_references"]
     print("=" * 72)
     print(
-        f"手稿契约审计  图 {report['figures']} 条："
-        f"图号顺序 {len(report['order'])} 章 · 图源错配 {len(report['sources'])} 处 · "
+        f"手稿契约审计  图 {report['figures']} 条"
+        f"（只数章内 1…N 序列：附录的字母序列与带字母后缀的变体不在内，"
+        f"全书图注数与这两类的分解见 figures.py）："
+        f"图号顺序 {len(report['order'])} 章 · 图注章号 {len(report['chapter'])} 处 · "
+        f"图源错配 {len(report['sources'])} 处 · "
         f"图源过远 {len(report['detached'])} 处 · "
         f"未被引用 {len(report['uncited'])} 处 · 悬空引用 {len(report['dangling'])} 处"
     )
@@ -561,6 +620,8 @@ def render(report: dict) -> None:
     print("=" * 72)
     for item in report["order"]:
         print(f"  [ORDER] 第 {item['chapter']} 章：{item['detail']}（{item['count']} 处错位）")
+    for item in report["chapter"]:
+        print(f"  [CHAPTER] {item['detail']}")
     for item in report["sources"]:
         print(f"  [SOURCE] {item['detail']}")
     for item in report["references"][:10]:
@@ -578,7 +639,7 @@ def render(report: dict) -> None:
     for item in report["uncited"][:10]:
         print(f"  [UNCITED] 图 {item['chapter']}-{item['number']} {item['detail']}")
     if total == 0:
-        print("✅ 图号顺序、图注与图源、引用都一致")
+        print("✅ 图号顺序、图注章号、图注与图源、引用都一致")
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -596,17 +657,18 @@ def main(argv: list[str] | None = None) -> int:
     else:
         render(report)
     # A rise is new prose that broke the one form, or a figure nobody introduced, so it
-    # fails the run on its own; the other findings stay advisory until a review says
-    # `--strict`.
+    # fails the run on its own. So does the numbering: a chapter that does not read 1…N,
+    # or a caption numbered into a chapter its file does not carry, is broken now.
+    # `scripts/check-book.sh` and this book's CI job run this gate with no flag, so a
+    # finding that waits for `--strict` reads green there — which is how a mis-numbered
+    # chapter sat behind a green line. No flag at any entry point also keeps the
+    # strictness in one place: the shell wrapper, the workflow and `check_runner`'s
+    # manuscript tier all go through the step table above in `make.py`.
     if report["reference_rises"] or report["citation_rises"]:
         return 1
-    found = (
-        len(report["order"])
-        + len(report["sources"])
-        + len(report["detached"])
-        + len(report["dangling"])
-    )
-    return 1 if (args.strict and found) else 0
+    numbering = len(report["order"]) + len(report["chapter"])
+    advisory = len(report["sources"]) + len(report["detached"]) + len(report["dangling"])
+    return 1 if (numbering or (args.strict and advisory)) else 0
 
 
 if __name__ == "__main__":

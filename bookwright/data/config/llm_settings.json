@@ -22,8 +22,7 @@
     },
     "review": {
       "temperature": 0.0,
-      "max_tokens": 8000,
-      "thinking": "low"
+      "max_tokens": 8000
     }
   },
   "books": {},

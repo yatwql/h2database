@@ -13,11 +13,11 @@
 
 ### 6.8.1 核心描述
 
-多表 JOIN 时，表的访问顺序直接影响查询性能（差异可达多个数量级）。H2 的 `Optimizer` 实现了三层策略，根据表数量自动选择最合适的算法，确保优化时间不会超过查询执行时间本身。关于 H2 优化器的完整框架详见第8章《查询优化器深度解读》。
+多表 JOIN 时，表的访问顺序直接影响查询性能（差异可达多个数量级）。H2 的 `Optimizer` 实现了三层策略。根据表数量自动选择最合适的算法，确保优化时间不会超过查询执行时间本身。关于 H2 优化器的完整框架详见第8章《查询优化器深度解读》。
 
 **优化问题的本质：**
 
-给定 N 张表的 JOIN，需要找到最优的访问顺序（排列）。全枚举的复杂度是 N!——N=10 时已是 3,628,800 个计划，N=12 时接近 5 亿。显然，对于超过 7 张表的查询，暴力枚举不可行。
+给定 N 张表的 JOIN，需要找到最优的访问顺序（排列）。全枚举的复杂度是 N!——N=10 时已是 3,628,800 个计划。N=12 时接近 5 亿。显然，对于超过 7 张表的查询，暴力枚举不可行。
 
 **三层优化策略（`Optimizer.calculateBestPlan()`，`Optimizer.java:78-92`）：**
 
@@ -40,7 +40,8 @@
     }
 ```
 
-分派只看三件事：表数为 1 时直接试计划；不超过 `MAX_BRUTE_FORCE_FILTERS`（7，`Optimizer.java:23`）时全排列暴力枚举；超过 7 表时先暴力枚举前几位、再用贪心补齐，然后跑遗传算法。遗传算法不是并行跑的——它与暴力/贪心串行，`random` 用固定种子 0，因此同一查询的计划可复现。两条分支的门槛 `MAX_BRUTE_FORCE = 2000` 定义在 `Optimizer.java:24`。它限制的是循环次数的量级，而不是表数。
+分派只看三件事：表数为 1 时直接试计划；不超过 `MAX_BRUTE_FORCE_FILTERS`（7，`Optimizer.java:23`）时全排列暴力枚举；超过 7 表时先暴力枚举前几位、再用贪心补齐，然后跑遗传算法。遗传算法不是并行跑的——它与暴力/贪心串行。`random` 用固定种子 0，
+因此同一查询的计划可复现。两条分支的门槛 `MAX_BRUTE_FORCE = 2000` 定义在 `Optimizer.java:24`。它限制的是循环次数的量级，而不是表数。
 
 **`getMaxBruteForceFilters()`（`Optimizer.java:68-75`）：**
 
@@ -56,7 +57,8 @@
         return i;
 ```
 
-循环每转一圈就把暴力枚举的前缀加一位：`total` 变成 `P(N, i)`。它乘上 `j * (j - 1) / 2` 就是"枚举前 i 个位置 × 贪心补齐剩余"的总步数。只要这个总步数低于 2000 就继续。N=10 时 `m=1`（10 × 9 × 8 / 2 = 360 < 2000，再往下一步 90 × 8 × 7 / 2 = 2520 越界）。N=8 时 `m=2`（336 × 5 × 4 / 2 = 3360 越界）。所以表越多，暴力枚举的前缀越短。
+循环每转一圈就把暴力枚举的前缀加一位：`total` 变成 `P(N, i)`。它乘上 `j * (j - 1) / 2` 就是"枚举前 i 个位置 × 贪心补齐剩余"的总步数。只要这个总步数低于 2000 就继续。N=10 时 `m=1`（10 × 9 × 8 / 2 = 360 < 2000，
+再往下一步 90 × 8 × 7 / 2 = 2520 越界）。N=8 时 `m=2`（336 × 5 × 4 / 2 = 3360 越界）。所以表越多，暴力枚举的前缀越短。
 
 **成本计算（`Plan.calculateCost()`，`Plan.java:103-141`）：**
 
@@ -94,7 +96,8 @@
     }
 ```
 
-成本从 1 起算，每加一个表就乘上该表的 `PlanItem.cost` 再累加，即 `cost += cost * item.cost`。这个式子展开就是 `∏(1 + cost_i)`——多表 JOIN 的成本因此随表数复合增长，而不是线性相加。循环里还有一条硬约束：如果某张表的连接条件不能被判定为可求值（`ExpressionVisitor.EVALUATABLE_VISITOR`），整个计划作废。此时，成本置为 `Double.POSITIVE_INFINITY`，优化器便会换下一个排列。
+成本从 1 起算，每加一个表就乘上该表的 `PlanItem.cost` 再累加，即 `cost += cost * item.cost`。这个式子展开就是 `∏(1 + cost_i)`——多表 JOIN 的成本因此随表数复合增长，
+而不是线性相加。循环里还有一条硬约束：如果某张表的连接条件不能被判定为可求值（`ExpressionVisitor.EVALUATABLE_VISITOR`），整个计划作废。此时，成本置为 `Double.POSITIVE_INFINITY`。优化器便会换下一个排列。
 
 **连接顺序优化的复杂度增长：**
 
@@ -133,7 +136,7 @@
                  偏差约 32 倍
 ```
 
-估算的绝对值偏差可达数十倍，但不同排列的相对排序仍然正确，优化器因此仍能选出最优或接近最优的计划。策略按表数分三段切换，越往后越靠启发式把优化时间压住，如图 6-67 所示。
+估算的绝对值偏差可达数十倍，但不同排列的相对排序仍然正确。优化器因此仍能选出最优或接近最优的计划。策略按表数分三段切换，越往后越靠启发式把优化时间压住，如图 6-67 所示。
 
 **图 6-67: 三层优化策略的适用区间可视化**
 ![图 6-67: 三层优化策略的适用区间可视化](assets/diagrams/fig-6-67.svg)
@@ -211,7 +214,7 @@
     }
 ```
 
-`MAX_BRUTE_FORCE_FILTERS` 以下是全排列，以上先暴力部分再贪心补全，最后再用遗传算法搜一轮。如图 6-68 所示。
+`MAX_BRUTE_FORCE_FILTERS` 以下是全排列。以上先暴力部分再贪心补全，最后再用遗传算法搜一轮。如图 6-68 所示。
 
 **图 6-68: 策略选择决策树**
 
@@ -316,7 +319,7 @@ Optimizer.calculateBestPlan() 决策树：
     无暴力枚举部分
 ```
 
-如图 6-69 所示，三种策略在 8 表查询下的搜索空间：暴力枚举铺满 8!，混合与遗传只走其中一小块。
+如图 6-69 所示，三种策略在 8 表查询下的搜索空间：暴力枚举铺满 8!。混合与遗传只走其中一小块。
 
 **图 6-69: 各策略的搜索空间与最优性保证**
 ![图 6-69: 各策略的搜索空间与最优性保证](assets/diagrams/fig-6-69.svg)
@@ -518,7 +521,7 @@ Optimizer.calculateBestPlan() 决策树：
 
 选定后 `plan = [t5, t2, t3, ?, ...]`。第 4 位再比一轮：t7 的代价 195 最低（t4 为 210、t6 为 230、t1 为 250）。逐位填到第 10 位，得到 `[t5, t2, t3, t7, t1, t4, t6, t8, t9, t10]`。
 
-贪心与全局最优的路径对比如图 6-72b 所示：两者的差别只在起点与第三步。贪心的局限是每一步只取局部最优、无法回溯，因此不保证全局最优；但在前几位已被暴力枚举限定住搜索空间之后，它通常能给出可接受的计划，遗传算法用来补上贪心结果偏坏的场景。
+贪心与全局最优的路径对比如图 6-72b 所示：两者的差别只在起点与第三步。贪心的局限是每一步只取局部最优、无法回溯，因此不保证全局最优；但在前几位已被暴力枚举限定住搜索空间之后，它通常能给出可接受的计划。遗传算法用来补上贪心结果偏坏的场景。
 
 **贪心算法的局部最优陷阱示例：**
 
@@ -538,7 +541,7 @@ Optimizer.calculateBestPlan() 决策树：
 3. t2 之后更便宜的是 t3（cost=5）而不是 t4（cost=100）。选定 t3 后累计代价 11 + 11×5 = 66。
 4. 最后接 t4（cost=10），累计 66 + 66×10 = 726，得到 `[t1, t2, t3, t4]`。
 
-换起手表并不会更好：从 t3 起手的 `[t3, t2, t1, t4]` 算出 396396，`[t3, t4, t2, t1]` 算出 6.6M，都远高于 726。在这个简单的代价模型下贪心结果已经接近最优；差距出现在选择性估算更复杂的查询上，那时遗传算法的随机搜索才可能找到更好的计划。
+换起手表并不会更好：从 t3 起手的 `[t3, t2, t1, t4]` 算出 396396。`[t3, t4, t2, t1]` 算出 6.6M，都远高于 726。在这个简单的代价模型下贪心结果已经接近最优；差距出现在选择性估算更复杂的查询上，那时遗传算法的随机搜索才可能找到更好的计划。
 
 **图 6-72b: 贪心 vs 全局最优路径对比**
 
@@ -573,7 +576,9 @@ Optimizer.calculateBestPlan() 决策树：
   反而总体更优——这就是"局部最优 ≠ 全局最优"。
 ```
 
-贪心那一步是枚举的后半节。`Optimizer.calculateBruteForceSome()` 先定前 m 个位置。m 由 `Optimizer.getMaxBruteForceFilters()` 算出。算法在 `Optimizer.java:116`。剩下的位置逐个填。填法是把候选放到当前位、造一个计划算代价。留最低的那个，见 `Optimizer.java:139`。代价由 `Plan.calculateCost()` 给出（`Plan.java:103`）。已用标记靠 `TableFilter.setUsed()` 维持。查的是 `TableFilter.isUsed()`。两者在 `Optimizer.java:132` 交替。
+贪心那一步是枚举的后半节。`Optimizer.calculateBruteForceSome()` 先定前 m 个位置。m 由 `Optimizer.getMaxBruteForceFilters()` 算出。算法在 `Optimizer.java:116`。剩下的位置逐个填。填法是把候选放到当前位、
+造一个计划算代价。留最低的那个，
+见 `Optimizer.java:139`。代价由 `Plan.calculateCost()` 给出（`Plan.java:103`）。已用标记靠 `TableFilter.setUsed()` 维持。查的是 `TableFilter.isUsed()`。两者在 `Optimizer.java:132` 交替。
 
 ### 6.8.5 遗传算法突变操作
 
@@ -695,7 +700,8 @@ Optimizer.calculateBestPlan() 决策树：
     }
 ```
 
-每一代只做一件事：把当前最优排列复制成候选。它用 `shuffleTwo()` 交换两个位置，代价更低就留下这份候选。整段重排（`shuffleAll()`）不是按固定代数触发，而是看代次下标：`(x & 127) == 0` 为真时整段重排，也就是第 0、128、256、384 代各一次。其余代都走交换。上限 `MAX_GENETIC = 500`（`Optimizer.java:25`）。加上 `canStop(x)` 的时间闸，优化不会无限跑下去。
+每一代只做一件事：把当前最优排列复制成候选。它用 `shuffleTwo()` 交换两个位置，代价更低就留下这份候选。整段重排（`shuffleAll()`）不是按固定代数触发，而是看代次下标：`(x & 127) == 0` 为真时整段重排，也就是第 0、128、256、
+384 代各一次。其余代都走交换。上限 `MAX_GENETIC = 500`（`Optimizer.java:25`）。加上 `canStop(x)` 的时间闸，优化不会无限跑下去。
 
 **`shuffleTwo()` 的搜索空间（`Optimizer.java:202-229`）：**
 
@@ -731,7 +737,8 @@ Optimizer.calculateBestPlan() 决策树：
     }
 ```
 
-一次交换只动两个位置。其余顺序原样保留——这就是相邻排列相似性的来源：好的顺序片段能被反复继承。搜索相当于在"恰好差一次交换"的邻居里下坡。为了避免原地打转，它在 20 次尝试内随机挑一对位置。它用 `switched` 位集记下已经试过的组合（下标 `a * f.length + b`）；20 次全撞上已试组合就返回 `false`，调用方随即改走整段重排。如图 6-73 所示，收敛曲线因此呈阶梯状：交换代小幅改进，重排代可能跳一段。
+一次交换只动两个位置。其余顺序原样保留——这就是相邻排列相似性的来源：好的顺序片段能被反复继承。搜索相当于在"恰好差一次交换"的邻居里下坡。为了避免原地打转，
+它在 20 次尝试内随机挑一对位置。它用 `switched` 位集记下已经试过的组合（下标 `a * f.length + b`）；20 次全撞上已试组合就返回 `false`，调用方随即改走整段重排。如图 6-73 所示，收敛曲线因此呈阶梯状：交换代小幅改进，重排代可能跳一段。
 
 **图 6-73: 遗传算法收敛过程**
 ![图 6-73: 遗传算法收敛过程](assets/diagrams/fig-6-73.svg)
@@ -1161,7 +1168,9 @@ H2 三种优化策略逐维度的优势与局限:
         N=20: 遗传算法 ~1000 代， ~5ms
         N=50: 遗传算法 ~2000 代， ~15ms
 
-三条策略共用同一个代价函数与同一个计划容器。分流看条数：`Optimizer.calculateBestPlan()`。分流在 `Optimizer.java:78`。`Optimizer.calculateGenetic()` 只是在随机重排后反复试。`Optimizer.canStop()` 是三者共用的止损闸（`Optimizer.java:99`）。尝试凑够整批之后，它按当前累计代价折算出时限。所以三者的差别只在搜索顺序，不在代价模型。
+三条策略共用同一个代价函数与同一个计划容器。分流看条数：`Optimizer.calculateBestPlan()`。
+分流在 `Optimizer.java:78`。`Optimizer.calculateGenetic()` 只是在随机重排后反复试。`Optimizer.canStop()` 是三者共用的止损闸（`Optimizer.java:99`）。尝试凑够整批之后，它按当前累计代价折算出时限。
+所以三者的差别只在搜索顺序，不在代价模型。
 
 ### 6.8.9 设计权衡
 
@@ -1194,7 +1203,7 @@ System R 的动态规划算法复杂度约 O(3^N)，对 10+ 张表仍然过大�
     遗传:        无理论保证, 依赖随机搜索
 ```
 
-如图 6-79 所示，对数坐标比较各算法的复杂度增长，`N!` 与 `N²` 的差距随表数拉开。
+如图 6-79 所示，对数坐标比较各算法的复杂度增长。`N!` 与 `N²` 的差距随表数拉开。
 
 **图 6-79: 各优化算法的复杂度增长曲线**
 ![图 6-79: 各优化算法的复杂度增长曲线](assets/diagrams/fig-6-79.svg)
@@ -1321,7 +1330,8 @@ R-Tree 用最小外接矩形组织空间对象，查询时靠矩形相交剪枝�
 
 ### 6.9.1 核心描述
 
-R-Tree 是一种**平衡树**，用于索引多维空间数据（如地理坐标、矩形区域）。扩展类 `MVRTreeMap` 覆盖了 `MVMap` 的 B-Tree 操作，替换为空间感知版本。其核心思想是利用空间邻近性——空间上接近的对象被组织在同一个树节点中。每个节点对应一个最小外包矩形（MBR, Minimum Bounding Rectangle）。R-Tree 在 SQL 查询中的具体应用详见第7章《SQL 执行全流程》。
+R-Tree 是一种**平衡树**，用于索引多维空间数据（如地理坐标、矩形区域）。扩展类 `MVRTreeMap` 覆盖了 `MVMap` 的 B-Tree 操作，
+替换为空间感知版本。其核心思想是利用空间邻近性——空间上接近的对象被组织在同一个树节点中。每个节点对应一个最小外包矩形（MBR, Minimum Bounding Rectangle）。R-Tree 在 SQL 查询中的具体应用详见第7章《SQL 执行全流程》。
 
 **空间键（Spatial）：**
 
@@ -1434,7 +1444,8 @@ Spatial (default: 2D rectangle)
         }
 ```
 
-`fetchNext()` 就是带剪枝的深度优先遍历：在叶子页里逐条比对，`check()` 命中就把它交给调用方；在内部页里，只要某个子节点的 MBR 与查询矩形重叠就下潜（`pos = new CursorPos<>(child, 0, pos)`）。MBR 与查询矩形不重叠的子树则直接跳过。矩形判定落在 `IntersectsRTreeCursor.check()`（`MVRTreeMap.java:553-556`）。它调用 `SpatialDataType.isOverlap()`。剪枝的效果是：根节点的 MBR 与查询区域不重叠时整棵树都不访问，某个内部节点的 MBR 不重叠时该子树完全跳过。
+`fetchNext()` 就是带剪枝的深度优先遍历：在叶子页里逐条比对。`check()` 命中就把它交给调用方；在内部页里，只要某个子节点的 MBR 与查询矩形重叠就下潜（`pos = new CursorPos<>(child, 0, pos)`）。MBR 与查询矩形不重叠的子树则直接跳过。
+矩形判定落在 `IntersectsRTreeCursor.check()`（`MVRTreeMap.java:553-556`）。它调用 `SpatialDataType.isOverlap()`。剪枝的效果是：根节点的 MBR 与查询区域不重叠时整棵树都不访问。某个内部节点的 MBR 不重叠时该子树完全跳过。
 
 **插入（`MVRTreeMap.operate()`，`MVRTreeMap.java:231-264`）：**
 
@@ -1476,7 +1487,9 @@ Spatial (default: 2D rectangle)
             }
 ```
 
-插入沿路径向下走，每一步都在挑"面积增量最小"的子节点（`keyType.getAreaIncrease()`）。这样 MBR 长得最慢，重叠最少。选好子节点后先复制成 COW 副本再下潜；若副本已经装不下（键数超过 `keysPerPage`，或内存超过 `maxPageSize` 且键数大于 4），就在下潜的路上先分裂，把新节点挂回父页，再对同一父页重新分派一次——摘录里 `// split on the way down` 那行注释说的就是这件事。没分裂时递归进入子节点。回来时若子节点的 MBR 不再包含新键，就把它撑大到覆盖新键（`increaseBounds()`）。如图 6-81 所示，最小面积增量选择的效果就是让每个 MBR 尽量紧凑。
+插入沿路径向下走，每一步都在挑"面积增量最小"的子节点（`keyType.getAreaIncrease()`）。这样 MBR 长得最慢，重叠最少。选好子节点后先复制成 COW 副本再下潜；若副本已经装不下（键数超过 `keysPerPage`，或内存超过 `maxPageSize` 且键数大于 4），
+就在下潜的路上先分裂，把新节点挂回父页，再对同一父页重新分派一次——摘录里 `// split on the way down` 那行注释说的就是这件事。没分裂时递归进入子节点。回来时若子节点的 MBR 不再包含新键，就把它撑大到覆盖新键（`increaseBounds()`）。如图 6-81 所示，
+最小面积增量选择的效果就是让每个 MBR 尽量紧凑。
 
 ### 6.9.2 2D R-Tree 空间结构
 
@@ -1547,7 +1560,8 @@ Spatial (default: 2D rectangle)
     剪枝: 无（本次查询两个子树都需要访问）
 ```
 
-每个节点键都是一个外接矩形，不是对象本身。`SpatialDataType.createBoundingBox()` 起一个框。起框在 `SpatialDataType.java:277`。`SpatialDataType.increaseBounds()` 再把兄弟键逐个并进来。并进来在 `SpatialDataType.java:156`。所以上层节点的矩形只是下层矩形的并集，会随写入漂移。写入走 `MVRTreeMap.put()`。它与 `MVRTreeMap.operate()` 是同一条路径。路径在 `MVRTreeMap.java:285`。
+每个节点键都是一个外接矩形，不是对象本身。`SpatialDataType.createBoundingBox()` 起一个框。起框在 `SpatialDataType.java:277`。`SpatialDataType.increaseBounds()` 再把兄弟键逐个并进来。
+并进来在 `SpatialDataType.java:156`。所以上层节点的矩形只是下层矩形的并集，会随写入漂移。写入走 `MVRTreeMap.put()`。它与 `MVRTreeMap.operate()` 是同一条路径。路径在 `MVRTreeMap.java:285`。
 
 ### 6.9.3 线性分裂 vs 二次分裂对比
 
@@ -1724,7 +1738,7 @@ Linear Split 和 Quadratic Split 分组结果及 MBR 重叠对比:
 | 查询性能 | 中等 | 更好 | 15–25% |
 | 插入性能 | 快 | 稍慢 | 5–10% |
 
-H2 默认用 Linear Split（速度优先），数据高度重叠时可以切到 Quadratic Split。
+H2 默认用 Linear Split（速度优先）。数据高度重叠时可以切到 Quadratic Split。
 
 举个例子：六个空间对象散在平面上——A(0,0)、B(1,5)、C(3,2)、D(4,6)、E(7,1)、F(8,7)。
 
@@ -1748,7 +1762,7 @@ H2 默认用 Linear Split（速度优先），数据高度重叠时可以切到 
 
 **Linear Split 的种子选择（O(N)）**：逐维度取边界。X 上 min=0（A）、max=8（F），间距 8；Y 上 min=0（A）、max=7（D 或 F），间距 7。X 的间距更大，于是选 X 维度，种子对是 (A, F)。
 
-**Quadratic Split 的种子选择（O(N²)）**：对全部 15 个对象对算 `waste(a,b) = area(union(a,b)) - area(a) - area(b)`，取 waste 最大的一对。
+**Quadratic Split 的种子选择（O(N²)）**：对全部 15 个对象对算 `waste(a,b) = area(union(a,b)) - area(a) - area(b)`。取 waste 最大的一对。
 
 | 对象对 | 并集矩形 | 并集面积 | 各自面积 | waste |
 | --- | --- | --- | --- | --- |
@@ -1758,7 +1772,8 @@ H2 默认用 Linear Split（速度优先），数据高度重叠时可以切到 
 
 三对里 (A, F) 的 waste 最大，所以 Quadratic 选出的种子对与 Linear 相同。后续的空间查询遍历如图 6-85 所示。差别在过程：Quadratic 用 O(N²) 的全量比较确认这是最优对。Linear 只扫了 N 次边界，可能错过真正的「最远」对。
 
-两套分裂共用一个入口。`MVRTreeMap.split()` 按开关选路（`MVRTreeMap.java:299`）。线性版用 `SpatialDataType.getExtremes()` 一次选两个种子。种子取相距最远的两个键（`SpatialDataType.java:292`）。二次版用双重循环比全部配对。取合并面积最大的一对，见 `SpatialDataType.java:207`。
+两套分裂共用一个入口。`MVRTreeMap.split()` 按开关选路（`MVRTreeMap.java:299`）。线性版用 `SpatialDataType.getExtremes()` 一次选两个种子。种子取相距最远的两个键（`SpatialDataType.java:292`）。二次版用双重循环比全部配对。
+取合并面积最大的一对，见 `SpatialDataType.java:207`。
 
 ### 6.9.4 空间查询遍历路径
 
@@ -1820,7 +1835,8 @@ H2 默认用 Linear Split（速度优先），数据高度重叠时可以切到 
     高维数据 → 维度诅咒 → 剪枝效果急剧下降
 ```
 
-遍历是带剪枝的深度优先。游标由 `MVRTreeMap.findIntersectingKeys()` 建。建在 `MVRTreeMap.java:57`。非叶层先问矩形是否相交。不相交就整枝跳过（`MVRTreeMap.java:517`）。相交才下到子页，到叶层再逐键判。判据是 `SpatialDataType.isOverlap()`。判据在 `SpatialDataType.java:138`。包含查询换一个游标，叶层用 `SpatialDataType.isInside()`。叶层判据在 `SpatialDataType.java:259`。
+遍历是带剪枝的深度优先。游标由 `MVRTreeMap.findIntersectingKeys()` 建。建在 `MVRTreeMap.java:57`。非叶层先问矩形是否相交。不相交就整枝跳过（`MVRTreeMap.java:517`）。相交才下到子页，
+到叶层再逐键判。判据是 `SpatialDataType.isOverlap()`。判据在 `SpatialDataType.java:138`。包含查询换一个游标，叶层用 `SpatialDataType.isInside()`。叶层判据在 `SpatialDataType.java:259`。
 
 ### 6.9.5 实现位置
 
@@ -2274,7 +2290,7 @@ H2 的应对策略:
   建议: 数据高度重叠时选择 Quadratic
 ```
 
-H2 默认使用 Linear 分裂，可通过 `quadraticSplit=true` 配置切换为 Quadratic。对于大部分地理空间查询，Linear 已经足够，Quadratic 在数据高度重叠时提升明显。
+H2 默认使用 Linear 分裂。可通过 `quadraticSplit=true` 配置切换为 Quadratic。对于大部分地理空间查询，Linear 已经足够。Quadratic 在数据高度重叠时提升明显。
 
 **R-Tree vs. Grid Index：**
 
@@ -2308,7 +2324,8 @@ R-Tree vs. Grid Index 对比:
 
 ---
 
-分裂方式是一个可调项，缺省走线性。开关是 `MVRTreeMap.isQuadraticSplit()`。只有配置里 `quadraticSplit` 打开时它为真。否则 `MVRTreeMap.split()` 走线性那条。选路在 `MVRTreeMap.java:299`。二次分裂的收益是矩形更紧，查询时剪掉的枝更多。代价是每插一个键都比一遍全部配对（`SpatialDataType.java:207`）。线性分裂的代价曲线更平，但页会变松。
+分裂方式是一个可调项，缺省走线性。开关是 `MVRTreeMap.isQuadraticSplit()`。只有配置里 `quadraticSplit` 打开时它为真。否则 `MVRTreeMap.split()` 走线性那条。选路在 `MVRTreeMap.java:299`。二次分裂的收益是矩形更紧，
+查询时剪掉的枝更多。代价是每插一个键都比一遍全部配对（`SpatialDataType.java:207`）。线性分裂的代价曲线更平，但页会变松。
 
 ## 6.18 SQL 解析 (Recursive Descent)
 
@@ -2335,7 +2352,7 @@ SQL 解析只有两遍：第一遍按 token 分派建语句对象，出错再跑
             readParameter().setValue(ValueNull.INSTANCE);
 ```
 
-H2 的 SQL 解析器采用经典的两阶段架构：**Tokenizer（词法分析）→ Parser（递归下降语法分析）**。这种分离使解析器的实现更清晰——Tokenizer 处理字符级细节，Parser 专注于 Token 级别的语法结构。解析器在 SQL 执行全链路中的位置详见第7章《SQL 执行全流程》。
+H2 的 SQL 解析器采用经典的两阶段架构：**Tokenizer（词法分析）→ Parser（递归下降语法分析）**。这种分离使解析器的实现更清晰——Tokenizer 处理字符级细节。Parser 专注于 Token 级别的语法结构。解析器在 SQL 执行全链路中的位置详见第7章《SQL 执行全流程》。
 
 **两阶段架构概览：**
 
@@ -2388,7 +2405,8 @@ SQL 字符串 → Tokenizer → Token 序列 → Parser → AST (语法树)
 | 字母、`_`、`#` | `readIdentifier()` 读整个词，再交 `readA()`…`readZ()` 按首字母判关键字 | `Tokenizer.java:554` |
 | `!` `&` 等双字符运算符 | 当场看下一个字符决定是 `!=`、`&` 还是语法错 | `Tokenizer.java:169` |
 
-Token 编码不按字符分码，而是让关键字占住一段连续区间：`Token.java:43` 的 `EQUAL = LITERAL + 1` 起，后继常量逐一 `+1`。关键字区间的上下界由 `ParserUtil.FIRST_KEYWORD` 与 `LAST_KEYWORD` 给出。判"这是不是关键字"因此退化成一次区间比较：
+Token 编码不按字符分码，而是让关键字占住一段连续区间：`Token.java:43` 的 `EQUAL = LITERAL + 1` 起。
+后继常量逐一 `+1`。关键字区间的上下界由 `ParserUtil.FIRST_KEYWORD` 与 `LAST_KEYWORD` 给出。判"这是不是关键字"因此退化成一次区间比较：
 
 ```java
 // ParserBase.java:109-111
@@ -2438,7 +2456,8 @@ Token 编码不按字符分码，而是让关键字占住一段连续区间：`T
     }
 ```
 
-`read()` 断言当前 Token 就是期待的那一个，不是就地抛语法错；`readIf()` 则是"有就吃掉、没有返回 `false`"。条件子句因此能写成线性的 `if (readIf("WHERE")) …`，不需要回溯。表达式层按优先级逐层下降，每层只做"循环吃掉同级运算符"这一件事。左结合的 `+ - * /` 与 `||` 都用 `while` 写成循环——栈深度只跟括号嵌套层数有关。它不跟运算符个数有关。
+`read()` 断言当前 Token 就是期待的那一个，不是就地抛语法错；`readIf()` 则是"有就吃掉、没有返回 `false`"。条件子句因此能写成线性的 `if (readIf("WHERE")) …`，不需要回溯。表达式层按优先级逐层下降，
+每层只做"循环吃掉同级运算符"这一件事。左结合的 `+ - * /` 与 `||` 都用 `while` 写成循环——栈深度只跟括号嵌套层数有关。它不跟运算符个数有关。
 
 **词法分析与语法分析的职责分工：**
 
@@ -2887,7 +2906,9 @@ SHOW 显示            | parseShow()                            | SHOW
     返回类型         Insert        Update        Delete
     解析方法行数     ~60           ~40           ~25
 
-这条链在代码里是一串同名的方法。`Parser.parsePrepared()` 读完首个关键字就分派。各个 `parseXxx` 各管一个子句。`Parser.readExpression()` 先把或运算交给 `Parser.readAnd()`。这一层在 `Parser.java:3123`。再落到 `Parser.readCondition()`。往下是 `Parser.readConcat()`、`Parser.readSum()`。以及 `Parser.readFactor()`（`Parser.java:3460`）。最后一层落到 `Parser.readTerm()`（`Parser.java:4981`）。每层只认自己那一档的运算符，越界就退回上一层。
+这条链在代码里是一串同名的方法。`Parser.parsePrepared()` 读完首个关键字就分派。各个 `parseXxx` 各管一个子句。`Parser.readExpression()` 先把或运算交给 `Parser.readAnd()`。这一层在 `Parser.java:3123`。
+再落到 `Parser.readCondition()`。往下是 `Parser.readConcat()`、`Parser.readSum()`。以及 `Parser.readFactor()`（`Parser.java:3460`）。
+最后一层落到 `Parser.readTerm()`（`Parser.java:4981`）。每层只认自己那一档的运算符，越界就退回上一层。
 
 ### 6.10.4 表达式解析层次结构
 
@@ -3002,7 +3023,7 @@ SQL 表达式的解析层次和优先级：
 
 ### 6.10.5 解析器错误处理流程
 
-如图 6-96 所示，两遍解析的错误处理：第一遍完整解析，失败后按期望 Token 列表重试一次。
+如图 6-96 所示，两遍解析的错误处理：第一遍完整解析。失败后按期望 Token 列表重试一次。
 
 
 **图 6-96: 解析器错误处理流程**
@@ -3303,7 +3324,7 @@ Parser 类的整体结构、内部类及方法的分组:
 3. `parsePrepared()` 依次走 `parseQuery()`、`parseSelectExpressions()`、`parseTableReference()`。走完这三步，它返回一个 Query 对象。
 4. 该对象包装成 `PreparedStatement` 交回调用方。
 
-解析器与 Tokenizer 都是短生命周期的：每次 `prepareStatement()` 新建一个 Parser 实例。Parser 在构造函数里新建 Tokenizer，解析结束两者即可被回收。嵌入式数据库的 `prepare` 调用频次高、单次工作量小，这样的设计省掉了复用池和并发保护。
+解析器与 Tokenizer 都是短生命周期的：每次 `prepareStatement()` 新建一个 Parser 实例。Parser 在构造函数里新建 Tokenizer，解析结束两者即可被回收。嵌入式数据库的 `prepare` 调用频次高、单次工作量小。这样的设计省掉了复用池和并发保护。
 
 | 文件 | 类 | 行号 | 职责 |
 |------|-----|------|------|
@@ -3541,7 +3562,7 @@ H2 手工编写的递归下降解析器与 ANTLR 生成解析器在设计哲学�
   生成方式          手动编码                     文法 → 代码生成
 ```
   学习成本          高 (需了解全部语法逻辑)        低 (声明式语法)
-  错误信息          精确可控， 自定义              默认通用， 需额外适配
+  错误信息          精确可控。 自定义              默认通用。 需额外适配
   解析性能          极优 (~5 μs/语句)            中 (~20 μs/语句)
   内存分配          极少 (预分配数组)             较多 (生成器内置)
   左递归处理        循环替代                     需要特殊 ANTLR4 语法
@@ -3718,7 +3739,7 @@ H2 手工编写的递归下降解析器与 ANTLR 生成解析器在设计哲学�
 >
 > 回顾：§6.18 SQL 解析 (Recursive Descent) + §3.4 Command 层的 Parser 定位。
 
-**3. 🔵★★ R-Tree 为多维数据提供范围查询能力。请说明在只有一个维度有约束时，R-Tree 相比 B-Tree 的劣势从何而来，优化器应当如何选择索引。**
+**3. 🔵★★ R-Tree 为多维数据提供范围查询能力。请说明在只有一个维度有约束时，R-Tree 相比 B-Tree 的劣势从何而来。优化器应当如何选择索引。**
 
 > 提示：R-Tree 的包围盒在单维约束下会大量重叠，导致需要访问更多节点；选择依据是代价估计而不是索引是否存在。
 >

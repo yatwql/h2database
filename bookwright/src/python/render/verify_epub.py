@@ -14,6 +14,8 @@ Checks
   SPINE        every spine idref exists in the manifest
   NAV          nav document (EPUB 3) or toc.ncx (EPUB 2) links resolve
   SIZE         file size within book.toml [thresholds].epub_max_mb
+  IMAGES       every picture the merged document references is a manifest resource
+  PAGE_IMAGES  every picture a content document shows is a file in the archive
 
 Usage:
   python verify_epub.py            # report + exit code
@@ -107,6 +109,7 @@ def verify(epub_path: str) -> Report:
         _check_navigation(report, archive, manifest, names, opf_dir)
         _check_chapters(report, archive, names)
         _check_images(report, names, manifest, opf_dir)
+        _check_page_images(report, archive, names, manifest, opf_dir)
     return report
 
 
@@ -140,16 +143,78 @@ def _check_images(report: Report, names: list[str], manifest: dict, opf_dir: str
         if str(item.get("media_type") or "").startswith("image/")
     ]
     missing = [
-        href
-        for href in resources
-        if posixpath.normpath(posixpath.join(opf_dir, href)) not in names
+        href for href in resources if posixpath.normpath(posixpath.join(opf_dir, href)) not in names
     ]
     problems = []
     if len(resources) != len(references):
         problems.append(f"{len(resources)} picture resource(s) for {len(references)} reference(s)")
     if missing:
         problems.append("missing from the archive: " + ", ".join(sorted(missing)[:3]))
-    report.add("IMAGES", not problems, "；".join(problems) if problems else f"{len(resources)} picture(s)")
+    report.add(
+        "IMAGES", not problems, "；".join(problems) if problems else f"{len(resources)} picture(s)"
+    )
+
+
+def _page_images(archive: zipfile.ZipFile, page: str) -> list[str]:
+    """The `src` of every `<img>` the content document at `page` carries.
+
+    A page that cannot be read or parsed yields nothing: `MANIFEST` owns an href naming
+    no file and `CHAPTERS` owns a document that does not parse, and one defect reported
+    twice reads as two.
+    """
+    try:
+        root = parse_xml(archive.read(page))
+    except (KeyError, ElementTree.ParseError):
+        return []
+    sources = []
+    for node in root.iter():
+        # the local name, not the namespaced tag: an XHTML document declares the
+        # namespace on its root, a hand-written one may not declare it at all
+        if str(node.tag).rsplit("}", 1)[-1] != "img":
+            continue
+        src = str(node.get("src") or "")
+        if src and not src.startswith("data:"):
+            sources.append(src)
+    return sources
+
+
+def _check_page_images(
+    report: Report, archive: zipfile.ZipFile, names: list[str], manifest: dict, opf_dir: str
+) -> None:
+    """PAGE_IMAGES: every picture a page shows is a file the archive holds.
+
+    IMAGES counts references against manifest resources, which is a proxy: it says one
+    picture resource exists for each reference, not that the page points at it. A
+    reference pandoc could not fetch is written into the chapter verbatim, so the page
+    carries `src="assets/diagrams/fig-X-Y.svg"` — a path relative to the chapter that
+    names nothing in the zip — and the reader draws a hole where the figure is. Reading
+    the `src` is the only way to see the difference; the counts are identical either way.
+    """
+    resources = {
+        posixpath.normpath(posixpath.join(opf_dir, unquote(str(item.get("href") or ""))))
+        for item in manifest.values()
+        if str(item.get("media_type") or "").startswith("image/")
+    }
+    shown = 0
+    broken: list[str] = []
+    for href in manifest.values():
+        if str(href.get("media_type") or "") != "application/xhtml+xml":
+            continue
+        page = _resolve_href(opf_dir, str(href.get("href") or ""))
+        for src in _page_images(archive, page):
+            shown += 1
+            target = posixpath.normpath(
+                posixpath.join(posixpath.dirname(page), unquote(src.split("#", 1)[0]))
+            )
+            if target not in names or target not in resources:
+                broken.append(f"{posixpath.basename(page)} shows {src}")
+    report.add(
+        "PAGE_IMAGES",
+        not broken,
+        "；".join(broken[:3])
+        if broken
+        else (f"{shown} picture(s) shown, all packaged" if shown else "the pages show no picture"),
+    )
 
 
 def _check_chapters(report: Report, archive: zipfile.ZipFile, names: list[str]) -> None:

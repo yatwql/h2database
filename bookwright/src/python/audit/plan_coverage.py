@@ -24,6 +24,7 @@ from __future__ import annotations
 import glob
 import os
 import re
+import subprocess
 import sys
 
 _sys = sys
@@ -48,6 +49,12 @@ LEDGER_CLOSED = ("已修复", "归档")
 # finished one leaves the table for 已完成.
 PLAN_STATUSES = ("待办", "进行中", "已完成", "归档")
 PLAN_OPEN = ("待办", "进行中")
+GIT_TIMEOUT_S = 30
+# Every live ledger's finished table: the rows record completion time by their order.
+COMPLETED_SECTIONS = (
+    ("plan.md", "## 已完成", r"^\| (plan-\d+) \|"),
+    ("review-findings.md", "## 已修复", r"^\| (rf-\d+) \|"),
+)
 
 
 def plan_dir() -> str:
@@ -353,6 +360,107 @@ def _ledger_status_problems(docs: str) -> list[str]:
     return problems
 
 
+def _cells(row: str) -> int:
+    """How many cells a table row holds, counting what sits between the pipes."""
+    return row.strip().strip("|").count("|") + 1
+
+
+def table_shape_problems(base: str) -> list[str]:
+    """Rows whose cell count differs from their table's header, in the two ledgers.
+
+    A row edited by hand or by a script that guessed the column count silently changes
+    meaning: the evidence lands in the status column and the gate that reads statuses
+    stops seeing the item. Counting cells is a millisecond and catches it where it landed.
+    """
+    found: list[str] = []
+    for name in ("review-findings.md", "plan.md"):
+        path = os.path.join(base, "managements", name)
+        if not os.path.isfile(path):
+            continue
+        header = 0
+        for number, line in enumerate(_fsutil.read_text(path).split("\n"), 1):
+            stripped = line.strip()
+            if not stripped.startswith("|"):
+                header = 0
+                continue
+            if not header:
+                header = _cells(stripped)
+                continue
+            if set(stripped.replace("|", "").replace("-", "").replace(":", "").strip()) == set():
+                continue  # the separator row
+            if _cells(stripped) != header:
+                found.append(
+                    f"{name}:{number}: {_cells(stripped)} 个单元格，与表头的 {header} 个不一致"
+                    "（多半是把内容写进了相邻那一列）"
+                )
+    return found
+
+
+# The ledgers a row-shape check reads, and the tables whose header defines the shape.
+def completed_ids(text: str, heading: str, pattern: str) -> list[str]:
+    """Identifiers of a ledger's finished rows, in the order the table lists them."""
+    return re.findall(pattern, own_section(text, heading), re.M)
+
+
+def append_only_problems(name: str, old: list[str], new: list[str]) -> list[str]:
+    """Finished rows may leave the table or join its tail, never its middle.
+
+    The row order is the record of completion time (there is no date column): a row is
+    written when the work finishes, so a reorder rewrites history and a middle insert
+    hides when the item actually closed.
+    """
+    survivors = [ident for ident in new if ident in old]
+    kept = [ident for ident in old if ident in set(new)]
+    if survivors != kept:
+        return [f"{name}：已完成行的相对顺序被改动（只许在表尾追加）"]
+    if new[: len(survivors)] != survivors:
+        return [f"{name}：新行插在已完成表中间（只许追加到表尾）"]
+    return []
+
+
+def committed_text(path: str) -> str | None:
+    """The HEAD version of a ledger, or None when git cannot answer."""
+    root = os.path.dirname(_config.TOOLCHAIN_ROOT)
+    relative = os.path.relpath(path, root).replace(os.sep, "/")
+    if relative.startswith("../"):
+        return None
+    try:
+        found = subprocess.run(
+            ["git", "-C", root, "show", f"HEAD:{relative}"],
+            capture_output=True,
+            text=True,
+            check=False,
+            timeout=GIT_TIMEOUT_S,
+        )
+    except (OSError, subprocess.SubprocessError):
+        return None
+    if found.returncode != 0:
+        return None
+    return found.stdout
+
+
+def ledger_order_problems(base: str, previous: dict[str, str] | None = None) -> list[str]:
+    """The finished tables keep their order across an edit and only grow at the tail.
+
+    ``previous`` injects the committed text; without it git HEAD is read, and a tree
+    outside the repository (a test fixture) is skipped instead of failing.
+    """
+    problems: list[str] = []
+    for name, heading, pattern in COMPLETED_SECTIONS:
+        path = os.path.join(base, "managements", name)
+        if not os.path.isfile(path):
+            continue
+        before = previous.get(name) if previous is not None else committed_text(path)
+        if before is None:
+            continue
+        problems += append_only_problems(
+            name,
+            completed_ids(before, heading, pattern),
+            completed_ids(_fsutil.read_text(path), heading, pattern),
+        )
+    return problems
+
+
 def check(docs: str | None = None) -> list[str]:
     base: str = docs if docs else str(_config.DOCS_DIR)
     text = _fsutil.read_text(os.path.join(base, "managements", "plan.md"))
@@ -368,6 +476,8 @@ def check(docs: str | None = None) -> list[str]:
     problems += _status_problems(items)
     problems += _ledger_status_problems(base)
     problems += _dependency_problems(text, items)
+    problems += table_shape_problems(base)
+    problems += ledger_order_problems(base)
     return problems
 
 

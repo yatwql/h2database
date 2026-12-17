@@ -103,6 +103,60 @@ class BookQualityTest(unittest.TestCase):
         self.assertIn("未达标", output)
 
 
+class LadderDeclarationTest(FixtureCase):
+    """The four-layer ladder is the book's table of contents, not the toolchain's.
+
+    A book declares its own layer headings in `book.toml [chapters] ladder`; declaring none
+    means the gate does not judge it, and the report says `n/a` instead of `0/4`.
+    """
+
+    def declare_ladder(self, *names: str) -> None:
+        path = os.path.join(self.root, "data", "book", "book.toml")
+        text = self.read(path)
+        listing = ", ".join(f'"{name}"' for name in names)
+        marker = "[chapters]\n"
+        self.assertIn(marker, text, "fixture book.toml lost its [chapters] table")
+        self.write(
+            os.path.join("data", "book", "book.toml"),
+            text.replace(marker, marker + f"ladder = [{listing}]\n", 1),
+        )
+
+    def append_to_chapter(self, name: str, text: str) -> None:
+        with open(os.path.join(self.root, "data", "manuscript", name), "a", encoding="utf-8") as fh:
+            fh.write(text)
+
+    def test_a_book_that_declares_no_ladder_is_not_judged_on_one(self):
+        self.declare_ladder()
+        module = self.module("book_quality")
+        self.assertEqual(module.ladder_names(), ())
+        problems = " ".join(module.failures(module.measure()))
+        self.assertNotIn("chapter_ladder", problems)
+
+    def test_the_report_writes_na_rather_than_a_zero_reading(self):
+        self.declare_ladder()
+        module = self.module("book_quality")
+        buffer = io.StringIO()
+        with redirect_stdout(buffer):
+            module.main([])
+        self.assertIn("阶梯 0/n/a", buffer.getvalue())
+
+    def test_the_declared_names_are_what_the_gate_asks_each_chapter_for(self):
+        self.declare_ladder("骨架", "入口")
+        module = self.module("book_quality")
+        self.assertEqual(module.ladder_names(), ("骨架", "入口"))
+        problems = " ".join(module.failures(module.measure()))
+        self.assertIn("chapter_ladder", problems)
+
+    def test_a_chapter_carrying_every_declared_layer_passes(self):
+        self.declare_ladder("骨架", "入口")
+        for name in ("ch1-test.md", "ch2-test.md"):
+            self.append_to_chapter(
+                name, "## 1.8 骨架\n\n详见第2章。\n\n## 1.9 入口\n\n详见第2章。\n"
+            )
+        module = self.module("book_quality")
+        self.assertNotIn("chapter_ladder", " ".join(module.failures(module.measure())))
+
+
 class LongLineThresholdTest(FixtureCase):
     """The length that makes a line overlong is configured, not compiled in."""
 
@@ -139,6 +193,89 @@ class LongLineThresholdTest(FixtureCase):
         self.assertIn("超长行 > 40 字，", buffer.getvalue())
 
 
+class SentencePoolTest(FixtureCase):
+    """What the average sentence length is measured over: layout is not writing."""
+
+    def append_to_chapter(self, name: str, text: str) -> None:
+        with open(os.path.join(self.root, "data", "manuscript", name), "a", encoding="utf-8") as fh:
+            fh.write(text)
+
+    def sentences(self) -> int:
+        module = self.module("book_quality")
+        return module.measure()["totals"]["sentences"]
+
+    def test_a_drawing_outside_a_fence_is_not_a_sentence(self):
+        before = self.sentences()
+        self.append_to_chapter(
+            "ch1-test.md",
+            "\n"
+            "    树高度 ─▶ 4 ┤ ╱╲╱╲ 尺寸 16/48/128 的曲线，3 ┤ ╱ ╲ ╱ ╲\n"
+            "    keysPerPage=16: log_16(1,000,000) + 1 ≈ 6\n"
+            "\n"
+            "**图 1-2: 树高度与数据量的关系**\n",
+        )
+        self.assertEqual(self.sentences(), before)
+
+    def test_a_prose_paragraph_does_add_a_sentence(self):
+        before = self.sentences()
+        self.append_to_chapter("ch1-test.md", "\n这一段是真散文，应当被数成一句。\n")
+        self.assertEqual(self.sentences(), before + 1)
+
+
+class MergedProseDuplicateTest(FixtureCase):
+    """The duplicate-sentence ceiling reads the merged document as well as the chapters.
+
+    The chapter reading counts a sentence repeated across files, so the header a generated
+    block writes again for every figure inside one file counts for nothing there — while
+    the reader of the merged document meets every copy of it.
+    """
+
+    REPEATED = (
+        "这一段说明文字在合并稿里被重复写了好几遍，它代表生成块逐图重复的那行表头与说明。",
+        "这一句同样在合并稿里反复出现，读者翻过两页就会看到字面完全一样的句子。",
+        "第三句也是重复的候选，它足够长，所以去重之后仍然算得上一句可比较的话。",
+    )
+    DISTINCT = (
+        "第一句只出现一次，它是合并稿里正常的一段叙述，没有第二处副本。",
+        "第二句也只出现一次，讲的是另一件事，与前后两句都不构成重复。",
+        "第三句把话题换到别处，读者从头读到尾只会在这里见到它，别处没有。",
+    )
+
+    def write_merged(self, *sentences: str) -> None:
+        """Materialise the merged document the build would write."""
+        self.write(os.path.join("dist", "test-book.md"), "\n\n".join(sentences) + "\n")
+
+    def problems(self) -> list[str]:
+        module = self.module("book_quality")
+        return module.failures(module.measure())
+
+    def reported(self, name: str, problems: list[str]) -> list[str]:
+        """The findings the check of that name wrote: the name up to its colon."""
+        return [p for p in problems if p.split(":", 1)[0] == name]
+
+    def test_a_merged_document_past_the_ceiling_fails_and_names_the_merged_document(self):
+        self.write_merged(*self.REPEATED, *self.REPEATED)
+        problems = self.problems()
+        failed = self.reported("merged_duplicate_ratio", problems)
+        self.assertTrue(failed, problems)
+        self.assertIn("合并稿", failed[0])
+
+    def test_both_readings_are_green_when_neither_place_repeats(self):
+        self.write_merged(*self.DISTINCT)
+        problems = self.problems()
+        self.assertEqual(self.reported("merged_duplicate_ratio", problems), [])
+        self.assertEqual(self.reported("duplicate_ratio", problems), [])
+
+    def test_a_merged_document_that_was_not_built_is_skipped_and_the_report_says_so(self):
+        self.assertFalse(os.path.exists(self.dist("test-book.md")))
+        self.assertEqual(self.reported("merged_duplicate_ratio", self.problems()), [])
+        module = self.module("book_quality")
+        buffer = io.StringIO()
+        with redirect_stdout(buffer):
+            module.main([])
+        self.assertIn("重复句（合并稿）：test-book.md 未生成，跳过", buffer.getvalue())
+
+
 class ExerciseFloorTest(FixtureCase):
     """One floor: the exercise count is judged by [thresholds], not a second copy."""
 
@@ -151,6 +288,92 @@ class ExerciseFloorTest(FixtureCase):
     def test_a_second_floor_under_quality_is_not_consulted(self):
         module = self.module("book_quality")
         self.assertNotIn("min_exercises_per_chapter", module._config.POLICY.get("quality") or {})
+
+
+class ChapterLinesBandTest(FixtureCase):
+    """A chapter's length band is the book's declaration; the policy value is only what a
+    book that declares none falls back to, and the report has to say which judged it.
+
+    The unit is non-blank lines per **file**: one file often holds two chapters, so a band
+    stated in chapters would be a band nobody can check.
+    """
+
+    def declare_band(self, floor: int, ceiling: int) -> None:
+        self.append_book_toml(f"[quality]\nchapter_lines = [{floor}, {ceiling}]")
+
+    def body_lines(self) -> list[int]:
+        """Non-blank lines of each body chapter — the band's own unit."""
+        per_file = self.module("book_quality").measure()["per_file"]
+        return [v["lines"] for name, v in per_file.items() if name.startswith("ch")]
+
+    def test_a_chapter_inside_the_declared_band_passes(self):
+        floor, ceiling = min(self.body_lines()), max(self.body_lines())
+        self.declare_band(floor, ceiling)
+        module = self.module("book_quality")
+        self.assertEqual(module.chapter_lines_band(), (floor, ceiling, True))
+        self.assertNotIn("chapter_length", " ".join(module.failures(module.measure())))
+
+    def test_a_chapter_past_the_declared_ceiling_fails(self):
+        floor, ceiling = min(self.body_lines()), max(self.body_lines())
+        self.declare_band(floor, ceiling - 1)
+        module = self.module("book_quality")
+        self.assertIn("chapter_length", " ".join(module.failures(module.measure())))
+
+    def test_a_book_that_declares_no_band_gets_the_default_and_says_so(self):
+        module = self.module("book_quality")
+        quality = module._config.POLICY["quality"]
+        self.assertEqual(
+            module.chapter_lines_band(),
+            (quality["min_chapter_lines"], quality["max_chapter_lines"], False),
+        )
+        buffer = io.StringIO()
+        with redirect_stdout(buffer):
+            module.main([])
+        self.assertIn("（默认值：书未声明 chapter_lines）", buffer.getvalue())
+
+
+class ChapterGrowthRatchetTest(FixtureCase):
+    """Growth the band cannot see: the baseline records today's count per file and only
+    growth past `max_chapter_growth_pct` past it is a finding."""
+
+    def record(self) -> None:
+        """Record today's counts through the gate's own writer."""
+        module = self.module("book_quality")
+        module.record_growth_baseline(module.measure())
+
+    def recorded(self) -> dict:
+        path = self.module("book_quality")._baseline.path_for("chapter-lines")
+        with open(path, encoding="utf-8") as fh:
+            return json.load(fh)
+
+    def write_recorded(self, counts: dict) -> None:
+        payload = {**self.recorded(), "files": counts}
+        path = self.module("book_quality")._baseline.path_for("chapter-lines")
+        with open(path, "w", encoding="utf-8") as fh:
+            json.dump(payload, fh)
+
+    def test_the_limit_is_the_configured_percentage(self):
+        module = self.module("book_quality")
+        quality = module._config.POLICY["quality"]
+        self.assertNotIn("max_chapter_growth_pct", quality)
+        self.assertEqual(module.growth_limit_pct(), 10.0)
+
+    def test_a_file_at_its_recorded_count_passes(self):
+        self.record()
+        module = self.module("book_quality")
+        self.assertNotIn("chapter_growth", " ".join(module.failures(module.measure())))
+
+    def test_a_file_past_its_recorded_count_plus_the_limit_fails(self):
+        self.record()
+        counts = dict(self.recorded()["files"])
+        grown = next(iter(counts))
+        # 20% over the recorded count, past the configured 10%
+        counts[grown] = int(counts[grown] / 1.2)
+        self.write_recorded(counts)
+        module = self.module("book_quality")
+        problems = " ".join(module.failures(module.measure()))
+        self.assertIn("chapter_growth", problems)
+        self.assertIn(grown, problems)
 
 
 if __name__ == "__main__":

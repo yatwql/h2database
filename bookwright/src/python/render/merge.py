@@ -10,7 +10,7 @@ _sys.path.insert(0, _os.path.dirname(_os.path.dirname(_os.path.abspath(__file__)
 import glob
 import os
 
-from lib import _config, _facts, _fsutil, _mdfigures
+from lib import _config, _facts, _fsutil, _mdfigures, figurequality
 from lib._mdfigures import apply_diagram_form  # noqa: F401 - re-export for callers and cases
 
 _fsutil.pin_stdout_utf8()
@@ -92,11 +92,9 @@ manifest = (
 )
 # `{{source_version}}` and friends are resolved here, not in the manuscript: the
 # source keeps the reference, the artifact carries the value (lib/_facts.py).
-# The book decides first: which reader its audience uses is a fact about the book,
-# not about the tree it sits in. `base.json [toolchain]` is the fallback, and `ascii`
-# is what the toolchain ships.
-_book_form = str((_config.current().cfg.get("book") or {}).get("diagram_form") or "")
-_form = _book_form or str((_config.POLICY.get("toolchain") or {}).get("diagram_form") or "ascii")
+# The book decides: which reader its audience uses is a fact about the book, not about
+# the tree it sits in (`book.toml [book] diagram_form`, default `ascii`).
+_form = figurequality.configured_form()
 _merged_text, _figure_counts = _mdfigures.apply_diagram_form("".join(parts), _form)
 if _figure_counts["images"]:
     print(

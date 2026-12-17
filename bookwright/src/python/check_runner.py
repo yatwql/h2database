@@ -45,7 +45,9 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 import check_lanes as _lanes
 import check_record as _record
-from lib import _config, _errors, _fsutil, _log, _parallel, status
+from check_phases import COVERAGE_STEP, PHASES, phases_for  # noqa: F401 - re-exported for callers
+from lib import _churn, _config, _coverage, _errors, _fsutil, _log, _parallel, status
+from lib._changes import changed_files, pushed_files, repo_root, staged_files
 
 PY = sys.executable
 PY_ROOT = os.path.dirname(os.path.abspath(__file__))
@@ -56,20 +58,24 @@ def book_root() -> str:
     return _config.current().root
 
 
-def repo_root() -> str:
-    """The checkout that holds this toolchain (one level above the tree)."""
-    return os.path.dirname(_config.TOOLCHAIN_ROOT)
+def repo_relative(path: str) -> str:
+    """`path` relative to the checkout, or itself when the two share no drive.
+
+    Windows raises `ValueError` across drives; every caller only wants a readable name.
+    """
+    try:
+        return os.path.relpath(path, repo_root()).replace(os.sep, "/")
+    except ValueError:
+        return path.replace(os.sep, "/")
 
 
 def src_rel() -> str:
-    return os.path.relpath(PY_ROOT, repo_root()).replace(os.sep, "/")
+    return repo_relative(PY_ROOT)
 
 
 def test_rel() -> str:
     # The suite belongs to the toolchain tree, not to the book it happens to serve.
-    return os.path.relpath(
-        os.path.join(_config.TOOLCHAIN_ROOT, "src", "test"), repo_root()
-    ).replace(os.sep, "/")
+    return repo_relative(os.path.join(_config.TOOLCHAIN_ROOT, "src", "test"))
 
 
 # This script only ever runs verification, so its log directory is decided before the
@@ -111,7 +117,7 @@ MODES = {
     "p1": ("merge gate", ("build", "lint", "gates", "artifact-gates", "tests")),
     "p2": (
         "release gate",
-        ("build", "lint", "gates", "tests", "slow", "order", "deliver", "artifact-gates"),
+        ("build", "lint", "gates", "tests", "slow", "cover", "order", "deliver", "artifact-gates"),
     ),
 }
 # Tests that spawn a runner process: correct at commit time, too slow to scope.
@@ -129,8 +135,8 @@ ALIASES = {
     "t": "tests",
 }
 
-# Which files belong to which domain. 'docs' also covers the manuscript, the
-# config and the templates: they are prose and policy, not programs.
+# Which files belong to which domain: one row per mode. `docs`, `manuscript` and
+# `config` are separate because prose, a drawing and a threshold break different things.
 MODE_DOMAINS = {
     "docs": ("docs",),
     "manuscript": ("manuscript",),
@@ -138,6 +144,9 @@ MODE_DOMAINS = {
     "code": ("code",),
     "tests": ("tests",),
 }
+# Mixed-domain order, derived from the same table; `code` pays p0, the rest their own mode.
+DOMAIN_ORDER = tuple(domain for domains in MODE_DOMAINS.values() for domain in domains)
+MIXED_MODE = "mixed"
 
 
 # A changed path selects the gates and tests that can actually be wrong. The
@@ -153,9 +162,26 @@ def path_scopes() -> tuple[tuple[str, str, str], ...]:
     """
 
     def rel(path: str) -> str:
-        return os.path.relpath(path, repo_root()).replace(os.sep, "/") + "/"
+        return repo_relative(path) + "/"
 
     return (
+        # the toolchain's own tree first: in a container layout the book carries no
+        # `src/`, and without these rows every toolchain edit fell through to `infra` —
+        # which selects the merge gate for a one-line fix
+        # the defaults a new book starts from are configuration, not program code
+        (
+            rel(os.path.join(_config.TOOLCHAIN_ROOT, "src", "python", "lib", "_defaults")),
+            "config",
+            "config_schema,style_schema",
+        ),
+        (rel(os.path.join(_config.TOOLCHAIN_ROOT, "src", "test")), "tests", ""),
+        (
+            rel(os.path.join(_config.TOOLCHAIN_ROOT, "src", "python")),
+            "code",
+            "architecture,script_contract",
+        ),
+        (rel(os.path.join(_config.TOOLCHAIN_ROOT, "scripts")), "code", ""),
+        (rel(os.path.join(repo_root(), ".githooks")), "code", ""),
         (rel(os.path.join(book_root(), "src", "test")), "tests", ""),
         (rel(os.path.join(book_root(), "src", "python")), "code", "architecture,script_contract"),
         (
@@ -171,8 +197,12 @@ def path_scopes() -> tuple[tuple[str, str, str], ...]:
         (
             rel(_config.DOCS_DIR),
             "docs",
-            "doc_drift,doc_archive,plan_coverage,traces,audit_links",
+            "doc_drift,doc_archive,plan_coverage,requirement_trace,traces,audit_links",
         ),
+        # a book's recorded floors and levels belong to the book, not to its toolchain
+        (rel(os.path.join(book_root(), "baselines")), "manuscript", ""),
+        (rel(os.path.join(book_root(), "meta")), "manuscript", ""),
+        (rel(os.path.join(book_root(), "state")), "manuscript", ""),
         (rel(os.path.join(book_root(), "data", "baselines")), "docs", "content_volume"),
         # the toolchain's own front door: a change to these is documentation, and paying
         # the merge gate for a paragraph is what this table exists to prevent
@@ -209,11 +239,7 @@ def _inside_another_book(path: str) -> bool:
     infrastructure — that classification is what pulls every gate into a run.
     """
     target = os.path.realpath(path if os.path.isabs(path) else os.path.join(repo_root(), path))
-    active = os.path.realpath(book_root())
-    for root in _config.candidate_books(active):
-        real = os.path.realpath(root)
-        if real == active:
-            continue
+    for real in _record.other_book_roots(book_root()):
         if target == real or target.startswith(real + os.sep):
             return True
     return False
@@ -291,38 +317,6 @@ SUBSUMES = {"p2": ("lint", "gates", "tests")}
 # reported as the suite having written production artifacts. Everything else shares
 # nothing: `{lint,gates}` read what the build wrote, `order` runs both of its passes
 # itself, `slow` touches neither.
-PHASES = {
-    "p2": (
-        (("build",),),
-        (("deliver",), ("lint", "gates")),
-        (("tests",), ("order",), ("slow",), ("artifact-gates",)),
-    )
-}
-
-
-def phases_for(key: str, steps: tuple[str, ...]) -> tuple[tuple[tuple[str, ...], ...], ...]:
-    """The tier's phases with the steps this run kept, empty lanes and phases dropped.
-
-    A tier with no phase table is one phase of one lane in the tier's own order, which
-    keeps the table a statement about `p2` rather than a new way every tier runs. A step
-    the table does not place still runs, in a phase of its own at the end.
-    """
-    table = PHASES.get(key)
-    if not table:
-        return ((steps,),) if steps else ()
-    phases = []
-    for phase in table:
-        lanes = tuple(tuple(step for step in lane if step in steps) for lane in phase)
-        lanes = tuple(lane for lane in lanes if lane)
-        if lanes:
-            phases.append(lanes)
-    placed = {step for phase in table for lane in phase for step in lane}
-    stray = tuple(step for step in steps if step not in placed)
-    if stray:
-        phases.append((stray,))
-    return tuple(phases)
-
-
 def machine_info() -> dict:
     """What the run happened on — the first thing to check when a tier differs."""
     return {
@@ -377,53 +371,6 @@ def tests_command(marker: str = "") -> list[str]:
     return [PY, os.path.join(PY_ROOT, "make.py"), "test"]
 
 
-def changed_files() -> list[str]:
-    """Paths touched in the working tree, staged or not (repo-relative)."""
-    try:
-        diff = subprocess.run(
-            ["git", "diff", "--name-only", "HEAD"],
-            cwd=repo_root(),
-            capture_output=True,
-            text=True,
-            check=False,
-        )
-        untracked = subprocess.run(
-            ["git", "ls-files", "--others", "--exclude-standard"],
-            cwd=repo_root(),
-            capture_output=True,
-            text=True,
-            check=False,
-        )
-    except OSError:
-        return []
-    paths = set()
-    for block in (diff.stdout, untracked.stdout):
-        paths.update(line.strip() for line in block.splitlines() if line.strip())
-    return sorted(paths)
-
-
-def pushed_files() -> list[str]:
-    """Paths the commits being pushed touch, counted from the upstream branch.
-
-    `changed_files` answers what the working tree changed, which is empty at push time:
-    the commit is already made. The range runs from the merge base to `HEAD`, so a
-    branch that carried ten commits is judged as one change set instead of its last one.
-    """
-    try:
-        diff = subprocess.run(
-            ["git", "diff", "--name-only", "@{u}...HEAD"],
-            cwd=repo_root(),
-            capture_output=True,
-            text=True,
-            check=False,
-        )
-    except OSError:
-        return []
-    if diff.returncode != 0:
-        return []
-    return sorted(line.strip() for line in diff.stdout.splitlines() if line.strip())
-
-
 def gates_for_change(changed: list[str]) -> str:
     """The gates a set of changed paths can influence (comma separated)."""
     wanted: list[str] = []
@@ -471,16 +418,22 @@ def tests_for_change(changed: list[str]) -> list[str]:
     return sorted(picked - set(SPAWNING_TESTS))
 
 
+def coverage_push_enabled() -> bool:
+    """Push-time coverage runs only when the operator asks for it (env or `--coverage`)."""
+    return os.environ.get("BOOK_COVERAGE_PUSH", "").strip().lower() in ("1", "true", "yes", "on")
+
+
 def _command(
-    step: str, marker: str = "", domains: tuple[str, ...] | None = None, junit: str = ""
+    step: str,
+    marker: str = "",
+    domains: tuple[str, ...] | None = None,
+    junit: str = "",
+    measured: bool = False,
 ) -> list[str] | None:
     """Shell command for one step (None means the step is skipped with a note)."""
     if step == "lint":
-        # The pinned ruff in bookwright/.venv is the authority; a ruff from PATH may be
-        # a different version with different rules (same reason the toolchain runs
-        # on .venv only). The config is passed explicitly: ruff discovers it from the
-        # working directory, and this runs from the repository root, so without it
-        # the gate silently linted with ruff's defaults instead of the book's rules.
+        # The pinned ruff in bookwright/.venv and its config are the authority: a ruff
+        # from PATH or from the repo root judges with other rules.
         config = ["--config", os.path.join(_config.TOOLCHAIN_ROOT, "pyproject.toml")]
         if importlib.util.find_spec("ruff") is not None:
             return [PY, "-m", "ruff", "check", *config, src_rel(), test_rel()]
@@ -491,12 +444,10 @@ def _command(
         return None
     if step == "lint-changed":
         files = [path for path in scoped_changes(domains) if path.endswith(".py")]
-        if not files:
+        if not files or importlib.util.find_spec("ruff") is None:
             return None
-        if importlib.util.find_spec("ruff") is not None:
-            config = ["--config", os.path.join(book_root(), "pyproject.toml")]
-            return [PY, "-m", "ruff", "check", *config, *files]
-        return None
+        config = ["--config", os.path.join(_config.TOOLCHAIN_ROOT, "pyproject.toml")]
+        return [PY, "-m", "ruff", "check", *config, *files]
     if step == "gates-changed":
         gates = gates_for_change(scoped_changes(domains))
         if not gates:
@@ -506,47 +457,35 @@ def _command(
         modules = tests_for_change(scoped_changes(domains))
         if not modules:
             return None
-        tests_dir = os.path.relpath(os.path.join(book_root(), "src", "test"), repo_root())
-        # Same tier filter as p0: a scoped run must stay in the fast tier,
-        # otherwise it can pull in the slow suites that spawned this selection.
-        return [
-            PY,
-            "-m",
-            "pytest",
-            "-q",
-            "-m",
-            "tier_fast",
-            *(os.path.join(tests_dir, f"{name}.py") for name in modules),
-        ]
+        tests_dir = repo_relative(os.path.join(book_root(), "src", "test"))
+        # Same tier filter as p0: a scoped run must stay in the fast tier.
+        files = [os.path.join(tests_dir, f"{name}.py") for name in modules]
+        return [PY, "-m", "pytest", "-q", "-m", "tier_fast", *files]
     if step == "build":
         return [PY, os.path.join(PY_ROOT, "make.py"), "build"]
     if step == "fast-gates":
         return [PY, os.path.join(PY_ROOT, "make.py"), "check", "--only", FAST_GATES]
     if step == "gates":
-        return [
-            PY,
-            os.path.join(PY_ROOT, "make.py"),
-            "check",
-            "--keep-going",
-            "--skip",
-            DELIVERY_GATES,
-        ]
+        check = [PY, os.path.join(PY_ROOT, "make.py"), "check", "--keep-going"]
+        return [*check, "--skip", DELIVERY_GATES]
     if step == "artifact-gates":
-        return [
-            PY,
-            os.path.join(PY_ROOT, "make.py"),
-            "check",
-            "--keep-going",
-            "--only",
-            DELIVERY_GATES,
-        ]
+        check = [PY, os.path.join(PY_ROOT, "make.py"), "check", "--keep-going"]
+        return [*check, "--only", DELIVERY_GATES]
     if step == "tests":
+        if measured:
+            measured_command_ = _coverage.measured_tests_command(marker, tests_junit_path())
+            if measured_command_ is not None:
+                return measured_command_
         command = tests_command(marker)
         if command and command[1:3] == ["-m", "pytest"]:
             # the report a later tier reuses as the normal-order pass when it borrows
             # this run's `tests`; `order` itself never waits for it
             command = [*command, f"--junitxml={tests_junit_path()}"]
         return command
+    if step == "cover":
+        # one measured run at release: `make.py cover` runs the suite under coverage
+        # and then renders `docs/managements/test-coverage.md` from the same data
+        return [PY, os.path.join(PY_ROOT, "make.py"), "cover"]
     if step == "slow":
         # only the slow objects: they are what `tests` left out at this tier, so the
         # pair covers the suite without either pass re-running the other's work
@@ -554,28 +493,21 @@ def _command(
         # expensive steps have; the next round is ranked from it
         return [PY, "-m", "pytest", test_rel(), "-q", "-m", "tier_slow", "--durations=10"]
     if step == "order":
-        # test-order dependence: both passes are the probe's own, run at the same time,
-        # so this step does not wait for `tests` to hand it a report. A finished report
-        # (`junit`, from a `tests` step an earlier tier already ran) is still the
-        # normal-order pass: same pytest, same selection, nothing re-run
-        # No `-n` here, unlike `tests`: the probe asks what earlier modules leave behind
-        # in the process they ran in. Split the suite across workers and each worker gets
-        # a slice, so a leak between two modules that land on different workers is not
-        # observable and the reverse pass compares two different partitions instead of the
-        # reverse order — a cheaper probe that measures something else.
-        command = [
-            PY,
-            os.path.join(PY_ROOT, "audit", "order_dependence.py"),
-            "--marker",
-            MODE_MARKERS["p2"],
-        ]
+        # test-order dependence: both passes are the probe's own, and no `-n` — it asks
+        # what earlier modules leave behind in one process. A finished report (`junit`,
+        # from an earlier `tests`) is still the normal-order pass: nothing re-run.
+        probe = os.path.join(PY_ROOT, "audit", "order_dependence.py")
+        command = [PY, probe, "--marker", MODE_MARKERS["p2"]]
         return [*command, "--normal-junit", junit] if junit else command
     if step == "deliver":
         return [PY, os.path.join(PY_ROOT, "make.py"), "deliver"]
+    if step == COVERAGE_STEP:
+        command = [PY, os.path.join(PY_ROOT, "make.py"), "cover", "--changed"]
+        return [*command, "--judge-only"] if measured else command
     raise KeyError(step)
 
 
-def resolve_mode(mode: str) -> str:
+def resolve_mode(mode: str, staged: bool = False) -> str:
     """Accept p0/p1/p2 and their historical names (fast/full/release).
 
     `auto` resolves to one of the others from what the change set touches, so a caller
@@ -583,8 +515,8 @@ def resolve_mode(mode: str) -> str:
     """
     key = ALIASES.get(mode, mode).lower()
     if key == "auto":
-        key = auto_mode()
-    if key not in MODES:
+        key = auto_mode(staged)
+    if key not in MODES and key != MIXED_MODE:
         raise SystemExit(
             f"error: unknown mode {mode!r}; expected auto|docs|manuscript|config|"
             "tests|code|quick|p0|p1|p2"
@@ -592,7 +524,41 @@ def resolve_mode(mode: str) -> str:
     return key
 
 
-def auto_mode() -> str:
+def domain_mode(domain: str) -> str:
+    """The mode one domain pays: `code` pays p0, the rest their own scoped tier."""
+    return "p0" if domain == "code" else domain
+
+
+def change_domains(staged: bool = False) -> set[str]:
+    """The domains the current change set touches (empty when nothing changed)."""
+    changed = staged_files() if staged else [*pushed_files(), *changed_files()]
+    return {domain_of(path) for path in changed}
+
+
+def mixed_steps(domains: tuple[str, ...]) -> tuple[str, ...]:
+    """Each domain's tier steps as one deduplicated union, in `MODE_DOMAINS` order."""
+    steps: list[str] = []
+    for domain in DOMAIN_ORDER:
+        if domain in domains:
+            for step in MODES[domain_mode(domain)][1]:
+                if step not in steps:
+                    steps.append(step)
+    return tuple(steps)
+
+
+def mode_plan(
+    key: str, staged: bool = False
+) -> tuple[str, tuple[str, ...], tuple[str, ...] | None, str]:
+    """Label, steps, domain scope and default marker for a resolved mode key."""
+    if key != MIXED_MODE:
+        label, steps = MODES[key]
+        return label, steps, MODE_DOMAINS.get(key), MODE_MARKERS.get(key, "")
+    domains = tuple(domain for domain in DOMAIN_ORDER if domain in change_domains(staged))
+    marker = MODE_MARKERS["p0"] if "code" in domains else ""
+    return "mixed-domain edit", mixed_steps(domains), domains, marker
+
+
+def auto_mode(staged: bool = False) -> str:
     """The cheapest tier that still judges what this change set can break.
 
     Four kinds of change have four kinds of quality control, because they fail in
@@ -601,24 +567,30 @@ def auto_mode() -> str:
     can break everything. The rule is to run the widest tier the diff justifies and no
     wider — a push that carried only prose should not pay for the unit suite.
 
-    Anything mixed, unclassified, or infrastructure (workflows, dependencies, scripts)
-    falls back to `p1`: minutes of gates are cheap next to guessing wrong about the
-    toolchain.
+    A push across several known domains gets the union of their steps (`MIXED_MODE`);
+    unclassified or infrastructure still falls back to `p1`, and a staged commit keeps
+    the single-domain rule — cross-domain commits are refused by the hook before this.
     """
-    changed = [*pushed_files(), *changed_files()]
-    if not changed:
+    domains = change_domains(staged)
+    if not domains:
         return "p1"
-    domains = {domain_of(path) for path in changed}
     if len(domains) > 1:
-        return "p1"
+        if staged or not domains.issubset(DOMAIN_ORDER):
+            return "p1"
+        return MIXED_MODE
     (domain,) = domains
-    return {
-        "docs": "docs",
-        "manuscript": "manuscript",
-        "config": "config",
-        "tests": "tests",
-        "code": "p0",
-    }.get(domain, "p1")
+    return domain_mode(domain) if domain in DOMAIN_ORDER else "p1"
+
+
+def covers_source() -> bool:
+    """Whether this change set touches the toolchain's own source tree (see `auto_mode`)."""
+    prefix = src_rel().rstrip("/") + "/"
+    return any(path.startswith(prefix) for path in [*pushed_files(), *changed_files()])
+
+
+def scoped_steps(steps: tuple[str, ...], covered: bool) -> tuple[str, ...]:
+    """The tier's steps plus the coverage step: it re-measures the suite `tests` ran."""
+    return (*steps, COVERAGE_STEP) if covered and COVERAGE_STEP not in steps else steps
 
 
 def run_step(
@@ -628,9 +600,10 @@ def run_step(
     marker: str = "",
     domains: tuple[str, ...] | None = None,
     junit: str = "",
+    measured: bool = False,
 ) -> dict:
     """Run one step, tee its output into the report, and summarise the result."""
-    command = _command(step, marker, domains, junit)
+    command = _command(step, marker, domains, junit, measured)
     started = time.perf_counter()
     if command is None:
         return {
@@ -649,10 +622,16 @@ def run_step(
         env["BOOK_TEST_MODE"] = "1"
     if step == "slow":
         env["BOOK_SLOW"] = "1"
+    cwd = repo_root()
+    if step == "tests" and measured:
+        cwd = _config.TOOLCHAIN_ROOT
+        env["COVERAGE_FILE"] = os.path.join(cwd, ".coverage")
+        env["COVERAGE_RUN"] = "1"
+        subprocess.run([PY, "-m", "coverage", "erase"], cwd=cwd, capture_output=True, check=False)
     try:
         proc = subprocess.run(
             command,
-            cwd=repo_root(),
+            cwd=cwd,
             capture_output=True,
             text=True,
             encoding="utf-8",
@@ -689,37 +668,15 @@ def run_step(
 
 
 def churn_files() -> list[str]:
-    """Files whose whole diff is whitespace: a formatter ran, nobody decided it.
-
-    A formatter rewrites quotes and line breaks and pushes a file over its size budget;
-    reverting that by eye is the sort of job a script should do. `git diff -w` is the
-    definition: a path that disappears from the whitespace-blind diff had nothing else
-    to say.
-    """
-
-    def names(*extra: str) -> set[str]:
-        try:
-            proc = subprocess.run(
-                ["git", "diff", "--name-only", *extra],
-                cwd=repo_root(),
-                capture_output=True,
-                text=True,
-                encoding="utf-8",
-                check=False,
-            )
-        except OSError:  # pragma: no cover - no git binary
-            return set()
-        return {line.strip() for line in proc.stdout.splitlines() if line.strip()}
-
-    return sorted(names() - names("-w"))
+    """Files whose whole diff is a formatter's: whitespace, or Python syntax unchanged."""
+    return _churn.churn_files(repo_root())
 
 
 def _append_log(path: str, text: str) -> None:
     """Append to the run log; a missing directory is recreated, not fatal.
 
-    The report is diagnostic: if it cannot be written the tier result still
-    stands, so this never raises. The lanes append to the same journal, so the write
-    holds the lock that keeps one step's section out of another's.
+    The report is diagnostic, so this never raises; the lanes lock keeps one step's
+    section from interleaving with another's.
     """
     try:
         _fsutil.ensure_dir(path)
@@ -730,12 +687,41 @@ def _append_log(path: str, text: str) -> None:
         print(f"  [warn] cannot write the run log {path}: {exc}", file=sys.stderr)
 
 
-def _repeated_run(key: str, force: bool, selection: dict) -> dict:
-    """The earlier run this one would repeat, with the line explaining the skip."""
+def _fingerprint(
+    key: str,
+    step: str = "",
+    command: list[str] | None = None,
+    tracked: list[str] | None = None,
+    scope: tuple[str, ...] | None = None,
+) -> str:
+    files = tracked if tracked is not None else _record.tracked_files(repo_root())
+    if step:
+        domains = _record.STEP_FINGERPRINT_DOMAINS.get(step)
+    else:
+        domains = scope if scope is not None else MODE_DOMAINS.get(key)
+    return _record.scope_fingerprint(
+        repo_root(), files, domains, domain_of, " ".join(command or ())
+    )
+
+
+def _repeated_run(
+    key: str,
+    force: bool,
+    selection: dict,
+    required: tuple[str, ...] = (),
+    fingerprint: str = "",
+) -> dict:
+    """The earlier run this one would repeat, with the line explaining the skip.
+
+    `required` names steps a recorded run must have answered to count as a repeat.
+    """
     if force:
         return {}
-    previous = _record.redundant_run(key, datetime.datetime.now(), selection)
+    previous = _record.redundant_run(key, datetime.datetime.now(), selection, fingerprint)
     if not previous:
+        return {}
+    answered = {row.get("step") for row in previous.get("steps") or ()}
+    if any(step not in answered for step in required):
         return {}
     print(
         f"=== check {key}: skipped, the same tree passed "
@@ -743,35 +729,6 @@ def _repeated_run(key: str, force: bool, selection: dict) -> dict:
         f"({_record.RERUN_WINDOW_MINUTES} min window; --force to run again) ==="
     )
     return previous
-
-
-def _borrowed_steps(
-    key: str, steps: tuple[str, ...], force: bool, selection: dict
-) -> tuple[str, ...]:
-    """The steps an earlier tier already answered for this tree (see `SUBSUMES`).
-
-    Only the recorded steps count: a `p1` that ran with `--only` covered less than the
-    tier it is named after, and borrowing its three steps would skip work nobody did.
-    A narrowed run of this tier asks its own question about the same tree, so it borrows
-    nothing — the same rule that makes a narrowed run worth repeating.
-    """
-    if force or any(selection.values()):
-        return ()
-    wanted = tuple(step for step in SUBSUMES.get(key, ()) if step in steps)
-    if not wanted:
-        return ()
-    previous = _record.redundant_run("p1", datetime.datetime.now(), {})
-    if (previous.get("marker") or "") != MODE_MARKERS.get(key, ""):
-        return ()
-    answered = {row.get("step") for row in previous.get("steps") or ()}
-    borrowed = tuple(step for step in wanted if step in answered)
-    if borrowed:
-        print(
-            f"=== check {key}: {', '.join(borrowed)} answered by the p1 that passed "
-            f"{previous.get('seconds', 0):.0f}s ago (same tree, "
-            f"{_record.RERUN_WINDOW_MINUTES} min window) ==="
-        )
-    return borrowed
 
 
 def run(
@@ -784,29 +741,69 @@ def run(
     timeout: float = DEFAULT_STEP_TIMEOUT_S,
     marker: str = "",
     force: bool = False,
+    staged: bool = False,
+    coverage: bool = False,
 ) -> dict:
     """Run the steps of ``mode`` and return the summary (machine info included).
 
     A repeat of a run that already passed on the same clean `HEAD` inside the re-run
-    window returns that run instead of starting another: on a 900-second turn budget,
-    two `p1` tiers are the whole budget and the second one cannot answer differently.
+    window returns that run instead of starting another.
     """
-    key = resolve_mode(mode)
-    previous = _repeated_run(key, force, {"only": only, "skip": skip, "marker": marker})
+    key = resolve_mode(mode, staged)
+    label, all_steps, domains, plan_marker = mode_plan(key, staged)
+    # seconds, not minutes; and never from inside a coverage run, or the suite nests
+    asked = (coverage or coverage_push_enabled()) and not staged
+    covered = (
+        asked and not (os.environ.get("COVERAGE_RUN") or os.environ.get("BOOK_TEST_MODE"))
+        and not (only or skip) and covers_source()
+    )
+    selection = {"only": only, "skip": skip, "marker": marker}
+    tracked = _record.tracked_files(repo_root())
+    previous = _repeated_run(
+        key, force, selection, (COVERAGE_STEP,) if covered else (),
+        _fingerprint(key, "", [], tracked, domains),
+    )
     if previous:
         return previous
-    label, all_steps = MODES[key]
     if key == "quick":
         timeout = min(timeout, 300.0)
     steps = select_steps(all_steps, only, skip)
-    borrowed = _borrowed_steps(key, steps, force, {"only": only, "skip": skip, "marker": marker})
+    covered = covered and "cover" not in steps
+    steps = scoped_steps(steps, covered)
+    measured = covered and "tests" in steps and _coverage.measured_tests_command(
+        marker or plan_marker, tests_junit_path()
+    ) is not None
+    active_marker = marker or plan_marker
+    fingerprints = {
+        step: _fingerprint(
+            key, step, _command(step, active_marker, domains, measured=measured) or [], tracked
+        )
+        for step in steps
+    }
+    wanted = steps
+    borrowed = _record.borrowed_from_tier(
+        key, steps, force, selection, plan_marker, SUBSUMES.get(key, ())
+    )
     steps = tuple(step for step in steps if step not in borrowed)
+    cached = _record.same_input_steps(
+        steps,
+        fingerprints,
+        force,
+        selection,
+        datetime.datetime.now(),
+        os.path.isfile(tests_junit_path()),
+    )
+    if cached:
+        print(f"=== check: borrowed {', '.join(sorted(cached))} (same inputs, window) ===")
+    steps = tuple(step for step in steps if step not in cached)
+    if measured and "tests" not in steps:
+        measured = False
     # a verification run keeps its own log: the shared run log under `bookwright/logs/` is
     # what the next reader opens to see what the last real build did, and gate noise
     # buries it. The variable is restored below, so a case that drives the runner
     # in-process does not inherit the redirect.
     _log.redirect(_gate_log_dir())
-    if "tests" not in borrowed:
+    if "tests" not in borrowed and "tests" not in cached:
         # this run's report only: a probe that read another run's report would compare
         # two trees. A borrowed `tests` is the exception — its report is the normal pass.
         try:
@@ -823,19 +820,21 @@ def run(
         )
     print(f"=== check {key} ({label}): {len(steps)} step(s) ===")
     started = time.perf_counter()
-    active_marker = marker or MODE_MARKERS.get(key, "")
-    domains = MODE_DOMAINS.get(key)
     # a `tests` this run borrowed already left a finished report; the probe reads it as
     # the normal-order pass. A `tests` this run runs writes it while the probe runs, so
     # there is nothing to hand over and the probe runs both orders itself
-    borrowed_junit = tests_junit_path() if "tests" in borrowed else ""
+    borrowed_junit = tests_junit_path() if "tests" in borrowed or "tests" in cached else ""
     # the phases of the tier: lanes that share nothing run at once, a delivery never
     # shares a phase with a pytest session, and the record keeps the tier's order
     results = _lanes.run_lanes(
         phases_for(key, steps),
         steps,
-        lambda step: run_step(step, log_path, timeout, active_marker, domains, borrowed_junit),
+        lambda step: run_step(
+            step, log_path, timeout, active_marker, domains, borrowed_junit, measured
+        ),
     )
+    by_step = {**dict(zip(steps, results, strict=False)), **cached}
+    results = [by_step[step] for step in wanted if step in by_step]
     elapsed = round(time.perf_counter() - started, 2)
     failed = [r for r in results if r["code"] != 0]
     summary = {
@@ -850,6 +849,8 @@ def run(
         ),
         "marker": active_marker,
         "machine": machine_info(),
+        "fingerprint": _fingerprint(key, "", [], tracked, domains),
+        "step_fingerprints": fingerprints,
         "git": _record.git_state(repo_root()),
         "log": log_path if archive else "",
         "json": jsonl_path if archive else "",
@@ -883,7 +884,7 @@ def run(
         verdict = "✅ pass" if not failed else f"❌ fail at {failed[0]['step']}"
         print(f"{verdict}  ({elapsed}s)", end="")
         if archive and report:
-            print(f"  → {os.path.relpath(report, repo_root())}")
+            print(f"  → {repo_relative(report)}")
         else:
             print()
     return summary
@@ -910,6 +911,16 @@ def main(argv: list[str] | None = None) -> int:
         "--mode",
         default="p0",
         help="p0 (commit) | p1 (merge) | p2 (release); aliases fast/full/release",
+    )
+    parser.add_argument(
+        "--staged",
+        action="store_true",
+        help="with --mode auto: classify the index only, for a commit hook",
+    )
+    parser.add_argument(
+        "--coverage",
+        action="store_true",
+        help="push-time coverage on: measure the suite once and judge changed files",
     )
     parser.add_argument("--json", action="store_true", help="machine-readable summary")
     parser.add_argument("--no-archive", action="store_true", help="do not write a report")
@@ -975,6 +986,8 @@ def main(argv: list[str] | None = None) -> int:
         timeout=args.timeout,
         marker=args.marker,
         force=args.force,
+        staged=args.staged,
+        coverage=args.coverage,
     )
     return 0 if summary["ok"] else 1
 

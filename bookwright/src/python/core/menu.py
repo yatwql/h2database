@@ -31,23 +31,57 @@ PROVIDERS_SCREEN = "providers"
 BOOKS_SCREEN = "books"
 BOOK_ACTION_PREFIX = "@book:"
 NEW_BOOK_ACTION = "@new-book"
+SOURCE_SCREEN = "source"
+SNAPSHOTS_SCREEN = "snapshots"
+ARCHIVES_SCREEN = "archives"
+ARCHIVE_TRASH_SCREEN = "archives-trash"
+SNAPSHOT_TRASH_SCREEN = "snapshots-trash"
+
+# The snapshot screens emit these; the TUI renders their rows and `core/snapshots.py`
+# does the work. Each one carries the label (or, for a creation, the kind) in the action
+# itself, because a row is the whole request: no channel keeps a second selection.
+SNAPSHOT_CREATE_PREFIX = "@snapshot-create:"
+SNAPSHOT_DELETE_PREFIX = "@snapshot-delete:"
+ARCHIVE_DELETE_PREFIX = "@archive-delete:"
+ARCHIVE_RESTORE_PREFIX = "@archive-restore:"
+SNAPSHOT_COMPARE_PREFIX = "@snapshot-compare:"
+SNAPSHOT_RESTORE_PREFIX = "@snapshot-restore:"
+SNAPSHOT_EMPTY_TRASH_ACTION = "@snapshot-empty-trash"
+# The trash key is a letter, not a number: the snapshot rows are numbered by their
+# position, and a fixed digit would collide with one of them once the list is long.
+SNAPSHOT_TRASH_ROW = "t"
+# Delete applies to the row under the cursor, so it needs no key of its own per row.
+# `x` rather than `d`: the creation rows below take M/D/B (manuscript / dist / both), and
+# one key cannot both freeze an artifact snapshot and delete the row under the cursor.
+SNAPSHOT_DELETE_KEY = "x"
+
+# Which kind of snapshot each creation row freezes, and the action table's name for it.
+# The page-visible kind and the CLI action read one map, so the two cannot drift.
+SNAPSHOT_KINDS: dict[str, str] = {
+    "manuscript": "snapshot-manuscript",
+    "artifacts": "snapshot-artifacts",
+    "pair": "snapshot-pair",
+}
 
 # Letter shortcut -> the row key it stands for, per screen. Matching is
 # case-insensitive, so S and s both run "1 源码 → 手稿".
 LETTER_ALIASES: dict[str, dict[str, str]] = {
     "main": {
         "a": "1",
-        "l": "2",
-        "m": "3",
-        "e": "4",
-        "p": "5",
-        "f": "6",
-        "b": "7",
-        "c": "8",
-        "t": "9",
+        "m": "2",
+        "e": "3",
+        "f": "4",
+        "b": "5",
+        "c": "6",
+        "t": "7",
         "q": "0",
     },
+    SOURCE_SCREEN: {"r": "1", "g": "2", "l": "3"},
     "library": {"s": "1", "n": "2"},
+    # The three ways to freeze one, by the letter of what they freeze: the rows are
+    # numbered by position as the list grows, so the letters are what stays addressable.
+    # 字母跟着「冻结什么」走，不跟位置走：成对＝B 是第 1 行，只手稿＝M 是第 3 行。
+    SNAPSHOTS_SCREEN: {"b": "1", "d": "2", "m": "3"},
 }
 
 
@@ -71,37 +105,55 @@ def display_key(screen: str, key: str) -> str:
 # screen -> [(key, action, label)]; `@open:<screen>` and `@back` are navigation
 SCREENS: dict[str, list[tuple[str, str, str]]] = {
     "main": [
-        ("1", "analyze", "源码 → 手稿"),
-        ("2", "analyze-llm", "源码 → 手稿（LLM 润色）"),
-        ("3", "build", "手稿 → Markdown + HTML"),
-        ("4", "deliver", "手稿 → EPUB + PDF"),
-        ("5", "print", "手稿 → 印刷版PDF"),
-        ("6", "deliver-all", "手稿 → Markdown + HTML + EPUB + 全版PDF"),
-        ("7", OPEN_PREFIX + "library", "书籍管理：切换 / 新增"),
-        ("8", OPEN_PREFIX + "config", "配置：状态、配置项与 LLM"),
-        ("9", OPEN_PREFIX + "quality", "质量：本书内容与产物"),
+        ("1", OPEN_PREFIX + SOURCE_SCREEN, "源码 → 手稿"),
+        ("2", "build", "手稿 → Markdown + HTML"),
+        ("3", "deliver", "手稿 → EPUB + PDF"),
+        # The print edition has no row of its own: `5` renders every artifact, the print
+        # PDF included, and `bookctl print` still builds it alone for the CLI. A second
+        # row for one of the five artifacts only asked the operator to choose between
+        # two runs that produce the same file.
+        ("4", "deliver-all", "手稿 → Markdown + HTML + EPUB + 全版PDF"),
+        ("5", OPEN_PREFIX + "library", "书籍管理：切换 / 新增 / 快照"),
+        ("6", OPEN_PREFIX + "config", "配置：状态、配置项与 LLM"),
+        ("7", OPEN_PREFIX + "quality", "质量：本书内容与产物"),
         (BACK_KEY, QUIT_ACTION, "退出"),
+    ],
+    # The three ways to turn a source tree into a manuscript are one row on the main
+    # screen: all three run digest → outline → chapters, and the difference between them
+    # is what they may overwrite. Grouping them here keeps the everyday action one key
+    # away instead of three, and keeps the main screen inside the digits 1–9.
+    SOURCE_SCREEN: [
+        # 缺省落在「重算表格与坐标」：源码更新后要做的是这一行，它不会凭空写出一章。
+        ("1", "analyze-refresh", "重算表格与坐标（正文不动）"),
+        ("2", "analyze", "补齐缺失章节（已有正文不动）"),
+        ("3", "analyze-llm", "用 LLM 润色导读与小结（会重写已有正文）"),
+        (BACK_KEY, BACK_ACTION, "返回主菜单"),
     ],
     "library": [
         ("1", OPEN_PREFIX + BOOKS_SCREEN, "切换书籍"),
         ("2", NEW_BOOK_ACTION, "新增书籍"),
+        ("3", OPEN_PREFIX + SNAPSHOTS_SCREEN, "快照管理"),
+        ("4", OPEN_PREFIX + ARCHIVES_SCREEN, "书籍归档文件管理"),
         (BACK_KEY, BACK_ACTION, "返回主菜单"),
     ],
     # 这一屏判「这本书」，不判工具链：工具链自己的健康度由 scripts/check-*.sh 与交付
     # 流程负责，把它放进作者面前的菜单，等于让作者为工具的发布签字。
     "quality": [
-        ("1", "content-audit", "内容自查（图号顺序 / 图注与图源 / 未被引用）"),
-        ("2", "content-check", "内容门禁（本书 content 类全量，用当前合并稿）"),
-        ("3", "artifact-check", "产物判据（已生成的 PDF / EPUB / 印刷版）"),
+        ("1", "content-audit", "检查手稿中图的编号与引用"),
+        ("2", "content-check", "检查手稿中全文内容"),
+        ("3", "artifact-check", "核对产物是否过期（不重建）"),
+        # 比对是这一屏唯一借自快照的动作：它出的是读数，不是新副本。选哪一份仍由
+        # 快照屏那几行决定，所以这里只把人送过去，不复制那一层的标签规则。
+        ("4", OPEN_PREFIX + SNAPSHOTS_SCREEN, "与快照比对（在快照屏选一份）"),
+        ("5", "content-report", "产物与手稿全维度分析"),
         (BACK_KEY, BACK_ACTION, "返回主菜单"),
     ],
     "config": [
-        ("1", "status", "书籍 / 配置 / LLM 状态"),
-        ("2", "llm-ask", "用配置的 provider 提问"),
-        ("3", OPEN_PREFIX + SETTINGS_SCREEN, "修改配置项（书名、目录、日志级别…）"),
-        ("4", OPEN_PREFIX + PROVIDERS_SCREEN, "LLM provider 优先级"),
-        ("5", "doctor", "依赖与环境"),
-        ("6", "analyze-refresh", "刷新事实块（只改可重算的表，正文不动）"),
+        ("1", "status", "查看书籍、配置与 LLM 状态"),
+        ("2", "llm-ask", "向 LLM 提一个问题（计入用量）"),
+        ("3", OPEN_PREFIX + SETTINGS_SCREEN, "修改配置项（书名、目录、日志级别）"),
+        ("4", OPEN_PREFIX + PROVIDERS_SCREEN, "LLM provider：先用哪一家"),
+        ("5", "doctor", "检查依赖与环境"),
         (BACK_KEY, BACK_ACTION, "返回主菜单"),
     ],
 }
@@ -111,9 +163,9 @@ SCREENS: dict[str, list[tuple[str, str, str]]] = {
 # order; rows keep the order they have in SCREENS. Rows not named here (退出)
 # render after the last group, so the exit key never sits inside a group.
 MENU_GROUPS: list[tuple[str, tuple[str, ...]]] = [
-    ("源码成书", ("1", "2", "3", "4", "5", "6")),
-    ("书籍管理", ("7",)),
-    ("配置与管理", ("8", "9")),
+    ("源码成书", ("1", "2", "3", "4")),
+    ("书籍管理", ("5",)),
+    ("配置与管理", ("6", "7")),
 ]
 
 
@@ -124,15 +176,33 @@ def groups_for(screen: str) -> list[tuple[str, tuple[str, ...]]]:
 
 # screens whose rows come from live data instead of SCREENS
 
-PARENT: dict[str, str] = dict.fromkeys(("quality", "config", "library"), "main")
-PARENT.update({SETTINGS_SCREEN: "config", PROVIDERS_SCREEN: "config", BOOKS_SCREEN: "library"})
+PARENT: dict[str, str] = dict.fromkeys(
+    (SOURCE_SCREEN, "quality", "config", ARCHIVES_SCREEN), "main"
+)
+PARENT.update(
+    {
+        "library": "main",
+        SNAPSHOTS_SCREEN: "library",
+        SNAPSHOT_TRASH_SCREEN: SNAPSHOTS_SCREEN,
+        SETTINGS_SCREEN: "config",
+        PROVIDERS_SCREEN: "config",
+        BOOKS_SCREEN: "library",
+        ARCHIVES_SCREEN: "library",
+        ARCHIVE_TRASH_SCREEN: ARCHIVES_SCREEN,
+    }
+)
 
 TITLES: dict[str, str] = {
     "main": "主菜单",
+    SOURCE_SCREEN: "源码 → 手稿",
     "quality": "质量",
     "config": "配置与状态",
     "library": "书籍管理",
     "books": "书籍",
+    SNAPSHOTS_SCREEN: "快照",
+    ARCHIVES_SCREEN: "归档副本",
+    ARCHIVE_TRASH_SCREEN: "归档回收站",
+    SNAPSHOT_TRASH_SCREEN: "快照回收站",
     SETTINGS_SCREEN: "配置项",
     PROVIDERS_SCREEN: "LLM provider 优先级",
 }
@@ -290,7 +360,7 @@ def estimate(action: str) -> tuple[int, int] | None:
 
 
 # Where the cursor starts on each screen: the everyday next step, not ingest.
-DEFAULT_ENTRY_KEY = {"main": "6", "quality": "1", "config": "1"}
+DEFAULT_ENTRY_KEY = {"main": "4", SOURCE_SCREEN: "1", "quality": "1", "config": "1"}
 
 TAIL_LINES = 15
 

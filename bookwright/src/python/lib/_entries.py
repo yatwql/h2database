@@ -25,6 +25,8 @@ STANDALONE = frozenset(
         "manuscript/renumber_figures.py",  # write/verify picture assets from their ASCII fences
         "manuscript/renumber.py",  # per-edition chapter renumbering
         "manuscript/repair_boxes.py",  # push a ragged box edge back onto its own wall
+        "manuscript/wrap_lines.py",  # break a long prose line at a clause mark
+        "manuscript/split_long.py",  # cut a long sentence at a clause boundary
         # four rewrites of the manuscript, one per shape; `--check` reports, `--write`
         # writes, and the split/caption pass writes only what `--take` names
         "manuscript/rewrite.py",
@@ -35,6 +37,7 @@ STANDALONE = frozenset(
         "render/pdf_metrics.py",  # typography measurement and calibration
         # maintenance: writes a management document on request, never inside a gate
         "core/ledger.py",  # write the file-length ledger back from the measurement
+        "core/commit_domain.py",  # one commit, one domain: judged from staged paths
         # drafting and review
         "core/apply_proposal.py",  # the valve for a drafted paragraph
         "core/draft_paragraph.py",  # asks the model for one paragraph, as a proposal
@@ -49,6 +52,7 @@ STANDALONE = frozenset(
         "audit/epub_diff.py",  # EPUB comparison and self-check
         "audit/font_coverage.py",  # does a candidate font cover this book?
         "audit/book_quality.py",  # metric consumed by the scorecard
+        "audit/chapter_kpi.py",  # one row per chapter, from the readings that already exist
         "audit/prose_quality.py",  # metric consumed by the scorecard
         "audit/scorecard.py",  # dispatched by `make.py report`
         "audit/health.py",  # dispatched by `make.py report health`
@@ -65,6 +69,7 @@ REPORT_MARKERS = (
     "scorecard.py",
     "health.py",
     "book_quality.py",
+    "chapter_kpi.py",
     "prose_quality.py",
     "pdf_metrics.py",
     "epub_diff.py",

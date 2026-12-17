@@ -8,6 +8,8 @@ Each fact is declared once and must point at something real:
   CHAPTER  a chapter file name mentioned in a document is not a manuscript file
   CONFIG   a book.toml table names a chapter the chapter list does not carry
   LEVEL    a gate level is declared outside the testplan tables that own it
+  MODULE   a module under `src/python/` is named nowhere in the folder map (`doc_registry`)
+  TOTAL    the suite count `folder.md` states is not the count it has (`doc_registry`)
 
 Version agreement is not checked here: `version_consistency` owns it.
 
@@ -29,7 +31,8 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from lib import _config, _docfiles, _errors, _fsutil, _mdutil
+from audit import doc_registry as _registry
+from lib import _config, _docfiles, _docvalues, _errors, _fsutil, _mdutil
 from lib import layout as _layout
 
 REPO_ROOT = os.path.normpath(os.path.join(_config.TOOLCHAIN_ROOT, ".."))
@@ -84,7 +87,7 @@ LEDGER_DOCS = ("changelog.md", "review-findings.md")
 # testplan headings that own the gate-level axis; everywhere else the level is
 # repeated, and a repeated level drifts from the one that is checked
 LEVEL_SECTIONS = ("2.1", "2.2")
-CHAPTER_TABLES = ("packages", "titles", "numbering", "coverage")
+CHAPTER_TABLES = ("packages", "titles", "numbering", "coverage", "generated_blocks")
 
 
 PLAN_DIR = "plan"
@@ -751,6 +754,30 @@ def check_layout_keys(book_root: str | None = None) -> list[dict]:
     ]
 
 
+def check_manual_values(
+    files: list[str] | None = None, values: dict[str, tuple[float, float]] | None = None
+) -> list[dict]:
+    """A number the manual writes for a key is the number the configuration resolves.
+
+    A reader judges "how far below the baseline may the EPUB size fall" by the number in
+    the manual, and that number is written by hand while the value lives in
+    configuration: one global `0.9`→`0.9-dev` replacement rewrote two thresholds
+    (`epub_size_ratio` as `0.9-dev5`, `layout_body_min_ratio` as `0.9-dev`) and every
+    gate stayed green, because the key checks above only see that a key is *mentioned*.
+    Which positions count as stating a value, and which numbers are skipped, is
+    `lib/_docvalues.py`'s job; this check reports what it finds.
+    """
+    return [
+        {
+            "kind": "VALUE",
+            "file": os.path.relpath(path, REPO_ROOT),
+            "line": lineno,
+            "detail": f"key={name} doc={written:g} config={effective:g}",
+        }
+        for path, lineno, name, written, effective in _docvalues.mismatches(files, values)
+    ]
+
+
 def check_paths(files: list[str], repo_root: str | None = None) -> list[dict]:
     out = []
     for path in files:
@@ -896,6 +923,7 @@ def main(argv: list[str] | None = None) -> int:
         + check_levels(files)
         + check_manual_scope()
         + check_managements()
+        + _registry.findings()
         + check_numbering(files)
         + check_deliver(files)
         + check_prefixes(files)
@@ -906,6 +934,7 @@ def main(argv: list[str] | None = None) -> int:
         + check_project_names(files)
         + check_style_keys()
         + check_layout_keys()
+        + check_manual_values()
     )
 
     if args.json:

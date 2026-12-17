@@ -24,6 +24,29 @@ include = ["lib*", "audit*", "ingest*", "render*", "manuscript*", "core*", "app*
 [tool.setuptools.package-data]
 "lib" = ["*.json"]
 
+[tool.coverage.report]
+# What the denominator counts. A module's `main()` is a CLI shell — argument parsing,
+# a dispatch, the printing of the result — so counting it asks for tests of `argparse`
+# rather than of the module, and a tool with a well-tested body still scores low. The
+# `if __name__ == "__main__":` guard and its body are the same shell one level up and
+# are already in coverage's own default list, which this key replaces: the rest of the
+# defaults are repeated here for that reason, and only `main()` is added.
+exclude_lines = [
+    "pragma: no cover",
+    "def __repr__",
+    "if self.debug:",
+    "if settings.DEBUG",
+    "raise AssertionError",
+    "raise NotImplementedError",
+    "if 0:",
+    "if __name__ == .__main__.:",
+    "if TYPE_CHECKING:",
+    "class .*\\bProtocol\\):",
+    "@(abc\\.)?abstractmethod",
+    # a whole module-level `main()`: the matched line opens a block, so its body goes with it
+    "^def main\\(",
+]
+
 [tool.ruff]
 line-length = 100
 extend-exclude = ["data", "dist", "build"]

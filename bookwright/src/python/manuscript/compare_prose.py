@@ -40,7 +40,7 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from lib import _config, _fsutil, _mdutil
+from lib import _config, _fsutil, _mdutil, _sentences
 
 IDENT = re.compile(r"`([^`\n]{2,})`")
 COORD = re.compile(r"[A-Za-z_][\w.]*\.(?:java|kt|py|go|rs|c|cs|ts):\d+(?:-\d+)?")
@@ -118,11 +118,7 @@ def fence_stripped(text: str) -> str:
 
 def sentences(text: str) -> list[str]:
     """The sentences the reading is measured in: split and filtered as the gate does."""
-    return [
-        piece.strip()
-        for piece in _mdutil.split_sentences(fence_stripped(text))
-        if len(piece.strip()) > 6
-    ]
+    return _sentences.prose_sentences(text)
 
 
 def chinese_number(run: str) -> int:
