@@ -254,10 +254,11 @@ class LanguageInventoryGoldenTest(unittest.TestCase):
                 else:
                     continue
                 for module in modules:
+                    internal = module.rsplit(".", 1)[-1].startswith("_")
                     self.assertFalse(
                         module.startswith("ingest.languages.")
-                        and module
-                        not in ("ingest.languages._base", f"ingest.languages.{language}"),
+                        and module != f"ingest.languages.{language}"
+                        and not internal,
                         f"{language}.py 跨语言复用了解析: {module}",
                     )
 

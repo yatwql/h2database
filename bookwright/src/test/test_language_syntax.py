@@ -1,0 +1,73 @@
+#!/usr/bin/env python3
+"""Shared lexical helpers for the language analyzers, tested in isolation."""
+
+from __future__ import annotations
+
+import importlib
+import os
+import sys
+import unittest
+
+TAGS = ("layer:infra", "tier:fast")
+
+TOOLS_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "python")
+if TOOLS_DIR not in sys.path:
+    sys.path.insert(0, TOOLS_DIR)
+
+_syntax = importlib.import_module("ingest.languages._syntax")
+
+
+class LexicalScanTest(unittest.TestCase):
+    def test_comments_and_strings_are_blanked_and_line_numbers_stay(self):
+        text = 'int a = 1; // 注释\nchar *s = "throw x";\n/* block\ncomment */\nint b = 2;\n'
+        code, comments = _syntax.scan(text, _syntax.LexicalSpec(strings=('"', "'")))
+        self.assertEqual([row[0] for row in comments], [1, 3])
+        self.assertEqual(comments[0][1], "注释")
+        self.assertTrue(comments[1][2])
+        self.assertNotIn("throw", code)
+        self.assertEqual(code.count("\n"), text.count("\n"))
+        self.assertIn("int b = 2;", code)
+
+    def test_multiline_and_custom_literals_are_handled(self):
+        text = 'package p\nval s = """abc // not comment"""\nval t = `x`\n// real comment\nfun f() = 1\n'
+        code, comments = _syntax.scan(
+            text, _syntax.LexicalSpec(strings=('"',), multiline=('"""', "`"))
+        )
+        self.assertEqual([row[1] for row in comments], ["real comment"])
+        self.assertIn("fun f() = 1", code)
+
+    def test_literal_end_hook_can_claim_a_language_specific_literal(self):
+        def hook(text: str, i: int) -> int | None:
+            if text.startswith("R#", i):
+                end = text.find("#", i + 2)
+                return len(text) if end < 0 else end + 1
+            return None
+
+        code, _comments = _syntax.scan(
+            'let s = R#"panic!"#;\npanic!("x");\n',
+            _syntax.LexicalSpec(strings=('"',), literal_end=hook),
+        )
+        self.assertEqual(code.count("panic!"), 1)
+        self.assertIn("panic!", code)
+
+
+class RuleRowsTest(unittest.TestCase):
+    def test_consecutive_line_comments_merge_into_one_rule_row(self):
+        comments = [(1, "Widget must never", False), (2, "be nil", False), (4, "plain note", False)]
+        rows = _syntax.rule_rows(comments)
+        self.assertEqual(rows, [{"line": 1, "text": "Widget must never be nil"}])
+
+    def test_block_comment_rows_carry_their_own_line_and_words_drive_the_filter(self):
+        comments = [(3, "This must hold", True), (8, "just a note", True)]
+        rows = _syntax.rule_rows(comments, ("must",))
+        self.assertEqual(rows, [{"line": 3, "text": "This must hold"}])
+        self.assertTrue(_syntax.states_rule("必须保持", ("必须",)))
+        self.assertFalse(_syntax.states_rule("普通注释", ("必须",)))
+
+    def test_first_quoted_returns_an_empty_string_when_nothing_is_quoted(self):
+        self.assertEqual(_syntax.first_quoted('throw new Error("boom: x");'), "boom: x")
+        self.assertEqual(_syntax.first_quoted("no literal here"), "")
+
+
+if __name__ == "__main__":
+    unittest.main()
