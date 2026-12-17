@@ -200,13 +200,18 @@ def _git_ignored(rel: str) -> bool:
     # run from the repository root and hand git a repo-relative path, otherwise a
     # path that starts with bookwright/ resolves to bookwright/bookwright/… and never matches
     repo = os.path.dirname(_config.TOOLCHAIN_ROOT)
-    try:
-        proc = subprocess.run(
-            ["git", "check-ignore", "-q", rel], cwd=repo, check=False, capture_output=True
-        )
-    except OSError:  # pragma: no cover - git missing
-        return False
-    return proc.returncode == 0
+    # a directory rule (`data/tmp/`) matches git only when the queried path carries
+    # the trailing slash; docs name the directory without it
+    for candidate in (rel, rel.rstrip("/") + "/"):
+        try:
+            proc = subprocess.run(
+                ["git", "check-ignore", "-q", candidate], cwd=repo, check=False, capture_output=True
+            )
+        except OSError:  # pragma: no cover - git missing
+            return False
+        if proc.returncode == 0:
+            return True
+    return False
 
 
 def _exists(rel: str, repo_root: str | None = None) -> bool:
