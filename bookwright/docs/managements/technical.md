@@ -44,6 +44,30 @@
                                    └──────► .epub (to_epub → verify → archive)
 ```
 
+```text
++-------------------------- 工具链（不依赖任何书 / 源码仓库 / 编程语言） -----------------------+
+|  app: cli / tui / web（渠道只做呈现）                                                           |
+|        | 动作                                                                                   |
+|        v                                                                                        |
+|  core: actions / book_choice / scaffold / settings                                              |
+|        |                          |                                                             |
+|        v                          v                                                             |
+|  ingest: digest/outline/chapters   manuscript / render / audit                                |
+|  ingest/languages/<lang>.py + 注册表（唯一语言实现处）                                          |
++-------------------------------------------------------------------------------------------------+
+       ^ 只读配置与输入                      | 只写本书目录
+       |                                      v
++-----------------------------+    +-----------------------------------------------+
+| 书配置: books/<id>/meta/    |    | 本书目录: books/<id>/manuscript, state,        |
+| book.toml [sources]/[paths] |    | baselines, cache, tmp, dist, srcref            |
++--------------+--------------+    +-----------------------------------------------+
+               | [sources].src_main + languages
+               v
++-----------------------------+
+| 被分析源码树（外部输入）    |
++-----------------------------+
+```
+
 三条不变量决定了整张图：
 
 1. **手稿是唯一可编辑的内容源**。状态、基线、产物都由它派生，改动只能发生在手稿。
@@ -99,6 +123,17 @@
 | 书与源码编程语言松耦合 | 书籍只声明 `[sources].languages`、`package_prefix` 与树级 `suffixes`；语言实现只在 `ingest/languages/<lang>.py` + 注册表一行；章节组织、门禁、渲染与语言无关 | 两张后缀表（`lib/_defaults/base.json`、`core/scaffold.py`）与适配器注册表一致性测试（`test_source_suffix_registry.py`，注册新适配器即红）+ 黄金锁/契约测试 |
 | 多书松耦合与渠道一致 | 书与书只共享树级 `data/config`、`data/language`、`data/templates` 与文档树；每本书的配置、手稿、state/baselines/cache/tmp/dist/srcref 独立；选书由 `core/book_choice.py` 统一，CLI/TUI/Web 只做呈现 | `lib/_books.py` 与 `_config` 的容器目录判定 + 两书路径/词表隔离测试 + `test_app_cli_flags`/`test_app_tui_interaction`/`test_app_web` 三渠道回归 |
 
+```text
+   工具链代码（无书名、仓库名、包前缀、章节名硬编码）
+        |  只读书级配置
+        v
+   books/<书标识>/meta/book.toml
+        |-- [sources].languages ----> ingest/languages/<lang>.py + 注册表
+        |-- [sources].src_main -----> 被分析源码树（任意仓库）
+        |-- [chapters]/[paths] ------> 本书章节与目录布局
+        `-- 与树共享 data/config（阈值）、data/language（词表）、data/templates（文案）
+```
+
 判据的取向是「换一本就换配置」：书级内容缺失时按「未配置」处理并报告，不静默套用另一本书的东西；
 让这两条失效的唯一方式是有人把书的内容写进代码，而那正是机检要拦的。
 
@@ -124,6 +159,30 @@
 `[paths]` 的每个键相对于**书根**（`books/<书标识>`）；书之间不共享 `state/`、`baselines/`、`cache/`、`tmp/`、`dist/`、`srcref/` 与派生报告。
 选择优先级由 `lib/_config_load.discover_root()` 与 `core/book_choice.py` 统一：`--book <书标识|路径>`（导入前由参数预解析）> `BOOK_ROOT` > 容器内 `books/.active` 记录的最近选择 > 仅一本时直接使用；仍有多本则报错并列出目录名与书名。
 TUI 选书屏（`app/book_picker.py`）与切换书籍写入 `.active`，CLI 无选择时列出书目并要求 `--book`，Web 启动绑定书并提供页面书单；渠道只负责呈现，不各自发明选择规则。`.active` 只记录目录名，不携带或合并任何一本书的配置。
+
+```text
+启动 / 任意入口
+  |
+  |-- [1] 命令行 --book <目录名|路径> --有效?--> 打开该书
+  |        \ 否
+  |-- [2] 环境变量 BOOK_ROOT --------有效?---> 打开该书
+  |        \ 否
+  |-- [3] 容器内恰好只有一本书 ------> 打开该书
+  |        \ 否
+  |-- [4] books/.active 记录的书 ----有效?---> 打开该书
+  |        \ 否
+  `-- [5] 多本且无选择 --> 交互终端: 选书屏；非交互: 列出书名+目录名并报错
+```
+
+每本书的隔离边界：
+
+```text
+books/<书标识>/
+  meta/                本书身份、[sources]、章节、[paths]（只属于本书）
+  manuscript/          只属于本书的手稿
+  state/ baselines/ cache/ tmp/ dist/ srcref/   均为本书私有，不跨书共享
+data/config/ data/language/ data/templates/     树级共享策略、语言包、模板
+```
 
 目录树、文件归属与清理规则只有一处：`folder.md`。本节只说明设计上依赖它的两个事实——
 `data/` 下同名文件按书解析（`_config` 的路径层），`dist/` 与 `books/<书标识>/cache/` 可再生、
@@ -650,6 +709,18 @@ lint 的规则集只在书的 `pyproject.toml` 声明（`line-length`、`select`
 ### 4.7 渠道层
 
 渠道层只呈现与转发：选书规则、`.active` 记忆与书目解析统一由 `core.book_choice` 提供，TUI/CLI/Web 的差异只在交互形态（选书屏/列表提示/页面书单），不各自实现选择逻辑；任何渠道都不得写另一本书的配置或状态。
+
+```text
+  +-------+     +-------+     +-------+        +---------------------+
+  |  CLI  |     |  TUI  |     |  Web  |        |  core.book_choice   |
+  +---+---+     +---+---+     +---+---+        | list / resolve /    |
+      |  列表提示    | 选书屏      | 页面书单      | remember(.active)   |
+      +-------------+-------------+----------> +----------+----------+
+                                                          | 选定书根
+                                                          v
+                                                  core.actions --> 本书状态与产物
+```
+
 
 三个渠道共用 `core/actions.py`（动作执行）、`core/menu.py`（菜单模型与回报）、
 `core/settings.py`（可改配置与校验）。参数也只在一处定义：会改写手稿的 `analyze` 类动作
