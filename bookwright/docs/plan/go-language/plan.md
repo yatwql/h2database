@@ -46,3 +46,4 @@ bookwright/.venv/bin/python bookwright/src/python/ingest/outline.py     # 真实
 ## 验收记录
 
 - Boltdb 真实 Go 树（srcref 下的 Boltdb 克隆目录）：`digest` 34 文件 / 12,460 行（扫描 34 文件 / 12,426 行，差值为首行计数口径），3 包；`outline` 3 包均归属 `ch1-overview.md`；`source_refs` 74/74 通过；`structure.py` 仅余骨架稿索引/术语表内容量待补。
+- 解析加强后重验：`bolt` 包摘要为 `doc.go` 的包文档（不再误取 `bolt_386.go` 的 `maxMapSize…`），49 个单元按声明上方注释得到各自摘要；具名类型/别名（如 `pgid`、`txid`）进入单元；`panic` 原因取恐慌消息中的字符串（含 rune 字面量场景）。
