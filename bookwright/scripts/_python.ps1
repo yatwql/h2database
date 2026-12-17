@@ -10,7 +10,7 @@
 
 $BookDir = Split-Path -Parent $PSScriptRoot
 
-# The gates print ✅/❌ and box-drawing characters. A Windows console defaults to a
+# The gates print check marks and box-drawing characters. A Windows console defaults to a
 # legacy code page, and the first such line killed the run with UnicodeEncodeError
 # before any gate result existed (the first dev-push CI run showed exactly that).
 # Both variables cover the child processes this wrapper launches.
@@ -25,12 +25,12 @@ if ($env:PYTHON) {
     $Python = $VenvPython
 } elseif ($env:BOOK_ALLOW_SYSTEM_PYTHON) {
     $Python = 'python'
-    Write-Warning "venv 缺失，按 BOOK_ALLOW_SYSTEM_PYTHON 用 $Python"
+    Write-Host "info: using system python $Python because BOOK_ALLOW_SYSTEM_PYTHON is set"
 } else {
     $SystemPython = Get-Command python -ErrorAction SilentlyContinue
     if ($SystemPython) {
         $Python = $SystemPython.Source
-        Write-Warning "no usable .venv\Scripts\python.exe; using system $Python (run bootstrap.ps1)"
+        Write-Host "info: using system python $Python (no .venv)"
     } else {
         Write-Error 'no .venv\Scripts\python.exe and no python on PATH (run bookwright\scripts\bootstrap.ps1; or set PYTHON, or BOOK_ALLOW_SYSTEM_PYTHON=1)'
         exit 2

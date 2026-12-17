@@ -259,6 +259,15 @@ def _book_banner() -> str:
     return f"{title}（v{version}）" if version else title
 
 
+def _remember_choice(book: str) -> None:
+    """Keep the Web's latest book choice as the container default for non-interactive tools."""
+    if not book:
+        return
+    from core import book_choice
+
+    book_choice.remember(book)
+
+
 def book_choices() -> dict:
     """Books this console can work on, plus the one it started with."""
     active = _config.current().root
@@ -451,6 +460,7 @@ class Handler(server.BaseHTTPRequestHandler):
         if book and not _config.config_file_of(book):
             self._json(400, {"code": 2, "output": f"没有找到 book.toml：{book}"})
             return
+        _remember_choice(book)
         if action == "llm-ask":
             kwargs = {"prompt": str(payload.get("prompt", ""))}
         elif action in actions.ANALYZE_ACTIONS:
@@ -482,6 +492,7 @@ class Handler(server.BaseHTTPRequestHandler):
         if book and not _config.config_file_of(book):
             self._json(400, {"code": 2, "output": f"没有找到 book.toml：{book}"})
             return
+        _remember_choice(book)
         try:
             with ACTION_LOCK:
                 code, text = actions.run(
