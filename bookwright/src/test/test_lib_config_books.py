@@ -569,6 +569,24 @@ files = ["ch1.md"]
         self.assertIn(alpha, listed)
         self.assertIn(os.path.join(self.tree, "data", "books", "beta"), listed)
 
+    def test_remembered_book_is_the_default_and_isolation_holds(self):
+        from lib import _books
+
+        alpha = self.container_book("alpha", '[sources]\npackage_prefix = "com.alpha"\nlanguages = []')
+        beta = self.container_book("beta", '[toolchain]\nbook_vocabulary = ["Beta 专属"]')
+        _books.remember_active_book(self.tree, beta)
+        try:
+            self.assertEqual(_config.discover_root(self.tree), beta)
+            self.assertEqual(_config.Config(_config.discover_root(self.tree)).book_vocabulary, ("Beta 专属",))
+            self.assertEqual(_config.Config(alpha).sources["package_prefix"], "com.alpha")
+            self.assertNotIn("package_prefix", _config.Config(beta).sources)
+            _books.remember_active_book(self.tree, alpha)
+            self.assertEqual(_config.discover_root(self.tree), alpha)
+        finally:
+            active = os.path.join(self.tree, "data", "books", ".active")
+            if os.path.exists(active):
+                os.remove(active)
+
     def test_a_new_book_is_created_inside_the_container(self):
         """`bookctl new` from a container adds a sibling book, not a nested tree."""
         from core import scaffold

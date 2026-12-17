@@ -396,6 +396,7 @@ class BookPickTest(unittest.TestCase):
             chosen = self.pick.choose(self.tree, [], {})
         self.assertEqual(os.path.basename(chosen), "beta")
         self.assertIn("Alpha", stderr.getvalue())
+        self.assertTrue(os.path.isfile(os.path.join(self.tree, "books", ".active")))
 
 
 class NewBookDefaultsTest(unittest.TestCase):
