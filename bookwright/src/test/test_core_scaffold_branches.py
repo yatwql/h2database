@@ -382,14 +382,16 @@ class BookPickTest(unittest.TestCase):
         self.assertEqual(caught.exception.code, 2)
 
     def test_an_interactive_choice_prints_the_selected_root(self):
-        stdin = io.StringIO("2\n")
+        stdin = io.StringIO()
         stderr = io.StringIO()
+        keys_seen = iter([self.pick.keys.KEY_DOWN, self.pick.keys.KEY_ENTER])
         with (
             mock.patch.object(self.pick.sys, "stdin", stdin),
             mock.patch.object(self.pick.sys, "stdout", io.StringIO()),
             mock.patch.object(self.pick.sys, "stderr", stderr),
             mock.patch.object(self.pick.sys.stdin, "isatty", lambda: True, create=True),
             mock.patch.object(self.pick.sys.stdout, "isatty", lambda: True, create=True),
+            mock.patch.object(self.pick.keys, "read_key", lambda: next(keys_seen)),
         ):
             chosen = self.pick.choose(self.tree, [], {})
         self.assertEqual(os.path.basename(chosen), "beta")
