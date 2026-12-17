@@ -7,6 +7,7 @@ import argparse
 import io
 import json
 import os
+import re
 import subprocess
 import sys
 import tempfile
@@ -156,7 +157,8 @@ class ReleaseTest(unittest.TestCase):
         self.assertEqual(self.mod.release_version(), str(versions["tool"]))
         name = os.path.basename(self.mod.manifest_path())
         self.assertEqual(name, f"release-{versions['tool']}.json")
-        self.assertNotIn(str(versions["doc"]), name)
+        doc_version = str(versions["doc"])
+        self.assertNotRegex(name, rf"(?<!\d){re.escape(doc_version)}(?!\d)")
 
     def test_the_book_version_is_context_not_identity(self):
         self.build_artifacts()
