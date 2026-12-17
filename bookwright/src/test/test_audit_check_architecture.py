@@ -195,8 +195,9 @@ class ArchitectureRulesTest(unittest.TestCase):
     # -- book identity ----------------------------------------------------
     def test_book_identity_literal_is_reported_by_the_vocabulary_rule(self):
         """The identity strings live in the book's vocabulary; one rule covers them."""
-        with mock.patch.object(self.mod, "_config") as config:
-            config.BOOK_VOCABULARY = ("h2-source-code-analysis",)
+        with mock.patch.object(
+            self.mod._bookdecl, "book_vocabulary", return_value=("h2-source-code-analysis",)
+        ):
             problems = self.mod._book_literal_problems(
                 "render/x.py", "x", 'MERGED = "h2-source-code-analysis.md"'
             )
@@ -204,8 +205,9 @@ class ArchitectureRulesTest(unittest.TestCase):
         self.assertIn("h2-source-code-analysis", problems[0])
 
     def test_a_generic_name_passes(self):
-        with mock.patch.object(self.mod, "_config") as config:
-            config.BOOK_VOCABULARY = ("h2-source-code-analysis",)
+        with mock.patch.object(
+            self.mod._bookdecl, "book_vocabulary", return_value=("h2-source-code-analysis",)
+        ):
             self.assertEqual(
                 self.mod._book_literal_problems("render/y.py", "y", "MERGED = _config.MERGED_NAME"),
                 [],
