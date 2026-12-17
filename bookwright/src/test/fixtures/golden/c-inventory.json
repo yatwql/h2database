@@ -43,7 +43,7 @@
       "widget_render"
      ],
      "api_lines": {
-      "widget_render": 20
+      "widget_render": 18
      },
      "file": "widget.h",
      "kind": "struct",
@@ -59,7 +59,7 @@
       "widget_render"
      ],
      "api_lines": {
-      "widget_render": 20
+      "widget_render": 18
      },
      "file": "widget.h",
      "kind": "enum",

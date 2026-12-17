@@ -36,6 +36,32 @@
      "public_methods": 6,
      "rel": "src/main/kotlin/com/example/Widget.kt",
      "summary": "A widget that renders one row of the table."
+    },
+    {
+     "api": [
+      "check",
+      "fail",
+      "helper",
+      "helperCall",
+      "lookup",
+      "render"
+     ],
+     "api_lines": {
+      "check": 14,
+      "fail": 12,
+      "helper": 19,
+      "helperCall": 25,
+      "lookup": 22,
+      "render": 9
+     },
+     "file": "Widget.kt",
+     "kind": "type",
+     "lines": 26,
+     "name": "Registry",
+     "public": true,
+     "public_methods": 6,
+     "rel": "src/main/kotlin/com/example/Widget.kt",
+     "summary": "A widget that renders one row of the table."
     }
    ],
    "depends_on": {
@@ -69,18 +95,19 @@
    "path": "src/main/kotlin/com/example",
    "paths": [
     {
-     "broken_at": "Registry.lookup",
+     "broken_at": "",
      "entry": "helperCall",
      "entry_line": 25,
      "entry_rel": "src/main/kotlin/com/example/Widget.kt",
-     "hops": 0,
+     "hops": 1,
      "sink": "Registry.lookup",
-     "sink_line": 25,
+     "sink_line": 22,
      "sink_rel": "src/main/kotlin/com/example/Widget.kt"
     }
    ],
    "public_classes": [
-    "Widget"
+    "Widget",
+    "Registry"
    ],
    "summary": "A widget that renders one row of the table."
   }

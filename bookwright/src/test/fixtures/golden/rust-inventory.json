@@ -24,8 +24,28 @@
      },
      "file": "core.rs",
      "kind": "item",
-     "lines": 22,
+     "lines": 27,
      "name": "Engine",
+     "public": true,
+     "public_methods": 3,
+     "rel": "src/core.rs",
+     "summary": "Drives widgets through a pipeline."
+    },
+    {
+     "api": [
+      "check",
+      "crash",
+      "run"
+     ],
+     "api_lines": {
+      "check": 19,
+      "crash": 15,
+      "run": 9
+     },
+     "file": "core.rs",
+     "kind": "item",
+     "lines": 27,
+     "name": "Status",
      "public": true,
      "public_methods": 3,
      "rel": "src/core.rs",
@@ -82,7 +102,7 @@
      "text": "true"
     }
    ],
-   "lines": 38,
+   "lines": 43,
    "path": "src",
    "paths": [
     {
@@ -98,6 +118,7 @@
    ],
    "public_classes": [
     "Engine",
+    "Status",
     "Widget"
    ],
    "summary": "Drives widgets through a pipeline."
@@ -105,7 +126,7 @@
  },
  "totals": {
   "files": 2,
-  "lines": 38,
+  "lines": 43,
   "packages": 1
  }
 }

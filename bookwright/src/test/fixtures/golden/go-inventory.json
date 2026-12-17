@@ -13,41 +13,45 @@
    "classes": [
     {
      "api": [
-      "Fail",
-      "Render",
-      "reset"
+      "Render"
      ],
      "api_lines": {
-      "Fail": 19,
-      "Render": 15,
-      "reset": 16
+      "Render": 14
      },
      "file": "widget.go",
      "kind": "type",
      "lines": 22,
      "name": "Widget",
      "public": true,
-     "public_methods": 3,
+     "public_methods": 1,
      "rel": "pkg/widget/widget.go",
      "summary": "Package widget renders table rows."
     },
     {
-     "api": [
-      "Fail",
-      "Render",
-      "reset"
-     ],
-     "api_lines": {
-      "Fail": 19,
-      "Render": 15,
-      "reset": 16
-     },
+     "api": [],
+     "api_lines": {},
      "file": "widget.go",
      "kind": "type",
      "lines": 22,
      "name": "hidden",
      "public": false,
-     "public_methods": 3,
+     "public_methods": 0,
+     "rel": "pkg/widget/widget.go",
+     "summary": "Package widget renders table rows."
+    },
+    {
+     "api": [
+      "Fail"
+     ],
+     "api_lines": {
+      "Fail": 19
+     },
+     "file": "widget.go",
+     "kind": "function",
+     "lines": 22,
+     "name": "Fail",
+     "public": true,
+     "public_methods": 1,
      "rel": "pkg/widget/widget.go",
      "summary": "Package widget renders table rows."
     }
@@ -78,7 +82,8 @@
    "path": "pkg/widget",
    "paths": [],
    "public_classes": [
-    "Widget"
+    "Widget",
+    "Fail"
    ],
    "summary": "Package widget renders table rows."
   }

@@ -196,6 +196,42 @@ class TestAnalyzers(unittest.TestCase):
             self.assertGreater(inventory["totals"]["lines"], 0, language)
 
 
+    def test_go_functions_and_receiver_methods_are_separate_units(self):
+        package = next(iter(self.analyze("go", "mini-go")["packages"].values()))
+        units = {u["name"]: u for u in package["classes"]}
+        self.assertEqual(units["Fail"]["kind"], "function")
+        self.assertTrue(units["Fail"]["public"])
+        self.assertIn("Render", units["Widget"]["api"])
+        self.assertNotIn("Fail", units["Widget"]["api"])
+
+    def test_kotlin_lists_every_top_level_type_in_the_file(self):
+        package = self.analyze("kotlin", "mini-kotlin")["packages"]["com.example"]
+        names = {u["name"] for u in package["classes"]}
+        self.assertIn("Widget", names)
+        self.assertIn("Registry", names)
+
+    def test_rust_lists_every_item_and_keeps_per_item_visibility(self):
+        package = self.analyze("rust", "mini-rust")["packages"]["src"]
+        names = {u["name"] for u in package["classes"]}
+        self.assertTrue({"Widget", "Engine", "Status"} <= names)
+        path = os.path.join(self.tmp.name, "mixed.rs")
+        with open(path, "w", encoding="utf-8") as fh:
+            fh.write("pub struct Open;\nstruct Hidden;\n")
+        units = {u.name: u for u in languages.get("rust").parse(path).units}
+        self.assertTrue(units["Open"].public)
+        self.assertFalse(units["Hidden"].public)
+
+    def test_c_ignores_commented_out_includes_and_types(self):
+        root = os.path.join(self.tmp.name, "c-comments")
+        os.makedirs(root)
+        with open(os.path.join(root, "commented.c"), "w", encoding="utf-8") as fh:
+            fh.write('/* #include "ghost.h" */\n// struct Ghost { };\nint real(void) { return 0; }\n')
+        inventory = languages.get("c").analyze(root)
+        package = next(iter(inventory["packages"].values()))
+        self.assertEqual(package["depends_on"], {})
+        self.assertEqual(package["classes"], [])
+
+
 class JavaFailureAndInvariantTest(unittest.TestCase):
     """The two per-package facts a Java tree yields: what it raises, what must hold."""
 

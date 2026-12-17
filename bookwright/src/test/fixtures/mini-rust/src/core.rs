@@ -19,3 +19,8 @@ pub fn crash() {
 pub fn check() {
     assert!(true);
 }
+
+/// The engine status.
+pub enum Status {
+    Ready,
+}
