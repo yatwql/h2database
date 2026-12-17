@@ -367,7 +367,13 @@ class TwoBooksTest(unittest.TestCase):
         prefix is the case that made it explicit: a default carrying one book's package
         name is read by every book that opts into the defaults.
         """
-        words = [str(word) for word in _config.BOOK_VOCABULARY]
+        words: list[str] = []
+        for root in _config.candidate_books():
+            try:
+                words += [str(word) for word in _config.Config(root).book_vocabulary]
+            except _config.ConfigError:
+                continue
+        words = sorted(set(words))
         self.assertTrue(words)
         offenders: list[str] = []
         for folder, _dirs, files in os.walk(_config.default_path("")):
@@ -586,6 +592,19 @@ files = ["ch1.md"]
             active = os.path.join(self.tree, "data", "books", ".active")
             if os.path.exists(active):
                 os.remove(active)
+
+    def test_two_books_keep_their_state_and_artifact_paths_apart(self):
+        alpha = self.container_book("alpha")
+        beta = self.container_book("beta")
+        first, second = _config.Config(alpha), _config.Config(beta)
+        for key in ("state", "cache", "tmp", "srcref"):
+            self.assertNotEqual(
+                getattr(first, f"{key}_dir")(), getattr(second, f"{key}_dir")(), key
+            )
+        self.assertNotEqual(first.manuscript_dir, second.manuscript_dir)
+        self.assertNotEqual(first.dist_dir, second.dist_dir)
+        self.assertTrue(first.state_dir().startswith(alpha))
+        self.assertTrue(second.state_dir().startswith(beta))
 
     def test_a_new_book_is_created_inside_the_container(self):
         """`bookctl new` from a container adds a sibling book, not a nested tree."""
