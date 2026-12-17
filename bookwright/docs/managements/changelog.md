@@ -11,6 +11,7 @@
 
 - **语言分析器底座抽象与 Java 保障**：新增 `ingest/languages/_syntax.py` 作为共享词法基础能力（注释/字面量扫描、规则注释块归并与不变量行构造、首个字面量提取、不变量词表匹配），由 `LexicalSpec` 按语言配置注释标记、单/多行字面量与转义规则，Go/Kotlin/Python/Rust/C 适配器复用该底座，Java 解析接入共享不变量词表与规则判定并保持输出逐字节不变；新增 `java-edge` 夹具与黄金锁覆盖 Javadoc/包文档/throws/assert/注释忽略，`test_language_syntax.py` 覆盖扫描器、`literal_end` 钩子与规则行归并。
 
+- **新建书克隆后回填源路径**：TUI 克隆 `[sources].repo` 成功后将书内相对路径写入 `[sources].src_main`；未配置源树的书在版本摘要中显示空源版本而不是抛 `missing [sources].src_main`，可正常进入 TUI。
 - **多书启动选择**：`launch.sh`/`bookctl` 在容器多本书且未给 `--book`/`BOOK_ROOT` 时，先以 TUI 菜单列出书单（↑↓/数字/Enter/q）再把选中书根交给应用，不再在导入配置时抛 traceback；非交互环境列出书目并提示 `--book`。
 - **修复新建书籍布局与输入**：`bookctl new`/TUI 新建书默认落在当前书库的同级 `books/<目录名>/meta/book.toml`，不再嵌套进当前书的 `meta/` 下；TUI 依次询问书名、目录名（默认由书名派生）、编程语言（必填，按最新语言列表编号或名称选择）与源码，书级 `[sources].languages` 按所选语言写入；非法字符或目录冲突给出中文提示，创建失败清理目标目录；新书按标准容器结构生成 `meta/manuscript/baselines/state/tmp/cache/dist/srcref` 目录并在 `[paths]` 声明 `srcref/state/tmp/cache/baselines/docs/templates/library`，克隆源码落书根 `srcref/`；菜单绘制以换行收尾，输入提示不再叠在帮助行后面。
 - **多语言分析能力增强**：Go 把包级函数与接收者方法分开成单元（不再把文件内所有方法挂到每个类型）；Kotlin 列出文件中全部顶层类型；Rust 列出全部项并按项判定 `pub`（不再因存在 public 项丢掉 private 项）；C 的 include/类型/原型解析改在去注释代码上进行并支持跨行原型；Python 语法错误文件仍统计行数。
