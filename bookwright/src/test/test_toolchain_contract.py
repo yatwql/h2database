@@ -279,5 +279,16 @@ class StepCategoryTest(unittest.TestCase):
         self.assertEqual(tool("check_architecture")._category_problems(), [])
 
 
+    def test_powershell_wrappers_are_ascii(self):
+        """Windows PowerShell 5.1 reads BOM-less scripts as ANSI; keep wrappers ASCII."""
+        scripts = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), "scripts")
+        for name in sorted(os.listdir(scripts)):
+            if not name.endswith(".ps1"):
+                continue
+            with open(os.path.join(scripts, name), "rb") as fh:
+                data = fh.read()
+            self.assertTrue(all(byte < 128 for byte in data), f"{name} has non-ASCII bytes")
+
+
 if __name__ == "__main__":
     unittest.main()
