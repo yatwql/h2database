@@ -76,7 +76,7 @@ back_glob = "back/*.md"
 # 这本书读哪棵树、以哪个包前缀认坐标、收录哪些语言：都是书自己的事实，所以写在这里。
 # `bookctl analyze` 填 src_main；换一本书就换这一段，树级 base.json 只留后缀表。
 src_main = ""
-languages = []
+languages = {languages}
 package_prefix = ""
 
 [toolchain]
@@ -170,8 +170,8 @@ def rel_paths(target: str) -> dict[str, str]:
         shared = os.path.relpath(_config.tree_root_of(target), os.path.abspath(target))
         return {
             "manuscript": "manuscript",
-            "book": "book",
-            "templates": "templates",
+            "book": "meta",
+            "templates": os.path.join(shared, "data", "templates"),
             "config": os.path.join(shared, "data", "config"),
             "language": os.path.join(shared, "data", "language"),
         }
@@ -296,29 +296,17 @@ def style_for(lang: str) -> dict:
     return style
 
 
-def scaffold(target: str, title: str, lang: str, copy_manuscript: bool) -> list[str]:
-    """Create the four document-side files (and optionally the chapters)."""
-    target = os.path.abspath(target)
-    created: list[str] = []
-    slug = os.path.basename(target.rstrip(os.sep)) or "book"
-    # The two refusals run first: they name the file that will not parse, and the
-    # layout question below needs the active book's configuration to answer.
-    base_config = _base_config()
-    style_config = style_for(lang)
-    rel = rel_paths(target)
-
-    def write(rel: str, text: str) -> None:
-        path = os.path.join(target, rel)
-        _fsutil.ensure_dir(path)
-        if os.path.exists(path):
-            return
-        _fsutil.write_text(path, text)
-        created.append(rel)
-
+def _write_book_files(
+    write, rel, target, title, slug, lang, source_lang, base_config, style_config
+) -> None:
     write(
         f"{rel['book']}/book.toml",
         BOOK_TOML_TEMPLATE.format(
-            title=title, slug=slug, manuscript=rel["manuscript"], book=rel["book"]
+            title=title,
+            slug=slug,
+            manuscript=rel["manuscript"],
+            book=rel["book"],
+            languages=json.dumps([source_lang] if source_lang else []),
         ),
     )
     write(f"{rel['templates']}/templates.toml", _fsutil.read_text(template_source()))
@@ -341,6 +329,32 @@ def scaffold(target: str, title: str, lang: str, copy_manuscript: bool) -> list[
     write(f"{rel['manuscript']}/front/.keep", "")
     write(f"{rel['manuscript']}/back/glossary.md", "# 术语表\n\n## A\n")
     write(f"{rel['manuscript']}/back/index.md", "# 索引\n\n## A\n")
+
+
+def scaffold(
+    target: str, title: str, lang: str, copy_manuscript: bool, source_lang: str = ""
+) -> list[str]:
+    """Create the four document-side files (and optionally the chapters)."""
+    target = os.path.abspath(target)
+    created: list[str] = []
+    slug = os.path.basename(target.rstrip(os.sep)) or "book"
+    # The two refusals run first: they name the file that will not parse, and the
+    # layout question below needs the active book's configuration to answer.
+    base_config = _base_config()
+    style_config = style_for(lang)
+    rel = rel_paths(target)
+
+    def write(rel: str, text: str) -> None:
+        path = os.path.join(target, rel)
+        _fsutil.ensure_dir(path)
+        if os.path.exists(path):
+            return
+        _fsutil.write_text(path, text)
+        created.append(rel)
+
+    _write_book_files(
+        write, rel, target, title, slug, lang, source_lang, base_config, style_config
+    )
 
     if copy_manuscript:
         source_dir = _config.MANUSCRIPT_DIR
@@ -514,17 +528,55 @@ def write_content_workflow(book_root: str) -> str:
     return path
 
 
-def create_book(name: str, source: str = "", base_dir: str = "") -> tuple[str, list[str]]:
-    """Create a book under ``<base>/<slug>``; returns (root, created files).
+def default_library_dir() -> str:
+    """The active book's library directory: where sibling books live."""
+    return _config.Config().library_dir()
 
-    The default base is the active book's ``data/book`` directory, so books created
-    from the TUI sit together and the picker finds them at once.
-    """
+
+def known_languages() -> list[str]:
+    """Source languages the tree declares suffix rules for."""
+    return sorted((_base_config().get("sources") or {}).get("suffixes", {}))
+
+
+def slug_for(name: str) -> str:
+    """Directory-name default derived from a book title."""
     slug = "".join(ch if ch.isalnum() or ch in "-_" else "-" for ch in name.strip().lower())
-    slug = slug.strip("-") or "book"
-    base = base_dir or os.path.join(_config.current().book_dir(), "")
+    return slug.strip("-") or "book"
+
+
+def _new_book_identity(name: str, slug: str, source_lang: str) -> tuple[str, str, str]:
+    name = name.strip()
+    if not name:
+        raise ValueError("书名不能为空")
+    slug = slug.strip() if slug.strip() else slug_for(name)
+    if os.sep in slug or (os.altsep and os.altsep in slug) or slug in (".", ".."):
+        raise ValueError(f"非法目录名：{slug}")
+    languages = known_languages()
+    if source_lang:
+        source_lang = source_lang.strip().lower()
+        if source_lang not in languages:
+            raise ValueError(f"未知编程语言：{source_lang}（可选 {', '.join(languages)}）")
+    return name, slug, source_lang
+
+
+def create_book(
+    name: str,
+    source: str = "",
+    base_dir: str = "",
+    slug: str = "",
+    source_lang: str = "",
+) -> tuple[str, list[str]]:
+    """Create a sibling book under the active book's library; returns (root, created).
+
+    The default base is the library (`books/`), never the active book's own
+    directory: a new book is its own directory, not a child of the current one.
+    """
+    name, slug, source_lang = _new_book_identity(name, slug, source_lang)
+    base = base_dir or default_library_dir()
     target = os.path.abspath(os.path.join(base, slug))
-    created = scaffold(target, name.strip() or slug, "zh", copy_manuscript=False)
+    created = scaffold(
+        target, name, "zh", copy_manuscript=False, source_lang=source_lang
+    )
     workflow = write_content_workflow(target)
     if workflow:
         created.append(workflow)

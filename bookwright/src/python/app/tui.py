@@ -704,16 +704,34 @@ def handle(action: str, label: str, screen: str) -> tuple[bool, str, str]:
 
 
 def new_book(reader=input) -> str:
-    """Create a book from the menu: a name, then a directory or a git URL."""
+    """Create a book from the menu: title, directory, source language, then source."""
     name = reader("书名：").strip()
     if not name:
         return _c("已取消：书名不能为空", PALETTE["warn"])
-    source = reader("源码目录或 git 地址（可留空）：").strip()
     from core import fetch_source, scaffold  # local: the menu is not the common path
 
+    default_slug = scaffold.slug_for(name)
+    directory = reader(f"目录名（默认 {default_slug}）：").strip()
+    languages = scaffold.known_languages()
+    choices = " · ".join(f"{index}={code}" for index, code in enumerate(languages, 1))
+    answer = reader(f"编程语言（必填：{choices}，填编号或名称）：").strip()
+    if not answer:
+        return _c("已取消：编程语言必填", PALETTE["warn"])
+    language = (
+        languages[int(answer) - 1]
+        if answer.isdigit() and 1 <= int(answer) <= len(languages)
+        else answer.lower()
+    )
+    if language not in languages:
+        return _c(
+            f"新建失败：未知编程语言：{answer}（可选 {', '.join(languages)}）", PALETTE["warn"]
+        )
+    source = reader("源码目录或 git 地址（可留空）：").strip()
     try:
-        target, created = scaffold.create_book(name, source)
-    except OSError as exc:
+        target, created = scaffold.create_book(
+            name, source, slug=directory, source_lang=language
+        )
+    except (OSError, ValueError) as exc:
         return _c(f"新建失败：{exc}", PALETTE["warn"])
     message = f"已新建 {target}（{len(created)} 个文件）"
     if scaffold.is_repository(source):
