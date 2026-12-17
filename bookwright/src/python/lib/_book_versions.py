@@ -119,7 +119,30 @@ class BookVersions:
             detail = _source_version_from(path, _MANIFEST_PATTERNS[os.path.basename(path)])
             if detail:
                 return detail
-        return "unknown"
+        version = self._git_version(base)
+        return version or "unknown"
+
+    def _git_version(self, base: str) -> str:
+        """Tag or short commit of the checked-out source tree, when it is a git repo."""
+        directory = os.path.abspath(base)
+        while True:
+            if os.path.isdir(os.path.join(directory, ".git")):
+                try:
+                    result = subprocess.run(
+                        ["git", "-C", directory, "describe", "--tags", "--always"],
+                        capture_output=True,
+                        text=True,
+                        timeout=GIT_TIMEOUT,
+                        check=False,
+                    )
+                except (OSError, subprocess.SubprocessError):
+                    return ""
+                detail = result.stdout.strip()
+                return detail if result.returncode == 0 and detail else ""
+            parent = os.path.dirname(directory)
+            if parent == directory:
+                return ""
+            directory = parent
 
     def source_digest(self) -> str:
         """The content identity of the digested tree, as the inventory recorded it.
