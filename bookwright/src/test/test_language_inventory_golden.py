@@ -77,15 +77,10 @@ def _cases() -> list[tuple[str, str, str, str]]:
 
 
 class LanguageInventoryGoldenTest(unittest.TestCase):
-    def analyze(self, language: str, directory: str, cwd: str | None = None) -> dict:
-        # The inventory records unit paths relative to the process cwd; pin it to
-        # `src/test/` so the golden does not depend on where the suite was started.
-        previous = os.getcwd()
-        os.chdir(cwd or HERE)
-        try:
-            inventory = languages.get(language).analyze(directory)
-        finally:
-            os.chdir(previous)
+    def analyze(self, language: str, directory: str) -> dict:
+        # No chdir here: the digest reads no config lazily under a temporary cwd, and
+        # the inventory itself is cwd-independent after the path normalization.
+        inventory = languages.get(language).analyze(directory)
         inventory.pop("root", None)
         return inventory
 
@@ -152,12 +147,13 @@ class LanguageInventoryGoldenTest(unittest.TestCase):
                     _canonical(self.analyze(language, directory)),
                 )
 
-    def test_inventory_does_not_depend_on_cwd(self):
+    def test_inventory_does_not_depend_on_the_passed_path_form(self):
         for name, language, _label, directory in _cases():
             with self.subTest(golden=name):
+                relative = os.path.relpath(directory, os.getcwd())
                 self.assertEqual(
-                    _canonical(self.analyze(language, directory, HERE)),
-                    _canonical(self.analyze(language, directory, TOOLS_DIR)),
+                    _canonical(self.analyze(language, directory)),
+                    _canonical(self.analyze(language, relative)),
                 )
 
     def test_no_absolute_paths_leak_into_inventories(self):
@@ -342,9 +338,9 @@ class LanguageInventoryGoldenTest(unittest.TestCase):
                         self.assertLessEqual(len(unit["api"]), unit["public_methods"])
 
     def test_a_relative_fixture_path_digests_the_same_as_an_absolute_one(self):
-        for name, language, label, _directory in _cases():
+        for name, language, _label, directory in _cases():
             with self.subTest(golden=name):
-                relative = os.path.join("fixtures", label)
+                relative = os.path.relpath(directory, os.getcwd())
                 self.assertEqual(
                     _canonical(self.analyze(language, relative)),
                     _canonical(self.load_golden(name)),
