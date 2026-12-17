@@ -47,7 +47,7 @@ books/<目录名>/
   meta/book.toml                 # 身份、[paths]、[sources]（含所选编程语言）
   meta/content-process.md        # 本书的内容整改流程骨架
   manuscript/cover.md            # 封面（含源代码信息表）
-  manuscript/ch1-overview.md     # 第一章骨架
+  manuscript/ch1-topic.md     # 第一章骨架
   manuscript/front/.keep
   manuscript/back/glossary.md    # 术语表骨架
   manuscript/back/index.md       # 索引骨架
