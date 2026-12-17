@@ -479,5 +479,12 @@ class UnreadableBookChoiceTest(unittest.TestCase):
         self.assertEqual(payload["books"][0]["title"], "")
 
 
+    def test_web_remembers_the_chosen_book(self):
+        with mock.patch("core.book_choice.remember") as remember:
+            self.web._remember_choice("/tmp/book")
+            self.web._remember_choice("")
+        remember.assert_called_once_with("/tmp/book")
+
+
 if __name__ == "__main__":
     unittest.main()
