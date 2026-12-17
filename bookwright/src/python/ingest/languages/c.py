@@ -18,6 +18,7 @@ import os
 import re
 
 from ingest.languages._base import Analyzer, Module, Unit, first_sentence
+from ingest.languages._syntax import INVARIANT_LIMIT, INVARIANT_WORDS, LexicalSpec, rule_rows, scan
 from lib import _fsutil
 
 INCLUDE_RE = re.compile(r'^\s*#\s*include\s+"([^"]+)"', re.MULTILINE)
@@ -38,85 +39,6 @@ PROTOTYPE_RE = re.compile(
 KIND_BY_TAG = {"struct": "struct", "union": "union", "enum": "enum"}
 FAILURE_RE = re.compile(r"\b(abort|exit)\s*\(")
 ASSERT_RE = re.compile(r"\bassert\s*\((.*)\)\s*;")
-INVARIANT_WORDS = ("never", "always", "must", "必须", "绝不", "只会")
-INVARIANT_LIMIT = 96
-
-
-def _code_only(text: str) -> str:
-    """Blank comments and string/char literals, keeping line breaks and offsets."""
-    out: list[str] = []
-    i, n = 0, len(text)
-    while i < n:
-        ch = text[i]
-        nxt = text[i + 1] if i + 1 < n else ""
-        if ch == "/" and nxt == "/":
-            end = text.find("\n", i)
-            end = n if end < 0 else end
-            out.append(" " * (end - i))
-            i = end
-        elif ch == "/" and nxt == "*":
-            end = text.find("*/", i + 2)
-            end = n if end < 0 else end + 2
-            out.append("".join(c if c == "\n" else " " for c in text[i:end]))
-            i = end
-        elif ch in ('"', "'"):
-            quote = ch
-            j = i + 1
-            while j < n and text[j] != quote and text[j] != "\n":
-                j += 2 if text[j] == "\\" else 1
-            j = min(j + 1, n)
-            out.append("".join(c if c == "\n" else " " for c in text[i:j]))
-            i = j
-        else:
-            out.append(ch)
-            i += 1
-    return "".join(out)
-
-
-BLOCK_COMMENT_RE = re.compile(r"/\*[\s\S]*?\*/")
-
-
-def _states_rule(text: str) -> bool:
-    lowered = text.lower()
-    return any(
-        re.search(rf"\b{word}\b", lowered) if word.isascii() else word in text
-        for word in INVARIANT_WORDS
-    )
-
-
-def _rule_comments(text: str) -> list[tuple[int, str]]:
-    """Rule-stating comment blocks as (line, text), one row per block."""
-    rows: list[tuple[int, str]] = []
-    for match in BLOCK_COMMENT_RE.finditer(text):
-        body = " ".join(
-            line.strip().lstrip("*").strip() for line in match.group(0)[2:-2].split("\n")
-        )
-        body = " ".join(body.split())
-        if _states_rule(body):
-            rows.append((text.count("\n", 0, match.start()) + 1, body[:INVARIANT_LIMIT]))
-    block: list[str] = []
-    start = 0
-
-    def flush() -> None:
-        nonlocal block
-        if block:
-            joined = " ".join(" ".join(part.split()) for part in block)
-            if _states_rule(joined):
-                rows.append((start, joined[:INVARIANT_LIMIT]))
-            block = []
-
-    for lineno, raw in enumerate(text.split("\n"), start=1):
-        line = raw.strip()
-        if line.startswith("//"):
-            if not block:
-                start = lineno
-            block.append(line[2:].strip())
-        else:
-            flush()
-    flush()
-    return sorted(rows)
-
-
 def _doc_summary(text: str) -> str:
     """First sentence of the file's leading comment block, if it has one."""
     for pattern in (BLOCK_DOC_RE, LINE_DOC_RE):
@@ -156,9 +78,12 @@ def _prototypes(text: str) -> dict[str, int]:
     return out
 
 
+C_SPEC = LexicalSpec(strings=('"', "'"))
+
+
 def _facts(text: str, rel: str) -> tuple[list[dict], list[dict]]:
     """Failure exits and rule statements for one C file."""
-    code = _code_only(text)
+    code, comments = scan(text, C_SPEC)
     failures: list[dict] = []
     invariants: list[dict] = []
     for lineno, line in enumerate(code.split("\n"), start=1):
@@ -183,8 +108,8 @@ def _facts(text: str, rel: str) -> tuple[list[dict], list[dict]]:
                     "line": lineno,
                 }
             )
-    for lineno, body in _rule_comments(text):
-        invariants.append({"kind": "comment", "text": body, "rel": rel, "line": lineno})
+    for row in rule_rows(comments, INVARIANT_WORDS):
+        invariants.append({"kind": "comment", "text": row["text"], "rel": rel, "line": row["line"]})
     invariants.sort(key=lambda row: row["line"])
     return failures, invariants
 
