@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 """Digest a source tree into a machine-readable inventory.
 
-The tree may be Java, Python or Rust (see ``ingest/languages/``). Languages come
-from ``data/config/base.json [sources].languages``; with more than one language
-the package keys are prefixed with the language (``java:<package>``) and ``by_language`` carries the
-per-language totals.
+The tree may be any language the registry under ``ingest/languages/`` registers.
+Languages come from the book's ``book.toml [sources].languages``; with more than
+one language the package keys are prefixed with the language
+(``java:<package>``) and ``by_language`` carries the per-language totals.
 
 Produces ``state/source-inventory.json`` in the book's state for the later stages
 (outline planning, chapter rendering, coverage audits).

@@ -211,14 +211,30 @@ class Analyzer:
         """Parse one file into a Module fragment."""
         raise NotImplementedError
 
+    def tree_context(self, root: str) -> object:
+        """Tree-wide facts an adapter needs before merging per-file fragments.
+
+        The default is ``None``. A language whose visibility or API surface is
+        declared in another file (C headers) computes it once here; the digest
+        loop itself stays in this class.
+        """
+        return None
+
+    def adapt(self, root: str, path: str, fragment: Module, context: object) -> Module:
+        """Hook for tree-level adjustments to one file's fragment (default: none)."""
+        return fragment
+
     def analyze(self, root: str) -> dict:
         """Digest the whole tree into the inventory structure."""
         modules: dict[str, Module] = {}
+        context = self.tree_context(root)
         for path in self.discover(root):
-            fragment = self.parse(path)
+            fragment = self.adapt(root, path, self.parse(path), context)
             # the package/module name is resolved against the analyzed root
             key = self.package_of(root, path) or fragment.package
-            target = modules.setdefault(key, Module(package=key, path=fragment.path))
+            target = modules.setdefault(
+                key, Module(package=key, path=coordinate_path(root, os.path.dirname(path)))
+            )
             speaks_for_module = (
                 not self.module_doc_file or os.path.basename(path) == self.module_doc_file
             )

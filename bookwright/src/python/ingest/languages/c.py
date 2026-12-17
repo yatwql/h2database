@@ -36,6 +36,85 @@ PROTOTYPE_RE = re.compile(
     re.MULTILINE,
 )
 KIND_BY_TAG = {"struct": "struct", "union": "union", "enum": "enum"}
+FAILURE_RE = re.compile(r"\b(abort|exit)\s*\(")
+ASSERT_RE = re.compile(r"\bassert\s*\((.*)\)\s*;")
+INVARIANT_WORDS = ("never", "always", "must", "必须", "绝不", "只会")
+INVARIANT_LIMIT = 96
+
+
+def _code_only(text: str) -> str:
+    """Blank comments and string/char literals, keeping line breaks and offsets."""
+    out: list[str] = []
+    i, n = 0, len(text)
+    while i < n:
+        ch = text[i]
+        nxt = text[i + 1] if i + 1 < n else ""
+        if ch == "/" and nxt == "/":
+            end = text.find("\n", i)
+            end = n if end < 0 else end
+            out.append(" " * (end - i))
+            i = end
+        elif ch == "/" and nxt == "*":
+            end = text.find("*/", i + 2)
+            end = n if end < 0 else end + 2
+            out.append("".join(c if c == "\n" else " " for c in text[i:end]))
+            i = end
+        elif ch in ('"', "'"):
+            quote = ch
+            j = i + 1
+            while j < n and text[j] != quote and text[j] != "\n":
+                j += 2 if text[j] == "\\" else 1
+            j = min(j + 1, n)
+            out.append("".join(c if c == "\n" else " " for c in text[i:j]))
+            i = j
+        else:
+            out.append(ch)
+            i += 1
+    return "".join(out)
+
+
+BLOCK_COMMENT_RE = re.compile(r"/\*[\s\S]*?\*/")
+
+
+def _states_rule(text: str) -> bool:
+    lowered = text.lower()
+    return any(
+        re.search(rf"\b{word}\b", lowered) if word.isascii() else word in text
+        for word in INVARIANT_WORDS
+    )
+
+
+def _rule_comments(text: str) -> list[tuple[int, str]]:
+    """Rule-stating comment blocks as (line, text), one row per block."""
+    rows: list[tuple[int, str]] = []
+    for match in BLOCK_COMMENT_RE.finditer(text):
+        body = " ".join(
+            line.strip().lstrip("*").strip() for line in match.group(0)[2:-2].split("\n")
+        )
+        body = " ".join(body.split())
+        if _states_rule(body):
+            rows.append((text.count("\n", 0, match.start()) + 1, body[:INVARIANT_LIMIT]))
+    block: list[str] = []
+    start = 0
+
+    def flush() -> None:
+        nonlocal block
+        if block:
+            joined = " ".join(" ".join(part.split()) for part in block)
+            if _states_rule(joined):
+                rows.append((start, joined[:INVARIANT_LIMIT]))
+            block = []
+
+    for lineno, raw in enumerate(text.split("\n"), start=1):
+        line = raw.strip()
+        if line.startswith("//"):
+            if not block:
+                start = lineno
+            block.append(line[2:].strip())
+        else:
+            flush()
+    flush()
+    return sorted(rows)
 
 
 def _doc_summary(text: str) -> str:
@@ -77,11 +156,45 @@ def _prototypes(text: str) -> dict[str, int]:
     return out
 
 
+def _facts(text: str, rel: str) -> tuple[list[dict], list[dict]]:
+    """Failure exits and rule statements for one C file."""
+    code = _code_only(text)
+    failures: list[dict] = []
+    invariants: list[dict] = []
+    for lineno, line in enumerate(code.split("\n"), start=1):
+        failure = FAILURE_RE.search(line)
+        if failure:
+            failures.append(
+                {
+                    "type": failure.group(1),
+                    "mode": "error",
+                    "reason": "",
+                    "rel": rel,
+                    "line": lineno,
+                }
+            )
+        assert_row = ASSERT_RE.search(line)
+        if assert_row:
+            invariants.append(
+                {
+                    "kind": "assert",
+                    "text": assert_row.group(1).strip()[:INVARIANT_LIMIT],
+                    "rel": rel,
+                    "line": lineno,
+                }
+            )
+    for lineno, body in _rule_comments(text):
+        invariants.append({"kind": "comment", "text": body, "rel": rel, "line": lineno})
+    invariants.sort(key=lambda row: row["line"])
+    return failures, invariants
+
+
 class CAnalyzer(Analyzer):
     """Digest a C tree (one package per directory, header declarations public)."""
 
     name = "c"
     suffixes = (".c", ".h")
+    invariant_words = INVARIANT_WORDS
 
     def header_surface(self, root: str) -> dict[str, tuple[set[str], dict[str, int]]]:
         """Per package: the names its headers declare, and their prototype lines.
@@ -122,6 +235,8 @@ class CAnalyzer(Analyzer):
         deps: dict[str, int] = {}
         for target in INCLUDE_RE.findall(text):
             deps[target] = deps.get(target, 0) + 1
+        rel = os.path.relpath(path)
+        failures, invariants = _facts(text, rel)
         return Module(
             package=self.package_of("", path),
             path=os.path.dirname(os.path.relpath(path)).replace(os.sep, "/"),
@@ -129,6 +244,8 @@ class CAnalyzer(Analyzer):
             lines=lines,
             depends_on=deps,
             units=units,
+            failures=failures,
+            invariants=invariants,
         )
 
     def include_package(self, root: str, path: str, target: str) -> str | None:
@@ -139,53 +256,45 @@ class CAnalyzer(Analyzer):
                 return self.package_of(root, candidate)
         return None
 
-    def analyze(self, root: str) -> dict:
-        """Digest the tree, resolving includes and public surfaces across files."""
-        surface = self.header_surface(root)
-        modules: dict[str, Module] = {}
-        for path in self.discover(root):
-            package = self.package_of(root, path)
-            fragment = self.parse(path)
-            target = modules.setdefault(package, Module(package=package, path=fragment.path))
-            target.summary = target.summary or fragment.summary
-            target.files += 1
-            target.lines += fragment.lines
-            names, prototypes = surface.get(package, (set(), {}))
-            declared = path.endswith(".h")
-            text = _fsutil.read_text_raw(path) if declared else ""
-            api = _prototypes(text) if declared else {}
-            for unit in fragment.units:
-                unit.public = declared or unit.name in names
-                if unit.public and api:
-                    unit.api = sorted(api)
-                    unit.api_lines = dict(sorted(api.items()))
-                target.units.append(unit)
-            if declared and prototypes and not target.units:
-                # a header with prototypes but no types still exposes an API
-                target.units.append(
-                    Unit(
-                        name=os.path.splitext(os.path.basename(path))[0],
-                        file=os.path.basename(path),
-                        lines=fragment.lines,
-                        public=True,
-                        kind="header",
-                        summary=fragment.summary,
-                        api=sorted(api),
-                        api_lines=dict(sorted(api.items())),
-                        rel=os.path.relpath(path),
-                    )
+    def tree_context(self, root: str) -> object:
+        return self.header_surface(root)
+
+    def adapt(self, root: str, path: str, fragment: Module, context: object) -> Module:
+        """Resolve includes and public surfaces; the digest loop stays in the base.
+
+        C has no class-qualified cross-file calls for the reading-path walk to follow,
+        so ``calls`` stays empty and the path block says nothing was recorded.
+        """
+        surface = context if isinstance(context, dict) else {}
+        package = self.package_of(root, path)
+        names, prototypes = surface.get(package, (set(), {}))
+        declared = path.endswith(".h")
+        text = _fsutil.read_text_raw(path) if declared else ""
+        api = _prototypes(text) if declared else {}
+        for unit in fragment.units:
+            unit.public = declared or unit.name in names
+            if unit.public and api:
+                unit.api = sorted(api)
+                unit.api_lines = dict(sorted(api.items()))
+        if declared and prototypes and not fragment.units:
+            # a header with prototypes but no types still exposes an API
+            fragment.units.append(
+                Unit(
+                    name=os.path.splitext(os.path.basename(path))[0],
+                    file=os.path.basename(path),
+                    lines=fragment.lines,
+                    public=True,
+                    kind="header",
+                    summary=fragment.summary,
+                    api=sorted(api),
+                    api_lines=dict(sorted(api.items())),
+                    rel=os.path.relpath(path),
                 )
-            for include in INCLUDE_RE.findall(_fsutil.read_text_raw(path)):
-                dep = self.include_package(root, path, include)
-                if dep and dep != package:
-                    target.depends_on[dep] = target.depends_on.get(dep, 0) + 1
-        return {
-            "root": os.path.abspath(root),
-            "language": self.name,
-            "totals": {
-                "packages": len(modules),
-                "files": sum(m.files for m in modules.values()),
-                "lines": sum(m.lines for m in modules.values()),
-            },
-            "packages": {name: module.as_dict() for name, module in sorted(modules.items())},
-        }
+            )
+        deps: dict[str, int] = {}
+        for include in INCLUDE_RE.findall(_fsutil.read_text_raw(path)):
+            dep = self.include_package(root, path, include)
+            if dep and dep != package:
+                deps[dep] = deps.get(dep, 0) + 1
+        fragment.depends_on = deps
+        return fragment
