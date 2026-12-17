@@ -91,7 +91,10 @@ def pushed_files() -> list[str]:
 
 def toolchain_only() -> bool:
     """Whether the pending change set touches toolchain files and no book at all."""
-    paths = [*pushed_files(), *changed_files()]
+    try:
+        paths = [*pushed_files(), *changed_files()]
+    except (OSError, subprocess.SubprocessError):
+        return False
     if not paths:
         return False
     try:
