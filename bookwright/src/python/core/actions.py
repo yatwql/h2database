@@ -377,6 +377,11 @@ def analyze(
         out.append(text)
         if code != 0:
             return code, "\n".join(out)
+    if scaffold_only:
+        code, text = _run("manuscript/cover.py")
+        out.append(text)
+        if code != 0:
+            return code, "\n".join(out)
     _code, report = _run(VOLUME_SCRIPT, "--json")
     volume_code, line = _volume_line(report)
     out.append(line)

@@ -39,7 +39,7 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from lib import _baseline, _config, _errors, _file_length, _fsutil
+from lib import _baseline, _books, _config, _errors, _file_length, _fsutil
 
 # The function-length ratchet's file. `base.json [baselines]` does not name it, so
 # `_baseline.path_for` resolves it to `<book>/baselines/function-length.json`.
@@ -197,7 +197,13 @@ def targets() -> list[tuple[str, str]]:
     # The manuscript directory comes from the book, not from a path the scanner
     # assumes: a book may keep it anywhere `[paths] manuscript` says.
     manuscript = _config.MANUSCRIPT_DIR
-    skip = _prefixes(*_config.excluded_dirs())
+    active = os.path.abspath(_config.current().root)
+    neighbours = tuple(
+        os.path.abspath(path) + os.sep
+        for path in _books.container_books(root)
+        if os.path.abspath(path) != active
+    )
+    skip = _prefixes(*_config.excluded_dirs(), *neighbours)
     docs = [
         p
         for p in glob.glob(os.path.join(root, "**", "*.md"), recursive=True)
