@@ -18,7 +18,9 @@ from lib import _books
 
 def tree_root() -> str:
     """The toolchain tree directory that owns its container of books."""
-    return os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", ".."))
+    return os.path.abspath(
+        os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "..")
+    )
 
 
 def entries(tree: str | None = None) -> list[dict[str, str]]:

@@ -246,12 +246,18 @@ def source_names() -> tuple[str, ...]:
         roots = _config.source_roots()
     except (_config.ConfigError, KeyError, TypeError):
         roots = []
+    srcref = ""
+    try:
+        srcref = os.path.basename(_config.current().srcref_dir().rstrip(os.sep))
+    except (_config.ConfigError, KeyError, TypeError):
+        srcref = ""
     for root in roots:
         raw = str(root.get("path") or "").replace("\\", "/")
-        for part in raw.split("/"):
-            if part and part not in (".", ".."):
-                names.append(part)
-                break
+        parts = [part for part in raw.split("/") if part and part not in (".", "..")]
+        if srcref and parts and parts[0] == srcref:
+            parts = parts[1:]
+        if parts:
+            names.append(parts[0])
     return tuple(sorted({name for name in names if name}))
 
 

@@ -24,7 +24,7 @@ import subprocess
 import threading
 import time
 
-from lib import _config, _llm, _log
+from lib import _config, _fsutil, _llm, _log
 
 from core import archives, progress, snapshots
 from core import snapshot_compare as compare_service
@@ -351,6 +351,12 @@ def analyze(
     """
     out = []
     llm_before = _llm.take_totals() if use_llm else None
+    first_ingest = not os.path.exists(_config.state_path("source-inventory.json"))
+    scaffold_only = first_ingest and any(
+        os.path.isfile(_config.manuscript(name))
+        and "scaffold:placeholder" in _fsutil.read_text(_config.manuscript(name))
+        for name in _config.chapter_names(include_cover=False)
+    )
     for script in ("ingest/digest.py", "ingest/outline.py", "ingest/chapters.py"):
         extra = []
         if script.endswith("chapters.py"):
@@ -361,7 +367,12 @@ def analyze(
             # land on, and a block that does not belong in that chapter (an appendix
             # does not carry a package table) must not be written on a single keypress.
             extra += ["--insert-markers"] if markers else []
-            extra += ["--refresh-facts"] if refresh else (["--force"] if force else [])
+            if refresh and scaffold_only:
+                # A brand-new book only has the placeholder chapter; there are no
+                # markers to refresh yet, so write the first marked skeleton.
+                extra += ["--force"]
+            else:
+                extra += ["--refresh-facts"] if refresh else (["--force"] if force else [])
         code, text = _run(script, *extra)
         out.append(text)
         if code != 0:

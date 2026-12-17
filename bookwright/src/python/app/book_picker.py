@@ -20,9 +20,7 @@ def choose_book(tree: str | None = None) -> int:
         print("error: 书库中没有书", file=sys.stderr)
         return 2
     remembered = book_choice.active(tree)
-    cursor = next(
-        (index for index, entry in enumerate(entries) if entry["root"] == remembered), 0
-    )
+    cursor = next((index for index, entry in enumerate(entries) if entry["root"] == remembered), 0)
     while True:
         lines = ["\n 选择书籍", ""]
         for index, entry in enumerate(entries):
@@ -42,9 +40,7 @@ def choose_book(tree: str | None = None) -> int:
             cursor = (cursor + 1) % len(entries)
         elif key == keys.KEY_ENTER or (key.isdigit() and 1 <= int(key) <= len(entries)):
             chosen = (
-                entries[cursor]["root"]
-                if key == keys.KEY_ENTER
-                else entries[int(key) - 1]["root"]
+                entries[cursor]["root"] if key == keys.KEY_ENTER else entries[int(key) - 1]["root"]
             )
             os.environ["BOOK_ROOT"] = chosen
             book_choice.remember(chosen, tree)

@@ -728,9 +728,7 @@ def new_book(reader=input) -> str:
         )
     source = reader("源码目录或 git 地址（可留空）：").strip()
     try:
-        target, created = scaffold.create_book(
-            name, source, slug=directory, source_lang=language
-        )
+        target, created = scaffold.create_book(name, source, slug=directory, source_lang=language)
     except (OSError, ValueError) as exc:
         return _c(f"新建失败：{exc}", PALETTE["warn"])
     message = f"已新建 {target}（{len(created)} 个文件）"

@@ -60,21 +60,21 @@ tools = "src/python"
 cover_image = ""
 
 [chapters]
-files = ["cover.md", "ch1-overview.md"]
+files = ["cover.md", "ch1-topic.md"]
 front_glob = "front/*.md"
 back_glob = "back/*.md"
 
 [chapters.titles]
-"ch1-overview.md" = ["{title} Overview"]
+"ch1-topic.md" = ["{title} Overview"]
 
 [chapters.numbering]
-"ch1-overview.md" = [1]
+"ch1-topic.md" = [1]
 
 [chapters.coverage]
-"ch1-overview.md" = [1]
+"ch1-topic.md" = [1]
 
 [chapters.packages]
-"ch1-overview.md" = []
+"ch1-topic.md" = []
 
 [chapters.blurbs]
 # 前言「内容概要」表的第三列，一行一章；键是章号（"1"..）或附录字母（"A"..）
@@ -123,7 +123,8 @@ COVER_MD = """# {title}
 | 源码变更 | — |
 """
 
-CHAPTER_MD = """# 第1章 {title} Overview
+CHAPTER_MD = """<!-- scaffold:placeholder -->
+# 第1章 {title} Overview
 
 > **本章导读**：本章介绍……
 
@@ -340,7 +341,7 @@ def _write_book_files(
         f"{rel['manuscript']}/cover.md",
         COVER_MD.format(title=title, date=__import__("datetime").date.today().isoformat()),
     )
-    write(f"{rel['manuscript']}/ch1-overview.md", CHAPTER_MD.format(title=title))
+    write(f"{rel['manuscript']}/ch1-topic.md", CHAPTER_MD.format(title=title))
     write(f"{rel['manuscript']}/front/.keep", "")
     write(f"{rel['manuscript']}/back/glossary.md", "# 术语表\n\n## A\n")
     write(f"{rel['manuscript']}/back/index.md", "# 索引\n\n## A\n")
@@ -367,9 +368,7 @@ def scaffold(
         _fsutil.write_text(path, text)
         created.append(rel)
 
-    _write_book_files(
-        write, rel, target, title, slug, lang, source_lang, base_config, style_config
-    )
+    _write_book_files(write, rel, target, title, slug, lang, source_lang, base_config, style_config)
     for folder in ("baselines", "state", "tmp", "cache", "dist", "srcref"):
         _fsutil.ensure_dir(os.path.join(target, folder, "x"))
 
@@ -623,9 +622,7 @@ def create_book(
     if os.path.exists(target):
         raise ValueError(f"目录已存在：{target}")
     try:
-        created = scaffold(
-            target, name, "zh", copy_manuscript=False, source_lang=source_lang
-        )
+        created = scaffold(target, name, "zh", copy_manuscript=False, source_lang=source_lang)
         workflow = write_content_workflow(target)
         if workflow:
             created.append(workflow)

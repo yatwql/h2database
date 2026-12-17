@@ -55,9 +55,12 @@ def build_outline() -> dict:
         raise SystemExit(f"error: invalid inventory {inventory_path()}: {exc}") from exc
     packages = inventory["packages"]
     words = inventory.get("invariant_words") or []
-    mapping = _config.chapter_packages()
+    mapping = dict(_config.chapter_packages())
+    names = _config.chapter_names(include_cover=False)
+    if names and packages and not any(mapping.get(name) for name in names):
+        mapping[names[0]] = sorted(packages)
     chapters = []
-    for name in _config.chapter_names(include_cover=False):
+    for name in names:
         wanted = mapping.get(name, [])
         resolved = {}
         missing = []

@@ -97,7 +97,7 @@ def ref_re(source_suffixes: tuple[str, ...]) -> re.Pattern:
 class Reference(NamedTuple):
     """A single source coordinate (`ClassName:lineno`) found in documentation."""
 
-    doc_file: str  # e.g. 'ch1-overview.md'
+    doc_file: str  # e.g. 'ch1-topic.md'
     doc_line: int  # 1-based line number in the doc file
     class_name: str  # e.g. 'Widget'
     lineno: int  # referenced line number
