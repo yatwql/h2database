@@ -84,7 +84,7 @@ def _prototypes(text: str) -> dict[str, int]:
     return out
 
 
-C_SPEC = LexicalSpec(strings=('"', "'"))
+C_SPEC = LexicalSpec(strings=('"', "'"), line_continuation=True)
 
 
 def _facts(text: str, rel: str) -> tuple[list[dict], list[dict]]:

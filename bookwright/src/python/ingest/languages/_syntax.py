@@ -34,11 +34,76 @@ class LexicalSpec:
     strings: tuple[str, ...] = ('"',)
     multiline: tuple[str, ...] = ()
     escapes: bool = True
+    nested_block_comments: bool = False
+    line_continuation: bool = False
     literal_end: Callable[[str, int], int | None] | None = None
 
 
 def _blank(text: str) -> str:
     return "".join(ch if ch == "\n" else " " for ch in text)
+
+
+def _line_comment_end(text: str, i: int, spec: LexicalSpec) -> int:
+    n = len(text)
+    if not spec.line_continuation:
+        end = text.find("\n", i)
+        return n if end < 0 else end
+    j = i + len(spec.line_comment)
+    while j < n:
+        nl = text.find("\n", j)
+        if nl < 0:
+            return n
+        if nl > 0 and text[nl - 1] == "\\":
+            j = nl + 1
+            continue
+        return nl
+    return n
+
+
+def _block_comment_end(text: str, i: int, spec: LexicalSpec) -> int:
+    n = len(text)
+    start = i + len(spec.block_start)
+    if not spec.nested_block_comments:
+        end = text.find(spec.block_end, start)
+        return n if end < 0 else end + len(spec.block_end)
+    depth, j = 1, start
+    while j < n and depth:
+        opener = text.find(spec.block_start, j)
+        closer = text.find(spec.block_end, j)
+        if closer < 0:
+            return n
+        if 0 <= opener < closer:
+            depth += 1
+            j = opener + len(spec.block_start)
+        else:
+            depth -= 1
+            j = closer + len(spec.block_end)
+    return j
+
+
+def _comment_end(text: str, i: int, ch: str, spec: LexicalSpec) -> tuple[int, bool] | None:
+    if spec.line_comment and ch == spec.line_comment[:1] and text.startswith(spec.line_comment, i):
+        return _line_comment_end(text, i, spec), False
+    if spec.block_start and ch == spec.block_start[:1] and text.startswith(spec.block_start, i):
+        return _block_comment_end(text, i, spec), True
+    return None
+
+
+def _literal_end(text: str, i: int, ch: str, spec: LexicalSpec, multiline: list[str]) -> int:
+    if spec.literal_end is not None:
+        end = spec.literal_end(text, i)
+        if end is not None:
+            return end
+    opened = next((marker for marker in multiline if text.startswith(marker, i)), "")
+    if opened:
+        end = text.find(opened, i + len(opened))
+        return len(text) if end < 0 else end + len(opened)
+    if ch in spec.strings:
+        j = i + 1
+        while j < len(text) and text[j] != ch and text[j] != "\n":
+            j += 2 if spec.escapes and text[j] == "\\" else 1
+        return min(j + 1, len(text))
+    return -1
 
 
 def scan(text: str, spec: LexicalSpec = LexicalSpec()) -> tuple[str, list[tuple[int, str, bool]]]:
@@ -49,49 +114,25 @@ def scan(text: str, spec: LexicalSpec = LexicalSpec()) -> tuple[str, list[tuple[
     i, n, lineno = 0, len(text), 1
     while i < n:
         ch = text[i]
-        if spec.literal_end is not None:
-            end = spec.literal_end(text, i)
-            if end is not None:
-                segment = text[i:end]
-                lineno += segment.count("\n")
-                code.append(_blank(segment))
-                i = end
-                continue
-        if ch == spec.line_comment[:1] and text.startswith(spec.line_comment, i):
-            marker = len(spec.line_comment)
-            end = text.find("\n", i)
-            end = n if end < 0 else end
-            comments.append((lineno, text[i + marker : end].strip(), False))
-            code.append(" " * (end - i))
-            i = end
-            continue
-        if spec.block_start and ch == spec.block_start[:1] and text.startswith(spec.block_start, i):
-            start = i + len(spec.block_start)
-            end = text.find(spec.block_end, start)
-            end = n if end < 0 else end + len(spec.block_end)
+        comment = _comment_end(text, i, ch, spec)
+        if comment is not None:
+            end, is_block = comment
             segment = text[i:end]
-            body = segment[len(spec.block_start) : len(segment) - len(spec.block_end)]
-            comments.append((lineno, " ".join(body.split()), True))
+            if is_block:
+                body = segment[len(spec.block_start) : -len(spec.block_end) if segment.endswith(spec.block_end) else None]
+            else:
+                body = text[i + len(spec.line_comment) : end].strip()
+            comments.append((lineno, " ".join(body.split()) if is_block else body, is_block))
             lineno += segment.count("\n")
             code.append(_blank(segment))
             i = end
             continue
-        opened = next((marker for marker in multiline if text.startswith(marker, i)), "")
-        if opened:
-            end = text.find(opened, i + len(opened))
-            end = n if end < 0 else end + len(opened)
+        end = _literal_end(text, i, ch, spec, multiline)
+        if end >= 0:
             segment = text[i:end]
             lineno += segment.count("\n")
             code.append(_blank(segment))
             i = end
-            continue
-        if ch in spec.strings:
-            j = i + 1
-            while j < n and text[j] != ch and text[j] != "\n":
-                j += 2 if spec.escapes and text[j] == "\\" else 1
-            j = min(j + 1, n)
-            code.append(_blank(text[i:j]))
-            i = j
             continue
         if ch == "\n":
             lineno += 1

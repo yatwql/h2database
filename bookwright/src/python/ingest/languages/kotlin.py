@@ -37,7 +37,9 @@ LINE_DOC_RE = re.compile(r"^((?:\s*///.*\n)+)", re.MULTILINE)
 THROW_RE = re.compile(r"\bthrow\s+([A-Z][\w.]*)")
 CALL_RE = re.compile(r"\b([A-Z][A-Za-z0-9_]*)\.(\w+)[ \t]*\(")
 ASSERT_RE = re.compile(r"\bassert\s*\((.*)\)")
-KOTLIN_SPEC = LexicalSpec(strings=('"',), multiline=('"""',))
+KOTLIN_SPEC = LexicalSpec(
+    strings=('"',), multiline=('"""',), nested_block_comments=True
+)
 
 
 def _facts(text: str, rel: str) -> tuple[list[dict], list[dict], list[dict]]:

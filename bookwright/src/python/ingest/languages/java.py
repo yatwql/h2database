@@ -288,6 +288,19 @@ class JavaAnalyzer(Analyzer):
         return _clip(" ".join(message.group(1).split()), REASON_LIMIT) if message else ""
 
 
+def _skip_text_block(text: str, start: int) -> int:
+    """Offset just past a Java text block opened at `start`."""
+    j = start + 3
+    while j < len(text):
+        if text[j] == "\\":
+            j += 2
+            continue
+        if text.startswith('"""', j):
+            return j + 3
+        j += 1
+    return len(text)
+
+
 def _skip_quoted(text: str, start: int) -> int:
     """Offset just past the string or char literal opening at `start`.
 
@@ -388,6 +401,11 @@ def _string_spans(text: str) -> list[tuple[int, int]]:
         if cursor < len(comments) and i >= comments[cursor][0]:
             i = comments[cursor][1]
             cursor += 1
+            continue
+        if text.startswith('"""', i):
+            end = _skip_text_block(text, i)
+            spans.append((i, end))
+            i = end
             continue
         if text[i] in QUOTES:
             end = _skip_quoted(text, i)
