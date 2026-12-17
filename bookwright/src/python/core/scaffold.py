@@ -22,6 +22,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import shutil
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -544,16 +545,26 @@ def slug_for(name: str) -> str:
     return slug.strip("-") or "book"
 
 
+def _encodable(label: str, value: str) -> None:
+    try:
+        value.encode("utf-8")
+    except UnicodeEncodeError as exc:
+        raise ValueError(f"{label}包含无法识别的字符，请重新输入") from exc
+
+
 def _new_book_identity(name: str, slug: str, source_lang: str) -> tuple[str, str, str]:
     name = name.strip()
     if not name:
         raise ValueError("书名不能为空")
+    _encodable("书名", name)
     slug = slug.strip() if slug.strip() else slug_for(name)
+    _encodable("目录名", slug)
     if os.sep in slug or (os.altsep and os.altsep in slug) or slug in (".", ".."):
         raise ValueError(f"非法目录名：{slug}")
     languages = known_languages()
     if source_lang:
         source_lang = source_lang.strip().lower()
+        _encodable("编程语言", source_lang)
         if source_lang not in languages:
             raise ValueError(f"未知编程语言：{source_lang}（可选 {', '.join(languages)}）")
     return name, slug, source_lang
@@ -572,17 +583,25 @@ def create_book(
     directory: a new book is its own directory, not a child of the current one.
     """
     name, slug, source_lang = _new_book_identity(name, slug, source_lang)
+    if source:
+        _encodable("源码路径", source)
     base = base_dir or default_library_dir()
     target = os.path.abspath(os.path.join(base, slug))
-    created = scaffold(
-        target, name, "zh", copy_manuscript=False, source_lang=source_lang
-    )
-    workflow = write_content_workflow(target)
-    if workflow:
-        created.append(workflow)
-    recorded = set_source(target, source)
-    if recorded:
-        created.append(recorded)
+    if os.path.exists(target):
+        raise ValueError(f"目录已存在：{target}")
+    try:
+        created = scaffold(
+            target, name, "zh", copy_manuscript=False, source_lang=source_lang
+        )
+        workflow = write_content_workflow(target)
+        if workflow:
+            created.append(workflow)
+        recorded = set_source(target, source)
+        if recorded:
+            created.append(recorded)
+    except Exception:
+        shutil.rmtree(target, ignore_errors=True)
+        raise
     return target, created
 
 
