@@ -153,3 +153,11 @@
 | plan-79 | 覆盖率量测与测试步骤合并 | 已完成 · 覆盖率量测改由 `pytest-cov` 分派到 xdist worker（`-n --dist loadfile`，worker 数取 `test_workers`），会话结束合并各 worker 数据；完整快档逐文件读数与串行一致（227 个文件 0 差异），无 `pytest-cov` 时退回串行 `coverage run`；`tests` 的 junit 与只判变更文件的棘轮口径不变 |
 | plan-85 | 全维度分析报告与快照比对共用维度层 | 已完成 · 内容报告读数全部来自 `lib/metrics.py`（与快照比对同一批键）：产物读页数/字体/版式/文本层/图片/链接/表格，手稿读结构/句长/图注长度带与前置动词/图片形态/坐标/密度；`metrics` 补上图注与图片形态维度，快照比对同步得到；字体字典读取下沉 `lib/pdf_fonts.py`；CLI/Web/TUI 与 Agent 的 `--json` 读同一份结构；设计与动作见 `docs/plan/report-dimensions/` |
 | plan-86 | 台账已完成行按完成先后追加到表尾 | 已完成 · `audit/plan_coverage.py` 新增 `completed_ids`／`append_only_problems`／`committed_text`／`ledger_order_problems`，以 `HEAD` 为基准比对「已完成」/「已修复」表行序：旧行只许移除或保持相对顺序、新行只许尾部追加，重排与中插判红；夹具环境或 git 不可用跳过；`plan.md`、`review-findings.md`、`CLAUDE.md` 写明追加规则，`testplan.md`、`technical.md`、`scripts-and-reference.md` 同步判据；`test_audit_plan_coverage.py` 新增 `LedgerOrderTest` 九条。 |
+
+### 本版本已完成（0.9）
+
+| # | 项 | 验收 |
+| --- | --- | --- |
+
+本版本更早的已完成条目见 [`archived_plan.0.9.md`](../archive/v0.9/archived_plan.0.9.md)。
+

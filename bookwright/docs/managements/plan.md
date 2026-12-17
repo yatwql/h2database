@@ -1,17 +1,17 @@
 # 实施与维护计划
 
-> 软件：bookwright — 源码分析成书工具 v0.9-dev
-> 版本：v0.9-dev
+> 软件：bookwright — 源码分析成书工具 v0.9
+> 版本：v0.9
 > 定位：在办事项的**时机档与逐项验收**——每项现状 / 动作 / 验收 / 事实位只在这里；
 > 不记设计细节（看 `technical.md`），也不存问题台账（看 `review-findings.md`）。
-> **编号源**：`plan-next = 87`（新增计划项取此编号，写入后更新为 +1；已用最大 plan-86，
+> **编号源**：`plan-next = 91`（新增计划项取此编号，写入后更新为 +1；已用最大 plan-90，
 > 递增保证唯一，归档不回收。编号与 `review-findings.md` 的 `rf-*` 是两套，互不占用）
 
 ---
 
 ## 概述
 
-在办 5 项：P1 空、P2 空、P3 空、P4 5 项（**plan-4**、**plan-6**、**plan-12** 先决门槛不在本仓；**plan-43**、**plan-50** 先决门槛是「`diagram_form` 是否切 `image`」的决定，暂缓）
+在办 9 项：P1 空、P2 空、P3 空、P4 9 项（**plan-4**、**plan-6**、**plan-12**、**plan-87**、**plan-88**、**plan-89**、**plan-90** 先决门槛不在本仓；**plan-43**、**plan-50** 先决门槛是「`diagram_form` 是否切 `image`」的决定，已决定保持 `ascii`：当前生图丢细节、ascii 保留的信息更全，故两项不排期）
 单项的范围、验收与事实位只在本文维护；系统怎么搭见 `technical.md`，怎么验证见
 `testplan.md`。
 
@@ -56,7 +56,7 @@
 #### `plan-6` 图示升级（ASCII → 结构化图）
 **状态**：待办。
 
-**现状**：判据已齐（`diagrams.py` 计图片型图源、PDF 侧认矢量、EPUB 侧 `IMAGES` 判据＝图片资源数 == 合并稿图片引用数）；`ch7` 四张试点图（7-5、7-8、7-11、7-75）以资产形态入书，`--check` 逐字节一致，三个出口与 `diagrams.py`、`figures.py` 全绿（HTML／EPUB／PDF 的体积与页数读数见 `design.md` §6.5）。未决两条：载体（SVG／位图／布局引擎自绘）与随之而来的验证方式（`verify_pdf` 只认文字层与字体）没定，按画法的铺开规模上限也没定；确定性生成（依赖图、调用链）仍走 ASCII，受 `ascii_max_cols` 与 `diagrams.py` 约束。
+**现状**：判据已齐（`diagrams.py` 计图片型图源、PDF 侧认矢量、EPUB 侧 `IMAGES` 判据＝图片资源数 == 合并稿图片引用数）；`ch7` 四张试点图（7-5、7-8、7-11、7-75）以资产形态入书，`--check` 逐字节一致，三个出口与 `diagrams.py`、`figures.py` 全绿（HTML／EPUB／PDF 的体积与页数读数见 `design.md` §6.5）。未决两条：载体（SVG／位图／布局引擎自绘）与随之而来的验证方式（`verify_pdf` 只认文字层与字体）没定，按画法的铺开规模上限也没定；确定性生成（依赖图、调用链）仍走 ASCII，受 `ascii_max_cols` 与 `diagrams.py` 约束。**试点教训**：图示重画/生图会丢字段、方法、旁注，信息量不如 ASCII——这是 `diagram_form` 保持 `ascii` 的直接原因（读数见 `design.md` §6.5）。
 
 **动作**：按 `docs/plan/diagram-upgrade/` 分阶段推进（门禁判据先行 → HTML → PDF → EPUB → 试点），先定载体与画法两条，再定下一批范围；「四项读数不过就停在试点」的判据见 `design.md` §6.5。
 
@@ -69,7 +69,7 @@
 #### `plan-12` C 语言源码解析（源码树 → 书）
 **状态**：待办。
 
-**现状**：分析器与登记已具备（`ingest/languages/c.py` 按目录切包、头文件声明即 public、引号 `#include` 解析、清单与大纲可用）；阶段 5 未做，门槛不在代码：本仓库只带被分析的那棵 Java 树，没有真实 C 树可跑，`digest.py` 换树要先有 `[sources].src_main` 指向的 C 工程。
+**现状**：分析器与登记已具备（`ingest/languages/c.py` 按目录切包、头文件声明即 public、引号 `#include` 解析、清单与大纲可用，并已由适配器提取 failures/invariants，calls 留空）；阶段 5 未做，门槛不在代码：本仓库只带被分析的那棵 Java 树，没有真实 C 树可跑，`digest.py` 换树要先有 `[sources].src_main` 指向的 C 工程。
 
 **动作**：按 `docs/plan/c-language/` 跑阶段 5：用一棵真实 C 树跑 `digest.py → outline.py → chapters.py`，填好 `book.toml [chapters.packages]` 后跑 `make.py check`。
 
@@ -78,6 +78,58 @@
 **前置**：C 源码树接入与语言包
 
 **事实位**：`docs/plan/c-language/`；分析器契约 `ingest/languages/_base.py`，注册与探测 `ingest/languages/__init__.py`，后缀表 `data/config/base.json [sources]`，坐标核验 `audit/source_refs.py`。
+
+#### `plan-87` Go 语言真实源码树验收
+**状态**：待办。
+
+**现状**：分析器与登记已具备（`ingest/languages/go.py`，后缀 `.go`，已提取 panic failures 与规则注释 invariants，calls 留空），但只有 `src/test/fixtures/mini-go` 夹具与黄金锁，未在真实 Go 项目树上跑过 `digest.py → outline.py → chapters.py`；本仓库只带被分析的 Java 树。
+
+**动作**：取一棵结构清晰的 Go 工程，把 `base.json [sources]` 指向它，跑 `digest.py → outline.py → chapters.py`，填好 `book.toml [chapters.packages]` 后跑 `make.py check`。
+
+**验收**：`digest.py` 产出的 inventory 行数与 `cloc` 同档、包数与目录结构一致；`outline.py` 无异常且每包有章归属；手稿里至少 20 处 `.go:` 坐标通过核验。
+
+**前置**：Go 源码树接入
+
+**事实位**：`docs/plan/go-language/`；分析器 `ingest/languages/go.py`，夹具 `src/test/fixtures/mini-go`，后缀表 `data/config/base.json [sources]`，坐标核验 `audit/source_refs.py`。
+
+#### `plan-88` Kotlin 语言真实源码树验收
+**状态**：待办。
+
+**现状**：分析器与登记已具备（`ingest/languages/kotlin.py`，后缀 `.kt`，已提取 throw failures、assert/注释 invariants 与跨类 calls），但只有 `src/test/fixtures/mini-kotlin` 夹具与黄金锁，未在真实 Kotlin 项目树上跑过 `digest.py → outline.py → chapters.py`；本仓库只带被分析的 Java 树。
+
+**动作**：取一棵结构清晰的 Kotlin 工程，把 `base.json [sources]` 指向它，跑 `digest.py → outline.py → chapters.py`，填好 `book.toml [chapters.packages]` 后跑 `make.py check`。
+
+**验收**：`digest.py` 产出的 inventory 行数与 `cloc` 同档、包数与目录结构一致；`outline.py` 无异常且每包有章归属；手稿里至少 20 处 `.kt:` 坐标通过核验。
+
+**前置**：Kotlin 源码树接入
+
+**事实位**：`docs/plan/kotlin-language/`；分析器 `ingest/languages/kotlin.py`，夹具 `src/test/fixtures/mini-kotlin`，后缀表 `data/config/base.json [sources]`，坐标核验 `audit/source_refs.py`。
+
+#### `plan-89` Python 语言真实源码树验收
+**状态**：待办。
+
+**现状**：分析器与登记已具备（`ingest/languages/python.py`，后缀 `.py`，AST 提取 raise failures、assert/注释 invariants 与跨类 calls），但只有 `src/test/fixtures/mini-python` 夹具与黄金锁，未在真实 Python 项目树上跑过 `digest.py → outline.py → chapters.py`；本仓库只带被分析的 Java 树。
+
+**动作**：取一棵结构清晰的 Python 工程，把 `base.json [sources]` 指向它，跑 `digest.py → outline.py → chapters.py`，填好 `book.toml [chapters.packages]` 后跑 `make.py check`。
+
+**验收**：`digest.py` 产出的 inventory 行数与 `cloc` 同档、包数与目录结构一致；`outline.py` 无异常且每包有章归属；手稿里至少 20 处 `.py:` 坐标通过核验。
+
+**前置**：Python 源码树接入
+
+**事实位**：`docs/plan/python-language/`；分析器 `ingest/languages/python.py`，夹具 `src/test/fixtures/mini-python`，后缀表 `data/config/base.json [sources]`，坐标核验 `audit/source_refs.py`。
+
+#### `plan-90` Rust 语言真实源码树验收
+**状态**：待办。
+
+**现状**：分析器与登记已具备（`ingest/languages/rust.py`，后缀 `.rs`，已提取 panic failures、assert/注释 invariants 与跨类型 calls），但只有 `src/test/fixtures/mini-rust` 夹具与黄金锁，未在真实 Rust 项目树上跑过 `digest.py → outline.py → chapters.py`；本仓库只带被分析的 Java 树。
+
+**动作**：取一棵结构清晰的 Rust 工程，把 `base.json [sources]` 指向它，跑 `digest.py → outline.py → chapters.py`，填好 `book.toml [chapters.packages]` 后跑 `make.py check`。
+
+**验收**：`digest.py` 产出的 inventory 行数与 `cloc` 同档、包数与目录结构一致；`outline.py` 无异常且每包有章归属；手稿里至少 20 处 `.rs:` 坐标通过核验。
+
+**前置**：Rust 源码树接入
+
+**事实位**：`docs/plan/rust-language/`；分析器 `ingest/languages/rust.py`，夹具 `src/test/fixtures/mini-rust`，后缀表 `data/config/base.json [sources]`，坐标核验 `audit/source_refs.py`。
 
 #### `plan-43` 图的版式、线条与字体：按印刷技术书重做
 **算力**：中——只改 `lib/svgfigures.py` 的排版（字体栈、按字数换行、框宽自适应、字重），不动手稿；代价是逐张位图目视核对。
@@ -89,7 +141,7 @@
 
 **验收**：结构图标签为无衬线字体栈、不截断（46 字符上限取消，按字数换行）、字号 ≥11pt——三条都能从生成的 SVG 直接读（字体族、标签全文、`font-size`）；`--contrast` 绿；逐页位图比对显示层级可辨；矢量逐字图列对齐不变。
 
-**前置**：**先决定 `diagram_form` 是否切到 `image`**（与 `plan-6`、`plan-50` 同一个取舍）。切形态的顺序：`plan-50` 引用外移 → 整批 `--regenerate` → 本项（版式）→ 重记 `figure-assets` 基线；不切形态则本项不排期。
+**前置**：**`diagram_form` 是否切到 `image`**——已决定不切，保持 `ascii`（生图丢细节，ascii 保留的信息更全）；本项不排期。若将来重议，切形态的顺序：`plan-50` 引用外移 → 整批 `--regenerate` → 本项（版式）→ 重记 `figure-assets` 基线。
 
 **事实位**：`docs/plan/figure-design/`。
 
@@ -103,16 +155,11 @@
 
 **验收**：手稿中没有渲染期不可见的图片引用行；`diagram_form` 切换仍只需改一行；图号重排不再需要改动手稿里的图片行。
 
-**前置**：**与 `plan-43` 同一个 `diagram_form` 决定**——不切 `image` 则本项不排期（收益只是维护面）；切形态时顺序是 `plan-50`（引用外移）→ 整批 `--regenerate` → `plan-43`（版式）。
+**前置**：**与 `plan-43` 同一个 `diagram_form` 决定**——已决定不切 `image`，保持 `ascii`，本项不排期；若重议则顺序是 `plan-50`（引用外移）→ 整批 `--regenerate` → `plan-43`（版式）。
 
 **事实位**：`docs/plan/hidden-image-refs/design.md`、`manuscript/diagram_assets.py`、`lib/_mdfigures.py`、`books/<书标识>/meta/figure-manifest.json`。
 
 ## 已完成
-
-| # | 项 | 验收 |
-| --- | --- | --- |
-
-本版本更早的已完成条目见 [`archived_plan.0.9.md`](../archive/v0.9/archived_plan.0.9.md)。
 
 ## 归档
 - [`archived_plan.0.1.md`](../archive/v0.1/archived_plan.0.1.md) — 0.1
