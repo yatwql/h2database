@@ -4,7 +4,7 @@
 > 版本：v0.10-dev
 > 定位：**问题台账**——发现了什么、怎么修、修到哪；不记设计决策（看
 > `technical.md`），不复述变更清单（看 `changelog.md`）。
-> **编号源**：`rf-next = 396`（新增问题提出后取此编号，写入后更新为 +1；已用最大 rf-395，
+> **编号源**：`rf-next = 397`（新增问题提出后取此编号，写入后更新为 +1；已用最大 rf-396，
 > 递增保证唯一，归档不回收。编号与 `plan.md` 的 `plan-N` 是两套，互不占用）
 
 **状态词只有四个**：`待处理`（未开工；含 H1/H2/H3 分档与文件膨胀登记）、`进行中`（已有
@@ -58,6 +58,10 @@
 | `src/python/lib/_config.py` 890 行 | 占比 89%；已把书目发现与策略加载拆到 `lib/_config_load.py`，余下为 `Config` 本体、活动书门面与转发 |
 
 ## 已修复
+
+| # | 问题 | 修复方向 | 依据 | 状态 |
+| --- | --- | --- | --- | --- |
+| rf-396 | **新建书籍被建在当前书的 `meta/` 下，且 TUI 未询问目录名与编程语言**：`create_book` 默认 base 取 `book_dir()` 而非书库 `library_dir()`，容器布局 `rel_paths` 仍写 `book/`；TUI 只问书名与源码，编程语言无从选择，失败时还会在原书 `meta/` 留下嵌套目录 | 默认落在书库同级 `books/<目录名>/meta/book.toml`；目录名默认由书名派生并可覆盖；编程语言按注册表列表必填选择（编号或名称）并写入 `[sources].languages`；更新容器布局与文档 | `src/python/core/scaffold.py`、`src/python/app/tui.py`、`docs/managements/DESIGN-TUI.md` 与相关回归测试 | 已修复 · `create_book`/`rel_paths`/`new_book` 已改，180 项相关测试与门禁通过（`b4`、`110a95df40` 推送） |
 
 本版本的已修复条目已归档：见 [`archived_review-findings.0.9.md`](../archive/v0.9/archived_review-findings.0.9.md)。
 
