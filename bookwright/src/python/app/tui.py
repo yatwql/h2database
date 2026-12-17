@@ -794,7 +794,7 @@ def _draw(screen: str, cursors: dict[str, int], status: str) -> bool:
     if status:
         lines += ["", status, _c(" 按任意键回到菜单", PALETTE["hint"])]
     clear_screen()
-    sys.stdout.write("\n".join(lines))
+    sys.stdout.write("\n".join(lines) + "\n")
     sys.stdout.flush()
     return bool(status)
 
