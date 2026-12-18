@@ -52,10 +52,10 @@
 
 | 文件 | 现状与拆分方向 |
 | --- | --- |
-| `src/python/manuscript/diagram_assets.py` 890 行 | 占比 80%，三类动作挤在一处：围栏定位与锚回（`owned_fence`/`gaps`/`normalise`）、SVG 与 ascii 两种写法的装配（`write_asset`/`render_*`）、CLI 与批处理编排。拆分方向：把「动作分发与批处理」留在原文件，把「写 asset 的两种形态」拆出去；`DRAWN_ELEMENTS` 的空图判据与两种形态一起走 |
-| `src/python/ingest/chapter_body.py` 775 行 | 占比 78%，正文的九组小节、习题与术语块、`render_chapter` 都在这里；驱动那半（生成哪些章、何时重写、报告什么）留在 `ingest/chapters.py`。拆分方向是「表格式小节」与「散文式小节（导读、小结、视角）」两段——后者只经 `prose()` 取词，前者纯表格装配。`_chapter_context` 仍是每章唯一的事实计算处 |
+| `src/python/manuscript/diagram_assets.py` 893 行 | 占比 80%，三类动作挤在一处：围栏定位与锚回（`owned_fence`/`gaps`/`normalise`）、SVG 与 ascii 两种写法的装配（`write_asset`/`render_*`）、CLI 与批处理编排。拆分方向：把「动作分发与批处理」留在原文件，把「写 asset 的两种形态」拆出去；`DRAWN_ELEMENTS` 的空图判据与两种形态一起走 |
+| `src/python/ingest/chapter_body.py` 780 行 | 占比 78%，正文的九组小节、习题与术语块、`render_chapter` 都在这里；驱动那半（生成哪些章、何时重写、报告什么）留在 `ingest/chapters.py`。拆分方向是「表格式小节」与「散文式小节（导读、小结、视角）」两段——后者只经 `prose()` 取词，前者纯表格装配。`_chapter_context` 仍是每章唯一的事实计算处 |
 | `src/python/audit/style.py` 609 行 | 占比 61%，已低于 65% 的登记线；句式规则按规则族拆开（单调／重复／段落各自成函数），行扫描与围栏判定在 `lib/_mdutil`（`fence_mask()`）。剩余方向是句切分 |
-| `src/python/lib/_config.py` 890 行 | 占比 89%；已把书目发现与策略加载拆到 `lib/_config_load.py`，余下为 `Config` 本体、活动书门面与转发 |
+| `src/python/lib/_config.py` 906 行 | 占比 89%；已把书目发现与策略加载拆到 `lib/_config_load.py`，余下为 `Config` 本体、活动书门面与转发 |
 
 ## 已修复
 
@@ -73,7 +73,7 @@
 | rf-403 | **Go 分组声明与导出常量/变量被漏读，Rust 漏读 `const`/`static`/`type` 项；跨平台同名单元可重复**：Boltdb `bolt` 包只收录 49 个类型/函数，errors.go 的 `Err*` 与导出常量不在 API 面；多文件同名声明会让 inventory 单元名重复 | Go 按括号深度解析 `type`/`const`/`var` 分组与单行声明，导出 `const`/`var` 入单元并带声明文档；Rust 项匹配扩到 `const`/`static`/`type` 并排除 `const fn`；共享 `analyze` 同包单元按名去重，保留首个 | `ingest/languages/go.py`、`rust.py`、`_base.py` 与 `test_languages.py` | 已修复／已核销 · Boltdb `bolt` 包 73 个单元（28 类型/21 函数/7 常量/17 变量）；语言与黄金测试 132 项通过 |
 | rf-404 | **语言底座与适配器边界缺口**：Go 无跨类型调用行导致路径块为空；Kotlin 顶层 `val`/`const val`/`typealias`、C 头文件函数原型、Python 模块级常量未成单元/API；`resolve_paths` 对自调用/环/同名多调用取最早行/声明行匹配处理不足，`coordinate_path` 对根内 `..` 目录误判，`first_sentence` 对 CJK 句号与引号/缩写切分有误，`scan` 在双反斜杠续行、转义换行、嵌套块注释跨行与 `first_quoted` 转义引号上出错 | Go 从接收者/形参/结构体字段可证类型提取跨类型调用行；Kotlin/C/Python 补齐上述声明并带声明文档；`_base.py`/`_syntax.py` 修复调用链、路径、句切分、字面量与注释跨度边界 | `ingest/languages/_base.py`、`_syntax.py`、`go.py`、`kotlin.py`、`c.py`、`python.py` 与 `test_ingest_go_calls.py`、`test_language_extra.py`、`test_language_base_extra.py` | 已修复／已核销 · 语言/黄金/场景测试 161 项通过；Java 夹具与黄金锁未改动且 Java 相关测试 36 项通过 |
 | rf-405 | **新书模板/风格复用树级副本、章节编号重复**：容器书把共享模板/风格路径写进 `[paths]`，脚手架写入被现有文件跳过，新书继承 H2 的 `org.h2` 模板、阈值与术语表；生成章节的 `3.5/3.6` 与 `8/9` 标题编号重复；新建书未声明 H2 已验证的 `[sections]/[editing]/[llm_tasks]` 与 LLM 默认 | 容器新书写入 `meta/config/{base,style}.json` 与 `meta/templates/templates.toml`，`Config.config_path` 优先书内 base/style；脚手架补齐章节/编辑档/LLM 任务/质量/图配置并默认启用 `[llm].ingest_prose`；模板深读句改用 `{prefix}`；修正章节小节顺序编号（含知识点/术语/小结） | `lib/_config.py`、`core/scaffold.py`、`_defaults/{templates.toml,style.json}`、`ingest/{chapter_body.py,risk_sections.py,lead_sections.py}` 与相关测试 | 已修复／已核销 · 新建书与配置/模板/章节编号相关测试 219+88 项通过 |
-| rf-406 | **删除书籍后遗留书级 CI 文件与失效 `.active` 无人清理**：已删书目录对应的 `book-<slug>-content.yml` 仍在共享路径变更时触发，`.active` 指向不存在目录时启动路径依赖隐式回退 | 启动时在 `core.book_choice.cleanup_stale()` 删除无对应书目录的 `book-*-content.yml` 并修复/清理失效 `.active`（唯一书时改指向它，多书/无书时移除），CLI/TUI/Web 启动入口统一调用 | `core/book_choice.py`、`app/{cli,tui,web}.py` 与 `test_core_scaffold_branches.py` | 已修复／已核销 · 清理/修复 3 项用例通过 |
+| rf-406 | **删除书籍后遗留书级 CI 文件与失效 `.active` 无人清理**：已删书目录对应的 `book-<slug>-content.yml` 仍在共享路径变更时触发，`.active` 指向不存在目录时启动路径依赖隐式回退 | 启动时在 `core.book_choice.cleanup_stale()` 删除无对应书目录的 `book-*-content.yml` 并修复/清理失效 `.active`（唯一书时改指向它，多书/无书时移除），CLI/TUI/Web 启动入口统一调用并把结果写入日志与界面（CLI stderr、TUI 状态行、Web 页首提示） | `core/book_choice.py`、`app/{cli,tui,web}.py` 与 `test_core_scaffold_branches.py` | 已修复／已核销 · 清理/修复/可见提示用例通过 |
 
 本版本的已修复条目已归档：见 [`archived_review-findings.0.9.md`](../archive/v0.9/archived_review-findings.0.9.md)。
 

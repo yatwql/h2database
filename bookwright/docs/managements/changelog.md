@@ -9,7 +9,7 @@
 
 ## [0.10-dev]
 
-- **启动自清理遗留书级 CI 与失效选书记录（rf-406）**：CLI/TUI/Web 启动时调用 `book_choice.cleanup_stale()`，删除没有对应书目录的 `.github/workflows/book-*-content.yml`；`books/.active` 指向已删目录时，单书容器改指向唯一书、多书或空库时移除标记。
+- **启动自清理遗留书级 CI 与失效选书记录（rf-406）**：CLI/TUI/Web 启动时调用 `book_choice.cleanup_stale()`，删除没有对应书目录的 `.github/workflows/book-*-content.yml`；`books/.active` 指向已删目录时，单书容器改指向唯一书、多书或空库时移除标记；清理结果写入启动日志并在界面提示（CLI stderr、TUI 状态行、Web 页首）。
 
 - **新建书模板、风格与配置隔离（rf-405）**：脚手架补齐 H2 验证过的 `[sections]`、`[editing.profile]/[editing.elements]`、`[llm_tasks]`、`[quality]`、`[figures]` 与默认 `[llm].ingest_prose = true`；容器书把 `base.json`/`style.json`/`templates.toml` 落到书内 `meta/config` 与 `meta/templates`，`Config.config_path` 书内优先、未保留时回退树级；默认模板同步完整章节叙事项并去掉 `org.h2` 硬编码（深读句用 `{prefix}`）；修正章节内小节编号重复（调用路径/不变量、术语对照/知识点清单/小结顺序）。
 
