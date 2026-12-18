@@ -843,7 +843,10 @@ def main(argv: list[str] | None = None) -> int:
     args = _parser().parse_args(argv)
     from core import book_choice
 
-    book_choice.cleanup_stale()
+    notes = book_choice.cleanup_stale()
+    if args.once:
+        for note in notes:
+            sys.stderr.write(f"清理遗留：{note}\n")
     invalid = _guard_book(args)
     if invalid:
         return invalid
@@ -874,7 +877,7 @@ def main(argv: list[str] | None = None) -> int:
         return _once(args)
 
     try:
-        return _menu(args)
+        return _menu(args, notes)
     except KeyboardInterrupt:
         # Whatever the launcher was, Ctrl+C ends the session quietly: one newline and
         # the status a shell reports for an interrupted run.
@@ -922,10 +925,10 @@ def _screen_key(screen: str, rows: list, cursor: int, pressed: str) -> str | Non
     return None
 
 
-def _menu(args) -> int:
+def _menu(args, startup_notes=()) -> int:
     screen = "main"
     cursors = {name: menu.default_cursor(name) for name in menu.TITLES}
-    status = ""
+    status = "；".join(startup_notes)
     while True:
         shown_result = _draw(screen, cursors, status)
         status = ""

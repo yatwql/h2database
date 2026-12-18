@@ -56,6 +56,7 @@ white-space:pre-wrap}h2{font-size:1.1rem;margin:2rem 0 .5rem}
 table{border-collapse:collapse}th,td{padding:.2rem .6rem;text-align:left;
 border-bottom:1px solid #eee}</style></head>
 <body><h1>__APP__ · __BOOK__</h1>
+<p id="startup-notice" style="color:#a00">__NOTICE__</p>
 <p><label>书 <select id="book"></select></label>
 <label>版本 <select id="edition"><option value="">main</option></select></label>
 <span id="where"></span></p>
@@ -245,6 +246,13 @@ STATUS_FOR_CODE = {0: 200, 2: 409}
 # One action at a time: `core.actions` binds the chosen book on a module global,
 # so concurrent requests that name different books would otherwise cross.
 ACTION_LOCK = threading.Lock()
+STARTUP_NOTES: list[str] = []
+
+
+def _notice_html() -> str:
+    if not STARTUP_NOTES:
+        return ""
+    return html.escape("；".join(STARTUP_NOTES))
 
 
 def _book_banner() -> str:
@@ -320,6 +328,7 @@ class Handler(server.BaseHTTPRequestHandler):
                 PAGE.replace("__ACTIONS__", json.dumps(actions.ACTIONS, ensure_ascii=False))
                 .replace("__APP__", _config.app_title())
                 .replace("__BOOK__", _book_banner())
+                .replace("__NOTICE__", _notice_html())
             )
             self._send(200, page, "text/html; charset=utf-8")
         elif self.path == "/api/books":
@@ -520,7 +529,8 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
     from core import book_choice
 
-    book_choice.cleanup_stale()
+    global STARTUP_NOTES
+    STARTUP_NOTES = book_choice.cleanup_stale(out=sys.stderr)
     try:
         _config.current()
     except _config.ConfigError:

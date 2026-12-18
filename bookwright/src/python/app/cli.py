@@ -148,7 +148,7 @@ def main(argv: list[str] | None = None) -> int:
         os.environ["BOOKS_DIR"] = os.path.abspath(args.books_dir)
     from core import book_choice
 
-    book_choice.cleanup_stale()
+    book_choice.cleanup_stale(out=sys.stderr)
 
     try:
         book = _config.resolve_book_root(args.book or None)

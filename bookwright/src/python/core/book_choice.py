@@ -90,7 +90,69 @@ def _workflow_dir(tree: str) -> str:
         probe = parent
 
 
-def cleanup_stale(tree: str | None = None) -> list[str]:
+def _cleanup_workflows(tree: str, container: str, notes: list[str]) -> None:
+    workflows = _workflow_dir(tree)
+    if not workflows:
+        return
+    try:
+        names = sorted(os.listdir(workflows))
+    except OSError:
+        names = []
+    for name in names:
+        match = WORKFLOW_RE.match(name)
+        if not match:
+            continue
+        if _books.config_file_of(os.path.join(container, match.group(1))):
+            continue
+        try:
+            os.remove(os.path.join(workflows, name))
+            notes.append(f"已删除遗留书级 CI：{name}")
+        except OSError:
+            pass
+
+
+def _cleanup_active(tree: str, container: str, notes: list[str]) -> None:
+    marker = os.path.join(container, ".active")
+    if not os.path.isfile(marker):
+        return
+    try:
+        with open(marker, encoding="utf-8") as fh:
+            remembered = fh.read().strip()
+    except OSError:
+        remembered = ""
+    if not remembered or _books.active_book(tree):
+        return
+    books = _books.container_books(tree)
+    try:
+        if len(books) == 1:
+            replacement = os.path.basename(books[0])
+            with open(marker, "w", encoding="utf-8") as fh:
+                fh.write(replacement + "\n")
+            notes.append(f"已修正选书记录：{remembered} -> {replacement}")
+        else:
+            os.remove(marker)
+            notes.append(f"已移除失效选书记录：{remembered}")
+    except OSError:
+        pass
+
+
+def _announce_notes(notes: list[str], out) -> None:
+    if out is not None:
+        for note in notes:
+            out.write(f"清理遗留：{note}\n")
+    if not notes:
+        return
+    try:
+        from lib import _log
+
+        log = _log.get_logger("startup")
+        for note in notes:
+            log.info("清理遗留：%s", note)
+    except Exception:
+        pass
+
+
+def cleanup_stale(tree: str | None = None, out=None) -> list[str]:
     """Remove orphan book workflows and repair a stale ``.active`` marker.
 
     Book-level CI files and the remembered selection are derived from the container
@@ -101,44 +163,9 @@ def cleanup_stale(tree: str | None = None) -> list[str]:
     tree = tree or tree_root()
     notes: list[str] = []
     container = _books.container_dir(tree)
-    workflows = _workflow_dir(tree)
-    if workflows:
-        try:
-            names = sorted(os.listdir(workflows))
-        except OSError:
-            names = []
-        for name in names:
-            match = WORKFLOW_RE.match(name)
-            if not match:
-                continue
-            slug = match.group(1)
-            if _books.config_file_of(os.path.join(container, slug)):
-                continue
-            try:
-                os.remove(os.path.join(workflows, name))
-                notes.append(f"removed stale workflow {name}")
-            except OSError:
-                pass
-    marker = os.path.join(container, ".active")
-    if os.path.isfile(marker):
-        try:
-            with open(marker, encoding="utf-8") as fh:
-                remembered = fh.read().strip()
-        except OSError:
-            remembered = ""
-        if remembered and not _books.active_book(tree):
-            books = _books.container_books(tree)
-            try:
-                if len(books) == 1:
-                    replacement = os.path.basename(books[0])
-                    with open(marker, "w", encoding="utf-8") as fh:
-                        fh.write(replacement + "\n")
-                    notes.append(f"active: {remembered} -> {replacement}")
-                else:
-                    os.remove(marker)
-                    notes.append(f"active: removed stale {remembered}")
-            except OSError:
-                pass
+    _cleanup_workflows(tree, container, notes)
+    _cleanup_active(tree, container, notes)
+    _announce_notes(notes, out)
     return notes
 
 
