@@ -53,6 +53,7 @@ ACTIONS = {
     "analyze": "源码 → 手稿：缺文件的章写整章骨架，已有文件只重算标记块",
     "analyze-llm": "源码 → 手稿（导读/小结用 LLM 润色，事实仍确定性）",
     "replan-chapters": "重新规划章节（LLM 按源码清单重写章节映射，旧章节先备份）",
+    "plan-chapters": "预览章节规划（LLM 给出分章方案但不写入）",
     "analyze-refresh": "重算手稿里的表格与坐标：只改已标记的事实块，正文不动",
     "analyze-markers": "预览事实块标记的插入位置（不写入）；按提示用 --block/--at 逐章应用",
     "build": "手稿 → 合并 Markdown + HTML",
@@ -815,6 +816,11 @@ def replan_chapters() -> tuple[int, str]:
     return volume_code, "\n".join(out)
 
 
+def plan_chapters() -> tuple[int, str]:
+    """Preview the chapter plan from the current inventory without writing anything."""
+    return _run("ingest/chapter_plan.py", "--llm", "--dry-run")
+
+
 DISPATCH = {
     "status": status,
     "doctor": doctor,
@@ -824,6 +830,7 @@ DISPATCH = {
     "analyze-refresh": lambda: analyze(refresh=True),
     "analyze-markers": lambda: analyze(markers=True),
     "replan-chapters": replan_chapters,
+    "plan-chapters": plan_chapters,
     "build": build,
     "check": check,
     "content-audit": content_audit,

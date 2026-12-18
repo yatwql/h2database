@@ -106,6 +106,7 @@ async function loadBooks() {
 }
 loadBooks();
 async function run(action) {
+  if (action === 'replan-chapters' && !confirm('重新规划章节会重写 book.toml 章节映射并备份旧章节，继续？')) return;
   const out = document.getElementById('out');
   out.textContent = `运行 ${action} …`;
   const response = await fetch('/api/run', {method: 'POST',

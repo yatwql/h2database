@@ -150,6 +150,33 @@ class ChapterPlanTest(unittest.TestCase):
             plan = self.mod._llm_plan(packages)
         self.assertEqual([item["packages"] for item in plan], [["bolt@DB"], ["bolt@Tx"]])
 
+    def test_dry_run_prints_without_writing(self):
+        state = os.path.join(self.root, "data", "state")
+        os.makedirs(state, exist_ok=True)
+        with open(os.path.join(state, "source-inventory.json"), "w", encoding="utf-8") as fh:
+            json.dump({"packages": _packages()}, fh)
+        importlib.import_module("lib._config").reset(
+            importlib.import_module("lib._config").Config(self.root)
+        )
+        book_toml = os.path.join(self.root, "data", "book", "book.toml")
+        before = open(book_toml, encoding="utf-8").read()
+        self.assertEqual(self.mod.main(["--dry-run"]), 0)
+        self.assertEqual(open(book_toml, encoding="utf-8").read(), before)
+
+    def test_unit_chapters_cluster_related_and_same_file_units(self):
+        info = {
+            "classes": [
+                {"name": "DB", "lines": 50, "file": "db.go"},
+                {"name": "Tx", "lines": 30, "file": "tx.go"},
+                {"name": "Bucket", "lines": 20, "file": "bucket.go"},
+                {"name": "ConstX", "lines": 1, "file": "db.go"},
+            ],
+            "paths": [{"entry": "DB.Open", "sink": "Tx.Begin"}],
+        }
+        plan = self.mod._unit_chapters("bolt", info)
+        selectors = [set(item["packages"]) for item in plan]
+        self.assertTrue(any({"bolt@DB", "bolt@Tx", "bolt@ConstX"} <= group for group in selectors))
+
     def test_main_without_inventory_reports_error(self):
         with mock.patch.object(
             self.mod, "_inventory_path", return_value=os.path.join(self.root, "missing.json")
