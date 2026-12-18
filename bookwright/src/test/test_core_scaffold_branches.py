@@ -476,7 +476,7 @@ class StaleBookCleanupTest(unittest.TestCase):
         self.assertFalse(os.path.exists(ghost))
         self.assertTrue(os.path.exists(live))
         self.assertTrue(os.path.exists(other))
-        self.assertTrue(any("book-ghost-content.yml" in note for note in notes))
+        self.assertTrue(any("已删除遗留书级 CI" in note for note in notes))
 
     def test_stale_active_is_removed_when_several_books_exist(self):
         self.add_book("one")
@@ -486,7 +486,7 @@ class StaleBookCleanupTest(unittest.TestCase):
             fh.write("ghost\n")
         notes = self.choice.cleanup_stale(self.tree)
         self.assertFalse(os.path.exists(marker))
-        self.assertTrue(any("removed stale ghost" in note for note in notes))
+        self.assertTrue(any("已移除失效选书记录" in note for note in notes))
 
     def test_stale_active_is_repaired_when_only_one_book_exists(self):
         self.add_book("only")
@@ -496,7 +496,16 @@ class StaleBookCleanupTest(unittest.TestCase):
         notes = self.choice.cleanup_stale(self.tree)
         with open(marker, encoding="utf-8") as fh:
             self.assertEqual(fh.read().strip(), "only")
-        self.assertTrue(any("active: ghost -> only" in note for note in notes))
+        self.assertTrue(any("已修正选书记录" in note for note in notes))
+
+    def test_notice_is_written_to_the_supplied_stream(self):
+        self.add_book("one")
+        marker = os.path.join(self.books, ".active")
+        with open(marker, "w", encoding="utf-8") as fh:
+            fh.write("ghost\n")
+        output = io.StringIO()
+        self.choice.cleanup_stale(self.tree, out=output)
+        self.assertIn("清理遗留：已修正选书记录", output.getvalue())
 
 
 if __name__ == "__main__":
