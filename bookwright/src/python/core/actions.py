@@ -317,11 +317,13 @@ def _volume_line(payload: str) -> tuple[int, str]:
     )
 
 
-def _llm_lines(before: dict | None = None) -> str:
+def _llm_lines(before: dict | None = None, rows: list[dict] | None = None) -> str:
     """What this run cost, and the ceiling warning when one is configured."""
     try:
         lines = []
-        if before is not None:
+        if rows:
+            lines.append(_llm.summary_rows(rows))
+        elif before is not None:
             lines.append(_llm.summary_line(before))
         else:
             line = _llm.usage_line()
@@ -377,6 +379,7 @@ def analyze(
     """
     out = []
     llm_before = _llm.take_totals() if use_llm else None
+    llm_cursor = _llm.usage_cursor() if use_llm else None
     scaffold_only = _fresh_placeholder_book()
     for script in ("ingest/digest.py", "ingest/outline.py", "ingest/chapters.py"):
         extra = _chapter_args(script, use_llm, force, refresh, markers, scaffold_only)
@@ -393,16 +396,26 @@ def analyze(
     volume_code, line = _volume_line(report)
     out.append(line)
     if use_llm:
-        out.append(_llm_lines(llm_before))
-        try:
-            spent = _llm.since(llm_before or {})
-        except (_llm.LLMError, OSError):
-            spent = {"calls": 0}
-        if not spent.get("calls"):
-            out.append(
-                "说明：本轮没有生成或重写的章节，因此没有触发导读/小结润色；"
-                "要对已有正文润色加 --force（旧文件先备份），或按章用 --only。"
-            )
+        rows = _llm.usage_since(llm_cursor) if llm_cursor else []
+        out.append(_llm_lines(llm_before, rows))
+        if not rows:
+            try:
+                spent = _llm.since(llm_before or {})
+            except (_llm.LLMError, OSError):
+                spent = {"calls": 0}
+            if not spent.get("calls"):
+                chapters_text = out[2] if len(out) > 2 else ""
+                wrote = "wrote " in chapters_text or "覆盖 " in chapters_text
+                if wrote:
+                    out.append(
+                        "说明：正文已生成，但 provider 未返回可用文案（见上文警告）；"
+                        "可检查 LLM provider/key 后重试。"
+                    )
+                else:
+                    out.append(
+                        "说明：本轮没有生成或重写的章节，因此没有触发导读/小结润色；"
+                        "要对已有正文润色加 --force（旧文件先备份），或按章用 --only。"
+                    )
     return volume_code, "\n".join(out)
 
 

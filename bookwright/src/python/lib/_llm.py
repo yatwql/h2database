@@ -548,6 +548,50 @@ def take_totals() -> dict:
     return dict(_totals)
 
 
+def usage_cursor() -> tuple[str, int]:
+    """Where the append-only usage log ends now; child processes append past it."""
+    path = usage_log()
+    try:
+        with open(path, encoding="utf-8") as fh:
+            return path, sum(1 for _fh in fh)
+    except OSError:
+        return path, 0
+
+
+def usage_since(cursor: tuple[str, int]) -> list[dict]:
+    """Usage rows appended after ``cursor``, across the child process boundary."""
+    path, start = cursor
+    rows: list[dict] = []
+    try:
+        with open(path, encoding="utf-8") as fh:
+            for index, line in enumerate(fh):
+                if index < start:
+                    continue
+                try:
+                    rows.append(json.loads(line))
+                except ValueError:
+                    continue
+    except OSError:
+        return []
+    return rows
+
+
+def summary_rows(rows: list[dict]) -> str:
+    """One summary line built from the usage rows one run appended."""
+    if not rows:
+        return "LLM：本次未调用"
+    tokens = sum(
+        _safe_int(row.get("prompt_tokens")) + _safe_int(row.get("completion_tokens"))
+        for row in rows
+    )
+    cost = sum(_safe_float(row.get("cost_display") or row.get("cost")) for row in rows)
+    currency = rows[-1].get("display_currency") or display_currency()
+    return (
+        f"LLM：本次 {len(rows)} 次调用，{tokens} token"
+        f" ≈ {_money(cost, currency)}；今日累计 ≈ {_money(today_cost(), currency)}"
+    )
+
+
 def since(marker: dict) -> dict:
     """Calls, tokens and cost added since a ``take_totals()`` snapshot."""
     return {key: _totals[key] - marker.get(key, 0) for key in _totals}
