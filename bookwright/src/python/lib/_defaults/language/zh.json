@@ -5,7 +5,9 @@
     "guide": "本章导读",
     "summary": "本章小结",
     "exercises": "延伸思考",
-    "further": "延展阅读"
+    "further": "延展阅读",
+    "goals": "学习目标",
+    "pitfalls": "常见误区"
   },
   "exercise": {
     "hint_prefix": "提示",
@@ -14,11 +16,17 @@
   "terms": {
     "reference_line": "术语参考",
     "glossary_title": "术语表",
-    "glossary_link": "back/glossary.md"
+    "glossary_link": "back/glossary.md",
+    "see_also_label": "参见"
+  },
+  "figures": {
+    "_note": "图号与图注的形状：换一种语言写正文时，标签与分隔符改这里，判据不许改。",
+    "label": "图",
+    "caption_separator": ":：",
+    "reference_label": "图"
   },
   "style": {
     "sentence_endings": "。！？；",
-    "fullwidth_punctuation": true,
     "_note": "`sentence_endings` 是**切句候选**：判据按它把一段文本切成句子来测量，所以它含全部句末标记，外加一个在测量里按句计的分句符（`；`）——并列分句各算一句，一句里的两半不至于并成一条长句。它必须包含 `punctuation.sentence_end` 的每一个标记（`test_lib_punctuation` 钉住），多出来的只能是 `punctuation.line_end` 里也有的标记。"
   },
   "punctuation": {
@@ -34,5 +42,15 @@
     "section": "你在为源码分析书撰写《{chapter}》中 `{cls}` 的源码精读段：所属包 {pkg}，实现 {lines} 行，公开方法 {methods} 个，注释摘要：{summary}。必须至少引用以下一个符号或源码坐标：{symbols} / {anchors}；源码节选：<<<{excerpt}>>>。只依据给定源码与事实写一段中文（120-500 字），说明职责、关键方法或数据结构如何协作、最值得注意的设计取舍或易错点；不要编造数字或行号，不要输出标题、列表或代码块。",
     "plan": "你为一本源码分析书规划章节：根据给定的包清单（包名、文件数、行数、类名、摘要），提出 2-6 个章节，把给定的每个包（或单包拆分时的 selector，格式 包名@单元名）恰好分到一个章节，给出章节标题与一句中文简介。只输出 JSON 数组，每项四个字段：{\"slug\":\"chap1\",\"title\":\"标题\",\"blurb\":\"简介\",\"packages\":[\"包名\"]}；不要输出其他文字或代码围栏。包清单：\n{packages}"
   },
-  "calibration_sample": "这是一个用于标定字宽的样本句子，包含中文与 English words 以及 code_123。"
+  "calibration_sample": "这是一个用于标定字宽的样本句子，包含中文与 English words 以及 code_123。",
+  "claims": {
+    "_note": "断言的假阳性复合词：中文不写空格，`从不`是`从不同层面`的子串，匹配前先掩掉这些词。换一种语言时这张表跟着语言走，不跟书走。",
+    "false_positives": [
+      "从不同",
+      "不一定",
+      "必然性",
+      "唯一性",
+      "不一致"
+    ]
+  }
 }
