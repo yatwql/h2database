@@ -59,7 +59,7 @@ class SnapshotNormalizationTest(unittest.TestCase):
         joined = "\n".join(rows)
         self.assertIn("a: 1 -> 2", joined)
         self.assertIn("gone: (删除) true", joined)
-        self.assertIn("new: (新增) \"x\"", joined)
+        self.assertIn('new: (新增) "x"', joined)
         self.assertIn("items[]: 长度 2 -> 1", joined)
 
 
@@ -79,9 +79,7 @@ class SnapshotCompareTest(unittest.TestCase):
         output = io.StringIO()
         errors = io.StringIO()
         with redirect_stdout(output), redirect_stderr(errors):
-            code = realtree.compare_or_save(
-                inventory, self.snapshot, update=update, label="（go）"
-            )
+            code = realtree.compare_or_save(inventory, self.snapshot, update=update, label="（go）")
         return code, output.getvalue() + errors.getvalue()
 
     def test_first_run_saves_a_sanitized_snapshot_and_second_run_is_clean(self):

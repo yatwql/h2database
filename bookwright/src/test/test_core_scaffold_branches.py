@@ -138,15 +138,15 @@ class ScaffoldBranchesTest(unittest.TestCase):
         self.assertEqual(produced["code"], "en")
         self.assertEqual(produced["sections"], {"summary": "小结"})
 
-    def test_a_book_inside_the_container_keeps_policy_with_the_tree(self):
+    def test_a_book_inside_the_container_keeps_its_own_policy_and_templates(self):
         tree = os.path.join(self.tmp.name, "container")
         os.makedirs(os.path.join(tree, "data", "config"))
         target = os.path.join(tree, "data", "books", "new-book")
         rel = self.mod.rel_paths(target)
         self.assertEqual(rel["book"], "meta")
         self.assertEqual(rel["manuscript"], "manuscript")
-        self.assertEqual(rel["templates"], os.path.join("..", "..", "..", "data", "templates"))
-        self.assertEqual(rel["config"], os.path.join("..", "..", "..", "data", "config"))
+        self.assertEqual(rel["templates"], os.path.join("meta", "templates"))
+        self.assertEqual(rel["config"], os.path.join("meta", "config"))
         self.assertEqual(rel["language"], os.path.join("..", "..", "..", "data", "language"))
         self.assertEqual(rel["docs"], os.path.join("..", "..", "..", "docs"))
         self.assertEqual(rel["library"], "..")

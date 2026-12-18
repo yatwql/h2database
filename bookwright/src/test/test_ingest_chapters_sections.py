@@ -51,12 +51,12 @@ class SectionsCase(unittest.TestCase):
         # the module instance `chapters` itself calls, so a patch lands where it reads
         self.body = self.chapters.chapter_body
 
-    def terms(self, cn: int, packages: dict, cn_tradeoff: int):
+    def terms(self, cn: int, packages: dict, number: int):
         """The term block lives in `ingest/lead_sections`; the two readers come from here."""
         return self.body.lead_sections.term_sections(
             cn,
             packages,
-            cn_tradeoff,
+            number,
             hits=self.body._glossary_hits,
             cited=self.body.glossary_terms_for_chapter,
         )
@@ -95,13 +95,13 @@ class PackageMapTest(SectionsCase):
 class TermBlockTest(SectionsCase):
     def test_a_chapter_no_glossary_entry_cites_keeps_the_plain_summary_number(self):
         packages = {"org.example": package(50, summary="与术语无关的包")}
-        terms, cn_summary = self.terms(9, packages, 2)
+        terms, cn_summary = self.terms(9, packages, 4)
         self.assertEqual(terms, [])
         self.assertEqual(cn_summary, 4)
 
     def test_a_cited_term_already_seen_in_the_prose_is_not_listed_twice(self):
         packages = {"org.example": package(50, summary="ACID 事务的载体")}
-        terms, cn_summary = self.terms(1, packages, 2)
+        terms, cn_summary = self.terms(1, packages, 4)
         bullets = [line for line in terms if line.startswith("- **ACID**")]
         self.assertEqual(len(bullets), 1)
         self.assertEqual(cn_summary, 5)
@@ -324,7 +324,7 @@ class RiskSectionTest(SectionsCase):
         )
         self.assertIn("## 1.3.4 失败路径", text)
         self.assertIn("<!-- generated:failure -->", text)
-        self.assertIn("## 1.3.5 不变量", text)
+        self.assertIn("## 1.3.6 不变量", text)
         self.assertIn("<!-- generated:invariants -->", text)
 
     def test_a_chain_that_both_ends_are_in_the_tree_gets_its_own_block(self):
@@ -341,7 +341,7 @@ class RiskSectionTest(SectionsCase):
         ]
         packages = {"org.example": {**self.with_rows(package(80)), "paths": paths}}
         text = self.text(packages)
-        self.assertIn("## 1.3.6 调用路径", text)
+        self.assertIn("## 1.3.5 调用路径", text)
         self.assertIn("`org/example/Store.java:9`", text)
 
     def test_a_broken_chain_names_where_resolution_stopped(self):

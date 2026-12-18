@@ -77,6 +77,28 @@ class TwoBooksTest(unittest.TestCase):
         ):
             make_book(root, title, merged, state)
 
+    def test_book_local_style_and_base_override_the_tree_policy(self):
+        local = os.path.join(self.one, "data", "book", "config")
+        os.makedirs(local, exist_ok=True)
+        with open(os.path.join(local, "style.json"), "w", encoding="utf-8") as fh:
+            json.dump({"thresholds": {"glossary_min_entries": 7}}, fh)
+        with open(os.path.join(local, "base.json"), "w", encoding="utf-8") as fh:
+            json.dump(
+                {
+                    "paths": {},
+                    "sources": {"src_main": "src-tree", "languages": ["java"], "suffixes": {}},
+                },
+                fh,
+            )
+        config = _config.Config(self.one)
+        self.assertEqual(config.config_path("style.json"), os.path.join(local, "style.json"))
+        self.assertEqual(config.config_path("base.json"), os.path.join(local, "base.json"))
+        self.assertEqual(config.thresholds.get("glossary_min_entries"), 7)
+        self.assertEqual(
+            config.config_path("llm_provider.json"),
+            os.path.join(self.one, "data", "config", "llm_provider.json"),
+        )
+
     def test_two_books_keep_their_own_values(self):
         first, second = _config.Config(self.one), _config.Config(self.two)
         self.assertEqual(first.title, "第一本")

@@ -73,10 +73,19 @@ class ScaffoldGeneratorTest(unittest.TestCase):
         self.assertIn('package_prefix = ""', book)
         self.assertIn("languages = []", book)
         self.assertIn("book_vocabulary = []", book)
+        self.assertIn("per_chapter = [", book)
+        self.assertIn("ingest_prose = true", book)
+        self.assertIn("[editing.profile]", book)
+        self.assertIn("[llm_tasks.default]", book)
         with open(os.path.join(target, "data", "config", "base.json"), encoding="utf-8") as fh:
             base = json.load(fh)
         self.assertEqual(list(base["sources"]), ["suffixes"])
         self.assertNotIn("book_vocabulary", base.get("toolchain") or {})
+        with open(os.path.join(target, "data", "templates", "templates.toml"), encoding="utf-8") as fh:
+            templates = fh.read()
+        self.assertIn("goals_package", templates)
+        self.assertIn("glossary_ref_chapter", templates)
+        self.assertNotIn("org.h2", templates)
 
     def test_the_new_book_supplies_the_forbidden_word_list(self):
         """The gate reads the book's own `[toolchain]`; an empty list forbids nothing."""
