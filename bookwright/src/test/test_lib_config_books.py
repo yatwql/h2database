@@ -600,12 +600,16 @@ files = ["ch1.md"]
     def test_remembered_book_is_the_default_and_isolation_holds(self):
         from lib import _books
 
-        alpha = self.container_book("alpha", '[sources]\npackage_prefix = "com.alpha"\nlanguages = []')
+        alpha = self.container_book(
+            "alpha", '[sources]\npackage_prefix = "com.alpha"\nlanguages = []'
+        )
         beta = self.container_book("beta", '[toolchain]\nbook_vocabulary = ["Beta 专属"]')
         _books.remember_active_book(self.tree, beta)
         try:
             self.assertEqual(_config.discover_root(self.tree), beta)
-            self.assertEqual(_config.Config(_config.discover_root(self.tree)).book_vocabulary, ("Beta 专属",))
+            self.assertEqual(
+                _config.Config(_config.discover_root(self.tree)).book_vocabulary, ("Beta 专属",)
+            )
             self.assertEqual(_config.Config(alpha).sources["package_prefix"], "com.alpha")
             self.assertNotIn("package_prefix", _config.Config(beta).sources)
             _books.remember_active_book(self.tree, alpha)

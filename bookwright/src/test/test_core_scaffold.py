@@ -81,7 +81,9 @@ class ScaffoldGeneratorTest(unittest.TestCase):
             base = json.load(fh)
         self.assertEqual(list(base["sources"]), ["suffixes"])
         self.assertNotIn("book_vocabulary", base.get("toolchain") or {})
-        with open(os.path.join(target, "data", "templates", "templates.toml"), encoding="utf-8") as fh:
+        with open(
+            os.path.join(target, "data", "templates", "templates.toml"), encoding="utf-8"
+        ) as fh:
             templates = fh.read()
         self.assertIn("goals_package", templates)
         self.assertIn("glossary_ref_chapter", templates)
