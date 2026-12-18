@@ -217,8 +217,7 @@ def _llm_plan(packages: dict) -> list[dict] | None:
                         "selector": name,
                         "lines": info.get("lines", 0),
                         "classes": [
-                            str(c.get("name") or "")
-                            for c in (info.get("key_classes") or [])[:4]
+                            str(c.get("name") or "") for c in (info.get("key_classes") or [])[:4]
                         ],
                         "summary": str(info.get("summary") or "")[:120],
                     }
