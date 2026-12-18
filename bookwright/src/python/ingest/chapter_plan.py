@@ -81,25 +81,57 @@ def _unit_chapters(package: str, info: dict) -> list[dict] | None:
     return plan or None
 
 
-def _scope(packages: dict, kept: dict) -> set[str]:
-    """What a plan must cover: unit selectors for one splittable package, else packages."""
+def _split_candidates(kept: dict) -> list[str]:
+    """Packages worth splitting into unit chapters: a lone package, or a dominant one."""
     if len(kept) == 1:
-        package, info = next(iter(kept.items()))
+        return list(kept)
+    total = sum(int(i.get("lines") or 0) for i in kept.values()) or 1
+    ranked = sorted(kept.items(), key=lambda kv: -int(kv[1].get("lines") or 0))
+    top_name, top_info = ranked[0]
+    top_share = int(top_info.get("lines") or 0) / total
+    if top_share >= 0.5 and len(top_info.get("classes") or []) >= 4:
+        return [top_name]
+    return []
+
+
+def _scope(packages: dict, kept: dict) -> set[str]:
+    """What a plan must cover: unit selectors for splittable packages, else packages."""
+    allowed: set[str] = set(kept)
+    for package in _split_candidates(kept):
+        info = kept[package]
         classes = [c for c in (info.get("classes") or []) if c.get("name")]
-        if len(classes) >= 2:
-            return {f"{package}@{c['name']}" for c in classes}
-    return set(kept)
+        if len(classes) < 2:
+            continue
+        allowed.discard(package)
+        allowed.update(f"{package}@{c['name']}" for c in classes)
+    return allowed
 
 
 def _deterministic_plan(packages: dict) -> list[dict]:
     kept = {name: info for name, info in packages.items() if not _is_test_package(name)}
     if not kept:
         kept = dict(packages)
-    if len(kept) == 1:
-        package, info = next(iter(kept.items()))
-        split = _unit_chapters(package, info)
-        if split:
-            return split
+    split_names = _split_candidates(kept)
+    if split_names:
+        plan: list[dict] = []
+        for package in split_names:
+            split = _unit_chapters(package, kept[package]) or []
+            plan.extend(split)
+        others = {name: info for name, info in kept.items() if name not in split_names}
+        if others:
+            ordered = sorted(others.items(), key=lambda kv: -int(kv[1].get("lines") or 0))
+            for name, info in ordered:
+                summary = str(info.get("summary") or rendered_name(name))
+                plan.append(
+                    {
+                        "slug": f"{len(plan) + 1}-{_slug(name.replace('/', '-'))}",
+                        "title": name,
+                        "blurb": summary[:80],
+                        "packages": [name],
+                    }
+                )
+        if plan:
+            return plan
     ordered = sorted(kept.items(), key=lambda kv: -int(kv[1].get("lines") or 0))
     groups = [[name] for name, _info in ordered]
     if len(groups) > 6:
@@ -164,21 +196,34 @@ def _llm_plan(packages: dict) -> list[dict] | None:
     kept = {name: info for name, info in packages.items() if not _is_test_package(name)}
     if not kept:
         kept = dict(packages)
-    if len(kept) == 1:
-        package, info = next(iter(kept.items()))
-        classes = [c for c in (info.get("classes") or []) if c.get("name")]
-        if len(classes) >= 2:
-            brief = [
-                {
-                    "selector": f"{package}@{c['name']}",
-                    "lines": c.get("lines", 0),
-                    "summary": str(c.get("summary") or "")[:120],
-                }
-                for c in sorted(classes, key=lambda c: -int(c.get("lines") or 0))
-            ]
-            prompt_payload = json.dumps(brief, ensure_ascii=False, indent=1)
-        else:
-            prompt_payload = json.dumps(_brief(kept), ensure_ascii=False, indent=1)
+    split_names = set(_split_candidates(kept))
+    if split_names:
+        brief_rows = []
+        for name, info in kept.items():
+            if name in split_names:
+                for c in sorted(
+                    (info.get("classes") or []), key=lambda c: -int(c.get("lines") or 0)
+                ):
+                    brief_rows.append(
+                        {
+                            "selector": f"{name}@{c.get('name')}",
+                            "lines": c.get("lines", 0),
+                            "summary": str(c.get("summary") or "")[:120],
+                        }
+                    )
+            else:
+                brief_rows.append(
+                    {
+                        "selector": name,
+                        "lines": info.get("lines", 0),
+                        "classes": [
+                            str(c.get("name") or "")
+                            for c in (info.get("key_classes") or [])[:4]
+                        ],
+                        "summary": str(info.get("summary") or "")[:120],
+                    }
+                )
+        prompt_payload = json.dumps(brief_rows, ensure_ascii=False, indent=1)
     else:
         prompt_payload = json.dumps(_brief(kept), ensure_ascii=False, indent=1)
     try:

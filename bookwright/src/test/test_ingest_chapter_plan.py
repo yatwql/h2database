@@ -113,6 +113,24 @@ class ChapterPlanTest(unittest.TestCase):
         self.assertEqual(plan[1]["packages"], ["bolt@Bucket"])
         self.assertIn("bolt", plan[0]["title"])
 
+    def test_a_dominant_package_splits_while_a_small_package_stays_a_chapter(self):
+        packages = {
+            "bolt": {
+                "files": 10,
+                "lines": 500,
+                "summary": "core",
+                "classes": [
+                    {"name": f"C{i}", "lines": 100 - i, "summary": f"c{i}"} for i in range(4)
+                ],
+            },
+            "cmd/bolt": {"files": 1, "lines": 50, "summary": "cli", "classes": []},
+        }
+        plan = self.mod._deterministic_plan(packages)
+        self.assertGreaterEqual(len(plan), 4)
+        selectors = [p for item in plan for p in item["packages"]]
+        self.assertIn("bolt@C0", selectors)
+        self.assertIn("cmd/bolt", selectors)
+
     def test_llm_plan_validates_unit_selectors_for_a_single_package(self):
         packages = {
             "bolt": {
