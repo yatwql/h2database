@@ -376,8 +376,12 @@ class BookPickTest(unittest.TestCase):
     def test_books_resolve_by_name_title_and_path_and_remember_selection(self):
         roots = [entry["root"] for entry in self.choice.entries(self.tree)]
         self.assertEqual([os.path.basename(r) for r in roots], ["alpha", "beta"])
-        self.assertEqual(self.choice.resolve("beta", self.tree), os.path.join(self.tree, "books", "beta"))
-        self.assertEqual(self.choice.resolve("Beta", self.tree), os.path.join(self.tree, "books", "beta"))
+        self.assertEqual(
+            self.choice.resolve("beta", self.tree), os.path.join(self.tree, "books", "beta")
+        )
+        self.assertEqual(
+            self.choice.resolve("Beta", self.tree), os.path.join(self.tree, "books", "beta")
+        )
         self.assertEqual(self.choice.resolve(roots[0], self.tree), roots[0])
         self.choice.remember(roots[1], self.tree)
         self.assertEqual(self.choice.active(self.tree), roots[1])
@@ -424,9 +428,7 @@ class NewBookDefaultsTest(unittest.TestCase):
         code, out = _fixture.run_inproc(self.book, "manuscript/cover.py")
         self.assertEqual(code, 0, out[-300:])
         # nothing measured yet: the placeholder must survive instead of a zero
-        self.assertIn(
-            "{{source_version}}", self.read("data", "manuscript", "cover.md")
-        )
+        self.assertIn("{{source_version}}", self.read("data", "manuscript", "cover.md"))
 
     def test_the_llm_prompts_come_from_the_language_pack(self):
         book = self.read("data", "book", "book.toml")
@@ -441,6 +443,60 @@ class NewBookDefaultsTest(unittest.TestCase):
             self.assertIn("本章导读", text)
         finally:
             importlib.import_module("lib._config").reset(previous)
+
+
+class StaleBookCleanupTest(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.tree = os.path.join(self.tmp.name, "tree")
+        os.makedirs(os.path.join(self.tree, ".github", "workflows"))
+        self.books = os.path.join(self.tree, "data", "books")
+        os.makedirs(self.books)
+        import importlib
+
+        self.choice = importlib.import_module("core.book_choice")
+
+    def add_book(self, name: str) -> None:
+        meta = os.path.join(self.books, name, "meta")
+        os.makedirs(meta, exist_ok=True)
+        with open(os.path.join(meta, "book.toml"), "w", encoding="utf-8") as fh:
+            fh.write(f'[book]\ntitle = "{name}"\n')
+
+    def test_stale_workflows_are_removed_and_live_ones_kept(self):
+        self.add_book("live")
+        workflows = os.path.join(self.tree, ".github", "workflows")
+        ghost = os.path.join(workflows, "book-ghost-content.yml")
+        live = os.path.join(workflows, "book-live-content.yml")
+        other = os.path.join(workflows, "bookwright.yml")
+        for path in (ghost, live, other):
+            with open(path, "w", encoding="utf-8") as fh:
+                fh.write("name: x\n")
+        notes = self.choice.cleanup_stale(self.tree)
+        self.assertFalse(os.path.exists(ghost))
+        self.assertTrue(os.path.exists(live))
+        self.assertTrue(os.path.exists(other))
+        self.assertTrue(any("book-ghost-content.yml" in note for note in notes))
+
+    def test_stale_active_is_removed_when_several_books_exist(self):
+        self.add_book("one")
+        self.add_book("two")
+        marker = os.path.join(self.books, ".active")
+        with open(marker, "w", encoding="utf-8") as fh:
+            fh.write("ghost\n")
+        notes = self.choice.cleanup_stale(self.tree)
+        self.assertFalse(os.path.exists(marker))
+        self.assertTrue(any("removed stale ghost" in note for note in notes))
+
+    def test_stale_active_is_repaired_when_only_one_book_exists(self):
+        self.add_book("only")
+        marker = os.path.join(self.books, ".active")
+        with open(marker, "w", encoding="utf-8") as fh:
+            fh.write("ghost\n")
+        notes = self.choice.cleanup_stale(self.tree)
+        with open(marker, encoding="utf-8") as fh:
+            self.assertEqual(fh.read().strip(), "only")
+        self.assertTrue(any("active: ghost -> only" in note for note in notes))
 
 
 if __name__ == "__main__":
