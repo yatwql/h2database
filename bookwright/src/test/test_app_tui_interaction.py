@@ -234,11 +234,11 @@ class TuiInteractionTest(unittest.TestCase):
         self.press("7", "1")
         self.assertEqual(self.calls, ["content-audit"])
 
-    def test_the_source_screen_default_row_is_the_fact_refresh(self):
+    def test_the_source_screen_default_row_is_the_llm_mode(self):
         keys = [row[0] for row in self.tui.screen_rows("config")]
         self.assertEqual(keys, ["1", "2", "3", "4", "5", "0"])
-        self.press("1", "1")
-        self.assertEqual(self.calls, ["analyze-refresh"])
+        self.press("1", "1", answers=["y"])
+        self.assertEqual(self.calls, ["analyze-llm"])
 
     def test_the_llm_ingest_asks_before_overwriting_written_prose(self):
         self.press("1", "l", answers=["n"])
@@ -258,6 +258,12 @@ class TuiInteractionTest(unittest.TestCase):
                 self.calls.clear()
                 self.press("1", pressed, answers=["n"])
                 self.assertEqual(self.calls, ["analyze-llm"])
+
+    def test_a_placeholder_book_runs_the_llm_mode_without_overwrite_confirmation(self):
+        with mock.patch.object(self.tui.actions, "_fresh_placeholder_book", return_value=True):
+            self.press("1", "l")
+        self.assertEqual(self.calls, ["analyze-llm"])
+        self.assertTrue(self.kwargs[0].get("force"))
 
     def test_arrows_move_within_a_screen_and_wrap(self):
         # the cursor starts on the full delivery (item 4); up lands on EPUB + PDF
@@ -483,7 +489,9 @@ class TuiInteractionTest(unittest.TestCase):
         self.assertEqual(self.tui.menu.resolve("main", "B"), "5")
         self.assertEqual(self.tui.menu.resolve("main", "c"), "6")
         self.assertEqual(self.tui.menu.resolve("main", "t"), "7")
-        self.assertEqual(self.tui.menu.resolve(self.tui.menu.SOURCE_SCREEN, "l"), "3")
+        self.assertEqual(self.tui.menu.resolve(self.tui.menu.SOURCE_SCREEN, "l"), "1")
+        self.assertEqual(self.tui.menu.resolve(self.tui.menu.SOURCE_SCREEN, "g"), "2")
+        self.assertEqual(self.tui.menu.resolve(self.tui.menu.SOURCE_SCREEN, "r"), "2")
         self.assertEqual(self.tui.menu.resolve("library", "s"), "1")
         self.assertEqual(self.tui.menu.resolve("library", "N"), "2")
         self.assertEqual(
@@ -498,7 +506,8 @@ class TuiInteractionTest(unittest.TestCase):
         self.assertEqual(self.tui.menu.display_key("main", "5"), "5/B")
         self.assertEqual(self.tui.menu.display_key("main", "6"), "6/C")
         self.assertEqual(self.tui.menu.display_key("main", "7"), "7/T")
-        self.assertEqual(self.tui.menu.display_key(self.tui.menu.SOURCE_SCREEN, "1"), "1/R")
+        self.assertEqual(self.tui.menu.display_key(self.tui.menu.SOURCE_SCREEN, "1"), "1/L")
+        self.assertEqual(self.tui.menu.display_key(self.tui.menu.SOURCE_SCREEN, "2"), "2/R")
         self.assertEqual(self.tui.menu.display_key("library", "1"), "1/S")
         self.assertEqual(self.tui.menu.display_key("library", "2"), "2/N")
         self.assertEqual(self.tui.menu.display_key("main", "0"), "0/Q")
@@ -860,9 +869,9 @@ class BookScreenRowTest(unittest.TestCase):
 
 
 class SourceScreenDefaultTest(unittest.TestCase):
-    """源码变更走的那一行是缺省项：`1` 进来源屏，回车即「重算表格与坐标」。"""
+    """源码变更走的那一行是缺省项：`1` 进来源屏，回车即进入 LLM 增强模式。"""
 
-    def test_the_source_screen_defaults_to_the_refresh_row(self):
+    def test_the_source_screen_defaults_to_the_llm_row(self):
         import os
         import sys
 
@@ -872,7 +881,7 @@ class SourceScreenDefaultTest(unittest.TestCase):
         root = _fixture.build_book("/tmp/source-default-probe")
         menu = _fixture.load_module(root, "menu")
         self.assertEqual(menu.default_cursor(menu.SOURCE_SCREEN), menu.index_of(menu.SOURCE_SCREEN, "1"))
-        self.assertEqual(menu.entries(menu.SOURCE_SCREEN)[0][1], "analyze-refresh")
+        self.assertEqual(menu.entries(menu.SOURCE_SCREEN)[0][1], "analyze-llm")
 
 
 if __name__ == "__main__":
