@@ -1,6 +1,6 @@
 # 真实树 digest 快照复跑脚本实施计划
 
-> **状态：待办**——当前真实 H2 树 digest 基线只在会话临时目录手工比对，无法复跑。
+> **状态：已完成**——`scripts/check-realtree.sh`（`ingest/realtree.py`）可记录归一化 digest 并在改动后比对字段级差异。
 >
 > 软件：bookwright — 源码分析成书工具 v0.10-dev
 > 版本：v0.10-dev

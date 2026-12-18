@@ -4,14 +4,14 @@
 > 版本：v0.10-dev
 > 定位：在办事项的**时机档与逐项验收**——每项现状 / 动作 / 验收 / 事实位只在这里；
 > 不记设计细节（看 `technical.md`），也不存问题台账（看 `review-findings.md`）。
-> **编号源**：`plan-next = 103`（新增计划项取此编号，写入后更新为 +1；已用最大 plan-102，
+> **编号源**：`plan-next = 104`（新增计划项取此编号，写入后更新为 +1；已用最大 plan-103，
 > 递增保证唯一，归档不回收。编号与 `review-findings.md` 的 `rf-*` 是两套，互不占用）
 
 ---
 
 ## 概述
 
-在办 20 项：P1 7 项（**plan-96**、**plan-97**、**plan-98**、**plan-99**、**plan-100**、**plan-101**、**plan-102** 进行中）、P2 2 项（**plan-91** 待办、**plan-94** 进行中）、P3 3 项（**plan-92**、**plan-93**、**plan-95**）、P4 8 项（**plan-4**、**plan-6**、**plan-12**、**plan-88**、**plan-89**、**plan-90** 先决门槛不在本仓；**plan-43**、**plan-50** 先决门槛是「`diagram_form` 是否切 `image`」的决定，已决定保持 `ascii`：当前生图丢细节、ascii 保留的信息更全，故两项不排期）
+在办 19 项：P1 7 项（**plan-96**、**plan-97**、**plan-98**、**plan-99**、**plan-100**、**plan-101**、**plan-102** 进行中）、P2 2 项（**plan-91** 待办、**plan-94** 进行中）、P3 2 项（**plan-92**、**plan-93**）、P4 8 项（**plan-4**、**plan-6**、**plan-12**、**plan-88**、**plan-89**、**plan-90** 先决门槛不在本仓；**plan-43**、**plan-50** 先决门槛是「`diagram_form` 是否切 `image`」的决定，已决定保持 `ascii`：当前生图丢细节、ascii 保留的信息更全，故两项不排期）
 单项的范围、验收与事实位只在本文维护；系统怎么搭见 `technical.md`，怎么验证见
 `testplan.md`。
 
@@ -182,19 +182,6 @@
 
 **事实位**：`docs/plan/adapter-matrix/`。
 
-#### `plan-95` 真实树 digest 快照复跑脚本
-**状态**：待办。
-
-**现状**：当前真实 H2 树 digest 基线只在会话临时目录手工比对，无法复跑。
-
-**动作**：提供可复跑的脚本：记录归一化 digest 哈希到临时目录并在改动前后比对，只忽略版本字段；接入本地验证命令。
-
-**验收**：脚本一条命令复跑并给出差异；哈希与字段级差异可读；不把绝对路径或大快照提交入库。
-
-**前置**：无
-
-**事实位**：`docs/plan/real-tree-replay/`。
-
 ### P4 — 先决门槛未过，暂缓
 
 入选标准：先决条件不在本仓或尚未具备。
@@ -310,6 +297,8 @@
 | # | 项 | 验收 |
 | --- | --- | --- |
 | plan-87 | Go 语言真实源码树验收 | 已完成 · Boltdb 34 文件/12,460 行与 `find+wc` 同档，3 包均归属首章，`source_refs` 74/74、`structure.py` 30/30 通过；Go 解析补齐包/声明文档、具名类型/别名、rune 字面量、panic 消息、分组声明与导出 `const`/`var`（`bolt` 包 73 个单元）、可证跨类型调用行；非 Java 适配器同步 Kotlin/C/Python 声明面与共享底座；真实树快照复跑脚本 `scripts/check-realtree.sh`（`ingest/realtree.py`）可记录与比对字段级差异。主题文档：`docs/plan/go-language/` |
+| plan-95 | 真实树 digest 快照复跑脚本 | 已完成 · `scripts/check-realtree.sh`/`ingest/realtree.py` 首次记录归一化哈希到书内临时目录，重跑输出哈希与字段级差异，归一化去掉根路径/版本/时间字段，不把快照入库；Boltdb 真实树首次 `c8421561d76cfa2a`、重跑一致。主题文档：`docs/plan/real-tree-replay/` |
+| plan-103 | 新建书质量提升：模板/风格/配置隔离、章节编号与启动清理 | 已完成 · 脚手架补齐 H2 验证的 `[sections]/[editing]/[llm_tasks]/[quality]/[figures]` 结构并默认启用 LLM；容器新书写入书内 `meta/config` 与 `meta/templates`，默认模板/风格文件补齐且无项目专有包名；修正章节小节编号重复；CLI/TUI/Web 启动自清理遗留书级 CI 与失效 `.active`（rf-405、rf-406） |
 
 ## 归档
 - [`archived_plan.0.1.md`](../archive/v0.1/archived_plan.0.1.md) — 0.1
