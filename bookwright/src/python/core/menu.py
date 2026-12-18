@@ -123,11 +123,10 @@ SCREENS: dict[str, list[tuple[str, str, str]]] = {
     # is what they may overwrite. Grouping them here keeps the everyday action one key
     # away instead of three, and keeps the main screen inside the digits 1–9.
     SOURCE_SCREEN: [
-        # 两个口：LLM 增强（首次生成推荐、需润色时用）与确定性更新（事实块/补缺章，正文不动）。
-        # 旧的「只算表格」与「补齐章节」明确行为由确定性更新统一承担，不再让作者二选一。
-        ("1", "analyze-llm", "LLM 增强：生成/润色导读与小结（首次生成推荐）"),
-        ("2", "analyze", "确定性更新：事实块与补缺章（正文不动）"),
-        ("3", "replan-chapters", "重新规划章节（LLM 重写章节映射，旧章节先备份）"),
+        # 三个口：首次生成（含章节规划）、既有书稿的确定性更新、已有书稿的重新规划。
+        ("1", "analyze-llm", "首次生成/LLM 增强：规划章节并生成手稿（导读/小结/源码精读用 LLM）"),
+        ("2", "analyze", "更新当前书稿：只重算事实块与补缺章（正文不动）"),
+        ("3", "replan-chapters", "重新规划已有书稿的章节（重写章节映射与骨架，旧章节先备份）"),
         (BACK_KEY, BACK_ACTION, "返回主菜单"),
     ],
     "library": [
