@@ -65,7 +65,12 @@ def ownership_conflicts(mapping: dict[str, list[str]]) -> dict[str, list[str]]:
         conflicts.setdefault(package, vals)
     for key, vals in owners.items():
         package, unit = _selector(key)
-        if unit and len(vals) == 1 and package in full_owners and vals[0] not in full_owners[package]:
+        if (
+            unit
+            and len(vals) == 1
+            and package in full_owners
+            and vals[0] not in full_owners[package]
+        ):
             conflicts[key] = [*full_owners[package], *vals]
     return conflicts
 
@@ -113,9 +118,7 @@ def _class_rows(classes: list[dict]) -> list[dict]:
     ]
 
 
-def _resolve_chapter(
-    wanted: list[str], packages: dict
-) -> tuple[dict, list[str]]:
+def _resolve_chapter(wanted: list[str], packages: dict) -> tuple[dict, list[str]]:
     resolved: dict = {}
     missing: list[str] = []
     seen_full: set[str] = set()
