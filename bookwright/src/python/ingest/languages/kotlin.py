@@ -38,9 +38,7 @@ LINE_DOC_RE = re.compile(r"^((?:\s*///.*\n)+)", re.MULTILINE)
 THROW_RE = re.compile(r"\bthrow\s+([A-Z][\w.]*)")
 CALL_RE = re.compile(r"\b([A-Z][A-Za-z0-9_]*)\.(\w+)[ \t]*\(")
 ASSERT_RE = re.compile(r"\bassert\s*\((.*)\)")
-KOTLIN_SPEC = LexicalSpec(
-    strings=('"',), multiline=('"""',), nested_block_comments=True
-)
+KOTLIN_SPEC = LexicalSpec(strings=('"',), multiline=('"""',), nested_block_comments=True)
 
 
 def _facts(text: str, rel: str) -> tuple[list[dict], list[dict], list[dict]]:
@@ -136,8 +134,7 @@ class KotlinAnalyzer(Analyzer):
                 lines=lines,
                 public=name in public,
                 kind="type",
-                summary=first_sentence(doc_before(text, comments, type_lines[name]))
-                or summary,
+                summary=first_sentence(doc_before(text, comments, type_lines[name])) or summary,
                 api=api,
                 api_lines=api_lines,
                 rel=rel,

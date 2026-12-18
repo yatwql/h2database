@@ -164,9 +164,7 @@ def _block_end_line(lines: list[str], start: int) -> int:
     return len(lines)
 
 
-def comment_lines(
-    text: str, comments: Sequence[tuple[int, str, bool]]
-) -> set[int]:
+def comment_lines(text: str, comments: Sequence[tuple[int, str, bool]]) -> set[int]:
     """Every 1-based line number a scanned comment covers."""
     lines = text.split("\n")
     covered: set[int] = set()

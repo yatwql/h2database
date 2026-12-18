@@ -46,6 +46,8 @@ PROTOTYPE_RE = re.compile(
 KIND_BY_TAG = {"struct": "struct", "union": "union", "enum": "enum"}
 FAILURE_RE = re.compile(r"\b(abort|exit)\s*\(")
 ASSERT_RE = re.compile(r"\bassert\s*\((.*)\)\s*;")
+
+
 def _doc_summary(text: str) -> str:
     """First sentence of the file's leading comment block, if it has one."""
     for pattern in (BLOCK_DOC_RE, LINE_DOC_RE):

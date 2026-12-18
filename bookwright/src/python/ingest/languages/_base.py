@@ -246,7 +246,12 @@ class Analyzer:
             # coordinate appendix print it verbatim as `文件:行号`
             for unit in fragment.units:
                 unit.rel = coordinate_path(root, unit.rel)
-            target.units.extend(fragment.units)
+            known = {unit.name for unit in target.units}
+            for unit in fragment.units:
+                if unit.name in known:
+                    continue
+                known.add(unit.name)
+                target.units.append(unit)
             target.failures.extend(coordinates(root, fragment.failures))
             target.invariants.extend(coordinates(root, fragment.invariants))
             target.calls.extend(coordinates(root, fragment.calls))

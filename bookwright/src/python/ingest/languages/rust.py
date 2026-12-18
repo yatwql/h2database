@@ -18,9 +18,15 @@ from ingest.languages._syntax import (
 )
 from lib import _fsutil
 
-ITEM_RE = re.compile(r"^[ \t]*pub(?:\([^)]*\))?\s+(?:struct|enum|trait|union)\s+(\w+)", re.MULTILINE)
+ITEM_RE = re.compile(
+    r"^[ \t]*pub(?:\([^)]*\))?\s+(?:(?:struct|enum|trait|union|type)|(?:const|static))"
+    r"\s+(?!fn\b)(\w+)",
+    re.MULTILINE,
+)
 ANY_ITEM_RE = re.compile(
-    r"^[ \t]*(?:pub(?:\([^)]*\))?\s+)?(?:struct|enum|trait|union)\s+(\w+)", re.MULTILINE
+    r"^[ \t]*(?:pub(?:\([^)]*\))?\s+)?(?:(?:struct|enum|trait|union|type)|(?:const|static))"
+    r"\s+(?!fn\b)(\w+)",
+    re.MULTILINE,
 )
 FN_RE = re.compile(r"^[ \t]*pub(?:\([^)]*\))?\s+(?:async\s+)?fn\s+(\w+)", re.MULTILINE)
 USE_RE = re.compile(r"^[ \t]*use\s+(?:crate|super|self)::(\w+)", re.MULTILINE)
