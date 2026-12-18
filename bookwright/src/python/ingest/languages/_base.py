@@ -26,15 +26,26 @@ import os
 import re
 from dataclasses import dataclass, field
 
-FIRST_SENTENCE = re.compile(r"(?<=[.!?])\s+")
+FIRST_SENTENCE = re.compile(r"[.!?。！？]+[\"')\]}」』】》〉）]*")
+_DOTTED_INITIALISM = re.compile(r"(?:^|[^A-Za-z0-9.])(?:[A-Za-z]\.){2,}$")
 
 
 def first_sentence(text: str, limit: int = 220) -> str:
     """First sentence of a doc comment, whitespace-normalised."""
     body = " ".join(text.split())
-    if not body:
+    if not body or limit <= 0:
         return ""
-    return FIRST_SENTENCE.split(body)[0][:limit]
+    for match in FIRST_SENTENCE.finditer(body):
+        end = match.end()
+        token = match.group()
+        if any(ch in "。！？" for ch in token):
+            return body[:end][:limit]
+        if end < len(body) and not body[end].isspace():
+            continue
+        if token == "." and _DOTTED_INITIALISM.search(body[:end]):
+            continue
+        return body[:end][:limit]
+    return body[:limit]
 
 
 @dataclass
@@ -110,6 +121,80 @@ def _method_index(modules: dict[str, Module]) -> dict[tuple[str, str], dict]:
     return index
 
 
+def _call_target(call: str) -> tuple[str, str]:
+    """`(Type, method)` a call row names; a bare name has no owner."""
+    parts = call.split(".") if call else []
+    if len(parts) >= 2:
+        return parts[0], parts[-1]
+    if len(parts) == 1:
+        return "", parts[0]
+    return "", ""
+
+
+def _call_label(target: tuple[str, str]) -> str:
+    return ".".join(part for part in target if part)
+
+
+def _keep_earliest(
+    table: dict[tuple[str, object], dict], key: tuple[str, object], row: dict
+) -> None:
+    current = table.get(key)
+    if current is None or row.get("line", 0) < current.get("line", 0):
+        table[key] = row
+
+
+def _callers_index(
+    modules: dict[str, Module],
+) -> tuple[dict[tuple[str, object], dict], dict[tuple[str, object], dict]]:
+    """First call row per method, by declaration line and by name as a fallback."""
+    by_line: dict[tuple[str, object], dict] = {}
+    by_name: dict[tuple[str, object], dict] = {}
+    for module in modules.values():
+        for row in module.calls:
+            _keep_earliest(by_line, (row["rel"], row.get("entry_line")), row)
+            _keep_earliest(by_name, (row["rel"], row["entry"]), row)
+    return by_line, by_name
+
+
+def _follow_chain(
+    row: dict,
+    index: dict[tuple[str, str], dict],
+    callers: dict[tuple[str, object], dict],
+    callers_by_name: dict[tuple[str, object], dict],
+    hops: int,
+) -> tuple[list[dict], str]:
+    call = row.get("call", "")
+    chain = [{"call": call, "rel": row["rel"], "line": row["line"]}]
+    target = _call_target(call)
+    seen: set[tuple[str, str]] = set()
+    for _ in range(hops):
+        if target in seen:
+            break
+        where = index.get(target)
+        if where is None:
+            return chain, _call_label(target)
+        is_entry_self = (
+            len(chain) == 1
+            and target[1] == row.get("entry")
+            and where["rel"] == row["rel"]
+            and where["line"] == row.get("entry_line")
+        )
+        if is_entry_self:
+            break
+        seen.add(target)
+        chain.append({"call": _call_label(target), "rel": where["rel"], "line": where["line"]})
+        nxt = callers.get((where["rel"], where["line"])) or callers_by_name.get(
+            (where["rel"], target[1])
+        )
+        if nxt is None:
+            break
+        next_target = _call_target(nxt.get("call", ""))
+        if next_target == target:
+            break
+        target = next_target
+    return chain, ""
+
+
 def resolve_paths(modules: dict[str, Module], package: str, hops: int = 3) -> list[dict]:
     """Entry → sink chains the tree can prove, for one package.
 
@@ -122,26 +207,12 @@ def resolve_paths(modules: dict[str, Module], package: str, hops: int = 3) -> li
     index = _method_index(modules)
     # where a method's own body first calls out of its class: following the chain means
     # asking "what does this method call", which the call rows already say by entry name
-    callers: dict[tuple[str, str], dict] = {}
-    for module in modules.values():
-        for row in module.calls:
-            callers.setdefault((row["rel"], row["entry"]), row)
+    # and declaration line (same-named methods can live in one file)
+    callers, callers_by_name = _callers_index(modules)
     module = modules[package]
     out: list[dict] = []
     for row in module.calls:
-        chain = [{"call": row["call"], "rel": row["rel"], "line": row["line"]}]
-        target = (row["call"].split(".")[0], row["call"].split(".")[-1])
-        broken = ""
-        for _ in range(hops):
-            where = index.get(target)
-            if where is None:
-                broken = ".".join(target)
-                break
-            chain.append({"call": ".".join(target), "rel": where["rel"], "line": where["line"]})
-            nxt = callers.get((where["rel"], target[1]))
-            if nxt is None or nxt["call"] == ".".join(target):
-                break
-            target = (nxt["call"].split(".")[0], nxt["call"].split(".")[-1])
+        chain, broken = _follow_chain(row, index, callers, callers_by_name, hops)
         # a chain that never left the first call is still worth a row when the walk was cut
         # short: "静态解析中断于 X" is the finding, and dropping it would hide the break
         if len(chain) < 2 and not broken:
@@ -170,8 +241,11 @@ def coordinate_path(root: str, rel: str) -> str:
     the reader cannot follow without knowing where the tree was mounted, and a fourth
     convention next to the two the manuscript already writes.
     """
-    inside = os.path.relpath(os.path.abspath(rel), os.path.abspath(root))
-    if inside.startswith(os.pardir):
+    try:
+        inside = os.path.relpath(os.path.abspath(rel), os.path.abspath(root))
+    except ValueError:
+        return rel.replace(os.sep, "/")
+    if inside == os.pardir or inside.startswith(os.pardir + os.sep):
         return rel.replace(os.sep, "/")
     return inside.replace(os.sep, "/")
 

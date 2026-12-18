@@ -33,6 +33,11 @@ PUBLIC_TYPE_RE = re.compile(
     re.MULTILINE,
 )
 FUN_RE = re.compile(r"^[ \t]*(?:public\s+|internal\s+)?fun\s+(?:<[^>]+>\s*)?(\w+)", re.MULTILINE)
+TYPEALIAS_RE = re.compile(r"^[ \t]*(?:(public|private|internal)\s+)?typealias\s+(\w+)(?![.\w])")
+VALUE_RE = re.compile(
+    r"^[ \t]*((?:(?:public|private|internal|const)\s+)*)val\s+"
+    r"(?:<[^>]+>\s*)?(\w+)(?![.\w])"
+)
 DOC_RE = re.compile(r"/\*\*(.*?)\*/", re.DOTALL)
 LINE_DOC_RE = re.compile(r"^((?:\s*///.*\n)+)", re.MULTILINE)
 THROW_RE = re.compile(r"\bthrow\s+([A-Z][\w.]*)")
@@ -91,6 +96,87 @@ def _facts(text: str, rel: str) -> tuple[list[dict], list[dict], list[dict]]:
     return failures, invariants, calls
 
 
+def _top_level_declarations(code: str) -> list[tuple[str, str, bool, int]]:
+    """(kind, name, public, line) for top-level typealias and val declarations."""
+    found: list[tuple[str, str, bool, int]] = []
+    depth = 0
+    for lineno, line in enumerate(code.split("\n"), start=1):
+        if depth == 0:
+            alias = TYPEALIAS_RE.match(line)
+            if alias:
+                public = alias.group(1) not in ("private", "internal")
+                found.append(("typealias", alias.group(2), public, lineno))
+            else:
+                value = VALUE_RE.match(line)
+                if value:
+                    modifiers = value.group(1).split()
+                    public = "private" not in modifiers and "internal" not in modifiers
+                    kind = "const" if "const" in modifiers else "val"
+                    found.append((kind, value.group(2), public, lineno))
+        depth += sum(line.count(ch) for ch in "({[") - sum(line.count(ch) for ch in ")}]")
+        if depth < 0:
+            depth = 0
+    return found
+
+
+def _declaration_units(
+    text: str,
+    code: str,
+    comments: list[tuple[int, str, bool]],
+    lines: int,
+    summary: str,
+    rel: str,
+    basename: str,
+) -> list[Unit]:
+    type_lines = {
+        match.group(1): code.count("\n", 0, match.start()) + 1
+        for match in TYPE_RE.finditer(code)
+    }
+    public = set(PUBLIC_TYPE_RE.findall(code))
+    api = FUN_RE.findall(code)
+    api_lines: dict[str, int] = {}
+    for lineno, line in enumerate(code.split("\n"), start=1):
+        match = FUN_RE.match(line)
+        if match:
+            api_lines.setdefault(match.group(1), lineno)
+    declarations: list[tuple[int, Unit]] = []
+    for name, decl_line in type_lines.items():
+        declarations.append(
+            (
+                decl_line,
+                Unit(
+                    name=name,
+                    file=basename,
+                    lines=lines,
+                    public=name in public,
+                    kind="type",
+                    summary=first_sentence(doc_before(text, comments, decl_line)) or summary,
+                    api=api,
+                    api_lines=api_lines,
+                    rel=rel,
+                ),
+            )
+        )
+    for kind, name, is_public, decl_line in _top_level_declarations(code):
+        declarations.append(
+            (
+                decl_line,
+                Unit(
+                    name=name,
+                    file=basename,
+                    lines=lines,
+                    public=is_public,
+                    kind=kind,
+                    summary=first_sentence(doc_before(text, comments, decl_line)) or summary,
+                    api=[],
+                    api_lines={},
+                    rel=rel,
+                ),
+            )
+        )
+    return [unit for _line, unit in sorted(declarations, key=lambda row: row[0])]
+
+
 class KotlinAnalyzer(Analyzer):
     """Digest a Kotlin tree (packages from `package`, units from type headers)."""
 
@@ -109,38 +195,15 @@ class KotlinAnalyzer(Analyzer):
         text = _fsutil.read_text_raw(path)
         lines = text.count("\n") + 1
         code, comments = scan(text, KOTLIN_SPEC)
-        package_match = PACKAGE_RE.search(code)
         summary = ""
+        package_match = PACKAGE_RE.search(code)
         if package_match:
             package_line = code.count("\n", 0, package_match.start()) + 1
             summary = first_sentence(doc_before(text, comments, package_line))
-        type_lines = {
-            match.group(1): code.count("\n", 0, match.start()) + 1
-            for match in TYPE_RE.finditer(code)
-        }
-        names = list(type_lines)
-        public = set(PUBLIC_TYPE_RE.findall(code))
-        api = FUN_RE.findall(code)
-        api_lines: dict[str, int] = {}
-        for lineno, line in enumerate(code.split("\n"), start=1):
-            match = FUN_RE.match(line)
-            if match:
-                api_lines.setdefault(match.group(1), lineno)
         rel = os.path.relpath(path)
-        units = [
-            Unit(
-                name=name,
-                file=os.path.basename(path),
-                lines=lines,
-                public=name in public,
-                kind="type",
-                summary=first_sentence(doc_before(text, comments, type_lines[name])) or summary,
-                api=api,
-                api_lines=api_lines,
-                rel=rel,
-            )
-            for name in names
-        ]
+        units = _declaration_units(
+            text, code, comments, lines, summary, rel, os.path.basename(path)
+        )
         deps: dict[str, int] = {}
         for target in IMPORT_RE.findall(code):
             package = target.rsplit(".", 1)[0]

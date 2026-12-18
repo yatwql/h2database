@@ -59,6 +59,31 @@ def _name_of(node: ast.expr) -> str:
     return ""
 
 
+def _target_names(node: ast.expr) -> list[str]:
+    """Names a module-level assignment binds, including tuple unpacks."""
+    if isinstance(node, ast.Name):
+        return [node.id]
+    if isinstance(node, (ast.Tuple, ast.List)):
+        return [name for element in node.elts for name in _target_names(element)]
+    return []
+
+
+def _comment_doc(text: str, line: int) -> str:
+    """Contiguous `#` comment lines immediately above a 1-based source line."""
+    lines = text.split("\n")
+    parts: list[str] = []
+    cursor = line - 1
+    while cursor >= 1:
+        raw = lines[cursor - 1].strip()
+        if not raw.startswith("#"):
+            break
+        body = raw.lstrip("#").strip()
+        if not body.startswith(("!", "-*-")):
+            parts.append(body)
+        cursor -= 1
+    return " ".join(reversed(parts))
+
+
 def _facts(tree: ast.Module, text: str, rel: str) -> tuple[list[dict], list[dict], list[dict]]:
     failures: list[dict] = []
     invariants: list[dict] = []
@@ -186,6 +211,24 @@ class PythonAnalyzer(Analyzer):
                         rel=rel,
                     )
                 )
+            elif isinstance(node, (ast.Assign, ast.AnnAssign)):
+                targets = node.targets if isinstance(node, ast.Assign) else [node.target]
+                for name in [n for target in targets for n in _target_names(target)]:
+                    if name.startswith("_") or not name.isupper():
+                        continue
+                    units.append(
+                        Unit(
+                            name=name,
+                            file=os.path.basename(path),
+                            lines=(getattr(node, "end_lineno", node.lineno) - node.lineno + 1),
+                            public=True,
+                            kind="constant",
+                            summary=first_sentence(_comment_doc(text, node.lineno)),
+                            api=[],
+                            api_lines={},
+                            rel=rel,
+                        )
+                    )
             elif isinstance(node, ast.ImportFrom) and node.module:
                 head = node.module.split(".")[0]
                 deps[head] = deps.get(head, 0) + 1

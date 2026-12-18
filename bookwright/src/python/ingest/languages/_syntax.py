@@ -53,7 +53,14 @@ def _line_comment_end(text: str, i: int, spec: LexicalSpec) -> int:
         nl = text.find("\n", j)
         if nl < 0:
             return n
-        if nl > 0 and text[nl - 1] == "\\":
+        k = nl - 1
+        if k >= j and text[k] == "\r":
+            k -= 1
+        slashes = 0
+        while k >= j and text[k] == "\\":
+            slashes += 1
+            k -= 1
+        if slashes % 2 == 1:
             j = nl + 1
             continue
         return nl
@@ -89,27 +96,53 @@ def _comment_end(text: str, i: int, ch: str, spec: LexicalSpec) -> tuple[int, bo
     return None
 
 
+def _quoted_end(text: str, i: int, quote: str, spec: LexicalSpec) -> int:
+    j = i + 1
+    while j < len(text) and text[j] != quote and text[j] != "\n":
+        if spec.escapes and text[j] == "\\":
+            if spec.line_continuation and text.startswith("\r\n", j + 1):
+                j += 3
+                continue
+            if not spec.line_continuation and text[j + 1 : j + 2] in ("\n", "\r"):
+                break
+            j += 2
+        else:
+            j += 1
+    return min(j + 1, len(text))
+
+
 def _literal_end(text: str, i: int, ch: str, spec: LexicalSpec, multiline: list[str]) -> int:
     if spec.literal_end is not None:
         end = spec.literal_end(text, i)
-        if end is not None:
-            return end
+        if end is not None and end > i:
+            return min(end, len(text))
     opened = next((marker for marker in multiline if text.startswith(marker, i)), "")
     if opened:
         end = text.find(opened, i + len(opened))
         return len(text) if end < 0 else end + len(opened)
     if ch in spec.strings:
-        j = i + 1
-        while j < len(text) and text[j] != ch and text[j] != "\n":
-            j += 2 if spec.escapes and text[j] == "\\" else 1
-        return min(j + 1, len(text))
+        return _quoted_end(text, i, ch, spec)
     return -1
+
+
+class _Comments(list):
+    """Comment rows as ``(line, body, is_block)`` plus each row's end line.
+
+    The tuple shape is part of the adapter contract; keeping end lines beside
+    the rows lets span helpers count multi-line block comments and continued
+    line comments without changing what callers unpack.
+    """
+
+    def __init__(self, rows: list[tuple[int, str, bool]], ends: list[int]):
+        super().__init__(rows)
+        self.ends = ends
 
 
 def scan(text: str, spec: LexicalSpec = LexicalSpec()) -> tuple[str, list[tuple[int, str, bool]]]:
     """Blank comments and literals; collect comments as ``(line, body, is_block)``."""
     code: list[str] = []
-    comments: list[tuple[int, str, bool]] = []
+    rows: list[tuple[int, str, bool]] = []
+    ends: list[int] = []
     multiline = sorted(spec.multiline, key=len, reverse=True)
     i, n, lineno = 0, len(text), 1
     while i < n:
@@ -118,6 +151,7 @@ def scan(text: str, spec: LexicalSpec = LexicalSpec()) -> tuple[str, list[tuple[
         if comment is not None:
             end, is_block = comment
             segment = text[i:end]
+            end_line = lineno + segment.count("\n")
             if is_block:
                 inner = segment[
                     len(spec.block_start) : -len(spec.block_end)
@@ -133,8 +167,11 @@ def scan(text: str, spec: LexicalSpec = LexicalSpec()) -> tuple[str, list[tuple[
                 body = " ".join(" ".join(cleaned).split())
             else:
                 body = text[i + len(spec.line_comment) : end].strip()
-            comments.append((lineno, " ".join(body.split()) if is_block else body, is_block))
-            lineno += segment.count("\n")
+                if spec.line_continuation:
+                    body = re.sub(r"[ \t]*\\\r?\n[ \t]*", " ", body).strip()
+            rows.append((lineno, body, is_block))
+            ends.append(end_line)
+            lineno = end_line
             code.append(_blank(segment))
             i = end
             continue
@@ -149,7 +186,7 @@ def scan(text: str, spec: LexicalSpec = LexicalSpec()) -> tuple[str, list[tuple[
             lineno += 1
         code.append(ch)
         i += 1
-    return "".join(code), comments
+    return "".join(code), _Comments(rows, ends)
 
 
 def _directive(body: str) -> bool:
@@ -164,12 +201,25 @@ def _block_end_line(lines: list[str], start: int) -> int:
     return len(lines)
 
 
+def _comment_ends(comments: Sequence[tuple[int, str, bool]], lines: list[str]) -> list[int]:
+    stored = getattr(comments, "ends", None)
+    if isinstance(stored, list) and len(stored) == len(comments):
+        return stored
+    ends: list[int] = []
+    for start, body, is_block in comments:
+        if is_block:
+            ends.append(_block_end_line(lines, start))
+        else:
+            ends.append(start + body.count("\n"))
+    return ends
+
+
 def comment_lines(text: str, comments: Sequence[tuple[int, str, bool]]) -> set[int]:
     """Every 1-based line number a scanned comment covers."""
     lines = text.split("\n")
+    ends = _comment_ends(comments, lines)
     covered: set[int] = set()
-    for start, _body, is_block in comments:
-        end = _block_end_line(lines, start) if is_block else start
+    for (start, _body, _is_block), end in zip(comments, ends, strict=True):
         covered.update(range(start, end + 1))
     return covered
 
@@ -192,25 +242,26 @@ def doc_before(
     if line <= 1:
         return ""
     lines = text.split("\n")
-    ends: dict[int, str] = {}
-    by_line: dict[int, tuple[str, bool]] = {}
-    for start, body, is_block in comments:
+    ends = _comment_ends(comments, lines)
+    block_ends: dict[int, str] = {}
+    line_ends: dict[int, tuple[int, str]] = {}
+    for (start, body, is_block), end in zip(comments, ends, strict=True):
         if is_block:
-            ends[_block_end_line(lines, start)] = body
+            block_ends[end] = body
         else:
-            by_line[start] = (body, is_block)
+            line_ends[end] = (start, body)
     above = line - 1
-    if above in ends:
-        return ends[above]
+    if above in block_ends:
+        return block_ends[above]
     parts: list[str] = []
     cursor = above
-    while cursor in by_line and not by_line[cursor][1]:
-        body = by_line[cursor][0]
+    while cursor in line_ends:
+        start, body = line_ends[cursor]
         if doc_markers:
             body = body.lstrip(doc_markers).strip()
         if not (skip_directives and _directive(body)):
             parts.append(body)
-        cursor -= 1
+        cursor = start - 1
     return " ".join(reversed(parts))
 
 
@@ -245,7 +296,11 @@ def rule_rows(
                 rows.append({"line": start, "text": joined[:limit]})
             block = []
 
-    for lineno, body, is_block in [*comments, (0, "", True)]:
+    stored = getattr(comments, "ends", None)
+    spans: list[int] = stored if isinstance(stored, list) else []
+    if len(spans) != len(comments):
+        spans = []
+    for idx, (lineno, body, is_block) in enumerate([*comments, (0, "", True)]):
         if is_block:
             flush()
             if body:
@@ -253,12 +308,13 @@ def rule_rows(
                 if states_rule(joined, words):
                     rows.append({"line": lineno, "text": joined[:limit]})
             continue
+        end_line = spans[idx] if idx < len(spans) else lineno + body.count("\n")
         if block and lineno != last + 1:
             flush()
         if not block:
             start = lineno
         block.append(body)
-        last = lineno
+        last = end_line
     flush()
     return sorted(rows, key=lambda row: row["line"])
 
@@ -278,5 +334,15 @@ def comment_invariants(
 
 def first_quoted(text: str, limit: int = 48) -> str:
     """First double-quoted string on a line, whitespace-normalised and clipped."""
-    parts = text.split('"')
-    return " ".join(parts[1].split())[:limit] if len(parts) >= 3 else ""
+    start = text.find('"')
+    if start < 0:
+        return ""
+    i = start + 1
+    while i < len(text):
+        if text[i] == "\\" and i + 1 < len(text):
+            i += 2
+            continue
+        if text[i] == '"':
+            return " ".join(text[start + 1 : i].split())[:limit]
+        i += 1
+    return ""

@@ -37,6 +37,57 @@ FUNC_SIG_RE = re.compile(
 )
 PANIC_RE = re.compile(r"\bpanic\s*\(")
 PANIC_MSG_RE = re.compile(r'panic\s*\(\s*"((?:[^"\\]|\\.)*)"')
+FUNC_DECL_RE = re.compile(
+    r"^[ \t]*func[ \t]*(?:\(([^)\n]*)\)[ \t]*)?(\w+)[ \t]*(?:\[[^\]]*\][ \t]*)?\(",
+    re.MULTILINE,
+)
+RECEIVER_TYPE_RE = re.compile(r"^(?:(\w+)[ \t]+)?\*?[ \t]*(\w+)(?:[ \t]*\[[^\]]*\])?$")
+TYPE_STRUCT_RE = re.compile(r"^[ \t]*type[ \t]+(\w+)[ \t]*(?:\[[^\]]*\][ \t]*)?struct[ \t]*\{")
+GROUP_STRUCT_RE = re.compile(r"^[ \t]*(\w+)[ \t]*(?:\[[^\]]*\][ \t]*)?struct[ \t]*\{")
+NAMED_TYPE_RE = re.compile(
+    r"^([A-Za-z_]\w*(?:[ \t]*,[ \t]*[A-Za-z_]\w*)*)[ \t]+"
+    r"(\*?)([A-Za-z_]\w*)(?:[ \t]*\[[^\]]*\])?$"
+)
+STRUCT_FIELD_RE = NAMED_TYPE_RE
+VAR_DECL_RE = re.compile(
+    r"\bvar[ \t]+([A-Za-z_]\w*(?:[ \t]*,[ \t]*[A-Za-z_]\w*)*)[ \t]+"
+    r"(\*?)([A-Za-z_]\w*)(?:[ \t]*\[[^\]]*\])?(?=[ \t]*(?:=|;|$))",
+    re.MULTILINE,
+)
+SHORT_LITERAL_RE = re.compile(
+    r"\b([A-Za-z_]\w*)[ \t]*:=[ \t]*(?:&|new[ \t]*\([ \t]*)?"
+    r"([A-Za-z_]\w*)(?:[ \t]*\[[^\]]*\])?[ \t]*[{)]"
+)
+CALL_SELECTOR_RE = re.compile(
+    r"(?<![A-Za-z0-9_.])([A-Za-z_]\w*(?:[ \t]*\.[ \t]*[A-Za-z_]\w*)*)"
+    r"[ \t]*\.[ \t]*([A-Za-z_]\w*)[ \t]*\("
+)
+PREDECLARED_TYPES = frozenset(
+    {
+        "any",
+        "bool",
+        "byte",
+        "comparable",
+        "complex64",
+        "complex128",
+        "error",
+        "float32",
+        "float64",
+        "int",
+        "int8",
+        "int16",
+        "int32",
+        "int64",
+        "rune",
+        "string",
+        "uint",
+        "uint8",
+        "uint16",
+        "uint32",
+        "uint64",
+        "uintptr",
+    }
+)
 
 
 def _exported(name: str) -> bool:
@@ -191,11 +242,318 @@ def _package_doc(text: str, code: str, comments: list[tuple[int, str, bool]]) ->
     return first_sentence(doc_before(text, comments, lineno))
 
 
+def _matching_delim(code: str, start: int, opener: str, closer: str) -> int:
+    """Index of the delimiter closing the one at ``start``, or -1."""
+    depth = 0
+    for index in range(start, len(code)):
+        char = code[index]
+        if char == opener:
+            depth += 1
+        elif char == closer:
+            depth -= 1
+            if depth == 0:
+                return index
+    return -1
+
+
+def _split_params(text: str) -> list[str]:
+    parts: list[str] = []
+    current: list[str] = []
+    depth = 0
+    for char in text:
+        if char in "([{":
+            depth += 1
+        elif char in ")]}":
+            depth -= 1
+        if char == "," and depth == 0:
+            parts.append("".join(current))
+            current = []
+        else:
+            current.append(char)
+    parts.append("".join(current))
+    return parts
+
+
+def _typed_names(text: str) -> list[tuple[str, str]]:
+    """``(name, type)`` bindings from a Go parameter or result list.
+
+    Only plain or pointer named types are kept; qualified types, slices, maps,
+    channels and function types have no single receiver type to prove.
+    """
+    bindings: list[tuple[str, str]] = []
+    pending: list[str] = []
+    for segment in _split_params(text):
+        segment = segment.strip()
+        if not segment:
+            continue
+        if re.fullmatch(r"[A-Za-z_]\w*", segment):
+            pending.append(segment)
+            continue
+        match = NAMED_TYPE_RE.match(segment)
+        if not match:
+            pending.clear()
+            continue
+        names = [name.strip() for name in match.group(1).split(",")]
+        names.extend(pending)
+        pending.clear()
+        type_name = match.group(3)
+        if type_name in PREDECLARED_TYPES:
+            continue
+        bindings.extend((name, type_name) for name in names)
+    return bindings
+
+
+def _parse_struct_fields(body: str) -> dict[str, str]:
+    """Direct field bindings of a struct body, ignoring nested anonymous structs."""
+    fields: dict[str, str] = {}
+    depth = 0
+    current: list[str] = []
+    statements: list[str] = []
+    for char in body:
+        if char == "{":
+            depth += 1
+        elif char == "}":
+            depth = max(depth - 1, 0)
+        if depth == 0 and char in "\n;":
+            statements.append("".join(current))
+            current = []
+            continue
+        current.append(char)
+    if current:
+        statements.append("".join(current))
+    for raw in statements:
+        line = raw.strip()
+        if not line or "{" in line or "}" in line:
+            continue
+        match = STRUCT_FIELD_RE.match(line)
+        if not match:
+            continue
+        type_name = match.group(3)
+        if type_name in PREDECLARED_TYPES:
+            continue
+        for raw_name in match.group(1).split(","):
+            name = raw_name.strip()
+            if name and name != "_":
+                fields.setdefault(name, type_name)
+    return fields
+
+
+def _record_struct(
+    code: str, structs: dict[str, dict[str, str]], match: re.Match[str], offset: int
+) -> None:
+    name = match.group(1)
+    open_index = offset + match.end() - 1
+    close_index = _matching_delim(code, open_index, "{", "}")
+    if close_index > open_index:
+        structs.setdefault(name, _parse_struct_fields(code[open_index + 1 : close_index]))
+
+
+def _scan_struct_fields(code: str) -> dict[str, dict[str, str]]:
+    """Field name -> type for every top-level `struct` declared in the file."""
+    structs: dict[str, dict[str, str]] = {}
+    offset = 0
+    group = ""
+    group_depth = 0
+    depth = 0
+    for line in code.split("\n"):
+        delta = sum(line.count(ch) for ch in "([{") - sum(line.count(ch) for ch in ")]}")
+        next_depth = depth + delta
+        match = None
+        if group:
+            if next_depth < group_depth:
+                group = ""
+            elif depth == group_depth and group == "type":
+                match = GROUP_STRUCT_RE.match(line)
+            if match:
+                _record_struct(code, structs, match, offset)
+            depth = next_depth
+            offset += len(line) + 1
+            continue
+        if depth == 0:
+            opened = GROUP_OPEN_RE.match(line)
+            if opened:
+                group = opened.group(1)
+                group_depth = next_depth
+                depth = next_depth
+                offset += len(line) + 1
+                continue
+            match = TYPE_STRUCT_RE.match(line)
+        if match:
+            _record_struct(code, structs, match, offset)
+        depth = next_depth
+        offset += len(line) + 1
+    return structs
+
+
+def _receiver(text: str) -> tuple[str | None, str | None]:
+    match = RECEIVER_TYPE_RE.match(text.strip())
+    if not match:
+        return None, None
+    return match.group(2), match.group(1)
+
+
+def _body_start(code: str, cursor: int) -> tuple[int, str]:
+    """Locate a function body's `{` after its parameter list, plus result names."""
+    while cursor < len(code) and code[cursor] in " \t":
+        cursor += 1
+    if cursor < len(code) and code[cursor] == "(":
+        end = _matching_delim(code, cursor, "(", ")")
+        if end < 0:
+            return -1, ""
+        results = code[cursor + 1 : end]
+        cursor = end + 1
+        while cursor < len(code) and code[cursor] in " \t":
+            cursor += 1
+        if cursor < len(code) and code[cursor] == "{":
+            return cursor, results
+        return -1, results
+    start = cursor
+    depth = 0
+    index = cursor
+    while index < len(code):
+        char = code[index]
+        if char == "\n" and depth == 0:
+            return -1, ""
+        if char in "([":
+            depth += 1
+        elif char in ")]":
+            depth -= 1
+        elif char == "{" and depth == 0:
+            before = code[start:index].rstrip()
+            last = re.search(r"([A-Za-z_]\w*)$", before)
+            if last and last.group(1) in ("struct", "interface"):
+                close = _matching_delim(code, index, "{", "}")
+                if close < 0:
+                    return -1, ""
+                results = code[start : close + 1].strip()
+                index = close + 1
+                while index < len(code) and code[index] in " \t":
+                    index += 1
+                if index < len(code) and code[index] == "{":
+                    return index, results
+                return -1, results
+            return index, code[start:index].strip()
+        index += 1
+    return -1, ""
+
+
+def _bind(env: dict[str, str | None], name: str, type_name: str) -> None:
+    if not name or type_name in PREDECLARED_TYPES:
+        return
+    if name in env:
+        if env[name] != type_name:
+            env[name] = None
+    else:
+        env[name] = type_name
+
+
+def _resolve_chain(
+    env: dict[str, str | None], fields: dict[str, dict[str, str]], chain: str
+) -> str | None:
+    parts = chain.split(".")
+    current = env.get(parts[0])
+    if not current:
+        return None
+    for field in parts[1:]:
+        current = fields.get(current, {}).get(field)
+        if not current:
+            return None
+    return current
+
+
+def _body_calls(
+    code: str,
+    body_start: int,
+    body_end: int,
+    env: dict[str, str | None],
+    fields: dict[str, dict[str, str]],
+    receiver_type: str | None,
+    entry: str,
+    entry_line: int,
+    rel: str,
+) -> list[dict]:
+    rows: list[dict] = []
+    body_line = code.count("\n", 0, body_start) + 1
+    for offset, line in enumerate(code[body_start + 1 : body_end].split("\n")):
+        lineno = body_line + offset
+        for var_match in VAR_DECL_RE.finditer(line):
+            type_name = var_match.group(3)
+            for raw_name in var_match.group(1).split(","):
+                _bind(env, raw_name.strip(), type_name)
+        for short_match in SHORT_LITERAL_RE.finditer(line):
+            _bind(env, short_match.group(1), short_match.group(2))
+        for call in CALL_SELECTOR_RE.finditer(line):
+            chain = re.sub(r"[ \t]+", "", call.group(1))
+            target = _resolve_chain(env, fields, chain)
+            if target is None or (receiver_type is not None and target == receiver_type):
+                continue
+            rows.append(
+                {
+                    "entry": entry,
+                    "entry_line": entry_line,
+                    "call": f"{target}.{call.group(2)}",
+                    "line": lineno,
+                    "rel": rel,
+                }
+            )
+    return rows
+
+
+def _go_calls(code: str, rel: str) -> list[dict]:
+    """Call rows whose selector receiver type is proved in this file.
+
+    A receiver variable, typed parameter/result, typed var or struct field can
+    name a type; package selectors (`fmt.Sprint`) and unresolved selectors stay
+    out. Calls whose target type equals the enclosing receiver stay inside it
+    and are not recorded.
+    """
+    fields = _scan_struct_fields(code)
+    rows: list[dict] = []
+    pos = 0
+    while True:
+        match = FUNC_DECL_RE.search(code, pos)
+        if not match:
+            break
+        receiver_type, receiver_name = _receiver(match.group(1) or "")
+        entry = match.group(2)
+        entry_line = code.count("\n", 0, match.start()) + 1
+        params_start = match.end() - 1
+        params_end = _matching_delim(code, params_start, "(", ")")
+        body_start, results = _body_start(code, params_end + 1) if params_end >= 0 else (-1, "")
+        body_end = _matching_delim(code, body_start, "{", "}") if body_start >= 0 else -1
+        if body_end < 0:
+            pos = match.end()
+            continue
+        env: dict[str, str | None] = {}
+        if receiver_name and receiver_type:
+            _bind(env, receiver_name, receiver_type)
+        for name, type_name in _typed_names(code[params_start + 1 : params_end]):
+            _bind(env, name, type_name)
+        for name, type_name in _typed_names(results):
+            _bind(env, name, type_name)
+        rows.extend(
+            _body_calls(
+                code,
+                body_start,
+                body_end,
+                env,
+                fields,
+                receiver_type,
+                entry,
+                entry_line,
+                rel,
+            )
+        )
+        pos = body_end + 1
+    return rows
+
+
 class GoAnalyzer(Analyzer):
     """Digest a Go tree (one package per directory, exported units are public).
 
-    Go calls go through package selectors or receiver variables rather than a
-    capitalised type name, so ``calls`` stays empty (the path block says so).
+    Go calls are recorded only where a receiver, typed parameter/var or struct
+    field in the file proves the receiver's type; package selectors such as
+    `fmt.Sprint` stay out.
     """
 
     name = "go"
@@ -233,4 +591,5 @@ class GoAnalyzer(Analyzer):
             units=units,
             failures=failures,
             invariants=invariants,
+            calls=_go_calls(code, rel),
         )

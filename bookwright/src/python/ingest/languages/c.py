@@ -87,10 +87,13 @@ def _prototypes(text: str) -> dict[str, int]:
     pending: list[str] = []
     start_line = 0
     for lineno, line in enumerate(text.split("\n"), start=1):
+        stripped = line.strip()
+        if not stripped or stripped.startswith("#"):
+            continue
         if not pending:
             start_line = lineno
-        pending.append(line.strip())
-        if ";" not in line:
+        pending.append(stripped)
+        if ";" not in stripped:
             if len(pending) > 6:
                 pending = []
             continue
@@ -99,6 +102,41 @@ def _prototypes(text: str) -> dict[str, int]:
             out.setdefault(match.group(1), start_line)
         pending = []
     return out
+
+
+def _prototype_units(
+    text: str,
+    comments: list[tuple[int, str, bool]],
+    code: str,
+    path: str,
+    rel: str,
+    lines: int,
+    summary: str,
+) -> list[Unit]:
+    """Header function prototypes as units with their own declaration docs.
+
+    A header that declares only prototypes keeps its single file-level unit:
+    the header names the API module, as before. When the same header also
+    declares types, each prototype becomes a unit so its own comment stays with
+    the function instead of only appearing in a type's API list.
+    """
+    if not path.endswith(".h") or not _type_names(code):
+        return []
+    base = os.path.basename(path)
+    return [
+        Unit(
+            name=name,
+            file=base,
+            lines=lines,
+            public=True,
+            kind="function",
+            summary=first_sentence(doc_before(text, comments, lineno)) or summary,
+            api=[name],
+            api_lines={name: lineno},
+            rel=rel,
+        )
+        for name, lineno in _prototypes(code).items()
+    ]
 
 
 C_SPEC = LexicalSpec(strings=('"', "'"), line_continuation=True)
@@ -182,6 +220,9 @@ class CAnalyzer(Analyzer):
             )
             for name, kind, decl_line in _type_names(code)
         ]
+        units.extend(
+            _prototype_units(text, comments, code, path, os.path.relpath(path), lines, summary)
+        )
         comment_free, _comments = scan(text, C_COMMENT_SPEC)
         deps: dict[str, int] = {}
         for target in INCLUDE_RE.findall(comment_free):
@@ -225,7 +266,9 @@ class CAnalyzer(Analyzer):
         api = _prototypes(code) if declared else {}
         for unit in fragment.units:
             unit.public = declared or unit.name in names
-            if unit.public and api:
+            # a type unit carries the header's whole API list; a prototype unit is
+            # one declared function and keeps its own signature line
+            if unit.public and api and unit.kind != "function":
                 unit.api = sorted(api)
                 unit.api_lines = dict(sorted(api.items()))
         if declared and prototypes and not fragment.units:
