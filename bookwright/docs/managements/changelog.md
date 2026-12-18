@@ -9,6 +9,8 @@
 
 ## [0.10-dev]
 
+- **多章规划与单包拆分（plan-105 补全）**：`chapter_plan` 支持单包按类单元拆成最多 4 章（`包@单元` 选择器），`outline` 过滤所选类的 `key_classes`/行数并判定全包与选择器重叠冲突，`content_depth`/`figureblocks`/`chapter_body` 兼容选择器；新增 `replan-chapters` 动作（digest → chapter_plan --llm → outline → chapters --llm --force → cover → volume），TUI 源屏第 3 行（`p`，需确认）与 Web 按钮、CLI 动作均可对已有书重规划并备份旧章节。
+
 - **新书多章规划（plan-105）**：新增 `ingest/chapter_plan.py`，首次分析在 digest 后按源码清单规划非测试包分章；启用 LLM 时用 `plan` 提示词生成章节标题/简介/包归属并校验唯一归属，失败回退确定性分组；重写 `book.toml [chapters*]` 并清理旧占位章节，随后由既有 outline/chapters 生成多章手稿。
 
 - **小节级 LLM 源码精读与用量审计（plan-104）**：章节深读要点下新增每类源码精读段，按类取源码节选、符号与坐标交给 LLM 起草，`[llm_tasks.tasks.section]` 约束 60–900 字且必须引用给定符号/坐标；修正父进程读不到子进程 LLM 用量的审计缺陷（改为读 `llm-usage.jsonl` 增量），不再误报“本轮没有生成或重写章节”。

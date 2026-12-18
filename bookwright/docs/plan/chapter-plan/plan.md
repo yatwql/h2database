@@ -114,3 +114,8 @@ bookwright/.venv/bin/python bookwright/src/python/ingest/chapter_plan.py --llm
 - 代码：`src/python/ingest/chapter_plan.py`、`src/python/core/actions.py`、
   `src/python/lib/_llm_prompts.py`、语言包 `prompts.plan`、`_entries.STANDALONE`。
 - 测试：`src/test/test_ingest_chapter_plan.py`、`test_core_actions_dispatch.py`。
+- 补充（单包拆分与重规划）：单包按类单元拆成最多 4 章（选择器 `包@单元`）；
+  `outline` 按选择器过滤 `key_classes`/行数并判定全包与选择器冲突，
+  `content_depth`/`figureblocks`/`chapter_body` 兼容选择器；新增 `replan-chapters`
+  动作（CLI `bookctl replan-chapters`、TUI 源屏第 3 行、`p`，需确认），
+  重写前备份旧章节。

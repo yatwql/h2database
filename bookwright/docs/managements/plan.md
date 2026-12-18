@@ -300,7 +300,7 @@
 | plan-95 | 真实树 digest 快照复跑脚本 | 已完成 · `scripts/check-realtree.sh`/`ingest/realtree.py` 首次记录归一化哈希到书内临时目录，重跑输出哈希与字段级差异，归一化去掉根路径/版本/时间字段，不把快照入库；Boltdb 真实树首次 `c8421561d76cfa2a`、重跑一致。主题文档：`docs/plan/real-tree-replay/` |
 | plan-103 | 新建书质量提升：模板/风格/配置隔离、章节编号与启动清理 | 已完成 · 脚手架补齐 H2 验证的 `[sections]/[editing]/[llm_tasks]/[quality]/[figures]` 结构并默认启用 LLM；容器新书写入书内 `meta/config` 与 `meta/templates`，默认模板/风格文件补齐且无项目专有包名；修正章节小节编号重复；CLI/TUI/Web 启动自清理遗留书级 CI 与失效 `.active`（rf-405、rf-406） |
 | plan-104 | 小节级 LLM 源码精读与跨进程用量审计 | 已完成 · 章节正文在深读要点下增加每类源码精读段（取源码节选 + 符号/坐标，`[llm_tasks.tasks.section]` 约束长度与引用）；`actions` 通过 `llm-usage.jsonl` 增量统计子进程调用，不再误报“未生成章节”；菜单保留 LLM 增强/确定性两档 |
-| plan-105 | 新书多章规划（LLM 计划 + 确定性回退） | 已完成 · `ingest/chapter_plan.py` 在首次 ingest 的 digest 与 outline 间运行：非测试包按包分章（>6 章按规模合并），`--llm` 用语言包 `plan` 提示词产出标题/简介/归属并校验包唯一归属，失败回退确定性分组；重写 `book.toml [chapters*]` 并清理旧占位章。主题文档：`docs/plan/chapter-plan/` |
+| plan-105 | 多章规划与单包拆分（LLM 计划 + 确定性回退 + 重规划入口） | 已完成 · `ingest/chapter_plan.py` 在首次 ingest 的 digest 与 outline 间运行：多包按包分章，单包按 `class` 单元拆成最多 4 章（`包@单元` 选择器），`--llm` 用语言包 `plan` 提示词产出标题/简介/归属并校验唯一归属，失败回退确定性分组；重写 `book.toml [chapters*]`（保留 ladder）并清理旧占位章。`outline` 支持 `包@单元` 过滤类型、行数与冲突判定，`content_depth`/`figureblocks`/`chapter_body` 同步识别选择器。CLI `analyze`/`analyze-llm`、TUI 源屏行 1/3、Web 同名按钮均可触发，`replan-chapters` 带备份重写与确认。主题文档：`docs/plan/chapter-plan/` |
 
 ## 归档
 - [`archived_plan.0.1.md`](../archive/v0.1/archived_plan.0.1.md) — 0.1
