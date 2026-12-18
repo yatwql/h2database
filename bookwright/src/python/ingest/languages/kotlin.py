@@ -129,8 +129,7 @@ def _declaration_units(
     basename: str,
 ) -> list[Unit]:
     type_lines = {
-        match.group(1): code.count("\n", 0, match.start()) + 1
-        for match in TYPE_RE.finditer(code)
+        match.group(1): code.count("\n", 0, match.start()) + 1 for match in TYPE_RE.finditer(code)
     }
     public = set(PUBLIC_TYPE_RE.findall(code))
     api = FUN_RE.findall(code)
