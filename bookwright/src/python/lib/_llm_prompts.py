@@ -19,6 +19,13 @@ FALLBACKS = {
         "and {lines} lines; the largest package is {top}. Output prose only — no lists, "
         "headings or code."
     ),
+    "section": (
+        "Write one Chinese paragraph as the source walkthrough for `{cls}` in chapter "
+        '"{chapter}" (package {pkg}, {lines} lines, {methods} public methods). '
+        "Use only the given excerpt and facts. Cite at least one of {symbols} / {anchors} "
+        "verbatim; invent no numbers, headings, lists or code fences.\n\n"
+        "Excerpt:\n<<<\n{excerpt}\n>>>\n"
+    ),
     "review": (
         "You cross-review one section of a book as its reader: the scripts judge whether "
         "something is there and how big it is, you judge whether it holds together. Read "

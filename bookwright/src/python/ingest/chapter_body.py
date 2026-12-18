@@ -7,9 +7,9 @@ what to report), while this module only assembles text from facts the caller has
 already collected. Nothing here reads the outline or writes a file.
 
 The two prose sources stay separate: every table, coordinate and exercise is
-deterministic, and only the lead-in and summary may take the LLM path (`prose`),
-which falls back to the deterministic sentence on any failure so a chapter can
-never fail to render because a provider did.
+deterministic, and only narrative paragraphs (lead-in, summary, source walkthrough) may
+take the LLM path (`prose`), which falls back to deterministic text on any failure so a
+chapter can never fail to render because a provider did.
 """
 
 from __future__ import annotations
@@ -101,7 +101,7 @@ def prose(kind: str, fallback: str, enabled: bool | None = None, **facts) -> str
         # lazy: the offline path stays stdlib-only
         from lib import _llm, _llm_contract
 
-        scenario = "chapter-draft" if kind == "lead" else "summary"
+        scenario = "chapter-draft" if kind in ("lead", "section") else "summary"
         prompt = _prose_prompt(kind, facts)
         text = _llm.complete(prompt, scenario=scenario)
     except Exception as exc:
@@ -438,6 +438,66 @@ def _tradeoff_sections(cn: int, ctx: dict, cn_tradeoff: int) -> list[str]:
     return L
 
 
+def _source_excerpt(cls: dict, limit: int = 60) -> str:
+    """A bounded source excerpt around one class declaration, for a walkthrough draft."""
+    rel = str(cls.get("rel") or "")
+    if not rel:
+        return ""
+    try:
+        root = _config.source_tree("src_main")
+    except Exception:
+        return ""
+    try:
+        lines = _fsutil.read_text_raw(os.path.join(root, rel)).split("\n")
+    except OSError:
+        return ""
+    name = str(cls.get("name") or "")
+    start = 0
+    if name:
+        name_re = re.compile(rf"\b{re.escape(name)}\b")
+        kind_re = re.compile(r"\b(type|class|struct|enum|interface|trait|func)\b")
+        for idx, line in enumerate(lines[:200]):
+            if name_re.search(line) and kind_re.search(line):
+                start = idx
+                break
+    return "\n".join(lines[start : start + limit])[:4000]
+
+
+def _walkthrough_paragraphs(cn: int, pkgs_sorted: list) -> list[str]:
+    """Per-class LLM walkthrough paragraphs grounded in a source excerpt."""
+    if not prose_enabled():
+        return []
+    out: list[str] = []
+    for pkg, info in pkgs_sorted:
+        for cls in (info.get("key_classes") or [])[:3]:
+            if len(out) >= 3:
+                return out
+            name = str(cls.get("name") or "")
+            if not name:
+                continue
+            api_lines = cls.get("api_lines") or {}
+            api = next((item for item in (cls.get("api") or []) if item in api_lines), "")
+            symbol = f"{name}.{api}" if api else name
+            rel = str(cls.get("rel") or "")
+            anchor = f"{rel}:{api_lines[api]}" if rel and api else rel or symbol
+            paragraph = prose(
+                "section",
+                "",
+                chapter=cn,
+                cls=name,
+                pkg=pkg,
+                lines=f"{int(cls.get('lines') or 0):,}",
+                methods=cls.get("public_methods", 0),
+                summary=cls.get("summary") or "无",
+                symbols=symbol,
+                anchors=anchor,
+                excerpt=_source_excerpt(cls) or "（无源码节选）",
+            )
+            if paragraph:
+                out.append(paragraph)
+    return out
+
+
 def _deep_dive_sections(cn: int, ctx: dict, cn_tradeoff: int) -> list[str]:
     """§N deep reading: the numbers a reader should carry into the chapter."""
     facts = ctx["facts"]
@@ -469,7 +529,13 @@ def _deep_dive_sections(cn: int, ctx: dict, cn_tradeoff: int) -> list[str]:
         with contextlib.suppress(KeyError, IndexError):
             line = line.format(**deep)  # a template naming a fact it was not given stays literal
         L += [line]
-    L += [""]
+    walkthrough = _walkthrough_paragraphs(cn, ctx["pkgs_sorted"])
+    if walkthrough:
+        L += ["", f"### {cn}.{cn_tradeoff + 2}.1 源码精读", ""]
+        for paragraph in walkthrough:
+            L += [paragraph, ""]
+    else:
+        L += [""]
     return L
 
 

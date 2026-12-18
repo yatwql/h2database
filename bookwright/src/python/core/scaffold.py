@@ -139,6 +139,12 @@ max_chars = 200
 max_chars = 600
 single_paragraph = false
 
+[llm_tasks.tasks.section]
+min_chars = 60
+max_chars = 900
+single_paragraph = true
+allow_unknown_digits = false
+
 [sources]
 # 这本书读哪棵树、以哪个包前缀认坐标、收录哪些语言：都是书自己的事实，所以写在这里。
 # `bookctl analyze` 填 src_main；换一本书就换这一段，树级 base.json 只留后缀表。

@@ -66,6 +66,8 @@ def ledger_path() -> str:
 def contract(task: str) -> dict:
     """The rule set in force for one drafting task."""
     rules = dict(DEFAULT_TASK)
+    if task == "section":
+        rules.update({"min_chars": 60, "max_chars": 900})
     data = task_table()
     defaults = data.get("default") or {}
     rules.update({key: defaults[key] for key in DEFAULT_TASK if key in defaults})
