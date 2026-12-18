@@ -720,10 +720,10 @@ def cross_index_block(cn: int, packages: list[str], nxt: int) -> list[str]:
         nums = numbering.get(chapter) or [0]
         names = chapter_titles.get(chapter) or [chapter]
         for package in pkgs:
-            owner_of[package] = (nums[0], names[0])
+            owner_of.setdefault(package.split("@", 1)[0], (nums[0], names[0]))
     rows = []
     for package in packages:
-        owner = owner_of.get(package)
+        owner = owner_of.get(package.split("@", 1)[0])
         if owner and owner[0] != cn:
             rows.append([f"`{package}`", f"第{owner[0]}章《{owner[1]}》"])
     if not rows:

@@ -76,7 +76,7 @@ LETTER_ALIASES: dict[str, dict[str, str]] = {
         "t": "7",
         "q": "0",
     },
-    SOURCE_SCREEN: {"l": "1", "r": "2", "g": "2"},
+    SOURCE_SCREEN: {"l": "1", "r": "2", "g": "2", "p": "3"},
     "library": {"s": "1", "n": "2"},
     # The three ways to freeze one, by the letter of what they freeze: the rows are
     # numbered by position as the list grows, so the letters are what stays addressable.
@@ -127,6 +127,7 @@ SCREENS: dict[str, list[tuple[str, str, str]]] = {
         # 旧的「只算表格」与「补齐章节」明确行为由确定性更新统一承担，不再让作者二选一。
         ("1", "analyze-llm", "LLM 增强：生成/润色导读与小结（首次生成推荐）"),
         ("2", "analyze", "确定性更新：事实块与补缺章（正文不动）"),
+        ("3", "replan-chapters", "重新规划章节（LLM 重写章节映射，旧章节先备份）"),
         (BACK_KEY, BACK_ACTION, "返回主菜单"),
     ],
     "library": [
@@ -224,6 +225,7 @@ DEFAULT_YES_ACTIONS = frozenset({"build", "deliver", "deliver-all", "print"})
 ARTIFACTS: dict[str, str] = {
     "analyze": "手稿（data/manuscript 的章节骨架）",
     "analyze-llm": "手稿（导读/小结的措辞）",
+    "replan-chapters": "手稿（章节映射与全文骨架）",
     "analyze-refresh": "手稿里的事实块（包表、类型表、源码坐标）",
     "build": "合并 Markdown 与 HTML（dist/<book>.md、dist/<book>.html）",
     "deliver": "EPUB 与标准版 PDF（dist/<book>.epub、dist/<book>.pdf）",
@@ -237,6 +239,7 @@ ARTIFACTS: dict[str, str] = {
 SHORT_ARTIFACTS: dict[str, str] = {
     "analyze": "手稿骨架",
     "analyze-llm": "手稿措辞",
+    "replan-chapters": "章节结构",
     "analyze-refresh": "手稿事实块",
     "build": "Markdown 与 HTML",
     "deliver": "EPUB 与标准 PDF",

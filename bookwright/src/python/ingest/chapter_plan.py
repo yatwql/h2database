@@ -52,10 +52,54 @@ def _slug(value: str) -> str:
     return text or "chapter"
 
 
+def _unit_chapters(package: str, info: dict) -> list[dict] | None:
+    """Split a single package into chapters by its units (`package@unit` selectors)."""
+    classes = [c for c in (info.get("classes") or []) if c.get("name")]
+    classes.sort(key=lambda c: -int(c.get("lines") or 0))
+    if len(classes) < 2:
+        return None
+    count = min(4, len(classes))
+    size = (len(classes) + count - 1) // count
+    plan: list[dict] = []
+    for index in range(count):
+        chunk = classes[index * size : (index + 1) * size]
+        if not chunk:
+            continue
+        selectors = [f"{package}@{c['name']}" for c in chunk]
+        names = [c["name"] for c in chunk]
+        first = names[0]
+        title = f"{package}：{first}" if len(names) == 1 else f"{package}：{first} 等"
+        summary = str(chunk[0].get("summary") or "")
+        plan.append(
+            {
+                "slug": f"{len(plan) + 1}-{_slug(package.replace('/', '-'))}-{_slug(first)}",
+                "title": title,
+                "blurb": (summary or f"{package} 的 {first} 等单元")[:80],
+                "packages": selectors,
+            }
+        )
+    return plan or None
+
+
+def _scope(packages: dict, kept: dict) -> set[str]:
+    """What a plan must cover: unit selectors for one splittable package, else packages."""
+    if len(kept) == 1:
+        package, info = next(iter(kept.items()))
+        classes = [c for c in (info.get("classes") or []) if c.get("name")]
+        if len(classes) >= 2:
+            return {f"{package}@{c['name']}" for c in classes}
+    return set(kept)
+
+
 def _deterministic_plan(packages: dict) -> list[dict]:
     kept = {name: info for name, info in packages.items() if not _is_test_package(name)}
     if not kept:
         kept = dict(packages)
+    if len(kept) == 1:
+        package, info = next(iter(kept.items()))
+        split = _unit_chapters(package, info)
+        if split:
+            return split
     ordered = sorted(kept.items(), key=lambda kv: -int(kv[1].get("lines") or 0))
     groups = [[name] for name, _info in ordered]
     if len(groups) > 6:
@@ -120,13 +164,27 @@ def _llm_plan(packages: dict) -> list[dict] | None:
     kept = {name: info for name, info in packages.items() if not _is_test_package(name)}
     if not kept:
         kept = dict(packages)
+    if len(kept) == 1:
+        package, info = next(iter(kept.items()))
+        classes = [c for c in (info.get("classes") or []) if c.get("name")]
+        if len(classes) >= 2:
+            brief = [
+                {
+                    "selector": f"{package}@{c['name']}",
+                    "lines": c.get("lines", 0),
+                    "summary": str(c.get("summary") or "")[:120],
+                }
+                for c in sorted(classes, key=lambda c: -int(c.get("lines") or 0))
+            ]
+            prompt_payload = json.dumps(brief, ensure_ascii=False, indent=1)
+        else:
+            prompt_payload = json.dumps(_brief(kept), ensure_ascii=False, indent=1)
+    else:
+        prompt_payload = json.dumps(_brief(kept), ensure_ascii=False, indent=1)
     try:
         from lib import _llm, _llm_prompts
 
-        prompt = _llm_prompts.render(
-            "plan",
-            {"packages": json.dumps(_brief(kept), ensure_ascii=False, indent=1)},
-        )
+        prompt = _llm_prompts.render("plan", {"packages": prompt_payload})
         text = _llm.complete(prompt, scenario="chapter-draft")
     except Exception as exc:
         print(
@@ -141,7 +199,7 @@ def _llm_plan(packages: dict) -> list[dict] | None:
         raw = json.loads(match.group(0))
     except ValueError:
         return None
-    return _validate_plan(raw, set(kept))
+    return _validate_plan(raw, _scope(packages, kept))
 
 
 def _chapters_block(plan: list[dict]) -> str:

@@ -40,7 +40,7 @@ def inventory() -> dict:
 
 def owned_packages(chapter: str) -> list[str]:
     """Packages this chapter owns (`[chapters.packages]` is the single-owner map)."""
-    return sorted((_config.chapter_packages() or {}).get(chapter) or [])
+    return sorted({item.split("@", 1)[0] for item in (_config.chapter_packages().get(chapter) or [])})
 
 
 def render(chapter: str, kind: str = "deps", section: str | None = None) -> list[str]:

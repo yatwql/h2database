@@ -693,6 +693,11 @@ def handle(action: str, label: str, screen: str) -> tuple[bool, str, str]:
         return False, screen, empty_trash()
     if action == "content-report":
         return False, screen, content_report()
+    if action == "replan-chapters":
+        force = confirm("重新规划章节并重写全部章节骨架？（旧章节会先备份，回答 n 则取消）")
+        if not force:
+            return False, screen, _c("已取消：重新规划章节", PALETTE["warn"])
+        return False, screen, run_entry(action, label, force=True)
     if action == "analyze-llm":
         # A brand-new placeholder book has no written prose yet: the LLM mode is the
         # intended first build and needs no overwrite confirmation. A finished book

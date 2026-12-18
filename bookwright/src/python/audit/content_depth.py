@@ -64,7 +64,22 @@ def owner_map() -> dict[str, list[int]]:
     for chapter, packages in _config.chapter_packages().items():
         chapter_nos = numbering.get(chapter) or [0]
         inv = inventory().get("packages") or {}
-        for package in packages:
+        full: set[str] = set()
+        units: dict[str, set[str]] = {}
+        for selector in packages:
+            package, unit = (selector.split("@", 1) + [""])[:2]
+            if unit:
+                units.setdefault(package, set()).add(unit)
+            else:
+                full.add(package)
+        for package in full:
+            units.pop(package, None)
+        for package, selected in units.items():
+            entry = inv.get(package) or {}
+            for unit in entry.get("classes") or []:
+                if unit["name"] in selected:
+                    owners.setdefault(unit["name"], chapter_nos)
+        for package in full:
             entry = inv.get(package) or {}
             for unit in entry.get("classes") or []:
                 owners.setdefault(unit["name"], chapter_nos)

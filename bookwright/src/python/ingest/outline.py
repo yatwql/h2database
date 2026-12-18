@@ -39,13 +39,112 @@ def outline_path() -> str:
     return _config.state_path("outline.json")
 
 
+def _selector(value: str) -> tuple[str, str]:
+    """Split a `package@unit` selector; bare package names have an empty unit."""
+    if "@" in value:
+        package, unit = value.split("@", 1)
+        return package, unit
+    return value, ""
+
+
 def ownership_conflicts(mapping: dict[str, list[str]]) -> dict[str, list[str]]:
-    """Packages claimed by more than one chapter (single-owner rule)."""
+    """Packages or units claimed by more than one chapter (single-owner rule)."""
     owners: dict[str, list[str]] = {}
+    full_owners: dict[str, list[str]] = {}
     for chapter, packages in mapping.items():
-        for package in packages:
-            owners.setdefault(package, []).append(chapter)
-    return {package: chapters for package, chapters in owners.items() if len(chapters) > 1}
+        for selector in packages:
+            package, unit = _selector(selector)
+            key = f"{package}@{unit}" if unit else package
+            owners.setdefault(key, []).append(chapter)
+            if not unit:
+                full_owners.setdefault(package, []).append(chapter)
+    conflicts = {key: vals for key, vals in owners.items() if len(vals) > 1}
+    for package, vals in full_owners.items():
+        if len(vals) == 1:
+            continue
+        conflicts.setdefault(package, vals)
+    for key, vals in owners.items():
+        package, unit = _selector(key)
+        if unit and len(vals) == 1 and package in full_owners and vals[0] not in full_owners[package]:
+            conflicts[key] = [*full_owners[package], *vals]
+    return conflicts
+
+
+def _merged_entry(
+    target: dict, source: dict, classes: list[dict] | None, facts: bool = True
+) -> None:
+    """Fold one resolved package or unit selection into the chapter's package entry."""
+    if not target:
+        target.update(
+            {
+                "lines": 0 if classes is not None else source.get("lines", 0),
+                "files": source.get("files", 0),
+                "summary": source.get("summary", ""),
+                "depends_on": source.get("depends_on") or {},
+                "failures": (source.get("failures") or []) if facts else [],
+                "invariants": (source.get("invariants") or []) if facts else [],
+                "paths": (source.get("paths") or []) if facts else [],
+                "key_classes": [],
+            }
+        )
+    if classes is None:
+        target["key_classes"].extend(_class_rows(source.get("classes") or []))
+        target["lines"] = source.get("lines", target["lines"])
+        target["files"] = source.get("files", target["files"])
+    else:
+        target["key_classes"].extend(_class_rows(classes))
+        target["lines"] = int(target.get("lines") or 0) + sum(
+            int(c.get("lines") or 0) for c in classes
+        )
+
+
+def _class_rows(classes: list[dict]) -> list[dict]:
+    return [
+        {
+            "name": c["name"],
+            "lines": c["lines"],
+            "summary": c["summary"],
+            "public_methods": c["public_methods"],
+            "rel": c.get("rel", ""),
+            "api": c.get("api", []),
+            "api_lines": c.get("api_lines", {}),
+        }
+        for c in classes[:8]
+    ]
+
+
+def _resolve_chapter(
+    wanted: list[str], packages: dict
+) -> tuple[dict, list[str]]:
+    resolved: dict = {}
+    missing: list[str] = []
+    seen_full: set[str] = set()
+    for selector in wanted:
+        package, unit = _selector(selector)
+        entry = packages.get(package)
+        if entry is None:
+            missing.append(selector)
+            continue
+        classes = entry.get("classes") or []
+        if unit:
+            chosen = [c for c in classes if c.get("name") == unit]
+            if not chosen:
+                missing.append(selector)
+                continue
+            if package in seen_full:
+                continue
+            slot = resolved.setdefault(package, {})
+            first_unit = classes[0].get("name") if classes else None
+            _merged_entry(slot, entry, chosen, facts=unit == first_unit)
+            continue
+        seen_full.add(package)
+        slot = resolved.setdefault(package, {})
+        _merged_entry(slot, entry, None)
+    for slot in resolved.values():
+        slot["key_classes"] = sorted(
+            slot.get("key_classes") or [], key=lambda c: -int(c.get("lines") or 0)
+        )[:8]
+    return resolved, missing
 
 
 def build_outline() -> dict:
@@ -62,38 +161,7 @@ def build_outline() -> dict:
     chapters = []
     for name in names:
         wanted = mapping.get(name, [])
-        resolved = {}
-        missing = []
-        for pkg in wanted:
-            entry = packages.get(pkg)
-            if entry is None:
-                missing.append(pkg)
-                continue
-            resolved[pkg] = {
-                "lines": entry["lines"],
-                "files": entry["files"],
-                "summary": entry["summary"],
-                "depends_on": entry.get("depends_on", {}),
-                # empty for a language whose adapter does not extract them; the chapter
-                # renderer then prints an empty block instead of failing
-                "failures": entry.get("failures") or [],
-                "invariants": entry.get("invariants") or [],
-                "paths": entry.get("paths") or [],
-                "key_classes": [
-                    {
-                        "name": c["name"],
-                        "lines": c["lines"],
-                        "summary": c["summary"],
-                        "public_methods": c["public_methods"],
-                        "rel": c.get("rel", ""),
-                        "api": c.get("api", []),
-                        "api_lines": c.get("api_lines", {}),
-                    }
-                    # the per-class guide asks for up to 8 rows on a two-package
-                    # chapter; the cap here is that guide's maximum, not a taste
-                    for c in entry["classes"][:8]
-                ],
-            }
+        resolved, missing = _resolve_chapter(wanted, packages)
         chapters.append(
             {
                 "file": name,
