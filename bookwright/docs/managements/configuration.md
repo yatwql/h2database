@@ -29,6 +29,8 @@
 `data/language/*.json`、`data/templates/templates.toml`、`llm_pricing.json`、
 `glossary.toml`、`case-studies.toml` 是**数据文件**（键由内容决定），不进判据。
 
+容器书 `books/<书标识>/` 可以在自己的 `meta/config/{base,style}.json` 与 `meta/templates/templates.toml` 保留本书的配置与模板；存在时优先于树级 `data/config` 与 `data/templates`，未保留时回退树级文件（`llm_*.json` 始终读树级配置）。
+
 ## 3. 开放表（键可以自由命名）
 
 登记表里 `open_tables` 声明这些前缀下的键不做逐键登记，因为键名是书自己的数据：

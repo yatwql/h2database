@@ -9,6 +9,8 @@
 
 ## [0.10-dev]
 
+- **新建书模板、风格与配置隔离（rf-405）**：脚手架补齐 H2 验证过的 `[sections]`、`[editing.profile]/[editing.elements]`、`[llm_tasks]`、`[quality]`、`[figures]` 与默认 `[llm].ingest_prose = true`；容器书把 `base.json`/`style.json`/`templates.toml` 落到书内 `meta/config` 与 `meta/templates`，`Config.config_path` 书内优先、未保留时回退树级；默认模板同步完整章节叙事项并去掉 `org.h2` 硬编码（深读句用 `{prefix}`）；修正章节内小节编号重复（调用路径/不变量、术语对照/知识点清单/小结顺序）。
+
 - **真实树 digest 快照复跑（plan-87 结项）**：新增 `ingest/realtree.py` 与 `scripts/check-realtree.sh`/`.ps1`（`--book` / `--root` / `--language` / `--snapshot` / `--update`），归一化去掉绝对根与版本/时间戳字段，首次记录归一化 inventory 哈希到书内临时目录，重跑比对哈希并列出字段级差异；Boltdb 真实 Go 树首次 digest `c8421561d76cfa2a`、重跑一致，快照不含绝对路径。
 
 - **Go 调用链与多语言声明面补齐，底座边界加固（plan-87）**：Go 适配器从接收者/形参/结构体字段可证类型提取跨类型调用行，接入 `resolve_paths` 路径链路（不猜未知接收者、不记包选择器调用）；Kotlin 顶层 `val`/`const val`/`typealias` 与 C 头文件函数原型成为带声明文档的单元，Python 模块级常量入单元；共享底座修复 `resolve_paths` 自调用/环/同名调用取最早行/声明行匹配、`coordinate_path` 根内 `..` 目录、`first_sentence` CJK 与引号/缩写切分、`scan` 双反斜杠续行/转义换行/嵌套块注释跨度与 `first_quoted` 转义引号。Java 夹具与黄金锁未改动，Java 相关测试 36 项通过。
