@@ -263,6 +263,12 @@ class ActionDispatchTest(unittest.TestCase):
         self.assertEqual(calls[1], ("chapter_plan.py", ("--llm",)))
         self.assertEqual(calls[3], ("chapters.py", ("--llm", "--force")))
 
+    def test_plan_chapters_previews_with_llm_and_dry_run(self):
+        with mock.patch.object(self.actions, "_run", return_value=(0, "章节规划预览")) as run:
+            code, text = self.actions.plan_chapters()
+        self.assertEqual((code, text), (0, "章节规划预览"))
+        run.assert_called_once_with("ingest/chapter_plan.py", "--llm", "--dry-run")
+
     def test_analyze_passes_force_only_when_asked(self):
         calls = []
 

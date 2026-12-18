@@ -79,6 +79,11 @@ class AliasesTest(unittest.TestCase):
     def test_a_screen_without_letters_passes_the_key_through(self):
         self.assertEqual(menu.resolve("config", "s"), "s")
 
+    def test_the_source_screen_previews_chapter_plan_on_v(self):
+        self.assertEqual(menu.resolve(menu.SOURCE_SCREEN, "v"), "4")
+        entries = {key: action for key, action, _label in menu.entries(menu.SOURCE_SCREEN)}
+        self.assertEqual(entries.get("4"), "plan-chapters")
+
     def test_the_display_shows_the_letter_next_to_the_digit(self):
         self.assertEqual(menu.display_key("main", "1"), "1/A")
         self.assertEqual(menu.display_key("library", "2"), "2/N")
@@ -114,6 +119,7 @@ class AliasesTest(unittest.TestCase):
         self.assertFalse(menu.needs_confirmation("build"))
         self.assertTrue(menu.is_llm("llm-ask"))
         self.assertTrue(menu.is_llm("replan-chapters"))
+        self.assertTrue(menu.is_llm("plan-chapters"))
         self.assertFalse(menu.is_llm("build"))
 
     def test_default_yes_reports_whether_the_action_is_declared(self):

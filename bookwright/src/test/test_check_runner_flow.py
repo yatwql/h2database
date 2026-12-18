@@ -64,7 +64,13 @@ class StepCommandTest(unittest.TestCase):
         self.assertLess(steps.index("deliver"), steps.index("artifact-gates"))
         self.assertEqual(steps[-1], "artifact-gates")
         # and the other gate step runs everything these three are not, so nothing is lost
-        self.assertIn("--skip", self.runner._command("gates"))
+        with mock.patch.object(self.runner, "toolchain_only", return_value=False):
+            self.assertIn("--skip", self.runner._command("gates"))
+        # a toolchain-only change judges the toolchain category, not this book's content
+        with mock.patch.object(self.runner, "toolchain_only", return_value=True):
+            command = self.runner._command("gates")
+            self.assertIn("--category", command)
+            self.assertIn("toolchain", command)
 
     def test_the_two_gate_steps_partition_the_check_table(self):
         """Split into two steps is only safe while both together are still `check`."""
