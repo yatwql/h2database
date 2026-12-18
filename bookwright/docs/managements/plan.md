@@ -4,7 +4,7 @@
 > 版本：v0.10-dev
 > 定位：在办事项的**时机档与逐项验收**——每项现状 / 动作 / 验收 / 事实位只在这里；
 > 不记设计细节（看 `technical.md`），也不存问题台账（看 `review-findings.md`）。
-> **编号源**：`plan-next = 106`（新增计划项取此编号，写入后更新为 +1；已用最大 plan-105，
+> **编号源**：`plan-next = 110`（新增计划项取此编号，写入后更新为 +1；已用最大 plan-109，
 > 递增保证唯一，归档不回收。编号与 `review-findings.md` 的 `rf-*` 是两套，互不占用）
 
 ---
@@ -301,6 +301,10 @@
 | plan-103 | 新建书质量提升：模板/风格/配置隔离、章节编号与启动清理 | 已完成 · 脚手架补齐 H2 验证的 `[sections]/[editing]/[llm_tasks]/[quality]/[figures]` 结构并默认启用 LLM；容器新书写入书内 `meta/config` 与 `meta/templates`，默认模板/风格文件补齐且无项目专有包名；修正章节小节编号重复；CLI/TUI/Web 启动自清理遗留书级 CI 与失效 `.active`（rf-405、rf-406） |
 | plan-104 | 小节级 LLM 源码精读与跨进程用量审计 | 已完成 · 章节正文在深读要点下增加每类源码精读段（取源码节选 + 符号/坐标，`[llm_tasks.tasks.section]` 约束长度与引用）；`actions` 通过 `llm-usage.jsonl` 增量统计子进程调用，不再误报“未生成章节”；菜单保留 LLM 增强/确定性两档 |
 | plan-105 | 多章规划与单包拆分（LLM 计划 + 确定性回退 + 重规划入口） | 已完成 · `ingest/chapter_plan.py` 在首次 ingest 的 digest 与 outline 间运行：多包按包分章，单包按 `class` 单元拆成最多 4 章（`包@单元` 选择器），`--llm` 用语言包 `plan` 提示词产出标题/简介/归属并校验唯一归属，失败回退确定性分组；重写 `book.toml [chapters*]`（保留 ladder）并清理旧占位章。`outline` 支持 `包@单元` 过滤类型、行数与冲突判定，`content_depth`/`figureblocks`/`chapter_body` 同步识别选择器。CLI `analyze`/`analyze-llm`、TUI 源屏行 1/3、Web 同名按钮均可触发，`replan-chapters` 带备份重写与确认。主题文档：`docs/plan/chapter-plan/` |
+| plan-106 | 重规划章节映射备份 | 已完成 · `chapter_plan` 写回前将旧 `book.toml` 备份到 `tmp/generated-backup/<时间>/book.toml`，备份失败告警但不阻断。主题文档：`docs/plan/chapter-replan-backup/` |
+| plan-107 | 章节规划预览与确认 | 已完成 · `chapter_plan --dry-run` 只打印方案；新增 `plan-chapters` 动作（CLI/Web/TUI 预览）；TUI/Web 重规划前确认。主题文档：`docs/plan/chapter-plan-preview/` |
+| plan-108 | 章节规划语义聚类 | 已完成 · 单元按调用路径与同文件聚类、包按 `depends_on` 聚类后再均衡打包。主题文档：`docs/plan/chapter-plan-clustering/` |
+| plan-109 | 章单元模型与文件/函数/常量均衡 | 已完成 · 单包拆分将同文件/关联单元聚类，常量等小单元不单独成章；支持全部单元 selectors。主题文档：`docs/plan/chapter-unit-model/` |
 
 ## 归档
 - [`archived_plan.0.1.md`](../archive/v0.1/archived_plan.0.1.md) — 0.1
