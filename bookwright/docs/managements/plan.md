@@ -4,7 +4,7 @@
 > 版本：v0.10-dev
 > 定位：在办事项的**时机档与逐项验收**——每项现状 / 动作 / 验收 / 事实位只在这里；
 > 不记设计细节（看 `technical.md`），也不存问题台账（看 `review-findings.md`）。
-> **编号源**：`plan-next = 104`（新增计划项取此编号，写入后更新为 +1；已用最大 plan-103，
+> **编号源**：`plan-next = 105`（新增计划项取此编号，写入后更新为 +1；已用最大 plan-104，
 > 递增保证唯一，归档不回收。编号与 `review-findings.md` 的 `rf-*` 是两套，互不占用）
 
 ---
@@ -299,6 +299,7 @@
 | plan-87 | Go 语言真实源码树验收 | 已完成 · Boltdb 34 文件/12,460 行与 `find+wc` 同档，3 包均归属首章，`source_refs` 74/74、`structure.py` 30/30 通过；Go 解析补齐包/声明文档、具名类型/别名、rune 字面量、panic 消息、分组声明与导出 `const`/`var`（`bolt` 包 73 个单元）、可证跨类型调用行；非 Java 适配器同步 Kotlin/C/Python 声明面与共享底座；真实树快照复跑脚本 `scripts/check-realtree.sh`（`ingest/realtree.py`）可记录与比对字段级差异。主题文档：`docs/plan/go-language/` |
 | plan-95 | 真实树 digest 快照复跑脚本 | 已完成 · `scripts/check-realtree.sh`/`ingest/realtree.py` 首次记录归一化哈希到书内临时目录，重跑输出哈希与字段级差异，归一化去掉根路径/版本/时间字段，不把快照入库；Boltdb 真实树首次 `c8421561d76cfa2a`、重跑一致。主题文档：`docs/plan/real-tree-replay/` |
 | plan-103 | 新建书质量提升：模板/风格/配置隔离、章节编号与启动清理 | 已完成 · 脚手架补齐 H2 验证的 `[sections]/[editing]/[llm_tasks]/[quality]/[figures]` 结构并默认启用 LLM；容器新书写入书内 `meta/config` 与 `meta/templates`，默认模板/风格文件补齐且无项目专有包名；修正章节小节编号重复；CLI/TUI/Web 启动自清理遗留书级 CI 与失效 `.active`（rf-405、rf-406） |
+| plan-104 | 小节级 LLM 源码精读与跨进程用量审计 | 已完成 · 章节正文在深读要点下增加每类源码精读段（取源码节选 + 符号/坐标，`[llm_tasks.tasks.section]` 约束长度与引用）；`actions` 通过 `llm-usage.jsonl` 增量统计子进程调用，不再误报“未生成章节”；菜单保留 LLM 增强/确定性两档 |
 
 ## 归档
 - [`archived_plan.0.1.md`](../archive/v0.1/archived_plan.0.1.md) — 0.1
