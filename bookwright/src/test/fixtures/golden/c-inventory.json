@@ -43,7 +43,7 @@
       "widget_render"
      ],
      "api_lines": {
-      "widget_render": 18
+      "widget_render": 20
      },
      "file": "widget.h",
      "kind": "struct",
@@ -59,7 +59,7 @@
       "widget_render"
      ],
      "api_lines": {
-      "widget_render": 18
+      "widget_render": 20
      },
      "file": "widget.h",
      "kind": "enum",
@@ -69,6 +69,22 @@
      "public_methods": 1,
      "rel": "src/widget.h",
      "summary": "Widget: the sample type this fixture exposes."
+    },
+    {
+     "api": [
+      "widget_render"
+     ],
+     "api_lines": {
+      "widget_render": 20
+     },
+     "file": "widget.h",
+     "kind": "function",
+     "lines": 23,
+     "name": "widget_render",
+     "public": true,
+     "public_methods": 1,
+     "rel": "src/widget.h",
+     "summary": "Render one widget into the caller's buffer."
     }
    ],
    "depends_on": {
@@ -103,7 +119,8 @@
    "paths": [],
    "public_classes": [
     "Widget",
-    "WidgetState"
+    "WidgetState",
+    "widget_render"
    ],
    "summary": "Widget implementation: the storage lives here, the API in the header."
   },
