@@ -184,6 +184,7 @@ bookwright/docs/managements/        # 管理文档；总索引在 bookwright/REA
 | `api_sections.py` | §3 of a chapter body: the API table, the type list, the per-class guide. |
 | `appendix.py` | Appendix rendering: verified source coordinates plus exercises. |
 | `chapter_body.py` | The chapter body itself: every section, the exercise and glossary blocks, `render_chapter`. |
+| `chapter_plan.py` | Plan a fresh book's chapters from its source inventory (LLM or deterministic), writing the `[chapters]` tables. |
 | `chapters.py` | Decide what to build: which chapter, when to rewrite, what to report (stage 1 -> manuscript). |
 | `digest.py` | Digest a source tree into a machine-readable inventory. |
 | `factblocks.py` | Marked fact blocks: the parts of a chapter that are re-derived from source. |
@@ -365,7 +366,7 @@ bookwright/docs/managements/        # 管理文档；总索引在 bookwright/REA
 
 夹具与工具以 `_` 开头，其余是测试模块；目的取模块 docstring 首行。
 
-共 314 个测试模块、8 个夹具/工具模块。
+共 315 个测试模块、8 个夹具/工具模块。
 
 ### 夹具与工具
 
@@ -546,6 +547,7 @@ bookwright/docs/managements/        # 管理文档；总索引在 bookwright/REA
 | `test_ingest_figureblocks.py` | Placing a generated diagram: one block, refreshed in place, nothing else touched. |
 | `test_ingest_go_calls.py` | Go analyzer: conservative cross-type call rows from proved receiver types. |
 | `test_ingest_language_python.py` | Python analyzer: modules from directories, units from the AST. |
+| `test_ingest_chapter_plan.py` | Fresh-book chapter planning: deterministic grouping, LLM plan validation, TOML write. |
 | `test_ingest_outline.py` | Outline: inventory -> chapter plan, conflicts, missing packages and CLI. |
 | `test_ingest_realtree.py` | Real-tree digest snapshot replay: normalization, hash and field-level diff. |
 | `test_isolation.py` | The suite runs offline and never touches the checked-out book. |
