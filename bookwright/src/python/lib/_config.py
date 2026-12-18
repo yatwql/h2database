@@ -179,8 +179,9 @@ class Config(BookVersions, PathPlan):
         # book.toml sits at a fixed spot: it is what declares the [paths] overrides.
         # both layouts a book may use are accepted here, not only the standard one
         self.book_toml = config_file_of(self.root) or os.path.join(self.root, BOOK_MARKER)
-        self.base_policy_path = os.path.join(self.config_dir, "base.json")
-        self.style_policy_path = os.path.join(self.config_dir, "style.json")
+        self.config_dir = os.path.join(self.tree_root, "data", "config")
+        self.base_policy_path = self.config_path("base.json")
+        self.style_policy_path = self.config_path("style.json")
         # Legacy single-file policy, still honoured when the split files are absent.
         self.policy_path = os.environ.get("BOOK_POLICY") or os.path.join(
             self.config_dir, "config.json"
@@ -379,7 +380,16 @@ class Config(BookVersions, PathPlan):
         return os.path.join(self.state_dir(), name)
 
     def config_path(self, name: str) -> str:
-        """One policy file inside the configuration directory."""
+        """One policy file: a book-local base/style wins over the tree's copy.
+
+        A container book may keep `meta/config/{base,style}.json`; when it does, those
+        files are its own style and thresholds, and the tree's tuned files stay with
+        their book. Other policy files (LLM provider/key, etc.) remain tree-level.
+        """
+        if name in ("base.json", "style.json"):
+            local = os.path.join(os.path.dirname(self.book_toml), "config", name)
+            if os.path.isfile(local):
+                return local
         return os.path.join(self.config_dir, name)
 
     def fingerprint(self) -> str:

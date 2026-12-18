@@ -188,13 +188,18 @@ def _sections(
     out += reading
     out += _tradeoff_sections(cn, ctx, cn_tradeoff)
     out += _deep_dive_sections(cn, ctx, cn_tradeoff)
-    terms, cn_summary = lead_sections.term_sections(
-        cn, packages, cn_tradeoff, hits=_glossary_hits, cited=glossary_terms_for_chapter, tpl=tpl
+    next_no = cn_tradeoff + 3
+    terms, next_no = lead_sections.term_sections(
+        cn, packages, next_no, hits=_glossary_hits, cited=glossary_terms_for_chapter, tpl=tpl
     )
     out += terms
-    out += _summary_sections(cn, packages, ctx, cn_summary)
-    out += _aspect_sections(cn, ctx, cn_summary)
-    out += _checklist_sections(cn, packages, ctx, cn_summary)
+    knowledge = knowledge_block(cn, pkgs_sorted, next_no)
+    if knowledge:
+        out += knowledge
+        next_no += 1
+    out += _summary_sections(cn, packages, ctx, next_no)
+    out += _aspect_sections(cn, ctx, next_no)
+    out += _checklist_sections(cn, packages, ctx, next_no)
     return out
 
 
@@ -458,6 +463,7 @@ def _deep_dive_sections(cn: int, ctx: dict, cn_tradeoff: int) -> list[str]:
             "dep": dep_head,
             "big": big["name"],
             "methods": big.get("public_methods", 0),
+            "prefix": _pkg_prefix(),
         }
         line = str(item)
         with contextlib.suppress(KeyError, IndexError):
@@ -468,12 +474,11 @@ def _deep_dive_sections(cn: int, ctx: dict, cn_tradeoff: int) -> list[str]:
 
 
 def _summary_sections(cn: int, packages: dict, ctx: dict, cn_summary: int) -> list[str]:
-    """Knowledge block, chapter summary and exercise block."""
+    """Chapter summary and exercise block."""
     top_pkg = ctx["top_pkg"]
     total_lines = ctx["total_lines"]
     pkgs_sorted = ctx["pkgs_sorted"]
     L: list[str] = []
-    L += knowledge_block(cn, pkgs_sorted)
     summary_line = prose(
         "summary",
         f"- 本章覆盖 {len(packages)} 个包、{total_lines:,} 行。",
@@ -611,7 +616,7 @@ def exercise_block(cn: int, pkgs_sorted: list[tuple[str, dict]]) -> list[str]:
     return items
 
 
-def knowledge_block(cn: int, pkgs_sorted: list[tuple[str, dict]]) -> list[str]:
+def knowledge_block(cn: int, pkgs_sorted: list[tuple[str, dict]], number: int) -> list[str]:
     """Per-chapter knowledge table (types, size, API count, responsibility)."""
     rows = []
     for pkg, info in pkgs_sorted[:6]:
@@ -627,7 +632,7 @@ def knowledge_block(cn: int, pkgs_sorted: list[tuple[str, dict]]) -> list[str]:
             )
     if not rows:
         return []
-    out = [f"## {cn}.9 知识点清单", ""]
+    out = [f"## {cn}.{number} 知识点清单", ""]
     out += _gen(
         "knowledge",
         [

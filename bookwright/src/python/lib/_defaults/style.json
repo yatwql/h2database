@@ -78,11 +78,12 @@
   "min_coords_per_chapter": 15,
   "min_chapter_lines": 150,
   "max_chapter_lines": 450,
+  "max_chapter_growth_pct": 10,
   "max_table_rows": 20,
   "min_terms_per_chapter": 5,
   "min_figures_per_section": 2,
   "min_figure_coverage_pct": 95,
-  "table_fixed_from_cols": 0,
+  "table_fixed_from_cols": 3,
   "_duplicate_ratio_note": "Single-owner chapter scopes brought prose duplication to ~4%; the gate is kept at 12% so a regression is caught without blocking legitimate overlap.",
   "perf_history_runs": 200
  },
@@ -191,7 +192,13 @@
    "绝不",
    "必然",
    "一定",
-   "唯一"
+   "唯一",
+   "保证了",
+   "避免了",
+   "杜绝",
+   "根本原因",
+   "不可能",
+   "永远"
   ]
  },
  "evidence": {

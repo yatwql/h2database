@@ -60,6 +60,7 @@ tools = "src/python"
 cover_image = ""
 
 [chapters]
+ladder = []
 files = ["cover.md", "ch1-topic.md"]
 front_glob = "front/*.md"
 back_glob = "back/*.md"
@@ -79,6 +80,64 @@ back_glob = "back/*.md"
 [chapters.blurbs]
 # 前言「内容概要」表的第三列，一行一章；键是章号（"1"..）或附录字母（"A"..）
 "1" = "本书第一章的说明"
+
+[chapters.generated_blocks]
+# 按章声明允许插入的生成块；未列出的章沿用骨架默认，空列表表示该章不插生成块。
+
+[sections]
+# 每章正文必须包含的小节（键名来自语言包 sections）。
+per_chapter = ["guide", "summary", "pitfalls", "exercises", "further"]
+
+[llm]
+# 新建书的源码 → 手稿阶段默认尝试 LLM 起草导读/小结；未配置 provider 时自动退回确定性文案。
+ingest_prose = true
+
+[figures]
+provenance_required = []
+# 本书图体空壳句（`text` 围栏里的模板句子）；新建书先留空，按本书模板补。
+template_phrases = []
+
+[quality]
+# 章长区间（非空行）：按本书规模声明，新建书给一个起步区间。
+chapter_lines = [150, 5000]
+
+[editing.profile]
+name = "tutorial"
+
+[editing.elements.key_points]
+enabled = true
+
+[editing.elements.learning_goals]
+heading = "章节要点"
+enabled = true
+
+[editing.elements.pitfalls]
+enabled = true
+
+[editing.elements.table_density]
+enabled = true
+
+[editing.elements.code_listings]
+enabled = true
+
+[editing.elements.term_pairs]
+enabled = true
+
+[editing.elements.callouts]
+enabled = true
+
+[llm_tasks.default]
+min_chars = 20
+max_chars = 220
+single_paragraph = true
+allow_unknown_digits = false
+
+[llm_tasks.tasks.lead]
+max_chars = 200
+
+[llm_tasks.tasks.summary]
+max_chars = 600
+single_paragraph = false
 
 [sources]
 # 这本书读哪棵树、以哪个包前缀认坐标、收录哪些语言：都是书自己的事实，所以写在这里。
@@ -180,8 +239,8 @@ def rel_paths(target: str) -> dict[str, str]:
         return {
             "manuscript": "manuscript",
             "book": "meta",
-            "templates": os.path.join(shared, "data", "templates"),
-            "config": os.path.join(shared, "data", "config"),
+            "templates": os.path.join("meta", "templates"),
+            "config": os.path.join("meta", "config"),
             "language": os.path.join(shared, "data", "language"),
             "docs": os.path.join(shared, "docs"),
             "library": "..",

@@ -262,7 +262,7 @@ def risk_sections(cn: int, ctx: dict, *, table: Callable, mark: Callable, cap: i
     paths = path_rows(pkgs_sorted)
     if paths:
         shown = paths[:cap]
-        L += [f"## {cn}.3.6 调用路径", ""]
+        L += [f"## {cn}.3.5 调用路径", ""]
         L += mark(
             "paths",
             _block(
@@ -276,7 +276,7 @@ def risk_sections(cn: int, ctx: dict, *, table: Callable, mark: Callable, cap: i
                 table,
             ),
         )
-    L += [f"## {cn}.3.5 不变量", ""]
+    L += [f"## {cn}.3.6 不变量", ""]
     L += mark(
         "invariants",
         _block(

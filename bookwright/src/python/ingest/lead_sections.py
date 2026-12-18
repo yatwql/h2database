@@ -138,16 +138,16 @@ def term_pair(term: str) -> str:
 def term_sections(
     cn: int,
     packages: dict,
-    cn_tradeoff: int,
+    number: int,
     *,
     hits: Callable[[dict], list[str]],
     cited: Callable[[int], list[str]],
     tpl: Callable[..., str] | None = None,
 ) -> tuple[list[str], int]:
-    """Terminology block; returns the number the summary heading uses.
+    """Terminology block; returns the block and the next free heading number.
 
-    Chapters without a term hit skip the block, which shifts every following
-    heading number by one, so the caller gets the number back.
+    Chapters without a term hit skip the block, so the counter only advances when
+    a heading was actually emitted.
     """
     L: list[str] = []
     # the pairs the chapter's own evidence supports come first: an alias whose English side
@@ -162,7 +162,7 @@ def term_sections(
     if hit_terms:
         render = tpl or _plain
         L += [
-            f"## {cn}.{cn_tradeoff + 2} 术语对照",
+            f"## {cn}.{number} 术语对照",
             "",
             render("terms_intro", "本章出现的专业术语与书末术语表的对应关系："),
             "",
@@ -175,7 +175,5 @@ def term_sections(
             )
             for t in hit_terms[:8]
         ] + [""]
-        cn_summary = cn_tradeoff + 3
-    else:
-        cn_summary = cn_tradeoff + 2
-    return L, cn_summary
+        return L, number + 1
+    return L, number

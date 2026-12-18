@@ -30,11 +30,7 @@ def _truncate(value: Any) -> str:
 def normalize(value: Any) -> Any:
     """Drop absolute roots and version/timestamp fields at every level."""
     if isinstance(value, dict):
-        return {
-            key: normalize(item)
-            for key, item in value.items()
-            if key not in VOLATILE_KEYS
-        }
+        return {key: normalize(item) for key, item in value.items() if key not in VOLATILE_KEYS}
     if isinstance(value, list):
         return [normalize(item) for item in value]
     return value
