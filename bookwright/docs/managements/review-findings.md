@@ -4,7 +4,7 @@
 > 版本：v0.10-dev
 > 定位：**问题台账**——发现了什么、怎么修、修到哪；不记设计决策（看
 > `technical.md`），不复述变更清单（看 `changelog.md`）。
-> **编号源**：`rf-next = 404`（新增问题提出后取此编号，写入后更新为 +1；已用最大 rf-403，
+> **编号源**：`rf-next = 405`（新增问题提出后取此编号，写入后更新为 +1；已用最大 rf-404，
 > 递增保证唯一，归档不回收。编号与 `plan.md` 的 `plan-N` 是两套，互不占用）
 
 **状态词只有四个**：`待处理`（未开工；含 H1/H2/H3 分档与文件膨胀登记）、`进行中`（已有
@@ -71,6 +71,7 @@
 | rf-401 | **`source_refs.py` 把源版本读取绑定 `pom.xml`，报告里的坐标后缀写死 `.java`**：非 Java 书缺 `pom_root` 时 `get_project_version()` 抛 `ConfigError`（plan-87 用 Boltdb Go 树暴露），失败/缺失引用提示会显示 `.java:` | 版本读取改走书的 `source_version()`（清单或 Git 回退）；报告标签用本书声明后缀 | `audit/source_refs.py`、`test_audit_source_refs_helpers.py` | 已修复／已核销 · Boltdb 树 `source_refs` 74/74 通过；测试 54 项通过 |
 | rf-402 | **多语言分析器的声明级文档归属缺失，Go 类型/字面量识别不完整**：Go/Kotlin/Rust/C 把文件首段注释挂给所有单元（Boltdb `bolt` 包摘要误成 `maxMapSize…`），Rust 模块摘要取首个 `///` 而非 `//!`；Go 漏 `type X uint64`/别名/函数类型，`GO_SPEC` 不识别 rune 字面量致 `'"'` 后 `panic` 被吞、panic 原因取首个双引号内容；缩进正则的 `\s*` 跨行导致声明行号偏移 | 新增共享 `doc_before`/`comment_lines` 与块注释 `*` 清理；Go 按 `package`/声明行取文档、收全 `type` 声明、识别 rune 与 panic 消息；Rust 用 `//!` 作模块摘要；Kotlin/C 按声明行取文档；声明行正则改 `[ \t]*` | `ingest/languages/_syntax.py`、`go.py`、`rust.py`、`kotlin.py`、`c.py` 与 `test_language_syntax`/`test_languages`/golden | 已修复／已核销 · 语言与黄金测试 126 项通过；Boltdb `bolt` 包摘要为真实包文档、49 个单元带各自文档 |
 | rf-403 | **Go 分组声明与导出常量/变量被漏读，Rust 漏读 `const`/`static`/`type` 项；跨平台同名单元可重复**：Boltdb `bolt` 包只收录 49 个类型/函数，errors.go 的 `Err*` 与导出常量不在 API 面；多文件同名声明会让 inventory 单元名重复 | Go 按括号深度解析 `type`/`const`/`var` 分组与单行声明，导出 `const`/`var` 入单元并带声明文档；Rust 项匹配扩到 `const`/`static`/`type` 并排除 `const fn`；共享 `analyze` 同包单元按名去重，保留首个 | `ingest/languages/go.py`、`rust.py`、`_base.py` 与 `test_languages.py` | 已修复／已核销 · Boltdb `bolt` 包 73 个单元（28 类型/21 函数/7 常量/17 变量）；语言与黄金测试 132 项通过 |
+| rf-404 | **语言底座与适配器边界缺口**：Go 无跨类型调用行导致路径块为空；Kotlin 顶层 `val`/`const val`/`typealias`、C 头文件函数原型、Python 模块级常量未成单元/API；`resolve_paths` 对自调用/环/同名多调用取最早行/声明行匹配处理不足，`coordinate_path` 对根内 `..` 目录误判，`first_sentence` 对 CJK 句号与引号/缩写切分有误，`scan` 在双反斜杠续行、转义换行、嵌套块注释跨行与 `first_quoted` 转义引号上出错 | Go 从接收者/形参/结构体字段可证类型提取跨类型调用行；Kotlin/C/Python 补齐上述声明并带声明文档；`_base.py`/`_syntax.py` 修复调用链、路径、句切分、字面量与注释跨度边界 | `ingest/languages/_base.py`、`_syntax.py`、`go.py`、`kotlin.py`、`c.py`、`python.py` 与 `test_go_calls.py`、`test_language_extra.py`、`test_language_base_extra.py` | 已修复／已核销 · 语言/黄金/场景测试 161 项通过；Java 夹具与黄金锁未改动且 Java 相关测试 36 项通过 |
 
 本版本的已修复条目已归档：见 [`archived_review-findings.0.9.md`](../archive/v0.9/archived_review-findings.0.9.md)。
 

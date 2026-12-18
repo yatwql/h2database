@@ -364,7 +364,7 @@ bookwright/docs/managements/        # 管理文档；总索引在 bookwright/REA
 
 夹具与工具以 `_` 开头，其余是测试模块；目的取模块 docstring 首行。
 
-共 310 个测试模块、8 个夹具/工具模块。
+共 313 个测试模块、8 个夹具/工具模块。
 
 ### 夹具与工具
 
@@ -543,9 +543,12 @@ bookwright/docs/managements/        # 管理文档；总索引在 bookwright/REA
 | `test_ingest_factblocks_markers.py` | Marker planning: put generated blocks into a chapter that was written first. |
 | `test_ingest_factblocks_whitelist.py` | Per-chapter whitelist of generated blocks: only the blocks a chapter declares reach it. |
 | `test_ingest_figureblocks.py` | Placing a generated diagram: one block, refreshed in place, nothing else touched. |
+| `test_ingest_go_calls.py` | Go analyzer: conservative cross-type call rows from proved receiver types. |
 | `test_ingest_language_python.py` | Python analyzer: modules from directories, units from the AST. |
 | `test_ingest_outline.py` | Outline: inventory -> chapter plan, conflicts, missing packages and CLI. |
 | `test_isolation.py` | The suite runs offline and never touches the checked-out book. |
+| `test_language_base_extra.py` | Edge cases for the shared language base and its lexical helpers. |
+| `test_language_extra.py` | Declaration coverage and per-declaration doc attribution for language extras. |
 | `test_language_inventory_golden.py` | Golden lock for every language analyzer's inventory. |
 | `test_language_syntax.py` | Shared lexical scanner and rule-comment helpers used by the analyzers. |
 | `test_languages.py` | Tests for the language analyzers and multi-language digest. |

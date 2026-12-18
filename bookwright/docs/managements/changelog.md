@@ -9,6 +9,8 @@
 
 ## [0.10-dev]
 
+- **Go 调用链与多语言声明面补齐，底座边界加固（plan-87）**：Go 适配器从接收者/形参/结构体字段可证类型提取跨类型调用行，接入 `resolve_paths` 路径链路（不猜未知接收者、不记包选择器调用）；Kotlin 顶层 `val`/`const val`/`typealias` 与 C 头文件函数原型成为带声明文档的单元，Python 模块级常量入单元；共享底座修复 `resolve_paths` 自调用/环/同名调用取最早行/声明行匹配、`coordinate_path` 根内 `..` 目录、`first_sentence` CJK 与引号/缩写切分、`scan` 双反斜杠续行/转义换行/嵌套块注释跨度与 `first_quoted` 转义引号。Java 夹具与黄金锁未改动，Java 相关测试 36 项通过。
+
 - **Go 分组声明与 API 面补齐，Rust 项类型扩展，同包单元去重（plan-87）**：Go 按括号深度解析 `type`/`const`/`var` 单行与分组声明，导出常量/变量进入单元并带声明文档，导出 `const fn` 不被误认；Rust 项匹配补 `const`/`static`/`type` 并排除 `const fn`；共享 `Analyzer.analyze` 同包同名单元保留首个。Boltdb `bolt` 包单元从 49 增至 73（28 类型/21 函数/7 常量/17 变量），语言与黄金测试 132 项通过。
 
 - **语言分析器文档归属与字面量边界补齐（plan-87）**：共享底座新增 `doc_before`（取声明上方注释块，跳过 `//go:build` 等指令行、剥离 Rust `///`/`//!` 标记）与 `comment_lines`，块注释合并时清理前导 `*`；Go 适配器改为从 `package` 上方取包文档、按 `type`/`func` 声明行取单元摘要，收全具名类型与别名，`GO_SPEC` 识别 rune 字面量，panic 原因取恐慌消息字符串；Rust 以 `//!` 作模块摘要，Kotlin/C 按声明行归属文档；声明行正则改 `[ \t]*` 避免跨行漂移。Boltdb `bolt` 包摘要恢复为真实包文档，黄金夹具同步重记。
