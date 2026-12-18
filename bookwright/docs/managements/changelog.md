@@ -9,6 +9,8 @@
 
 ## [0.10-dev]
 
+- **Go 分组声明与 API 面补齐，Rust 项类型扩展，同包单元去重（plan-87）**：Go 按括号深度解析 `type`/`const`/`var` 单行与分组声明，导出常量/变量进入单元并带声明文档，导出 `const fn` 不被误认；Rust 项匹配补 `const`/`static`/`type` 并排除 `const fn`；共享 `Analyzer.analyze` 同包同名单元保留首个。Boltdb `bolt` 包单元从 49 增至 73（28 类型/21 函数/7 常量/17 变量），语言与黄金测试 132 项通过。
+
 - **语言分析器文档归属与字面量边界补齐（plan-87）**：共享底座新增 `doc_before`（取声明上方注释块，跳过 `//go:build` 等指令行、剥离 Rust `///`/`//!` 标记）与 `comment_lines`，块注释合并时清理前导 `*`；Go 适配器改为从 `package` 上方取包文档、按 `type`/`func` 声明行取单元摘要，收全具名类型与别名，`GO_SPEC` 识别 rune 字面量，panic 原因取恐慌消息字符串；Rust 以 `//!` 作模块摘要，Kotlin/C 按声明行归属文档；声明行正则改 `[ \t]*` 避免跨行漂移。Boltdb `bolt` 包摘要恢复为真实包文档，黄金夹具同步重记。
 
 - **语言分析器底座抽象与 Java 保障**：新增 `ingest/languages/_syntax.py` 作为共享词法基础能力（注释/字面量扫描、规则注释块归并与不变量行构造、首个字面量提取、不变量词表匹配），由 `LexicalSpec` 按语言配置注释标记、单/多行字面量与转义规则，Go/Kotlin/Python/Rust/C 适配器复用该底座，Java 解析接入共享不变量词表与规则判定并保持输出逐字节不变；新增 `java-edge` 夹具与黄金锁覆盖 Javadoc/包文档/throws/assert/注释忽略，`test_language_syntax.py` 覆盖扫描器、`literal_end` 钩子与规则行归并。
