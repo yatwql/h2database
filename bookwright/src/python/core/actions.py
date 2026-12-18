@@ -363,6 +363,37 @@ def _chapter_args(
     return [*extra, *(["--refresh-facts"] if refresh else (["--force"] if force else []))]
 
 
+def _llm_report(out: list[str], use_llm: bool, before, cursor) -> None:
+    """Append the LLM usage line and the honest reason when no prose was drafted."""
+    if not use_llm:
+        return
+    rows = _llm.usage_since(cursor) if cursor else []
+    out.append(_llm_lines(before, rows))
+    if rows:
+        return
+    try:
+        spent = _llm.since(before or {})
+    except (_llm.LLMError, OSError):
+        spent = {"calls": 0}
+    if spent.get("calls"):
+        return
+    wrote = any(
+        marker in block
+        for block in out
+        for marker in ("chapters written:", "覆盖 ", "wrote ")
+    )
+    if wrote:
+        out.append(
+            "说明：正文已生成，但 provider 未返回可用文案（见上文警告）；"
+            "可检查 LLM provider/key 后重试。"
+        )
+    else:
+        out.append(
+            "说明：本轮没有生成或重写的章节，因此没有触发导读/小结润色；"
+            "要对已有正文润色加 --force（旧文件先备份），或按章用 --only。"
+        )
+
+
 def analyze(
     use_llm: bool = False, force: bool = False, refresh: bool = False, markers: bool = False
 ) -> tuple[int, str]:
@@ -381,8 +412,14 @@ def analyze(
     llm_before = _llm.take_totals() if use_llm else None
     llm_cursor = _llm.usage_cursor() if use_llm else None
     scaffold_only = _fresh_placeholder_book()
-    for script in ("ingest/digest.py", "ingest/outline.py", "ingest/chapters.py"):
+    scripts = ["ingest/digest.py"]
+    if scaffold_only:
+        scripts.append("ingest/chapter_plan.py")
+    scripts += ["ingest/outline.py", "ingest/chapters.py"]
+    for script in scripts:
         extra = _chapter_args(script, use_llm, force, refresh, markers, scaffold_only)
+        if script.endswith("chapter_plan.py"):
+            extra = ["--llm"] if use_llm else []
         code, text = _run(script, *extra)
         out.append(text)
         if code != 0:
@@ -395,27 +432,7 @@ def analyze(
     _code, report = _run(VOLUME_SCRIPT, "--json")
     volume_code, line = _volume_line(report)
     out.append(line)
-    if use_llm:
-        rows = _llm.usage_since(llm_cursor) if llm_cursor else []
-        out.append(_llm_lines(llm_before, rows))
-        if not rows:
-            try:
-                spent = _llm.since(llm_before or {})
-            except (_llm.LLMError, OSError):
-                spent = {"calls": 0}
-            if not spent.get("calls"):
-                chapters_text = out[2] if len(out) > 2 else ""
-                wrote = "wrote " in chapters_text or "覆盖 " in chapters_text
-                if wrote:
-                    out.append(
-                        "说明：正文已生成，但 provider 未返回可用文案（见上文警告）；"
-                        "可检查 LLM provider/key 后重试。"
-                    )
-                else:
-                    out.append(
-                        "说明：本轮没有生成或重写的章节，因此没有触发导读/小结润色；"
-                        "要对已有正文润色加 --force（旧文件先备份），或按章用 --only。"
-                    )
+    _llm_report(out, use_llm, llm_before, llm_cursor)
     return volume_code, "\n".join(out)
 
 

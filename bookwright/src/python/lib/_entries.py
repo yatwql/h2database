@@ -45,6 +45,7 @@ STANDALONE = frozenset(
         "core/review_merge.py",  # puts that review beside the gates' findings
         # generating manuscript blocks
         "ingest/figureblocks.py",  # draws a dependency figure into a chapter
+        "ingest/chapter_plan.py",  # plans chapters from a fresh book's inventory
         "ingest/realtree.py",  # snapshot / diff a real tree's normalized digest
         # measurement and diagnosis
         "audit/compare.py",  # two states of the book; `make.py compare` writes

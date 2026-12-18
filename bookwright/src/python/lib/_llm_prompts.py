@@ -26,6 +26,11 @@ FALLBACKS = {
         "verbatim; invent no numbers, headings, lists or code fences.\n\n"
         "Excerpt:\n<<<\n{excerpt}\n>>>\n"
     ),
+    "plan": (
+        "Plan the chapters of a source-analysis book from the package list below. "
+        'Output a JSON array only, each item {"slug","title","blurb","packages"}; '
+        "assign every non-test package to exactly one chapter.\n\n{packages}"
+    ),
     "review": (
         "You cross-review one section of a book as its reader: the scripts judge whether "
         "something is there and how big it is, you judge whether it holds together. Read "
