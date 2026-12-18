@@ -242,7 +242,7 @@ class TestAnalyzers(unittest.TestCase):
             fh.write(
                 "package p\n\nconst (\n\tMaxSize = 10\n\thiddenConst = 2\n)\n\n"
                 "var (\n\t// ErrGone is returned when the key is absent.\n"
-                "\tErrGone = errors.New(\"gone\")\n)\n\n"
+                '\tErrGone = errors.New("gone")\n)\n\n'
                 "type (\n\tPage struct {\n\t\tID int\n\t}\n\tpgid uint64\n)\n\nconst Single = 1\n"
             )
         units = {u.name: u for u in languages.get("go").parse(path).units}
@@ -272,7 +272,7 @@ class TestAnalyzers(unittest.TestCase):
         with open(path, "w", encoding="utf-8") as fh:
             fh.write(
                 "pub const LIMIT: usize = 4;\nconst HIDDEN: usize = 1;\n"
-                "pub static NAME: &str = \"x\";\npub type Alias = u64;\n"
+                'pub static NAME: &str = "x";\npub type Alias = u64;\n'
                 "pub const fn helper() {}\n"
             )
         units = {u.name: u for u in languages.get("rust").parse(path).units}

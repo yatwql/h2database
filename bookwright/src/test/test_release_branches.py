@@ -254,6 +254,7 @@ class ReleaseTest(unittest.TestCase):
             code, out, _err = self.run_main("publish", "--allow-dirty")
         self.assertEqual(code, 0, out[-400:])
 
+
 class DevSuffixTest(unittest.TestCase):
     """The release naming rule is enforced by the publish script, not only by a document."""
 
@@ -262,6 +263,7 @@ class DevSuffixTest(unittest.TestCase):
 
     def tmp(self):
         import tempfile
+
         holder = tempfile.TemporaryDirectory()
         self.addCleanup(holder.cleanup)
         return holder.name
@@ -284,12 +286,14 @@ class DevSuffixTest(unittest.TestCase):
         with mock.patch.object(self.mod, "declared_version", lambda: "0.9-dev"):
             self.assertEqual(self.mod.release_version(), "0.9-dev")
 
+
 class PublishArchiveTest(unittest.TestCase):
     """publish files the release away; a manual step would be a skipped step."""
 
     def setUp(self):
         import argparse
         import tempfile
+
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
         root = _fixture.build_book(self.tmp.name)
@@ -297,10 +301,12 @@ class PublishArchiveTest(unittest.TestCase):
         self.args = argparse.Namespace(title="t", allow_dirty=True)
 
     def test_a_missing_changelog_section_stops_publish_before_anything_is_written(self):
-        with mock.patch.object(self.mod, "declared_version", lambda: "9.9"), \
-             mock.patch.object(self.mod, "current_branch", lambda: "master"), \
-             mock.patch.object(self.mod, "changelog_section", lambda _v: False), \
-             mock.patch.object(self.mod, "run_runner", lambda _m: 0):
+        with (
+            mock.patch.object(self.mod, "declared_version", lambda: "9.9"),
+            mock.patch.object(self.mod, "current_branch", lambda: "master"),
+            mock.patch.object(self.mod, "changelog_section", lambda _v: False),
+            mock.patch.object(self.mod, "run_runner", lambda _m: 0),
+        ):
             self.assertEqual(self.mod.cmd_publish(self.args), 2)
 
     def test_a_failed_archive_withholds_the_tag_hint(self):
@@ -308,13 +314,15 @@ class PublishArchiveTest(unittest.TestCase):
         import io
 
         buffer = io.StringIO()
-        with mock.patch.object(self.mod, "declared_version", lambda: "9.9"), \
-             mock.patch.object(self.mod, "current_branch", lambda: "master"), \
-             mock.patch.object(self.mod, "changelog_section", lambda _v: True), \
-             mock.patch.object(self.mod, "run_runner", lambda _m: 0), \
-             mock.patch.object(self.mod, "write_manifest", lambda _t: "m.json"), \
-             mock.patch.object(self.mod, "archive_release", lambda _v: 1), \
-             contextlib.redirect_stdout(buffer):
+        with (
+            mock.patch.object(self.mod, "declared_version", lambda: "9.9"),
+            mock.patch.object(self.mod, "current_branch", lambda: "master"),
+            mock.patch.object(self.mod, "changelog_section", lambda _v: True),
+            mock.patch.object(self.mod, "run_runner", lambda _m: 0),
+            mock.patch.object(self.mod, "write_manifest", lambda _t: "m.json"),
+            mock.patch.object(self.mod, "archive_release", lambda _v: 1),
+            contextlib.redirect_stdout(buffer),
+        ):
             self.assertEqual(self.mod.cmd_publish(self.args), 1)
         self.assertNotIn("git tag", buffer.getvalue())
 
