@@ -146,12 +146,13 @@ def main(argv: list[str] | None = None) -> int:
         return 2
     if args.books_dir:
         os.environ["BOOKS_DIR"] = os.path.abspath(args.books_dir)
+    from core import book_choice
+
+    book_choice.cleanup_stale()
 
     try:
         book = _config.resolve_book_root(args.book or None)
     except _config.ConfigError as exc:
-        from core import book_choice
-
         choices = book_choice.entries()
         sys.stderr.write(f"error: {exc}\n")
         for entry in choices:

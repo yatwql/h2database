@@ -518,6 +518,9 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--host", default="127.0.0.1")
     parser.add_argument("--port", type=int, default=8080)
     args = parser.parse_args(argv)
+    from core import book_choice
+
+    book_choice.cleanup_stale()
     try:
         _config.current()
     except _config.ConfigError:

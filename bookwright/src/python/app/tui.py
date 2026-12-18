@@ -841,6 +841,9 @@ def _ensure_book() -> int:
 
 def main(argv: list[str] | None = None) -> int:
     args = _parser().parse_args(argv)
+    from core import book_choice
+
+    book_choice.cleanup_stale()
     invalid = _guard_book(args)
     if invalid:
         return invalid
