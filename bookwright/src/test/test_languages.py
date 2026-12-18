@@ -195,7 +195,6 @@ class TestAnalyzers(unittest.TestCase):
             self.assertGreater(inventory["totals"]["files"], 0, language)
             self.assertGreater(inventory["totals"]["lines"], 0, language)
 
-
     def test_go_functions_and_receiver_methods_are_separate_units(self):
         package = next(iter(self.analyze("go", "mini-go")["packages"].values()))
         units = {u["name"]: u for u in package["classes"]}
@@ -207,10 +206,7 @@ class TestAnalyzers(unittest.TestCase):
     def test_go_named_types_and_aliases_become_units(self):
         path = os.path.join(self.tmp.name, "named.go")
         with open(path, "w", encoding="utf-8") as fh:
-            fh.write(
-                "package p\n\ntype pgid uint64\ntype Txid = uint64\n"
-                "type Handler func()\n"
-            )
+            fh.write("package p\n\ntype pgid uint64\ntype Txid = uint64\ntype Handler func()\n")
         module = languages.get("go").parse(path)
         units = {u.name: u for u in module.units}
         self.assertEqual(units["Txid"].kind, "type")
@@ -240,6 +236,53 @@ class TestAnalyzers(unittest.TestCase):
         module = languages.get("go").parse(path)
         self.assertEqual([f["reason"] for f in module.failures], ["boom"])
 
+    def test_go_grouped_declarations_and_exported_const_var_units(self):
+        path = os.path.join(self.tmp.name, "grouped.go")
+        with open(path, "w", encoding="utf-8") as fh:
+            fh.write(
+                "package p\n\nconst (\n\tMaxSize = 10\n\thiddenConst = 2\n)\n\n"
+                "var (\n\t// ErrGone is returned when the key is absent.\n"
+                "\tErrGone = errors.New(\"gone\")\n)\n\n"
+                "type (\n\tPage struct {\n\t\tID int\n\t}\n\tpgid uint64\n)\n\nconst Single = 1\n"
+            )
+        units = {u.name: u for u in languages.get("go").parse(path).units}
+        self.assertEqual(units["MaxSize"].kind, "const")
+        self.assertTrue(units["MaxSize"].public)
+        self.assertNotIn("hiddenConst", units)
+        self.assertEqual(units["ErrGone"].kind, "var")
+        self.assertEqual(units["ErrGone"].summary, "ErrGone is returned when the key is absent.")
+        self.assertEqual(units["Page"].kind, "type")
+        self.assertNotIn("ID", units)
+        self.assertEqual(units["pgid"].kind, "type")
+        self.assertFalse(units["pgid"].public)
+        self.assertEqual(units["Single"].kind, "const")
+
+    def test_duplicate_unit_names_under_one_package_keep_the_first(self):
+        root = os.path.join(self.tmp.name, "dupgo")
+        os.makedirs(root)
+        for suffix in ("_amd64.go", "_arm.go"):
+            with open(os.path.join(root, f"plat{suffix}"), "w", encoding="utf-8") as fh:
+                fh.write("package p\n\ntype Platform struct{}\n")
+        package = next(iter(languages.get("go").analyze(root)["packages"].values()))
+        names = [u["name"] for u in package["classes"]]
+        self.assertEqual(names, ["Platform"])
+
+    def test_rust_const_static_and_type_alias_are_items(self):
+        path = os.path.join(self.tmp.name, "items.rs")
+        with open(path, "w", encoding="utf-8") as fh:
+            fh.write(
+                "pub const LIMIT: usize = 4;\nconst HIDDEN: usize = 1;\n"
+                "pub static NAME: &str = \"x\";\npub type Alias = u64;\n"
+                "pub const fn helper() {}\n"
+            )
+        units = {u.name: u for u in languages.get("rust").parse(path).units}
+        self.assertIn("LIMIT", units)
+        self.assertTrue(units["LIMIT"].public)
+        self.assertFalse(units["HIDDEN"].public)
+        self.assertTrue(units["NAME"].public)
+        self.assertTrue(units["Alias"].public)
+        self.assertNotIn("fn", units)
+
     def test_kotlin_lists_every_top_level_type_in_the_file(self):
         package = self.analyze("kotlin", "mini-kotlin")["packages"]["com.example"]
         names = {u["name"] for u in package["classes"]}
@@ -261,7 +304,9 @@ class TestAnalyzers(unittest.TestCase):
         root = os.path.join(self.tmp.name, "c-comments")
         os.makedirs(root)
         with open(os.path.join(root, "commented.c"), "w", encoding="utf-8") as fh:
-            fh.write('/* #include "ghost.h" */\n// struct Ghost { };\nint real(void) { return 0; }\n')
+            fh.write(
+                '/* #include "ghost.h" */\n// struct Ghost { };\nint real(void) { return 0; }\n'
+            )
         inventory = languages.get("c").analyze(root)
         package = next(iter(inventory["packages"].values()))
         self.assertEqual(package["depends_on"], {})
