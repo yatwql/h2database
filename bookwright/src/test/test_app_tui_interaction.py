@@ -162,9 +162,7 @@ class TuiInteractionTest(unittest.TestCase):
             mock.patch.object(self.menu, "log_location", return_value="logs"),
             mock.patch.dict(self.menu.ORDERED_ARTIFACTS, {"demo": ["a.pdf"]}),
             mock.patch.object(self.tui, "_run_with_progress", return_value=outcome),
-            mock.patch.object(
-                self.tui.actions, "artifact_sizes", return_value=[("a.pdf", "1 KB")]
-            ),
+            mock.patch.object(self.tui.actions, "artifact_sizes", return_value=[("a.pdf", "1 KB")]),
         ):
             text = self.tui.run_entry("demo", "演示")
         self.assertNotIn("block", text)
@@ -418,10 +416,9 @@ class TuiInteractionTest(unittest.TestCase):
         target = os.path.join(self.tmp.name, "created-book")
         with mock.patch(
             "core.scaffold.create_book",
-            lambda name, source, slug="", source_lang="": created.append(
-                (name, source, slug, source_lang)
-            )
-            or (target, ["book.toml"]),
+            lambda name, source, slug="", source_lang="": (
+                created.append((name, source, slug, source_lang)) or (target, ["book.toml"])
+            ),
         ):
             message = self.tui.new_book(reader=lambda prompt="": next(answers))
         self.assertEqual(created, [("测试新书", "", "", "python")])
@@ -433,10 +430,9 @@ class TuiInteractionTest(unittest.TestCase):
         target = os.path.join(self.tmp.name, "boltdb")
         with mock.patch(
             "core.scaffold.create_book",
-            lambda name, source, slug="", source_lang="": created.append(
-                (name, slug, source_lang)
-            )
-            or (target, ["book.toml"]),
+            lambda name, source, slug="", source_lang="": (
+                created.append((name, slug, source_lang)) or (target, ["book.toml"])
+            ),
         ):
             self.tui.new_book(reader=lambda prompt="": next(answers))
         self.assertEqual(created, [("BoltDB 源代码分析", "boltdb", "go")])
@@ -448,15 +444,15 @@ class TuiInteractionTest(unittest.TestCase):
         create.assert_not_called()
         self.assertIn("未知编程语言", said)
 
-
     def test_the_language_prompt_accepts_a_list_number_and_is_required(self):
         answers = iter(["demo", "", "5", ""])
         created = []
         target = os.path.join(self.tmp.name, "demo")
         with mock.patch(
             "core.scaffold.create_book",
-            lambda name, source, slug="", source_lang="": created.append(source_lang)
-            or (target, ["book.toml"]),
+            lambda name, source, slug="", source_lang="": (
+                created.append(source_lang) or (target, ["book.toml"])
+            ),
         ):
             self.tui.new_book(reader=lambda prompt="": next(answers))
         self.assertEqual(created, ["python"])
@@ -464,6 +460,7 @@ class TuiInteractionTest(unittest.TestCase):
             said = self.tui.new_book(reader=lambda prompt="": "" if "编程语言" in prompt else "x")
         create.assert_not_called()
         self.assertIn("编程语言必填", said)
+
     def test_a_repository_source_is_cloned_into_the_new_book(self):
         answers = iter(["repo-book", "", "java", "https://github.com/a/b.git"])
         target = _fixture.build_book(os.path.join(self.tmp.name, "repo-book"))
@@ -549,7 +546,10 @@ class TuiInteractionTest(unittest.TestCase):
         # Markdown is cover_stats then rebuild_merged; two `完成` lines read as two files
         done = self.tui._Completion()
         self.assertIsNone(done.feed("  ok   cover_stats (0.13s)"))
-        self.assertEqual(done.feed("  ok   rebuild_merged (0.07s)"), "构建产物 1/5 · Markdown：完成（共 2 步，0.20s）")
+        self.assertEqual(
+            done.feed("  ok   rebuild_merged (0.07s)"),
+            "构建产物 1/5 · Markdown：完成（共 2 步，0.20s）",
+        )
 
     def test_a_single_step_artifact_still_reports_its_own_time(self):
         done = self.tui._Completion()
@@ -816,13 +816,9 @@ class HandleDispatchAndNewBookTest(unittest.TestCase):
                     self.assertEqual((screen, status), ("main", expected))
 
     def test_restoring_a_trashed_archive_uses_the_archive_handler(self):
-        with mock.patch.object(
-            self.tui.tui_archives, "restore", return_value="已恢复"
-        ) as restore:
+        with mock.patch.object(self.tui.tui_archives, "restore", return_value="已恢复") as restore:
             keys = importlib.import_module("app.keys")
-            status = self.tui._screen_key(
-                self.menu.ARCHIVE_TRASH_SCREEN, [], 0, keys.KEY_ENTER
-            )
+            status = self.tui._screen_key(self.menu.ARCHIVE_TRASH_SCREEN, [], 0, keys.KEY_ENTER)
         self.assertEqual(status, "已恢复")
         restore.assert_called_once()
 
@@ -845,7 +841,9 @@ class HandleDispatchAndNewBookTest(unittest.TestCase):
     def test_a_failed_create_is_reported_instead_of_raising(self):
         with mock.patch("core.scaffold.create_book", side_effect=OSError("denied")):
             said = self.tui.new_book(
-                lambda _prompt="": "demo" if "书名" in _prompt else ("java" if "编程语言" in _prompt else "")
+                lambda _prompt="": (
+                    "demo" if "书名" in _prompt else ("java" if "编程语言" in _prompt else "")
+                )
             )
         self.assertIn("新建失败", said)
         self.assertIn("denied", said)
@@ -866,8 +864,6 @@ class BookScreenRowTest(unittest.TestCase):
         self.assertTrue(any("配置读不出" in label for _key, _action, label in rows), rows)
 
 
-
-
 class SourceScreenDefaultTest(unittest.TestCase):
     """源码变更走的那一行是缺省项：`1` 进来源屏，回车即进入 LLM 增强模式。"""
 
@@ -880,7 +876,9 @@ class SourceScreenDefaultTest(unittest.TestCase):
 
         root = _fixture.build_book("/tmp/source-default-probe")
         menu = _fixture.load_module(root, "menu")
-        self.assertEqual(menu.default_cursor(menu.SOURCE_SCREEN), menu.index_of(menu.SOURCE_SCREEN, "1"))
+        self.assertEqual(
+            menu.default_cursor(menu.SOURCE_SCREEN), menu.index_of(menu.SOURCE_SCREEN, "1")
+        )
         self.assertEqual(menu.entries(menu.SOURCE_SCREEN)[0][1], "analyze-llm")
 
 
