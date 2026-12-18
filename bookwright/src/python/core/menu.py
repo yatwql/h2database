@@ -126,7 +126,7 @@ SCREENS: dict[str, list[tuple[str, str, str]]] = {
         # 三个口：LLM 增强（新书首建自动规划，旧书确认后整篇重写润色）、确定性更新、旧书重规划。
         ("1", "analyze-llm", "LLM 增强（新书规划生成；旧书确认重写）"),
         ("2", "analyze", "更新书稿（事实块 + 补缺章，正文不动）"),
-        ("3", "replan-chapters", "重规划章节（重写映射与骨架，先备份）"),
+        ("3", "replan-chapters", "重规划章节（LLM 重写映射与骨架，先备份）"),
         (BACK_KEY, BACK_ACTION, "返回主菜单"),
     ],
     "library": [
@@ -208,7 +208,7 @@ TITLES: dict[str, str] = {
 }
 
 # Entries whose output depends on the provider.
-LLM_ACTIONS = frozenset({"analyze-llm", "llm-ask"})
+LLM_ACTIONS = frozenset({"analyze-llm", "llm-ask", "replan-chapters"})
 
 # Actions that rewrite many artifacts and take minutes.
 CONFIRM_ACTIONS = frozenset({"deliver", "deliver-all", "print"})

@@ -113,6 +113,7 @@ class AliasesTest(unittest.TestCase):
         self.assertTrue(menu.needs_confirmation("deliver-all"))
         self.assertFalse(menu.needs_confirmation("build"))
         self.assertTrue(menu.is_llm("llm-ask"))
+        self.assertTrue(menu.is_llm("replan-chapters"))
         self.assertFalse(menu.is_llm("build"))
 
     def test_default_yes_reports_whether_the_action_is_declared(self):

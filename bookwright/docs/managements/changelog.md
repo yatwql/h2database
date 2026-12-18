@@ -9,7 +9,7 @@
 
 ## [0.10-dev]
 
-- **TUI 源码→手稿菜单文案简化**：`1/L` LLM 增强（新书规划生成；旧书确认重写）、`2/R` 更新书稿（事实块 + 补缺章，正文不动）、`3/P` 重规划章节（重写映射与骨架，先备份）。
+- **TUI 源码→手稿菜单文案简化**：`1/L` LLM 增强（新书规划生成；旧书确认重写）、`2/R` 更新书稿（事实块 + 补缺章，正文不动）、`3/P` 重规划章节（LLM 重写映射与骨架，先备份）；`3/P` 与 `1/L` 同样带琥珀色 `LLM` 徽标。
 
 - **多章规划与单包拆分（plan-105 补全）**：`chapter_plan` 支持单包或占比过半的大包按类单元拆成最多 4 章（`包@单元` 选择器），小包保持整包一章；`outline` 过滤所选类的 `key_classes`/行数并判定全包与选择器重叠冲突，`content_depth`/`figureblocks`/`chapter_body` 兼容选择器；新增 `replan-chapters` 动作（digest → chapter_plan --llm → outline → chapters --llm --force → cover → volume），TUI 源屏第 3 行（`p`，需确认）与 Web 按钮、CLI 动作均可对已有书重规划并备份旧章节。
 
