@@ -124,9 +124,9 @@ SCREENS: dict[str, list[tuple[str, str, str]]] = {
     # away instead of three, and keeps the main screen inside the digits 1–9.
     SOURCE_SCREEN: [
         # 三个口：LLM 增强（新书首建自动规划，旧书确认后整篇重写润色）、确定性更新、旧书重规划。
-        ("1", "analyze-llm", "LLM 增强：新书规划章节并生成；已有书稿确认后重写润色"),
-        ("2", "analyze", "更新当前书稿：只重算事实块与补缺章（正文不动）"),
-        ("3", "replan-chapters", "重新规划已有书稿的章节（重写章节映射与骨架，旧章节先备份）"),
+        ("1", "analyze-llm", "LLM 增强（新书规划生成；旧书确认重写）"),
+        ("2", "analyze", "更新书稿（事实块 + 补缺章，正文不动）"),
+        ("3", "replan-chapters", "重规划章节（重写映射与骨架，先备份）"),
         (BACK_KEY, BACK_ACTION, "返回主菜单"),
     ],
     "library": [
