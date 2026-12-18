@@ -72,8 +72,31 @@ class ChapterPlanTest(unittest.TestCase):
         self.assertIn("[sections]", text)
         self.assertEqual(before.count("[chapters]"), 1)
 
+    def test_duplicate_llm_slugs_are_suffixed_and_ladder_is_preserved(self):
+        plan = self.mod._validate_plan(
+            [
+                {"slug": "same", "title": "A", "packages": ["a"]},
+                {"slug": "same", "title": "B", "packages": ["b"]},
+            ],
+            {"a", "b"},
+        )
+        self.assertEqual([item["slug"] for item in plan], ["same", "2-same"])
+        book_toml = os.path.join(self.root, "data", "book", "book.toml")
+        with open(book_toml, encoding="utf-8") as fh:
+            text = fh.read()
+        text = text.replace("[chapters]\n", '[chapters]\nladder = ["L1", "L2"]\n', 1)
+        with open(book_toml, "w", encoding="utf-8") as fh:
+            fh.write(text)
+        self.mod.write_plan(
+            [{"slug": "a", "title": "A", "blurb": "a", "packages": ["a"]}], book_toml
+        )
+        with open(book_toml, encoding="utf-8") as fh:
+            self.assertIn('ladder = ["L1", "L2"]', fh.read())
+
     def test_main_without_inventory_reports_error(self):
-        with mock.patch.object(self.mod, "_inventory_path", return_value=os.path.join(self.root, "missing.json")):
+        with mock.patch.object(
+            self.mod, "_inventory_path", return_value=os.path.join(self.root, "missing.json")
+        ):
             self.assertEqual(self.mod.main([]), 2)
 
     def test_main_writes_the_plan_from_fixture_inventory(self):

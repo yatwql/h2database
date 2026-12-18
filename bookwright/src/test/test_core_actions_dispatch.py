@@ -212,6 +212,33 @@ class ActionDispatchTest(unittest.TestCase):
         self.assertEqual(calls[2], ("chapters.py", ("--llm",)))
         self.assertEqual(calls[0], ("digest.py", ()))
 
+    def test_a_placeholder_book_plans_chapters_before_outline(self):
+        calls = []
+
+        def fake_run(script, *args):
+            calls.append((os.path.basename(script), args))
+            return 0, ""
+
+        with (
+            mock.patch.object(self.actions, "_fresh_placeholder_book", return_value=True),
+            mock.patch.object(self.actions, "_run", side_effect=fake_run),
+        ):
+            self.actions.analyze(use_llm=True)
+        names = [name for name, _args in calls]
+        self.assertEqual(
+            names,
+            [
+                "digest.py",
+                "chapter_plan.py",
+                "outline.py",
+                "chapters.py",
+                "cover.py",
+                "content_volume.py",
+            ],
+        )
+        self.assertEqual(calls[1], ("chapter_plan.py", ("--llm",)))
+        self.assertEqual(calls[3], ("chapters.py", ("--llm", "--force")))
+
     def test_analyze_passes_force_only_when_asked(self):
         calls = []
 
