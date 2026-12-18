@@ -93,6 +93,45 @@ class ChapterPlanTest(unittest.TestCase):
         with open(book_toml, encoding="utf-8") as fh:
             self.assertIn('ladder = ["L1", "L2"]', fh.read())
 
+    def test_a_single_package_splits_into_unit_chapters(self):
+        packages = {
+            "bolt": {
+                "files": 10,
+                "lines": 500,
+                "summary": "core",
+                "classes": [
+                    {"name": "DB", "lines": 200, "summary": "database"},
+                    {"name": "Bucket", "lines": 150, "summary": "bucket"},
+                    {"name": "Tx", "lines": 100, "summary": "tx"},
+                ],
+            },
+            "bolt_test": {"files": 2, "lines": 100, "classes": []},
+        }
+        plan = self.mod._deterministic_plan(packages)
+        self.assertEqual(len(plan), 3)
+        self.assertEqual(plan[0]["packages"], ["bolt@DB"])
+        self.assertEqual(plan[1]["packages"], ["bolt@Bucket"])
+        self.assertIn("bolt", plan[0]["title"])
+
+    def test_llm_plan_validates_unit_selectors_for_a_single_package(self):
+        packages = {
+            "bolt": {
+                "classes": [
+                    {"name": "DB", "lines": 10, "summary": "db"},
+                    {"name": "Tx", "lines": 5, "summary": "tx"},
+                ]
+            }
+        }
+        reply = json.dumps(
+            [
+                {"slug": "db", "title": "DB", "packages": ["bolt@DB"]},
+                {"slug": "tx", "title": "TX", "packages": ["bolt@Tx"]},
+            ]
+        )
+        with mock.patch("lib._llm.complete", return_value=reply):
+            plan = self.mod._llm_plan(packages)
+        self.assertEqual([item["packages"] for item in plan], [["bolt@DB"], ["bolt@Tx"]])
+
     def test_main_without_inventory_reports_error(self):
         with mock.patch.object(
             self.mod, "_inventory_path", return_value=os.path.join(self.root, "missing.json")

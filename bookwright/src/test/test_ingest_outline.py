@@ -93,6 +93,56 @@ class OutlineTest(unittest.TestCase):
             outline = self.mod.build_outline()
         self.assertTrue(outline["ownership_conflicts"])
 
+    def test_unit_selectors_split_one_package_across_chapters(self):
+        payload = {
+            "bolt": {
+                "lines": 100,
+                "files": 1,
+                "summary": "core",
+                "classes": [
+                    {
+                        "name": "DB",
+                        "lines": 60,
+                        "summary": "db",
+                        "public_methods": 1,
+                        "rel": "bolt/db.go",
+                        "api": ["Open"],
+                        "api_lines": {"Open": 10},
+                    },
+                    {
+                        "name": "Tx",
+                        "lines": 40,
+                        "summary": "tx",
+                        "public_methods": 1,
+                        "rel": "bolt/tx.go",
+                        "api": ["Commit"],
+                        "api_lines": {"Commit": 20},
+                    },
+                ],
+                "failures": [{"type": "panic", "line": 1}],
+                "invariants": [],
+                "paths": [],
+            }
+        }
+        self.inventory({"packages": payload})
+        claims = {"ch1-test.md": ["bolt@DB"], "ch2-test.md": ["bolt@Tx"]}
+        with mock.patch.object(self.mod._config, "chapter_packages", return_value=claims):
+            outline = self.mod.build_outline()
+        first, second = outline["chapters"]
+        self.assertEqual(set(first["packages"]), {"bolt"})
+        self.assertEqual([c["name"] for c in first["packages"]["bolt"]["key_classes"]], ["DB"])
+        self.assertEqual([c["name"] for c in second["packages"]["bolt"]["key_classes"]], ["Tx"])
+        self.assertEqual(first["packages"]["bolt"]["lines"], 60)
+        self.assertEqual(second["packages"]["bolt"]["lines"], 40)
+        self.assertEqual(outline["ownership_conflicts"], {})
+
+    def test_a_full_package_and_a_unit_selector_overlap_as_a_conflict(self):
+        self.inventory({"packages": self.packages()})
+        claims = {"ch1-test.md": ["org.example"], "ch2-test.md": ["org.example@Widget"]}
+        with mock.patch.object(self.mod._config, "chapter_packages", return_value=claims):
+            outline = self.mod.build_outline()
+        self.assertIn("org.example@Widget", outline["ownership_conflicts"])
+
     def test_invalid_inventory_json_is_reported(self):
         path = os.path.join(self.root, "data", "state", "source-inventory.json")
         os.makedirs(os.path.dirname(path), exist_ok=True)

@@ -249,6 +249,16 @@ class TuiInteractionTest(unittest.TestCase):
         self.assertTrue(self.kwargs[0].get("force"))
         self.assertIn("--force", out)
 
+    def test_replan_requires_confirmation_and_runs_the_action(self):
+        self.press("1", "3", answers=["n"])
+        self.assertEqual(self.calls, [])
+        self.calls.clear()
+        code, out = self.press("1", "3", answers=["y"])
+        self.assertEqual(code, 0)
+        self.assertEqual(self.calls, ["replan-chapters"])
+        self.assertTrue(self.kwargs[0].get("force"))
+        self.assertIn("replan-chapters", out)
+
     def test_l_shortcut_runs_the_llm_ingest(self):
         """`l` lives on the source screen now: the main screen only opens that screen."""
         for pressed in ("l", "L"):
