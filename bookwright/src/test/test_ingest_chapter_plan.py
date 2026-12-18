@@ -1,0 +1,93 @@
+#!/usr/bin/env python3
+"""Fresh-book chapter planning: deterministic grouping, LLM plan validation, TOML write."""
+
+from __future__ import annotations
+
+import importlib
+import json
+import os
+import tempfile
+import unittest
+from unittest import mock
+
+import _fixture
+
+TAGS = ("layer:ingest", "tier:fast")
+
+_fixture.ensure_tools_path()
+
+
+def _packages() -> dict:
+    return {
+        "bolt": {"files": 26, "lines": 4953, "summary": "core", "key_classes": []},
+        "bolt_test": {"files": 6, "lines": 5409, "summary": "tests", "key_classes": []},
+        "cmd/bolt": {"files": 2, "lines": 2098, "summary": "cli", "key_classes": []},
+    }
+
+
+class ChapterPlanTest(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.root = _fixture.build_book(self.tmp.name)
+        self.mod = _fixture.load_module(self.root, "chapter_plan")
+
+    def test_deterministic_plan_skips_test_packages_and_splits_by_package(self):
+        plan = self.mod._deterministic_plan(_packages())
+        self.assertEqual(len(plan), 2)
+        self.assertEqual([item["packages"] for item in plan], [["bolt"], ["cmd/bolt"]])
+        self.assertEqual([item["slug"] for item in plan], ["1-bolt", "2-cmd-bolt"])
+
+    def test_llm_plan_accepts_valid_json_and_rejects_unassigned_packages(self):
+        reply = json.dumps(
+            [
+                {"slug": "core", "title": "核心", "blurb": "存储核心", "packages": ["bolt"]},
+                {"slug": "cli", "title": "命令行", "blurb": "工具入口", "packages": ["cmd/bolt"]},
+            ],
+            ensure_ascii=False,
+        )
+        with mock.patch("lib._llm.complete", return_value=reply):
+            plan = self.mod._llm_plan(_packages())
+        self.assertEqual([item["slug"] for item in plan], ["core", "cli"])
+        bad = json.dumps([{"slug": "core", "title": "核心", "packages": ["bolt"]}])
+        with mock.patch("lib._llm.complete", return_value=bad):
+            self.assertIsNone(self.mod._llm_plan(_packages()))
+
+    def test_write_plan_replaces_the_chapters_block_and_keeps_the_rest(self):
+        book_toml = os.path.join(self.root, "data", "book", "book.toml")
+        with open(book_toml, encoding="utf-8") as fh:
+            before = fh.read()
+        plan = [
+            {"slug": "core", "title": "核心", "blurb": "存储核心", "packages": ["bolt"]},
+            {"slug": "cli", "title": "命令行", "blurb": "工具入口", "packages": ["cmd/bolt"]},
+        ]
+        files = self.mod.write_plan(plan, book_toml)
+        self.assertEqual(files, ["ch-core.md", "ch-cli.md"])
+        with open(book_toml, encoding="utf-8") as fh:
+            text = fh.read()
+        self.assertIn('"ch-core.md" = ["bolt"]', text)
+        self.assertIn('"ch-cli.md" = ["cmd/bolt"]', text)
+        self.assertNotIn("ch1-topic.md", text)
+        self.assertIn("[sources]", text)
+        self.assertIn("[sections]", text)
+        self.assertEqual(before.count("[chapters]"), 1)
+
+    def test_main_without_inventory_reports_error(self):
+        with mock.patch.object(self.mod, "_inventory_path", return_value=os.path.join(self.root, "missing.json")):
+            self.assertEqual(self.mod.main([]), 2)
+
+    def test_main_writes_the_plan_from_fixture_inventory(self):
+        state = os.path.join(self.root, "data", "state")
+        os.makedirs(state, exist_ok=True)
+        with open(os.path.join(state, "source-inventory.json"), "w", encoding="utf-8") as fh:
+            json.dump({"packages": _packages()}, fh)
+        importlib.import_module("lib._config").reset(
+            importlib.import_module("lib._config").Config(self.root)
+        )
+        self.assertEqual(self.mod.main([]), 0)
+        with open(os.path.join(self.root, "data", "book", "book.toml"), encoding="utf-8") as fh:
+            self.assertIn("ch-1-bolt.md", fh.read())
+
+
+if __name__ == "__main__":
+    unittest.main()
