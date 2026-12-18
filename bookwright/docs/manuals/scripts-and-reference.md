@@ -38,6 +38,7 @@
 | `scripts/check-book.sh` / `.ps1` | 封装 | 一本书的内容门禁：先 `build`，再 `make.py check --category content`；`--no-build` 复用现有合并稿。每本书的 CI 作业跑的就是它 |
 | `scripts/check-content-edit.sh` / `.ps1` | 封装 | 改手稿后、提交前跑的四问：`compare_prose`（事实没丢）、`comprehension`（术语定义没被拆走）、`content_contract`、`claims`；任一红则非零退出 |
 | `scripts/check-churn.sh` | 封装 | 列出格式 churn（空白差异，或 `.py` 语法树相等）的文件，提交前复原 |
+| `scripts/check-realtree.sh` / `.ps1` | 封装 | 真实树 digest 快照：首次记录归一化 inventory 与哈希，之后比对并列出字段级差异（`--book` / `--root` / `--snapshot` / `--update`） |
 | `scripts/run-long.sh` | 封装 | 长命令后台化：`start` / `status` / `stop` |
 | `scripts/release.sh` | 封装 | 发布：`status` / `gate` / `publish` / `manifest` |
 | `scripts/install-hooks.sh` | 封装 | 把 `core.hooksPath` 指到 `.githooks/`（pre-commit=P0，pre-push=P1） |

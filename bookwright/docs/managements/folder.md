@@ -190,6 +190,7 @@ bookwright/docs/managements/        # 管理文档；总索引在 bookwright/REA
 | `figureblocks.py` | Write a generated diagram into a chapter, or print it. |
 | `lead_sections.py` | What a chapter's lead owes the reader before the first section: goals, one listing, terms. |
 | `outline.py` | Plan the manuscript outline from the source inventory (stage 1). |
+| `realtree.py` | Snapshot and diff a real source tree's normalized digest. |
 | `risk_sections.py` | §3.4 and §3.5 of a chapter body: what the packages raise, and what must hold. |
 
 ### `src/python/ingest/languages` 
@@ -364,7 +365,7 @@ bookwright/docs/managements/        # 管理文档；总索引在 bookwright/REA
 
 夹具与工具以 `_` 开头，其余是测试模块；目的取模块 docstring 首行。
 
-共 313 个测试模块、8 个夹具/工具模块。
+共 314 个测试模块、8 个夹具/工具模块。
 
 ### 夹具与工具
 
@@ -546,6 +547,7 @@ bookwright/docs/managements/        # 管理文档；总索引在 bookwright/REA
 | `test_ingest_go_calls.py` | Go analyzer: conservative cross-type call rows from proved receiver types. |
 | `test_ingest_language_python.py` | Python analyzer: modules from directories, units from the AST. |
 | `test_ingest_outline.py` | Outline: inventory -> chapter plan, conflicts, missing packages and CLI. |
+| `test_ingest_realtree.py` | Real-tree digest snapshot replay: normalization, hash and field-level diff. |
 | `test_isolation.py` | The suite runs offline and never touches the checked-out book. |
 | `test_language_base_extra.py` | Edge cases for the shared language base and its lexical helpers. |
 | `test_language_extra.py` | Declaration coverage and per-declaration doc attribution for language extras. |

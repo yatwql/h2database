@@ -11,7 +11,7 @@
 
 ## 概述
 
-在办 21 项：P1 7 项（**plan-96**、**plan-97**、**plan-98**、**plan-99**、**plan-100**、**plan-101**、**plan-102** 进行中）、P2 2 项（**plan-91** 待办、**plan-94** 进行中）、P3 3 项（**plan-92**、**plan-93**、**plan-95**）、P4 9 项（**plan-4**、**plan-6**、**plan-12**、**plan-87**、**plan-88**、**plan-89**、**plan-90** 先决门槛不在本仓；**plan-43**、**plan-50** 先决门槛是「`diagram_form` 是否切 `image`」的决定，已决定保持 `ascii`：当前生图丢细节、ascii 保留的信息更全，故两项不排期）
+在办 20 项：P1 7 项（**plan-96**、**plan-97**、**plan-98**、**plan-99**、**plan-100**、**plan-101**、**plan-102** 进行中）、P2 2 项（**plan-91** 待办、**plan-94** 进行中）、P3 3 项（**plan-92**、**plan-93**、**plan-95**）、P4 8 项（**plan-4**、**plan-6**、**plan-12**、**plan-88**、**plan-89**、**plan-90** 先决门槛不在本仓；**plan-43**、**plan-50** 先决门槛是「`diagram_form` 是否切 `image`」的决定，已决定保持 `ascii`：当前生图丢细节、ascii 保留的信息更全，故两项不排期）
 单项的范围、验收与事实位只在本文维护；系统怎么搭见 `technical.md`，怎么验证见
 `testplan.md`。
 
@@ -238,19 +238,6 @@
 
 **事实位**：`docs/plan/c-language/`；分析器契约 `ingest/languages/_base.py`，注册与探测 `ingest/languages/__init__.py`，后缀表 `data/config/base.json [sources]`，坐标核验 `audit/source_refs.py`。
 
-#### `plan-87` Go 语言真实源码树验收
-**状态**：进行中（已落地：用 `books/boltdb-source-code-analysis` 的 Boltdb 源码树跑通 `digest → outline → chapters`，34 文件/12,460 行与 `find+wc` 同档、3 个包全部归属首章，74 处 `.go:` 坐标经 `source_refs.py` 100% 通过，且修复了 `source_refs.py` 对无 `pom_root` 语言崩溃的版本读取；Go 解析加强：包文档取 `package` 上方注释、类型/函数按声明上方注释归属、收全具名类型与别名、识别 rune 字面量与 panic 消息、补导出 `const`/`var` 与分组声明（`bolt` 包 73 个单元）、可证跨类型调用行接入路径链路；Boltdb 书补全索引 866 行与术语表 145 条，`structure.py` 30/30 通过；仍开：将 Go 真实树纳入可复跑的验收脚本。）
-
-**现状**：已在真实 Go 树（Boltdb，srcref 下的 Boltdb 克隆目录）验证 Go 适配器；`digest` 输出与文件扫描同量级（`bolt` 49 个单元带各自文档），`outline` 无异常且 3 包均有章归属，`source_refs` 74/74 通过；`structure.py` 仅剩骨架稿的内容完整性项（Index 0/术语表 0）。
-
-**动作**：补足 Boltdb 书的手稿内容（索引/术语表等）后再跑 `structure.py`，并将 Go 真实树纳入可复跑的验收脚本。
-
-**验收**：`digest.py` inventory 与 `cloc` 同档、包数与目录结构一致；`outline.py` 无异常且每包有章归属；手稿 20 处以上 `.go:` 坐标通过核验；成书后 `structure.py`、`source_refs.py` 均绿。
-
-**前置**：Go 源码树已接入（Boltdb 克隆）
-
-**事实位**：`docs/plan/go-language/`；分析器 `ingest/languages/go.py`，夹具 `src/test/fixtures/mini-go`，后缀表 `data/config/base.json [sources]`，坐标核验 `audit/source_refs.py`；验收书 `books/boltdb-source-code-analysis`。
-
 #### `plan-88` Kotlin 语言真实源码树验收
 **状态**：待办。
 
@@ -319,6 +306,10 @@
 **事实位**：`docs/plan/hidden-image-refs/design.md`、`manuscript/diagram_assets.py`、`lib/_mdfigures.py`、`books/<书标识>/meta/figure-manifest.json`。
 
 ## 已完成
+
+| # | 项 | 验收 |
+| --- | --- | --- |
+| plan-87 | Go 语言真实源码树验收 | 已完成 · Boltdb 34 文件/12,460 行与 `find+wc` 同档，3 包均归属首章，`source_refs` 74/74、`structure.py` 30/30 通过；Go 解析补齐包/声明文档、具名类型/别名、rune 字面量、panic 消息、分组声明与导出 `const`/`var`（`bolt` 包 73 个单元）、可证跨类型调用行；非 Java 适配器同步 Kotlin/C/Python 声明面与共享底座；真实树快照复跑脚本 `scripts/check-realtree.sh`（`ingest/realtree.py`）可记录与比对字段级差异。主题文档：`docs/plan/go-language/` |
 
 ## 归档
 - [`archived_plan.0.1.md`](../archive/v0.1/archived_plan.0.1.md) — 0.1
