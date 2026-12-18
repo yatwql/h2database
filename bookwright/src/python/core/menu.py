@@ -209,7 +209,7 @@ TITLES: dict[str, str] = {
 }
 
 # Entries whose output depends on the provider.
-LLM_ACTIONS = frozenset({"analyze-llm", "llm-ask", "replan-chapters"})
+LLM_ACTIONS = frozenset({"analyze-llm", "llm-ask", "replan-chapters", "plan-chapters"})
 
 # Actions that rewrite many artifacts and take minutes.
 CONFIRM_ACTIONS = frozenset({"deliver", "deliver-all", "print"})

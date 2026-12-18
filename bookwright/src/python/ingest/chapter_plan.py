@@ -75,58 +75,150 @@ def _union_groups(names: list[str], edges: list[tuple[str, str]]) -> list[list[s
     return list(buckets.values())
 
 
-def _pack_groups(
-    groups: list[list[str]], weights: dict[str, int], limit: int
-) -> list[list[str]]:
+def _pack_groups(groups: list[list[str]], weights: dict[str, int], limit: int) -> list[list[str]]:
     """Keep related groups together while balancing chapter sizes into `limit` buckets."""
     ordered = sorted(groups, key=lambda g: -sum(weights.get(n, 0) for n in g))
     count = max(1, min(limit, len(ordered)))
     buckets: list[list[str]] = [[] for _ in range(count)]
     totals = [0] * count
     for group in ordered:
-        target = min(range(count), key=lambda i: totals[i])
+        target = min(range(count), key=lambda i: (totals[i], len(buckets[i])))
         buckets[target].extend(group)
         totals[target] += sum(weights.get(n, 0) for n in group)
     return [bucket for bucket in buckets if bucket]
 
 
-def _unit_chapters(package: str, info: dict) -> list[dict] | None:
-    """Split a package into chapters by code-related units (`package@unit` selectors).
+def _unit_matches_file(cls: dict, where: str) -> bool:
+    """Whether a path coordinate or basename names the file a unit lives in."""
+    if not where:
+        return False
+    candidates = {
+        str(cls.get("rel") or "").replace("\\", "/"),
+        str(cls.get("file") or "").replace("\\", "/"),
+    }
+    candidates.discard("")
+    if where in candidates:
+        return True
+    base = os.path.basename(where)
+    return bool(base) and base in {os.path.basename(path) for path in candidates}
 
-    Units are clustered by the package's call paths and by the files they share, then
-    the clusters are packed into at most four balanced chapters. Constants or tiny
-    units therefore travel with the file/type they belong to instead of getting their
-    own chapter just because they sort high.
+
+def _unit_has_method(cls: dict, method: str) -> bool:
+    if not method:
+        return False
+    if method in (cls.get("api_lines") or {}):
+        return True
+    return any(str(name) == method for name in (cls.get("api") or []))
+
+
+def _resolve_path_unit(
+    ref: object, rel: object, classes: list[dict], names: set[str]
+) -> str | None:
+    """Map a call-path endpoint to the unit that owns it.
+
+    Real rows name a method (`Open`) and the file it lives in; synthetic rows name
+    `Class.Method` (`DB.Open`). A class-name prefix wins first, then a file match
+    combined with `api`/`api_lines`, then a file's unique unit.
     """
-    classes = [c for c in (info.get("classes") or []) if c.get("name")]
-    classes.sort(key=lambda c: -int(c.get("lines") or 0))
-    if len(classes) < 2:
+    text = str(ref or "").strip()
+    if not text:
         return None
-    by_name = {c["name"]: c for c in classes}
+    head = text.split(".", 1)[0]
+    if "." in text and head in names:
+        return head
+    method = text.rsplit(".", 1)[-1]
+    where = str(rel or "").replace("\\", "/")
+    if where:
+        candidates = [cls for cls in classes if _unit_matches_file(cls, where)]
+    else:
+        candidates = list(classes)
+    if candidates:
+        api_lines = [cls for cls in candidates if method in (cls.get("api_lines") or {})]
+        if len(api_lines) == 1:
+            return str(api_lines[0]["name"])
+        exposed = [cls for cls in candidates if _unit_has_method(cls, method)]
+        if len(exposed) == 1:
+            return str(exposed[0]["name"])
+        if len(candidates) == 1:
+            return str(candidates[0]["name"])
+    if head in names:
+        return head
+    return None
+
+
+def _merge_tiny_buckets(buckets: list[list[str]], weights: dict[str, int]) -> list[list[str]]:
+    """Fold a bucket below 5% of the package's unit lines into its lightest neighbour.
+
+    A separate-file constant would otherwise get its own chapter whenever packing
+    finds enough clusters to fill every slot.
+    """
+    total = sum(weights.values())
+    if not total:
+        return buckets
+    floor = total * 0.05
+    merged = [list(bucket) for bucket in buckets]
+    while len(merged) > 1:
+        sizes = [sum(weights.get(name, 0) for name in bucket) for bucket in merged]
+        tiny = [index for index, size in enumerate(sizes) if size < floor]
+        if not tiny:
+            break
+        small = min(tiny, key=lambda index: (sizes[index], index))
+        target = min(
+            (index for index in range(len(merged)) if index != small),
+            key=lambda index: (sizes[index], index),
+        )
+        merged[target].extend(merged[small])
+        del merged[small]
+    return merged
+
+
+def _split_classes(info: dict) -> list[dict]:
+    """Named classes of a package, heaviest first; the units a split may select."""
+    classes = [c for c in (info.get("classes") or []) if c.get("name")]
+    return sorted(classes, key=lambda c: -int(c.get("lines") or 0))
+
+
+def _unit_clusters(
+    classes: list[dict], info: dict, limit: int
+) -> tuple[list[list[str]], dict[str, dict]]:
+    """Cluster units by call paths and shared files, splitting oversized components by file."""
+    names = {c["name"] for c in classes}
     edges: list[tuple[str, str]] = []
     for row in info.get("paths") or []:
-        entry = str(row.get("entry") or "").split(".")[0]
-        sink = str(row.get("sink") or "").split(".")[0]
-        if entry in by_name and sink in by_name:
+        entry = _resolve_path_unit(row.get("entry"), row.get("entry_rel"), classes, names)
+        sink = _resolve_path_unit(row.get("sink"), row.get("sink_rel"), classes, names)
+        if entry and sink:
             edges.append((entry, sink))
+    by_name = {c["name"]: c for c in classes}
+    file_edges: list[tuple[str, str]] = []
     for c in classes:
         file_key = "file:" + str(c.get("file") or c.get("rel") or c["name"])
         if file_key not in by_name:
             by_name[file_key] = c
         edges.append((c["name"], file_key))
-    names = [*by_name]
-    groups = _union_groups(names, edges)
-    top = {c["name"]: int(c.get("lines") or 0) for c in classes}
+        file_edges.append((c["name"], file_key))
+    groups = _union_groups([*by_name], edges)
+    clustered: list[list[str]] = []
     for group in groups:
-        if any(name.startswith("file:") for name in group):
-            for name in group:
-                if name in top:
-                    continue
-                top[name] = 0
-    buckets = _pack_groups(groups, top, min(4, len(classes)))
+        members = set(group)
+        units = [name for name in group if not name.startswith("file:")]
+        if len(units) <= limit:
+            clustered.append(group)
+            continue
+        local_edges = [(a, b) for a, b in file_edges if a in members and b in members]
+        clustered.extend(_union_groups(group, local_edges))
+    return clustered, by_name
+
+
+def _unit_chapter_entries(
+    package: str, by_name: dict[str, dict], buckets: list[list[str]]
+) -> list[dict]:
+    """Turn packed unit buckets into chapter dicts with `package@unit` selectors."""
     plan: list[dict] = []
     for bucket in buckets:
-        chunk = [by_name[name] for name in bucket if name in by_name and not name.startswith("file:")]
+        chunk = [
+            by_name[name] for name in bucket if name in by_name and not name.startswith("file:")
+        ]
         if not chunk:
             continue
         chunk.sort(key=lambda c: -int(c.get("lines") or 0))
@@ -143,41 +235,76 @@ def _unit_chapters(package: str, info: dict) -> list[dict] | None:
                 "packages": selectors,
             }
         )
-    return plan or None
+    return plan
+
+
+def _unit_chapters(package: str, info: dict) -> list[dict] | None:
+    """Split a package into chapters by code-related units (`package@unit` selectors).
+
+    Units are clustered by the package's call paths and by the files they share, then
+    the clusters are packed into at most four balanced chapters. Constants or tiny
+    units therefore travel with the file/type they belong to instead of getting their
+    own chapter just because they sort high.
+    """
+    classes = _split_classes(info)
+    if len(classes) < 2:
+        return None
+    limit = min(4, len(classes))
+    clustered, by_name = _unit_clusters(classes, info, limit)
+    weights = {c["name"]: int(c.get("lines") or 0) for c in classes}
+    buckets = _pack_groups(clustered, weights, limit)
+    buckets = _merge_tiny_buckets(buckets, weights)
+    return _unit_chapter_entries(package, by_name, buckets) or None
 
 
 def _split_candidates(kept: dict) -> list[str]:
     """Packages worth splitting into unit chapters: a lone package, or a dominant one."""
     if len(kept) == 1:
-        return list(kept)
+        name, info = next(iter(kept.items()))
+        return [name] if len(_split_classes(info)) >= 2 else []
     total = sum(int(i.get("lines") or 0) for i in kept.values()) or 1
     ranked = sorted(kept.items(), key=lambda kv: -int(kv[1].get("lines") or 0))
     top_name, top_info = ranked[0]
     top_share = int(top_info.get("lines") or 0) / total
-    if top_share >= 0.5 and len(top_info.get("classes") or []) >= 4:
+    if top_share >= 0.5 and len(_split_classes(top_info)) >= 4:
         return [top_name]
     return []
 
 
-def _scope(packages: dict, kept: dict) -> set[str]:
+def _scope(kept: dict) -> set[str]:
     """What a plan must cover: unit selectors for splittable packages, else packages."""
     allowed: set[str] = set(kept)
     for package in _split_candidates(kept):
-        info = kept[package]
-        classes = [c for c in (info.get("classes") or []) if c.get("name")]
-        if len(classes) < 2:
-            continue
         allowed.discard(package)
-        allowed.update(f"{package}@{c['name']}" for c in classes)
+        allowed.update(f"{package}@{c['name']}" for c in _split_classes(kept[package]))
     return allowed
 
 
-def _package_groups(kept: dict) -> list[list[str]]:
+def _split_oversized_groups(groups: list[list[str]], limit: int) -> list[list[str]]:
+    """Break a component with more packages than the packing limit into singletons.
+
+    A star dependency graph (every package depends on one core package) connects
+    everything into one component; packing that single group can only yield one
+    chapter no matter how many packages it holds. Components that fit within the
+    limit stay clustered and atomic.
+    """
+    split: list[list[str]] = []
+    for group in groups:
+        if len(group) > limit:
+            split.extend([name] for name in group)
+        else:
+            split.append(group)
+    return split
+
+
+def _package_groups(kept: dict, limit: int = 6) -> list[list[str]]:
     """Cluster packages by declared dependencies, keeping related packages together."""
-    names = [name for name, _info in sorted(kept.items(), key=lambda kv: -int(kv[1].get("lines") or 0))]
+    names = [
+        name for name, _info in sorted(kept.items(), key=lambda kv: -int(kv[1].get("lines") or 0))
+    ]
     edges: list[tuple[str, str]] = []
     for name, info in kept.items():
-        for dep in (info.get("depends_on") or {}):
+        for dep in info.get("depends_on") or {}:
             dep_name = str(dep)
             if dep_name in kept:
                 edges.append((name, dep_name))
@@ -187,7 +314,8 @@ def _package_groups(kept: dict) -> list[list[str]]:
                         edges.append((name, other))
     groups = _union_groups(names, edges)
     weights = {name: int(info.get("lines") or 0) for name, info in kept.items()}
-    return _pack_groups(groups, weights, 6)
+    groups = _split_oversized_groups(groups, limit)
+    return _pack_groups(groups, weights, limit)
 
 
 def _deterministic_plan(packages: dict) -> list[dict]:
@@ -202,22 +330,27 @@ def _deterministic_plan(packages: dict) -> list[dict]:
             plan.extend(split)
         others = {name: info for name, info in kept.items() if name not in split_names}
         if others:
-            ordered = sorted(others.items(), key=lambda kv: -int(kv[1].get("lines") or 0))
-            for name, info in ordered:
-                summary = str(info.get("summary") or rendered_name(name))
+            groups = (
+                _package_groups(others, limit=len(others))
+                if len(others) > 1
+                else [[next(iter(others))]]
+            )
+            for names in groups:
+                first = names[0]
+                summary = str(others[first].get("summary") or rendered_name(first))
                 plan.append(
                     {
-                        "slug": f"{len(plan) + 1}-{_slug(name.replace('/', '-'))}",
-                        "title": name,
+                        "slug": f"{len(plan) + 1}-{_slug(first.replace('/', '-'))}",
+                        "title": first if len(names) == 1 else f"{first} 及相关包",
                         "blurb": summary[:80],
-                        "packages": [name],
+                        "packages": names,
                     }
                 )
         if plan:
             return plan
     ordered = sorted(kept.items(), key=lambda kv: -int(kv[1].get("lines") or 0))
     groups = [[name] for name, _info in ordered]
-    if len(groups) > 6:
+    if len(kept) > 1:
         groups = _package_groups(kept)
     plan: list[dict] = []
     for index, names in enumerate(groups, start=1):
@@ -248,12 +381,15 @@ def _validate_plan(raw: object, allowed: set[str]) -> list[dict] | None:
     for index, item in enumerate(raw, start=1):
         if not isinstance(item, dict):
             return None
-        packages = [p for p in (item.get("packages") or []) if p in allowed and p not in seen]
+        packages: list[str] = []
+        for p in item.get("packages") or []:
+            if p in allowed and p not in seen and p not in packages:
+                packages.append(p)
         if not packages:
             continue
         seen.update(packages)
         slug = _slug(str(item.get("slug") or f"{index}-{packages[0].replace('/', '-')}"))
-        if not slug[:1].isalnum() or slug in used_slugs:
+        while slug in used_slugs:
             slug = f"{index}-{slug}"
         used_slugs.add(slug)
         title = str(item.get("title") or packages[0]).strip()[:80]
@@ -273,12 +409,10 @@ def _llm_plan(packages: dict) -> list[dict] | None:
         brief_rows = []
         for name, info in kept.items():
             if name in split_names:
-                for c in sorted(
-                    (info.get("classes") or []), key=lambda c: -int(c.get("lines") or 0)
-                ):
+                for c in _split_classes(info):
                     brief_rows.append(
                         {
-                            "selector": f"{name}@{c.get('name')}",
+                            "selector": f"{name}@{c['name']}",
                             "lines": c.get("lines", 0),
                             "summary": str(c.get("summary") or "")[:120],
                         }
@@ -315,7 +449,7 @@ def _llm_plan(packages: dict) -> list[dict] | None:
         raw = json.loads(match.group(0))
     except ValueError:
         return None
-    return _validate_plan(raw, _scope(packages, kept))
+    return _validate_plan(raw, _scope(kept))
 
 
 def _chapters_block(plan: list[dict]) -> str:
@@ -394,7 +528,7 @@ def main(argv: list[str] | None = None) -> int:
         _fsutil.ensure_dir(backup)
         shutil.copy2(book_toml, backup)
         print(f"book.toml 已备份 → {os.path.relpath(backup, _config.TOOLCHAIN_ROOT)}")
-    except OSError as exc:
+    except (OSError, _errors.ToolError, RuntimeError) as exc:
         print(f"  [warn] book.toml 备份失败（{exc}），继续写入", file=sys.stderr)
     old_names = _config.current().chapter_names(include_cover=False)
     files = write_plan(plan, book_toml)
