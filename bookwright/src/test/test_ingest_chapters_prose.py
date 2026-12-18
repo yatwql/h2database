@@ -113,6 +113,39 @@ class ProseSwitchTest(unittest.TestCase):
             len(self.body.prose('lead', 'fallback', enabled=True)),
             self.body.PROSE_LIMIT)
 
+    def test_walkthrough_requires_enabled_prose_and_passes_grounding_facts(self):
+        packages = [
+            (
+                'pkg.core',
+                {
+                    'key_classes': [
+                        {
+                            'name': 'Widget',
+                            'lines': 10,
+                            'public_methods': 1,
+                            'api': ['render'],
+                            'api_lines': {'render': 3},
+                            'rel': 'src/Widget.java',
+                            'summary': 'A widget',
+                        }
+                    ]
+                },
+            )
+        ]
+        with mock.patch.object(self.body, 'prose_enabled', return_value=False):
+            self.assertEqual(self.body._walkthrough_paragraphs(1, packages), [])
+        with (
+            mock.patch.object(self.body, 'prose_enabled', return_value=True),
+            mock.patch.object(self.body, '_source_excerpt', return_value='class Widget {}'),
+            mock.patch.object(self.body, 'prose', return_value='一段精读') as draft,
+        ):
+            got = self.body._walkthrough_paragraphs(1, packages)
+        self.assertEqual(got, ['一段精读'])
+        self.assertEqual(draft.call_args.args[0], 'section')
+        self.assertEqual(draft.call_args.kwargs['symbols'], 'Widget.render')
+        self.assertEqual(draft.call_args.kwargs['anchors'], 'src/Widget.java:3')
+        self.assertIn('excerpt', draft.call_args.kwargs)
+
 class ProsePromptTest(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
