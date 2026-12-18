@@ -86,12 +86,16 @@ def _merged_entry(
                 "files": source.get("files", 0),
                 "summary": source.get("summary", ""),
                 "depends_on": source.get("depends_on") or {},
-                "failures": (source.get("failures") or []) if facts else [],
-                "invariants": (source.get("invariants") or []) if facts else [],
-                "paths": (source.get("paths") or []) if facts else [],
+                "failures": [],
+                "invariants": [],
+                "paths": [],
                 "key_classes": [],
             }
         )
+    if facts:
+        target["failures"] = source.get("failures") or []
+        target["invariants"] = source.get("invariants") or []
+        target["paths"] = source.get("paths") or []
     if classes is None:
         target["key_classes"].extend(_class_rows(source.get("classes") or []))
         target["lines"] = source.get("lines", target["lines"])
@@ -141,8 +145,8 @@ def _resolve_chapter(wanted: list[str], packages: dict) -> tuple[dict, list[str]
             _merged_entry(slot, entry, chosen, facts=unit == first_unit)
             continue
         seen_full.add(package)
-        slot = resolved.setdefault(package, {})
-        _merged_entry(slot, entry, None)
+        resolved[package] = {}
+        _merged_entry(resolved[package], entry, None)
     for slot in resolved.values():
         slot["key_classes"] = sorted(
             slot.get("key_classes") or [], key=lambda c: -int(c.get("lines") or 0)
