@@ -378,9 +378,7 @@ def _llm_report(out: list[str], use_llm: bool, before, cursor) -> None:
     if spent.get("calls"):
         return
     wrote = any(
-        marker in block
-        for block in out
-        for marker in ("chapters written:", "覆盖 ", "wrote ")
+        marker in block for block in out for marker in ("chapters written:", "覆盖 ", "wrote ")
     )
     if wrote:
         out.append(

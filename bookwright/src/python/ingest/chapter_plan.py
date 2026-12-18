@@ -95,6 +95,7 @@ def _validate_plan(raw: object, allowed: set[str]) -> list[dict] | None:
     if not isinstance(raw, list) or not raw:
         return None
     seen: set[str] = set()
+    used_slugs: set[str] = set()
     out: list[dict] = []
     for index, item in enumerate(raw, start=1):
         if not isinstance(item, dict):
@@ -104,8 +105,9 @@ def _validate_plan(raw: object, allowed: set[str]) -> list[dict] | None:
             continue
         seen.update(packages)
         slug = _slug(str(item.get("slug") or f"{index}-{packages[0].replace('/', '-')}"))
-        if not slug[:1].isalnum():
+        if not slug[:1].isalnum() or slug in used_slugs:
             slug = f"{index}-{slug}"
+        used_slugs.add(slug)
         title = str(item.get("title") or packages[0]).strip()[:80]
         blurb = str(item.get("blurb") or title).strip()[:160]
         out.append({"slug": slug, "title": title, "blurb": blurb, "packages": packages})
@@ -127,7 +129,10 @@ def _llm_plan(packages: dict) -> list[dict] | None:
         )
         text = _llm.complete(prompt, scenario="chapter-draft")
     except Exception as exc:
-        print(f"  [warn] LLM chapter plan unavailable ({exc}); using deterministic grouping", file=sys.stderr)
+        print(
+            f"  [warn] LLM chapter plan unavailable ({exc}); using deterministic grouping",
+            file=sys.stderr,
+        )
         return None
     match = re.search(r"\[.*\]", text or "", re.DOTALL)
     if not match:
@@ -173,7 +178,7 @@ def write_plan(plan: list[dict], book_toml: str) -> list[str]:
     old_block = text[start:end]
     ladder = re.search(r"^ladder\s*=.*$", old_block, re.MULTILINE)
     block = _chapters_block(plan)
-    if ladder and "ladder = []" not in block.splitlines()[1]:
+    if ladder:
         lines = block.splitlines()
         lines[1] = ladder.group(0)
         block = "\n".join(lines) + "\n"
