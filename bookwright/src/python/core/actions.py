@@ -354,8 +354,9 @@ def _chapter_args(
     # never carried become refreshable from then on. Preview only: a block that does
     # not belong in that chapter (an appendix) must not be written on one keypress.
     extra += ["--insert-markers"] if markers else []
-    if refresh and placeholder:
-        # A brand-new book only has the placeholder chapter; write the first marked skeleton.
+    if placeholder:
+        # A brand-new book only has the placeholder chapter: any first analyze writes
+        # the first marked skeleton, whether it asks for refresh or not.
         return [*extra, "--force"]
     return [*extra, *(["--refresh-facts"] if refresh else (["--force"] if force else []))]
 

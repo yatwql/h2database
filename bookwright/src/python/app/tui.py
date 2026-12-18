@@ -694,8 +694,11 @@ def handle(action: str, label: str, screen: str) -> tuple[bool, str, str]:
     if action == "content-report":
         return False, screen, content_report()
     if action == "analyze-llm":
-        # Overwriting written prose is the only way this action reaches the
-        # provider on a finished book, so ask first and default to "no".
+        # A brand-new placeholder book has no written prose yet: the LLM mode is the
+        # intended first build and needs no overwrite confirmation. A finished book
+        # may only reach the provider by rewriting prose, so ask first and default no.
+        if actions._fresh_placeholder_book():
+            return False, screen, run_entry(action, label, force=True)
         force = confirm(
             "整篇重写已有正文并用 LLM 润色导读/小结？（回答 n 则只刷新事实块，正文不动）"
         )

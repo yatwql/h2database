@@ -76,7 +76,7 @@ LETTER_ALIASES: dict[str, dict[str, str]] = {
         "t": "7",
         "q": "0",
     },
-    SOURCE_SCREEN: {"r": "1", "g": "2", "l": "3"},
+    SOURCE_SCREEN: {"l": "1", "r": "2", "g": "2"},
     "library": {"s": "1", "n": "2"},
     # The three ways to freeze one, by the letter of what they freeze: the rows are
     # numbered by position as the list grows, so the letters are what stays addressable.
@@ -123,10 +123,10 @@ SCREENS: dict[str, list[tuple[str, str, str]]] = {
     # is what they may overwrite. Grouping them here keeps the everyday action one key
     # away instead of three, and keeps the main screen inside the digits 1–9.
     SOURCE_SCREEN: [
-        # 缺省落在「重算表格与坐标」：源码更新后要做的是这一行，它不会凭空写出一章。
-        ("1", "analyze-refresh", "重算表格与坐标（正文不动）"),
-        ("2", "analyze", "补齐缺失章节（已有正文不动）"),
-        ("3", "analyze-llm", "用 LLM 润色导读与小结（会重写已有正文）"),
+        # 两个口：LLM 增强（首次生成推荐、需润色时用）与确定性更新（事实块/补缺章，正文不动）。
+        # 旧的「只算表格」与「补齐章节」明确行为由确定性更新统一承担，不再让作者二选一。
+        ("1", "analyze-llm", "LLM 增强：生成/润色导读与小结（首次生成推荐）"),
+        ("2", "analyze", "确定性更新：事实块与补缺章（正文不动）"),
         (BACK_KEY, BACK_ACTION, "返回主菜单"),
     ],
     "library": [
