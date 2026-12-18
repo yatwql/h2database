@@ -75,7 +75,7 @@ class WrapperParityTest(unittest.TestCase):
         entries = ('check_runner.py', 'release.py', 'scaffold.py', 'cli.py', 'make.py',
                    'order_dependence.py', 'perf_baseline.py', 'failure_extract.py',
                    'check_content_edit.py', 'check_book.py', 'install_hooks.py',
-                   'run_long.py')
+                   'run_long.py', 'realtree.py')
         real = [n for n in self.shells() if n != 'bookctl.sh'] + self.powershells()
         for name in real:
             with self.subTest(script=name):
