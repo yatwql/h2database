@@ -17,7 +17,7 @@ import math
 import os
 from collections.abc import Mapping
 
-from lib import _deps, _sourceclass
+from lib import _deps, _mdutil, _sourceclass
 
 _normalized_path = _deps.normalized_path
 _name_matches = _deps.name_matches
@@ -765,6 +765,56 @@ def evidence_for_unit(unit: dict, package: str = "") -> dict:
         "public_api": public_api_count(unit),
         "api": api,
     }
+
+
+def _count_field(value: object) -> int:
+    if isinstance(value, bool):
+        return int(value)
+    if isinstance(value, (int, float)):
+        return int(value)
+    if isinstance(value, str) and value.strip():
+        try:
+            return int(value.strip())
+        except ValueError:
+            return 0
+    return 0
+
+
+def unit_responsibility(unit: Mapping[str, object], *, limit: int = 120) -> str:
+    """Grounded prose description of a unit: source summary, else declaration facts.
+
+    An uncommented type used to leave a repeated placeholder in prose. The declaration
+    kind, size, public entry count and call degree are facts the inventory already
+    carries, so they can state what the unit exposes without guessing behaviour.
+    """
+    summary = " ".join(str(unit.get("summary") or "").split())
+    if summary:
+        return _mdutil.clip_complete(summary, limit)
+    kind_labels = {"type": "类型", "function": "函数", "const": "常量", "constant": "常量"}
+    kind = str(unit.get("kind") or "unknown")
+    label = kind_labels.get(kind, "单元")
+    lines = _count_field(unit.get("lines"))
+    raw_public = unit.get("public_api")
+    public = (
+        _count_field(raw_public)
+        if isinstance(raw_public, (int, float, str)) and str(raw_public).strip()
+        else public_api_count(dict(unit))
+    )
+    degree = _count_field(unit.get("call_degree"))
+    bits = [f"源码未附注释，按声明为{label}，{lines:,} 行、{public} 个公开入口"]
+    if degree:
+        bits.append(f"调用关联 {degree} 条")
+    raw_api = unit.get("api")
+    names: list[str] = []
+    if isinstance(raw_api, list):
+        names = [str(item) for item in raw_api if str(item)]
+    elif isinstance(raw_api, tuple):
+        names = [str(item) for item in raw_api if str(item)]
+    elif isinstance(raw_api, set):
+        names = [str(item) for item in raw_api if str(item)]
+    if names:
+        bits.append("对外入口包括 " + "、".join(f"`{item}`" for item in names[:3]))
+    return "，".join(bits)
 
 
 def production_packages(packages: dict) -> dict:

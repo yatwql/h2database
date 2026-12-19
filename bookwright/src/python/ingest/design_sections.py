@@ -111,23 +111,22 @@ def deterministic_unit_paragraph(unit: dict, *, package: str = "") -> str:
     kind = kind_labels.get(evidence["kind"], "单元")
     anchor = evidence.get("declaration_anchor") or evidence["anchor"]
     api = [str(item) for item in evidence.get("api") or []]
-    api_anchors = evidence.get("api_anchors") or {}
-    method_bits = []
-    for item in api[:4]:
-        if item in api_anchors:
-            method_bits.append(f"`{item}`（`{api_anchors[item]}`）")
+    method_bits = [f"`{item}`" for item in api[:3]]
     methods = "、".join(method_bits)
-    summary = " ".join(str(evidence["summary"] or "").split())
+    summary = _clip(" ".join(str(evidence["summary"] or "").split()), 96)
     parts = [
-        f"`{name}` 是 {kind}，声明于 `{anchor}`，源码跨度 {evidence['lines']:,} 行，"
+        f"`{name}` 是{kind}，声明于 `{anchor}`，源码跨度 {evidence['lines']:,} 行，"
         f"公开入口 {evidence['public_api']} 个。"
     ]
     if methods:
-        parts.append(f"源码记录的代表入口包括 {methods}。")
+        suffix = f" 等 {len(api)} 个" if len(api) > len(method_bits) else ""
+        parts.append(f"源码记录的代表入口包括 {methods}{suffix}。")
     if summary:
-        parts.append(f"源码注释写明的职责是：{summary}")
+        parts.append(f"源码注释写明的职责是：「{summary}」")
     else:
-        parts.append("源码没有给出职责注释，这里只陈述声明位置与入口清单，不推断未展示的行为。")
+        parts.append(
+            f"`{name}` 未附职责注释；以上声明位置、公开入口与调用关联均来自源码清单，不推断未展示的行为。"
+        )
     return "".join(parts)
 
 
@@ -572,6 +571,8 @@ def chapter_evidence_for(
         global_packages=_global_from_overview(ctx),
     )
     shared_with = _dependency_owner_chapter(chapter_file, packages)
+    if ctx.get("cn"):
+        evidence["chapter"] = _int(ctx.get("cn"))
     if shared_with is not None and evidence.get("dependencies"):
         evidence["dependencies_shared_with"] = shared_with
     return evidence
@@ -606,18 +607,16 @@ def _flow_evidence_lines(cn: int, evidence: dict) -> list[str]:
     if mechanisms:
         lines += ["", f"**第{cn}章机制调用链**", ""]
         for item in mechanisms[:4]:
-            steps = [
-                f"`{step['call']}`（`{step.get('anchor') or ''}`）"
-                for step in (item.get("flow") or [])
-                if step.get("call")
-            ]
-            flow = " → ".join(steps)
-            sinks = "、".join(
-                f"`{sink['name']}`（`{sink['anchor']}`）" for sink in (item.get("sinks") or [])[:4]
+            entries = item.get("entries") or item.get("entry_names") or []
+            entry_count = len([row for row in entries if row])
+            sinks = mechanism_dossier.summarize_sinks(
+                item.get("sinks") or [], max_owners=3, sample=1, with_anchor=True
             )
             tail = f"落点包括 {sinks}" if sinks else "落点见调用路径表"
-            head = f"- 机制 `{item['entry']}`（`{item['entry_anchor']}`）："
-            lines.append(f"{head}{flow}；{tail}。" if flow else f"{head}{tail}。")
+            head = (
+                f"- 机制 `{item['entry']}`（`{item['entry_anchor']}`）：{entry_count} 个同簇入口，"
+            )
+            lines.append(f"{head}{tail}。")
     dependencies = evidence.get("dependencies") or []
     shared_with = evidence.get("dependencies_shared_with")
     if dependencies:
@@ -694,12 +693,16 @@ def tradeoffs_section(
     if units:
         for unit in units[:8]:
             summary = _clip(unit.get("summary") or "", 120)
-            suffix = f"：{summary}" if summary else "，源码未提供职责摘要。"
+            suffix = (
+                f"：源码注释「{summary}」"
+                if summary
+                else f"：{source_model.unit_responsibility(unit)}"
+            )
             lines.append(
                 f"- `{unit['name']}`（`{unit['package']}`，{unit.get('kind') or ''}，"
                 f"{unit['lines']:,} 行、{unit['public_api']} 个公开入口、"
                 f"调用关联 {unit.get('call_degree', 0)} 条，"
-                f"`{unit.get('declaration_anchor') or unit['anchor']}`）{suffix}"
+                f"`{unit.get('declaration_anchor') or unit['anchor']}`）{suffix}。"
             )
     else:
         lines.append(f"第{cn}章未记录可列出的实质类型单元。")
@@ -771,11 +774,15 @@ def design_section(
     if units:
         for unit in units:
             summary = _clip(unit.get("summary") or "", 120)
-            suffix = f"：{summary}" if summary else "，源码未提供职责摘要。"
+            suffix = (
+                f"：源码注释「{summary}」"
+                if summary
+                else f"：{source_model.unit_responsibility(unit)}"
+            )
             out.append(
                 f"- `{unit['name']}`（`{unit['package']}`，{unit['lines']:,} 行、"
                 f"{unit['public_api']} 个公开入口，"
-                f"`{unit.get('declaration_anchor') or unit['anchor']}`）{suffix}"
+                f"`{unit.get('declaration_anchor') or unit['anchor']}`）{suffix}。"
             )
     else:
         out.append(f"第{cn}章未记录可列出的实质类型单元。")

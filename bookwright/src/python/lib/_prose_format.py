@@ -39,6 +39,7 @@ CLAUSE_MARKS = "，、；：）)"
 # would turn a valid `第N章《…：…》` reference into a non-existent one.
 SPAN_RES = (
     *_mdutil.PROSE_SPAN_RES,
+    _sentences.QUOTE_SPAN_RE,
     re.compile(r"第\d+章[^，。；！？\n]*"),
     re.compile(r"《[^》\n]*》"),
     # Parentheticals carry coordinates and paired facts; splitting inside them turns a
@@ -129,6 +130,24 @@ def _split_one_sentence(sentence: str, limit: int) -> list[str]:
     return parts or [sentence]
 
 
+def split_sentence_list(text: str, limit: int = SENTENCE_LIMIT) -> list[str]:
+    """The sentences of one prose string after the long-sentence split.
+
+    Inline code, bold, italic and links are protected, so a source coordinate
+    or path is never split and no character is dropped. Exposed as a list so a
+    caller deduplicating prose keys the same boundaries the manuscript reads.
+    """
+    pieces: list[str] = []
+    if not text:
+        return pieces
+    for sentence in _sentences.split_sentences(text):
+        for piece in _split_one_sentence(sentence, limit):
+            cleaned = piece.strip()
+            if cleaned:
+                pieces.append(cleaned)
+    return pieces
+
+
 def split_sentences(text: str, limit: int = SENTENCE_LIMIT) -> str:
     """Shorten long sentences in one prose string at CJK/Latin clause marks.
 
@@ -137,13 +156,8 @@ def split_sentences(text: str, limit: int = SENTENCE_LIMIT) -> str:
     """
     if not text or len(text) <= limit:
         return text
-    pieces: list[str] = []
-    for sentence in _sentences.split_sentences(text):
-        pieces.extend(_split_one_sentence(sentence, limit))
     out = ""
-    for piece in pieces:
-        if not piece:
-            continue
+    for piece in split_sentence_list(text, limit):
         if out and _sentences.needs_space(out[-1], piece[0]):
             out += " "
         out += piece

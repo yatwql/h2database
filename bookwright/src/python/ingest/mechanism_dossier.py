@@ -124,9 +124,7 @@ def _entry_stats(rows: list[dict]) -> list[dict]:
                 "rows": items,
             }
         )
-    stats.sort(
-        key=lambda item: (-item["score"], -item["paths"], -item["hops"], item["name"])
-    )
+    stats.sort(key=lambda item: (-item["score"], -item["paths"], -item["hops"], item["name"]))
     return stats
 
 
@@ -173,6 +171,93 @@ def _sink_rows(rows: list[dict]) -> list[dict]:
         )
     out.sort(key=lambda item: (-item["paths"], -item["hops"], item["name"]))
     return out[:MAX_SINKS]
+
+
+def sink_groups(sinks: list[dict]) -> list[dict]:
+    """Group sinks by owning type, preserving the dossier's relevance order."""
+    groups: list[dict] = []
+    index: dict[str, dict] = {}
+    for sink in sinks or []:
+        if not isinstance(sink, Mapping):
+            continue
+        name = str(sink.get("name") or "")
+        if not name:
+            continue
+        owner = _owner(name)
+        short = name.split(".", 1)[1] if "." in name else name
+        key = owner or ""
+        if key not in index:
+            row = {"owner": owner, "names": [], "anchors": [], "count": 0}
+            index[key] = row
+            groups.append(row)
+        row = index[key]
+        if short not in row["names"]:
+            row["names"].append(short)
+        anchor = str(sink.get("anchor") or "")
+        if anchor and anchor not in row["anchors"]:
+            row["anchors"].append(anchor)
+        row["count"] += 1
+    return groups
+
+
+def summarize_sinks(
+    sinks: list[dict], *, max_owners: int = 4, sample: int = 2, with_anchor: bool = False
+) -> str:
+    """A readable landing summary: owner, entry count and at most ``sample`` methods."""
+    groups = sink_groups(sinks)
+    if not groups:
+        return ""
+    parts: list[str] = []
+    for row in groups[: max(1, int(max_owners))]:
+        owner = str(row["owner"] or "")
+        names = [str(name) for name in row["names"][: max(1, int(sample))]]
+        anchor = str(row["anchors"][0]) if with_anchor and row["anchors"] else ""
+        suffix = f"（`{anchor}`）" if anchor else ""
+        listed = "、".join(f"`{name}`" for name in names)
+        if not owner:
+            parts.append(f"{listed}{suffix}（独立入口）")
+        elif row["count"] == 1:
+            parts.append(f"`{owner}` 的 {listed}{suffix}")
+        else:
+            more = f"等 {row['count']} 个方法" if row["count"] > len(names) else ""
+            parts.append(f"`{owner}` 的 {listed}{more}{suffix}")
+    hidden = len(groups) - min(len(groups), max(1, int(max_owners)))
+    if hidden > 0:
+        parts.append(f"另有 {hidden} 个实现单元")
+    return "；".join(parts)
+
+
+def chains_of(item: Mapping) -> list[list[dict]]:
+    """Every chain a dossier carries, falling back to its single main flow."""
+    chains = item.get("chains")
+    rows: list[list[dict]] = []
+    if isinstance(chains, list):
+        for chain in chains:
+            if isinstance(chain, list) and chain:
+                rows.append([dict(step) for step in chain if isinstance(step, Mapping)])
+    if not rows:
+        flow = item.get("flow")
+        if isinstance(flow, list) and flow:
+            rows.append([dict(step) for step in flow if isinstance(step, Mapping)])
+    return [chain for chain in rows if chain]
+
+
+def chain_text(chain: list[dict], *, anchors: str = "endpoints") -> str:
+    """Render one call chain; narrative keeps coordinates on the endpoints."""
+    steps = [step for step in chain if step.get("call")]
+    if not steps:
+        return ""
+    parts: list[str] = []
+    for index, step in enumerate(steps):
+        call = str(step.get("call") or "")
+        anchor = ""
+        if anchors == "all" or (anchors == "endpoints" and index in (0, len(steps) - 1)):
+            anchor = str(step.get("anchor") or "")
+        label = f"`{call}`（`{anchor}`）" if anchor else f"`{call}`"
+        parts.append(label if index == 0 else f"→ {label}")
+    # Semicolons keep long source paths from becoming 200-character sentences in
+    # chapter prose while preserving the direction of every step.
+    return "；".join(parts)
 
 
 def _related(rows: list[dict], key: str, files: set[str]) -> list[dict]:
@@ -367,9 +452,7 @@ def format_mechanisms(mechanisms: list[dict]) -> str:
         sinks = "、".join(
             f"`{sink['name']}`（{sink['anchor']}）" for sink in (item.get("sinks") or [])
         )
-        entries = "、".join(
-            f"`{name}`" for name in (item.get("entry_names") or [])
-        )
+        entries = "、".join(f"`{name}`" for name in (item.get("entry_names") or []))
         bits = [f"入口 `{item['entry']}`（{item['entry_anchor']}）"]
         if entries:
             bits.append(f"同簇入口：{entries}")
@@ -379,9 +462,7 @@ def format_mechanisms(mechanisms: list[dict]) -> str:
             bits.append(f"落点：{sinks}")
         if item.get("invariants"):
             example = item["invariants"][0]
-            bits.append(
-                f"不变量 `{example['anchor']}`：{_compact(example.get('text'), 60)}"
-            )
+            bits.append(f"不变量 `{example['anchor']}`：{_compact(example.get('text'), 60)}")
         if item.get("failures"):
             example = item["failures"][0]
             bits.append(

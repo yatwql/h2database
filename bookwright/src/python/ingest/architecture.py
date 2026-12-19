@@ -43,9 +43,9 @@ def _int(value: object, default: int = 0) -> int:
 
 
 FIGURE_INTROS = {
-    "architecture_intro": "如图 {figure} 所示，本章 {pkgs} 个源码包按入口、核心与基础分层，箭头标注包依赖方向。",
-    "flow_intro": "如图 {figure} 所示，{paths} 条关键入口的调用路径按起止顺序列出，箭头标注跳数与源码坐标。",
-    "data_model_intro": "如图 {figure} 所示，{units} 个核心类型按调用协作关系排列，标注规模与公开入口数。",
+    "architecture_intro": "如图 {figure} 所示，本章 {pkgs} 个源码包按入口、核心与基础分层；图 {figure} 的箭头标注包依赖方向，作为第{num}章机制叙事的支撑图。",
+    "flow_intro": "如图 {figure} 所示，{paths} 条关键入口的调用路径按起止顺序列出；图 {figure} 标出跳数与源码坐标，呼应第{num}章机制叙事中的调用链。",
+    "data_model_intro": "如图 {figure} 所示，{units} 个核心类型按调用协作关系排列；图 {figure} 标注规模与公开入口数，作为第{num}章数据结构说明的支撑图。",
 }
 
 DEFAULT_WIDTH = 96

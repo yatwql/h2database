@@ -165,6 +165,9 @@ STAT_ROW_RE = re.compile(r"^\|\s*`?([^|`]+?)`?\s*\|")
 FULL_TOTALS_RE = re.compile(r"全书共\s*(\d+)\s*个包、\s*([\d,]+)\s*个文件、\s*([\d,]+)\s*行实现")
 CHAPTER_COVER_RE = re.compile(r"本章覆盖\s*(\d+)\s*个包、\s*([\d,]+)\s*行实现")
 SECTION_REF_RE = re.compile(r"§\s*(\d+(?:\.\d+)*)")
+# A fact-table row ends with one source coordinate; a `§` inside its quoted source
+# text is an upstream comment reference, not a chapter section citation.
+FACT_TABLE_ROW_RE = re.compile(r"^\|.*\|\s*`[A-Za-z0-9_./\\-]+\.[A-Za-z0-9_]+:\d+`\s*\|\s*$")
 HEADING_NUMBER_RE = re.compile(r"^#{2,4}\s+(\d+(?:\.\d+)*)\s+", re.MULTILINE)
 PKG_ROW_RE = re.compile(r"^\|\s*`([^`]+)`\s*\|\s*([\d,]+)\s*\|\s*([\d,]+)\s*\|")
 OVERVIEW_PKG_RE = re.compile(
@@ -497,8 +500,19 @@ def _check_chapter_prose(
 
 
 def _cross_ref_prose(text: str) -> str:
+    """Chapter prose with code/quoted source material removed.
+
+    A source comment may itself contain a `§` reference (for example `见 technical §9`),
+    and `§` inside a code fence, an inline code span, a `「…」` quote or a fact-table row
+    is source text rather than the book's own navigation. Mask those before reading
+    `§N.M` references so a quoted comment cannot fail the section-reference check.
+    """
+    text = re.sub(r"```.*?```", "", text, flags=re.S)
+    text = re.sub(r"「[^」]*」", "", text, flags=re.S)
     lines = []
     for line in text.splitlines():
+        if line.lstrip().startswith("|") and FACT_TABLE_ROW_RE.match(line.strip()):
+            continue
         if any(marker in line for marker in ("不变量", "注释一项", "约束侧", "失败入口", "示例 `")):
             continue
         cleaned = re.sub(r"`[^`\n]*`", "", line)
@@ -568,9 +582,7 @@ MAX_FILE_RE = re.compile(r"最大文件\s*`([^`]+)`\s*(?:为|有)\s*([\d,]+)\s*�
 MAX_UNIT_RE = re.compile(r"最大(?:的)?类型\s*`?([A-Za-z_]\w*)`?")
 
 
-def _check_rank_claims(
-    text: str, chapter: str, inventory: dict, violations: list[dict]
-) -> None:
+def _check_rank_claims(text: str, chapter: str, inventory: dict, violations: list[dict]) -> None:
     """Check explicit largest-file/unit claims against the owned package's inventory."""
     owned = _chapter_owned_package(chapter)
     packages = inventory.get("packages") if isinstance(inventory, dict) else {}

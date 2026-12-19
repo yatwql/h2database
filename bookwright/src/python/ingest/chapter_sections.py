@@ -50,6 +50,7 @@ def _public_count(unit: dict) -> int:
     """Public entry count for one unit, excluding unexported helpers."""
     return source_model.public_api_count(unit)
 
+
 def _largest_file(info: dict) -> tuple[str, int]:
     """Largest production file from the real per-file line map, or ('', 0)."""
     raw = info.get("file_lines")
@@ -107,7 +108,7 @@ def _misreading_items(ctx: dict) -> list[str]:
             (
                 f"- **误区**（第{cn}章）：把 `{top_pkg}` 的全部 import 都当作项目内耦合。\n"
                 f"  **为什么**：源码清单把它们分成{'、'.join(dep_bits)}；"
-                "只有项目内包边才进入反向依赖与改动传播统计。"
+                f"第{cn}章只把项目内包边计入反向依赖与改动传播统计。"
             ),
             "",
         ]
@@ -184,7 +185,6 @@ def _pitfalls_sections(cn: int, ctx: dict, number: int) -> list[str]:
     return [f"## {cn}.{number} 常见误区", "", *_misreading_items(ctx)]
 
 
-
 def _aspect_sections(cn: int, ctx: dict, cn_summary: int) -> list[str]:
     """§N the per-chapter angle, grounded in the chapter's own facts."""
     top_pkg = ctx["top_pkg"]
@@ -256,7 +256,11 @@ def _checklist_items(
         f"围绕 `{big['name']}` 核对：源码记录失败入口 {len(failures)} 个、不变量 {len(invariants)} 条；能否各举一例并给出 `{api_ref}` 中的坐标？",
         f"联系 `{big['name']}`，从 `{top_pkg}` 的 {top_info.get('files', 0)} 个生产文件中挑一个，说明包行数 {top_info.get('lines', 0):,} 与单文件长度的差别。",
         (
-            (f"最大文件 `{os.path.basename(file_name)}` 有 {file_lines:,} 行，" if file_name else "")
+            (
+                f"最大文件 `{os.path.basename(file_name)}` 有 {file_lines:,} 行，"
+                if file_name
+                else ""
+            )
             + f"`{big['name']}` 与其余 {max(0, len(top_info.get('key_classes') or []) - 1)} 个候选单元如何分工，哪些入口属于公开 API、哪些只是内部实现？"
         ),
     ]
@@ -286,7 +290,7 @@ def _checklist_sections(
     L: list[str] = [
         f"## {cn}.{number} 阅读检查清单",
         "",
-        f"本章给出 {len(selected)} 条自查项，逐条确认后再进入下一章。",
+        f"第{cn}章给出 {len(selected)} 条自查项，逐条确认后再进入下一章。",
         "",
     ]
     for index, item in enumerate(selected, start=1):
@@ -407,4 +411,3 @@ def cross_index_block(cn: int, packages: list[str], nxt: int) -> list[str]:
         ],
     )
     return out
-

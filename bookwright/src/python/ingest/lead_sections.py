@@ -34,7 +34,9 @@ def section_label(key: str, fallback: str) -> str:
     return str((_config.current().language().get("sections") or {}).get(key) or fallback)
 
 
-def goals_block(packages: dict, tpl: Callable[..., str] | None = None) -> list[str]:
+def goals_block(
+    packages: dict, tpl: Callable[..., str] | None = None, *, num: int = 0
+) -> list[str]:
     """The chapter's goal items, one per package or entry, in the lead block.
 
     A goal is a thing the reader should be able to say after the chapter, and the only
@@ -43,15 +45,17 @@ def goals_block(packages: dict, tpl: Callable[..., str] | None = None) -> list[s
     methods, so the block is never thinner than the floor it is measured against.
     """
     render = tpl or _plain
+    scope = f"第{num}章" if num > 0 else "本章"
     goals: list[str] = []
     for pkg, info in sorted(packages.items(), key=lambda kv: -kv[1]["lines"]):
         goals.append(
             render(
                 "goals_package",
-                "说清 `{pkg}` 的职责边界（{files} 个文件、{lines} 行实现）",
+                "说清{scope} `{pkg}` 的职责边界（{files} 个文件、{lines} 行实现）",
                 pkg=pkg,
                 files=info["files"],
                 lines=f"{info['lines']:,}",
+                scope=scope,
             )
         )
         if len(goals) >= 5:
@@ -62,9 +66,10 @@ def goals_block(packages: dict, tpl: Callable[..., str] | None = None) -> list[s
                 goals.append(
                     render(
                         "goals_type",
-                        "说清 `{cls}` 的入口与它在 `{pkg}` 里的位置",
+                        "说清{scope} `{cls}` 的入口与它在 `{pkg}` 里的位置",
                         cls=cls["name"],
                         pkg=pkg,
+                        scope=scope,
                     )
                 )
                 if len(goals) >= 3:
@@ -99,7 +104,12 @@ def source_fence(packages: dict, tpl: Callable[..., str] | None = None) -> list[
                     continue
                 block = _excerpt.block(rel, span[0], span[1])
             if isinstance(block, str) and block:
-                lead = (tpl or _plain)("fence_lead", "本章的核心类型从一个入口看起：")
+                lead = (tpl or _plain)(
+                    "fence_lead",
+                    "先从 `{pkg}` 的 `{cls}` 入口看起：",
+                    pkg=str(_pkg or ""),
+                    cls=str(cls.get("name") or ""),
+                )
                 return [lead, "", block, ""]
     return []
 
@@ -225,16 +235,12 @@ def map_narrative(top_pkg: str, top_info: dict) -> str:
     internal_names = list(internal_map)[:3]
     external_names = list(external_map)[:3]
     if internal_names:
-        dep_text = (
-            "项目内依赖以 " + "、".join(f"`{name}`" for name in internal_names) + " 为主"
-        )
+        dep_text = "项目内依赖以 " + "、".join(f"`{name}`" for name in internal_names) + " 为主"
     else:
         dep_text = "没有记录项目内包依赖"
     reverse = top_info.get("reverse_dependencies")
     if isinstance(reverse, list) and reverse:
-        dep_text += (
-            "；被项目内包 " + "、".join(f"`{name}`" for name in reverse[:3]) + " 依赖"
-        )
+        dep_text += "；被项目内包 " + "、".join(f"`{name}`" for name in reverse[:3]) + " 依赖"
     if external_names:
         dep_text += (
             "；标准库/第三方导入包括 "

@@ -40,6 +40,7 @@ def _is_protected(sentence: str) -> bool:
 def _split_sentences(text: str) -> list[str]:
     """Split on sentence endings without cutting dotted identifiers or titles."""
     masked = _mdutil.INLINE_CODE_RE.sub(lambda m: "＃" * len(m.group(0)), text)
+    masked = _sentences.QUOTE_SPAN_RE.sub(lambda m: "＃" * len(m.group(0)), masked)
     endings = set(_mdutil._conf().sentence_endings())
     pieces: list[str] = []
     start = 0
@@ -81,6 +82,23 @@ def dedupe_sentences(text: str) -> str:
     return _join_sentences(kept)
 
 
+def _line_pieces(text: str) -> list[str]:
+    """Sentences of one line, split the way the manuscript normalization splits them.
+
+    Deduplicating before the long-sentence split keyed the whole clause run, so two
+    chapters whose template lines differed only in a figure number kept an identical
+    trailing clause after normalization. Splitting first lets that shared clause be
+    recognized as a repeat while the chapter-specific leading clause stays.
+    """
+    pieces: list[str] = []
+    for sentence in _split_sentences(text):
+        stripped = sentence.strip()
+        if not stripped:
+            continue
+        pieces.extend(_prose_format.split_sentence_list(stripped))
+    return pieces
+
+
 def _dedupe_line(line: str, seen: set[str]) -> str:
     if (
         line.strip().startswith(">")
@@ -94,15 +112,13 @@ def _dedupe_line(line: str, seen: set[str]) -> str:
     prefix = match.group(1) if match else ""
     content = match.group(2) if match else line
     parts: list[str] = []
-    for sentence in _split_sentences(content):
-        piece = sentence.strip()
-        if not piece:
-            continue
-        key = sentence_key(piece)
-        if len(key) >= MIN_KEY_CHARS and not _is_protected(piece):
-            if key in seen:
-                continue
-            seen.add(key)
+    for piece in _line_pieces(content):
+        if not _is_protected(piece):
+            key = sentence_key(piece)
+            if len(key) >= MIN_KEY_CHARS:
+                if key in seen:
+                    continue
+                seen.add(key)
         parts.append(piece)
     if not parts:
         return ""

@@ -907,9 +907,9 @@ def render_chapter(
             lead = prose(
                 "lead",
                 (
-                    "> **本章导读**：本章由源码清单汇总而成，覆盖 "
+                    f"> **本章导读**：第{num}章围绕《{title}》的机制与边界展开，覆盖 "
                     f"{len(packages)} 个包、{ch['source_lines']:,} 行实现；"
-                    "读完应能说清这些包的职责边界与关键协作。"
+                    "读完应能说清主要机制如何调用、边界在哪里。"
                 ),
                 pkgs=len(packages),
                 lines=f"{ch['source_lines']:,}",
@@ -923,7 +923,7 @@ def render_chapter(
                 "> **术语参考**: 本章涉及的专业术语详见书末[术语表](back/glossary.md)。",
                 "",
             ]
-            out += lead_sections.goals_block(subset, tpl=tpl)
+            out += lead_sections.goals_block(subset, tpl=tpl, num=num)
             out += lead_sections.source_fence(subset, tpl=tpl)
         out += _sections(
             num, title, subset, cross, ch.get("invariant_words") or (), name, overview=overview

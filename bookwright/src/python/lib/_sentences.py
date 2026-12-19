@@ -19,6 +19,10 @@ import re
 
 from lib import _mdutil
 
+# A `「…」` quoted source fact is one unit: punctuation inside it is the source's, not
+# the book's sentence boundary, so splitters and dedupe keep the span intact.
+QUOTE_SPAN_RE = re.compile(r"「[^」\n]*」")
+
 
 def sentence_split_re() -> re.Pattern[str]:
     """Sentence boundary for the active language pack, whitespace included.
@@ -47,7 +51,9 @@ def needs_space(left: str, right: str) -> bool:
     """
     if not left or not right:
         return False
-    return bool((WORD_CHAR_RE.match(left[-1]) or left[-1] in ".!?") and WORD_CHAR_RE.match(right[0]))
+    return bool(
+        (WORD_CHAR_RE.match(left[-1]) or left[-1] in ".!?") and WORD_CHAR_RE.match(right[0])
+    )
 
 
 def _glue(left: str, right: str) -> str:
@@ -134,6 +140,7 @@ def split_sentences(text: str) -> list[str]:
     first is read from one length further left than it is.
     """
     masked = _mdutil.INLINE_CODE_RE.sub(lambda m: "＃" * len(m.group(0)), text)
+    masked = QUOTE_SPAN_RE.sub(lambda m: "＃" * len(m.group(0)), masked)
     # Dots inside identifiers (`Engine.Start`), decimals (`v1.2`) and list ordinals
     # (`2. 再读`, `**1.🟢`) are not sentence ends; mask them at equal length so slices
     # still index the original text.

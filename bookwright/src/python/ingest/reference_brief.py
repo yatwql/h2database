@@ -218,8 +218,7 @@ def section_order(include_book_overview: bool = True) -> list[dict]:
 def section_numbers(include_book_overview: bool = True) -> dict[str, int]:
     """Role -> top-level heading number for the given skeleton shape."""
     return {
-        spec["role"]: index + 1
-        for index, spec in enumerate(section_order(include_book_overview))
+        spec["role"]: index + 1 for index, spec in enumerate(section_order(include_book_overview))
     }
 
 
@@ -322,9 +321,7 @@ def _production_paths(pkgs_sorted: list) -> list[dict]:
                     {
                         "call": call,
                         "anchor": str(
-                            item.get("anchor")
-                            or _anchor(item.get("rel"), item.get("line"))
-                            or ""
+                            item.get("anchor") or _anchor(item.get("rel"), item.get("line")) or ""
                         ),
                     }
                 )
@@ -386,9 +383,7 @@ def _domains(packages: Mapping, pkgs_sorted: list, evidence: Mapping | None) -> 
     if rows:
         return rows
     clean = {
-        str(name): info
-        for name, info in (packages or {}).items()
-        if isinstance(info, Mapping)
+        str(name): info for name, info in (packages or {}).items() if isinstance(info, Mapping)
     }
     profiles = source_model.dependency_profiles(clean) if clean else {}
     for pkg, info in pkgs_sorted:
@@ -431,9 +426,7 @@ def _data_structures(pkgs_sorted: list, evidence: Mapping | None) -> list[dict]:
                     "public_api": _int(raw.get("public_api")),
                     "call_degree": _int(raw.get("call_degree")),
                     "symbol": str(raw.get("symbol") or raw.get("name") or ""),
-                    "anchor": str(
-                        raw.get("declaration_anchor") or raw.get("anchor") or ""
-                    ),
+                    "anchor": str(raw.get("declaration_anchor") or raw.get("anchor") or ""),
                     "summary": _clip(raw.get("summary") or "", 120),
                     "api": [str(item) for item in (raw.get("api") or [])[:4]],
                 }
@@ -465,7 +458,9 @@ def _data_structures(pkgs_sorted: list, evidence: Mapping | None) -> list[dict]:
     return [row for row in rows if row["name"]]
 
 
-def _risk_rows(invariants: list[dict], failures: list[dict], priority_files: set[str]) -> list[dict]:
+def _risk_rows(
+    invariants: list[dict], failures: list[dict], priority_files: set[str]
+) -> list[dict]:
     rows: list[dict] = []
     for raw in invariants:
         anchor = str(raw.get("anchor") or "")
@@ -525,58 +520,89 @@ def _priority_files(mechanisms: list[dict], units: list[dict]) -> set[str]:
 def _domain_design(domains: list[dict]) -> dict | None:
     if not domains:
         return None
-    parts = [
-        f"`{row['name']}`（{row['role_label']}，{row['lines']:,} 行、"
-        f"{row['files']} 个生产文件，被项目内包依赖 {row['fan_in']} 处，"
-        f"项目内出边 {row['internal_dependencies']} 条、外部导入 "
-        f"{row['external_dependencies']} 条）"
-        for row in domains[:3]
-    ]
-    return {"title": "依赖分层与边界", "detail": "；".join(parts),
-            "evidence": [row["name"] for row in domains[:3]]}
+    rows = domains[:3]
+    if len(rows) == 1:
+        row = rows[0]
+        detail = (
+            f"本章包 `{row['name']}` 属{row['role_label']}，项目内出边 "
+            f"{row['internal_dependencies']} 条、外部导入 {row['external_dependencies']} 条，"
+            f"被项目内包依赖 {row['fan_in']} 处。"
+        )
+    else:
+        parts = [
+            f"`{row['name']}`（{row['role_label']}，项目内出边 "
+            f"{row['internal_dependencies']} 条、外部导入 {row['external_dependencies']} 条）"
+            for row in rows
+        ]
+        detail = "；".join(parts) + "。"
+    return {"title": "依赖分层与边界", "detail": detail, "evidence": [row["name"] for row in rows]}
 
 
 def _mechanism_design(mechanisms: list[dict]) -> dict | None:
     if not mechanisms:
         return None
     item = mechanisms[0]
-    chain = " → ".join(
-        f"`{step['call']}`（`{step.get('anchor') or ''}`）"
-        for step in (item.get("flow") or []) if step.get("call")
-    )
-    sinks = "、".join(
-        f"`{sink['name']}`（`{sink['anchor']}`）" for sink in (item.get("sinks") or [])[:4]
-    )
+    flow = item.get("flow") or []
+    chains = mechanism_dossier.chains_of(item)
+    steps = max((len(chain) - 1 for chain in chains), default=max(0, len(flow) - 1))
+    groups = mechanism_dossier.sink_groups(item.get("sinks") or [])
+    owners = "、".join(f"`{row['owner'] or '独立入口'}`" for row in groups[:3])
     detail = (
-        f"机制 `{item['entry']}`（`{item['entry_anchor']}`）的主调用链为 {chain or '入口直达落点'}；"
-        f"落点包括 {sinks or '调用路径表中的终点'}，入口调用与落点实现分处不同的声明位置。"
+        f"机制 `{item['entry']}`（`{item['entry_anchor']}`）覆盖 "
+        f"{int(item.get('path_count') or 0)} 条路径与 {len(item.get('entries') or [])} 个同簇入口"
     )
-    return {"title": "多跳协作与状态收束", "detail": detail,
-            "evidence": [item["entry"], *[step.get("call") for step in (item.get("flow") or [])]]}
+    if steps:
+        detail += f"，最长链跨 {steps} 步"
+    if owners:
+        detail += f"，落点由 {len(groups)} 个实现单元承接（{owners}）"
+    detail += "。"
+    return {
+        "title": "多跳协作与状态收束",
+        "detail": detail,
+        "evidence": [item["entry"], *[step.get("call") for step in flow]],
+    }
 
 
 def _unit_design(units: list[dict]) -> dict | None:
     if not units:
         return None
     top = units[0]
-    second = units[1] if len(units) > 1 else None
-    detail = (f"`{top['name']}`（`{top['anchor']}`，{top['lines']:,} 行、"
-              f"{top['public_api']} 个公开入口、调用关联 {top['call_degree']} 条）")
-    if second is not None:
-        detail += (f"与 `{second['name']}`（`{second['anchor']}`，{second['lines']:,} 行、"
-                   f"{second['public_api']} 个公开入口）共同承载本章的数据模型")
-    return {"title": "数据结构承担状态", "detail": detail + "。",
-            "evidence": [top["name"], *([second["name"]] if second else [])]}
+    detail = (
+        f"`{top['name']}`（{top.get('kind') or 'unit'}）对外提供 {top['public_api']} 个公开入口"
+    )
+    api = [str(name) for name in (top.get("api") or [])[:3] if str(name)]
+    if api:
+        detail += "（如 " + "、".join(f"`{name}`" for name in api) + "）"
+    if len(units) > 1:
+        second = units[1]
+        detail += (
+            f"，与 `{second['name']}`（{second.get('kind') or 'unit'}，"
+            f"{second['public_api']} 个公开入口）共同承载本章的数据模型"
+        )
+    detail += f"；两者调用关联分别为 {top.get('call_degree', 0)}"
+    if len(units) > 1:
+        detail += f" 与 {units[1].get('call_degree', 0)}"
+    detail += " 条。"
+    return {
+        "title": "数据结构承担状态",
+        "detail": detail,
+        "evidence": [top["name"], *([units[1]["name"]] if len(units) > 1 else [])],
+    }
 
 
 def _risk_design(risks: list[dict], counts: Mapping) -> dict | None:
     if not risks:
         return None
-    examples = [f"`{row['anchor']}`（{row['label']}）：{row['text']}" for row in risks[:2]]
-    detail = (f"源码清单记录不变量 {counts.get('invariants', 0)} 条、失败入口 "
-              f"{counts.get('failures', 0)} 条，例如 " + "；".join(examples))
-    return {"title": "约束与失败边界", "detail": detail,
-            "evidence": [row["anchor"] for row in risks[:2]]}
+    examples = [f"`{row['anchor']}`（{row['label']}）：「{row['text']}」" for row in risks[:2]]
+    detail = (
+        f"源码清单记录不变量 {counts.get('invariants', 0)} 条、失败入口 "
+        f"{counts.get('failures', 0)} 条，例如 " + "；".join(examples)
+    )
+    return {
+        "title": "约束与失败边界",
+        "detail": detail,
+        "evidence": [row["anchor"] for row in risks[:2]],
+    }
 
 
 def _designs(brief: Mapping, limit: int) -> list[dict]:
@@ -636,13 +662,17 @@ def _brief_paths(ordered: list, evidence: Mapping | None) -> list[dict]:
     return _production_paths(ordered)
 
 
-def _brief_mechanisms(ordered: list, evidence: Mapping | None, paths: list[dict],
-                      limit: int) -> list[dict]:
+def _brief_mechanisms(
+    ordered: list, evidence: Mapping | None, paths: list[dict], limit: int
+) -> list[dict]:
     if evidence is not None and isinstance(evidence.get("mechanisms"), list):
         return [dict(row) for row in evidence["mechanisms"] if isinstance(row, Mapping)]
     return mechanism_dossier.build_mechanisms(
-        paths, _fact_rows(ordered, "invariants"), _fact_rows(ordered, "failures"),
-        limit=max(1, limit))
+        paths,
+        _fact_rows(ordered, "invariants"),
+        _fact_rows(ordered, "failures"),
+        limit=max(1, limit),
+    )
 
 
 def _brief_facts(ordered: list, evidence: Mapping | None, key: str) -> list[dict]:
@@ -659,16 +689,20 @@ def build_brief(
     generation: Mapping | None = None,
 ) -> dict:
     """Prioritized mechanism/domain brief for one chapter, all evidence-derived."""
-    clean = {str(name): info for name, info in (packages or {}).items()
-             if isinstance(info, Mapping)}
+    clean = {
+        str(name): info for name, info in (packages or {}).items() if isinstance(info, Mapping)
+    }
     ordered = list(pkgs_sorted or [])
     if not ordered and clean:
         ordered = sorted(clean.items(), key=lambda kv: (-_int(kv[1].get("lines")), str(kv[0])))
     generation = generation or {}
-    max_mechanisms = _int(generation.get("max_mechanism_overviews", DEFAULT_MAX_MECHANISMS),
-                          DEFAULT_MAX_MECHANISMS)
-    max_units = _int(generation.get("max_data_structures", DEFAULT_MAX_DATA_STRUCTURES),
-                     DEFAULT_MAX_DATA_STRUCTURES)
+    max_mechanisms = _int(
+        generation.get("max_mechanism_overviews", DEFAULT_MAX_MECHANISMS), DEFAULT_MAX_MECHANISMS
+    )
+    max_units = _int(
+        generation.get("max_data_structures", DEFAULT_MAX_DATA_STRUCTURES),
+        DEFAULT_MAX_DATA_STRUCTURES,
+    )
     max_flows = _int(generation.get("max_flow_paths", DEFAULT_MAX_FLOWS), DEFAULT_MAX_FLOWS)
     paths = _brief_paths(ordered, evidence)
     mechanisms = _brief_mechanisms(ordered, evidence, paths, max_mechanisms)
@@ -697,17 +731,13 @@ def _mechanism_paragraph(item: Mapping) -> str:
     entry = str(item.get("entry") or "")
     anchor = str(item.get("entry_anchor") or entry)
     steps = [step for step in (item.get("flow") or []) if step.get("call")]
-    chain = " → ".join(
-        f"`{step['call']}`（`{step.get('anchor') or ''}`）" for step in steps
-    )
-    sinks = "、".join(
-        f"`{sink['name']}`（`{sink['anchor']}`）" for sink in (item.get("sinks") or [])[:4]
-    )
+    chain = mechanism_dossier.chain_text(steps, anchors="endpoints")
+    sinks = mechanism_dossier.summarize_sinks(item.get("sinks") or [], max_owners=3, sample=2)
     text = f"机制 `{entry}`（`{anchor}`）记录 {_int(item.get('path_count'))} 条可解析路径"
     if chain:
         text += f"，主调用链为 {chain}"
     if sinks:
-        text += f"，落点包括 {sinks}"
+        text += f"，落点分布在 {sinks}"
     return text + "。"
 
 
@@ -716,18 +746,23 @@ def _overview_lead(cn: int, title: str, domains: list[dict], units: list[dict]) 
     lead = f"第{cn}章《{title}》覆盖 {len(domains)} 个包、{total_lines:,} 行实现。"
     domain_bits = [
         f"`{row['name']}` 属{row['role_label']}（{row['lines']:,} 行、{row['files']} 个生产文件，"
-        f"被项目内包依赖 {row['fan_in']} 处）" for row in domains[:3]
+        f"被项目内包依赖 {row['fan_in']} 处）"
+        for row in domains[:3]
     ]
     if domain_bits:
         lead += "从组件职责看，" + "；".join(domain_bits) + "。"
     unit_bits = []
     for row in units[:3]:
         summary = str(row.get("summary") or "")
-        note = (f"源码注释写明：{summary}" if summary
-                else "源码未给出职责注释，正文只按声明与入口陈述")
+        note = (
+            f"源码注释写明：「{_clip(summary, 80)}」"
+            if summary
+            else source_model.unit_responsibility(row, limit=80)
+        )
         unit_bits.append(
             f"`{row['name']}`（`{row['anchor']}`，{row['lines']:,} 行、"
-            f"{row['public_api']} 个公开入口），{note}")
+            f"{row['public_api']} 个公开入口），{note}"
+        )
     if unit_bits:
         lead += "承载状态的核心类型包括 " + "；".join(unit_bits) + "。"
     return lead
@@ -744,10 +779,14 @@ def _overview_flows(brief: Mapping, mechanisms: list[dict], max_mechanisms: int)
     for row in flows[: max(1, int(max_mechanisms))]:
         steps = " → ".join(
             f"`{step['call']}`（`{step.get('anchor') or ''}`）"
-            for step in (row.get("steps") or []) if step.get("call"))
+            for step in (row.get("steps") or [])
+            if step.get("call")
+        )
         chain = f"{steps} → " if steps else ""
-        bits.append(f"`{row['entry']}`（`{row['entry_anchor']}`）{chain}"
-                    f"`{row['sink']}`（`{row['sink_anchor']}`），{row['hops']} 跳")
+        bits.append(
+            f"`{row['entry']}`（`{row['entry_anchor']}`）{chain}"
+            f"`{row['sink']}`（`{row['sink_anchor']}`），{row['hops']} 跳"
+        )
     return "源码清单记录的关键调用路径包括 " + "；".join(bits) + "。"
 
 
@@ -758,9 +797,9 @@ def _overview_risks(risks: list[dict], counts: Mapping) -> str:
         f"不变量 {counts.get('invariants', 0)} 条、失败入口 {counts.get('failures', 0)} 条"
     ]
     if inv_rows:
-        risk_bits.append(f"不变量示例 `{inv_rows[0]['anchor']}`：{inv_rows[0]['text']}")
+        risk_bits.append(f"不变量示例 `{inv_rows[0]['anchor']}`：「{inv_rows[0]['text']}」")
     if fail_rows:
-        risk_bits.append(f"失败入口示例 `{fail_rows[0]['anchor']}`：{fail_rows[0]['text']}")
+        risk_bits.append(f"失败入口示例 `{fail_rows[0]['anchor']}`：「{fail_rows[0]['text']}」")
     if inv_rows or fail_rows:
         return "风险侧记录" + "；".join(risk_bits) + "。"
     return "源码清单未记录不变量或失败入口，风险判断只覆盖已声明的类型与调用路径。"
@@ -782,8 +821,10 @@ def format_overview(
             "本章暂无源码包可汇总；包、类型、入口坐标与依赖表在支撑附录中按空清单列出。",
             "数据与控制流没有可解析的调用路径可供引用，风险侧也没有记录不变量或失败入口。",
         ]
-    paragraphs = [_overview_lead(cn, title, domains, units),
-                  _overview_flows(brief, mechanisms, max_mechanisms)]
+    paragraphs = [
+        _overview_lead(cn, title, domains, units),
+        _overview_flows(brief, mechanisms, max_mechanisms),
+    ]
     designs = brief.get("designs") or []
     if designs:
         design_bits = [f"{row['title']}：{str(row['detail']).rstrip('。')}" for row in designs[:4]]
@@ -793,13 +834,19 @@ def format_overview(
 
 
 def _plan_ordered(packages: Mapping, model: source_model.SourceModel | None) -> tuple[dict, list]:
-    clean = {str(name): info for name, info in (packages or {}).items()
-             if isinstance(info, Mapping)}
+    clean = {
+        str(name): info for name, info in (packages or {}).items() if isinstance(info, Mapping)
+    }
     if model is not None:
         nodes = {node["name"]: node for node in model.chapter_candidates()}
-        ordered = sorted(clean.items(), key=lambda kv: (
-            -float((nodes.get(kv[0]) or {}).get("importance") or 0.0),
-            -_int(kv[1].get("lines")), str(kv[0])))
+        ordered = sorted(
+            clean.items(),
+            key=lambda kv: (
+                -float((nodes.get(kv[0]) or {}).get("importance") or 0.0),
+                -_int(kv[1].get("lines")),
+                str(kv[0]),
+            ),
+        )
     else:
         ordered = sorted(clean.items(), key=lambda kv: (-_int(kv[1].get("lines")), str(kv[0])))
     return clean, ordered
@@ -811,24 +858,35 @@ def plan_brief(packages: Mapping, model: source_model.SourceModel | None = None)
     brief = build_brief(clean, ordered)
     return {
         "priorities": brief["priorities"][:10],
-        "domains": [{key: row.get(key) for key in
-                     ("name", "role_label", "lines", "files", "fan_in", "summary")}
-                    for row in brief["domains"]],
-        "mechanisms": [{
-            "entry": row.get("entry"), "entry_anchor": row.get("entry_anchor"),
-            "path_count": row.get("path_count"),
-            "flow": [step.get("call") for step in (row.get("flow") or [])],
-            "sinks": [sink.get("name") for sink in (row.get("sinks") or [])[:6]],
-        } for row in brief["mechanisms"]],
-        "data_structures": [{key: row.get(key) for key in
-                             ("name", "package", "kind", "lines", "public_api", "anchor")}
-                            for row in brief["data_structures"][:6]],
-        "key_flows": [{key: row.get(key) for key in
-                       ("entry", "entry_anchor", "sink", "sink_anchor", "hops")}
-                      for row in brief["key_flows"][:4]],
+        "domains": [
+            {
+                key: row.get(key)
+                for key in ("name", "role_label", "lines", "files", "fan_in", "summary")
+            }
+            for row in brief["domains"]
+        ],
+        "mechanisms": [
+            {
+                "entry": row.get("entry"),
+                "entry_anchor": row.get("entry_anchor"),
+                "path_count": row.get("path_count"),
+                "flow": [step.get("call") for step in (row.get("flow") or [])],
+                "sinks": [sink.get("name") for sink in (row.get("sinks") or [])[:6]],
+            }
+            for row in brief["mechanisms"]
+        ],
+        "data_structures": [
+            {
+                key: row.get(key)
+                for key in ("name", "package", "kind", "lines", "public_api", "anchor")
+            }
+            for row in brief["data_structures"][:6]
+        ],
+        "key_flows": [
+            {key: row.get(key) for key in ("entry", "entry_anchor", "sink", "sink_anchor", "hops")}
+            for row in brief["key_flows"][:4]
+        ],
         "risk_counts": brief["risk_counts"],
         "expected_sections": brief["expected_sections"],
         "diagram_types": brief["diagram_types"],
     }
-
-
