@@ -190,6 +190,7 @@
    "generation.max_walkthrough_units": "ingest/chapter_body.py",
    "generation.max_flow_paths": "ingest/chapter_body.py",
    "generation.max_mechanism_overviews": "ingest/reference_brief.py",
+   "generation.max_section_excerpts": "ingest/design_sections.py",
    "limits.docs.limit": "audit/style_schema.py",
    "limits.docs.warn": "audit/file_length.py",
    "limits.manuscript.limit": "audit/style_schema.py",
