@@ -36,24 +36,53 @@ def _books_module():
     return _books
 
 
-def _book_root() -> str:
-    """The book this checkout runs on: `BOOK_ROOT`, else the container's one book.
+def _tracked_books() -> list[str]:
+    """Container books recorded in the checkout's git index: the test fixtures."""
+    _books = _books_module()
+    repo = os.path.dirname(TOOLCHAIN_ROOT)
+    try:
+        done = subprocess.run(
+            [
+                "git",
+                "-C",
+                repo,
+                "ls-files",
+                "--",
+                "bookwright/books/*/meta/book.toml",
+                "bookwright/books/*/book.toml",
+            ],
+            capture_output=True,
+            text=True,
+            timeout=10,
+        )
+    except (OSError, subprocess.SubprocessError):
+        return []
+    roots: list[str] = []
+    for rel in done.stdout.splitlines():
+        root = os.path.dirname(os.path.dirname(os.path.join(repo, rel.strip())))
+        if _books.config_file_of(root) and root not in roots:
+            roots.append(os.path.abspath(root))
+    return sorted(roots)
 
-    The toolchain tree and the book used to be the same directory. They are not any
-    more (a tree may hold several books under `books/`), and a test that means "this
-    book" must not hand the loader the tree.
+
+def _book_root() -> str:
+    """The book this checkout runs on: `BOOK_ROOT`, else the checked-in book.
+
+    Tests never read the operator's production ``books/.active`` marker: a test run
+    must not change meaning with whichever book the operator selected last, and an
+    untracked generated book in the container must not become the fixture either.
     """
     _books = _books_module()
 
     override = os.environ.get("BOOK_ROOT")
     if override and _books.config_file_of(override):
         return os.path.abspath(override)
+    tracked = _tracked_books()
+    if tracked:
+        return tracked[0]
     books = _books.container_books(TOOLCHAIN_ROOT)
     if len(books) == 1:
         return books[0]
-    remembered = _books.active_book(TOOLCHAIN_ROOT)
-    if remembered:
-        return remembered
     return TOOLCHAIN_ROOT
 
 
@@ -95,6 +124,10 @@ def isolate() -> None:
         pass
     os.environ["BOOK_LOG_DIR"] = os.path.join(_ISOLATION_DIR, "logs")
     os.environ["BOOK_LLM_OFFLINE"] = "1"
+    active_file = os.path.join(_ISOLATION_DIR, "active-book")
+    with open(active_file, "w", encoding="utf-8") as fh:
+        fh.write(os.path.basename(BOOK_ROOT) + "\n")
+    os.environ["BOOK_ACTIVE_FILE"] = active_file
     # Python children inherit the guard through a generated sitecustomize.
     shim = os.path.join(_ISOLATION_DIR, "shim")
     os.makedirs(shim, exist_ok=True)
