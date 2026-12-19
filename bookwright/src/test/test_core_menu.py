@@ -84,9 +84,13 @@ class AliasesTest(unittest.TestCase):
         entries = {key: action for key, action, _label in menu.entries(menu.SOURCE_SCREEN)}
         self.assertEqual(entries.get("4"), "plan-chapters")
 
-    def test_the_source_screen_offers_standalone_longform_review(self):
-        entries = {key: action for key, action, _label in menu.entries(menu.SOURCE_SCREEN)}
-        self.assertEqual(entries.get("5"), "longform-review")
+    def test_the_quality_screen_offers_standalone_longform_review(self):
+        source = {key: action for key, action, _label in menu.entries(menu.SOURCE_SCREEN)}
+        self.assertNotIn("longform-review", source.values())
+        entries = {key: (action, label) for key, action, label in menu.entries("quality")}
+        self.assertEqual(entries.get("6", ("", ""))[0], "longform-review")
+        self.assertIn("LLM", entries["6"][1])
+        self.assertIn("计费", entries["6"][1])
         self.assertTrue(menu.is_llm("longform-review"))
 
     def test_the_config_screen_offers_template_sync(self):

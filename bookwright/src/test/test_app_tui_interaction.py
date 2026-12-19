@@ -250,8 +250,8 @@ class TuiInteractionTest(unittest.TestCase):
         self.assertTrue(self.kwargs[0].get("force"))
         self.assertIn("--force", out)
 
-    def test_longform_review_runs_from_the_source_screen_without_confirmation(self):
-        code, out = self.press("1", "5")
+    def test_longform_review_runs_from_the_quality_screen_without_confirmation(self):
+        code, out = self.press("7", "6")
         self.assertEqual(code, 0)
         self.assertEqual(self.calls, ["longform-review"])
         self.assertIn("longform-review", out)
