@@ -31,6 +31,7 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from lib import _config, _deps, _errors, _fsutil, _mdutil, _sourceclass
+from lib._llm_contract import BOILERPLATE_PATTERNS, UNIVERSAL_CLEANUP_RE
 
 DATA_KINDS = frozenset({"const", "constant", "var", "variable", "val", "static", "field"})
 FUNCTION_KINDS = frozenset({"function", "func", "method", "fn", "constructor", "proto"})
@@ -173,19 +174,6 @@ UNIT_TABLE_HEADER_RE = re.compile(
     r"\|\s*(?:类型|函数)\s*\|\s*行数\s*\|\s*(?:公开方法|公开入口)\s*\|"
 )
 UNIT_ROW_RE = re.compile(r"^\|\s*`([^`]+)`\s*\|\s*([\d,]+)\s*\|\s*(\d+)\s*\|\s*([^|]*)\|")
-
-
-BOILERPLATE_PHRASES = (
-    "共同构成",
-    "职责摘要与接口是理解",
-    "这条链把",
-    "设计取舍与风险集中在",
-    "调用方沿这些入口进入",
-    "子系统协作围绕",
-    "流程约束与失败点落在",
-    "权衡集中在约束与失败处理",
-    "这类约束把实现自由度换成",
-)
 
 
 def _int(value: object) -> int:
@@ -397,6 +385,29 @@ def _check_chapter_tables(
                 chapter,
                 f"{name}: public entries {methods} != inventory {sorted(expected)}",
             )
+    _check_unit_table_order(text, chapter, violations)
+
+
+def _check_unit_table_order(text: str, chapter: str, violations: list[dict]) -> None:
+    """A table presented as scale-ordered must have non-increasing line counts."""
+    lines = text.splitlines()
+    for index, line in enumerate(lines):
+        if not UNIT_TABLE_HEADER_RE.search(line):
+            continue
+        counts: list[int] = []
+        cursor = index + 2
+        while cursor < len(lines) and lines[cursor].strip().startswith("|"):
+            cells = [cell.strip() for cell in lines[cursor].strip().strip("|").split("|")]
+            if len(cells) >= 2:
+                counts.append(_int(cells[1]))
+            cursor += 1
+        if any(right > left for left, right in zip(counts, counts[1:], strict=False)):
+            _add(
+                violations,
+                "table-order",
+                chapter,
+                "unit table is not ordered by lines descending: " + str(counts),
+            )
 
 
 def _check_overview_row(
@@ -481,6 +492,7 @@ def _check_chapter_prose(
             )
     _check_path_contradiction(text, prose, chapter, violations)
     _check_generated_fragments(text, chapter, violations)
+    _check_rank_claims(text, chapter, inventory, violations)
     _check_cross_index(text, chapter, number, violations)
 
 
@@ -552,23 +564,107 @@ def _check_path_contradiction(text: str, prose: str, chapter: str, violations: l
         )
 
 
+MAX_FILE_RE = re.compile(r"最大文件\s*`([^`]+)`\s*(?:为|有)\s*([\d,]+)\s*行")
+MAX_UNIT_RE = re.compile(r"最大(?:的)?类型\s*`?([A-Za-z_]\w*)`?")
+
+
+def _check_rank_claims(
+    text: str, chapter: str, inventory: dict, violations: list[dict]
+) -> None:
+    """Check explicit largest-file/unit claims against the owned package's inventory."""
+    owned = _chapter_owned_package(chapter)
+    packages = inventory.get("packages") if isinstance(inventory, dict) else {}
+    raw = packages.get(owned) if owned and isinstance(packages, dict) else None
+    if not isinstance(raw, dict):
+        return
+    file_lines = raw.get("file_lines") if isinstance(raw.get("file_lines"), dict) else {}
+    if file_lines:
+        best = max(file_lines.items(), key=lambda item: (int(item[1] or 0), str(item[0])))
+        for match in MAX_FILE_RE.finditer(text):
+            claimed = match.group(1).split("/")[-1]
+            count = _int(match.group(2))
+            if claimed != best[0].split("/")[-1] or count != int(best[1] or 0):
+                _add(
+                    violations,
+                    "fact-claim",
+                    chapter,
+                    f"largest file claim {claimed}/{count} != {best[0]}/{best[1]}",
+                )
+    for match in MAX_UNIT_RE.finditer(text):
+        claimed = match.group(1)
+        units = [
+            row
+            for row in (raw.get("classes") or raw.get("key_classes") or [])
+            if isinstance(row, dict) and row.get("name")
+        ]
+        if not units:
+            continue
+        best_unit = max(units, key=lambda row: (int(row.get("lines") or 0), str(row.get("name"))))
+        if claimed != str(best_unit.get("name")):
+            _add(
+                violations,
+                "fact-claim",
+                chapter,
+                f"largest type claim {claimed} != {best_unit.get('name')}",
+            )
+
+
 def _check_generated_fragments(text: str, chapter: str, violations: list[dict]) -> None:
-    """Catch degraded template prose, empty checklist items and half explanations."""
+    """Catch degraded template prose, empty headings/labels and half explanations."""
     body = _mdutil.strip_fences(text)
     body = re.sub(r"`[^`\n]*`", "", body)
-    for phrase in BOILERPLATE_PHRASES:
-        if phrase in body:
+    for pattern in BOILERPLATE_PATTERNS:
+        match = re.search(pattern, body)
+        if match:
             _add(
                 violations,
                 "boilerplate-prose",
                 chapter,
-                f"generic template sentence: {phrase}",
+                f"generic template sentence: {match.group(0)}",
             )
             break
+    _check_empty_headings(text, chapter, violations)
+    if "：—" in body or ": —" in body:
+        _add(violations, "placeholder-dash", chapter, "placeholder `：—` left in prose")
+    cleanup = UNIVERSAL_CLEANUP_RE.search(body)
+    if cleanup:
+        _add(
+            violations,
+            "unproven-cleanup-claim",
+            chapter,
+            f"universal failure cleanup claim: {cleanup.group(0)}",
+        )
     if re.search(r"(?m)^\s*\d+\.\s*$", body):
         _add(violations, "empty-item", chapter, "numbered checklist item has no text")
     if re.search(r"(?m)\*\*为什么\*\*\s*[:：]\s*$", body):
         _add(violations, "half-explanation", chapter, "misconception has no 为什么 answer")
+
+
+def _check_empty_headings(text: str, chapter: str, violations: list[dict]) -> None:
+    """A bold section label must be followed by content before the next label/heading."""
+    lines = text.splitlines()
+    for index, line in enumerate(lines):
+        stripped = line.strip()
+        if not re.match(r"^\*\*[^*]+\*\*$", stripped):
+            continue
+        cursor = index + 1
+        empty = True
+        while cursor < len(lines):
+            nxt = lines[cursor].strip()
+            if not nxt:
+                cursor += 1
+                continue
+            if re.match(r"^#{1,5}\s+\S", nxt) or re.match(r"^\*\*[^*]+\*\*$", nxt):
+                break
+            empty = False
+            break
+        if empty:
+            _add(
+                violations,
+                "empty-heading",
+                chapter,
+                f"label has no content: {stripped[:60]}",
+            )
 
 
 def _check_cross_index(text: str, chapter: str, number: int, violations: list[dict]) -> None:
@@ -596,7 +692,7 @@ def _check_cross_index(text: str, chapter: str, number: int, violations: list[di
         if not sharing or len(sharing) < 2:
             continue
         referenced = {int(token) for token in re.findall(r"第(\d+)章", cell)}
-        missing = [other for other in sharing if other != number and other not in referenced]
+        missing = [owner for owner in sharing if owner not in referenced]
         if missing:
             _add(
                 violations,

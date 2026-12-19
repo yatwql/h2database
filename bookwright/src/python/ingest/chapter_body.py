@@ -22,15 +22,27 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from api_sections import api_section
 from chapter_sections import (
-    _aspect_sections,
+    _aspect_sections as _aspect_sections,
+)
+from chapter_sections import (
     _checklist_sections,
-    _tradeoff_sections,
+    _pitfalls_sections,
     exercise_block,
     external_dependencies,
     internal_dependencies,
 )
+from chapter_sections import (
+    _tradeoff_sections as _tradeoff_sections,
+)
 from factblocks import mark_block as _gen
-from ingest import architecture, design_sections, lead_sections, overview_sections, source_model
+from ingest import (
+    architecture,
+    design_sections,
+    lead_sections,
+    overview_sections,
+    reference_brief,
+    source_model,
+)
 from lib import _mdutil
 from lib._lazy import config as _config
 from risk_sections import risk_sections
@@ -166,6 +178,64 @@ def _table(headers: list[str], rows: list[list[str]]) -> list[str]:
     return _mdutil.table(headers, rows, MAX_TABLE_ROWS)
 
 
+def _has_overview(ctx: dict) -> bool:
+    """Whether the whole-book overview block renders in this chapter (first chapter only)."""
+    overview = ctx.get("overview")
+    if not isinstance(overview, dict):
+        return False
+    first = str(overview.get("first_chapter") or "")
+    chapter_file = str(ctx.get("chapter_file") or "")
+    return not (first and chapter_file and chapter_file != first)
+
+
+def _narrative_sections(cn: int, ctx: dict, out: list[str]) -> int:
+    """Mechanism-first narrative sections; returns the next free heading number."""
+    out += _mechanism_overview_sections(cn, ctx, 1)
+    out += _design_sections(cn, ctx, 2)
+    out += _longform_sections(cn, ctx, 3)
+    out += _deep_dive_sections(cn, ctx, 0, number=5)
+    return 6
+
+
+def _appendix_sections(cn: int, packages: dict, ctx: dict, out: list[str], number: int) -> int:
+    """Supporting appendices: tables, coordinates and diagrams after the narrative."""
+    numbers = ctx["sections"]
+    map_no = int(numbers.get("module_map", number))
+    types_no = int(numbers.get("core_types", map_no + 1))
+    out += _map_sections(cn, packages, ctx, map_no=map_no, types_no=types_no)
+    api_no = int(numbers.get("api_coords", types_no + 1))
+    out += _api_sections(cn, ctx, number=api_no, types_number=types_no)
+    out += risk_sections(cn, ctx, table=_table, mark=_gen, cap=MAX_TABLE_ROWS, parent=api_no)
+    reading_no = int(numbers.get("reading_path", api_no + 1))
+    deps_no = int(numbers.get("dependencies", reading_no + 1))
+    cross_num, cross_name = ctx["cross"]
+    reading, _ = _reading_sections(
+        cn, cross_num, cross_name, ctx, reading_no=reading_no, deps_no=deps_no
+    )
+    out += reading
+    next_no = deps_no + (1 if any(f"## {cn}.{deps_no} " in line for line in reading) else 0)
+    overview_lines = _overview_sections(cn, ctx, next_no)
+    if overview_lines:
+        out += overview_lines
+        next_no += 1
+    return next_no
+
+
+def _support_sections(cn: int, packages: dict, ctx: dict, out: list[str], number: int) -> None:
+    """Pitfalls, terms, summary/exercises, checklist/cross-index/further extensions."""
+    out += _pitfalls_sections(cn, ctx, number)
+    number += 1
+    terms, next_no = lead_sections.term_sections(
+        cn, packages, number, hits=_glossary_hits, cited=glossary_terms_for_chapter, tpl=tpl
+    )
+    if terms:
+        out += terms
+        number = next_no
+    out += _summary_sections(cn, packages, ctx, number)
+    number += 2
+    out += _checklist_sections(cn, packages, ctx, number, checklist_no=number)
+
+
 def _sections(
     cn: int,
     title: str,
@@ -175,52 +245,56 @@ def _sections(
     source_name: str = "",
     overview: dict | None = None,
 ) -> list[str]:
-    """Render the body sections for one chapter number.
+    """Render the body sections in mechanism-first order.
 
-    The numbers every section quotes are computed once in `_chapter_context`;
-    the body is then assembled section group by section group, so each helper
-    reads the same facts the previous group printed instead of deriving them
-    again.
-
-    `invariant_words` is the word list the adapter's comment scan matched; the
-    invariant block quotes it, and it is empty for a language that records no comment
-    invariants.
+    Narrative sections (mechanism overview, design synthesis, flows, trade-offs and
+    walkthrough) come first; package/type/API/dependency tables and diagrams follow as
+    supporting appendices. Section numbers are assigned from the `reference_brief`
+    skeleton; conditional blocks advance the counter only when they emit a heading.
     """
     pkgs_sorted = _ranked_packages(packages)
     total_lines = sum(p["lines"] for p in packages.values()) or 1
-    cross_num, cross_name = cross
     ctx = _chapter_context(cn, packages, pkgs_sorted, total_lines, invariant_words, source_name)
     ctx["cross"] = cross
     ctx["chapter_title"] = title
     ctx["chapter_file"] = source_name
     ctx["overview"] = overview
-    out = _map_sections(cn, packages, ctx)
-    out += _api_sections(cn, ctx)
-    out += risk_sections(cn, ctx, table=_table, mark=_gen, cap=MAX_TABLE_ROWS)
-    reading, cn_tradeoff = _reading_sections(cn, cross_num, cross_name, ctx)
-    out += reading
-    overview_lines = _overview_sections(cn, ctx, cn_tradeoff)
-    if overview_lines:
-        out += overview_lines
-        cn_tradeoff += 1
-    out += _tradeoff_sections(cn, ctx, cn_tradeoff)
-    out += _deep_dive_sections(cn, ctx, cn_tradeoff)
-    next_no = cn_tradeoff + 3
-    design = _design_sections(cn, ctx, next_no)
-    if design:
-        out += design
-        next_no += 1
-    longform = _longform_sections(cn, ctx, next_no)
-    if longform:
-        out += longform
-        next_no += 2
-    terms, next_no = lead_sections.term_sections(
-        cn, packages, next_no, hits=_glossary_hits, cited=glossary_terms_for_chapter, tpl=tpl
+    ctx["sections"] = {
+        spec["role"]: index + 1
+        for index, spec in enumerate(
+            reference_brief.section_order(include_book_overview=_has_overview(ctx))
+        )
+    }
+    out: list[str] = []
+    number = _narrative_sections(cn, ctx, out)
+    number = _appendix_sections(cn, packages, ctx, out, number)
+    _support_sections(cn, packages, ctx, out, number)
+    return out
+
+
+def _mechanism_overview_sections(cn: int, ctx: dict, number: int) -> list[str]:
+    """The chapter's narrative lead: what the components do and how the mechanisms move."""
+    brief = reference_brief.build_brief(
+        ctx.get("packages") or {},
+        ctx.get("pkgs_sorted") or [],
+        evidence=_evidence_for(ctx),
+        generation=_generation(),
     )
-    out += terms
-    out += _summary_sections(cn, packages, ctx, next_no)
-    out += _aspect_sections(cn, ctx, next_no)
-    out += _checklist_sections(cn, packages, ctx, next_no)
+    ctx["brief"] = brief
+    intro = tpl(
+        "mechanism_overview_intro",
+        "本章先按机制解释 {pkgs} 个包（{sig}）的分工与数据、控制流，再给出不变量、风险与设计取舍；包表、类型表与入口坐标作为支撑附录列在后面。",
+        **ctx.get("facts_intro") or {},
+    )
+    paragraphs = reference_brief.format_overview(
+        cn,
+        str(ctx.get("chapter_title") or ""),
+        brief,
+        max_mechanisms=int(_generation().get("max_mechanism_overviews", 3)),
+    )
+    out = [f"## {cn}.{number} 机制总览", "", intro, ""]
+    for paragraph in paragraphs:
+        out += [paragraph, ""]
     return out
 
 
@@ -367,23 +441,25 @@ def _longform_sections(cn: int, ctx: dict, number: int) -> list[str]:
     )
 
 
-def _map_sections(cn: int, packages: dict, ctx: dict) -> list[str]:
-    """§1 module map and §2 core types: what the chapter is made of."""
+def _map_sections(
+    cn: int, packages: dict, ctx: dict, *, map_no: int = 1, types_no: int = 2
+) -> list[str]:
+    """Module map and core types appendices: what the chapter is made of."""
     facts = ctx["facts"]
     facts_intro = ctx["facts_intro"]
     pkgs_sorted = ctx["pkgs_sorted"]
     if not packages:
         return [
-            f"## {cn}.1 模块版图",
+            f"## {cn}.{map_no} 模块版图",
             "",
             *_gen("packages", ["本章暂无源码包可列出。"]),
-            f"## {cn}.2 核心类型",
+            f"## {cn}.{types_no} 核心类型",
             "",
             "本章暂无公开类型可列出。",
         ]
     L: list[str] = []
     L += [
-        f"## {cn}.1 模块版图",
+        f"## {cn}.{map_no} 模块版图",
         "",
         tpl("map_intro", "本章覆盖 {pkgs} 个包、{lines} 行实现。", **facts_intro),
         "",
@@ -423,7 +499,7 @@ def _map_sections(cn: int, packages: dict, ctx: dict) -> list[str]:
         else "每个包取规模最大的若干类型，列出规模、公开方法数与自述职责。"
     )
     L += [
-        f"## {cn}.2 核心类型",
+        f"## {cn}.{types_no} 核心类型",
         "",
         tpl("types_intro_single" if single else "types_intro", fallback, **facts),
         "",
@@ -431,11 +507,19 @@ def _map_sections(cn: int, packages: dict, ctx: dict) -> list[str]:
     for idx, (pkg, info) in enumerate(pkgs_sorted, start=1):
         if not info["key_classes"]:
             continue
-        classes = info["key_classes"][: int(_generation().get("max_classes_per_package", 6))]
+        classes = sorted(
+            info["key_classes"][: int(_generation().get("max_classes_per_package", 6))],
+            key=lambda c: (-int(c.get("lines") or 0), str(c.get("name") or "")),
+        )
         types = [c for c in classes if source_model.unit_kind(c) in ("type", "unknown")]
         functions = [c for c in classes if source_model.unit_kind(c) == "function"]
         constants = [c for c in classes if source_model.unit_kind(c) == "const"]
-        L += [f"### {cn}.2.{idx} `{pkg}`", "", lead_sections.type_narrative(pkg, classes), ""]
+        L += [
+            f"### {cn}.{types_no}.{idx} `{pkg}`",
+            "",
+            lead_sections.type_narrative(pkg, classes),
+            "",
+        ]
         if types:
             L += _gen(
                 f"types-{idx}",
@@ -493,15 +577,31 @@ def _map_sections(cn: int, packages: dict, ctx: dict) -> list[str]:
     return L
 
 
-def _api_sections(cn: int, ctx: dict) -> list[str]:
-    """§3 entries and coordinates; the assembly lives in `ingest/api_sections`."""
+def _api_sections(cn: int, ctx: dict, *, number: int = 3, types_number: int = 2) -> list[str]:
+    """API entries and coordinates appendix; the assembly lives in `ingest/api_sections`."""
     return api_section(
-        cn, ctx, tpl=tpl, table=_table, mark=_gen, dep_count=info_dep_count, max_rows=MAX_TABLE_ROWS
+        cn,
+        ctx,
+        tpl=tpl,
+        table=_table,
+        mark=_gen,
+        dep_count=info_dep_count,
+        max_rows=MAX_TABLE_ROWS,
+        number=number,
+        types_number=types_number,
     )
 
 
-def _reading_sections(cn: int, cross_num: str, cross_name: str, ctx: dict) -> tuple[list[str], int]:
-    """§4 reading path and §5 dependency direction; also picks the trade-off number.
+def _reading_sections(
+    cn: int,
+    cross_num: str,
+    cross_name: str,
+    ctx: dict,
+    *,
+    reading_no: int = 4,
+    deps_no: int = 5,
+) -> tuple[list[str], int]:
+    """Reading path and dependency-direction appendices; returns the next free number.
 
     The dependency table separates project-internal package edges from standard-library
     or third-party imports, so readers do not mistake an external import for coupling
@@ -517,8 +617,15 @@ def _reading_sections(cn: int, cross_num: str, cross_name: str, ctx: dict) -> tu
     external = external_dependencies(top_info)
     L: list[str] = []
     first_pkg = pkgs_sorted[0][0] if pkgs_sorted else top_pkg
-    last_pkg = pkgs_sorted[-1][0] if pkgs_sorted else top_pkg
-    last_lines = pkgs_sorted[-1][1].get("lines", 0) if pkgs_sorted else 0
+    if len(pkgs_sorted) > 1:
+        last_pkg, last_info = min(
+            pkgs_sorted,
+            key=lambda item: (int(item[1].get("lines") or 0), item[0]),
+        )
+        last_lines = int(last_info.get("lines") or 0)
+    else:
+        last_pkg = pkgs_sorted[-1][0] if pkgs_sorted else top_pkg
+        last_lines = pkgs_sorted[-1][1].get("lines", 0) if pkgs_sorted else 0
     if internal:
         internal_head = next(iter(internal))
         step2 = (
@@ -547,10 +654,11 @@ def _reading_sections(cn: int, cross_num: str, cross_name: str, ctx: dict) -> tu
         )
     else:
         steps.append(
-            f"3. 最后按 §{cn}.3 的坐标表补读 `{last_pkg}` 的其余实现，关注容量与失败路径。"
+            f"3. 最后按 {reference_brief.section_ref('api_coords', cn)} 的坐标表补读 "
+            f"`{last_pkg}` 的其余实现，关注容量与失败路径。"
         )
     L += [
-        f"## {cn}.4 阅读路径",
+        f"## {cn}.{reading_no} 阅读路径",
         "",
         tpl("path_intro", "从 `{top}` 先读骨架类，再沿依赖下钻。", **facts),
         "",
@@ -577,7 +685,7 @@ def _reading_sections(cn: int, cross_num: str, cross_name: str, ctx: dict) -> tu
         top_external = ", ".join(f"`{d}`" for d, _n in list(external_deps.items())[:4]) or "—"
         dep_rows.append([f"`{pkg}`", top_internal, top_external])
     if dep_rows:
-        L += [f"## {cn}.5 依赖方向", ""]
+        L += [f"## {cn}.{deps_no} 依赖方向", ""]
         L += _gen(
             "deps",
             [
@@ -589,9 +697,9 @@ def _reading_sections(cn: int, cross_num: str, cross_name: str, ctx: dict) -> tu
                 *_table(["包", "项目内依赖（前 4）", "外部依赖（前 4，标准库/第三方）"], dep_rows),
             ],
         )
-        cn_tradeoff = 6
+        cn_tradeoff = deps_no + 1
     else:
-        cn_tradeoff = 5
+        cn_tradeoff = deps_no
     return L, cn_tradeoff
 
 
@@ -629,8 +737,10 @@ def _walkthrough_paragraphs(cn: int, pkgs_sorted: list) -> list[str]:
     )
 
 
-def _deep_dive_sections(cn: int, ctx: dict, cn_tradeoff: int) -> list[str]:
-    """§N deep reading: evidence numbers plus unit-covered source walkthroughs."""
+def _deep_dive_sections(
+    cn: int, ctx: dict, cn_tradeoff: int, *, number: int | None = None
+) -> list[str]:
+    """Deep reading: evidence numbers plus unit-covered source walkthroughs."""
     facts = ctx["facts"]
     top_info = ctx["top_info"]
     big = ctx["big"]
@@ -639,13 +749,15 @@ def _deep_dive_sections(cn: int, ctx: dict, cn_tradeoff: int) -> list[str]:
     pkgs_sorted = ctx["pkgs_sorted"]
     internal = internal_dependencies(top_info)
     external = external_dependencies(top_info)
+    heading_no = cn_tradeoff + 2 if number is None else int(number)
+    api_ref = reference_brief.section_ref("api_coords", cn)
     L: list[str] = []
     share = round(100 * top_info.get("lines", 0) / max(1, total_lines))
-    L += [f"## {cn}.{cn_tradeoff + 2} 深读要点", ""]
+    L += [f"## {cn}.{heading_no} 深读要点", ""]
     deep_items = _templates().get("deep_dive")
     if not isinstance(deep_items, list):
         deep_items = [
-            "- `{top}` 占本章 {share}% 的包实现行数，公开单元 {units} 个；坐标见 §{num}.3。",
+            "- `{top}` 占本章 {share}% 的包实现行数，公开单元 {units} 个；坐标见 {api_ref}。",
             "- 项目内依赖 {deps} 个、外部/标准库导入 {external} 个；反向依赖只按项目内包图统计。",
             "- 主单元 `{big}` 有 {methods} 个公开入口、调用关联 {degree} 条。",
         ]
@@ -672,6 +784,7 @@ def _deep_dive_sections(cn: int, ctx: dict, cn_tradeoff: int) -> list[str]:
             "files": top_info.get("files", 0),
             "prefix": prefix if prefix != "unknown" else "外部依赖",
             "scope": scope,
+            "api_ref": api_ref,
         }
         line = str(item)
         with contextlib.suppress(KeyError, IndexError):
@@ -690,7 +803,7 @@ def _deep_dive_sections(cn: int, ctx: dict, cn_tradeoff: int) -> list[str]:
             if fallback:
                 walkthrough = [fallback, *walkthrough]
     if walkthrough:
-        L += ["", f"### {cn}.{cn_tradeoff + 2}.1 源码精读", ""]
+        L += ["", f"### {cn}.{heading_no}.1 源码精读", ""]
         for paragraph in walkthrough:
             L += [paragraph, ""]
     else:
@@ -715,6 +828,8 @@ def _summary_sections(cn: int, packages: dict, ctx: dict, cn_summary: int) -> li
         lines=f"{total_lines:,}",
         top=top_pkg,
     )
+    api_ref = reference_brief.section_ref("api_coords", cn)
+    types_ref = reference_brief.section_ref("core_types", cn)
     L += [
         f"## {cn}.{cn_summary} 本章小结",
         "",
@@ -725,8 +840,8 @@ def _summary_sections(cn: int, packages: dict, ctx: dict, cn_summary: int) -> li
             f"{source_model.public_api_count(big)} 个公开入口构成主干，"
             f"记录项目内依赖 {len(internal)} 个、标准库/第三方导入 {len(external)} 个。"
         ),
-        f"- 关键入口与源码坐标见 §{cn}.3。",
-        f"- 职责描述取自源码注释；未注释的单元在 §{cn}.2 表格中标为 —。",
+        f"- 关键入口与源码坐标见 {api_ref}。",
+        f"- 职责描述取自源码注释；未注释的单元在 {types_ref} 表格中标为 —。",
         "",
     ]
 

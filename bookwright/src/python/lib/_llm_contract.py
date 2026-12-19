@@ -113,12 +113,30 @@ BOILERPLATE_PATTERNS = (
     r"子系统协作围绕",
     r"为理解.{0,16}(?:奠定|提供).{0,8}基础",
     r"整体(?:设计|架构).{0,10}(?:清晰|合理|值得学习)",
+    r"这类约束把实现自由度换成",
 )
 # Absolute/ranking claims the evidence never states: the blind review caught invented
 # claims such as an "only public entry" or "largest component" that the facts contradict.
 ABSOLUTE_CLAIM_RE = re.compile(
-    r"(唯一(?:的)?(?:公开入口|入口|主入口|类型)?|仅有|只有|最大(?:的)?|最多(?:的)?|"
-    r"最小(?:的)?|最少(?:的)?|排名第[一1]|之首|居首|首位|最高|最低)"
+    r"(?:唯一(?:的)?(?:公开入口|入口|主入口|类型|方法|路径|实现|单元|组件)|"
+    r"(?:仅|只)有(?:这|一|一个|该|此)?(?:个)?(?:公开)?(?:入口|类型|方法|字段|路径|实现|功能|角色)|"
+    r"仅为(?:这|该|此)?(?:一|二|三|四|五|六|两|几)?(?:个)?(?:导出)?(?:字段|入口|方法|类型|路径)|"
+    r"最大(?:的)?(?:公开)?(?:类型|文件|包|组件|单元|入口)|最多(?:的)?(?:公开)?(?:入口|类型|方法)|"
+    r"最小(?:的)?(?:类型|文件|包|单元)|最少(?:的)?(?:入口|类型|方法)|"
+    r"排名第[一1]|之首|居首|首位|最高|最低)"
+)
+# A universal cleanup claim (`every failure branch closes`, `任一环节失败都关闭`) is
+# only true when the source shows every branch doing it; a single close call on one path
+# does not prove the others, so the claim is rejected unless the facts state it verbatim.
+UNIVERSAL_CLEANUP_RE = re.compile(
+    r"(?:(?:所有|全部|每一|每个|各个?|任一|任一步|无论哪一).{0,14}(?:失败|出错|分支|路径)"
+    r".{0,18}(?:close|cleanup|close\(|关闭|清理|释放|回滚)|"
+    r"(?:各步|每一步|全部)(?:失败|出错).{0,18}(?:close|关闭|清理|释放)|"
+    r"all\s+(?:failure\s+)?(?:branches?|paths?)\s+.{0,12}(?:close|cleanup))",
+    re.IGNORECASE,
+)
+KNOWN_TYPE_RE = re.compile(
+    r"\b(?:type|class|struct|interface|trait|enum|record|object|union)\s+([A-Za-z_]\w*)"
 )
 FRAGMENT_MARKERS = ("为什么：", "为什么:", "原因：", "原因:", "依据：", "依据:")
 
@@ -303,6 +321,11 @@ def _claim_problems(text: str, facts: dict) -> list[str]:
         if phrase and phrase not in allowed:
             problems.append(f"unverified absolute/ranking claim: {phrase}")
             break
+    for match in UNIVERSAL_CLEANUP_RE.finditer(text):
+        phrase = match.group(0)
+        if phrase and phrase not in allowed:
+            problems.append(f"unproven failure-branch cleanup claim: {phrase}")
+            break
     return problems
 
 
@@ -348,7 +371,7 @@ def check(task: str, text: str, facts: dict) -> list[str]:
         if invented:
             problems.append("numbers absent from the facts: " + ", ".join(invented))
     references = fact_references(facts)
-    if references and not any(reference in body for reference in references):
+    if references and not _cites_any(body, facts):
         problems.append(
             "carries none of the facts' symbols or source coordinates: " + ", ".join(references[:3])
         )
@@ -372,6 +395,7 @@ CAMEL_RE = re.compile(r"\b([A-Z][A-Za-z0-9]*[A-Z][A-Za-z0-9]*)\b")
 STOP_IDENTIFIERS = frozenset(
     {
         "API",
+        "CLI",
         "LLM",
         "JSON",
         "HTML",
@@ -381,6 +405,8 @@ STOP_IDENTIFIERS = frozenset(
         "HTTP",
         "URL",
         "ID",
+        "Interface",
+        "MVCC",
         "Go",
         "Java",
         "Python",
@@ -389,10 +415,69 @@ STOP_IDENTIFIERS = frozenset(
         "C",
     }
 )
+DOTTED_PREFIX_RE = re.compile(r"(?<![A-Za-z0-9_])([A-Za-z_][A-Za-z0-9_]*)\.(?=[A-Za-z_])")
 
 
 def _allowed_text(facts: dict) -> str:
     return "\n".join(str(value) for value in facts.values() if value is not None)
+
+
+def _known_owners(facts: dict) -> set[str]:
+    """Type/unit namespaces the facts establish, for qualified-member checks."""
+    owners: set[str] = set()
+    for reference in fact_references(facts):
+        if "." in reference:
+            owners.add(reference.split(".", 1)[0])
+        elif re.fullmatch(r"[A-Za-z_]\w*", reference):
+            owners.add(reference)
+    for value in facts.values():
+        if value is None:
+            continue
+        text = str(value)
+        for found in re.finditer(r"@([A-Za-z_]\w*)", text):
+            owners.add(found.group(1))
+        for found in KNOWN_TYPE_RE.finditer(text):
+            owners.add(found.group(1))
+        # Every `owner.member` token in the facts/excerpts (for example `tx.meta.write`
+        # or `sort.Sort`) establishes `owner` as a namespace the draft may qualify.
+        for found in DOTTED_PREFIX_RE.finditer(text):
+            owners.add(found.group(1))
+    return owners
+
+
+def _known_qualified(token: str, allowed: str, owners: set[str]) -> bool:
+    """Whether `Owner.member` is grounded by a known owner and a fact member."""
+    if token in allowed:
+        return True
+    owner, _, member = token.partition(".")
+    if not owner or not member or owner not in owners:
+        return False
+    return bool(re.search(rf"(?<![A-Za-z0-9_]){re.escape(member)}(?![A-Za-z0-9_])", allowed))
+
+
+def _cites_any(text: str, facts: dict) -> bool:
+    """A draft cites a supplied reference, a fact coordinate or a grounded symbol."""
+    references = fact_references(facts)
+    if any(reference in text for reference in references):
+        return True
+    allowed = _allowed_text(facts)
+    suffixes: tuple[str, ...] = ()
+    try:
+        suffixes = tuple(_config.source_suffixes())
+    except Exception:
+        suffixes = ()
+    if suffixes:
+        for found in _mdutil.source_ref_re(suffixes).finditer(allowed):
+            if found.group(0) in text:
+                return True
+    owners = _known_owners(facts)
+    for found in IDENTIFIER_RE.finditer(text):
+        token = (found.group(1) or found.group(2) or "").strip()
+        if token and ("." not in token and token in allowed):
+            return True
+        if "." in token and _known_qualified(token, allowed, owners):
+            return True
+    return False
 
 
 def _unknown_identifiers(text: str, facts: dict) -> list[str]:
@@ -413,11 +498,17 @@ def _unknown_identifiers(text: str, facts: dict) -> list[str]:
         token = (match.group(1) or match.group(2) or "").strip()
         if not token:
             continue
-        # A dotted member (`Type.method`) must appear as that exact pair in the evidence:
-        # `Stats` and `Sub` each occurring elsewhere does not make `Stats.Sub` a fact.
-        if "." in token and token not in allowed:
-            if token not in found:
-                found.append(token)
+        # A dotted member (`Type.method`) is grounded when the exact pair is in the
+        # facts/excerpts, or when its owner is a facts namespace and the member occurs in
+        # the facts/excerpts (`DB.Begin`, `freelist.pending`). An unrelated dotted pair
+        # (`Stats.Sub` against an Engine fixture) is still rejected.
+        if "." in token:
+            member = token.partition(".")[2]
+            if member not in STOP_IDENTIFIERS and not _known_qualified(
+                token, allowed, _known_owners(facts)
+            ):
+                if token not in found:
+                    found.append(token)
             continue
         pieces = [token]
         pieces.extend(part for part in re.split(r"[^A-Za-z0-9_]+", token) if part)

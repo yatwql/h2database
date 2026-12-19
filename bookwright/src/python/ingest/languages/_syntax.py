@@ -15,8 +15,10 @@ import re
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 
+from lib._clip import clip_complete
+
 INVARIANT_WORDS = ("never", "always", "must", "必须", "绝不", "只会")
-INVARIANT_LIMIT = 96
+INVARIANT_LIMIT = 120
 
 
 @dataclass(frozen=True)
@@ -265,6 +267,16 @@ def doc_before(
     return " ".join(reversed(parts))
 
 
+def clip_text(value: object, limit: int) -> str:
+    """Clip a source fact at a complete sentence, clause or word boundary.
+
+    A hard character slice ended comments in the middle of a word (`50% bu`, `sorted o`),
+    which reads as a different fact from the one the source states. This keeps a whole
+    boundary and never adds an ellipsis to a table/quote cell.
+    """
+    return clip_complete(value, limit)
+
+
 def states_rule(text: str, words: Sequence[str] = INVARIANT_WORDS) -> bool:
     """Whether a comment states a rule, by the words in ``words``."""
     lowered = text.lower()
@@ -293,7 +305,7 @@ def rule_rows(
         if block:
             joined = " ".join(" ".join(part.split()) for part in block)
             if states_rule(joined, words):
-                rows.append({"line": start, "text": joined[:limit]})
+                rows.append({"line": start, "text": clip_text(joined, limit)})
             block = []
 
     stored = getattr(comments, "ends", None)
@@ -306,7 +318,7 @@ def rule_rows(
             if body:
                 joined = " ".join(body.split())
                 if states_rule(joined, words):
-                    rows.append({"line": lineno, "text": joined[:limit]})
+                    rows.append({"line": lineno, "text": clip_text(joined, limit)})
             continue
         end_line = spans[idx] if idx < len(spans) else lineno + body.count("\n")
         if block and lineno != last + 1:
@@ -343,6 +355,6 @@ def first_quoted(text: str, limit: int = 48) -> str:
             i += 2
             continue
         if text[i] == '"':
-            return " ".join(text[start + 1 : i].split())[:limit]
+            return clip_text(" ".join(text[start + 1 : i].split()), limit)
         i += 1
     return ""

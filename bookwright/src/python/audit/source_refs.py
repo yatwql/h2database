@@ -448,11 +448,7 @@ def _print_offset(offset: list) -> None:
         return
     print("OFFSET references (line beyond file end):")
     for v in offset:
-        print(
-            f"  {v.ref.doc_file}:{v.ref.doc_line}"
-            f" -- {_ref_label(v)}"
-            f" ({v.detail})"
-        )
+        print(f"  {v.ref.doc_file}:{v.ref.doc_line} -- {_ref_label(v)} ({v.detail})")
     print()
 
 
@@ -480,11 +476,7 @@ def _print_errors(errors: list) -> None:
         return
     print("ERROR references (file read error):")
     for v in errors:
-        print(
-            f"  {v.ref.doc_file}:{v.ref.doc_line}"
-            f" -- {_ref_label(v)}"
-            f" ({v.detail})"
-        )
+        print(f"  {v.ref.doc_file}:{v.ref.doc_line} -- {_ref_label(v)} ({v.detail})")
     print()
 
 

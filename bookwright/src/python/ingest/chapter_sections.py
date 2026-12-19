@@ -13,7 +13,7 @@ import os
 
 from appendix import TYPE_EMOJI
 from factblocks import mark_block as _gen
-from ingest import source_model
+from ingest import reference_brief, source_model
 from lib import _mdutil
 from lib._lazy import config as _config
 
@@ -175,8 +175,13 @@ def _tradeoff_sections(cn: int, ctx: dict, cn_tradeoff: int) -> list[str]:
             ),
             "",
         ]
-    L += [f"## {cn}.{cn_tradeoff + 1} 常见误区", "", *_misreading_items(ctx)]
+    L += _pitfalls_sections(cn, ctx, cn_tradeoff + 1)
     return L
+
+
+def _pitfalls_sections(cn: int, ctx: dict, number: int) -> list[str]:
+    """The chapter's misconceptions, split out so it can sit in the support tail."""
+    return [f"## {cn}.{number} 常见误区", "", *_misreading_items(ctx)]
 
 
 
@@ -221,9 +226,10 @@ def _aspect_sections(cn: int, ctx: dict, cn_summary: int) -> list[str]:
         )
     risk = "源码清单未记录失败入口或不变量。"
     if failures or invariants:
+        api_ref = reference_brief.section_ref("api_coords", cn)
         risk = (
             f"源码清单记录失败入口 {len(failures)} 个、不变量 {len(invariants)} 条；"
-            f"从{aspect}检查改动时先核对这些坐标，再沿 §{cn}.3 的入口表定位调用方。"
+            f"从{aspect}检查改动时先核对这些坐标，再沿 {api_ref} 的入口表定位调用方。"
         )
     L += [f"- {risk}", ""]
     return L
@@ -243,10 +249,11 @@ def _checklist_items(
     requested = max(1, int(_generation().get("checklist_items", 5)))
     dep_names = "、".join(f"`{name}`" for name in list(internal)[:3]) or "无"
     file_name, file_lines = _largest_file(top_info)
+    api_ref = reference_brief.section_ref("api_coords", cn)
     items = [
         f"能否说清 `{big['name']}`（{_top_unit_anchor(big)}）的 {_public_count(big)} 个公开入口各自落在哪条源码路径上？",
         f"围绕 `{big['name']}`，`{top_pkg}` 的项目内依赖有 {len(internal)} 个（{dep_names}），外部/标准库导入有 {len(external)} 个；改动公开入口时哪一侧先受影响，依据是什么？",
-        f"围绕 `{big['name']}` 核对：源码记录失败入口 {len(failures)} 个、不变量 {len(invariants)} 条；能否各举一例并给出 `§{cn}.3` 中的坐标？",
+        f"围绕 `{big['name']}` 核对：源码记录失败入口 {len(failures)} 个、不变量 {len(invariants)} 条；能否各举一例并给出 `{api_ref}` 中的坐标？",
         f"联系 `{big['name']}`，从 `{top_pkg}` 的 {top_info.get('files', 0)} 个生产文件中挑一个，说明包行数 {top_info.get('lines', 0):,} 与单文件长度的差别。",
         (
             (f"最大文件 `{os.path.basename(file_name)}` 有 {file_lines:,} 行，" if file_name else "")
@@ -259,7 +266,14 @@ def _checklist_items(
     return selected
 
 
-def _checklist_sections(cn: int, packages: dict, ctx: dict, cn_summary: int) -> list[str]:
+def _checklist_sections(
+    cn: int,
+    packages: dict,
+    ctx: dict,
+    cn_summary: int,
+    *,
+    checklist_no: int | None = None,
+) -> list[str]:
     """The reading checklist, the cross-index and the further-reading line."""
     top_info = ctx["top_info"]
     internal = internal_dependencies(top_info)
@@ -268,8 +282,9 @@ def _checklist_sections(cn: int, packages: dict, ctx: dict, cn_summary: int) -> 
     invariants = top_info.get("invariants") or []
     cross_num, cross_name = ctx["cross"]
     selected = _checklist_items(cn, ctx, internal, external, failures, invariants)
+    number = cn_summary + 3 if checklist_no is None else int(checklist_no)
     L: list[str] = [
-        f"## {cn}.{cn_summary + 3} 阅读检查清单",
+        f"## {cn}.{number} 阅读检查清单",
         "",
         f"本章给出 {len(selected)} 条自查项，逐条确认后再进入下一章。",
         "",
@@ -277,9 +292,9 @@ def _checklist_sections(cn: int, packages: dict, ctx: dict, cn_summary: int) -> 
     for index, item in enumerate(selected, start=1):
         L += [f"{index}. {item}", ""]
 
-    cross_block = cross_index_block(cn, list(packages), cn_summary + 4)
+    cross_block = cross_index_block(cn, list(packages), number + 1)
     L += cross_block
-    further = cn_summary + (5 if cross_block else 4)
+    further = number + (2 if cross_block else 1)
     if cross_num and cross_name:
         reading_line = f"- 详见第{cross_num}章《{cross_name}》。"
     else:
@@ -297,6 +312,7 @@ def exercise_block(cn: int, pkgs_sorted: list[tuple[str, dict]]) -> list[str]:
     """Four chapter-specific exercises derived from this chapter's own units and facts."""
     items: list[str] = []
     picks = pkgs_sorted[:4] or [("—", {"key_classes": []})]
+    types_ref = reference_brief.section_ref("core_types", cn)
     stems = (
         "以 {cls}（{anchor}）为入口，说明它在 `{pkg}` 中与 {cls2} 的分工差异，并给出调用方向。",
         "{cls} 有 {methods} 个公开入口；对照 {cls2}（{anchor2}）说明为什么单独成单元。",
@@ -331,7 +347,7 @@ def exercise_block(cn: int, pkgs_sorted: list[tuple[str, dict]]) -> list[str]:
                 deps=len(internal_dependencies(info)),
             )
             hint = (
-                f"> 提示：第{cn}章 §{cn}.2 的表格给出 `{first_name}` 的规模与公开方法数，"
+                f"> 提示：第{cn}章 {types_ref} 的表格给出 `{first_name}` 的规模与公开方法数，"
                 "先按那一行定位再进源码。"
             )
         else:
@@ -342,14 +358,13 @@ def exercise_block(cn: int, pkgs_sorted: list[tuple[str, dict]]) -> list[str]:
                 deps=len(internal_dependencies(info)),
                 external=len(external_dependencies(info)),
             )
-            hint = f"> 提示：第{cn}章 §{cn}.2 的表格给出 `{pkg}` 的规模与职责，先按那一行定位再进源码。"
-        emoji = TYPE_EMOJI[index % 3]
-        stars = "★" * (index + 1)
+            hint = f"> 提示：第{cn}章 {types_ref} 的表格给出 `{pkg}` 的规模与职责，先按那一行定位再进源码。"
+        emoji, stars = TYPE_EMOJI[index % 3], "★" * (index + 1)
         items += [
             f"**{index + 1}. {emoji}{stars} {stem}**",
             "",
             hint,
-            f"> 回顾：§{cn}.2 核心类型",
+            f"> 回顾：{types_ref} 核心类型",
             "",
         ]
     return items
@@ -373,12 +388,9 @@ def cross_index_block(cn: int, packages: list[str], nxt: int) -> list[str]:
     rows = []
     for package in packages:
         candidates = owner_of.get(package.split("@", 1)[0]) or []
-        others = [item for item in candidates if item[0] != cn] or candidates
-        if not others:
+        if not candidates:
             continue
-        refs = "、".join(f"第{number}章《{title}》" for number, title in others[:4])
-        if len(others) > 4:
-            refs += f"等 {len(others)} 章"
+        refs = "、".join(f"第{number}章《{title}》" for number, title in candidates)
         rows.append([f"`{package}`", refs])
     if not rows:
         return []
@@ -386,7 +398,10 @@ def cross_index_block(cn: int, packages: list[str], nxt: int) -> list[str]:
     out += _gen(
         "cross-index",
         [
-            "本章引用或共享的包，按下面这张表跳到主责章节阅读；拆成多章共享的包列出全部主责章节。",
+            (
+                f"第{cn}章引用或共享的包如下；同一包拆成多章时列出全部主责章节（含本章），"
+                "按章号顺序阅读。"
+            ),
             "",
             *_table(["包", "主责章节"], rows),
         ],

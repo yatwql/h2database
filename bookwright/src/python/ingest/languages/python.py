@@ -8,10 +8,11 @@ import os
 import re
 
 from ingest.languages._base import Analyzer, Module, Unit, first_sentence
+from ingest.languages._syntax import clip_text
 from lib import _fsutil
 
 INVARIANT_WORDS = ("never", "always", "must", "必须", "绝不", "只会")
-INVARIANT_LIMIT = 96
+INVARIANT_LIMIT = 120
 REASON_LIMIT = 48
 
 
@@ -34,7 +35,7 @@ def _rule_comments(text: str) -> list[dict]:
         if block:
             joined = " ".join(" ".join(part.split()) for part in block)
             if _states_rule(joined):
-                blocks.append((start, joined[:INVARIANT_LIMIT]))
+                blocks.append((start, clip_text(joined, INVARIANT_LIMIT)))
             block = []
 
     for lineno, raw in enumerate(text.split("\n"), start=1):
@@ -139,7 +140,7 @@ def _facts(tree: ast.Module, text: str, rel: str) -> tuple[list[dict], list[dict
             if isinstance(node.exc, ast.Call) and node.exc.args:
                 first = node.exc.args[0]
                 if isinstance(first, ast.Constant) and isinstance(first.value, str):
-                    reason = " ".join(first.value.split())[:REASON_LIMIT]
+                    reason = clip_text(" ".join(first.value.split()), REASON_LIMIT)
             failures.append(
                 {"type": kind, "mode": "raise", "reason": reason, "rel": rel, "line": node.lineno}
             )
@@ -150,7 +151,7 @@ def _facts(tree: ast.Module, text: str, rel: str) -> tuple[list[dict], list[dict
             invariants.append(
                 {
                     "kind": "assert",
-                    "text": condition[:INVARIANT_LIMIT],
+                    "text": clip_text(condition, INVARIANT_LIMIT),
                     "rel": rel,
                     "line": node.lineno,
                 }

@@ -29,7 +29,7 @@ from chapter_groups import (
     _split_oversized_groups,
     _union_groups,
 )
-from ingest import source_model
+from ingest import reference_brief, source_model
 from lib import _config, _errors, _fsutil
 
 CHAPTER_SECTION_RE = re.compile(r"^\[(?!chapters).*", re.MULTILINE)
@@ -758,14 +758,24 @@ def _split_evidence(package: str, info: dict, node: dict, model: source_model.So
     for unit in _split_classes(info):
         row = _unit_brief(unit, package)
         units.append({"selector": f"{package}@{unit['name']}", **row})
-    return {"mode": "split", "package": package, "context": context, "units": units}
+    return {
+        "mode": "split",
+        "package": package,
+        "context": context,
+        "units": units,
+        "reference_brief": reference_brief.plan_brief({package: info}),
+    }
 
 
 def _plan_evidence(kept: dict, model: source_model.SourceModel) -> dict:
     """Bounded evidence passed to the chapter-plan prompt for either plan mode."""
     split_names = set(_split_candidates(kept))
     if not split_names:
-        return {"mode": "packages", "packages": _brief(kept)}
+        return {
+            "mode": "packages",
+            "reference_brief": reference_brief.plan_brief(kept, model),
+            "packages": _brief(kept),
+        }
     split = next(iter(split_names))
     info = kept.get(split) or {}
     node = model.package_node(split)

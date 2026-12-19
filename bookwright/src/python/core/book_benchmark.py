@@ -640,40 +640,36 @@ def _run_gates(book_root: str, metrics: dict, timeout_s: float) -> tuple[dict, f
 _QUALITY_TOTAL_KEYS = (
     "files", "lines", "sentences", "avg_sentence_chars", "duplicate_sentences",
     "duplicate_ratio", "long_lines", "long_line_chars", "coords", "exercises", "table_rows",
+    "narrative_lines", "structure_lines", "narrative_ratio", "mechanism_sections",
 )  # fmt: skip
-_QUALITY_CHAPTER_KEYS = ("lines", "coords", "terms", "exercises", "max_table_rows", "cross_refs")
+_QUALITY_CHAPTER_KEYS = (
+    "lines", "coords", "terms", "exercises", "max_table_rows", "cross_refs",
+    "narrative_lines", "structure_lines", "narrative_ratio", "mechanism_sections",
+)  # fmt: skip
 
 
+# fmt: off
 def _quality_readings(totals: dict, per_file: dict) -> dict:
-    """Per-dimension readings from `book_quality`: readability, terms, exercises, length, coords."""
+    """Per-dimension readings from `book_quality`: readability, narrative, terms, length, coords."""
     chapters = {
-        str(name): {key: _int(row.get(key)) for key in _QUALITY_CHAPTER_KEYS}
-        for name, row in sorted(per_file.items())
-        if isinstance(row, dict)
+        str(name): {key: round(_float(row.get(key)), 3) if key.endswith("ratio") else _int(row.get(key)) for key in _QUALITY_CHAPTER_KEYS}
+        for name, row in sorted(per_file.items()) if isinstance(row, dict)
     }
     rows = list(chapters.values())
-
     def stat(key: str) -> dict:
         values = [row[key] for row in rows]
-        total = sum(values)
-        return {
-            "min": min(values, default=0),
-            "total": total,
-            "average": round(total / len(rows), 1) if rows else 0.0,
-        }
-
+        return {"min": min(values, default=0), "total": sum(values), "average": round(sum(values) / len(rows), 1) if rows else 0.0}
     length = stat("lines")
+    ratios = [float(row.get("narrative_ratio") or 0.0) for row in rows]
+    mechanisms = [int(row.get("mechanism_sections") or 0) for row in rows]
+    narrative = {"ratio": round(_float(totals.get("narrative_ratio")), 3), "narrative_lines": _int(totals.get("narrative_lines")), "structure_lines": _int(totals.get("structure_lines")), "min_ratio": round(min(ratios), 3) if ratios else 0.0, "max_ratio": round(max(ratios), 3) if ratios else 0.0, "mechanism_sections": _int(totals.get("mechanism_sections")), "min_mechanism_sections": min(mechanisms) if mechanisms else 0}
+    readability = {"avg_sentence_chars": totals.get("avg_sentence_chars"), "sentences": _int(totals.get("sentences")), "long_lines": _int(totals.get("long_lines")), "long_line_chars": _int(totals.get("long_line_chars"))}
     return {
-        "readability": {"avg_sentence_chars": totals.get("avg_sentence_chars"),
-                        "sentences": _int(totals.get("sentences")),
-                        "long_lines": _int(totals.get("long_lines")),
-                        "long_line_chars": _int(totals.get("long_line_chars"))},
-        "terms": stat("terms"), "exercises": stat("exercises"),
-        "chapter_length": {"min": length["min"], "max": max((r["lines"] for r in rows), default=0),
-                           "average": length["average"], "chapters": len(rows)},
-        "coords": {"min": stat("coords")["min"], "total": _int(totals.get("coords"))},
-        "per_chapter": chapters,
-    }  # fmt: skip
+        "readability": readability, "narrative": narrative, "terms": stat("terms"), "exercises": stat("exercises"),
+        "chapter_length": {"min": length["min"], "max": max((r["lines"] for r in rows), default=0), "average": length["average"], "chapters": len(rows)},
+        "coords": {"min": stat("coords")["min"], "total": _int(totals.get("coords"))}, "per_chapter": chapters,
+    }
+# fmt: on
 
 
 def _quality_metrics(book_root: str, timeout_s: float) -> dict:
@@ -696,16 +692,14 @@ def _quality_metrics(book_root: str, timeout_s: float) -> dict:
     per_file = _dict(report.get("per_file"))
     raw_merged = report.get("merged")
     merged = raw_merged if isinstance(raw_merged, dict) else None
+    merged_keys = ("name", "duplicate_sentences", "duplicate_ratio")
     return {
         "available": True,
         "exit_code": code,
         "totals": {key: totals.get(key) for key in _QUALITY_TOTAL_KEYS},
         "readings": _quality_readings(totals, per_file),
-        "merged": (
-            {key: merged.get(key) for key in ("name", "duplicate_sentences", "duplicate_ratio")}
-            if merged
-            else None
-        ),
+        "reviewer_readiness": report.get("reviewer_readiness") or {},
+        "merged": {key: merged.get(key) for key in merged_keys} if merged else None,
         "problems": list(payload.get("problems") or [])[:FINDING_LIMIT],
     }
 

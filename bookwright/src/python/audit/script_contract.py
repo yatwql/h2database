@@ -62,6 +62,8 @@ def scripts() -> list[str]:
         # chapter evidence context and classic-design analysis section
         os.sep + "ingest" + os.sep + "design_sections.py",
         os.sep + "ingest" + os.sep + "design_fallbacks.py",
+        os.sep + "ingest" + os.sep + "mechanism_dossier.py",
+        os.sep + "ingest" + os.sep + "reference_brief.py",
         os.sep + "ingest" + os.sep + "chapter_groups.py",
         os.sep + "core" + os.sep + "longform_apply.py",
         # per-chapter PDF assembly, driven by render/to_pdf.py

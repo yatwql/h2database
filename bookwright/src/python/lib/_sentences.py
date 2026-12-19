@@ -39,8 +39,15 @@ WORD_CHAR_RE = re.compile(r"[A-Za-z0-9]")
 
 
 def needs_space(left: str, right: str) -> bool:
-    """Whether the break between two wrapped lines stood for a space (English prose)."""
-    return bool(WORD_CHAR_RE.match(left[-1]) and WORD_CHAR_RE.match(right[0]))
+    """Whether the break between two wrapped lines stood for a space (English prose).
+
+    A sentence boundary after `.`, `!` or `?` also stood for a space when the next
+    sentence opens with a Latin word; dropping it glued `sizes.The` when a long split
+    rejoined the pieces.
+    """
+    if not left or not right:
+        return False
+    return bool((WORD_CHAR_RE.match(left[-1]) or left[-1] in ".!?") and WORD_CHAR_RE.match(right[0]))
 
 
 def _glue(left: str, right: str) -> str:

@@ -234,61 +234,92 @@ def _block(
     return [intro, "", *table(headers, rows[:cap])]
 
 
-def risk_sections(cn: int, ctx: dict, *, table: Callable, mark: Callable, cap: int) -> list[str]:
-    """§3.4 failure sites and §3.5 invariants: the two blocks this stage adds.
-
-    `cap` is the table cap the renderer applies (`[generation].max_api_rows`); both
-    blocks need it to say how much of themselves the cap kept. `ctx['invariant_words']`
-    is the word list the adapter's comment scan matched, and is empty for a language that
-    records no comment invariants.
-    """
-    pkgs_sorted = ctx["pkgs_sorted"]
-    words = ctx.get("invariant_words") or []
-    failures = failure_rows(pkgs_sorted)
-    invariants = invariant_rows(pkgs_sorted)
-    L: list[str] = [f"## {cn}.3.4 失败路径", ""]
-    L += mark(
-        "failure",
-        _block(
-            failure_intro(failures, cap)
-            if failures
-            else "本章主责包没有记录失败入口：适配器未抽取该语言的异常，或源码里没有抛出点。",
-            ["类型", "抛出方式", "触发点", "源码坐标"],
-            [list(row[1:]) for row in _shown(failures, cap)],
-            cap,
-            table,
-        ),
+def _failure_block(
+    cn: int, ctx: dict, cap: int, table: Callable, mark: Callable, parent: int
+) -> list[str]:
+    failures = failure_rows(ctx["pkgs_sorted"])
+    intro = (
+        failure_intro(failures, cap)
+        if failures
+        else "本章主责包没有记录失败入口：适配器未抽取该语言的异常，或源码里没有抛出点。"
     )
-    paths = path_rows(pkgs_sorted)
-    invariant_no = 5
-    if paths:
-        shown = paths[:cap]
-        L += [f"## {cn}.3.5 调用路径", ""]
-        L += mark(
+    rows = [list(row[1:]) for row in _shown(failures, cap)]
+    return [
+        f"## {cn}.{parent}.4 失败路径",
+        "",
+        *mark(
+            "failure", _block(intro, ["类型", "抛出方式", "触发点", "源码坐标"], rows, cap, table)
+        ),
+    ]
+
+
+def _path_block(
+    cn: int, ctx: dict, cap: int, table: Callable, mark: Callable, parent: int
+) -> tuple[list[str], int]:
+    paths = path_rows(ctx["pkgs_sorted"])
+    if not paths:
+        return [], 5
+    shown = paths[:cap]
+    intro = (
+        f"本章主责包中，从记录到的入口方法出发能沿本仓代码走通的调用链 {len(paths)} 条"
+        f"（按跳数降序，下表取 {min(len(paths), cap)} 条）。只列以业务流程为终点的链："
+        "以异常工厂或纯工具类收尾的、以及同一入口重复抵达同一终点的，都不进表。"
+        "每一跳都在源码里，断链处标为静态解析中断，不猜目标。"
+    )
+    lines = [
+        f"## {cn}.{parent}.5 调用路径",
+        "",
+        *mark(
             "paths",
             _block(
-                f"本章主责包中，从记录到的入口方法出发能沿本仓代码走通的调用链 {len(paths)} 条"
-                f"（按跳数降序，下表取 {min(len(paths), cap)} 条）。只列以业务流程为终点的链："
-                "以异常工厂或纯工具类收尾的、以及同一入口重复抵达同一终点的，都不进表。"
-                "每一跳都在源码里，断链处标为静态解析中断，不猜目标。",
+                intro,
                 ["入口", "关键一跳/终点", "跳数", "终点坐标"],
                 [list(row[1:]) for row in shown],
                 cap,
                 table,
             ),
-        )
-        invariant_no = 6
-    L += [f"## {cn}.3.{invariant_no} 不变量", ""]
-    L += mark(
-        "invariants",
-        _block(
-            invariant_intro(invariants, cap, words)
-            if invariants
-            else "本章主责包没有记录不变量：适配器未抽取该语言的断言与注释，或源码里没有。",
-            ["类型", "内容", "源码坐标"],
-            [list(row[1:]) for row in _shown(invariants, cap)],
-            cap,
-            table,
         ),
+    ]
+    return lines, 6
+
+
+def _invariant_block(
+    cn: int, ctx: dict, cap: int, table: Callable, mark: Callable, parent: int, number: int
+) -> list[str]:
+    invariants = invariant_rows(ctx["pkgs_sorted"])
+    words = ctx.get("invariant_words") or []
+    intro = (
+        invariant_intro(invariants, cap, words)
+        if invariants
+        else "本章主责包没有记录不变量：适配器未抽取该语言的断言与注释，或源码里没有。"
     )
-    return L
+    rows = [list(row[1:]) for row in _shown(invariants, cap)]
+    return [
+        f"## {cn}.{parent}.{number} 不变量",
+        "",
+        *mark("invariants", _block(intro, ["类型", "内容", "源码坐标"], rows, cap, table)),
+    ]
+
+
+def risk_sections(
+    cn: int,
+    ctx: dict,
+    *,
+    table: Callable,
+    mark: Callable,
+    cap: int,
+    parent: int = 3,
+) -> list[str]:
+    """§N.4 failure sites, §N.5 call paths and §N.6 invariants under the API appendix.
+
+    `cap` is the table cap the renderer applies (`[generation].max_api_rows`); both
+    blocks need it to say how much of themselves the cap kept. `ctx['invariant_words']`
+    is the word list the adapter's comment scan matched, and is empty for a language that
+    records no comment invariants. `parent` is the API appendix section number in the
+    mechanism-first skeleton (legacy 3 by default).
+    """
+    lines = _failure_block(cn, ctx, cap, table, mark, parent)
+    path_lines, invariant_no = _path_block(cn, ctx, cap, table, mark, parent)
+    lines += path_lines
+    lines += _invariant_block(cn, ctx, cap, table, mark, parent, invariant_no)
+    return lines

@@ -41,6 +41,7 @@ KNOWN_TEMPLATES = {
     "overview_flow_intro",
     "flows_intro",
     "tradeoffs_intro",
+    "mechanism_overview_intro",
     "deep_dive",
     # the shapes a generated chapter's lead carries: goals, the listing lead-in, terms
     "goals_package",

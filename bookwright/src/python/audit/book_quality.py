@@ -202,6 +202,106 @@ def _prose_for_long_lines(line: str) -> bool:
     return _mdutil.long_line_prose(line, limit_chars=long_line_chars())
 
 
+NARRATIVE_SECTION_LABELS = (
+    "机制总览",
+    "经典设计与风险要点",
+    "关键流程与协作机制",
+    "经典设计与权衡",
+    "深读要点",
+)
+
+
+def narrative_metrics(text: str) -> dict:
+    """Narrative-vs-structure reading for one chapter file.
+
+    Headings, fenced diagrams/code and markdown table rows are structure; every
+    other non-blank line (paragraphs, blockquotes, list items) is narrative.
+    """
+    lines = [line for line in text.split("\n") if line.strip()]
+    in_fence = False
+    table = fence = heading = narrative = 0
+    for line in lines:
+        stripped = line.strip()
+        if stripped.startswith("```"):
+            fence += 1
+            in_fence = not in_fence
+            continue
+        if in_fence:
+            fence += 1
+            continue
+        if stripped.startswith("|"):
+            table += 1
+            continue
+        if stripped.startswith("#"):
+            heading += 1
+            continue
+        narrative += 1
+    total = len(lines)
+    structure = table + fence + heading
+    return {
+        "narrative_lines": narrative,
+        "structure_lines": structure,
+        "table_lines": table,
+        "fence_lines": fence,
+        "heading_lines": heading,
+        "narrative_ratio": round(narrative / max(1, total), 3) if total else 0.0,
+    }
+
+
+def _mechanism_section_count(text: str) -> int:
+    """Number of mechanism-first narrative headings present in one chapter file."""
+    count = 0
+    for line in text.split("\n"):
+        if not re.match(r"^#{2,4}\s", line):
+            continue
+        if any(label in line for label in NARRATIVE_SECTION_LABELS):
+            count += 1
+    return count
+
+
+def reviewer_readiness(report: dict, problems: Sequence[str] | None = None) -> dict:
+    """Reviewer-readiness reading: narrative lead, mechanism sections and gate health."""
+    q = _config.POLICY.get("quality") or {}
+    totals = report.get("totals") or {}
+    per_file = report.get("per_file") or {}
+    body = {name: row for name, row in per_file.items() if name.startswith("ch")}
+    ratio = float(totals.get("narrative_ratio") or 0.0)
+    configured_ratio = float(q.get("narrative_ratio_min", 0) or 0.0)
+    configured_mech = int(q.get("mechanism_sections_min", 0) or 0)
+    target_ratio = configured_ratio if configured_ratio > 0 else 0.45
+    target_mech = configured_mech if configured_mech > 0 else 1
+    min_mech = min((int(row.get("mechanism_sections") or 0) for row in body.values()), default=0)
+    mechanism_counts = [int(row.get("mechanism_sections") or 0) for row in body.values()]
+    narrative_pass = ratio >= target_ratio
+    mechanism_pass = bool(body) and min_mech >= target_mech
+    problem_list = list(problems or [])
+    problem_pass = not problem_list
+    narrative_score = min(1.0, ratio / target_ratio) if target_ratio > 0 else 1.0
+    mechanism_score = (
+        min(1.0, sum(mechanism_counts) / (target_mech * max(1, len(body)))) if body else 0.0
+    )
+    problem_score = 1.0 if problem_pass else max(0.0, 1.0 - len(problem_list) / 5)
+    score = round(
+        100 * (0.45 * narrative_score + 0.25 * mechanism_score + 0.30 * problem_score), 1
+    )
+    return {
+        "score": score,
+        "ready": bool(body) and narrative_pass and mechanism_pass and problem_pass,
+        "checks": {
+            "narrative_ratio": narrative_pass,
+            "mechanism_sections": mechanism_pass,
+            "quality_problems": problem_pass,
+        },
+        "targets": {"narrative_ratio_min": target_ratio, "mechanism_sections_min": target_mech},
+        "measured": {
+            "narrative_ratio": ratio,
+            "min_mechanism_sections": min_mech,
+            "mechanism_sections": int(totals.get("mechanism_sections") or 0),
+            "problems": len(problem_list),
+        },
+    }
+
+
 def measure() -> dict:
     """Compute the metrics for the current manuscript."""
     terms = [
@@ -234,9 +334,16 @@ def measure() -> dict:
         sentences += file_sentences
         for key in _duplicate_keys(file_sentences):
             dup_index.setdefault(key, set()).add(name)
+        narrative = narrative_metrics(text)
         per_file[name] = {
             "lines": len(file_lines),
             "coords": _mdutil.coord_count(text),
+            "narrative_lines": narrative["narrative_lines"],
+            "structure_lines": narrative["structure_lines"],
+            "table_lines": narrative["table_lines"],
+            "fence_lines": narrative["fence_lines"],
+            "narrative_ratio": narrative["narrative_ratio"],
+            "mechanism_sections": _mechanism_section_count(text),
             "ladder": sum(
                 bool(re.search(rf"## \d+\.\d+ {re.escape(stage)}", text)) for stage in ladder
             ),
@@ -249,7 +356,10 @@ def measure() -> dict:
 
     duplicated = sum(1 for key, files in dup_index.items() if len(files) > 1)
     limit = long_line_chars()
-    return {
+    narrative_lines = sum(v["narrative_lines"] for v in per_file.values())
+    structure_lines = sum(v["structure_lines"] for v in per_file.values())
+    total_lines = max(1, narrative_lines + structure_lines)
+    report = {
         "totals": {
             "files": len(per_file),
             "lines": len(lines),
@@ -262,10 +372,16 @@ def measure() -> dict:
             "duplicate_ratio": round(100 * duplicated / max(1, len(dup_index)), 1),
             "exercises": sum(v["exercises"] for v in per_file.values()),
             "table_rows": sum(v["max_table_rows"] for v in per_file.values()),
+            "narrative_lines": narrative_lines,
+            "structure_lines": structure_lines,
+            "narrative_ratio": round(narrative_lines / total_lines, 3),
+            "mechanism_sections": sum(v["mechanism_sections"] for v in per_file.values()),
         },
         "per_file": per_file,
         "merged": merged_duplicates(),
     }
+    report["reviewer_readiness"] = reviewer_readiness(report, None)
+    return report
 
 
 def _body_problems(body: dict, per_file: dict, ladder: Sequence[str], q: dict, check) -> None:
@@ -359,6 +475,21 @@ def failures(report: dict) -> list[str]:
         totals["long_lines"] <= q.get("max_long_lines", 40),
         f"{totals['long_lines']} > {q.get('max_long_lines', 40)}",
     )
+    narrative_floor = float(q.get("narrative_ratio_min", 0) or 0)
+    if narrative_floor > 0:
+        check(
+            "narrative_ratio",
+            float(totals.get("narrative_ratio") or 0.0) >= narrative_floor,
+            f"{totals.get('narrative_ratio')} < {narrative_floor}",
+        )
+    mechanism_floor = int(q.get("mechanism_sections_min", 0) or 0)
+    if mechanism_floor > 0 and body:
+        low = min(int(row.get("mechanism_sections") or 0) for row in body.values())
+        check(
+            "mechanism_sections",
+            low >= mechanism_floor,
+            f"min {low} < {mechanism_floor}",
+        )
     if body:
         _body_problems(body, per_file, ladder, q, check)
     return problems
@@ -402,6 +533,7 @@ def main(argv: list[str] | None = None) -> int:
     if args.update_baseline:
         return record_growth_baseline(report)
     problems = failures(report)
+    report["reviewer_readiness"] = reviewer_readiness(report, problems)
 
     if args.json:
         print(json.dumps({"report": report, "problems": problems}, ensure_ascii=False, indent=2))
@@ -427,6 +559,12 @@ def main(argv: list[str] | None = None) -> int:
             f"重复句（合并稿）：{merged['duplicate_sentences']}"
             f"（{merged['duplicate_ratio']}%）← {merged['name']}"
         )
+    readiness = report.get("reviewer_readiness") or {}
+    print(
+        f"叙述/结构比 {t['narrative_ratio']:.3f}（叙述 {t['narrative_lines']} 行 / "
+        f"结构 {t['structure_lines']} 行），机制叙事小节 {t['mechanism_sections']} 个，"
+        f"评审批阅就绪度 {readiness.get('score', 0)}（{readiness.get('ready')}）"
+    )
     print(
         f"章长区间 {lines_min}-{lines_max} 非空行/文件"
         f"{'（书声明）' if declared else '（默认值：书未声明 chapter_lines）'}"

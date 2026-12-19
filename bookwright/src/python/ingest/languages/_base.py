@@ -238,6 +238,23 @@ def _follow_chain(
     return chain, ""
 
 
+def _path_row(row: dict, chain: list[dict], broken: str) -> dict:
+    """One resolved path row: endpoints, hop count, intermediate declarations and break."""
+    return {
+        "entry": row["entry"],
+        "entry_rel": row["rel"],
+        "entry_line": row["entry_line"],
+        "sink": chain[-1]["call"],
+        "sink_rel": chain[-1]["rel"],
+        "sink_line": chain[-1]["line"],
+        "hops": len(chain) - 1,
+        "steps": [
+            {"call": item["call"], "rel": item["rel"], "line": item["line"]} for item in chain[1:]
+        ],
+        "broken_at": broken,
+    }
+
+
 def resolve_paths(
     modules: dict[str, Module],
     package: str,
@@ -268,18 +285,7 @@ def resolve_paths(
         # short: "静态解析中断于 X" is the finding, and dropping it would hide the break
         if len(chain) < 2 and not broken:
             continue
-        out.append(
-            {
-                "entry": row["entry"],
-                "entry_rel": row["rel"],
-                "entry_line": row["entry_line"],
-                "sink": chain[-1]["call"],
-                "sink_rel": chain[-1]["rel"],
-                "sink_line": chain[-1]["line"],
-                "hops": len(chain) - 1,
-                "broken_at": broken,
-            }
-        )
+        out.append(_path_row(row, chain, broken))
     ordered = sorted(out, key=lambda p: (-p["hops"], p["entry"], p["entry_line"]))
     # Every unresolved external call would otherwise become a row; keep the proven chains
     # and a bounded slice of break points so a large tree does not drown the outline.

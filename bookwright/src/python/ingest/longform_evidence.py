@@ -38,10 +38,53 @@ FALLBACKS = {
     "flows": design_sections.flows_fallback,
     "tradeoffs": design_sections.tradeoffs_fallback,
 }
+ANCHOR_SENTINEL = "无源码坐标"
+MECHANISM_ROW_KEYS = ("entries", "sinks", "excerpts")
+MECHANISM_CONSTRAINT_KEYS = ("invariants", "failures")
 
 
 def _clip(value: object, limit: int = 80) -> str:
     return _mdutil.clip_complete(value, limit)
+
+
+def _add_unique(items: list[str], value: object) -> None:
+    text = str(value or "").strip()
+    if text and text != ANCHOR_SENTINEL and text not in items:
+        items.append(text)
+
+
+def _dict_rows(rows: object) -> list[dict]:
+    return [row for row in rows if isinstance(row, dict)] if isinstance(rows, list) else []
+
+
+def _mechanism_steps(mechanism: dict) -> list[dict]:
+    """Every step row in a dossier's flow and chains, in document order."""
+    steps = [row for key in ("flow", "steps") for row in _dict_rows(mechanism.get(key))]
+    for chain in mechanism.get("chains") or []:
+        steps.extend(_dict_rows(chain))
+    return steps
+
+
+def _mechanism_terms(mechanisms: list[object]) -> tuple[list[str], list[str]]:
+    """Anchors and symbols every mechanism dossier names, in first-seen order."""
+    anchors: list[str] = []
+    symbols: list[str] = []
+    for mechanism in _dict_rows(list(mechanisms)):
+        _add_unique(symbols, mechanism.get("entry"))
+        _add_unique(anchors, mechanism.get("entry_anchor"))
+        for name in mechanism.get("entry_names") or []:
+            _add_unique(symbols, name)
+        for step in _mechanism_steps(mechanism):
+            _add_unique(symbols, step.get("call"))
+            _add_unique(anchors, step.get("anchor"))
+        for key in MECHANISM_ROW_KEYS:
+            for row in _dict_rows(mechanism.get(key)):
+                _add_unique(symbols, row.get("name") or row.get("call"))
+                _add_unique(anchors, row.get("anchor"))
+        for key in MECHANISM_CONSTRAINT_KEYS:
+            for row in _dict_rows(mechanism.get(key)):
+                _add_unique(anchors, row.get("anchor"))
+    return anchors, symbols
 
 
 def _ranked_packages(packages: dict) -> list[tuple[str, dict]]:
@@ -162,21 +205,33 @@ def build_evidence(chapter_file: str) -> dict:
     facts = design_sections._prompt_facts(ctx, evidence)
     symbols = [str(item) for item in (evidence.get("symbols") or []) if item]
     anchors = [str(item) for item in (evidence.get("anchors") or []) if item]
+    # Mechanism dossiers carry real coordinates (intermediate steps, chain rows,
+    # sinks, invariants, failures, excerpts) and call names; the prompt cites them,
+    # so both the citation contract and the identifier contract must accept them.
+    mechanism_anchors, mechanism_symbols = _mechanism_terms(evidence.get("mechanisms") or [])
+    for value in mechanism_symbols:
+        _add_unique(symbols, value)
+    for value in mechanism_anchors:
+        _add_unique(anchors, value)
+    task_facts = {
+        **facts,
+        "symbols": "、".join(symbols),
+        "anchors": "、".join(anchors),
+    }
     grounded = bool(symbols or anchors)
-    tasks: list[dict] = []
-    for kind in ("architecture", "flows", "tradeoffs"):
-        tasks.append(
-            {
-                "kind": kind,
-                "prompt_kind": kind,
-                "section": SECTION_TITLES[kind],
-                "facts": dict(facts),
-                "fallback": FALLBACKS[kind](evidence),
-                "symbols": symbols,
-                "anchors": anchors,
-                "grounded": grounded,
-            }
-        )
+    tasks = [
+        {
+            "kind": kind,
+            "prompt_kind": kind,
+            "section": SECTION_TITLES[kind],
+            "facts": dict(task_facts),
+            "fallback": FALLBACKS[kind](evidence),
+            "symbols": symbols,
+            "anchors": anchors,
+            "grounded": grounded,
+        }
+        for kind in ("architecture", "flows", "tradeoffs")
+    ]
     for unit in (evidence.get("units") or [])[:SECTION_TASK_LIMIT]:
         task = _section_task(ctx, unit)
         if task is not None:
@@ -186,38 +241,43 @@ def build_evidence(chapter_file: str) -> dict:
         "chapter": {"file": file_name, "title": title, "number": cn},
         "packages": sorted(str(name) for name in packages),
         "lines": total_lines,
-        "evidence": {
-            key: evidence.get(key) or []
-            for key in (
-                "packages",
-                "paths",
-                "dependencies",
-                "invariants",
-                "failures",
-                "symbols",
-                "anchors",
-            )
-        }
-        | {
-            "units": [
-                {
-                    key: unit.get(key)
-                    for key in (
-                        "package",
-                        "name",
-                        "kind",
-                        "lines",
-                        "public_api",
-                        "symbol",
-                        "anchor",
-                        "summary",
-                    )
-                }
-                for unit in evidence.get("units") or []
-            ]
-        },
+        "evidence": _public_evidence(evidence),
         "tasks": tasks,
     }
+
+
+def _public_evidence(evidence: dict) -> dict:
+    """The subset of the evidence context a report consumer needs to see."""
+    payload = {
+        key: evidence.get(key) or []
+        for key in (
+            "packages",
+            "paths",
+            "dependencies",
+            "invariants",
+            "failures",
+            "symbols",
+            "anchors",
+            "mechanisms",
+        )
+    }
+    payload["units"] = [
+        {
+            key: unit.get(key)
+            for key in (
+                "package",
+                "name",
+                "kind",
+                "lines",
+                "public_api",
+                "symbol",
+                "anchor",
+                "summary",
+            )
+        }
+        for unit in evidence.get("units") or []
+    ]
+    return payload
 
 
 def main(argv: list[str] | None = None) -> int:

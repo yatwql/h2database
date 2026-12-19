@@ -10,6 +10,7 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 
+from ingest import mechanism_dossier
 from lib import _mdutil
 
 UNKNOWN_CELL = "—"
@@ -75,11 +76,19 @@ def synthesis_fallback(evidence: dict) -> str:
                 f"`{second['name']}` 为下一级支撑（`{second_anchor}`，"
                 f"{second['lines']:,} 行、{second['public_api']} 个公开入口）。"
             )
+        max_degree = max(int(unit.get("call_degree") or 0) for unit in units)
+        busiest = next(
+            (unit for unit in units if int(unit.get("call_degree") or 0) == max_degree),
+            top,
+        )
         paragraphs.append(
             sentence
-            + f"共 {len(units)} 个核心单元，调用关联最高的是 "
-            f"`{top['name']}`（{top.get('call_degree', 0)} 条）。"
+            + f"共 {len(units)} 个核心单元，调用关联最多的是 "
+            f"`{busiest['name']}`（{max_degree} 条）。"
         )
+    mechanisms = _mechanisms(evidence)
+    if mechanisms:
+        paragraphs.append(_mechanism_summary_paragraph(mechanisms[0]))
     if paths:
         path = paths[0]
         paragraphs.append(
@@ -99,13 +108,13 @@ def _synthesis_risk(invariants: list[dict], failures: list[dict]) -> str:
         kinds = _theme_text(invariants, "kind")
         risk_parts.append(
             f"不变量 {len(invariants)} 条{kinds}，例如 `{invariants[0]['anchor']}` 处约束了"
-            f"「{_clip(invariants[0].get('text'), 40)}」。"
+            f"「{_phrase(invariants[0].get('text'), 96)}」。"
         )
     else:
         risk_parts.append("源码清单未记录不变量。")
     if failures:
         modes = _theme_text(failures, "mode")
-        reason = _clip(failures[0].get("reason") or failures[0].get("type"), 40)
+        reason = _clip(failures[0].get("reason") or failures[0].get("type"), 96)
         risk_parts.append(
             f"失败入口 {len(failures)} 条{modes}，例如 `{failures[0]['anchor']}` 的「{reason}」。"
         )
@@ -129,6 +138,109 @@ def _theme_text(rows: list[dict], key: str) -> str:
     return "（" + "、".join(parts) + "）"
 
 
+def _mechanisms(evidence: dict) -> list[dict]:
+    cached = evidence.get("mechanisms")
+    if isinstance(cached, list) and cached:
+        return cached
+    return mechanism_dossier.build_mechanisms(
+        evidence.get("paths") or [],
+        evidence.get("invariants") or [],
+        evidence.get("failures") or [],
+    )
+
+
+def _sink_names(sinks: list[dict]) -> str:
+    """All sink names grouped by owner, one sentence per owner, no method dropped."""
+    groups: dict[str, list[str]] = {}
+    for sink in sinks:
+        name = str(sink.get("name") or "")
+        if not name:
+            continue
+        owner = name.split(".", 1)[0] if "." in name else "入口"
+        short = name.split(".", 1)[1] if "." in name else name
+        groups.setdefault(owner, []).append(short)
+    parts = [
+        f"`{owner}` 的 " + "、".join(f"`{name}`" for name in names)
+        for owner, names in groups.items()
+    ]
+    return "。".join(parts)
+
+
+def _mechanism_summary_paragraph(item: Mapping) -> str:
+    """One mechanism dossier as grounded deterministic prose."""
+    entry = str(item.get("entry") or "")
+    anchor = str(item.get("entry_anchor") or entry)
+    parts = [f"机制 `{entry}`（`{anchor}`）记录 {int(item.get('path_count') or 0)} 条可解析路径"]
+    others = [
+        str(row.get("name") or "")
+        for row in (item.get("entries") or [])
+        if row.get("name") and row.get("name") != entry
+    ]
+    if others:
+        parts.append("同簇入口还包括 " + "、".join(f"`{name}`" for name in others))
+    flow = [step for step in (item.get("flow") or []) if step.get("call")]
+    if flow:
+        chain = " → ".join(
+            f"`{step['call']}`（`{step.get('anchor') or ''}`）" for step in flow
+        )
+        parts.append(f"最长调用链为 {chain}")
+    sinks = item.get("sinks") or []
+    if sinks:
+        parts.append(f"落点覆盖 {_sink_names(sinks)}")
+    invariants = item.get("invariants") or []
+    if invariants:
+        first = invariants[0]
+        parts.append(
+            f"同文件不变量 `{first['anchor']}`：{_phrase(first.get('text'), 120)}"
+        )
+    failures = item.get("failures") or []
+    if failures:
+        first = failures[0]
+        parts.append(
+            f"同文件失败入口 `{first['anchor']}`："
+            f"{_phrase(first.get('reason') or first.get('type'), 120)}"
+        )
+    excerpts = item.get("excerpts") or []
+    if excerpts:
+        parts.append("源码摘录覆盖 " + _excerpt_citation(excerpts))
+    return "。".join(parts) + "。"
+
+
+def _excerpt_citation(excerpts: list[dict]) -> str:
+    """Short citation of the excerpts: two examples plus the remaining count."""
+    cited = "、".join(
+        f"`{row['call']}`（`{row['anchor']}`）" for row in excerpts[:2]
+    )
+    if len(excerpts) > 2:
+        cited += f"，另有 {len(excerpts) - 2} 个方法的完整方法体"
+    return cited
+
+
+def _mechanism_constraint_paragraph(item: Mapping) -> str:
+    """One mechanism dossier framed as constraint/trade-off evidence."""
+    entry = str(item.get("entry") or "")
+    anchor = str(item.get("entry_anchor") or entry)
+    parts = [
+        f"机制 `{entry}`（`{anchor}`）共 {int(item.get('path_count') or 0)} 条路径、"
+        f"{len(item.get('sinks') or [])} 个落点"
+    ]
+    excerpts = item.get("excerpts") or []
+    if excerpts:
+        parts.append("实现摘录见 " + _excerpt_citation(excerpts))
+    invariants = item.get("invariants") or []
+    if invariants:
+        first = invariants[0]
+        parts.append(f"约束落在 `{first['anchor']}`：{_phrase(first.get('text'), 120)}")
+    failures = item.get("failures") or []
+    if failures:
+        first = failures[0]
+        parts.append(
+            f"失败处理示例 `{first['anchor']}`："
+            f"{_phrase(first.get('reason') or first.get('type'), 120)}"
+        )
+    return "；".join(parts) + "。"
+
+
 def _unit_fact(unit: Mapping) -> str:
     api = "、".join(f"`{name}`" for name in (unit.get("api") or [])[:3])
     declaration = unit.get("declaration_anchor") or unit["anchor"]
@@ -140,7 +252,33 @@ def _unit_fact(unit: Mapping) -> str:
     )
     if api:
         detail += f"，API：{api}"
-    return detail + f"，摘要：{_clip(unit.get('summary'), 40) or '无'}）"
+    return detail + f"，摘要：{_clip(unit.get('summary'), 96) or '无'}）"
+
+
+def _mechanism_facts(evidence: dict, units: list[dict], paths: list[dict]) -> tuple[str, str, str]:
+    """(paths fact with mechanism dossiers, mechanisms fact, excerpt fact)."""
+    mechanisms = _mechanisms(evidence)
+    mechanism_text = mechanism_dossier.format_mechanisms(mechanisms)
+    base_paths = "；".join(
+        f"`{row['entry']}`（{row['entry_anchor']}）→ `{row['sink']}`"
+        f"（{row['sink_anchor']}，{row['hops']} 跳）"
+        for row in paths[:6]
+    ) or "无"
+    if mechanism_text:
+        base_paths += "；机制档案：" + mechanism_text
+    unit_excerpts = [
+        str(unit.get("excerpt") or "").strip()
+        for unit in units[:3]
+        if str(unit.get("excerpt") or "").strip()
+    ]
+    excerpt_text = "\n\n".join(unit_excerpts)
+    for item in mechanisms:
+        for row in item.get("excerpts") or []:
+            snippet = f"// {row['call']} @ {row['anchor']}\n{row['text']}"
+            if len(excerpt_text) + len(snippet) > 9000:
+                continue
+            excerpt_text = f"{excerpt_text}\n\n{snippet}" if excerpt_text else snippet
+    return base_paths, mechanism_text, excerpt_text
 
 
 def _prompt_facts(ctx: Mapping, evidence: dict) -> dict:
@@ -150,6 +288,7 @@ def _prompt_facts(ctx: Mapping, evidence: dict) -> dict:
     dependencies = evidence.get("dependencies") or []
     invariants = evidence.get("invariants") or []
     failures = evidence.get("failures") or []
+    base_paths, mechanism_text, excerpt_text = _mechanism_facts(evidence, units, paths)
     chapter = str(ctx.get("chapter_title") or f"第{ctx.get('cn')}章")
     return {
         "chapter": chapter,
@@ -163,12 +302,8 @@ def _prompt_facts(ctx: Mapping, evidence: dict) -> dict:
         )
         or "无",
         "units": "；".join(_unit_fact(unit) for unit in units[:6]) or "无",
-        "paths": "；".join(
-            f"`{row['entry']}`（{row['entry_anchor']}）→ `{row['sink']}`"
-            f"（{row['sink_anchor']}，{row['hops']} 跳）"
-            for row in paths[:6]
-        )
-        or "无",
+        "paths": base_paths,
+        "mechanisms": mechanism_text or "无",
         "dependencies": "；".join(
             f"`{row['source']}`→`{row['target']}`"
             f"（{'项目内 ' if row.get('internal') else ''}{row['target_role_label']}，"
@@ -177,99 +312,83 @@ def _prompt_facts(ctx: Mapping, evidence: dict) -> dict:
         )
         or "无",
         "invariants": "；".join(
-            f"{row.get('kind', '')} @ {row['anchor']}：{_clip(row.get('text'), 40)}"
+            f"{row.get('kind', '')} @ {row['anchor']}：{_clip(row.get('text'), 96)}"
             for row in invariants[:4]
         )
         or "无",
         "failures": "；".join(
             f"{row.get('type', '')}/{row.get('mode', '')} @ {row['anchor']}："
-            f"{_clip(row.get('reason'), 40)}"
+            f"{_clip(row.get('reason'), 96)}"
             for row in failures[:4]
         )
         or "无",
         "symbols": "、".join(evidence.get("symbols") or []),
         "anchors": "、".join(evidence.get("anchors") or []),
-        "excerpts": "\n\n".join(
-            str(unit.get("excerpt") or "").strip()
-            for unit in units[:3]
-            if str(unit.get("excerpt") or "").strip()
-        )
-        or "无",
+        "excerpts": excerpt_text or "无",
     }
 
-def flows_fallback(evidence: dict) -> str:
-    """Deterministic flow narrative derived from paths, dependencies and fact rows."""
-    roles = evidence.get("packages") or []
-    units = evidence.get("units") or []
-    paths = evidence.get("paths") or []
-    dependencies = evidence.get("dependencies") or []
-    invariants = evidence.get("invariants") or []
-    failures = evidence.get("failures") or []
-    paragraphs: list[str] = []
-    if paths:
-        lead = paths[0]
-        sentence = (
-            f"本章记录 {len(paths)} 条代表性生产调用路径。主链从 `{lead['entry']}`"
-            f"（`{lead['entry_anchor']}`）经 {lead['hops']} 跳到 `{lead['sink']}`"
-            f"（`{lead['sink_anchor']}`）。"
-        )
-        if len(paths) > 1:
-            second = paths[1]
-            sentence += (
-                f"另一条从 `{second['entry']}` 到 `{second['sink']}`（{second['hops']} 跳）。"
-            )
-        target_unit = str(units[0].get("name") or "") if units else ""
-        total = evidence.get("path_count", len(paths))
-        tail = (
-            f"清单共记录 {total} 条可解析路径，以上为主链示例；"
-            f"调用方从这些入口进入 `{target_unit}` 所在实现单元。"
-            if target_unit
-            else f"清单共记录 {total} 条可解析路径，以上为主链示例。"
-        )
-        paragraphs.append(sentence + tail)
+def _flow_paths_paragraph(evidence: dict, paths: list[dict], units: list[dict]) -> str:
+    if not paths:
+        return "本章源码清单未记录可解析的生产调用路径。协作关系按核心单元与依赖方向归纳。"
+    lead = paths[0]
+    sentence = (
+        f"本章记录 {len(paths)} 条代表性生产调用路径。主链从 `{lead['entry']}`"
+        f"（`{lead['entry_anchor']}`）经 {lead['hops']} 跳到 `{lead['sink']}`"
+        f"（`{lead['sink_anchor']}`）。"
+    )
+    if len(paths) > 1:
+        second = paths[1]
+        sentence += f"另一条从 `{second['entry']}` 到 `{second['sink']}`（{second['hops']} 跳）。"
+    target_unit = str(units[0].get("name") or "") if units else ""
+    total = evidence.get("path_count", len(paths))
+    tail = f"清单共记录 {total} 条可解析路径，以上为主链示例；"
+    if target_unit:
+        tail += f"调用方从这些入口进入 `{target_unit}` 所在实现单元。"
     else:
-        paragraphs.append(
-            "本章源码清单未记录可解析的生产调用路径。协作关系按核心单元与依赖方向归纳。"
+        tail += "以上为主链示例。"
+    return sentence + tail
+
+
+def _flow_units_paragraph(units: list[dict]) -> str:
+    leaders = "、".join(
+        f"`{unit['name']}`（`{unit.get('declaration_anchor') or unit['anchor']}`，"
+        f"{unit['lines']:,} 行、{unit['public_api']} 个公开入口）"
+        for unit in units[:3]
+    )
+    degrees = "、".join(
+        f"`{unit['name']}` 调用关联 {unit.get('call_degree', 0)} 条" for unit in units[:3]
+    )
+    return f"核心单元为 {leaders}；{degrees}。"
+
+
+def _flow_dependencies_paragraph(dependencies: list[dict], evidence: dict) -> str:
+    internal_rows = [row for row in dependencies if row.get("internal")]
+    external_rows = [row for row in dependencies if not row.get("internal")]
+    counts = evidence.get("dependency_counts") or {}
+    external_total = int(counts.get("external", len(external_rows)))
+    internal_total = int(counts.get("internal", len(internal_rows)))
+    if internal_rows:
+        top_dep = internal_rows[0]
+        return (
+            f"本章记录 {internal_total} 条项目内包依赖、{external_total} 条外部"
+            f"（标准库/第三方）引用；项目内引用次数最高的是 `{top_dep['source']}` → "
+            f"`{top_dep['target']}`（{top_dep['target_role_label']}，{top_dep['weight']} 次）。"
         )
-    if units:
-        leaders = "、".join(
-            f"`{unit['name']}`（`{unit.get('declaration_anchor') or unit['anchor']}`，"
-            f"{unit['lines']:,} 行、{unit['public_api']} 个公开入口）"
-            for unit in units[:3]
-        )
-        degrees = "、".join(
-            f"`{unit['name']}` 调用关联 {unit.get('call_degree', 0)} 条"
-            for unit in units[:3]
-        )
-        paragraphs.append(f"核心单元为 {leaders}；{degrees}。")
-    if dependencies:
-        internal_rows = [row for row in dependencies if row.get("internal")]
-        external_rows = [row for row in dependencies if not row.get("internal")]
-        counts = evidence.get("dependency_counts") or {}
-        external_total = int(counts.get("external", len(external_rows)))
-        internal_total = int(counts.get("internal", len(internal_rows)))
-        if internal_rows:
-            top_dep = internal_rows[0]
-            paragraphs.append(
-                f"本章记录 {internal_total} 条项目内包依赖、{external_total} 条外部"
-                f"（标准库/第三方）引用；项目内引用次数最高的是 `{top_dep['source']}` → "
-                f"`{top_dep['target']}`（{top_dep['target_role_label']}，{top_dep['weight']} 次）。"
-            )
-        else:
-            sample = external_rows[0] if external_rows else dependencies[0]
-            paragraphs.append(
-                f"本章记录 0 条项目内包依赖、{external_total} 条外部（标准库/第三方）引用"
-                f"（如 `{sample['source']}` → `{sample['target']}`，{sample['weight']} 次）；"
-                "外部导入只说明运行依赖，不构成项目内耦合。"
-            )
-    elif roles:
-        paragraphs.append(f"本章包的分层角色为：{_role_phrase(roles)}。")
+    sample = external_rows[0] if external_rows else dependencies[0]
+    return (
+        f"本章记录 0 条项目内包依赖、{external_total} 条外部（标准库/第三方）引用"
+        f"（如 `{sample['source']}` → `{sample['target']}`，{sample['weight']} 次）；"
+        "外部导入只说明运行依赖，不构成项目内耦合。"
+    )
+
+
+def _flow_constraint_paragraph(invariants: list[dict], failures: list[dict]) -> str:
     constraints: list[str] = []
     if invariants:
         example = invariants[0]
         constraints.append(
             f"不变量共 {len(invariants)} 条{_theme_text(invariants, 'kind')}，"
-            f"示例 `{example['anchor']}`：{_phrase(example.get('text'), 40)}。"
+            f"示例 `{example['anchor']}`：{_phrase(example.get('text'), 96)}。"
         )
     else:
         constraints.append("源码清单未记录不变量。")
@@ -278,11 +397,32 @@ def flows_fallback(evidence: dict) -> str:
         constraints.append(
             f"失败入口共 {len(failures)} 条{_theme_text(failures, 'mode')}，"
             f"示例 `{example['anchor']}`："
-            f"{_phrase(example.get('reason') or example.get('type'), 40)}。"
+            f"{_phrase(example.get('reason') or example.get('type'), 96)}。"
         )
     else:
         constraints.append("源码清单未记录失败入口。")
-    paragraphs.append("".join(constraints))
+    return "".join(constraints)
+
+
+def flows_fallback(evidence: dict) -> str:
+    """Deterministic flow narrative: mechanisms first, then paths/deps/constraints."""
+    roles = evidence.get("packages") or []
+    units = evidence.get("units") or []
+    paths = evidence.get("paths") or []
+    dependencies = evidence.get("dependencies") or []
+    invariants = evidence.get("invariants") or []
+    failures = evidence.get("failures") or []
+    paragraphs: list[str] = []
+    for item in _mechanisms(evidence)[:3]:
+        paragraphs.append(_mechanism_summary_paragraph(item))
+    paragraphs.append(_flow_paths_paragraph(evidence, paths, units))
+    if units:
+        paragraphs.append(_flow_units_paragraph(units))
+    if dependencies:
+        paragraphs.append(_flow_dependencies_paragraph(dependencies, evidence))
+    elif roles:
+        paragraphs.append(f"本章包的分层角色为：{_role_phrase(roles)}。")
+    paragraphs.append(_flow_constraint_paragraph(invariants, failures))
     return "\n\n".join(paragraphs)
 
 
@@ -299,7 +439,7 @@ def _tradeoff_constraint_text(invariants: list[dict], failures: list[dict]) -> l
         example = invariants[0]
         parts.append(
             f"约束侧记录 {len(invariants)} 条不变量{_theme_text(invariants, 'kind')}。"
-            f"示例 `{example['anchor']}`：{_phrase(example.get('text'), 40)}。"
+            f"示例 `{example['anchor']}`：{_phrase(example.get('text'), 96)}。"
         )
     else:
         parts.append("源码清单未记录不变量。")
@@ -308,7 +448,7 @@ def _tradeoff_constraint_text(invariants: list[dict], failures: list[dict]) -> l
         parts.append(
             f"失败侧记录 {len(failures)} 条入口{_theme_text(failures, 'mode')}。"
             f"示例 `{example['anchor']}`："
-            f"{_phrase(example.get('reason') or example.get('type'), 40)}。"
+            f"{_phrase(example.get('reason') or example.get('type'), 96)}。"
         )
     else:
         parts.append("源码清单未记录失败入口。")
@@ -367,6 +507,8 @@ def tradeoffs_fallback(evidence: dict) -> str:
                 f"如 `{sample['source']}` → `{sample['target']}`（{sample['weight']} 次），"
                 "只作运行环境依赖，不参与项目内耦合与反向依赖。"
             )
+    for item in _mechanisms(evidence)[:2]:
+        paragraphs.append(_mechanism_constraint_paragraph(item))
     constraint_text = _tradeoff_constraint_text(invariants, failures)
     paragraphs.append("".join(constraint_text))
     return "\n\n".join(paragraphs)
@@ -405,7 +547,7 @@ def _flow_bullets(evidence: dict) -> list[str]:
         example = invariants[0]
         lines.append(
             f"- **不变量**：共 {len(invariants)} 条{_theme_text(invariants, 'kind')}；"
-            f"示例 `{example['anchor']}`：{_phrase(example.get('text'), 60)}。"
+            f"示例 `{example['anchor']}`：{_phrase(example.get('text'), 120)}。"
         )
     else:
         lines.append("- **不变量**：源码清单未记录不变量。")
@@ -414,7 +556,7 @@ def _flow_bullets(evidence: dict) -> list[str]:
         lines.append(
             f"- **失败入口**：共 {len(failures)} 条{_theme_text(failures, 'mode')}；"
             f"示例 `{example['anchor']}`："
-            f"{_phrase(example.get('reason') or example.get('type'), 60)}。"
+            f"{_phrase(example.get('reason') or example.get('type'), 120)}。"
         )
     else:
         lines.append("- **失败入口**：源码清单未记录失败入口。")
@@ -439,10 +581,15 @@ def _tradeoff_bullets(evidence: dict) -> list[str]:
         lines.append("- **核心单元**：本章未记录可列出的实质单元。")
     top_role = _top_role(roles)
     if top_role is not None:
+        counts = evidence.get("dependency_counts") or {}
+        total = _int(counts.get("total", len(dependencies)))
+        internal_total = _int(
+            counts.get("internal", sum(1 for row in dependencies if row.get("internal")))
+        )
         lines.append(
             f"- **依赖方向**：`{top_role['name']}` 为{top_role['role_label']}，"
-            f"被项目内包依赖 {top_role['fan_in']} 处；本章共记录 {len(dependencies)} 条依赖"
-            f"（项目内 {sum(1 for row in dependencies if row.get('internal'))} 条）。"
+            f"被项目内包依赖 {top_role['fan_in']} 处；本章共记录 {total} 条依赖"
+            f"（项目内 {internal_total} 条）。"
         )
     else:
         lines.append("- **依赖方向**：源码清单未记录包依赖。")
@@ -450,7 +597,7 @@ def _tradeoff_bullets(evidence: dict) -> list[str]:
         example = invariants[0]
         lines.append(
             f"- **不变量约束**：共 {len(invariants)} 条{_theme_text(invariants, 'kind')}；"
-            f"示例 `{example['anchor']}`：{_phrase(example.get('text'), 60)}。"
+            f"示例 `{example['anchor']}`：{_phrase(example.get('text'), 120)}。"
         )
     else:
         lines.append("- **不变量约束**：源码清单未记录不变量。")
@@ -459,7 +606,7 @@ def _tradeoff_bullets(evidence: dict) -> list[str]:
         lines.append(
             f"- **失败处理**：共 {len(failures)} 条{_theme_text(failures, 'mode')}；"
             f"示例 `{example['anchor']}`："
-            f"{_phrase(example.get('reason') or example.get('type'), 60)}。"
+            f"{_phrase(example.get('reason') or example.get('type'), 120)}。"
         )
     else:
         lines.append("- **失败处理**：源码清单未记录失败入口。")
@@ -487,7 +634,7 @@ def _risk_bullets(evidence: dict) -> list[str]:
         example = invariants[0]
         lines.append(
             f"- **不变量**：共 {len(invariants)} 条{_theme_text(invariants, 'kind')}；"
-            f"示例 `{example['anchor']}`：{_clip(example.get('text'), 60)}。"
+            f"示例 `{example['anchor']}`：{_phrase(example.get('text'), 120)}。"
         )
     else:
         lines.append("- **不变量**：源码清单未记录不变量。")
@@ -495,7 +642,8 @@ def _risk_bullets(evidence: dict) -> list[str]:
         example = failures[0]
         lines.append(
             f"- **失败入口**：共 {len(failures)} 条{_theme_text(failures, 'mode')}；"
-            f"示例 `{example['anchor']}`：{_clip(example.get('reason'), 60) or '—'}。"
+            f"示例 `{example['anchor']}`："
+            f"{_phrase(example.get('reason') or example.get('type'), 120)}。"
         )
     else:
         lines.append("- **失败入口**：源码清单未记录失败入口。")

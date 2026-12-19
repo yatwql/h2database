@@ -25,7 +25,7 @@ from collections.abc import Iterable
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from ingest import source_model
+from ingest import reference_brief, source_model
 from lib import _config, _errors, _fsutil
 
 START_MARK = "<!-- auto-index:start -->"
@@ -172,7 +172,7 @@ def collect_entries(outline: dict) -> list[dict]:
                 _add_entry(
                     entries,
                     unit_name,
-                    f"§{number}.2",
+                    reference_brief.section_ref("core_types", number),
                     number,
                     weight=float(unit.get("lines") or 0),
                 )
@@ -213,7 +213,12 @@ def collect_entries(outline: dict) -> list[dict]:
             entry = entries[unit_name]
             if not any(sub["label"] == label for sub in entry["sub_entries"]):
                 chapter = entry.get("chapters") or [1]
-                entry["sub_entries"].append({"label": label, "ref": f"§{int(chapter[0])}.3"})
+                entry["sub_entries"].append(
+                    {
+                        "label": label,
+                        "ref": reference_brief.section_ref("api_coords", int(chapter[0])),
+                    }
+                )
     for pkg, _info in package_terms.items():
         entry = entries.get(pkg)
         if entry is None:

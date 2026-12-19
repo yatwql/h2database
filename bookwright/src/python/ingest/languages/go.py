@@ -10,6 +10,7 @@ from ingest.languages._base import Analyzer, Module, Unit, first_sentence
 from ingest.languages._syntax import (
     INVARIANT_WORDS,
     LexicalSpec,
+    clip_text,
     comment_invariants,
     comment_lines,
     doc_before,
@@ -56,6 +57,13 @@ VAR_DECL_RE = re.compile(
 )
 SHORT_LITERAL_RE = re.compile(
     r"\b([A-Za-z_]\w*)[ \t]*:=[ \t]*(?:&|new[ \t]*\([ \t]*)?"
+    r"([A-Za-z_]\w*)(?:[ \t]*\[[^\]]*\])?[ \t]*[{)]"
+)
+# `var db = &DB{...}` and `db = new(DB)` bind a receiver type the same way a short
+# declaration does. Without this, every call made through such a variable (`db.mmap`,
+# `db.close`) is invisible and the entry chain looks empty or stops after one hop.
+ASSIGN_LITERAL_RE = re.compile(
+    r"\b(?:var[ \t]+)?([A-Za-z_]\w*)[ \t]*=\s*(?:&|new[ \t]*\([ \t]*)?"
     r"([A-Za-z_]\w*)(?:[ \t]*\[[^\]]*\])?[ \t]*[{)]"
 )
 CALL_SELECTOR_RE = re.compile(
@@ -125,7 +133,7 @@ def _facts(
                 {
                     "type": "panic",
                     "mode": "panic",
-                    "reason": message.group(1)[:48] if message else first_quoted(raw),
+                    "reason": clip_text(message.group(1), 48) if message else first_quoted(raw),
                     "rel": rel,
                     "line": lineno,
                 }
@@ -559,6 +567,8 @@ def _body_calls(
                 _bind(env, raw_name.strip(), type_name)
         for short_match in SHORT_LITERAL_RE.finditer(line):
             _bind(env, short_match.group(1), short_match.group(2))
+        for assign_match in ASSIGN_LITERAL_RE.finditer(line):
+            _bind(env, assign_match.group(1), assign_match.group(2))
         for call in CALL_SELECTOR_RE.finditer(line):
             chain = re.sub(r"[ \t]+", "", call.group(1))
             target = _resolve_chain(env, fields, chain)

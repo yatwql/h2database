@@ -27,7 +27,7 @@ from collections.abc import Iterable
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from ingest import source_model
+from ingest import reference_brief, source_model
 from lib import _config, _errors, _fsutil, _mdutil
 
 START_MARK = "<!-- auto-glossary:start -->"
@@ -153,7 +153,8 @@ def _api_definition(
 ) -> str:
     where = f"`{rel}:{line}`" if rel and line > 0 else (f"`{rel}`" if rel else "源码坐标未记录")
     shown = f"`{label}`" if label else f"`{unit_name}` 的公开入口"
-    return f"{shown} 是 `{unit_name}` 的公开入口，定义于 {where}（第{number}章 §{number}.3）。"
+    api_ref = reference_brief.section_ref("api_coords", number)
+    return f"{shown} 是 `{unit_name}` 的公开入口，定义于 {where}（第{number}章 {api_ref}）。"
 
 
 def _candidates(chapter: dict, text: str) -> list[tuple[str, str]]:

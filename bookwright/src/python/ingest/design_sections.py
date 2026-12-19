@@ -14,7 +14,7 @@ from __future__ import annotations
 import os
 from collections.abc import Callable, Mapping
 
-from ingest import source_model
+from ingest import mechanism_dossier, source_model
 from ingest.design_fallbacks import (
     FLOWS_INTRO,
     TRADEOFFS_INTRO,
@@ -274,6 +274,14 @@ def _evidence_paths(
             if key in seen:
                 continue
             seen.add(key)
+            steps = []
+            for item in raw.get("steps") or []:
+                if not isinstance(item, Mapping):
+                    continue
+                step_anchor = _anchor(item.get("rel"), item.get("line"))
+                call = str(item.get("call") or "").strip()
+                if call:
+                    steps.append({"call": call, "anchor": step_anchor})
             rows.append(
                 {
                     "package": pkg,
@@ -282,6 +290,7 @@ def _evidence_paths(
                     "sink": sink,
                     "sink_anchor": sink_anchor,
                     "hops": max(0, _int(raw.get("hops"))),
+                    "steps": steps,
                 }
             )
     rows.sort(
@@ -353,12 +362,24 @@ def _evidence_dependencies(
     return rows[: max(0, int(limit))]
 
 
+def _method_excerpt(_call: str, anchor: str) -> str:
+    """Complete source text for one path step/sink declaration, or empty."""
+    rel, sep, line = str(anchor or "").rpartition(":")
+    if not sep or not rel or not line.isdigit():
+        return ""
+    try:
+        return _excerpt.complete_text(rel, int(line))
+    except (OSError, ValueError):
+        return ""
+
+
 def evidence_context(
     packages: Mapping,
     pkgs_sorted: list,
     *,
     max_units: int = 6,
     max_paths: int = 8,
+    max_mechanisms: int = 5,
     excerpt_fn: Callable[[dict], str] | None = None,
     selected_files: set[str] | None = None,
     global_packages: Mapping | None = None,
@@ -388,6 +409,13 @@ def evidence_context(
     paths = all_paths[: max(0, int(max_paths))]
     invariants = _evidence_facts(pkgs_sorted, "invariants")
     failures = _evidence_facts(pkgs_sorted, "failures")
+    mechanisms = mechanism_dossier.build_mechanisms(
+        all_paths,
+        invariants,
+        failures,
+        limit=max(0, int(max_mechanisms)),
+        excerpt_fn=_method_excerpt,
+    )
     all_dependencies = _evidence_dependencies(clean, limit=10**6, global_packages=global_map)
     dependencies = all_dependencies[: max(0, 12)]
     internal_count = sum(1 for row in all_dependencies if row.get("internal"))
@@ -410,6 +438,8 @@ def evidence_context(
         "units": units,
         "paths": paths,
         "path_count": len(all_paths),
+        "mechanisms": mechanisms,
+        "mechanism_count": len(mechanisms),
         "dependencies": dependencies,
         "dependency_counts": {
             "internal": internal_count,
@@ -479,6 +509,7 @@ def chapter_evidence(
         pkgs_sorted,
         max_units=_int(generation.get("max_walkthrough_units", 6)),
         max_paths=_int(generation.get("max_flow_paths", 8)),
+        max_mechanisms=_int(generation.get("max_mechanism_dossiers", 5)),
         excerpt_fn=excerpt_fn,
         selected_files=selected_files,
         global_packages=global_packages,
@@ -495,20 +526,55 @@ def _global_from_overview(ctx: Mapping) -> dict | None:
     return {str(name): info for name, info in packages.items() if isinstance(info, dict)}
 
 
+def _dependency_owner_chapter(chapter_file: str, packages: Mapping) -> int | None:
+    """Earlier chapter that already lists the same packages' dependency rows."""
+    if not chapter_file or not packages:
+        return None
+    numbering = _config.chapter_numbering()
+    numbers = numbering.get(chapter_file) or []
+    try:
+        current = int(numbers[0])
+    except (TypeError, ValueError, IndexError):
+        return None
+    owners: dict[str, int] = {}
+    for file_name, selectors in (_config.chapter_packages() or {}).items():
+        file_numbers = numbering.get(file_name) or []
+        try:
+            number = int(file_numbers[0])
+        except (TypeError, ValueError, IndexError):
+            continue
+        for selector in selectors or []:
+            base = str(selector).split("@", 1)[0]
+            if base and (base not in owners or number < owners[base]):
+                owners[base] = number
+    earlier: list[int] = []
+    for name in packages:
+        owner = owners.get(str(name))
+        if owner is None or owner >= current:
+            return None
+        earlier.append(owner)
+    return min(earlier) if earlier else None
+
+
 def chapter_evidence_for(
     ctx: Mapping, generation: Mapping, excerpt_fn: Callable[[dict], str] | None = None
 ) -> dict:
     """Evidence context for a concrete chapter, narrowed to its selected unit files."""
     chapter_file = str(ctx.get("chapter_file") or "")
     selectors = _config.chapter_packages().get(chapter_file) or [] if chapter_file else []
-    return chapter_evidence(
-        ctx.get("packages") or {},
+    packages = ctx.get("packages") or {}
+    evidence = chapter_evidence(
+        packages,
         ctx.get("pkgs_sorted") or [],
         generation,
         excerpt_fn,
         selected_files=selected_unit_files(ctx.get("pkgs_sorted") or [], selectors),
         global_packages=_global_from_overview(ctx),
     )
+    shared_with = _dependency_owner_chapter(chapter_file, packages)
+    if shared_with is not None and evidence.get("dependencies"):
+        evidence["dependencies_shared_with"] = shared_with
+    return evidence
 
 
 def _dependency_rows(dependencies: list[dict], limit: int = 6) -> list[list[str]]:
@@ -522,6 +588,67 @@ def _dependency_rows(dependencies: list[dict], limit: int = 6) -> list[list[str]
         ]
         for row in dependencies[:limit]
     ]
+
+
+def _flow_evidence_lines(cn: int, evidence: dict) -> list[str]:
+    """The grounded evidence block under `关键流程与协作机制`."""
+    lines: list[str] = ["**代表性调用路径**", ""]
+    paths = evidence.get("paths") or []
+    if paths:
+        lines += [
+            f"- `{row['entry']}`（`{row['entry_anchor']}`）→ `{row['sink']}`"
+            f"（`{row['sink_anchor']}`），{row['hops']} 跳"
+            for row in paths[:8]
+        ]
+    else:
+        lines.append(f"第{cn}章源码清单未记录可解析的生产调用路径。")
+    mechanisms = evidence.get("mechanisms") or []
+    if mechanisms:
+        lines += ["", f"**第{cn}章机制调用链**", ""]
+        for item in mechanisms[:4]:
+            steps = [
+                f"`{step['call']}`（`{step.get('anchor') or ''}`）"
+                for step in (item.get("flow") or [])
+                if step.get("call")
+            ]
+            flow = " → ".join(steps)
+            sinks = "、".join(
+                f"`{sink['name']}`（`{sink['anchor']}`）" for sink in (item.get("sinks") or [])[:4]
+            )
+            tail = f"落点包括 {sinks}" if sinks else "落点见调用路径表"
+            head = f"- 机制 `{item['entry']}`（`{item['entry_anchor']}`）："
+            lines.append(f"{head}{flow}；{tail}。" if flow else f"{head}{tail}。")
+    dependencies = evidence.get("dependencies") or []
+    shared_with = evidence.get("dependencies_shared_with")
+    if dependencies:
+        counts = evidence.get("dependency_counts") or {}
+        total = _int(counts.get("total", len(dependencies)))
+        lines += ["", f"**依赖协作关系**（第{cn}章）", ""]
+        if shared_with:
+            lines.append(
+                f"包级依赖共 {total} 条，与第{shared_with}章所列相同，详情见第{shared_with}章。"
+            )
+        else:
+            shown = dependencies[:8]
+            lines += [
+                f"第{cn}章记录的包级依赖共 {total} 条，以下为引用次数最高的 {len(shown)} 条：",
+                "",
+                *[
+                    f"- `{row['source']}` → `{row['target']}`（{row['target_role_label']}，"
+                    f"{row['weight']} 次，{'内部项目包' if row['internal'] else '外部/标准库'}）"
+                    for row in shown
+                ],
+            ]
+    else:
+        supplied = "、".join(f"`{row['name']}`" for row in (evidence.get("packages") or [])[:3])
+        lines += [
+            "",
+            f"**依赖协作关系**（第{cn}章）",
+            "",
+            f"第{cn}章在 {supplied or '所属包'} 范围内未记录包间依赖。",
+        ]
+    lines += ["", "**流程约束与失败点**", "", *_flow_bullets(evidence)]
+    return lines
 
 
 def flows_section(
@@ -540,29 +667,7 @@ def flows_section(
     out = [f"## {cn}.{number} 关键流程与协作机制", ""]
     out += [intro, ""] if intro else []
     out += ["<!-- longform:flows -->", drafted, "<!-- /longform:flows -->", ""]
-
-    lines: list[str] = ["**代表性调用路径**", ""]
-    paths = evidence.get("paths") or []
-    if paths:
-        lines += [
-            f"- `{row['entry']}`（`{row['entry_anchor']}`）→ `{row['sink']}`"
-            f"（`{row['sink_anchor']}`），{row['hops']} 跳"
-            for row in paths[:8]
-        ]
-    else:
-        lines.append("本章源码清单未记录可解析的生产调用路径。")
-    lines += ["", "**依赖协作关系**", ""]
-    dependencies = evidence.get("dependencies") or []
-    if dependencies:
-        lines += [
-            f"- `{row['source']}` → `{row['target']}`（{row['target_role_label']}，"
-            f"{row['weight']} 次，{'内部项目包' if row['internal'] else '外部/标准库'}）"
-            for row in dependencies[:8]
-        ]
-    else:
-        lines.append("本章源码清单未记录包间依赖。")
-    lines += ["", "**流程约束与失败点**", "", *_flow_bullets(evidence)]
-    out += mark("flows-evidence", lines)
+    out += mark("flows-evidence", _flow_evidence_lines(cn, evidence))
     out.append("")
     return out
 
@@ -587,16 +692,17 @@ def tradeoffs_section(
     lines: list[str] = ["**核心设计证据**", ""]
     units = evidence.get("units") or []
     if units:
-        lines += [
-            f"- `{unit['name']}`（`{unit['package']}`，{unit.get('kind') or ''}，"
-            f"{unit['lines']:,} 行、{unit['public_api']} 个公开入口、"
-            f"调用关联 {unit.get('call_degree', 0)} 条，"
-            f"`{unit.get('declaration_anchor') or unit['anchor']}`）："
-            f"{_clip(unit.get('summary') or UNKNOWN_CELL, 70)}"
-            for unit in units[:8]
-        ]
+        for unit in units[:8]:
+            summary = _clip(unit.get("summary") or "", 120)
+            suffix = f"：{summary}" if summary else "，源码未提供职责摘要。"
+            lines.append(
+                f"- `{unit['name']}`（`{unit['package']}`，{unit.get('kind') or ''}，"
+                f"{unit['lines']:,} 行、{unit['public_api']} 个公开入口、"
+                f"调用关联 {unit.get('call_degree', 0)} 条，"
+                f"`{unit.get('declaration_anchor') or unit['anchor']}`）{suffix}"
+            )
     else:
-        lines.append("本章未记录可列出的实质类型单元。")
+        lines.append(f"第{cn}章未记录可列出的实质类型单元。")
     lines += ["", "**权衡与约束要点**", "", *_tradeoff_bullets(evidence)]
     out += mark("tradeoffs-evidence", lines)
     out.append("")
@@ -618,7 +724,11 @@ def longform_sections(
     facts = {
         "paths": len(evidence.get("paths") or []),
         "units": len(evidence.get("units") or []),
-        "deps": len(evidence.get("dependencies") or []),
+        "deps": _int(
+            (evidence.get("dependency_counts") or {}).get(
+                "total", len(evidence.get("dependencies") or [])
+            )
+        ),
         "pkgs": len(ctx.get("packages") or {}),
         "lines": ctx.get("facts", {}).get("lines", "0"),
     }
@@ -659,15 +769,16 @@ def design_section(
     units = evidence.get("units") or []
     out += ["**核心类型与证据坐标**", ""]
     if units:
-        out += [
-            f"- `{unit['name']}`（`{unit['package']}`，{unit['lines']:,} 行、"
-            f"{unit['public_api']} 个公开入口，"
-            f"`{unit.get('declaration_anchor') or unit['anchor']}`）："
-            f"{_clip(unit.get('summary') or UNKNOWN_CELL, 70)}"
-            for unit in units
-        ]
+        for unit in units:
+            summary = _clip(unit.get("summary") or "", 120)
+            suffix = f"：{summary}" if summary else "，源码未提供职责摘要。"
+            out.append(
+                f"- `{unit['name']}`（`{unit['package']}`，{unit['lines']:,} 行、"
+                f"{unit['public_api']} 个公开入口，"
+                f"`{unit.get('declaration_anchor') or unit['anchor']}`）{suffix}"
+            )
     else:
-        out.append("本章未记录可列出的实质类型单元。")
+        out.append(f"第{cn}章未记录可列出的实质类型单元。")
     out.append("")
 
     paths = evidence.get("paths") or []
@@ -679,7 +790,7 @@ def design_section(
             for row in paths[:6]
         ]
     else:
-        out.append("本章源码清单未记录可解析的生产调用路径。")
+        out.append(f"第{cn}章源码清单未记录可解析的生产调用路径。")
     out.append("")
 
     out += mark("design-risks", ["**设计约束与风险要点**", "", *_risk_bullets(evidence)])

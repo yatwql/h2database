@@ -19,6 +19,7 @@ from ingest.languages._syntax import (
     INVARIANT_LIMIT,
     INVARIANT_WORDS,
     LexicalSpec,
+    clip_text,
     comment_invariants,
     doc_before,
     first_quoted,
@@ -486,7 +487,7 @@ def _facts(
             invariants.append(
                 {
                     "kind": "assert",
-                    "text": assertion.group(1).strip()[:INVARIANT_LIMIT],
+                    "text": clip_text(assertion.group(1).strip(), INVARIANT_LIMIT),
                     "rel": rel,
                     "line": lineno,
                 }

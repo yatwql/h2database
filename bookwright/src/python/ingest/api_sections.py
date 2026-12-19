@@ -141,11 +141,21 @@ def _classification_rows(pkgs_sorted: list, limit: int = 0) -> list[list[str]]:
 
 
 def _guide_entries(pkgs_sorted: list) -> list[tuple[str, dict]]:
-    """(package, class) pairs the per-class guide walks through."""
+    """(package, class) pairs the per-class guide walks through, largest first.
+
+    The section says it follows the chapter package's type scale and numbers each row
+    (`包内排名第 n`); ordering by importance while saying scale produced a ranking that
+    was not monotonic by lines, so the guide sorts by lines descending (name tie-break).
+    """
     take = 8 if len(pkgs_sorted) <= 2 else 4
-    return [
-        (pkg, cls) for pkg, info in pkgs_sorted for cls in (info.get("key_classes") or [])[:take]
-    ]
+    out: list[tuple[str, dict]] = []
+    for pkg, info in pkgs_sorted:
+        classes = sorted(
+            (info.get("key_classes") or []),
+            key=lambda cls: (-int(cls.get("lines") or 0), str(cls.get("name") or "")),
+        )
+        out.extend((pkg, cls) for cls in classes[:take])
+    return out
 
 
 def _coord_rows(pkgs_sorted: list) -> list[tuple[str, str, str]]:
@@ -207,22 +217,26 @@ def api_section(
     mark: Callable,
     dep_count: Callable,
     max_rows: int,
+    number: int = 3,
+    types_number: int = 2,
 ) -> list[str]:
-    """§3 entries and coordinates: where to start reading, and in which file.
+    """§N entries and coordinates: where to start reading, and in which file.
 
     `max_rows` is the table cap the renderer applies (`[generation].max_api_rows`); the
-    coordinate block needs it to say how much of itself the cap kept.
+    coordinate block needs it to say how much of itself the cap kept. `number` is the
+    appendix section number in the mechanism-first skeleton and `types_number` the
+    core-types appendix it cross-references; both default to the legacy layout.
     """
     facts = ctx["facts"]
     pkgs_sorted = ctx["pkgs_sorted"]
     L: list[str] = []
-    L += [f"## {cn}.3 关键 API 与源码坐标", ""]
+    L += [f"## {cn}.{number} 关键 API 与源码坐标", ""]
     surface_rows = _surface_rows(pkgs_sorted)
     rows = _api_rows(pkgs_sorted)
     has_coords = bool(surface_rows) or bool(_coord_rows(pkgs_sorted))
     has_units = bool(_unit_surface_rows(pkgs_sorted))
-    coords_ref = f"§{cn}.3.3" if has_coords else f"§{cn}.3"
-    units_ref = f"§{cn}.3.3.1" if has_units else coords_ref
+    coords_ref = f"§{cn}.{number}.3" if has_coords else f"§{cn}.{number}"
+    units_ref = f"§{cn}.{number}.3.1" if has_units else coords_ref
     if surface_rows:
         start = surface_rows[: min(6, max(1, max_rows))]
         api_lines = [
@@ -253,12 +267,12 @@ def api_section(
         take = 0
     class_rows = _classification_rows(pkgs_sorted, limit=take)
     if class_rows:
-        L += [f"## {cn}.3.1 公开单元分类", ""]
+        L += [f"## {cn}.{number}.1 公开单元分类", ""]
         L += mark(
             "type-list",
             [
                 (
-                    f"下表按核心单元种类分开计数（类型 / 函数 / 常量，与 §{cn}.2 的候选单元表同源），"
+                    f"下表按核心单元种类分开计数（类型 / 函数 / 常量，与 §{cn}.{types_number} 的候选单元表同源），"
                     f"公开入口数列与 {coords_ref} 的入口清单一致。"
                 ),
                 "",
@@ -272,7 +286,7 @@ def api_section(
     guide = _guide_entries(pkgs_sorted)
     if guide:
         L += [
-            f"## {cn}.3.2 逐类导读",
+            f"## {cn}.{number}.2 逐类导读",
             "",
             ('按本章主责包的类型规模顺序，给出每类"职责—规模—入口"三件事，便于按需下钻。'),
             "",
@@ -314,7 +328,7 @@ def api_section(
         L.append("")
 
     if surface_rows:
-        L += [f"## {cn}.3.3 源码坐标明细", ""]
+        L += [f"## {cn}.{number}.3 源码坐标明细", ""]
         L += mark(
             "coords",
             [
@@ -329,7 +343,7 @@ def api_section(
     else:
         coord_rows = _coord_rows(pkgs_sorted)
         if coord_rows:
-            L += [f"## {cn}.3.3 源码坐标明细", ""]
+            L += [f"## {cn}.{number}.3 源码坐标明细", ""]
             L += mark(
                 "coords",
                 [
@@ -343,7 +357,7 @@ def api_section(
             )
     unit_rows = _unit_surface_rows(pkgs_sorted)
     if unit_rows:
-        L += [f"## {cn}.3.3.1 实质单元索引", ""]
+        L += [f"## {cn}.{number}.3.1 实质单元索引", ""]
         L += mark(
             "units",
             [

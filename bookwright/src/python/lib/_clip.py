@@ -39,11 +39,27 @@ def clip_complete(value: object, limit: int, *, mark: str = "") -> str:
     if len(text) <= limit:
         return text
     window = text[:limit]
-    for marks in ("。！？!?；;", "，,、：:"):
+    # A Latin full stop ends a sentence only when the source has whitespace or the
+    # string end after it; dots inside `Type.member`, paths and decimals are not ends.
+    sentence_ends = [
+        index
+        for index, char in enumerate(window)
+        if char in "。！？!?；;"
+        or (
+            char == "."
+            and index > 0
+            and (index + 1 >= len(text) or text[index + 1].isspace())
+        )
+    ]
+    for index in reversed(sentence_ends):
+        prefix = window[: index + 1].rstrip()
+        if prefix and _balanced_clip(prefix):
+            return prefix + (mark if mark and not prefix.endswith(mark) else "")
+    for marks in ("，,、：:",):
         for index in range(len(window) - 1, 0, -1):
             if window[index] not in marks:
                 continue
-            prefix = window[: index + (1 if marks[0] != "，" else 0)].rstrip()
+            prefix = window[: index + 1].rstrip()
             if prefix and _balanced_clip(prefix):
                 return prefix + (mark if mark and not prefix.endswith(mark) else "")
     for index in range(len(window) - 1, 0, -1):

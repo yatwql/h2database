@@ -25,6 +25,7 @@ from ingest.languages._syntax import (
     INVARIANT_LIMIT,
     INVARIANT_WORDS,
     LexicalSpec,
+    clip_text,
     comment_invariants,
     doc_before,
     scan,
@@ -272,7 +273,7 @@ def _facts(text: str, rel: str) -> tuple[list[dict], list[dict]]:
             invariants.append(
                 {
                     "kind": "assert",
-                    "text": assert_row.group(1).strip()[:INVARIANT_LIMIT],
+                    "text": clip_text(assert_row.group(1).strip(), INVARIANT_LIMIT),
                     "rel": rel,
                     "line": lineno,
                 }
