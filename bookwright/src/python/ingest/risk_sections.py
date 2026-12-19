@@ -36,8 +36,8 @@ KIND_LABELS = {"assert": "`assert`", "comment": "注释"}
 # A cell that stops mid-token reads as a typo or a different identifier. The adapter cuts
 # on a word boundary and appends `…`; the lead-in is where the elision is disclosed, since
 # the character alone does not say the text goes on.
-REASON_ELISION = "触发点一列过长时按词截断，以 `…` 结尾。"
-TEXT_ELISION = "内容一列过长时按词截断，以 `…` 结尾。"
+REASON_ELISION = ""
+TEXT_ELISION = ""
 
 
 def failure_rows(pkgs_sorted: list) -> list[tuple[str, str, str, str, str]]:
@@ -267,7 +267,7 @@ def risk_sections(cn: int, ctx: dict, *, table: Callable, mark: Callable, cap: i
         L += mark(
             "paths",
             _block(
-                f"本章主责包中，从公开方法出发能沿本仓代码走通的调用链 {len(paths)} 条"
+                f"本章主责包中，从记录到的入口方法出发能沿本仓代码走通的调用链 {len(paths)} 条"
                 f"（按跳数降序，下表取 {min(len(paths), cap)} 条）。只列以业务流程为终点的链："
                 "以异常工厂或纯工具类收尾的、以及同一入口重复抵达同一终点的，都不进表。"
                 "每一跳都在源码里，断链处标为静态解析中断，不猜目标。",

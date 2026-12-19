@@ -248,8 +248,14 @@ def _merged_entry(
     if not target:
         target.update(
             {
-                "lines": 0 if classes is not None else source.get("lines", 0),
+                # A chapter entry always states the package's real size. A unit-split
+                # chapter narrows which units it covers; it must not turn the sum of
+                # their declaration spans into a different package line count.
+                "lines": source.get("lines", 0),
                 "files": source.get("files", 0),
+                "selected_lines": 0,
+                "path": source.get("path", ""),
+                "file_lines": dict(source.get("file_lines") or {}),
                 "summary": source.get("summary", ""),
                 "depends_on": source.get("depends_on") or {},
                 "failures": [],
@@ -275,9 +281,11 @@ def _merged_entry(
         target["files"] = source.get("files", target["files"])
     else:
         target["key_classes"].extend(_class_rows(classes, paths))
-        target["lines"] = int(target.get("lines") or 0) + sum(
+        target["selected_lines"] = int(target.get("selected_lines") or 0) + sum(
             int(c.get("lines") or 0) for c in classes
         )
+        target["lines"] = source.get("lines", target["lines"])
+        target["files"] = source.get("files", target["files"])
 
 
 def _class_rows(classes: list[dict], paths: list[dict] | None = None) -> list[dict]:
@@ -393,6 +401,7 @@ def overview_of(packages: dict) -> dict:
     """Whole-book overview: non-test packages, ranked units, paths and fact counts."""
     source = {str(name): info for name, info in (packages or {}).items() if isinstance(info, dict)}
     model = source_model.SourceModel(source)
+    profiles = source_model.dependency_profiles(source)
     entries: dict[str, dict] = {}
     ranked_units: list[dict] = []
     failures: list[dict] = []
@@ -431,16 +440,35 @@ def overview_of(packages: dict) -> dict:
             for row in _fact_rows(raw.get("invariants"), None, True)
             if isinstance(row, dict)
         ]
+        profile = profiles.get(package) or {}
+        internal = {
+            str(row["target"]): _int(row.get("weight"))
+            for row in profile.get("internal_dependencies") or []
+        }
+        external = {
+            str(row["target"]): _int(row.get("weight"))
+            for row in profile.get("external_dependencies") or []
+        }
         entries[package] = {
             "lines": _int(raw.get("lines")),
             "files": _int(raw.get("files")),
+            "path": str(raw.get("path") or ""),
+            "file_lines": {
+                str(key): _int(value) for key, value in (raw.get("file_lines") or {}).items()
+            },
             "summary": str(raw.get("summary") or ""),
             "depends_on": depends_on,
+            "internal_depends_on": internal,
+            "external_depends_on": external,
             "paths": _relevant_paths(raw.get("paths"), None),
             "key_classes": normalized[:8],
-            "role": str(node.get("role") or "module"),
+            "role": str(profile.get("role") or node.get("role") or "module"),
+            "role_label": str(
+                profile.get("role_label") or source_model.role_label(node.get("role"))
+            ),
             "importance": round(float(node.get("importance") or 0.0), 4),
-            "fan_in": _int(node.get("fan_in")),
+            "fan_in": _int(profile.get("fan_in", node.get("fan_in"))),
+            "reverse_dependencies": list(profile.get("reverse_dependencies") or []),
             "failure_count": len(package_failures),
             "invariant_count": len(package_invariants),
         }
@@ -493,9 +521,21 @@ def overview_of(packages: dict) -> dict:
     }
 
 
-def _chapter_owners(mapping: dict, numbering: dict, packages: dict) -> dict[tuple[str, str], int]:
-    """(package, unit) -> chapter number for units a chapter selector owns."""
-    owners: dict[tuple[str, str], int] = {}
+def _chapter_owners(
+    mapping: dict, numbering: dict, packages: dict
+) -> dict[tuple[str, str], list[int]]:
+    """(package, unit) -> every chapter number that owns a unit of it.
+
+    A single package split across unit chapters is owned by all of them: the first owner
+    alone made cross-index tables and unit signposts claim the package lives in chapter 1.
+    """
+    owners: dict[tuple[str, str], list[int]] = {}
+
+    def add(package: str, name: str, number: int) -> None:
+        bucket = owners.setdefault((package, name), [])
+        if number not in bucket:
+            bucket.append(number)
+
     for chapter, selectors in mapping.items():
         numbers = numbering.get(chapter) or []
         if not numbers:
@@ -504,29 +544,33 @@ def _chapter_owners(mapping: dict, numbering: dict, packages: dict) -> dict[tupl
         for selector in selectors:
             package, unit = _selector(selector)
             if unit:
-                owners.setdefault((package, unit), number)
+                add(package, unit, number)
                 continue
             raw_entry = packages.get(package)
             entry: dict = raw_entry if isinstance(raw_entry, dict) else {}
             for row in entry.get("classes") or []:
                 if isinstance(row, dict) and row.get("name"):
-                    owners.setdefault((package, str(row["name"])), number)
+                    add(package, str(row["name"]), number)
+    for bucket in owners.values():
+        bucket.sort()
     return owners
 
 
-def _annotate_overview(overview: dict, owners: dict[tuple[str, str], int]) -> None:
-    """Attach the owning chapter to overview units/paths so cross-chapter mentions signpost."""
+def _annotate_overview(overview: dict, owners: dict[tuple[str, str], list[int]]) -> None:
+    """Attach every owning chapter to overview units/paths so mentions signpost."""
     for unit in overview.get("units") or []:
-        chapter = owners.get((str(unit.get("package") or ""), str(unit.get("name") or "")))
-        if chapter:
-            unit["chapter"] = chapter
+        chapters = owners.get((str(unit.get("package") or ""), str(unit.get("name") or "")))
+        if chapters:
+            unit["chapters"] = list(chapters)
+            unit["chapter"] = chapters[0]
     for row in overview.get("paths") or []:
         package = str(row.get("package") or "")
         for side in ("entry", "sink"):
             name = str(row.get(side) or "").split(".", 1)[0]
-            chapter = owners.get((package, name))
-            if chapter:
-                row[f"{side}_chapter"] = chapter
+            chapters = owners.get((package, name))
+            if chapters:
+                row[f"{side}_chapters"] = list(chapters)
+                row[f"{side}_chapter"] = chapters[0]
 
 
 def _resolve_chapter(wanted: list[str], packages: dict) -> tuple[dict, list[str]]:
@@ -598,6 +642,22 @@ def build_outline() -> dict:
                 "invariant_words": words,
             }
         )
+    profiles = source_model.dependency_profiles(packages)
+    for chapter in chapters:
+        for package, entry in (chapter.get("packages") or {}).items():
+            profile = profiles.get(str(package))
+            if not profile:
+                continue
+            entry["role"] = profile["role"]
+            entry["role_label"] = profile["role_label"]
+            entry["fan_in"] = profile["fan_in"]
+            entry["reverse_dependencies"] = profile["reverse_dependencies"]
+            entry["internal_depends_on"] = {
+                row["target"]: row["weight"] for row in profile["internal_dependencies"]
+            }
+            entry["external_depends_on"] = {
+                row["target"]: row["weight"] for row in profile["external_dependencies"]
+            }
     conflicts = ownership_conflicts(mapping)
     overview = overview_of(packages)
     _annotate_overview(overview, _chapter_owners(mapping, _config.chapter_numbering(), packages))

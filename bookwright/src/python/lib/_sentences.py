@@ -32,9 +32,10 @@ def sentence_split_re() -> re.Pattern[str]:
     return re.compile(rf"(?<=[{endings}])\s*")
 
 
-
 # A letter or a digit: the two sides of a break that stood for a space in English prose.
 WORD_CHAR_RE = re.compile(r"[A-Za-z0-9]")
+# A reference index row (`- `A.b()` — `file:line``) is skipped by the shared
+# `_mdutil.reference_only` predicate, so a path's length does not become a sentence.
 
 
 def needs_space(left: str, right: str) -> bool:
@@ -79,6 +80,12 @@ def prose_sentences(text: str, *, min_chars: int = 6) -> list[str]:
                 paragraphs.append(run)
                 run = []
             continue
+        # A list item or blockquote line is a unit of its own: consecutive `- …` rows
+        # are separate statements, not one glued sentence. A continuation line that
+        # does not carry the marker (a wrapped item) still joins the item above.
+        if _mdutil.LIST_OR_QUOTE_RE.match(piece) and run:
+            paragraphs.append(run)
+            run = []
         run.append(piece)
     if run:
         paragraphs.append(run)
@@ -93,8 +100,17 @@ def prose_sentences(text: str, *, min_chars: int = 6) -> list[str]:
         if _mdutil.LIST_OR_QUOTE_RE.match(block) and not _mdutil.closes_line(block):
             block = block.rstrip() + _mdutil._conf().sentence_endings()[0]
         blocks.append(block)
-    prose = "\n".join(blocks)
-    return [s.strip() for s in split_sentences(prose) if len(s.strip()) > min_chars]
+    # Each block is one unit (paragraph or list item): split it on its own so a bullet
+    # ending in a closing bracket does not glue the next bullet onto the same sentence.
+    sentences: list[str] = []
+    for block in blocks:
+        if _mdutil.reference_only(block):
+            continue
+        for sentence in split_sentences(block):
+            piece = sentence.strip()
+            if len(piece) > min_chars:
+                sentences.append(piece)
+    return sentences
 
 
 def split_sentences(text: str) -> list[str]:
@@ -111,6 +127,11 @@ def split_sentences(text: str) -> list[str]:
     first is read from one length further left than it is.
     """
     masked = _mdutil.INLINE_CODE_RE.sub(lambda m: "＃" * len(m.group(0)), text)
+    # Dots inside identifiers (`Engine.Start`), decimals (`v1.2`) and list ordinals
+    # (`2. 再读`, `**1.🟢`) are not sentence ends; mask them at equal length so slices
+    # still index the original text.
+    masked = re.sub(r"(?<=\w)\.(?=\w)", "．", masked)
+    masked = re.sub(r"(?<=\d)\.(?=\s|[^\d\w])", "．", masked)
     out: list[str] = []
     start = 0
     for boundary in sentence_split_re().finditer(masked):

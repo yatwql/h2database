@@ -29,6 +29,9 @@ BUILTIN_LANG = {
     ".c": "c",
 }
 DEFAULT_LINES = 12
+# A complete declaration/method is preferred over a fixed line window; this bounds how
+# far a span scan may run before giving up rather than returning an unclosed fragment.
+MAX_COMPLETE_LINES = 240
 # Languages whose line comment is not `//`; the citation head is a comment in the
 # quoted language, so a Python excerpt does not open with an invalid `//` line.
 COMMENT_PREFIX = {"python": "#"}
@@ -109,3 +112,139 @@ def first_span(name: str, line: int, span: int = DEFAULT_LINES) -> tuple[int, in
         return None
     start = max(1, min(line, total - span + 1)) if total > span else 1
     return start, min(total, start + span - 1)
+
+
+def _strip_code_line(line: str) -> str:
+    """Remove comments and quoted strings so brace counting sees code only."""
+    out: list[str] = []
+    quote = ""
+    escaped = False
+    index = 0
+    while index < len(line):
+        char = line[index]
+        if quote:
+            if escaped:
+                escaped = False
+            elif char == "\\":
+                escaped = True
+            elif char == quote:
+                quote = ""
+            index += 1
+            continue
+        if char in ("\"", "'", "`"):
+            quote = char
+            index += 1
+            continue
+        if line.startswith("//", index):
+            break
+        if char == "#":
+            # Python comments; harmless for C preprocessor lines, which start with #
+            break
+        out.append(char)
+        index += 1
+    return "".join(out)
+
+
+def _python_span(lines: list[str], start_index: int) -> tuple[int, int] | None:
+    base = len(lines[start_index]) - len(lines[start_index].lstrip())
+    end = start_index
+    saw_body = False
+    for index in range(start_index + 1, min(len(lines), start_index + MAX_COMPLETE_LINES)):
+        raw = lines[index]
+        if not raw.strip():
+            end = index
+            continue
+        indent = len(raw) - len(raw.lstrip())
+        if indent <= base:
+            break
+        saw_body = True
+        end = index
+    if not saw_body:
+        return None
+    return start_index + 1, end + 1
+
+
+def _brace_span(lines: list[str], start_index: int) -> tuple[int, int] | None:
+    depth = 0
+    opened = False
+    limit = min(len(lines), start_index + MAX_COMPLETE_LINES)
+    for index in range(start_index, limit):
+        code = _strip_code_line(lines[index])
+        for char in code:
+            if char == "{":
+                depth += 1
+                opened = True
+            elif char == "}":
+                depth -= 1
+                if opened and depth == 0:
+                    return start_index + 1, index + 1
+        if not opened and index >= start_index + 8:
+            # No body within reach: a declaration/alias/abstract member is one line.
+            return start_index + 1, start_index + 1
+        if not opened and ";" in code:
+            return start_index + 1, start_index + 1
+    if opened:
+        return None  # never hand out an unclosed brace fragment
+    return start_index + 1, start_index + 1
+
+
+def complete_span(
+    name: str, line: int, *, max_lines: int = MAX_COMPLETE_LINES, root: str | None = None
+) -> tuple[int, int] | None:
+    """Line span of the complete declaration/method starting at ``line``.
+
+    Python blocks follow indentation; brace languages balance braces (ignoring comments
+    and string literals) and return None rather than an unclosed fragment. A missing
+    file or out-of-range line returns None.
+    """
+    try:
+        path = locate(name, root=root)
+        lines = _fsutil.read_lines(path)
+    except (FileNotFoundError, OSError):
+        return None
+    if not 1 <= int(line) <= len(lines):
+        return None
+    start = int(line) - 1
+    if path.endswith(".py"):
+        span = _python_span(lines, start)
+    else:
+        span = _brace_span(lines, start)
+    if span is None:
+        return None
+    if span[1] - span[0] + 1 > max_lines:
+        return None
+    return span
+
+
+def complete_text(
+    name: str, line: int, *, max_lines: int = MAX_COMPLETE_LINES, root: str | None = None
+) -> str:
+    """Raw source text of the complete declaration/method at ``line``, or ''."""
+    try:
+        path = locate(name, root=root)
+        lines = _fsutil.read_lines(path)
+    except (FileNotFoundError, OSError):
+        return ""
+    span = complete_span(name, line, max_lines=max_lines, root=root)
+    if span is None:
+        return ""
+    return "\n".join(lines[span[0] - 1 : span[1]])
+
+
+def complete_block(
+    name: str, line: int, *, max_lines: int = MAX_COMPLETE_LINES, root: str | None = None
+) -> str:
+    """A ready-to-paste fenced excerpt of the complete declaration/method."""
+    try:
+        path = locate(name, root=root)
+        lines = _fsutil.read_lines(path)
+    except (FileNotFoundError, OSError):
+        return ""
+    span = complete_span(name, line, max_lines=max_lines, root=root)
+    if span is None:
+        return ""
+    body = [line.rstrip() for line in lines[span[0] - 1 : span[1]]]
+    language = lang_of(path)
+    mark = COMMENT_PREFIX.get(language, "//")
+    head = f"{mark} {os.path.basename(path)}:{span[0]}-{span[1]}"
+    return "\n".join([f"```{language}", head, *body, "```"])

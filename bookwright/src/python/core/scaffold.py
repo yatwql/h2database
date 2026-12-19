@@ -354,7 +354,10 @@ def _write_book_files(
     )
     write(f"{rel['manuscript']}/ch1-topic.md", CHAPTER_MD.format(title=title))
     write(f"{rel['manuscript']}/front/.keep", "")
-    write(f"{rel['manuscript']}/back/glossary.md", "# 术语表\n\n## A\n")
+    write(
+        f"{rel['manuscript']}/back/glossary.md",
+        "# 术语表\n\n<!-- 章节生成后由源码清单补全条目；人工条目保留。 -->\n\n## A\n",
+    )
     write(f"{rel['manuscript']}/back/index.md", "# 索引\n\n## A\n")
 
 

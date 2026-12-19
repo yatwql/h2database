@@ -12,12 +12,16 @@ from __future__ import annotations
 
 import re
 
-from lib import _mdutil, _sentences
+from lib import _mdutil, _prose_format, _sentences
 
 LIST_PREFIX_RE = re.compile(r"^(\s*[-*+]\s+)(.*)$")
 # Exercise prompts are structural like headings: an identical stem in two chapters is
 # still that chapter's own exercise, so shared prose dedupe must not delete it.
 BOLD_EXERCISE_RE = re.compile(r"^\s*\*\*\d+\.")
+# Numbered checklist items and misconception explanations are structural chapter facts:
+# dropping their later copy leaves an empty `4.` or a dangling `**为什么**：`.
+NUMBERED_ITEM_RE = re.compile(r"^\s*\d+\.\s")
+MISREADING_RE = re.compile(r"^\s*(?:[-*]\s+\*\*误区\*\*|\*\*为什么\*\*)")
 # Sentences that carry navigation or evidence are always kept: dropping the later copy
 # could remove a chapter's only cross-reference or a gate-checked source coordinate.
 CROSS_REF_RE = re.compile(r"第\d+章|详见|§\d+")
@@ -78,7 +82,13 @@ def dedupe_sentences(text: str) -> str:
 
 
 def _dedupe_line(line: str, seen: set[str]) -> str:
-    if line.strip().startswith(">") or _is_protected(line) or BOLD_EXERCISE_RE.match(line):
+    if (
+        line.strip().startswith(">")
+        or _is_protected(line)
+        or BOLD_EXERCISE_RE.match(line)
+        or NUMBERED_ITEM_RE.match(line)
+        or MISREADING_RE.match(line)
+    ):
         return line
     match = LIST_PREFIX_RE.match(line)
     prefix = match.group(1) if match else ""
@@ -136,4 +146,4 @@ def dedupe_markdown_lines(lines: list[str], seen: set[str] | None = None) -> lis
         rewritten = _dedupe_line(line, shared)
         if rewritten:
             out.append(rewritten)
-    return out
+    return _prose_format.normalize_markdown("\n".join(out)).split("\n")

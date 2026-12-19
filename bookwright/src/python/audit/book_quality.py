@@ -199,7 +199,7 @@ def merged_duplicates() -> dict | None:
 
 def _prose_for_long_lines(line: str) -> bool:
     """Whether an overlong line is prose: the wrapper and this gate read one rule."""
-    return _mdutil.long_line_prose(line)
+    return _mdutil.long_line_prose(line, limit_chars=long_line_chars())
 
 
 def measure() -> dict:
@@ -268,9 +268,7 @@ def measure() -> dict:
     }
 
 
-def _body_problems(
-    body: dict, per_file: dict, ladder: Sequence[str], q: dict, check
-) -> None:
+def _body_problems(body: dict, per_file: dict, ladder: Sequence[str], q: dict, check) -> None:
     """The per-chapter floors: coordinates, ladder, length, growth, tables, refs, terms."""
     check(
         "chapter_coords",

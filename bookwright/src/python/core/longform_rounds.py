@@ -18,20 +18,29 @@ the chapter generator uses. For every longform task (`architecture`, `flows`,
      `(file, chapter, section, quote, reason)` and writes a deterministic report at
      `state/longform-report.json` (or the edition's state directory).
 
-The manuscript, baselines and gate verdicts are never written; no `--write` switch is
-offered, so the report's validated drafts stay proposals for manual application. Every
-model call is recorded in the book's LLM ledger; findings are kept only when their
+The manuscript, baselines and gate verdicts are never written unless `--apply` is
+given: the report stays read-only by default. With `--apply`, accepted drafts or repairs
+whose citations and contracts re-validate are written into their section after a
+backup; post-edit citation gates run on the candidate and a failing edit is rolled back.
+Every model call is recorded in the book's LLM ledger; findings are kept only when their
 quote appears verbatim in the reviewed draft.
 
 Usage:
   python core/longform_rounds.py
   python core/longform_rounds.py --chapter ch1-topic.md
   python core/longform_rounds.py --chapter ch1-topic.md --section flows --rounds 2
+  python core/longform_rounds.py --chapter ch1-topic.md --apply --rounds 1
   python core/longform_rounds.py --chapter ch1-topic.md --dry-run --json
 
+With `--apply` (off by default) accepted, citation-validated draft/repair text is written
+into its section after a backup; if the post-edit citation gates fail the originals are
+restored and the report records the rejection. Without `--apply` the report stays
+read-only and the manuscript is never written.
+
 Exit codes: 0 every target produced usable drafts and the report was written,
-1 a model call failed or a draft/reply was rejected, 2 usage error (bad rounds/section,
-missing manuscript file or no chapter/evidence to work on).
+1 a model call failed or a draft/reply was rejected (or an apply was rejected/rolled
+back), 2 usage error (bad rounds/section, missing manuscript file or no
+chapter/evidence to work on).
 """
 
 from __future__ import annotations
@@ -46,7 +55,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from lib import _config, _errors, _fsutil, _llm, _llm_contract, _llm_prompts, _mdutil, reader
 
-from core import review_paragraph, review_rounds
+from core import longform_apply, review_paragraph, review_rounds
 
 PY_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 REPORT_NAME = "longform-report.json"
@@ -212,17 +221,12 @@ def _clean_reply(raw: str, kind: str, facts: dict | None = None) -> str:
 
 def _citation_problems(text: str, task: dict) -> list[str]:
     """Reject citations that are not among the evidence's own coordinates."""
-    allowed = {str(anchor) for anchor in task.get("anchors") or [] if anchor}
-    unknown = sorted(set(CITATION_RE.findall(text or "")) - allowed)
-    return ["citations absent from the evidence: " + ", ".join(unknown)] if unknown else []
+    return longform_apply._citation_problems(text, task)
 
 
 def _check_facts(task: dict) -> dict:
     """The task's facts with symbol/anchor lists the contract can check one by one."""
-    facts = dict(task.get("facts") or {})
-    facts["symbols"] = list(task.get("symbols") or [])
-    facts["anchors"] = list(task.get("anchors") or [])
-    return facts
+    return longform_apply._check_facts(task)
 
 
 def _accept_draft(task: dict, prompt: str, raw: str) -> tuple[str, list[str]]:
@@ -522,6 +526,11 @@ def _repair_task(
     return current, False
 
 
+def _post_edit_gates(files: list[str]) -> list[str]:
+    """Post-edit citation gates (indirection kept here so tests can mock one seam)."""
+    return longform_apply._post_edit_gates(files)
+
+
 def run_rounds(
     files: list[str],
     section_filter: str | None,
@@ -529,6 +538,7 @@ def run_rounds(
     *,
     max_tasks: int | None = None,
     max_per_chapter: int | None = None,
+    apply: bool = False,
 ) -> dict:
     """Draft, review and bounded-repair every selected task; returns the report payload."""
     _contexts, tasks = collect_tasks(files, section_filter)
@@ -595,9 +605,9 @@ def run_rounds(
     for row in findings:
         row["lenses"] = [lens for lens in LENS_ORDER if lens in row["lenses"]]
         row["rounds"] = sorted(set(row["rounds"]))
-    return {
+    report = {
         "schema": 1,
-        "read_only": True,
+        "read_only": not apply,
         "chapters": [os.path.basename(path) for path in files],
         "targets": [
             {
@@ -635,9 +645,23 @@ def run_rounds(
         "findings": findings,
         "errors": errors,
     }
+    if apply:
+        longform_apply.apply_report(report, tasks, gate_runner=_post_edit_gates)
+    else:
+        report["apply"] = {
+            "requested": False,
+            "status": "read_only",
+            "applied": [],
+            "skipped": [],
+            "backups": [],
+            "reasons": [],
+        }
+    return report
 
 
-def bounded_review(files: list[str] | None = None, rounds: int = 1) -> tuple[dict, str]:
+def bounded_review(
+    files: list[str] | None = None, rounds: int = 1, *, apply: bool = False
+) -> tuple[dict, str]:
     """Bounded post-generation pass over existing chapters; writes and returns its report."""
     rounds = _rounds(rounds)
     selected = list(files) if files is not None else post_generation_files()
@@ -651,6 +675,7 @@ def bounded_review(files: list[str] | None = None, rounds: int = 1) -> tuple[dic
         rounds,
         max_tasks=POST_TASK_LIMIT,
         max_per_chapter=POST_TASKS_PER_CHAPTER,
+        apply=apply,
     )
     return report, write_report(report)
 
@@ -689,7 +714,7 @@ def write_report(report: dict) -> str:
     return path
 
 
-def main(argv: list[str] | None = None) -> int:
+def _parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         description=(__doc__ or "").splitlines()[0],
         epilog="Exit codes: 0 report written, 1 model/reply rejection or failure, 2 usage error",
@@ -706,31 +731,51 @@ def main(argv: list[str] | None = None) -> int:
         help=f"draft/review/repair rounds, 1..{MAX_ROUNDS} (default: {DEFAULT_ROUNDS})",
     )
     parser.add_argument("--dry-run", action="store_true", help="print the plan, call nothing")
+    parser.add_argument(
+        "--apply",
+        action="store_true",
+        help="write accepted, citation-validated drafts into their sections (backup first, rollback on gate failure)",
+    )
     parser.add_argument("--json", action="store_true", help="print the report as JSON")
-    args = parser.parse_args(argv)
+    return parser
 
+
+def _summary_lines(report: dict, written: str, apply: bool) -> list[str]:
+    counts = report["counts"]
+    lines = [
+        f"长文编排完成：{counts['tasks']} 个任务 · {counts['calls']} 次调用 · "
+        f"{counts['findings']} 条 findings（丢弃 {counts['dropped']}，"
+        f"去重 {counts['duplicates']}，拒绝草稿 {counts['rejected_drafts']}）",
+        f"  写到 {os.path.relpath(written, _config.TOOLCHAIN_ROOT)}",
+    ]
+    if not apply:
+        return [*lines, "  只读报告：手稿、基线与门禁结论未改"]
+    apply_info = report.get("apply") or {}
+    lines.append(
+        f"  应用：{apply_info.get('status', 'unknown')}，"
+        f"写入 {len(apply_info.get('applied') or [])} 节、"
+        f"跳过 {len(apply_info.get('skipped') or [])} 节"
+    )
+    if apply_info.get("backups"):
+        lines.append("  备份：" + "、".join(apply_info["backups"]))
+    return lines
+
+
+def main(argv: list[str] | None = None) -> int:
+    args = _parser().parse_args(argv)
     rounds = _rounds(args.rounds)
     files = chapter_files(args.chapter)
     if args.dry_run:
-        print(
-            json.dumps(
-                plan_payload(files, args.section, rounds),
-                ensure_ascii=False,
-                indent=2,
-                sort_keys=True,
-            )
-        )
+        plan = plan_payload(files, args.section, rounds)
+        print(json.dumps(plan, ensure_ascii=False, indent=2, sort_keys=True))
         return 0
     try:
-        report = run_rounds(files, args.section, rounds)
+        report = run_rounds(files, args.section, rounds, apply=args.apply)
     except _llm.LLMError as exc:
         message = f"模型调用失败：{exc}"
         if args.json:
-            print(
-                json.dumps(
-                    {"drafts": None, "findings": None, "reason": message}, ensure_ascii=False
-                )
-            )
+            payload = {"drafts": None, "findings": None, "reason": message}
+            print(json.dumps(payload, ensure_ascii=False))
         else:
             print(message, file=sys.stderr)
         return 1
@@ -738,14 +783,7 @@ def main(argv: list[str] | None = None) -> int:
     if args.json:
         print(json.dumps(report, ensure_ascii=False, indent=2, sort_keys=True))
     else:
-        counts = report["counts"]
-        print(
-            f"长文编排完成：{counts['tasks']} 个任务 · {counts['calls']} 次调用 · "
-            f"{counts['findings']} 条 findings（丢弃 {counts['dropped']}，"
-            f"去重 {counts['duplicates']}，拒绝草稿 {counts['rejected_drafts']}）"
-        )
-        print(f"  写到 {os.path.relpath(written, _config.TOOLCHAIN_ROOT)}")
-        print("  只读报告：手稿、基线与门禁结论未改")
+        print("\n".join(_summary_lines(report, written, args.apply)))
     return 0 if not report["errors"] else 1
 
 

@@ -164,6 +164,7 @@ def digest(root: str, selected: list[str] | None = None) -> dict:
         "languages": langs,
         "invariant_words": [],
         "totals": {"packages": 0, "files": 0, "lines": 0},
+        "test_totals": {"files": 0, "lines": 0},
         "by_language": {},
         "packages": {},
     }
@@ -185,6 +186,9 @@ def digest(root: str, selected: list[str] | None = None) -> dict:
             merged["packages"][key] = package
         for field in ("packages", "files", "lines"):
             merged["totals"][field] += inventory["totals"][field]
+        test_totals = inventory.get("test_totals") or {}
+        for field in ("files", "lines"):
+            merged["test_totals"][field] += int(test_totals.get(field) or 0)
         LOG.info(
             "digest %s: %d packages, %d files, %d lines",
             lang,
@@ -216,6 +220,7 @@ def merge_roots(per_root: list[tuple[str, dict]]) -> dict:
         ),
         "invariant_words": _words([inv.get("invariant_words") or [] for _label, inv in per_root]),
         "totals": {"packages": 0, "files": 0, "lines": 0},
+        "test_totals": {"files": 0, "lines": 0},
         "by_root": {},
         "packages": {},
     }
@@ -226,6 +231,8 @@ def merge_roots(per_root: list[tuple[str, dict]]) -> dict:
             merged["packages"][f"{label}:{name}"] = {**package, "root": label}
         for field, value in (inventory.get("totals") or {}).items():
             merged["totals"][field] = merged["totals"].get(field, 0) + int(value)
+        for field, value in (inventory.get("test_totals") or {}).items():
+            merged["test_totals"][field] = merged["test_totals"].get(field, 0) + int(value)
     return merged
 
 

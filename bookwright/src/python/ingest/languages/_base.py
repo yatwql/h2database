@@ -26,7 +26,7 @@ import os
 import re
 from dataclasses import dataclass, field
 
-from lib import _sourceclass
+from lib import _fsutil, _sourceclass
 
 FIRST_SENTENCE = re.compile(r"[.!?。！？]+[\"')\]}」』】》〉）]*")
 _DOTTED_INITIALISM = re.compile(r"(?:^|[^A-Za-z0-9.])(?:[A-Za-z]\.){2,}$")
@@ -103,20 +103,29 @@ class Module:
     calls: list[dict] = field(default_factory=list)
     # Raw import declarations an adapter resolves against the analyzed root in `adapt`.
     imports: list[dict] = field(default_factory=list)
+    # Actual line count per production file (root-relative coordinate path), so
+    # consumers can quote a file's real size instead of summing unit spans.
+    file_lines: dict[str, int] = field(default_factory=dict)
+    # Every declared function/method coordinate, including unexported helpers that are
+    # not part of the public API surface. Cross-file chain resolution needs these so a
+    # path can follow `Type.privateHelper` instead of stopping as broken one hop in.
+    declarations: list[dict] = field(default_factory=list)
 
     def as_dict(
         self, paths: list[dict] | None = None, keep_dependencies: set[str] | None = None
     ) -> dict:
         units = [u.as_dict() for u in sorted(self.units, key=lambda u: -u.lines)]
-        ordered = sorted(self.depends_on.items(), key=lambda kv: -kv[1])
-        selected = ordered[:8]
-        keep = keep_dependencies or set()
-        selected += [item for item in ordered[8:] if item[0] in keep]
+        # Every import stays in the inventory: a truncated dependency map made a package
+        # that imports 16 standard-library packages report 8 and disagree with its own
+        # source. `keep_dependencies` remains accepted for API compatibility.
+        ordered = sorted(self.depends_on.items(), key=lambda kv: (-kv[1], kv[0]))
+        selected = list(ordered)
         return {
             "path": self.path,
             "summary": self.summary,
             "files": self.files,
             "lines": self.lines,
+            "file_lines": dict(sorted(self.file_lines.items())),
             "depends_on": dict(selected),
             "failures": self.failures,
             "invariants": self.invariants,
@@ -127,12 +136,31 @@ class Module:
 
 
 def _method_index(modules: dict[str, Module]) -> dict[tuple[str, str], dict]:
-    """`(class, method) -> {rel, line}` for every public method the tree declares."""
+    """`(owner, method) -> {rel, line}` for every function/method the tree declares.
+
+    Declarations supplied by the adapter include private/static/local helpers; the
+    `api_lines` fallback keeps older adapters and hand-built test modules working. A
+    package-level function is indexed under `("", name)` so a bare call can resolve.
+    """
     index: dict[tuple[str, str], dict] = {}
     for module in modules.values():
         for unit in module.units:
             for name, line in unit.api_lines.items():
                 index.setdefault((unit.name, name), {"rel": unit.rel, "line": line})
+                if unit.kind == "function":
+                    index.setdefault(("", name), {"rel": unit.rel, "line": line})
+        for row in module.declarations:
+            owner = str(row.get("owner") or "")
+            name = str(row.get("name") or "")
+            rel = str(row.get("rel") or "")
+            line = row.get("line")
+            if not name or not rel:
+                continue
+            try:
+                lineno = int(line or 0)
+            except (TypeError, ValueError):
+                lineno = 0
+            index[(owner, name)] = {"rel": rel, "line": lineno}
     return index
 
 
@@ -258,6 +286,12 @@ def resolve_paths(
     broken = [row for row in ordered if row.get("broken_at")]
     if len(broken) > BROKEN_PATH_LIMIT:
         broken = broken[:BROKEN_PATH_LIMIT]
+    # A resolved row makes the same entry's break-point diagnostic redundant in prose;
+    # keep the break row only when no proved chain exists for that entry.
+    resolved_entries = {
+        (row["entry"], row["entry_rel"]) for row in ordered if not row.get("broken_at")
+    }
+    broken = [row for row in broken if (row["entry"], row["entry_rel"]) not in resolved_entries]
     kept = [row for row in ordered if not row.get("broken_at")] + broken
     return sorted(kept, key=lambda p: (-p["hops"], p["entry"], p["entry_line"]))
 
@@ -340,16 +374,34 @@ class Analyzer:
         return fragment
 
     def analyze(self, root: str) -> dict:
-        """Digest the whole tree into the inventory structure."""
+        """Digest the whole tree into the inventory structure.
+
+        Test and auxiliary files are excluded from the production inventory: their
+        lines and files are counted under ``test_totals`` instead, so a Go package's
+        same-package `*_test.go` files or a `cmd/bolt/main_test.go` never inflate the
+        production file/line totals the book quotes. Classification uses the shared
+        path/filename rules in ``lib._sourceclass``.
+        """
         modules: dict[str, Module] = {}
         context = self.tree_context(root)
+        test_files = 0
+        test_lines = 0
         for path in self.discover(root):
+            rel_from_root = os.path.relpath(path, root).replace(os.sep, "/")
+            if _sourceclass.is_test_filename(rel_from_root) or _sourceclass.is_nonproduction_path(
+                rel_from_root
+            ):
+                try:
+                    test_lines += _fsutil.read_text_raw(path).count("\n") + 1
+                except OSError:
+                    pass
+                test_files += 1
+                continue
             fragment = self.adapt(root, path, self.parse(path), context)
             # the package/module name is resolved against the analyzed root
             key = self.package_of(root, path) or fragment.package
-            target = modules.setdefault(
-                key, Module(package=key, path=coordinate_path(root, os.path.dirname(path)))
-            )
+            package_path = coordinate_path(root, os.path.dirname(path))
+            target = modules.setdefault(key, Module(package=key, path=package_path))
             speaks_for_module = (
                 not self.module_doc_file or os.path.basename(path) == self.module_doc_file
             )
@@ -357,6 +409,8 @@ class Analyzer:
                 target.summary = target.summary or fragment.summary
             target.files += 1
             target.lines += fragment.lines
+            rel_coord = coordinate_path(root, path)
+            target.file_lines[rel_coord] = int(fragment.lines or 0)
             # every `rel` leaves here as a coordinate path: the fact blocks and the
             # coordinate appendix print it verbatim as `文件:行号`
             for unit in fragment.units:
@@ -370,6 +424,9 @@ class Analyzer:
             target.failures.extend(coordinates(root, fragment.failures))
             target.invariants.extend(coordinates(root, fragment.invariants))
             target.calls.extend(coordinates(root, fragment.calls))
+            target.declarations.extend(
+                {**row, "rel": coordinate_path(root, row["rel"])} for row in fragment.declarations
+            )
             for dep, count in fragment.depends_on.items():
                 if dep != key:
                     target.depends_on[dep] = target.depends_on.get(dep, 0) + count
@@ -384,6 +441,7 @@ class Analyzer:
                 "files": sum(m.files for m in modules.values()),
                 "lines": sum(m.lines for m in modules.values()),
             },
+            "test_totals": {"files": test_files, "lines": test_lines},
             "packages": {
                 name: module.as_dict(
                     resolve_paths(modules, name, indexes=indexes),

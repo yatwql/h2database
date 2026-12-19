@@ -10,6 +10,7 @@ from __future__ import annotations
 
 from collections.abc import Callable
 
+from ingest import source_model
 from lib import _mdutil
 
 UNKNOWN_CELL = _mdutil.UNKNOWN_CELL  # one definition, in the shared shapes module
@@ -101,13 +102,41 @@ def _api_rows(pkgs_sorted: list) -> list[list[str]]:
     return rows
 
 
-def _type_rows(pkgs_sorted: list) -> list[list[str]]:
+def _unit_entry_count(unit: dict) -> int:
+    """Public entry count matching the unit's listed API surface."""
+    return source_model.public_api_count(unit)
+
+
+def _classification_rows(pkgs_sorted: list, limit: int = 0) -> list[list[str]]:
+    """One coherent type/function/constant count table per package (no row duplication).
+
+    Counts match the §2 unit tables (same candidate list and per-package display cap);
+    public entry counts match the §3.3 surface list when the outline carries one.
+    """
     rows = []
     for pkg, info in pkgs_sorted:
-        for cls in (info.get("key_classes") or [])[:5]:
-            rows.append(
-                [f"`{cls['name']}`", f"`{pkg}`", f"{cls['lines']:,}", f"{cls['public_methods']}"]
+        units = list(info.get("key_classes") or [])
+        if limit > 0:
+            units = units[:limit]
+        types = sum(1 for unit in units if source_model.unit_kind(unit) in ("type", "unknown"))
+        functions = sum(1 for unit in units if source_model.unit_kind(unit) == "function")
+        constants = sum(1 for unit in units if source_model.unit_kind(unit) == "const")
+        public_entries = source_model.package_public_entries(info)
+        if limit > 0 and not (
+            isinstance(info.get("api_surface"), list) and info.get("api_surface")
+        ):
+            public_entries = sum(
+                _unit_entry_count(unit) for unit in units if unit.get("public") is not False
             )
+        rows.append(
+            [
+                f"`{pkg}`",
+                str(types),
+                str(functions),
+                str(constants),
+                str(public_entries),
+            ]
+        )
     return rows
 
 
@@ -190,12 +219,16 @@ def api_section(
     L += [f"## {cn}.3 关键 API 与源码坐标", ""]
     surface_rows = _surface_rows(pkgs_sorted)
     rows = _api_rows(pkgs_sorted)
+    has_coords = bool(surface_rows) or bool(_coord_rows(pkgs_sorted))
+    has_units = bool(_unit_surface_rows(pkgs_sorted))
+    coords_ref = f"§{cn}.3.3" if has_coords else f"§{cn}.3"
+    units_ref = f"§{cn}.3.3.1" if has_units else coords_ref
     if surface_rows:
         start = surface_rows[: min(6, max(1, max_rows))]
         api_lines = [
             (
                 f"本章范围内共 {len(surface_rows)} 个公开入口，分布在 {len({label.split('.')[0] for _p, label, _c in surface_rows})} 个类型或函数中；"
-                f"下面先列 {len(start)} 项作为阅读起点，完整入口与源码坐标见 §{cn}.3.3。"
+                f"下面先列 {len(start)} 项作为阅读起点，完整入口与源码坐标见 {coords_ref}。"
             ),
             "",
             *[f"- {label} — {coord}" for _pkg, label, coord in start],
@@ -214,21 +247,25 @@ def api_section(
         api_lines = ["本章没有可列出的公开入口坐标。"]
     L += mark("api", api_lines)
 
-    type_rows = _type_rows(pkgs_sorted)
-    if type_rows:
-        L += [f"## {cn}.3.1 公共类型清单", ""]
+    try:
+        take = int(facts.get("take") or 0)
+    except (TypeError, ValueError):
+        take = 0
+    class_rows = _classification_rows(pkgs_sorted, limit=take)
+    if class_rows:
+        L += [f"## {cn}.3.1 公开单元分类", ""]
         L += mark(
             "type-list",
             [
                 (
-                    f"本章抽样类型按包分组，共 {len(type_rows)} 行；"
-                    "规模与公开方法数是阅读优先级的第一信号。"
+                    f"下表按核心单元种类分开计数（类型 / 函数 / 常量，与 §{cn}.2 的候选单元表同源），"
+                    f"公开入口数列与 {coords_ref} 的入口清单一致。"
                 ),
                 "",
-                *[
-                    f"- `{name}`（`{pkg}`，{lines} 行、{methods} 个公开方法）"
-                    for name, pkg, lines, methods in type_rows
-                ],
+                *table(
+                    ["包", "类型", "函数", "常量", "公开入口"],
+                    class_rows,
+                ),
             ],
         )
 
@@ -246,19 +283,33 @@ def api_section(
             if pkg in seen_packages:
                 continue
             seen_packages.add(pkg)
-            dep_notes.append(f"`{pkg}` 依赖 {dep_count(dict(pkgs_sorted)[pkg])} 个包")
+            info = dict(pkgs_sorted)[pkg]
+            note = f"`{pkg}` 记录项目内依赖 {dep_count(info)} 个"
+            fan_in = int(info.get("fan_in") or 0)
+            reverse = [str(name) for name in (info.get("reverse_dependencies") or []) if name]
+            if fan_in or reverse:
+                names = "、".join(f"`{name}`" for name in reverse[:3]) or "项目内包"
+                note += f"，被 {names} 依赖 {fan_in} 处"
+            dep_notes.append(note + "。")
         if dep_notes:
             L += [
-                f"开始逐类阅读前，先看包级依赖：{'、'.join(dep_notes)}；同包相邻类型可顺带对照。",
+                "开始逐类阅读前，先看包级依赖方向。"
+                + "".join(dep_notes)
+                + "同包相邻类型可顺带对照。",
                 "",
             ]
         for n, (pkg, cls) in enumerate(guide, start=1):
             info = dict(pkgs_sorted)[pkg]
             share = round(100 * cls["lines"] / max(1, info["lines"]))
+            summary = _mdutil.clip_complete(str(cls.get("summary") or "").rstrip("。.;；，,"), 80)
+            duty = summary or f"源码未提供职责注释，按 {units_ref} 的声明坐标核对入口"
+            kind = source_model.unit_kind(cls)
+            kind_label = {"type": "类型", "function": "函数", "const": "常量"}.get(kind, "单元")
+            entry_label = "公开方法" if kind == "type" else "公开入口"
             L.append(
-                f"- **`{cls['name']}`**（`{pkg}`，{cls['lines']:,} 行、"
-                f"{cls['public_methods']} 个公开方法，占包实现 {share}%，包内排名第 {n}）："
-                f"职责一句话：{cls['summary'] or UNKNOWN_CELL}。"
+                f"- **`{cls['name']}`**（{kind_label}，`{pkg}`，{cls['lines']:,} 行、"
+                f"{source_model.public_api_count(cls)} 个{entry_label}，占包实现 {share}%，"
+                f"包内排名第 {n}）：职责：{duty}。"
             )
         L.append("")
 

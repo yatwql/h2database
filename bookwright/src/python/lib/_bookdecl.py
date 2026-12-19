@@ -59,7 +59,16 @@ def chapter_stems() -> tuple[str, ...]:
         paths = _config.current().chapter_files(include_cover=False)
     except (_config.ConfigError, KeyError, TypeError):
         return ()
-    return tuple(sorted({os.path.splitext(os.path.basename(path))[0] for path in paths}))
+    placeholder = os.path.splitext(CHAPTER_PLACEHOLDER)[0]
+    return tuple(
+        sorted(
+            {
+                os.path.splitext(os.path.basename(path))[0]
+                for path in paths
+                if os.path.splitext(os.path.basename(path))[0] != placeholder
+            }
+        )
+    )
 
 
 def template_phrases() -> tuple[str, ...]:

@@ -16,7 +16,7 @@ from ingest.languages._syntax import (
     first_quoted,
     scan,
 )
-from lib import _fsutil
+from lib import _fsutil, _sourceclass
 
 PACKAGE_RE = re.compile(r"^[ \t]*package\s+(\w+)", re.MULTILINE)
 IMPORT_BLOCK_RE = re.compile(r"^[ \t]*import\s*\((.*?)\)", re.MULTILINE | re.DOTALL)
@@ -62,6 +62,7 @@ CALL_SELECTOR_RE = re.compile(
     r"(?<![A-Za-z0-9_.])([A-Za-z_]\w*(?:[ \t]*\.[ \t]*[A-Za-z_]\w*)*)"
     r"[ \t]*\.[ \t]*([A-Za-z_]\w*)[ \t]*\("
 )
+BARE_CALL_RE = re.compile(r"(?<![A-Za-z0-9_.])([A-Za-z_]\w*)[ \t]*\(")
 PREDECLARED_TYPES = frozenset(
     {
         "any",
@@ -546,6 +547,7 @@ def _body_calls(
     entry: str,
     entry_line: int,
     rel: str,
+    declared_funcs: set[str] | None = None,
 ) -> list[dict]:
     rows: list[dict] = []
     body_line = code.count("\n", 0, body_start) + 1
@@ -560,7 +562,11 @@ def _body_calls(
         for call in CALL_SELECTOR_RE.finditer(line):
             chain = re.sub(r"[ \t]+", "", call.group(1))
             target = _resolve_chain(env, fields, chain)
-            if target is None or (receiver_type is not None and target == receiver_type):
+            if target is None:
+                continue
+            # A same-receiver call is a real hop inside the type (`Tx.Commit` ->
+            # `Tx.write`); only direct self-recursion adds no chain information.
+            if target == receiver_type and call.group(2) == entry:
                 continue
             rows.append(
                 {
@@ -571,18 +577,38 @@ def _body_calls(
                     "rel": rel,
                 }
             )
+        if declared_funcs:
+            for call in BARE_CALL_RE.finditer(line):
+                name = call.group(1)
+                if name in declared_funcs and name != entry:
+                    rows.append(
+                        {
+                            "entry": entry,
+                            "entry_line": entry_line,
+                            "call": name,
+                            "line": lineno,
+                            "rel": rel,
+                        }
+                    )
     return rows
 
 
-def _go_calls(code: str, rel: str) -> list[dict]:
+def _go_calls(
+    code: str,
+    rel: str,
+    declared_funcs: set[str] | None = None,
+    extra_fields: dict[str, dict[str, str]] | None = None,
+) -> list[dict]:
     """Call rows whose selector receiver type is proved in this file.
 
     A receiver variable, typed parameter/result, typed var or struct field can
     name a type; package selectors (`fmt.Sprint`) and unresolved selectors stay
-    out. Calls whose target type equals the enclosing receiver stay inside it
-    and are not recorded.
+    out. Same-receiver calls are recorded because they are hops inside a type; a
+    call to a declared package-level function is recorded by name so the shared
+    resolver can follow private/static helpers.
     """
-    fields = _scan_struct_fields(code)
+    fields = {name: dict(rows) for name, rows in (extra_fields or {}).items()}
+    fields.update(_scan_struct_fields(code))
     rows: list[dict] = []
     pos = 0
     while True:
@@ -617,6 +643,7 @@ def _go_calls(code: str, rel: str) -> list[dict]:
                 entry,
                 entry_line,
                 rel,
+                declared_funcs,
             )
         )
         pos = body_end + 1
@@ -635,6 +662,45 @@ class GoAnalyzer(Analyzer):
     suffixes = (".go",)
     invariant_words = INVARIANT_WORDS
 
+    def tree_context(self, root: str) -> object:
+        """Struct field types gathered across the package's files.
+
+        Go methods live in separate files from the structs whose fields they read
+        (`Tx.db.freelist.free` crosses tx.go -> db.go -> freelist.go). One tree-wide
+        field index lets the same call extractor prove those nested receivers.
+        """
+        fields: dict[str, dict[str, str]] = {}
+        funcs: dict[str, set[str]] = {}
+        for path in self.discover(root):
+            rel_from_root = os.path.relpath(path, root).replace(os.sep, "/")
+            if _sourceclass.is_test_filename(rel_from_root) or _sourceclass.is_nonproduction_path(
+                rel_from_root
+            ):
+                continue
+            text = _fsutil.read_text_raw(path)
+            code, _comments = scan(text, GO_SPEC)
+            for name, rows in _scan_struct_fields(code).items():
+                fields.setdefault(name, {}).update(rows)
+            _methods, package_funcs = _scan_functions(code)
+            package = self.package_of(root, path)
+            funcs.setdefault(package, set()).update(name for name, _line in package_funcs)
+        return {"fields": fields, "funcs": funcs}
+
+    def adapt(self, root: str, path: str, fragment: Module, context: object) -> Module:
+        """Re-run call extraction with the tree-wide field/function index."""
+        if not isinstance(context, dict):
+            return fragment
+        text = _fsutil.read_text_raw(path)
+        code, _comments = scan(text, GO_SPEC)
+        _methods, package_funcs = _scan_functions(code)
+        rel = os.path.relpath(path)
+        package = fragment.package or self.package_of(root, path)
+        declared = set((context.get("funcs") or {}).get(package) or set()) | {
+            name for name, _line in package_funcs
+        }
+        fragment.calls = _go_calls(code, rel, declared, extra_fields=context.get("fields") or {})
+        return fragment
+
     def package_of(self, root: str, path: str) -> str:
         text = _fsutil.read_text_raw(path)
         code, _comments = scan(text, GO_SPEC)
@@ -652,6 +718,12 @@ class GoAnalyzer(Analyzer):
         summary = _package_doc(text, code, comments)
         methods, package_funcs = _scan_functions(code)
         rel = os.path.relpath(path)
+        declarations = [
+            {"owner": receiver, "name": name, "rel": rel, "line": line}
+            for receiver, names in methods.items()
+            for name, line in names.items()
+        ] + [{"owner": "", "name": name, "rel": rel, "line": line} for name, line in package_funcs]
+        declared_funcs = {name for name, _line in package_funcs}
         units = _go_units(text, code, comments, lines, summary, methods, package_funcs, path, rel)
         deps: dict[str, int] = {}
         # Imports of a `_test.go` file belong to the test build, not to the
@@ -669,5 +741,6 @@ class GoAnalyzer(Analyzer):
             units=units,
             failures=failures,
             invariants=invariants,
-            calls=_go_calls(code, rel),
+            calls=_go_calls(code, rel, declared_funcs),
+            declarations=declarations,
         )

@@ -12,33 +12,26 @@ the provider is absent.
 from __future__ import annotations
 
 import os
-import re
 from collections.abc import Callable, Mapping
 
 from ingest import source_model
-from lib import _excerpt, _fsutil, _mdutil
+from ingest.design_fallbacks import (
+    FLOWS_INTRO,
+    TRADEOFFS_INTRO,
+    _clip,
+    _flow_bullets,
+    _int,
+    _prompt_facts,
+    _risk_bullets,
+    _tradeoff_bullets,
+    flows_fallback,
+    synthesis_fallback,
+    tradeoffs_fallback,
+)
+from lib import _excerpt, _mdutil
 from lib._lazy import config as _config
 
 UNKNOWN_CELL = _mdutil.UNKNOWN_CELL
-MODE_LABELS = {"throw": "`throw`", "throws": "声明 `throws`", "panic": "panic"}
-KIND_LABELS = {"assert": "断言", "comment": "注释"}
-
-
-def _int(value: object, default: int = 0) -> int:
-    try:
-        return int(value)  # type: ignore[arg-type]
-    except (TypeError, ValueError):
-        return default
-
-
-def _clip(text: object, limit: int = 80) -> str:
-    value = " ".join(str(text or "").split())
-    return value if len(value) <= limit else value[: max(0, limit - 1)] + "…"
-
-
-def _phrase(value: object, limit: int = 40) -> str:
-    """A clipped sentence fragment with trailing punctuation removed for joining."""
-    return _clip(value, limit).rstrip("。；;，,.") or "—"
 
 
 def _norm_rel(value: object) -> str:
@@ -64,29 +57,78 @@ def _fact_anchor(row: Mapping) -> str:
     return _anchor(row.get("rel"), row.get("line")) or "无源码坐标"
 
 
+def _primary_line(unit: Mapping) -> int:
+    """First public method/function definition line, else the unit's own declaration."""
+    api_lines = unit.get("api_lines")
+    lines = api_lines if isinstance(api_lines, Mapping) else {}
+    for item in unit.get("api") or []:
+        value = lines.get(str(item))
+        try:
+            lineno = int(value)  # type: ignore[arg-type]
+        except (TypeError, ValueError):
+            lineno = 0
+        if lineno > 0:
+            return lineno
+    for value in lines.values():
+        try:
+            lineno = int(value)  # type: ignore[arg-type]
+        except (TypeError, ValueError):
+            lineno = 0
+        if lineno > 0:
+            return lineno
+    try:
+        return int(unit.get("line") or 0)
+    except (TypeError, ValueError):
+        return 0
+
+
 def source_excerpt(unit: dict, limit: int = 60) -> str:
-    """A bounded source excerpt around one class declaration, for a walkthrough draft."""
-    rel = str(unit.get("rel") or "")
+    """A complete method/declaration excerpt for a walkthrough draft.
+
+    Prefers the whole method body whose definition line the inventory recorded (never a
+    fixed-width slice that stops mid-statement) and falls back to the unit declaration;
+    no excerpt is produced when the complete span cannot be established.
+    """
+    rel = str(unit.get("rel") or unit.get("file") or "")
     if not rel:
         return ""
-    try:
-        root = _config.source_tree("src_main")
-    except Exception:
+    line = _primary_line(unit)
+    if line <= 0:
         return ""
-    try:
-        lines = _fsutil.read_text_raw(os.path.join(root, rel)).split("\n")
-    except OSError:
+    # Never fall back to a fixed-width slice: an incomplete method body would let the
+    # model describe braces or behaviour the excerpt does not actually contain.
+    complete = _excerpt.complete_text(rel, line)
+    return complete if isinstance(complete, str) else ""
+
+
+def deterministic_unit_paragraph(unit: dict, *, package: str = "") -> str:
+    """Evidence-only walkthrough paragraph for one unit; never invents mechanism."""
+    evidence = source_model.evidence_for_unit(unit, package=package)
+    name = evidence["name"]
+    if not name:
         return ""
-    name = str(unit.get("name") or "")
-    start = 0
-    if name:
-        name_re = re.compile(rf"\b{re.escape(name)}\b")
-        kind_re = re.compile(r"\b(type|class|struct|enum|interface|trait|func)\b")
-        for idx, line in enumerate(lines[:200]):
-            if name_re.search(line) and kind_re.search(line):
-                start = idx
-                break
-    return "\n".join(lines[start : start + limit])[:4000]
+    kind_labels = {"type": "类型", "function": "函数", "const": "常量", "unknown": "单元"}
+    kind = kind_labels.get(evidence["kind"], "单元")
+    anchor = evidence.get("declaration_anchor") or evidence["anchor"]
+    api = [str(item) for item in evidence.get("api") or []]
+    api_anchors = evidence.get("api_anchors") or {}
+    method_bits = []
+    for item in api[:4]:
+        if item in api_anchors:
+            method_bits.append(f"`{item}`（`{api_anchors[item]}`）")
+    methods = "、".join(method_bits)
+    summary = " ".join(str(evidence["summary"] or "").split())
+    parts = [
+        f"`{name}` 是 {kind}，声明于 `{anchor}`，源码跨度 {evidence['lines']:,} 行，"
+        f"公开入口 {evidence['public_api']} 个。"
+    ]
+    if methods:
+        parts.append(f"源码记录的代表入口包括 {methods}。")
+    if summary:
+        parts.append(f"源码注释写明的职责是：{summary}")
+    else:
+        parts.append("源码没有给出职责注释，这里只陈述声明位置与入口清单，不推断未展示的行为。")
+    return "".join(parts)
 
 
 def walkthrough_paragraphs(
@@ -98,7 +140,12 @@ def walkthrough_paragraphs(
     excerpt_fn: Callable[[dict], str],
     limit: int,
 ) -> list[str]:
-    """Per-class LLM walkthrough paragraphs grounded in a source excerpt."""
+    """Per-class walkthrough paragraphs grounded in a complete source excerpt.
+
+    When a unit has no usable complete excerpt, or the model reply violates the
+    contract, the deterministic evidence paragraph stands in. That keeps the chapter
+    head unit covered and stops an unsupported mechanism from replacing the facts.
+    """
     if not enabled:
         return []
     out: list[str] = []
@@ -109,22 +156,38 @@ def walkthrough_paragraphs(
         name = evidence["name"]
         if not name:
             continue
+        fallback = deterministic_unit_paragraph(unit, package=pkg)
+        excerpt = excerpt_fn(unit) or ""
+        if not excerpt.strip():
+            out.append(fallback)
+            continue
         paragraph = prose_fn(
             "section",
-            "",
+            fallback,
             chapter=cn,
             cls=name,
             pkg=pkg,
             lines=f"{evidence['lines']:,}",
-            methods=int(unit.get("public_methods") or evidence["public_api"]),
+            methods=int(evidence["public_api"]),
             summary=evidence["summary"] or "无",
             symbols=evidence["symbol"],
             anchors=evidence["anchor"],
-            excerpt=excerpt_fn(unit) or "（无源码节选）",
+            excerpt=excerpt,
         )
-        if paragraph:
-            out.append(paragraph)
+        out.append(paragraph or fallback)
     return out
+
+
+def deterministic_walkthroughs(cn: int, pkgs_sorted: list, *, limit: int = 6) -> list[str]:
+    """Always-available evidence walkthroughs; the chapter head unit is never skipped."""
+    rows: list[str] = []
+    for pkg, unit in _ranked_walkthrough_units(pkgs_sorted):
+        if len(rows) >= limit:
+            break
+        paragraph = deterministic_unit_paragraph(unit, package=pkg)
+        if paragraph:
+            rows.append(paragraph)
+    return rows
 
 
 def _ranked_walkthrough_units(pkgs_sorted: list) -> list[tuple[str, dict]]:
@@ -143,28 +206,31 @@ def _ranked_walkthrough_units(pkgs_sorted: list) -> list[tuple[str, dict]]:
     return pairs
 
 
-def _role_rows(packages: Mapping, pkgs_sorted: list) -> list[dict]:
-    model = source_model.SourceModel(dict(packages))
+def _role_rows(
+    packages: Mapping, pkgs_sorted: list, global_packages: Mapping | None = None
+) -> list[dict]:
+    source_map = dict(global_packages) if isinstance(global_packages, Mapping) else dict(packages)
+    profiles = source_model.dependency_profiles(source_map)
     rows = []
     for pkg, info in pkgs_sorted:
-        node = model.package_node(pkg)
-        deps = info.get("depends_on")
-        dep_names = sorted(str(name) for name in deps) if isinstance(deps, Mapping) else []
-        internal = sum(
-            1
-            for edge in model.dependency_edges
-            if edge.get("source") == pkg and edge.get("internal")
-        )
+        profile = profiles.get(str(pkg)) or {}
+        internal_rows = profile.get("internal_dependencies") or []
+        external_rows = profile.get("external_dependencies") or []
+        dep_names = [str(row["target"]) for row in internal_rows]
         rows.append(
             {
                 "name": pkg,
                 "role": str(
-                    node.get("role") or source_model.package_role(len(dep_names), internal)
+                    profile.get("role")
+                    or source_model.package_role(len(dep_names), len(internal_rows))
                 ),
-                "role_label": source_model.role_label(node.get("role") or "module"),
-                "fan_in": _int(node.get("fan_in")),
-                "internal_dependencies": internal,
+                "role_label": source_model.role_label(profile.get("role") or "module"),
+                "fan_in": _int(profile.get("fan_in")),
+                "internal_dependencies": len(internal_rows),
+                "external_dependencies": len(external_rows),
                 "depends_on": dep_names,
+                "external_depends_on": [str(row["target"]) for row in external_rows],
+                "reverse_dependencies": list(profile.get("reverse_dependencies") or []),
                 "lines": _int(info.get("lines")),
                 "files": _int(info.get("files")),
                 "summary": str(info.get("summary") or ""),
@@ -193,8 +259,9 @@ def _evidence_paths(
                 continue
             if str(raw.get("broken_at") or "").strip():
                 continue
-            if not _path_in_files(raw.get("entry_rel"), selected_files) or not _path_in_files(
-                raw.get("sink_rel"), selected_files
+            if selected_files is not None and not (
+                _path_in_files(raw.get("entry_rel"), selected_files)
+                or _path_in_files(raw.get("sink_rel"), selected_files)
             ):
                 continue
             entry = str(raw.get("entry") or "").strip()
@@ -243,30 +310,46 @@ def _evidence_facts(pkgs_sorted: list, key: str) -> list[dict]:
     return rows
 
 
-def _evidence_dependencies(clean: Mapping, limit: int = 12) -> list[dict]:
-    """Chapter-local dependency edges with the target package's role label."""
-    model = source_model.SourceModel(dict(clean))
+def _evidence_dependencies(
+    clean: Mapping, limit: int = 12, global_packages: Mapping | None = None
+) -> list[dict]:
+    """Chapter-local dependency edges, split into project-internal vs external."""
+    source_map = dict(global_packages) if isinstance(global_packages, Mapping) else dict(clean)
+    profiles = source_model.dependency_profiles(source_map)
     names = {str(name) for name in clean}
     rows: list[dict] = []
-    for edge in model.dependency_edges:
-        source = str(edge.get("source") or "")
-        if source not in names:
-            continue
-        target = str(edge.get("target") or "")
-        internal = bool(edge.get("internal"))
-        target_node = model.package_node(target) if internal else {}
-        role = str(target_node.get("role") or "module") if internal else "external"
-        rows.append(
-            {
-                "source": source,
-                "target": target,
-                "weight": _int(edge.get("weight")),
-                "internal": internal,
-                "target_role": role,
-                "target_role_label": source_model.role_label(role) if internal else "外部依赖",
-            }
+    for source in sorted(names):
+        profile = profiles.get(source) or {}
+        for row in profile.get("internal_dependencies") or []:
+            rows.append(
+                {
+                    "source": source,
+                    "target": str(row["target"]),
+                    "weight": _int(row.get("weight")),
+                    "internal": True,
+                    "target_role": str(row.get("role") or "module"),
+                    "target_role_label": str(row.get("role_label") or "模块层"),
+                }
+            )
+        for row in profile.get("external_dependencies") or []:
+            rows.append(
+                {
+                    "source": source,
+                    "target": str(row["target"]),
+                    "weight": _int(row.get("weight")),
+                    "internal": False,
+                    "target_role": "external",
+                    "target_role_label": "外部（标准库/第三方）",
+                }
+            )
+    rows.sort(
+        key=lambda row: (
+            0 if row.get("internal") else 1,
+            -row["weight"],
+            row["source"],
+            row["target"],
         )
-    rows.sort(key=lambda row: (-row["weight"], row["source"], row["target"]))
+    )
     return rows[: max(0, int(limit))]
 
 
@@ -278,9 +361,11 @@ def evidence_context(
     max_paths: int = 8,
     excerpt_fn: Callable[[dict], str] | None = None,
     selected_files: set[str] | None = None,
+    global_packages: Mapping | None = None,
 ) -> dict:
     """Chapter evidence used by the synthesis prompt and the deterministic section."""
     clean = {str(name): info for name, info in (packages or {}).items() if isinstance(info, dict)}
+    global_map = dict(global_packages) if isinstance(global_packages, Mapping) else None
     pairs = _ranked_walkthrough_units(pkgs_sorted)
     selected = pairs[: max(0, int(max_units))]
     units: list[dict] = []
@@ -299,10 +384,14 @@ def evidence_context(
         if excerpt_fn is not None:
             row["excerpt"] = excerpt_fn(unit) or ""
         units.append(row)
-    paths = _evidence_paths(pkgs_sorted, max_paths, selected_files=selected_files)
+    all_paths = _evidence_paths(pkgs_sorted, 10**6, selected_files=selected_files)
+    paths = all_paths[: max(0, int(max_paths))]
     invariants = _evidence_facts(pkgs_sorted, "invariants")
     failures = _evidence_facts(pkgs_sorted, "failures")
-    dependencies = _evidence_dependencies(clean)
+    all_dependencies = _evidence_dependencies(clean, limit=10**6, global_packages=global_map)
+    dependencies = all_dependencies[: max(0, 12)]
+    internal_count = sum(1 for row in all_dependencies if row.get("internal"))
+    external_count = sum(1 for row in all_dependencies if not row.get("internal"))
     symbols: list[str] = []
     anchors: list[str] = []
     for unit in units:
@@ -317,10 +406,16 @@ def evidence_context(
             if value and value not in ("无源码坐标",) and value not in anchors:
                 anchors.append(str(value))
     return {
-        "packages": _role_rows(clean, pkgs_sorted),
+        "packages": _role_rows(clean, pkgs_sorted, global_map),
         "units": units,
         "paths": paths,
+        "path_count": len(all_paths),
         "dependencies": dependencies,
+        "dependency_counts": {
+            "internal": internal_count,
+            "external": external_count,
+            "total": len(all_dependencies),
+        },
         "invariants": invariants,
         "failures": failures,
         "invariant_count": len(invariants),
@@ -330,153 +425,21 @@ def evidence_context(
     }
 
 
-def _role_phrase(rows: list[dict]) -> str:
-    if not rows:
-        return ""
-    parts = [f"`{row['name']}`（{row['role_label']}，{row['lines']:,} 行）" for row in rows[:4]]
-    return "、".join(parts)
-
-
-def synthesis_fallback(evidence: dict) -> str:
-    """Deterministic synthesis paragraphs derived from the chapter's evidence."""
-    roles = evidence.get("packages") or []
-    units = evidence.get("units") or []
-    paths = evidence.get("paths") or []
-    invariants = evidence.get("invariants") or []
-    failures = evidence.get("failures") or []
-    paragraphs: list[str] = []
-    if roles:
-        role_detail = "、".join(f"`{row['name']}` 属{row['role_label']}" for row in roles[:4])
-        paragraphs.append(
-            f"本章覆盖 {len(roles)} 个包，依赖形态分布为：{_role_phrase(roles)}；{role_detail}，"
-            "共同构成从入口到实现的职责边界。"
-        )
-    if units:
-        top = units[0]
-        second = units[1] if len(units) > 1 else None
-        sentence = (
-            f"数据模型以 `{top['name']}` 为主干（`{top['anchor']}`，{top['lines']:,} 行、"
-            f"{top['public_api']} 个公开入口）"
-        )
-        if second is not None:
-            sentence += (
-                f"，`{second['name']}` 为下一级支撑（`{second['anchor']}`，"
-                f"{second['lines']:,} 行、{second['public_api']} 个公开入口）"
-            )
-        paragraphs.append(sentence + "；其职责摘要与接口是理解本章协作关系的起点。")
-    if paths:
-        path = paths[0]
-        paragraphs.append(
-            f"关键流程从 `{path['entry']}`（`{path['entry_anchor']}`）经 "
-            f"{path['hops']} 跳到 `{path['sink']}`（`{path['sink_anchor']}`），"
-            "这条链把上述组件串成可验证的执行路径。"
-        )
-    else:
-        paragraphs.append("本章源码清单未记录生产调用路径，协作关系需按类型表与依赖方向补读。")
-    risk_parts = []
-    if invariants:
-        kinds = _theme_text(invariants, "kind")
-        risk_parts.append(
-            f"不变量 {len(invariants)} 条{kinds}，例如 `{invariants[0]['anchor']}` 处约束了"
-            f"「{_clip(invariants[0].get('text'), 40)}」"
-        )
-    else:
-        risk_parts.append("源码清单未记录不变量")
-    if failures:
-        modes = _theme_text(failures, "mode")
-        reason = _clip(failures[0].get("reason") or failures[0].get("type"), 40)
-        risk_parts.append(
-            f"失败入口 {len(failures)} 条{modes}，例如 `{failures[0]['anchor']}` 的「{reason}」"
-        )
-    else:
-        risk_parts.append("源码清单未记录失败入口")
-    paragraphs.append("设计取舍与风险集中在接口边界与错误路径：" + "；".join(risk_parts) + "。")
-    return "\n\n".join(paragraphs)
-
-
-def _theme_text(rows: list[dict], key: str) -> str:
-    counts: dict[str, int] = {}
-    for row in rows:
-        raw = str(row.get(key) or "unknown").strip() or "unknown"
-        label = KIND_LABELS.get(raw, MODE_LABELS.get(raw, raw))
-        counts[label] = counts.get(label, 0) + 1
-    if not counts:
-        return ""
-    parts = [
-        f"{label} {count} 条"
-        for label, count in sorted(counts.items(), key=lambda item: (-item[1], item[0]))
-    ]
-    return "（" + "、".join(parts) + "）"
-
-
-def _unit_fact(unit: Mapping) -> str:
-    api = "、".join(f"`{name}`" for name in (unit.get("api") or [])[:3])
-    detail = (
-        f"`{unit['package']}@{unit['name']}`（{unit.get('kind', 'unknown')}，"
-        f"{unit['symbol']} @ {unit['anchor']}，{unit['lines']:,} 行、"
-        f"{unit['public_api']} 个公开入口、调用关联 {unit.get('call_degree', 0)} 条"
-    )
-    if api:
-        detail += f"，API：{api}"
-    return detail + f"，摘要：{_clip(unit.get('summary'), 40) or '无'}）"
-
-
-def _prompt_facts(ctx: Mapping, evidence: dict) -> dict:
-    roles = evidence.get("packages") or []
-    units = evidence.get("units") or []
-    paths = evidence.get("paths") or []
-    dependencies = evidence.get("dependencies") or []
-    invariants = evidence.get("invariants") or []
-    failures = evidence.get("failures") or []
-    chapter = str(ctx.get("chapter_title") or f"第{ctx.get('cn')}章")
-    return {
-        "chapter": chapter,
-        "pkgs": ctx.get("facts", {}).get("pkgs", len(ctx.get("packages") or {})),
-        "lines": ctx.get("facts", {}).get("lines", str(ctx.get("total_lines") or 0)),
-        "roles": "；".join(
-            f"`{row['name']}`={row['role_label']}（被依赖 {row['fan_in']} 处）" for row in roles[:6]
-        )
-        or "无",
-        "units": "；".join(_unit_fact(unit) for unit in units[:6]) or "无",
-        "paths": "；".join(
-            f"`{row['entry']}`（{row['entry_anchor']}）→ `{row['sink']}`"
-            f"（{row['sink_anchor']}，{row['hops']} 跳）"
-            for row in paths[:6]
-        )
-        or "无",
-        "dependencies": "；".join(
-            f"`{row['source']}`→`{row['target']}`（{row['target_role_label']}，{row['weight']} 次）"
-            for row in dependencies[:5]
-        )
-        or "无",
-        "invariants": "；".join(
-            f"{row.get('kind', '')} @ {row['anchor']}：{_clip(row.get('text'), 40)}"
-            for row in invariants[:4]
-        )
-        or "无",
-        "failures": "；".join(
-            f"{row.get('type', '')}/{row.get('mode', '')} @ {row['anchor']}："
-            f"{_clip(row.get('reason'), 40)}"
-            for row in failures[:4]
-        )
-        or "无",
-        "symbols": "、".join(evidence.get("symbols") or []),
-        "anchors": "、".join(evidence.get("anchors") or []),
-        "excerpts": "\n\n".join(
-            str(unit.get("excerpt") or "")[:1200] for unit in units[:2] if unit.get("excerpt")
-        )
-        or "无",
-    }
-
-
 def excerpt_block(unit: Mapping) -> list[str]:
-    """A fresh, source-verified excerpt around one unit's first recorded API line."""
+    """A source-verified excerpt: complete method first, then the legacy span fallback."""
     rel = _norm_rel(unit.get("rel") or unit.get("file"))
     if not rel:
         return []
+    line = _primary_line(unit)
+    if line > 0:
+        complete = _excerpt.complete_block(rel, line)
+        if isinstance(complete, str) and complete:
+            return complete.splitlines()
     api_lines = unit.get("api_lines") if isinstance(unit.get("api_lines"), Mapping) else {}
     lines = [_int(value) for value in api_lines.values()] if api_lines else []
-    lines = [line for line in lines if line > 0]
+    lines = [value for value in lines if value > 0]
+    if not lines:
+        lines = [line] if line > 0 else []
     if not lines:
         return []
     span = _excerpt.first_span(rel, min(lines))
@@ -484,247 +447,6 @@ def excerpt_block(unit: Mapping) -> list[str]:
         return []
     block = _excerpt.block(rel, span[0], span[1])
     return block.splitlines() if block else []
-
-
-def flows_fallback(evidence: dict) -> str:
-    """Deterministic flow narrative derived from paths, dependencies and fact rows."""
-    roles = evidence.get("packages") or []
-    units = evidence.get("units") or []
-    paths = evidence.get("paths") or []
-    dependencies = evidence.get("dependencies") or []
-    invariants = evidence.get("invariants") or []
-    failures = evidence.get("failures") or []
-    paragraphs: list[str] = []
-    if paths:
-        lead = paths[0]
-        sentence = (
-            f"本章记录 {len(paths)} 条代表性生产调用路径，主链从 `{lead['entry']}`"
-            f"（`{lead['entry_anchor']}`）经 {lead['hops']} 跳到 `{lead['sink']}`"
-            f"（`{lead['sink_anchor']}`）"
-        )
-        if len(paths) > 1:
-            second = paths[1]
-            sentence += (
-                f"，另一条从 `{second['entry']}` 到 `{second['sink']}`（{second['hops']} 跳）"
-            )
-        target_unit = str(units[0].get("name") or "") if units else ""
-        tail = (
-            f"；调用方沿这些入口进入，再把请求转交给 `{target_unit}` 等实现单元。"
-            if target_unit
-            else "；调用方沿这些入口进入，再把请求转交给对应的实现单元。"
-        )
-        paragraphs.append(sentence + tail)
-    else:
-        paragraphs.append(
-            "本章源码清单未记录可解析的生产调用路径，协作关系按核心单元与依赖方向归纳。"
-        )
-    if units:
-        leaders = "、".join(
-            f"`{unit['name']}`（`{unit['anchor']}`，{unit['lines']:,} 行、"
-            f"{unit['public_api']} 个公开入口）"
-            for unit in units[:3]
-        )
-        paragraphs.append(
-            f"子系统协作围绕 {leaders}展开：调用方从公开入口进入后，先落到这些单元的职责边界，"
-            "再沿下方的调用路径与依赖方向传递控制与数据。"
-        )
-    if dependencies:
-        top_dep = dependencies[0]
-        paragraphs.append(
-            f"依赖协作中引用次数最高的一条是 `{top_dep['source']}` → `{top_dep['target']}`"
-            f"（{top_dep['target_role_label']}，{top_dep['weight']} 次），"
-            "调用跨越当前包时沿这一方向传递控制与数据。"
-        )
-    elif roles:
-        paragraphs.append(f"本章包的分层角色为：{_role_phrase(roles)}。")
-    constraints: list[str] = []
-    if invariants:
-        example = invariants[0]
-        constraints.append(
-            f"不变量共 {len(invariants)} 条{_theme_text(invariants, 'kind')}，"
-            f"示例 `{example['anchor']}`：{_phrase(example.get('text'), 40)}"
-        )
-    else:
-        constraints.append("源码清单未记录不变量")
-    if failures:
-        example = failures[0]
-        constraints.append(
-            f"失败入口共 {len(failures)} 条{_theme_text(failures, 'mode')}，"
-            f"示例 `{example['anchor']}`："
-            f"{_phrase(example.get('reason') or example.get('type'), 40)}"
-        )
-    else:
-        constraints.append("源码清单未记录失败入口")
-    paragraphs.append("流程约束与失败点落在上述路径的边界处：" + "；".join(constraints) + "。")
-    return "\n\n".join(paragraphs)
-
-
-def _top_role(roles: list[dict]) -> dict | None:
-    if not roles:
-        return None
-    return sorted(roles, key=lambda row: (-_int(row.get("fan_in")), str(row.get("name") or "")))[0]
-
-
-def _tradeoff_constraint_text(invariants: list[dict], failures: list[dict]) -> list[str]:
-    """Constraint and failure sentences for the deterministic trade-off narrative."""
-    parts: list[str] = []
-    if invariants:
-        example = invariants[0]
-        parts.append(
-            f"约束侧记录 {len(invariants)} 条不变量{_theme_text(invariants, 'kind')}，"
-            f"示例 `{example['anchor']}`：{_phrase(example.get('text'), 40)}；"
-            f"这类约束（见 `{example['anchor']}`）把实现自由度换成可验证的边界，"
-            "也增加了修改时要维护的条件"
-        )
-    else:
-        parts.append("源码清单未记录不变量")
-    if failures:
-        example = failures[0]
-        parts.append(
-            f"失败侧记录 {len(failures)} 条入口{_theme_text(failures, 'mode')}，"
-            f"示例 `{example['anchor']}`："
-            f"{_phrase(example.get('reason') or example.get('type'), 40)}；"
-            f"错误处理集中在 `{example['anchor']}` 这类入口，调用方需要承担对应的失败分支"
-        )
-    else:
-        parts.append("源码清单未记录失败入口")
-    return parts
-
-
-def tradeoffs_fallback(evidence: dict) -> str:
-    """Deterministic classic-design narrative derived from units and constraints."""
-    roles = evidence.get("packages") or []
-    units = evidence.get("units") or []
-    dependencies = evidence.get("dependencies") or []
-    invariants = evidence.get("invariants") or []
-    failures = evidence.get("failures") or []
-    paragraphs: list[str] = []
-    if units:
-        top = units[0]
-        sentence = (
-            f"本章的核心设计围绕 `{top['name']}`（`{top['anchor']}`，{top['lines']:,} 行、"
-            f"{top['public_api']} 个公开入口、调用关联 {top.get('call_degree', 0)} 条）展开"
-        )
-        if len(units) > 1:
-            second = units[1]
-            sentence += (
-                f"，并以 `{second['name']}`（`{second['anchor']}`，{second['lines']:,} 行、"
-                f"{second['public_api']} 个公开入口）为下一级支撑"
-            )
-        tail = f"；主要行为集中在 `{top['name']}` 等单元里，扩展时需要同步检查它们的调用方。"
-        paragraphs.append(sentence + tail)
-    else:
-        paragraphs.append("本章未记录可列出的实质单元，设计取舍需结合完整源码清单判断。")
-    if roles:
-        top_role = _top_role(roles)
-        if top_role is not None:
-            paragraphs.append(
-                f"依赖角色上，{_role_phrase(roles)}；其中 `{top_role['name']}` 被依赖 "
-                f"{top_role['fan_in']} 处，包之间的依赖方向决定了改动传播的范围。"
-            )
-    if dependencies:
-        top_dep = dependencies[0]
-        paragraphs.append(
-            f"主要依赖关系是 `{top_dep['source']}` → `{top_dep['target']}`"
-            f"（{top_dep['target_role_label']}，{top_dep['weight']} 次引用），"
-            "它限定了组件复用的边界与重构时的影响范围。"
-        )
-    constraint_text = _tradeoff_constraint_text(invariants, failures)
-    paragraphs.append("权衡集中在约束与失败处理上：" + "；".join(constraint_text) + "。")
-    return "\n\n".join(paragraphs)
-
-
-def _flow_bullets(evidence: dict) -> list[str]:
-    paths = evidence.get("paths") or []
-    dependencies = evidence.get("dependencies") or []
-    invariants = evidence.get("invariants") or []
-    failures = evidence.get("failures") or []
-    lines: list[str] = []
-    if paths:
-        example = paths[0]
-        lines.append(
-            f"- **调用路径**：共 {len(paths)} 条，示例 `{example['entry']}` → "
-            f"`{example['sink']}`（{example['hops']} 跳，`{example['entry_anchor']}` → "
-            f"`{example['sink_anchor']}`）。"
-        )
-    else:
-        lines.append("- **调用路径**：源码清单未记录生产调用路径。")
-    if dependencies:
-        example = dependencies[0]
-        lines.append(
-            f"- **依赖协作**：共 {len(dependencies)} 条，示例 `{example['source']}` → "
-            f"`{example['target']}`（{example['target_role_label']}，"
-            f"{example['weight']} 次）。"
-        )
-    else:
-        lines.append("- **依赖协作**：源码清单未记录包间依赖。")
-    if invariants:
-        example = invariants[0]
-        lines.append(
-            f"- **不变量**：共 {len(invariants)} 条{_theme_text(invariants, 'kind')}；"
-            f"示例 `{example['anchor']}`：{_phrase(example.get('text'), 60)}。"
-        )
-    else:
-        lines.append("- **不变量**：源码清单未记录不变量。")
-    if failures:
-        example = failures[0]
-        lines.append(
-            f"- **失败入口**：共 {len(failures)} 条{_theme_text(failures, 'mode')}；"
-            f"示例 `{example['anchor']}`："
-            f"{_phrase(example.get('reason') or example.get('type'), 60)}。"
-        )
-    else:
-        lines.append("- **失败入口**：源码清单未记录失败入口。")
-    return lines
-
-
-def _tradeoff_bullets(evidence: dict) -> list[str]:
-    roles = evidence.get("packages") or []
-    units = evidence.get("units") or []
-    dependencies = evidence.get("dependencies") or []
-    invariants = evidence.get("invariants") or []
-    failures = evidence.get("failures") or []
-    lines: list[str] = []
-    if units:
-        top = units[0]
-        lines.append(
-            f"- **核心单元**：`{top['name']}`（`{top['anchor']}`，{top['lines']:,} 行、"
-            f"{top['public_api']} 个公开入口、调用关联 {top.get('call_degree', 0)} 条）。"
-        )
-    else:
-        lines.append("- **核心单元**：本章未记录可列出的实质单元。")
-    top_role = _top_role(roles)
-    if top_role is not None:
-        lines.append(
-            f"- **依赖方向**：`{top_role['name']}` 为{top_role['role_label']}，"
-            f"被依赖 {top_role['fan_in']} 处；本章共记录 {len(dependencies)} 条包间依赖。"
-        )
-    else:
-        lines.append("- **依赖方向**：源码清单未记录包依赖。")
-    if invariants:
-        example = invariants[0]
-        lines.append(
-            f"- **不变量约束**：共 {len(invariants)} 条{_theme_text(invariants, 'kind')}；"
-            f"示例 `{example['anchor']}`：{_phrase(example.get('text'), 60)}。"
-        )
-    else:
-        lines.append("- **不变量约束**：源码清单未记录不变量。")
-    if failures:
-        example = failures[0]
-        lines.append(
-            f"- **失败处理**：共 {len(failures)} 条{_theme_text(failures, 'mode')}；"
-            f"示例 `{example['anchor']}`："
-            f"{_phrase(example.get('reason') or example.get('type'), 60)}。"
-        )
-    else:
-        lines.append("- **失败处理**：源码清单未记录失败入口。")
-    return lines
-
-
-FLOWS_INTRO = (
-    "本节沿 {paths} 条代表性生产调用路径梳理组件协作，并标注不变量与失败点所在的源码坐标。"
-)
-TRADEOFFS_INTRO = "本节围绕 {units} 个核心单元与 {deps} 条依赖关系，归纳经典设计选择、约束与权衡。"
 
 
 def selected_unit_files(
@@ -749,6 +471,7 @@ def chapter_evidence(
     excerpt_fn: Callable[[dict], str] | None = None,
     *,
     selected_files: set[str] | None = None,
+    global_packages: Mapping | None = None,
 ) -> dict:
     """Evidence context with the generation budgets for units and representative paths."""
     return evidence_context(
@@ -758,7 +481,18 @@ def chapter_evidence(
         max_paths=_int(generation.get("max_flow_paths", 8)),
         excerpt_fn=excerpt_fn,
         selected_files=selected_files,
+        global_packages=global_packages,
     )
+
+
+def _global_from_overview(ctx: Mapping) -> dict | None:
+    overview = ctx.get("overview")
+    if not isinstance(overview, Mapping):
+        return None
+    packages = overview.get("packages")
+    if not isinstance(packages, Mapping):
+        return None
+    return {str(name): info for name, info in packages.items() if isinstance(info, dict)}
 
 
 def chapter_evidence_for(
@@ -773,6 +507,7 @@ def chapter_evidence_for(
         generation,
         excerpt_fn,
         selected_files=selected_unit_files(ctx.get("pkgs_sorted") or [], selectors),
+        global_packages=_global_from_overview(ctx),
     )
 
 
@@ -804,7 +539,7 @@ def flows_section(
     drafted = prose_fn("flows", flows_fallback(evidence), **_prompt_facts(ctx, evidence))
     out = [f"## {cn}.{number} 关键流程与协作机制", ""]
     out += [intro, ""] if intro else []
-    out += [drafted, ""]
+    out += ["<!-- longform:flows -->", drafted, "<!-- /longform:flows -->", ""]
 
     lines: list[str] = ["**代表性调用路径**", ""]
     paths = evidence.get("paths") or []
@@ -815,13 +550,13 @@ def flows_section(
             for row in paths[:8]
         ]
     else:
-        lines.append("本章源码清单未记录生产调用路径。")
+        lines.append("本章源码清单未记录可解析的生产调用路径。")
     lines += ["", "**依赖协作关系**", ""]
     dependencies = evidence.get("dependencies") or []
     if dependencies:
         lines += [
             f"- `{row['source']}` → `{row['target']}`（{row['target_role_label']}，"
-            f"{row['weight']} 次，{'内部' if row['internal'] else '外部'}）"
+            f"{row['weight']} 次，{'内部项目包' if row['internal'] else '外部/标准库'}）"
             for row in dependencies[:8]
         ]
     else:
@@ -847,7 +582,7 @@ def tradeoffs_section(
     drafted = prose_fn("tradeoffs", tradeoffs_fallback(evidence), **_prompt_facts(ctx, evidence))
     out = [f"## {cn}.{number} 经典设计与权衡", ""]
     out += [intro, ""] if intro else []
-    out += [drafted, ""]
+    out += ["<!-- longform:tradeoffs -->", drafted, "<!-- /longform:tradeoffs -->", ""]
 
     lines: list[str] = ["**核心设计证据**", ""]
     units = evidence.get("units") or []
@@ -855,8 +590,9 @@ def tradeoffs_section(
         lines += [
             f"- `{unit['name']}`（`{unit['package']}`，{unit.get('kind') or ''}，"
             f"{unit['lines']:,} 行、{unit['public_api']} 个公开入口、"
-            f"调用关联 {unit.get('call_degree', 0)} 条，`{unit['anchor']}`）："
-            f"{unit.get('summary') or UNKNOWN_CELL}"
+            f"调用关联 {unit.get('call_degree', 0)} 条，"
+            f"`{unit.get('declaration_anchor') or unit['anchor']}`）："
+            f"{_clip(unit.get('summary') or UNKNOWN_CELL, 70)}"
             for unit in units[:8]
         ]
     else:
@@ -911,15 +647,23 @@ def design_section(
     heading = f"## {cn}.{number} 经典设计与风险要点"
     facts = _prompt_facts(ctx, evidence)
     drafted = prose_fn("architecture", synthesis_fallback(evidence), **facts)
-    out = [heading, "", drafted, ""]
+    out = [
+        heading,
+        "",
+        "<!-- longform:architecture -->",
+        drafted,
+        "<!-- /longform:architecture -->",
+        "",
+    ]
 
     units = evidence.get("units") or []
     out += ["**核心类型与证据坐标**", ""]
     if units:
         out += [
             f"- `{unit['name']}`（`{unit['package']}`，{unit['lines']:,} 行、"
-            f"{unit['public_api']} 个公开入口，`{unit['anchor']}`）："
-            f"{unit.get('summary') or UNKNOWN_CELL}"
+            f"{unit['public_api']} 个公开入口，"
+            f"`{unit.get('declaration_anchor') or unit['anchor']}`）："
+            f"{_clip(unit.get('summary') or UNKNOWN_CELL, 70)}"
             for unit in units
         ]
     else:
@@ -935,7 +679,7 @@ def design_section(
             for row in paths[:6]
         ]
     else:
-        out.append("本章源码清单未记录生产调用路径。")
+        out.append("本章源码清单未记录可解析的生产调用路径。")
     out.append("")
 
     out += mark("design-risks", ["**设计约束与风险要点**", "", *_risk_bullets(evidence)])
@@ -957,33 +701,3 @@ def design_section(
                 "",
             ]
     return out
-
-
-def _risk_bullets(evidence: dict) -> list[str]:
-    roles = evidence.get("packages") or []
-    invariants = evidence.get("invariants") or []
-    failures = evidence.get("failures") or []
-    lines: list[str] = []
-    if roles:
-        parts = [
-            f"`{row['name']}`（{row['role_label']}，被依赖 {row['fan_in']} 处）"
-            for row in roles[:4]
-        ]
-        lines.append("- **依赖角色**：" + "、".join(parts) + "。")
-    if invariants:
-        example = invariants[0]
-        lines.append(
-            f"- **不变量**：共 {len(invariants)} 条{_theme_text(invariants, 'kind')}；"
-            f"示例 `{example['anchor']}`：{_clip(example.get('text'), 60)}。"
-        )
-    else:
-        lines.append("- **不变量**：源码清单未记录不变量。")
-    if failures:
-        example = failures[0]
-        lines.append(
-            f"- **失败入口**：共 {len(failures)} 条{_theme_text(failures, 'mode')}；"
-            f"示例 `{example['anchor']}`：{_clip(example.get('reason'), 60) or '—'}。"
-        )
-    else:
-        lines.append("- **失败入口**：源码清单未记录失败入口。")
-    return lines

@@ -15,8 +15,13 @@ from __future__ import annotations
 import datetime
 import math
 import os
+from collections.abc import Mapping
 
-from lib import _sourceclass
+from lib import _deps, _sourceclass
+
+_normalized_path = _deps.normalized_path
+_name_matches = _deps.name_matches
+resolve_dependency = _deps.resolve_dependency
 
 TEST_FILE_RE = _sourceclass.TEST_FILE_RE
 TYPE_KINDS = frozenset(
@@ -123,12 +128,49 @@ def is_substantive_unit(unit: dict) -> bool:
     return not is_test_unit(unit) and unit_kind(unit) != "const"
 
 
-def public_api_count(unit: dict) -> int:
-    """Number of public entry points a unit exposes."""
-    count = max(len(unit.get("api") or []), int(unit.get("public_methods") or 0))
-    if count == 0 and unit.get("public"):
-        count = 1
-    return count
+def public_api_count(unit: Mapping[str, object]) -> int:
+    """Number of public entry points a unit exposes.
+
+    Uses the same union of `api` and `api_lines` the API-surface tables print, so a
+    table's count column and its listed entries cannot disagree; a public constant or a
+    type with no public methods counts zero rather than being promoted to one by the
+    `public` flag alone. An explicitly non-public unit (for example an unexported Go
+    type with exported-looking methods) exposes zero public entries to readers of the
+    package surface.
+    """
+    if unit.get("public") is False:
+        return 0
+    raw_names = unit.get("api")
+    names = (
+        {str(name) for name in raw_names if str(name)}
+        if isinstance(raw_names, (list, tuple, set))
+        else set()
+    )
+    raw_lines = unit.get("api_lines")
+    if isinstance(raw_lines, dict):
+        names.update(str(name) for name in raw_lines if str(name))
+    raw_methods = unit.get("public_methods")
+    methods = int(raw_methods) if isinstance(raw_methods, (int, float, str)) else 0
+    return max(len(names), methods)
+
+
+def package_public_entries(info: dict) -> int:
+    """Public API entry count for one package/chapter selection, one source of truth.
+
+    Prefers the outline's deduplicated `api_surface` rows when present (the same rows the
+    API tables print); otherwise sums `public_api_count` over production units so an
+    unexported type's exported-looking methods are not promoted to public entries.
+    """
+    surface = info.get("api_surface") if isinstance(info, dict) else None
+    if isinstance(surface, list) and surface:
+        keys = {
+            (str(row.get("unit") or ""), str(row.get("api") or ""))
+            for row in surface
+            if isinstance(row, dict) and row.get("api")
+        }
+        return len(keys)
+    units = _units_of(info or {}, "unit_surface") or _units_of(info or {})
+    return sum(public_api_count(unit) for unit in units if not is_test_unit(unit))
 
 
 def _documented(unit: dict) -> bool:
@@ -185,12 +227,18 @@ def unit_has_method(unit: dict, method: str) -> bool:
     return any(str(name) == method for name in (unit.get("api") or []))
 
 
-def resolve_path_unit(ref: object, rel: object, units: list[dict], names: set[str]) -> str | None:
+def resolve_path_unit(
+    ref: object,
+    rel: object,
+    units: list[dict],
+    names: set[str],
+    line: object = None,
+) -> str | None:
     """Map a call-path endpoint to the unit that owns it.
 
     Real rows name a method and the file it lives in; synthetic rows name
     `Class.Method`. A unit-name prefix wins first, then a file match combined with
-    `api`/`api_lines`, then a file's unique unit.
+    `api`/`api_lines` or the declaration span, then a file's unique unit.
     """
     text = str(ref or "").strip()
     if not text:
@@ -212,6 +260,21 @@ def resolve_path_unit(ref: object, rel: object, units: list[dict], names: set[st
             return str(exposed[0]["name"])
         if len(candidates) == 1:
             return str(candidates[0]["name"])
+        try:
+            lineno = int(line) if isinstance(line, (int, float, str)) else 0
+        except (TypeError, ValueError):
+            lineno = 0
+        if lineno > 0:
+            spans = [
+                unit
+                for unit in candidates
+                if int(unit.get("line") or 0) > 0
+                and int(unit.get("line") or 0)
+                <= lineno
+                < int(unit.get("line") or 0) + max(1, int(unit.get("lines") or 0))
+            ]
+            if len(spans) == 1:
+                return str(spans[0]["name"])
     return head if head in names else None
 
 
@@ -229,8 +292,12 @@ def path_unit_edges(package_info: dict, units: list[dict] | None = None) -> list
     names = {str(row["name"]) for row in rows}
     edges: list[tuple[str, str]] = []
     for path in package_info.get("paths") or []:
-        entry = resolve_path_unit(path.get("entry"), path.get("entry_rel"), rows, names)
-        sink = resolve_path_unit(path.get("sink"), path.get("sink_rel"), rows, names)
+        entry = resolve_path_unit(
+            path.get("entry"), path.get("entry_rel"), rows, names, path.get("entry_line")
+        )
+        sink = resolve_path_unit(
+            path.get("sink"), path.get("sink_rel"), rows, names, path.get("sink_line")
+        )
         if entry and sink:
             edges.append((entry, sink))
     return edges
@@ -308,70 +375,9 @@ def substantive_units(
     return substantive or ranked
 
 
-def _normalized_path(value: object) -> str:
-    return str(value or "").replace("\\", "/").strip("/")
-
-
-def _name_matches(target: str, candidate: str) -> bool:
-    if not target or not candidate:
-        return False
-    if target == candidate:
-        return True
-    return any(
-        target.endswith(separator + candidate) or candidate.endswith(separator + target)
-        for separator in ("/", ".")
-    )
-
-
-def resolve_dependency(target: str, packages: dict, exclude: str = "") -> tuple[str, bool]:
-    """Resolve an import path to a project package, using path/prefix/suffix matches.
-
-    Go imports name the full module path (`github.com/acme/bolt`), while the package
-    key is the directory relative to the analysed root (`bolt` or `cmd/bolt`). Matching
-    both the package name and its declared path by path segments resolves that without
-    hard-coding a module prefix; the longest matching package key wins so
-    `.../cmd/bolt` prefers `cmd/bolt` over `bolt`. `exclude` is the importing package:
-    a short external name (`python`, `widget`) must not suffix-match the package itself.
-    """
-    raw = str(target or "")
-    if raw in packages:
-        return raw, True
-    target_norm = _normalized_path(raw)
-    if target_norm in packages:
-        return target_norm, True
-    scored: list[tuple[tuple[bool, int, int], str]] = []
-    for raw_name, info in packages.items():
-        name = str(raw_name)
-        if exclude and name == exclude:
-            continue
-        candidates = [name]
-        path = _normalized_path((info or {}).get("path") if isinstance(info, dict) else "")
-        if path and path != "." and path not in candidates:
-            candidates.append(path)
-        for candidate in candidates:
-            normalized = _normalized_path(candidate)
-            if not _name_matches(target_norm, normalized):
-                continue
-            scored.append(
-                (
-                    (
-                        normalized == target_norm,
-                        len(normalized),
-                        1 if normalized == name else 0,
-                    ),
-                    name,
-                )
-            )
-            break
-    if not scored:
-        return raw, False
-    scored.sort(key=lambda row: row[0], reverse=True)
-    return scored[0][1], True
-
-
 def _dependency_edges(packages: dict) -> tuple[list[dict], dict[str, int]]:
     edges: list[dict] = []
-    fan_in: dict[str, int] = {name: 0 for name in packages}
+    importers: dict[str, set[str]] = {}
     for name, info in packages.items():
         info_dict = info if isinstance(info, dict) else {}
         if is_test_package(str(name), str(info_dict.get("path") or "")):
@@ -394,8 +400,151 @@ def _dependency_edges(packages: dict) -> tuple[list[dict], dict[str, int]]:
                 }
             )
             if internal:
-                fan_in[target] = fan_in.get(target, 0) + 1
+                importers.setdefault(target, set()).add(str(name))
+    fan_in = {name: len(importers.get(name) or set()) for name in packages}
     return edges, fan_in
+
+
+def dependency_profiles(packages: dict) -> dict[str, dict]:
+    """Per-package dependency shape from one global package map.
+
+    Every consumer that talks about direction, fan-in or package role reads this one
+    projection, so chapter prose cannot claim a package is imported nowhere while the
+    global graph shows an importing package, and standard-library imports are never
+    counted as project coupling. Test/auxiliary packages stay out of the graph.
+    """
+    clean: dict[str, dict] = {
+        str(name): (info if isinstance(info, dict) else {})
+        for name, info in (packages or {}).items()
+    }
+    edges, fan_in = _dependency_edges(clean)
+    reverse: dict[str, list[str]] = {name: [] for name in clean}
+    outgoing: dict[str, list[dict]] = {name: [] for name in clean}
+    for edge in edges:
+        source = str(edge.get("source") or "")
+        target = str(edge.get("target") or "")
+        if source not in clean:
+            continue
+        outgoing.setdefault(source, []).append(edge)
+        if edge.get("internal"):
+            reverse.setdefault(target, [])
+            if source not in reverse[target]:
+                reverse[target].append(source)
+    profiles: dict[str, dict] = {}
+    for name, info in clean.items():
+        if is_test_package(name, str(info.get("path") or "")):
+            continue
+        internal_rows: list[dict] = []
+        external_rows: list[dict] = []
+        for edge in outgoing.get(name, []):
+            target = str(edge.get("target") or "")
+            weight = int(edge.get("weight") or 0)
+            if edge.get("internal"):
+                target_role = package_role(
+                    int(fan_in.get(target, 0)),
+                    sum(1 for row in outgoing.get(target, []) if row.get("internal")),
+                )
+                internal_rows.append(
+                    {
+                        "target": target,
+                        "weight": weight,
+                        "role": target_role,
+                        "role_label": role_label(target_role),
+                    }
+                )
+            else:
+                external_rows.append({"target": target, "weight": weight})
+        internal_rows.sort(key=lambda row: (-row["weight"], row["target"]))
+        external_rows.sort(key=lambda row: (-row["weight"], row["target"]))
+        role = package_role(int(fan_in.get(name, 0)), len(internal_rows))
+        profiles[name] = {
+            "name": name,
+            "fan_in": int(fan_in.get(name, 0)),
+            "reverse_dependencies": sorted(reverse.get(name) or []),
+            "internal_dependencies": internal_rows,
+            "external_dependencies": external_rows,
+            "role": role,
+            "role_label": role_label(role),
+        }
+    return profiles
+
+
+def dependency_split(
+    name: str,
+    info: dict,
+    packages: dict | None = None,
+) -> tuple[dict[str, int], dict[str, int]]:
+    """One authoritative internal/external split for one package.
+
+    When the caller carries the whole package map, re-resolve from it so every section
+    sees the same edges the global graph uses. A chapter-local entry without the map
+    falls back to the maps the outline already attached, then to treating every raw
+    import as external (the conservative reading when no package list is available).
+    """
+    source = {str(key): value for key, value in (packages or {}).items() if isinstance(value, dict)}
+    if source and name not in source and isinstance(info, dict):
+        source = {**source, name: info}
+    if source:
+        profile = dependency_profiles(source).get(name)
+        if profile:
+            internal = {
+                str(row["target"]): int(row.get("weight") or 0)
+                for row in profile.get("internal_dependencies") or []
+            }
+            external = {
+                str(row["target"]): int(row.get("weight") or 0)
+                for row in profile.get("external_dependencies") or []
+            }
+            return internal, external
+    raw_internal = info.get("internal_depends_on") if isinstance(info, dict) else None
+    raw_external = info.get("external_depends_on") if isinstance(info, dict) else None
+    if isinstance(raw_internal, dict) or isinstance(raw_external, dict):
+        return (
+            {str(k): int(v or 0) for k, v in (raw_internal or {}).items()},
+            {str(k): int(v or 0) for k, v in (raw_external or {}).items()},
+        )
+    raw = info.get("depends_on") if isinstance(info, dict) else None
+    deps = {str(k): int(v or 0) for k, v in (raw or {}).items()} if isinstance(raw, dict) else {}
+    return {}, deps
+
+
+def production_stats(packages: dict, test_totals: dict | None = None) -> dict:
+    """The single set of book-level counts every consumer quotes.
+
+    Production totals exclude test/auxiliary packages; test files and lines are carried
+    separately from the inventory's `test_totals`, never folded into production counts.
+    """
+    clean = {
+        str(name): info
+        for name, info in (packages or {}).items()
+        if isinstance(info, dict) and not is_test_package(str(name), str(info.get("path") or ""))
+    }
+    units = [unit for info in clean.values() for unit in _units_of(info) if not is_test_unit(unit)]
+    tests = test_totals if isinstance(test_totals, dict) else {}
+    return {
+        "packages": len(clean),
+        "files": sum(int(info.get("files") or 0) for info in clean.values()),
+        "lines": sum(int(info.get("lines") or 0) for info in clean.values()),
+        "units": len([unit for unit in units if is_substantive_unit(unit)]),
+        "public_units": len(
+            [
+                unit
+                for unit in units
+                if unit.get("public") is not False
+                and (unit_kind(unit) != "const" or public_api_count(unit) > 0)
+            ]
+        ),
+        "public_api": sum(public_api_count(unit) for unit in units),
+        "test_files": int(tests.get("files") or 0),
+        "test_lines": int(tests.get("lines") or 0),
+    }
+
+
+def inventory_stats(inventory: dict) -> dict:
+    """`production_stats` over an inventory payload, including its `test_totals`."""
+    packages = inventory.get("packages") if isinstance(inventory, dict) else {}
+    test_totals = inventory.get("test_totals") if isinstance(inventory, dict) else {}
+    return production_stats(packages if isinstance(packages, dict) else {}, test_totals)
 
 
 def package_role(fan_in: int, internal_dependencies: int) -> str:
@@ -550,31 +699,67 @@ def chapter_candidates(packages: dict) -> list[dict]:
 
 
 def evidence_for_unit(unit: dict, package: str = "") -> dict:
-    """Grounded coordinates and symbol names for one unit's prose draft."""
+    """Grounded coordinates and symbol names for one unit's prose draft.
+
+    A method symbol is paired with that method's own declaration line; a type's
+    declaration line travels separately as ``declaration_anchor`` so a bullet about
+    `Type` is never pinned to its first method (and a sentence about `Type.method`
+    is never pinned to the type header).
+    """
     name = str(unit.get("name") or "")
     rel = str(unit.get("rel") or unit.get("file") or "").replace("\\", "/")
     api = [str(item) for item in (unit.get("api") or [])]
-    api_lines = unit.get("api_lines") or {}
-    anchors: list[str] = []
+    raw_api_lines = unit.get("api_lines")
+    api_lines: dict[str, int] = {}
+    if isinstance(raw_api_lines, dict):
+        for key, value in raw_api_lines.items():
+            try:
+                line_number = int(value)
+            except (TypeError, ValueError):
+                continue
+            if line_number > 0:
+                api_lines[str(key)] = line_number
+    kind = unit_kind(unit)
     try:
         decl_line = int(unit.get("line") or 0)
     except (TypeError, ValueError):
         decl_line = 0
-    if rel and decl_line > 0:
-        anchors.append(f"{rel}:{decl_line}")
-    anchors.extend(f"{rel}:{api_lines[item]}" for item in api if item in api_lines and rel)
+    decl_anchor = f"{rel}:{decl_line}" if rel and decl_line > 0 else ""
+    method_lines = [(item, api_lines[item]) for item in api if item in api_lines]
+    if not method_lines:
+        method_lines = sorted(api_lines.items(), key=lambda pair: (pair[1], pair[0]))
+    if kind == "function":
+        function_line = decl_line or (method_lines[0][1] if method_lines else 0)
+        symbol = name
+        anchor = f"{rel}:{function_line}" if rel and function_line > 0 else name
+    elif method_lines:
+        method, method_line = method_lines[0]
+        symbol = f"{name}.{method}"
+        anchor = f"{rel}:{method_line}" if rel else symbol
+    elif decl_anchor:
+        symbol = name
+        anchor = decl_anchor
+    else:
+        symbol = name
+        anchor = rel or symbol
+    anchors: list[str] = []
+    for item, line in method_lines:
+        candidate = f"{rel}:{line}" if rel else f"{name}.{item}"
+        if candidate not in anchors:
+            anchors.append(candidate)
+    if decl_anchor and decl_anchor not in anchors:
+        anchors.append(decl_anchor)
     if not anchors:
-        anchors = [rel] if rel else []
-    symbol_method = next((item for item in api if item in api_lines), "")
-    symbol = f"{name}.{symbol_method}" if symbol_method else name
-    anchor = anchors[0] if anchors else symbol
+        anchors = [rel] if rel else [symbol]
     return {
         "package": package or str(unit.get("package") or ""),
         "name": name,
-        "kind": unit_kind(unit),
+        "kind": kind,
         "symbol": symbol,
         "anchor": anchor,
-        "anchors": anchors or [symbol],
+        "declaration_anchor": decl_anchor or anchor,
+        "anchors": anchors,
+        "api_anchors": {item: (f"{rel}:{line}" if rel else item) for item, line in method_lines},
         "summary": str(unit.get("summary") or ""),
         "lines": int(unit.get("lines") or 0),
         "public_api": public_api_count(unit),

@@ -25,7 +25,7 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from ingest import design_sections, outline, source_model
-from lib import _config, _errors, _fsutil
+from lib import _config, _errors, _fsutil, _mdutil
 
 SECTION_TITLES = {
     "architecture": "经典设计与风险要点",
@@ -41,8 +41,7 @@ FALLBACKS = {
 
 
 def _clip(value: object, limit: int = 80) -> str:
-    text = " ".join(str(value or "").split())
-    return text if len(text) <= limit else text[: max(0, limit - 1)] + "…"
+    return _mdutil.clip_complete(value, limit)
 
 
 def _ranked_packages(packages: dict) -> list[tuple[str, dict]]:
@@ -100,12 +99,12 @@ def _chapter_meta(file_name: str) -> tuple[int, str]:
 def _section_fallback(unit: dict) -> str:
     name = str(unit.get("name") or "单元")
     anchor = str(unit.get("anchor") or unit.get("symbol") or name)
-    summary = _clip(unit.get("summary"), 80) or "承担该组件的核心实现"
+    summary = _clip(unit.get("summary"), 80) or "源码注释未提供职责摘要"
     kind = str(unit.get("kind") or "unit")
+    api = int(unit.get("public_api") or 0)
     return (
         f"`{name}`（{kind}，`{anchor}`，{int(unit.get('lines') or 0):,} 行、"
-        f"{int(unit.get('public_api') or 0)} 个公开入口）{summary}。"
-        "阅读时对照源码摘录核对其公开入口、调用方与边界条件，并留意不变量与失败路径。"
+        f"{api} 个公开入口）：{summary}。本节选以 `{anchor}` 起的声明与成员为准。"
     )
 
 

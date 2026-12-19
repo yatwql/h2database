@@ -159,7 +159,13 @@ def source_facts() -> dict[str, str]:
     test_root = str(_config.SOURCES.get("test_root") or "").strip()
     # No configured separate test tree is measured as zero; a configured tree that
     # is missing stays unresolved so the token says the measurement could not happen.
+    # When the digest split test files out of production (`test_totals`), quote that
+    # measurement instead of reporting zero.
     test_known = not test_root
+    test_totals = inventory.get("test_totals") if isinstance(inventory, dict) else None
+    if not test_root and isinstance(test_totals, dict) and test_totals:
+        test_files = int(test_totals.get("files") or 0)
+        test_lines = int(test_totals.get("lines") or 0)
     if test_root:
         tree = _config.source_tree("test_root")
         if os.path.isdir(tree):

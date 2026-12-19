@@ -1,0 +1,259 @@
+#!/usr/bin/env python3
+"""Deterministic sentence splitting and paragraph wrapping for generated prose.
+
+Generated chapters and model drafts tend to write one long Chinese sentence with many
+commas, and one physical line far past the manuscript's line budget. Both hurt the
+readability readings (`avg_sentence_chars`, `long_lines`) without adding facts. This
+module shortens sentences at clause marks and wraps prose lines at safe marks, leaving
+tables, fences, headings, captions and inline spans untouched; a citation or coordinate
+is never split or dropped.
+"""
+
+from __future__ import annotations
+
+import re
+
+from lib import _mdutil, _sentences
+
+# Aim below the book-quality bad limit (45) so a generated paragraph is readable even
+# when a few long source summaries remain unsplittable.
+SENTENCE_LIMIT = 48
+# The manuscript line gate defaults to 160 characters; wrapping leaves headroom.
+WRAP_WIDTH = 120
+# A code span (a source path plus line) can be longer than the wrap target; when no
+# clause mark fits, a break before/after the span is allowed up to this hard limit.
+HARD_WRAP_WIDTH = 160
+# A fragment shorter than this is not worth a sentence of its own.
+MIN_SEGMENT = 12
+# Do not split a sentence just to create two very short sentences; once a clause has
+# carried this many characters the rest of the sentence is a second statement.
+MIN_SPLIT_SEGMENT = 24
+# Clause marks that separate independent Chinese clauses; a break turns one into `.`. The
+# full stop is unambiguous, while retaining the original punctuation would leave the
+# reader with a sentence boundary and a stray comma.
+CJK_SPLIT_MARKS = "，；："
+LATIN_SPLIT_MARKS = ",;"
+SENTENCE_MARKS = "。！？"
+CLAUSE_MARKS = "，、；：）)"
+# Chapter links and quoted titles are gate-checked strings: splitting inside a title
+# would turn a valid `第N章《…：…》` reference into a non-existent one.
+SPAN_RES = (
+    *_mdutil.PROSE_SPAN_RES,
+    re.compile(r"第\d+章[^，。；！？\n]*"),
+    re.compile(r"《[^》\n]*》"),
+    # Parentheticals carry coordinates and paired facts; splitting inside them turns a
+    # parenthetical list into stray sentence stops.
+    re.compile(r"（[^（）\n]*）"),
+    re.compile(r"\([^()\n]*\)"),
+)
+LIST_MARK_RE = re.compile(r"^\s*(?:[-*+]|\d+[.)])\s+")
+LIST_PREFIX_RE = re.compile(r"^(\s*(?:[-*+]|\d+[.)])\s+)(.*)$")
+QUOTE_PREFIX_RE = re.compile(r"^(\s*>\s?)(.*)$")
+VISIBLE_WORD_RE = re.compile(r"[A-Za-z\u4e00-\u9fff]")
+
+
+def reference_only(line: str) -> bool:
+    """Whether a list row is a reference index entry: inline-code dominated, no prose."""
+    stripped = line.strip()
+    if not LIST_MARK_RE.match(stripped):
+        return False
+    code = sum(len(found.group(0)) for found in _mdutil.INLINE_CODE_RE.finditer(stripped))
+    if not code:
+        return False
+    visible = _mdutil.INLINE_CODE_RE.sub("", stripped)
+    visible = LIST_MARK_RE.sub("", visible)
+    if not VISIBLE_WORD_RE.search(visible):
+        return True
+    return code / max(1, len(stripped)) >= 0.35
+
+
+def long_line_prose(line: str, limit_chars: int = 160) -> bool:
+    """Whether an overlong line counts as prose for the length gate and the wrapper."""
+    stripped = line.strip()
+    if not stripped or stripped.startswith(("|", "```", "<!--", "#", ">", "![")):
+        return False
+    if reference_only(stripped):
+        return False
+    if any(
+        len(found.group(0)) > limit_chars for found in _mdutil.INLINE_CODE_RE.finditer(stripped)
+    ):
+        return False
+    return _mdutil.figure_shapes()["caption"].match(stripped) is None
+
+
+def _span_masks(line: str) -> list[bool]:
+    """One flag per character: inside a span whose contents a cut would split."""
+    mask = [False] * len(line)
+    for pattern in SPAN_RES:
+        for found in pattern.finditer(line):
+            for index in range(found.start(), found.end()):
+                mask[index] = True
+    return mask
+
+
+def _split_one_sentence(sentence: str, limit: int) -> list[str]:
+    """Break one over-long sentence at clause punctuation outside protected spans."""
+    if len(sentence) <= limit:
+        return [sentence]
+    mask = _span_masks(sentence)
+    parts: list[str] = []
+    start = 0
+    for index, char in enumerate(sentence):
+        if index < start or mask[index]:
+            continue
+        at_cjk = char in CJK_SPLIT_MARKS
+        at_latin = (
+            char in LATIN_SPLIT_MARKS
+            and index + 1 < len(sentence)
+            and sentence[index + 1].isspace()
+        )
+        if not (at_cjk or at_latin):
+            continue
+        if index + 1 - start < MIN_SPLIT_SEGMENT:
+            continue
+        remaining = sentence[index + 1 :].strip()
+        if len(remaining) < MIN_SEGMENT:
+            continue
+        if at_cjk:
+            cut = sentence[start : index + 1]
+            parts.append(cut[:-1] + "。")
+            start = index + 1
+        else:
+            parts.append(sentence[start:index] + ".")
+            start = index + 1
+    if start < len(sentence):
+        tail = sentence[start:]
+        if parts and not tail.strip():
+            return parts
+        parts.append(tail)
+    return parts or [sentence]
+
+
+def split_sentences(text: str, limit: int = SENTENCE_LIMIT) -> str:
+    """Shorten long sentences in one prose string at CJK/Latin clause marks.
+
+    Inline code, bold, italic and links are protected, so a source coordinate
+    or path is never split and no character is dropped.
+    """
+    if not text or len(text) <= limit:
+        return text
+    pieces: list[str] = []
+    for sentence in _sentences.split_sentences(text):
+        pieces.extend(_split_one_sentence(sentence, limit))
+    out = ""
+    for piece in pieces:
+        if not piece:
+            continue
+        if out and _sentences.needs_space(out[-1], piece[0]):
+            out += " "
+        out += piece
+    return out
+
+
+def _cut_points(line: str, *, after_sentence: bool) -> list[int]:
+    marks = CLAUSE_MARKS + (SENTENCE_MARKS if after_sentence else "")
+    mask = _span_masks(line)
+    # A mark outside a span is safe even when the next character opens a span (the
+    # break happens before the backtick/bold marker, never inside it).
+    return [index + 1 for index, char in enumerate(line) if char in marks and not mask[index]]
+
+
+def _span_boundaries(text: str) -> list[int]:
+    """Offsets just outside inline code spans: a wrap may split prose around a span."""
+    points: list[int] = []
+    for found in _mdutil.INLINE_CODE_RE.finditer(text):
+        if found.start() > 0:
+            points.append(found.start())
+        if found.end() < len(text):
+            points.append(found.end())
+    return sorted(set(points))
+
+
+def _wrap_content(content: str, width: int, *, after_sentence: bool) -> list[str]:
+    """Split one prose content string at safe marks so no piece exceeds ``width``."""
+    if len(content) <= width:
+        return [content]
+    pieces: list[str] = []
+    rest = content
+    while len(rest) > width:
+        points = [
+            point for point in _cut_points(rest, after_sentence=after_sentence) if point <= width
+        ]
+        if not points:
+            points = [point for point in _span_boundaries(rest) if point <= width]
+        if not points:
+            points = [
+                point
+                for point in _cut_points(rest, after_sentence=after_sentence)
+                if point <= HARD_WRAP_WIDTH
+            ] or [point for point in _span_boundaries(rest) if point <= HARD_WRAP_WIDTH]
+        points = [point for point in points if len(rest) - point >= MIN_SEGMENT] or points
+        if not points:
+            return pieces + [rest] if pieces else [content]
+        cut = points[-1]
+        pieces.append(rest[:cut])
+        rest = rest[cut:]
+    pieces.append(rest)
+    return pieces
+
+
+def wrap_line(line: str, width: int = WRAP_WIDTH) -> list[str]:
+    """Wrap one prose line at clause/sentence marks, preserving list and quote structure."""
+    if len(line) <= width:
+        return [line]
+    if not line.strip() or line.lstrip().startswith(("|", "```", "#", "<!--", "![")):
+        return [line]
+    if not _mdutil.long_line_prose(
+        line, limit_chars=HARD_WRAP_WIDTH
+    ) and not line.lstrip().startswith(">"):
+        return [line]
+    if _mdutil.figure_shapes()["caption"].match(line.strip()):
+        return [line]
+    list_match = LIST_PREFIX_RE.match(line)
+    if list_match:
+        prefix, content = list_match.group(1), list_match.group(2)
+        indent = " " * (len(prefix) - len(prefix.lstrip()))
+        continuation = f"{indent}  "
+        pieces = _wrap_content(content, width - len(prefix), after_sentence=True)
+        if len(pieces) == 1:
+            return [line]
+        return [prefix + pieces[0]] + [continuation + piece for piece in pieces[1:]]
+    quote_match = QUOTE_PREFIX_RE.match(line)
+    if quote_match:
+        prefix, content = quote_match.group(1), quote_match.group(2)
+        pieces = _wrap_content(content, width - len(prefix), after_sentence=True)
+        if len(pieces) == 1:
+            return [line]
+        return [prefix + pieces[0]] + [prefix + piece for piece in pieces[1:]]
+    return _wrap_content(line, width, after_sentence=True)
+
+
+def normalize_markdown(
+    text: str,
+    *,
+    sentence_limit: int = SENTENCE_LIMIT,
+    width: int = WRAP_WIDTH,
+) -> str:
+    """Split long sentences and wrap prose lines; tables, fences and headings stay verbatim."""
+    out: list[str] = []
+    in_fence = False
+    for line in text.split("\n"):
+        if line.strip().startswith("```"):
+            in_fence = not in_fence
+            out.append(line)
+            continue
+        if in_fence:
+            out.append(line)
+            continue
+        piece = _mdutil.prose_line(line, keep_blockquotes=True)
+        if piece is None or not piece.strip():
+            out.append(line)
+            continue
+        split = split_sentences(line, limit=sentence_limit)
+        out.extend(wrap_line(split, width=width))
+    return "\n".join(out)
+
+
+def normalize_text(text: str, *, sentence_limit: int = SENTENCE_LIMIT) -> str:
+    """Sentence-split a single paragraph (model prose) without wrapping it."""
+    return split_sentences(text, limit=sentence_limit)

@@ -25,7 +25,6 @@ from __future__ import annotations
 
 import argparse
 import os
-import re
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -37,16 +36,9 @@ from lib import _config, _fsutil, _mdutil
 # sentence a coordinate is cited in and a break there hands it half a claim.
 CUT_MARKS = "，、"
 SENTENCE_MARKS = "。！？"
-# Inline spans whose markers the renderer parses within one line. A break inside one
-# leaves the markers unmatched and the reader sees the asterisks or the backticks.
-SPAN_RES = (
-    _mdutil.INLINE_CODE_RE,
-    _mdutil.IMAGE_ONLY_RE,
-    # `**bold**`, `*em*`, `[label](target)`
-    re.compile(r"\*\*[^*\n]+\*\*"),
-    re.compile(r"(?<!\*)\*[^*\n]+\*(?!\*)"),
-    re.compile(r"\[[^\]\n]+\]\([^)\n]+\)"),
-)
+# Inline spans whose markers the renderer parses within one line, shared with the
+# prose normalizer through `_mdutil.PROSE_SPAN_RES`.
+SPAN_RES = _mdutil.PROSE_SPAN_RES
 # A wrapped line shorter than this is not worth a break of its own: the tail would carry
 # one word. Below it the tool leaves the line to the writer instead of shaving it.
 MIN_TAIL = 12
@@ -111,7 +103,9 @@ def wrappable(line: str) -> bool:
     ends mid-sentence. A long list item is a writing problem, not a layout one, so it is
     reported by the length gate and left alone here.
     """
-    return _mdutil.long_line_prose(line) and not _mdutil.LIST_OR_QUOTE_RE.match(line)
+    return _mdutil.long_line_prose(
+        line, limit_chars=limit()
+    ) and not _mdutil.LIST_OR_QUOTE_RE.match(line)
 
 
 def pending(path: str, width: int, *, after_sentence: bool = False) -> list[tuple[int, int, int]]:

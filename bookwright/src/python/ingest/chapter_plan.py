@@ -20,6 +20,15 @@ import time
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
+from chapter_groups import (
+    _mechanism_communities,
+    _merge_nonsubstantive_buckets,
+    _merge_thin_package_buckets,
+    _merge_tiny_buckets,
+    _pack_groups,
+    _split_oversized_groups,
+    _union_groups,
+)
 from ingest import source_model
 from lib import _config, _errors, _fsutil
 
@@ -50,7 +59,7 @@ PACKAGE_PACKAGES_PER_CHAPTER = 6
 PACKAGE_UNITS_PER_CHAPTER = 24
 UNIT_CHAPTER_FLOOR = 4
 UNIT_CHAPTER_CAP = 8
-UNIT_UNITS_PER_CHAPTER = 8
+UNIT_UNITS_PER_CHAPTER = 6
 MIN_CHAPTER_LINES = 40
 
 
@@ -59,8 +68,9 @@ def _inventory_path() -> str:
 
 
 def _clip(value: object, limit: int = 120) -> str:
-    text = " ".join(str(value or "").split())
-    return text if len(text) <= limit else text[: max(0, limit - 1)] + "…"
+    from lib import _mdutil
+
+    return _mdutil.clip_complete(value, limit)
 
 
 def _is_test_rel(rel: object) -> bool:
@@ -213,115 +223,6 @@ def _slug(value: str) -> str:
     return re.sub(r"[^0-9A-Za-z]+", "-", value.strip().lower()).strip("-") or "chapter"
 
 
-def _union_groups(names: list[str], edges: list[tuple[str, str]]) -> list[list[str]]:
-    """Connected components over the names, preserving the input order inside each."""
-    parent = {name: name for name in names}
-
-    def find(x: str) -> str:
-        while parent[x] != x:
-            parent[x] = parent[parent[x]]
-            x = parent[x]
-        return x
-
-    for a, b in edges:
-        if a in parent and b in parent:
-            ra, rb = find(a), find(b)
-            if ra != rb:
-                parent[rb] = ra
-    buckets: dict[str, list[str]] = {}
-    for name in names:
-        buckets.setdefault(find(name), []).append(name)
-    return list(buckets.values())
-
-
-def _pack_groups(
-    groups: list[list[str]],
-    weights: dict[str, int],
-    limit: int,
-    order: dict[str, float] | None = None,
-) -> list[list[str]]:
-    """Keep related groups together while balancing chapter sizes into `limit` buckets."""
-    order = order or {}
-    ordered = sorted(
-        groups,
-        key=lambda g: (
-            -max((order.get(n, 0.0) for n in g), default=0.0),
-            -sum(weights.get(n, 0) for n in g),
-            g,
-        ),
-    )
-    count = max(1, min(limit, len(ordered)))
-    buckets: list[list[str]] = [[] for _ in range(count)]
-    totals = [0] * count
-    for group in ordered:
-        target = min(range(count), key=lambda i: (totals[i], len(buckets[i])))
-        buckets[target].extend(group)
-        totals[target] += sum(weights.get(n, 0) for n in group)
-    buckets = [bucket for bucket in buckets if bucket]
-    buckets.sort(
-        key=lambda b: (
-            -max((order.get(n, 0.0) for n in b), default=0.0),
-            -sum(weights.get(n, 0) for n in b),
-            b[0],
-        )
-    )
-    return buckets
-
-
-def _merge_tiny_buckets(buckets: list[list[str]], weights: dict[str, int]) -> list[list[str]]:
-    """Fold a bucket below 5% of the package's unit lines into its lightest neighbour.
-
-    A separate-file constant would otherwise get its own chapter whenever packing
-    finds enough clusters to fill every slot.
-    """
-    total = sum(weights.values())
-    if not total:
-        return buckets
-    floor = total * 0.05
-    merged = [list(bucket) for bucket in buckets]
-    while len(merged) > 1:
-        sizes = [sum(weights.get(name, 0) for name in bucket) for bucket in merged]
-        tiny = [index for index, size in enumerate(sizes) if size < floor]
-        if not tiny:
-            break
-        small = min(tiny, key=lambda index: (sizes[index], index))
-        target = min(
-            (index for index in range(len(merged)) if index != small),
-            key=lambda index: (sizes[index], index),
-        )
-        merged[target].extend(merged[small])
-        del merged[small]
-    return merged
-
-
-def _merge_nonsubstantive_buckets(
-    buckets: list[list[str]], by_name: dict[str, dict], weights: dict[str, int]
-) -> list[list[str]]:
-    """Fold a constant-only bucket into a neighbour so data never titles a chapter."""
-    merged = [list(bucket) for bucket in buckets]
-
-    def substantive(bucket: list[str]) -> bool:
-        return any(
-            not name.startswith("file:")
-            and name in by_name
-            and source_model.is_substantive_unit(by_name[name])
-            for name in bucket
-        )
-
-    while len(merged) > 1:
-        index = next((i for i, bucket in enumerate(merged) if not substantive(bucket)), None)
-        if index is None:
-            break
-        sizes = [sum(weights.get(name, 0) for name in bucket) for bucket in merged]
-        target = min(
-            (i for i in range(len(merged)) if i != index),
-            key=lambda i: (sizes[i], i),
-        )
-        merged[target].extend(merged[index])
-        del merged[index]
-    return merged
-
-
 def _split_classes(info: dict) -> list[dict]:
     """Named non-test units of a package, most important first."""
     return source_model.ranked_units(info)
@@ -384,9 +285,17 @@ def unit_chapter_budget(info: dict) -> int:
 def _unit_clusters(
     classes: list[dict], info: dict, limit: int
 ) -> tuple[list[list[str]], dict[str, dict]]:
-    """Cluster units by call paths and shared files, splitting oversized components by file."""
+    """Cluster units by call paths, shared files and mechanism communities.
+
+    A call-connected component small enough for the budget stays together. An oversized
+    component is split by file, then file groups are merged by mechanism affinity: a
+    shared file stem mentioned in the other group's names/summaries, shared identifier
+    tokens, and call edges. Merging stops at the budget by folding the smallest group into
+    its most related neighbour, so a large package gets mechanism chapters (storage/
+    page/node, transaction, database/freelist, cursor) instead of four type-size buckets.
+    """
     edges: list[tuple[str, str]] = list(source_model.path_unit_edges(info, classes))
-    by_name = {c["name"]: c for c in classes}
+    by_name: dict[str, dict] = {c["name"]: c for c in classes}
     file_edges: list[tuple[str, str]] = []
     for c in classes:
         file_key = "file:" + str(c.get("file") or c.get("rel") or c["name"])
@@ -404,6 +313,7 @@ def _unit_clusters(
             continue
         local_edges = [(a, b) for a, b in file_edges if a in members and b in members]
         clustered.extend(_union_groups(group, local_edges))
+    clustered = _mechanism_communities(clustered, by_name, classes, info, limit, edges)
     return clustered, by_name
 
 
@@ -447,17 +357,43 @@ def _call_hub(units: list[dict]) -> tuple[str, int]:
     return str(hub.get("name") or ""), int(hub.get("call_degree") or 0)
 
 
+def _mechanism_label(chunk: list[dict], limit: int = 4) -> str:
+    """File/mechanism names a chapter community covers, largest mechanism first."""
+    weights: dict[str, int] = {}
+    order: dict[str, int] = {}
+    for unit in chunk:
+        rel = str(unit.get("file") or unit.get("rel") or "").replace("\\", "/")
+        if not rel:
+            continue
+        stem = re.sub(r"\.[^.]+$", "", os.path.basename(rel)).lower()
+        if not stem:
+            continue
+        weights[stem] = weights.get(stem, 0) + int(unit.get("lines") or 0)
+        order.setdefault(stem, len(order))
+    if not weights:
+        return ""
+    ranked = sorted(weights, key=lambda stem: (-weights[stem], order[stem], stem))
+    return "、".join(ranked[: max(1, limit)])
+
+
 def _unit_title(package: str, chunk: list[dict], role: str) -> str:
-    """Architecture-themed title from role, kind mix and leading/call-hub units."""
+    """Mechanism-themed title from role, covered files and leading/call-hub units."""
     top = _top_substantive(chunk)
     names = [str(c.get("name") or "") for c in top if c.get("name")]
     theme = _role_theme(role)
     kind_theme = _kind_theme(top)
+    mechanism = _mechanism_label(chunk)
     if not names:
+        if mechanism:
+            return f"{package}｜{theme}：{mechanism} 机制"[:80]
         return f"{package}｜{theme}：{kind_theme}"[:80]
     total = sum(int(unit.get("lines") or 0) for unit in chunk) or 1
     share = int(top[0].get("lines") or 0) / total
     hub, _degree = _call_hub(chunk)
+    if mechanism and len(names) == 1:
+        return f"{package}｜{theme}：{mechanism} 机制中的 {names[0]}"[:80]
+    if mechanism and len(names) >= 2:
+        return f"{package}｜{theme}：{names[0]} 与 {names[1]} 协作的 {mechanism} 机制"[:80]
     if hub and hub not in names[:2]:
         return f"{package}｜{theme}：{names[0]} 与 {hub} 枢纽的{kind_theme}"[:80]
     if len(names) == 1:
@@ -474,8 +410,10 @@ def _unit_blurb(
 ) -> str:
     """Explanatory blurb naming the leading units, their sizes, APIs and summaries."""
     top = _top_substantive(chunk)
+    mechanism = _mechanism_label(chunk)
+    scope = f"{mechanism} 机制群" if mechanism else f"{_role_theme(role)}"
     parts = [
-        f"{package} 的{_role_theme(role)}（{source_model.role_label(role)}，"
+        f"{package} 的{scope}（{source_model.role_label(role)}，"
         f"{unit_count} 个单元、{total_lines:,} 行）"
     ]
     hub, degree = _call_hub(top)
@@ -590,23 +528,6 @@ def _scope(kept: dict) -> set[str]:
     return allowed
 
 
-def _split_oversized_groups(groups: list[list[str]], limit: int) -> list[list[str]]:
-    """Break a component with more packages than the packing limit into singletons.
-
-    A star dependency graph (every package depends on one core package) connects
-    everything into one component; packing that single group can only yield one
-    chapter no matter how many packages it holds. Components that fit within the
-    limit stay clustered and atomic.
-    """
-    split: list[list[str]] = []
-    for group in groups:
-        if len(group) > limit:
-            split.extend([name] for name in group)
-        else:
-            split.append(group)
-    return split
-
-
 def _package_groups(kept: dict, limit: int | None = None) -> list[list[str]]:
     """Cluster packages by declared dependencies, keeping related packages together."""
     if limit is None:
@@ -626,8 +547,9 @@ def _package_groups(kept: dict, limit: int | None = None) -> list[list[str]]:
                         edges.append((name, other))
     groups = _union_groups(names, edges)
     weights = {name: int(info.get("lines") or 0) for name, info in kept.items()}
-    groups = _split_oversized_groups(groups, limit)
-    return _pack_groups(groups, weights, limit, order)
+    groups = _split_oversized_groups(groups, limit, weights)
+    buckets = _pack_groups(groups, weights, limit, order)
+    return _merge_thin_package_buckets(buckets, weights)
 
 
 def _group_units(names: list[str], packages: dict, limit: int = 2) -> list[tuple[str, dict]]:
@@ -668,7 +590,12 @@ def _package_title(
     top = [str(unit.get("name") or "") for unit in selected]
     kind_theme = _kind_theme(selected)
     hub, _degree = _call_hub(selected)
+    mechanism = _mechanism_label([unit for _pkg, unit in (units or [])])
     scope = first if len(names) == 1 else f"{first} 及相关包"
+    if mechanism and top:
+        return f"{scope}：{theme}（{mechanism} 机制：{top[0]}）"[:80]
+    if mechanism:
+        return f"{scope}：{theme}（{mechanism} 机制）"[:80]
     if hub and len(top) > 1 and hub != top[0]:
         return f"{scope}：{theme}（以 {hub} 为调用枢纽的{kind_theme}）"[:80]
     if top:

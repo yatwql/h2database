@@ -106,11 +106,11 @@ def _unit_kind(unit: dict) -> str:
 
 
 def _public_api_count(unit: dict) -> int:
-    api_names = [str(name) for name in (unit.get("api") or []) if str(name)]
-    count = max(len(api_names), int(unit.get("public_methods") or 0))
-    if count == 0 and unit.get("public"):
-        count = 1
-    return count
+    if unit.get("public") is False:
+        return 0
+    names = {str(name) for name in (unit.get("api") or []) if str(name)}
+    names.update(str(name) for name, _line in _api_names(unit))
+    return max(len(names), int(unit.get("public_methods") or 0))
 
 
 def _is_public(unit: dict) -> bool:
@@ -527,6 +527,51 @@ def _counts(matrix: dict) -> dict:
     }
 
 
+def _mechanism_summary(inventory: dict) -> dict:
+    """Cross-function mechanism coverage from the inventory's resolved call paths.
+
+    Reported next to the package/unit/API matrix so a book cannot look fully covered
+    while its multi-hop call chains are all broken one hop out. ``resolved_ratio`` is
+    kept explicit and broken paths are never trimmed out of the denominator.
+    """
+    packages = inventory.get("packages") if isinstance(inventory, dict) else {}
+    packages = packages if isinstance(packages, dict) else {}
+    rows: list[dict] = []
+    for name, raw in packages.items():
+        info = raw if isinstance(raw, dict) else {}
+        if _is_test_package(str(name), str(info.get("path") or "")):
+            continue
+        rows.extend(row for row in (info.get("paths") or []) if isinstance(row, dict))
+    total = len(rows)
+    broken = sum(1 for row in rows if str(row.get("broken_at") or "").strip())
+    resolved = total - broken
+    multi_hop = sum(
+        1
+        for row in rows
+        if not str(row.get("broken_at") or "").strip() and int(row.get("hops") or 0) >= 2
+    )
+    entries = {
+        (str(row.get("entry") or ""), str(row.get("entry_rel") or ""))
+        for row in rows
+        if str(row.get("entry") or "")
+    }
+    resolved_entries = {
+        (str(row.get("entry") or ""), str(row.get("entry_rel") or ""))
+        for row in rows
+        if not str(row.get("broken_at") or "").strip() and str(row.get("entry") or "")
+    }
+    return {
+        "paths": total,
+        "resolved": resolved,
+        "broken": broken,
+        "multi_hop": multi_hop,
+        "entries": len(entries),
+        "resolved_entries": len(resolved_entries),
+        "resolved_ratio": round(resolved / total, 3) if total else 1.0,
+        "entry_ratio": round(len(resolved_entries) / len(entries), 3) if entries else 1.0,
+    }
+
+
 def _empty_report(status: str, inventory_path: str, outline_path: str) -> dict:
     counts = {
         key: {"total": 0, "mapped": 0, "evidence": 0, "missing": 0}
@@ -547,6 +592,16 @@ def _empty_report(status: str, inventory_path: str, outline_path: str) -> dict:
             "missing_units": 0,
             "missing_apis": 0,
             "ok": True,
+        },
+        "mechanism": {
+            "paths": 0,
+            "resolved": 0,
+            "broken": 0,
+            "multi_hop": 0,
+            "entries": 0,
+            "resolved_entries": 0,
+            "resolved_ratio": 1.0,
+            "entry_ratio": 1.0,
         },
         **matrix,
         "missing": {"packages": [], "units": [], "apis": []},
@@ -587,6 +642,7 @@ def build_report() -> tuple[dict, int]:
         },
         **matrix,
         "missing": missing,
+        "mechanism": _mechanism_summary(inventory),
     }
     return report, 0 if report["summary"]["ok"] else 1
 
@@ -607,6 +663,12 @@ def _print_text(report: dict) -> None:
             f"  {label}: 映射 {row['mapped']}/{row['total']} · "
             f"正文证据 {row['evidence']}/{row['total']} · 缺口 {row['missing']}"
         )
+    mechanism = report.get("mechanism") or {}
+    print(
+        f"  调用机制: 可解析 {mechanism.get('resolved', 0)}/{mechanism.get('paths', 0)} 条"
+        f"（多跳 {mechanism.get('multi_hop', 0)} · 中断 {mechanism.get('broken', 0)} · "
+        f"入口覆盖 {mechanism.get('resolved_entries', 0)}/{mechanism.get('entries', 0)}）"
+    )
     if summary["ok"]:
         print("  ✅ 公开包、实质单元与关键 API 均有章节映射与正文证据")
         return

@@ -33,6 +33,8 @@ import time
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
+import back_glossary
+import back_index
 import chapter_body
 from appendix import APPENDIX_SPEC, render_appendix
 from chapter_body import _space
@@ -357,6 +359,18 @@ def main(argv: list[str] | None = None) -> int:
     print(_source_change_line())
     counters = _emit_all(outline, args, time.strftime("%Y-%m-%d_%H%M%S"))
     _report(counters, args)
+    glossary = back_glossary.write_glossary(outline, dry_run=args.dry_run)
+    if glossary["entries"]:
+        verb = "glossary generated" if glossary["written"] else "glossary unchanged"
+        if args.dry_run:
+            verb = "glossary dry-run"
+        print(f"{verb}: {glossary['entries']} entries")
+    index = back_index.write_index(outline, dry_run=args.dry_run)
+    if index["entries"]:
+        verb = "index generated" if index["written"] else "index unchanged"
+        if args.dry_run:
+            verb = "index dry-run"
+        print(f"{verb}: {index['entries']} entries")
     return 0
 
 

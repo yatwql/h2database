@@ -21,7 +21,14 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from api_sections import api_section
-from appendix import TYPE_EMOJI
+from chapter_sections import (
+    _aspect_sections,
+    _checklist_sections,
+    _tradeoff_sections,
+    exercise_block,
+    external_dependencies,
+    internal_dependencies,
+)
 from factblocks import mark_block as _gen
 from ingest import architecture, design_sections, lead_sections, overview_sections, source_model
 from lib import _mdutil
@@ -42,9 +49,6 @@ def _spec_table() -> dict[str, list[tuple[int, str]]]:
             pairs.append((num, title))
         table[name] = pairs
     return table
-
-
-ASPECTS = ("性能与规模", "并发与一致性", "扩展与兼容", "演化与版本")
 
 
 def _pkg_prefix() -> str:
@@ -237,8 +241,9 @@ def _chapter_context(
     second_pkg, second_info = pkgs_sorted[1] if len(pkgs_sorted) > 1 else (top_pkg, top_info)
     big_units = source_model.substantive_units(top_info, units_key="key_classes")
     big = big_units[0] if big_units else {"name": "—", "lines": 0, "public_methods": 0, "api": []}
-    deps_map = top_info.get("depends_on") or {}
-    dep_head = next(iter(deps_map), "—")
+    internal_deps = internal_dependencies(top_info)
+    dep_head = next(iter(internal_deps), "—")
+    dep_is_internal = bool(internal_deps)
     facts = {
         "num": cn,
         "pkgs": len(packages),
@@ -252,6 +257,7 @@ def _chapter_context(
         "others": max(0, len(packages) - 1),
         "files": top_info.get("files", 0),
         "dep": dep_head,
+        "dep_scope": "项目内" if dep_is_internal else "外部/标准库",
     }
     facts_intro = {
         "num": cn,
@@ -274,6 +280,7 @@ def _chapter_context(
         "second_info": second_info,
         "big": big,
         "dep_head": dep_head,
+        "dep_is_internal": dep_is_internal,
         "facts": facts,
         "facts_intro": facts_intro,
     }
@@ -392,8 +399,14 @@ def _map_sections(cn: int, packages: dict, ctx: dict) -> list[str]:
         ],
     )
     if len(pkgs_sorted) > keep:
-        rest = ", ".join(f"`{p}`" for p, _ in pkgs_sorted[keep:])
-        map_lines += [f"其余 {len(pkgs_sorted) - keep} 个包规模较小：{rest}。", ""]
+        labels: list[str] = []
+        for name, _info in pkgs_sorted[keep:]:
+            if labels and sum(map(len, labels)) + 2 * len(labels) + len(name) + 2 > 140:
+                break
+            labels.append(f"`{name}`")
+        left = len(pkgs_sorted) - keep
+        more = f" 等 {left} 个" if left > len(labels) else ""
+        map_lines += [f"其余 {left} 个包规模较小：{'、'.join(labels)}{more}。", ""]
     L += _gen("packages", map_lines)
     L += _figure_section(
         cn,
@@ -419,22 +432,57 @@ def _map_sections(cn: int, packages: dict, ctx: dict) -> list[str]:
         if not info["key_classes"]:
             continue
         classes = info["key_classes"][: int(_generation().get("max_classes_per_package", 6))]
+        types = [c for c in classes if source_model.unit_kind(c) in ("type", "unknown")]
+        functions = [c for c in classes if source_model.unit_kind(c) == "function"]
+        constants = [c for c in classes if source_model.unit_kind(c) == "const"]
         L += [f"### {cn}.2.{idx} `{pkg}`", "", lead_sections.type_narrative(pkg, classes), ""]
-        L += _gen(
-            f"types-{idx}",
-            _table(
-                ["类型", "行数", "公开方法", "职责"],
-                [
+        if types:
+            L += _gen(
+                f"types-{idx}",
+                _table(
+                    ["类型", "行数", "公开方法", "职责"],
                     [
-                        f"`{c['name']}`",
-                        f"{c['lines']:,}",
-                        f"{c['public_methods']}",
-                        c["summary"] or UNKNOWN_CELL,
-                    ]
-                    for c in classes
-                ],
-            ),
-        )
+                        [
+                            f"`{c['name']}`",
+                            f"{c['lines']:,}",
+                            f"{source_model.public_api_count(c)}",
+                            c["summary"] or UNKNOWN_CELL,
+                        ]
+                        for c in types
+                    ],
+                ),
+            )
+        if functions:
+            L += _gen(
+                f"functions-{idx}",
+                _table(
+                    ["函数", "行数", "公开入口", "职责"],
+                    [
+                        [
+                            f"`{c['name']}`",
+                            f"{c['lines']:,}",
+                            f"{source_model.public_api_count(c)}",
+                            c["summary"] or UNKNOWN_CELL,
+                        ]
+                        for c in functions
+                    ],
+                ),
+            )
+        if constants:
+            L += _gen(
+                f"constants-{idx}",
+                _table(
+                    ["常量/错误变量", "行数", "职责"],
+                    [
+                        [
+                            f"`{c['name']}`",
+                            f"{c['lines']:,}",
+                            c["summary"] or UNKNOWN_CELL,
+                        ]
+                        for c in constants
+                    ],
+                ),
+            )
     L += _figure_section(
         cn,
         ctx,
@@ -455,27 +503,43 @@ def _api_sections(cn: int, ctx: dict) -> list[str]:
 def _reading_sections(cn: int, cross_num: str, cross_name: str, ctx: dict) -> tuple[list[str], int]:
     """§4 reading path and §5 dependency direction; also picks the trade-off number.
 
-    The trade-off heading number depends on whether a dependency table was
+    The dependency table separates project-internal package edges from standard-library
+    or third-party imports, so readers do not mistake an external import for coupling
+    inside the repository. The trade-off heading number depends on whether the table was
     printed, so it leaves here as the second return value.
     """
     facts = ctx["facts"]
     top_pkg = ctx["top_pkg"]
+    top_info = ctx["top_info"]
     big = ctx["big"]
-    dep_head = ctx["dep_head"]
     pkgs_sorted = ctx["pkgs_sorted"]
+    internal = internal_dependencies(top_info)
+    external = external_dependencies(top_info)
     L: list[str] = []
-    # A chapter can map to no package at all (an empty or front-matter-only
-    # outline); the reading path then falls back to the placeholders instead of
-    # indexing an empty list.
     first_pkg = pkgs_sorted[0][0] if pkgs_sorted else top_pkg
     last_pkg = pkgs_sorted[-1][0] if pkgs_sorted else top_pkg
     last_lines = pkgs_sorted[-1][1].get("lines", 0) if pkgs_sorted else 0
+    if internal:
+        internal_head = next(iter(internal))
+        step2 = (
+            f"2. 再读 `{big['name']}` 的 {source_model.public_api_count(big)} 个公开入口，"
+            f"确认它调用项目内包 `{internal_head}` 的入口与返回边界。"
+        )
+    else:
+        external_head = next(iter(external), "")
+        if external_head:
+            step2 = (
+                f"2. 再读 `{big['name']}` 的 {source_model.public_api_count(big)} 个公开入口，"
+                f"确认它对标准库/外部包 `{external_head}` 的调用与失败返回边界。"
+            )
+        else:
+            step2 = (
+                f"2. 再读 `{big['name']}` 的 {source_model.public_api_count(big)} 个公开入口，"
+                "确认它的参数约束、返回值与失败边界。"
+            )
     steps = [
         f"1. 先读 `{first_pkg}` 的包入口说明与 `{big['name']}`，建立第{cn}章的职责边界。",
-        (
-            f"2. 再读 `{big['name']}` 的 {big.get('public_methods', 0)} 个公开入口，"
-            f"确认它对 `{dep_head}` 的调用方向与加锁方式。"
-        ),
+        step2,
     ]
     if len(pkgs_sorted) > 1:
         steps.append(
@@ -505,22 +569,24 @@ def _reading_sections(cn: int, cross_num: str, cross_name: str, ctx: dict) -> tu
 
     dep_rows = []
     for pkg, info in pkgs_sorted:
-        deps = info.get("depends_on") or {}
-        if not deps:
+        internal_deps = internal_dependencies(info)
+        external_deps = external_dependencies(info)
+        if not internal_deps and not external_deps:
             continue
-        top = ", ".join(f"`{d}`" for d, _n in list(deps.items())[:4])
-        dep_rows.append([f"`{pkg}`", top])
+        top_internal = ", ".join(f"`{d}`" for d, _n in list(internal_deps.items())[:4]) or "—"
+        top_external = ", ".join(f"`{d}`" for d, _n in list(external_deps.items())[:4]) or "—"
+        dep_rows.append([f"`{pkg}`", top_internal, top_external])
     if dep_rows:
         L += [f"## {cn}.5 依赖方向", ""]
         L += _gen(
             "deps",
             [
                 (
-                    "下表按源码中的 `import` 统计给出包间依赖，规模即耦合强度；"
-                    "重构时优先看右侧出现频次最高的包。"
+                    "下表把本仓项目内包依赖与标准库/第三方导入分开列出：项目内依赖参与反向依赖与"
+                    "改动传播判断，外部导入只说明运行依赖；括号内数字为 import 出现次数。"
                 ),
                 "",
-                *_table(["包", "依赖（前 4）"], dep_rows),
+                *_table(["包", "项目内依赖（前 4）", "外部依赖（前 4，标准库/第三方）"], dep_rows),
             ],
         )
         cn_tradeoff = 6
@@ -529,87 +595,8 @@ def _reading_sections(cn: int, cross_num: str, cross_name: str, ctx: dict) -> tu
     return L, cn_tradeoff
 
 
-def _dependency_label() -> str:
-    """How prose names dependencies when the book declares no package prefix."""
-    prefix = _pkg_prefix()
-    return f" `{prefix}`" if prefix != "unknown" else "外部"
-
-
-def _misreading_items(ctx: dict) -> list[str]:
-    top_pkg = ctx["top_pkg"]
-    top_info = ctx["top_info"]
-    second_pkg = ctx["second_pkg"]
-    second_info = ctx["second_info"]
-    big = ctx["big"]
-    items = [
-        (
-            f"- **误区**：把 `{top_pkg}` 的行数当作复杂度上限。\n"
-            f"  **为什么**：`{big['name']}` 之外还有 {max(0, top_info['files'] - 1)} 个文件，"
-            "其中多为类型族与样板，行数与理解成本不是一回事。"
-        ),
-        "",
-        (
-            f"- **误区**：只读 `{big['name']}` 的签名就能判断它的用法。\n"
-            "  **为什么**：真正的约束写在调用方的加锁顺序里，签名看不出先后。"
-        ),
-        "",
-    ]
-    if len(ctx["pkgs_sorted"]) > 1:
-        items += [
-            (
-                f"- **误区**：`{top_pkg}` 与 `{second_pkg}` 可以互换。\n"
-                f"  **为什么**：前者 {top_info['files']} 个文件、后者 {second_info['files']} 个，"
-                "扩展点分布不同，替换会打散边界。"
-            ),
-            "",
-        ]
-    return items
-
-
-def _tradeoff_sections(cn: int, ctx: dict, cn_tradeoff: int) -> list[str]:
-    """Design trade-offs and the misreading they invite."""
-    top_pkg = ctx["top_pkg"]
-    top_info = ctx["top_info"]
-    second_pkg = ctx["second_pkg"]
-    second_info = ctx["second_info"]
-    big = ctx["big"]
-    dep_head = ctx["dep_head"]
-    pkgs_sorted = ctx["pkgs_sorted"]
-    decl_count = info_dep_count(top_info)
-    L: list[str] = []
-    L += [
-        f"## {cn}.{cn_tradeoff} 设计权衡",
-        "",
-        (
-            f"`{top_pkg}` 有 {top_info['files']} 个文件、{top_info['lines']:,} 行。"
-            f"平均每文件 {top_info['lines'] // max(1, top_info['files']):,} 行。"
-        ),
-        "",
-        (
-            f"其中 `{big['name']}` 独占 {big['lines']:,} 行，"
-            f"{big['public_methods']} 个公开方法。规模集中，风险也集中。"
-        ),
-        "",
-        (
-            f"它对外声明 {decl_count} 个{_dependency_label()}"
-            f"依赖，最重的是 `{dep_head}`。依赖越集中，越说明它是被复用的底座。"
-        ),
-        "",
-    ]
-    if len(pkgs_sorted) > 1:
-        L += [
-            (
-                f"与 `{second_pkg}`（{second_info['lines']:,} 行）的分工是本章最该记住的边界。"
-                "前者偏实现，后者偏编排。合并会打散扩展点。"
-            ),
-            "",
-        ]
-    L += [f"## {cn}.{cn_tradeoff + 1} 常见误区", "", *_misreading_items(ctx)]
-    return L
-
-
 def _source_excerpt(cls: dict, limit: int = 60) -> str:
-    """A bounded source excerpt around one class declaration, for a walkthrough draft."""
+    """A complete source excerpt around one unit/method, for a walkthrough draft."""
     return design_sections.source_excerpt(cls, limit=limit)
 
 
@@ -631,7 +618,7 @@ def _walkthrough_candidates(pkgs_sorted: list) -> list[tuple[str, dict]]:
 
 
 def _walkthrough_paragraphs(cn: int, pkgs_sorted: list) -> list[str]:
-    """Per-class LLM walkthrough paragraphs grounded in a source excerpt."""
+    """Per-class walkthrough paragraphs grounded in a complete source excerpt."""
     return design_sections.walkthrough_paragraphs(
         cn,
         pkgs_sorted,
@@ -643,21 +630,24 @@ def _walkthrough_paragraphs(cn: int, pkgs_sorted: list) -> list[str]:
 
 
 def _deep_dive_sections(cn: int, ctx: dict, cn_tradeoff: int) -> list[str]:
-    """§N deep reading: the numbers a reader should carry into the chapter."""
+    """§N deep reading: evidence numbers plus unit-covered source walkthroughs."""
     facts = ctx["facts"]
     top_info = ctx["top_info"]
     big = ctx["big"]
     dep_head = ctx["dep_head"]
     total_lines = ctx["total_lines"]
+    pkgs_sorted = ctx["pkgs_sorted"]
+    internal = internal_dependencies(top_info)
+    external = external_dependencies(top_info)
     L: list[str] = []
     share = round(100 * top_info.get("lines", 0) / max(1, total_lines))
     L += [f"## {cn}.{cn_tradeoff + 2} 深读要点", ""]
     deep_items = _templates().get("deep_dive")
     if not isinstance(deep_items, list):
         deep_items = [
-            "- 第{num}章里 `{top}` 占本章 {share}% 的实现行数。",
-            "- 第{num}章 `{top}` 依赖 {deps} 个{scope}包，`{dep}` 最频繁。",
-            "- 第{num}章主干 `{big}` 有 {methods} 个公开方法。",
+            "- `{top}` 占本章 {share}% 的包实现行数，公开单元 {units} 个；坐标见 §{num}.3。",
+            "- 项目内依赖 {deps} 个、外部/标准库导入 {external} 个；反向依赖只按项目内包图统计。",
+            "- 主单元 `{big}` 有 {methods} 个公开入口、调用关联 {degree} 条。",
         ]
     prefix = _pkg_prefix()
     scope = f" `{prefix}` " if prefix != "unknown" else "外部依赖"
@@ -666,10 +656,20 @@ def _deep_dive_sections(cn: int, ctx: dict, cn_tradeoff: int) -> list[str]:
             "num": facts["num"],
             "top": facts["top"],
             "share": share,
-            "deps": info_dep_count(top_info),
+            "deps": len(internal),
+            "external": len(external),
+            "units": sum(
+                1
+                for unit in (top_info.get("key_classes") or [])
+                if isinstance(unit, dict)
+                and source_model.is_substantive_unit(unit)
+                and unit.get("public") is not False
+            ),
             "dep": dep_head,
             "big": big["name"],
-            "methods": big.get("public_methods", 0),
+            "methods": source_model.public_api_count(big),
+            "degree": big.get("call_degree", 0),
+            "files": top_info.get("files", 0),
             "prefix": prefix if prefix != "unknown" else "外部依赖",
             "scope": scope,
         }
@@ -677,7 +677,18 @@ def _deep_dive_sections(cn: int, ctx: dict, cn_tradeoff: int) -> list[str]:
         with contextlib.suppress(KeyError, IndexError):
             line = line.format(**deep)  # a template naming a fact it was not given stays literal
         L += [line]
-    walkthrough = _walkthrough_paragraphs(cn, ctx["pkgs_sorted"])
+    limit = int(_generation().get("max_walkthrough_units", 6))
+    walkthrough = _walkthrough_paragraphs(cn, pkgs_sorted)
+    candidates = design_sections._ranked_walkthrough_units(pkgs_sorted)
+    head = candidates[0] if candidates else None
+    if not walkthrough:
+        walkthrough = design_sections.deterministic_walkthroughs(cn, pkgs_sorted, limit=limit)
+    elif head is not None:
+        head_name = str(head[1].get("name") or "")
+        if head_name and not any(head_name in paragraph for paragraph in walkthrough):
+            fallback = design_sections.deterministic_unit_paragraph(head[1], package=str(head[0]))
+            if fallback:
+                walkthrough = [fallback, *walkthrough]
     if walkthrough:
         L += ["", f"### {cn}.{cn_tradeoff + 2}.1 源码精读", ""]
         for paragraph in walkthrough:
@@ -690,12 +701,16 @@ def _deep_dive_sections(cn: int, ctx: dict, cn_tradeoff: int) -> list[str]:
 def _summary_sections(cn: int, packages: dict, ctx: dict, cn_summary: int) -> list[str]:
     """Chapter summary and exercise block."""
     top_pkg = ctx["top_pkg"]
+    top_info = ctx["top_info"]
     total_lines = ctx["total_lines"]
     pkgs_sorted = ctx["pkgs_sorted"]
+    big = ctx["big"]
+    internal = internal_dependencies(top_info)
+    external = external_dependencies(top_info)
     L: list[str] = []
     summary_line = prose(
         "summary",
-        f"- 本章覆盖 {len(packages)} 个包、{total_lines:,} 行，主干为 `{top_pkg}`。",
+        f"本章覆盖 {len(packages)} 个包、{total_lines:,} 行，主干为 `{top_pkg}`。",
         pkgs=len(packages),
         lines=f"{total_lines:,}",
         top=top_pkg,
@@ -705,185 +720,19 @@ def _summary_sections(cn: int, packages: dict, ctx: dict, cn_summary: int) -> li
         "",
         summary_line,
         (
-            f"回看全章，`{top_pkg}` 的 {len(pkgs_sorted)} 个包、{total_lines:,} 行实现由"
-            f" `{ctx['big']['name']}` 牵头串联；把公开入口、调用路径与失败边界放在同一张图上，"
-            "才能判断改动会向哪一层扩散。"
+            f"本章覆盖 {len(pkgs_sorted)} 个包、{total_lines:,} 行；`{top_pkg}` 的 "
+            f"{top_info.get('files', 0)} 个生产文件与 `{big['name']}` 的 "
+            f"{source_model.public_api_count(big)} 个公开入口构成主干，"
+            f"记录项目内依赖 {len(internal)} 个、标准库/第三方导入 {len(external)} 个。"
         ),
         f"- 关键入口与源码坐标见 §{cn}.3。",
-        "- 职责优先取自注释，注释缺失处需结合调用点归纳。",
+        f"- 职责描述取自源码注释；未注释的单元在 §{cn}.2 表格中标为 —。",
         "",
     ]
 
     L += [f"## {cn}.{cn_summary + 1} 延伸思考", ""]
     L += exercise_block(cn, pkgs_sorted)
     return L
-
-
-def _aspect_sections(cn: int, ctx: dict, cn_summary: int) -> list[str]:
-    """§N the per-chapter angle, plus the dependency detail behind it."""
-    top_pkg = ctx["top_pkg"]
-    top_info = ctx["top_info"]
-    second_pkg = ctx["second_pkg"]
-    second_info = ctx["second_info"]
-    big = ctx["big"]
-    dep_head = ctx["dep_head"]
-    pkgs_sorted = ctx["pkgs_sorted"]
-    L: list[str] = []
-    aspect = ASPECTS[cn % len(ASPECTS)]
-    L += [
-        f"## {cn}.{cn_summary + 2} 本章视角：{aspect}",
-        "",
-        (
-            f"- 以「{aspect}」看 `{top_pkg}`：{top_info.get('files', 0)} 个文件、"
-            f"{top_info.get('lines', 0):,} 行，本章只展开与{aspect}相关的入口。"
-        ),
-    ]
-    if len(pkgs_sorted) > 1:
-        L.append(
-            f"- 对照 `{second_pkg}`（{second_info.get('lines', 0):,} 行）："
-            f"两者的{aspect}策略不同，差异落在 "
-            f"`{big['name']}` 的 {big.get('public_methods', 0)} 个公开方法里。"
-        )
-    L += [
-        (
-            f"- 若{aspect}假设被打破（{info_dep_count(top_info)} 个依赖变化），"
-            f"最先受影响的调用链从 `{dep_head}` 进入。"
-        ),
-        "",
-    ]
-
-    dep_detail = []
-    for pkg, info in pkgs_sorted:
-        for target, count in list((info.get("depends_on") or {}).items())[:3]:
-            dep_detail.append([f"`{pkg}`", f"`{target}`", str(count)])
-    if dep_detail:
-        L += [f"## {cn}.{cn_summary + 2}.1 依赖明细", ""]
-        L += _gen(
-            "dep-detail",
-            [
-                "按 `import` 出现次数排序，数值越大耦合越深，重构窗口越窄。",
-                "",
-                *_table(["来源包", "目标包", "次数"], dep_detail),
-            ],
-        )
-    return L
-
-
-def _checklist_sections(cn: int, packages: dict, ctx: dict, cn_summary: int) -> list[str]:
-    """The reading checklist, the cross-index and the further-reading line."""
-    top_pkg = ctx["top_pkg"]
-    big = ctx["big"]
-    cross_num, cross_name = ctx["cross"]
-    L: list[str] = []
-    checklist_items = int(_generation().get("checklist_items", 5))
-    L += [
-        f"## {cn}.{cn_summary + 2}.2 阅读检查清单",
-        "",
-        (f"本章给出 {checklist_items} 条自查项，逐条确认后再进入下一章。"),
-        "",
-        (
-            f"读完本章，先自问两个问题。能否不看正文画出 `{top_pkg}` 的调用方向，"
-            f"并说清 `{big['name']}` 的 {big.get('public_methods', 0)} 个公开入口分别落在哪条链上？"
-            f"`{big['name']}` 是否涉及并发，依据是锁、可见性还是不可变？"
-        ),
-        "",
-        (
-            f"再进一步，能否用一个入口把 `{top_pkg}` 的调用链讲到落盘或返回，"
-            "并指出其中一个可以被替换的扩展点？"
-        ),
-        "",
-        (f"最后一条留给判断力：若 `{top_pkg}` 的注释与实现对不上，你信哪一边，为什么？"),
-        "",
-    ]
-
-    cross_block = cross_index_block(cn, list(packages), cn_summary + 3)
-    L += cross_block
-    further = cn_summary + (4 if cross_block else 3)
-    if cross_num and cross_name:
-        reading_line = f"- 详见第{cross_num}章《{cross_name}》。"
-    else:
-        reading_line = "- 本书只有本章，暂无相邻章节可延伸。"
-    L += [
-        f"## {cn}.{further} 延展阅读",
-        "",
-        reading_line,
-        "",
-    ]
-    return L
-
-
-def exercise_block(cn: int, pkgs_sorted: list[tuple[str, dict]]) -> list[str]:
-    """Four chapter-specific exercises derived from this chapter's own types."""
-    items: list[str] = []
-    picks = pkgs_sorted[:4] or [("—", {"key_classes": []})]
-    stems = (
-        "说明 {cls} 与 {cls2} 的分工差异。给出调用方向。",
-        "{cls} 为什么独立成类型，而不是并入 {cls2}？",
-        "以 {cls} 为入口，画出一次完整调用经过的包。",
-        "只保留一个类型时，你留 {cls} 还是 {cls2}？说明代价。",
-    )
-    package_stems = (
-        "以包 `{pkg}` 为入口，说明它的职责边界与依赖方向。",
-        "包 `{pkg}` 没有独立类型或函数，这对全书结构意味着什么？",
-        "从包 `{pkg}` 出发，列出它依赖与被依赖的包。",
-        "若把包 `{pkg}` 合并进相邻包，会带来什么代价？",
-    )
-    for index in range(int(_generation().get("exercises_per_chapter", 4))):
-        pkg, info = picks[index % len(picks)]
-        classes = [c["name"] for c in info.get("key_classes") or []]
-        if classes:
-            cls = classes[0]
-            cls2 = classes[1] if len(classes) > 1 else cls
-            stem = stems[index % len(stems)].format(
-                pkg=f"`{pkg}`", cls=f"`{cls}`", cls2=f"`{cls2}`"
-            )
-            hint = (
-                f"> 提示：第{cn}章 §{cn}.2 的表格给出 `{cls}` 的规模与公开方法数，"
-                "先按那一行定位再进源码。"
-            )
-        else:
-            stem = package_stems[index % len(package_stems)].format(pkg=pkg)
-            hint = f"> 提示：第{cn}章 §{cn}.2 的表格给出 `{pkg}` 的规模与职责，先按那一行定位再进源码。"
-        emoji = TYPE_EMOJI[index % 3]
-        stars = "★" * (index + 1)
-        items += [
-            f"**{index + 1}. {emoji}{stars} {stem}**",
-            "",
-            hint,
-            f"> 回顾：§{cn}.2 核心类型",
-            "",
-        ]
-    return items
-
-
-def cross_index_block(cn: int, packages: list[str], nxt: int) -> list[str]:
-    """Navigation table: each referenced package -> the chapter that owns it."""
-    owners = _config.chapter_packages()
-    chapter_titles = _config.chapter_titles()
-    numbering = _config.chapter_numbering()
-    owner_of: dict[str, tuple[int, str]] = {}
-    for chapter, pkgs in owners.items():
-        nums = numbering.get(chapter) or [0]
-        names = chapter_titles.get(chapter) or [chapter]
-        for package in pkgs:
-            owner_of.setdefault(package.split("@", 1)[0], (nums[0], names[0]))
-    rows = []
-    for package in packages:
-        owner = owner_of.get(package.split("@", 1)[0])
-        if owner and owner[0] != cn:
-            rows.append([f"`{package}`", f"第{owner[0]}章《{owner[1]}》"])
-    if not rows:
-        return []
-    out = [f"## {cn}.{nxt} 跨章索引", ""]
-    out += _gen(
-        "cross-index",
-        [
-            "本章引用但不展开的包，按下面这张表跳到主责章节阅读。",
-            "",
-            *_table(["包", "主责章节"], rows),
-        ],
-    )
-    return out
 
 
 def _ordered_chapters(table: dict[str, list[tuple[int, str]]]) -> list[tuple[int, str]]:
@@ -960,7 +809,6 @@ def render_chapter(
                 "",
             ]
             out += lead_sections.goals_block(subset, tpl=tpl)
-
             out += lead_sections.source_fence(subset, tpl=tpl)
         out += _sections(
             num, title, subset, cross, ch.get("invariant_words") or (), name, overview=overview
@@ -979,7 +827,7 @@ def _cross_title(spec: list, num: int) -> str:
 
 def info_dep_count(info: dict) -> int:
     """Number of distinct project packages this package imports."""
-    return len(info.get("depends_on") or {})
+    return len(internal_dependencies(info))
 
 
 def glossary_terms_for_chapter(cn: int) -> list[str]:

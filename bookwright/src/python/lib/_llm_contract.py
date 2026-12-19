@@ -28,7 +28,7 @@ import os
 import re
 import sys
 
-from lib import _mdutil, _prose_dedupe
+from lib import _mdutil, _prose_dedupe, _prose_format
 from lib._lazy import config as _config
 
 DEFAULT_TASK = {
@@ -98,22 +98,134 @@ def fact_references(facts: dict) -> list[str]:
     return out
 
 
+SENTENCE_ENDS = "。！？.!?…"
+OPEN_TO_CLOSE = {"(": ")", "[": "]", "{": "}", "（": "）", "【": "】", "「": "」", "《": "》"}
+# Sentences that carry no fact from the evidence: they are template filler a reader
+# cannot check against the source. Rejected so the deterministic evidential fallback wins.
+BOILERPLATE_PATTERNS = (
+    r"共同构成.{0,12}(?:职责边界|整体结构|协作关系)",
+    r"职责摘要与接口是理解",
+    r"这条链把.{0,16}串成",
+    r"设计取舍与风险集中在",
+    r"流程约束与失败点落在",
+    r"权衡集中在约束与失败处理",
+    r"调用方沿这些入口进入",
+    r"子系统协作围绕",
+    r"为理解.{0,16}(?:奠定|提供).{0,8}基础",
+    r"整体(?:设计|架构).{0,10}(?:清晰|合理|值得学习)",
+)
+# Absolute/ranking claims the evidence never states: the blind review caught invented
+# claims such as an "only public entry" or "largest component" that the facts contradict.
+ABSOLUTE_CLAIM_RE = re.compile(
+    r"(唯一(?:的)?(?:公开入口|入口|主入口|类型)?|仅有|只有|最大(?:的)?|最多(?:的)?|"
+    r"最小(?:的)?|最少(?:的)?|排名第[一1]|之首|居首|首位|最高|最低)"
+)
+FRAGMENT_MARKERS = ("为什么：", "为什么:", "原因：", "原因:", "依据：", "依据:")
+
+
+def balanced_text(text: str) -> bool:
+    """Whether brackets and inline-code backticks close inside the text.
+
+    A model reply cut mid-expression leaves an unclosed bracket or backtick; that is a
+    truncated fragment, not a paragraph.
+    """
+    stack: list[str] = []
+    in_code = False
+    index = 0
+    while index < len(text):
+        char = text[index]
+        if char == "`":
+            in_code = not in_code
+            index += 1
+            continue
+        if in_code:
+            index += 1
+            continue
+        if char in OPEN_TO_CLOSE:
+            stack.append(OPEN_TO_CLOSE[char])
+        elif char in OPEN_TO_CLOSE.values():
+            if not stack or stack.pop() != char:
+                return False
+        index += 1
+    return not stack and not in_code
+
+
+def _complete_prefix(text: str, limit: int, *, single_paragraph: bool) -> str:
+    """Longest prefix <= ``limit`` that ends at a sentence/item boundary.
+
+    An empty string means no complete unit fits the budget; the caller then falls back
+    to deterministic text rather than publishing a mid-sentence fragment.
+    """
+    if len(text) <= limit:
+        return text
+    if not single_paragraph:
+        items = text.splitlines()
+        kept: list[str] = []
+        used = 0
+        for item in items:
+            addition = len(item) + (1 if kept else 0)
+            if used + addition > limit:
+                break
+            kept.append(item)
+            used += addition
+        return "\n".join(kept)
+    window = text[:limit]
+    boundaries: list[int] = []
+    for index, char in enumerate(window):
+        if char in "。！？!?…":
+            boundaries.append(index + 1)
+        elif char == ".":
+            after = index + 1
+            before_ok = index > 0 and not window[index - 1].isspace()
+            follow_ok = after >= len(window) or window[after].isspace()
+            # A dot inside a dotted identifier (`Engine.Start`, `v1.2`) is not a stop.
+            if before_ok and follow_ok:
+                boundaries.append(after)
+    for boundary in reversed(boundaries):
+        prefix = window[:boundary].rstrip()
+        if prefix and balanced_text(prefix):
+            return prefix
+    return ""
+
+
 def _truncate_with_reference(
     text: str, limit: int, references: list[str], *, single_paragraph: bool
 ) -> str:
-    """Cut a draft to its budget while keeping at least one fact reference visible."""
+    """Cut a draft to its budget at a complete boundary while keeping a fact reference."""
     if len(text) <= limit:
         return text
-    head = text[:limit]
-    if not references or any(reference in head for reference in references):
-        return head
+    complete = _complete_prefix(text, limit, single_paragraph=single_paragraph)
+    if not complete:
+        return ""
+    if not single_paragraph:
+        if not references or any(reference in complete for reference in references):
+            return complete
+        present = next((reference for reference in references if reference in text), "")
+        if not present:
+            return complete
+        lines = complete.splitlines() if complete else []
+        marker = f"- {present}"
+        while lines:
+            trial = "\n".join([*lines, marker])
+            if len(trial) <= limit:
+                return trial
+            lines.pop()
+        return ""
+    if not references or any(reference in complete for reference in references):
+        return complete
     present = next((reference for reference in references if reference in text), "")
     if not present:
-        return head
-    marker = f" {present}" if single_paragraph else f"\n- {present}"
-    if len(marker) >= limit:
-        return marker.strip()[:limit]
-    return (text[: limit - len(marker)].rstrip() + marker)[:limit]
+        return complete
+    suffix = f"依据 {present}。"
+    if len(complete) + len(suffix) <= limit:
+        return complete + suffix
+    # Trim the complete prefix sentence by sentence to make room for the citation.
+    for index in range(len(complete) - 1, -1, -1):
+        if complete[index] in SENTENCE_ENDS:
+            prefix = complete[: index + 1]
+            if len(prefix) + len(suffix) <= limit:
+                return prefix + suffix
+    return ""
 
 
 def clean_reply(raw: str, kind: str, facts: dict | None = None) -> str:
@@ -140,15 +252,58 @@ def clean_reply(raw: str, kind: str, facts: dict | None = None) -> str:
     if single:
         cleaned = " ".join(item.lstrip("- ").strip() for item in body)
         cleaned = _prose_dedupe.dedupe_sentences(cleaned).replace("`", "")
+        cleaned = _prose_format.normalize_text(cleaned)
     else:
-        cleaned = "\n".join(
-            f"- {_prose_dedupe.dedupe_sentences(item.lstrip('- ').strip())}"
-            for item in body
-            if item.lstrip("- ").strip()
-        )
+        items = []
+        for item in body:
+            text_item = item.lstrip("- ").strip()
+            if not text_item:
+                continue
+            cleaned_item = _prose_dedupe.dedupe_sentences(text_item)
+            items.append(f"- {_prose_format.normalize_text(cleaned_item)}")
+        cleaned = "\n".join(items)
     return _truncate_with_reference(
         cleaned, limit, fact_references(facts or {}), single_paragraph=single
     )
+
+
+def _fragment_problems(text: str) -> list[str]:
+    """Mid-sentence truncation, empty items and half-written explanations."""
+    problems: list[str] = []
+    if "…" in text:
+        problems.append("contains truncation ellipsis")
+    if re.search(r"(?m)^\s*(?:[-*]|\d+\.)\s*$", text):
+        problems.append("contains an empty checklist item")
+    for marker in FRAGMENT_MARKERS:
+        for line in text.splitlines():
+            if marker in line:
+                tail = line.split(marker, 1)[1].strip()
+                if not tail or tail in "。；;，,":
+                    problems.append("contains a half-written explanation")
+                    break
+    if re.search(r"[，,、；;]\s*$", text.rstrip()):
+        problems.append("ends on a dangling clause")
+    return problems
+
+
+def _boilerplate_problems(text: str) -> list[str]:
+    found: list[str] = []
+    for pattern in BOILERPLATE_PATTERNS:
+        match = re.search(pattern, text)
+        if match:
+            found.append(f"boilerplate sentence: {match.group(0)}")
+    return found
+
+
+def _claim_problems(text: str, facts: dict) -> list[str]:
+    allowed = _allowed_text(facts)
+    problems: list[str] = []
+    for match in ABSOLUTE_CLAIM_RE.finditer(text):
+        phrase = match.group(0)
+        if phrase and phrase not in allowed:
+            problems.append(f"unverified absolute/ranking claim: {phrase}")
+            break
+    return problems
 
 
 def check(task: str, text: str, facts: dict) -> list[str]:
@@ -197,7 +352,92 @@ def check(task: str, text: str, facts: dict) -> list[str]:
         problems.append(
             "carries none of the facts' symbols or source coordinates: " + ", ".join(references[:3])
         )
+    if not balanced_text(body):
+        problems.append("unbalanced brackets or code spans (truncated fragment)")
+    problems.extend(_boilerplate_problems(body))
+    problems.extend(_fragment_problems(body))
+    problems.extend(_claim_problems(body, facts))
+    if rules.get("single_paragraph", True):
+        stripped_end = body.rstrip("`\"'）)】」』》 ")
+        if stripped_end and stripped_end[-1] not in SENTENCE_ENDS:
+            problems.append("does not end at a sentence boundary")
+    unknown = _unknown_identifiers(body, facts)
+    if unknown:
+        problems.append("identifiers absent from facts/excerpts: " + ", ".join(unknown[:5]))
     return problems
+
+
+IDENTIFIER_RE = re.compile(r"`([^`]+)`|\b([A-Za-z_][A-Za-z0-9_]*\.[A-Za-z_][A-Za-z0-9_]*)\b")
+CAMEL_RE = re.compile(r"\b([A-Z][A-Za-z0-9]*[A-Z][A-Za-z0-9]*)\b")
+STOP_IDENTIFIERS = frozenset(
+    {
+        "API",
+        "LLM",
+        "JSON",
+        "HTML",
+        "PDF",
+        "EPUB",
+        "SQL",
+        "HTTP",
+        "URL",
+        "ID",
+        "Go",
+        "Java",
+        "Python",
+        "Rust",
+        "Kotlin",
+        "C",
+    }
+)
+
+
+def _allowed_text(facts: dict) -> str:
+    return "\n".join(str(value) for value in facts.values() if value is not None)
+
+
+def _unknown_identifiers(text: str, facts: dict) -> list[str]:
+    """Code-like identifiers in a draft that do not occur in its supplied facts/excerpts.
+
+    Only identifier-shaped tokens are checked: backticked tokens, dotted members and
+    CamelCase names. Plain prose words and digits are left to the other checks.
+    """
+    has_excerpt = any(
+        str(facts.get(key) or "").strip() not in ("", "无", "（无源码节选）")
+        for key in ("excerpt", "excerpts")
+    )
+    if not fact_references(facts) and not has_excerpt:
+        return []
+    allowed = _allowed_text(facts)
+    found: list[str] = []
+    for match in IDENTIFIER_RE.finditer(text):
+        token = (match.group(1) or match.group(2) or "").strip()
+        if not token:
+            continue
+        # A dotted member (`Type.method`) must appear as that exact pair in the evidence:
+        # `Stats` and `Sub` each occurring elsewhere does not make `Stats.Sub` a fact.
+        if "." in token and token not in allowed:
+            if token not in found:
+                found.append(token)
+            continue
+        pieces = [token]
+        pieces.extend(part for part in re.split(r"[^A-Za-z0-9_]+", token) if part)
+        for piece in pieces:
+            if len(piece) < 2 or piece in STOP_IDENTIFIERS:
+                continue
+            if not re.search(r"[A-Za-z]", piece):
+                continue
+            if piece not in allowed and not any(
+                piece in str(source) for source in facts.values() if source is not None
+            ):
+                if piece not in found:
+                    found.append(piece)
+    for match in CAMEL_RE.finditer(text):
+        token = match.group(1)
+        if len(token) < 3 or token in STOP_IDENTIFIERS:
+            continue
+        if token not in allowed and token not in found:
+            found.append(token)
+    return found
 
 
 def enforce(task: str, prompt: str, cleaned: str, facts: dict) -> str:

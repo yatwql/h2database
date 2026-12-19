@@ -64,15 +64,24 @@ def _responsibility_rows(entries: list[tuple[str, dict]]) -> list[list[str]]:
     rows = []
     for name, info in entries:
         role = source_model.role_label(info.get("role"))
-        raw_deps = info.get("depends_on")
-        deps: dict = dict(raw_deps) if isinstance(raw_deps, Mapping) else {}
+        internal = info.get("internal_depends_on")
+        external = info.get("external_depends_on")
+        if isinstance(internal, Mapping) or isinstance(external, Mapping):
+            internal_count = len(internal or {})
+            external_count = len(external or {})
+        else:
+            raw_deps = info.get("depends_on")
+            deps: dict = dict(raw_deps) if isinstance(raw_deps, Mapping) else {}
+            internal_count = 0
+            external_count = len(deps)
         rows.append(
             [
                 f"`{name}`",
                 role,
                 str(_int(info.get("files"))),
                 f"{_int(info.get('lines')):,}",
-                str(len(deps)),
+                str(internal_count),
+                str(external_count),
                 str(info.get("summary") or "—"),
             ]
         )
@@ -124,11 +133,23 @@ def render_overview(
     table_lines = [
         "**模块责任表**",
         "",
-        *(table(["包", "分层", "文件", "行数", "依赖数", "职责"], shown)),
+        *(table(["包", "分层", "文件", "行数", "项目内依赖", "外部依赖", "职责"], shown)),
     ]
     if len(rows) > len(shown):
-        rest = "、".join(f"`{name}`" for name, _info in entries[len(shown) :])
-        table_lines += ["", f"其余 {len(rows) - len(shown)} 个包规模较小：{rest}。"]
+        remaining = entries[len(shown) :]
+        labels: list[str] = []
+        used = 0
+        for name, _info in remaining:
+            label = f"`{name}`"
+            if labels and used + len(label) + 1 > 140:
+                break
+            labels.append(label)
+            used += len(label) + 1
+        suffix = f" 等 {len(remaining)} 个" if len(remaining) > len(labels) else ""
+        table_lines += [
+            "",
+            f"其余 {len(rows) - len(shown)} 个包规模较小：{'、'.join(labels)}{suffix}。",
+        ]
     out += mark("overview-packages", table_lines)
 
     packages = {name: info for name, info in entries}

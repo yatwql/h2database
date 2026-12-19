@@ -36,8 +36,7 @@ def scripts() -> list[str]:
     # library-style modules: shared helpers, not entry points
     library = (
         os.sep + "lib" + os.sep,
-        # the lane executor of the tier runner: concurrency only, loaded by
-        # `check_runner.py` and by the tests, never run on its own
+        # lane executor of the tier runner: concurrency only, never run on its own
         os.sep + "python" + os.sep + "check_lanes.py",
         # the tier phase tables: data and one pure helper, never run on its own
         os.sep + "python" + os.sep + "check_phases.py",
@@ -53,6 +52,7 @@ def scripts() -> list[str]:
         os.sep + "ingest" + os.sep + "lead_sections.py",
         # the chapter body those sections assemble into, driven by chapters.py
         os.sep + "ingest" + os.sep + "chapter_body.py",
+        os.sep + "ingest" + os.sep + "chapter_sections.py",
         # language-agnostic source model shared by plan/outline/body
         os.sep + "ingest" + os.sep + "source_model.py",
         # deterministic architecture figures built from the chapter's source facts
@@ -61,6 +61,9 @@ def scripts() -> list[str]:
         os.sep + "ingest" + os.sep + "overview_sections.py",
         # chapter evidence context and classic-design analysis section
         os.sep + "ingest" + os.sep + "design_sections.py",
+        os.sep + "ingest" + os.sep + "design_fallbacks.py",
+        os.sep + "ingest" + os.sep + "chapter_groups.py",
+        os.sep + "core" + os.sep + "longform_apply.py",
         # per-chapter PDF assembly, driven by render/to_pdf.py
         os.sep + "render" + os.sep + "pdf_split.py",
         # what each part's font codes meant, read off the part pdf_split just wrote

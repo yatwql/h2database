@@ -87,14 +87,18 @@ def source_fence(packages: dict, tpl: Callable[..., str] | None = None) -> list[
     for _pkg, info in sorted(packages.items(), key=lambda kv: -kv[1]["lines"]):
         for cls in (info.get("key_classes") or [])[:3]:
             rel = cls.get("rel") or ""
-            first = min((cls.get("api_lines") or {}).values() or [0])
+            api_lines = cls.get("api_lines") or {}
+            lines = [int(value) for value in api_lines.values() if str(value).isdigit()]
+            first = min(lines) if lines else 0
             if not rel or not first:
                 continue
-            span = _excerpt.first_span(rel, first)
-            if span is None:
-                continue
-            block = _excerpt.block(rel, span[0], span[1])
-            if block:
+            block = _excerpt.complete_block(rel, first)
+            if not isinstance(block, str) or not block:
+                span = _excerpt.first_span(rel, first)
+                if span is None:
+                    continue
+                block = _excerpt.block(rel, span[0], span[1])
+            if isinstance(block, str) and block:
                 lead = (tpl or _plain)("fence_lead", "本章的核心类型从一个入口看起：")
                 return [lead, "", block, ""]
     return []
@@ -217,14 +221,31 @@ def map_narrative(top_pkg: str, top_info: dict) -> str:
     """One evidence-grounded paragraph naming the chapter's reading axis."""
     units = source_model.substantive_units(top_info, units_key="key_classes")[:3]
     unit_names = "、".join(f"`{unit['name']}`" for unit in units) or "暂无类型"
-    dep_names = list((top_info.get("depends_on") or {}).keys())[:3]
-    dep_text = (
-        f"依赖方向以 {'、'.join(f'`{name}`' for name in dep_names)} 为主"
-        if dep_names
-        else "没有记录跨包依赖"
-    )
+    internal_map, external_map = source_model.dependency_split(top_pkg, top_info)
+    internal_names = list(internal_map)[:3]
+    external_names = list(external_map)[:3]
+    if internal_names:
+        dep_text = (
+            "项目内依赖以 " + "、".join(f"`{name}`" for name in internal_names) + " 为主"
+        )
+    else:
+        dep_text = "没有记录项目内包依赖"
+    reverse = top_info.get("reverse_dependencies")
+    if isinstance(reverse, list) and reverse:
+        dep_text += (
+            "；被项目内包 " + "、".join(f"`{name}`" for name in reverse[:3]) + " 依赖"
+        )
+    if external_names:
+        dep_text += (
+            "；标准库/第三方导入包括 "
+            + "、".join(f"`{name}`" for name in external_names)
+            + "，不计入项目内耦合"
+        )
+    role = top_info.get("role")
+    role_text = f"，属{source_model.role_label(role)}" if role else ""
     return (
-        f"从职责边界看，`{top_pkg}` 是本章的阅读主轴：它包含 {top_info.get('files', 0)} 个文件、"
+        f"从职责边界看，`{top_pkg}` 是本章的阅读主轴{role_text}："
+        f"它包含 {top_info.get('files', 0)} 个生产文件、"
         f"{top_info.get('lines', 0):,} 行实现，核心单元集中在 {unit_names}；{dep_text}。"
     )
 

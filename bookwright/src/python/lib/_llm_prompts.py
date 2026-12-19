@@ -23,7 +23,9 @@ FALLBACKS = {
     "section": (
         "Write one Chinese paragraph as the source walkthrough for `{cls}` in chapter "
         '"{chapter}" (package {pkg}, {lines} lines, {methods} public methods). '
-        "Use only the given excerpt and facts. Cite at least one of {symbols} / {anchors} "
+        "Use only the given complete excerpt and facts: every mechanism, type or method "
+        "you name must appear in the excerpt or facts, and if the excerpt does not show a "
+        "behaviour, say so instead of inferring it. Cite at least one of {symbols} / {anchors} "
         "verbatim; invent no numbers, headings, lists or code fences. Do not repeat facts or "
         "sentences already given in adjacent sections, and avoid generic template lines.\n\n"
         "Excerpt:\n<<<\n{excerpt}\n>>>\n"
@@ -34,10 +36,12 @@ FALLBACKS = {
         "components, the classic design choices and trade-offs, and the main risks. "
         "Facts: roles={roles}; units={units}; paths={paths}; invariants={invariants}; "
         "failures={failures}; source excerpts={excerpts}. "
-        "Cite at least one of {symbols} / {anchors} verbatim and invent no numbers, "
-        "headings, lists or code fences. Do not repeat sentences or facts already stated in "
-        "the chapter lead, summary or adjacent sections; prefer concrete symbols over "
-        "boilerplate."
+        "Cite at least one of {symbols} / {anchors} verbatim; every mechanism, type or "
+        "method must appear in the facts or source excerpts, and behaviours not shown in the "
+        "excerpts must not be inferred. Standard-library imports are external, not project "
+        "coupling. Invent no numbers, headings, lists or code fences. Do not repeat sentences "
+        "or facts already stated in the chapter lead, summary or adjacent sections; prefer "
+        "concrete symbols over boilerplate."
     ),
     "flows": (
         'Write one Chinese section on key flows and collaboration for chapter "{chapter}" '

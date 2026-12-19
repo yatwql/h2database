@@ -536,6 +536,12 @@ DIGITS_RE = re.compile(r"\d+")
 # a standalone label line: `**关键类**：` or `**层定位**:`
 LABEL_ONLY_RE = re.compile(r"^\*\*[^*]{1,20}\*\*\s*[:：]?\s*$")
 INLINE_CODE_RE = re.compile(r"`[^`]*`")
+BOLD_SPAN_RE = re.compile(r"\*\*[^*\n]+\*\*")
+ITALIC_SPAN_RE = re.compile(r"(?<!\*)\*[^*\n]+\*(?!\*)")
+LINK_SPAN_RE = re.compile(r"\[[^\]\n]+\]\([^)\n]+\)")
+# Inline spans whose markers the renderer parses within one line; a break inside one
+# leaves the markup unmatched, so the wrapper and the prose normalizer share one list.
+PROSE_SPAN_RES = (INLINE_CODE_RE, IMAGE_ONLY_RE, BOLD_SPAN_RE, ITALIC_SPAN_RE, LINK_SPAN_RE)
 # a line that is one list item or one blockquote line: each is a unit of its own
 # four or more leading spaces: a Markdown indented code block
 INDENTED_CODE_RE = re.compile(r"^(?: {4,}|\t)")
@@ -572,19 +578,18 @@ def prose_line(line: str, *, keep_blockquotes: bool = True) -> str | None:
     return line
 
 
-def long_line_prose(line: str) -> bool:
-    """Whether a line the length gate counts is prose: not a table row, fence, heading, quote or caption.
+def reference_only(line: str) -> bool:
+    """Whether a list row is a reference index entry (delegates to `_prose_format`)."""
+    from lib import _prose_format  # noqa: PLC0415 - avoids a module import cycle
 
-    `audit/book_quality` counts the overlong lines through here, and the wrapping tool
-    (`manuscript/wrap_lines.py`) wraps exactly the lines it counts; a second spelling of
-    "is this prose" would let the wrapper skip a line the gate keeps reporting.
-    """
-    stripped = line.strip()
-    if not stripped or stripped.startswith(("|", "```", "<!--", "#", ">")):
-        return False
-    if stripped.startswith("!["):
-        return False
-    return figure_shapes()["caption"].match(stripped) is None
+    return _prose_format.reference_only(line)
+
+
+def long_line_prose(line: str, limit_chars: int = 160) -> bool:
+    """Whether a line the length gate counts is prose (delegates to `_prose_format`)."""
+    from lib import _prose_format  # noqa: PLC0415 - avoids a module import cycle
+
+    return _prose_format.long_line_prose(line, limit_chars=limit_chars)
 
 
 def prose_only(text: str, *, keep_blockquotes: bool = True) -> str:
@@ -990,3 +995,6 @@ def space_cjk_latin(text: str) -> str:
         part = re.sub(r"\[([^\]]*)\]\(([^)]*)\)", lambda m: f"[{m.group(1)}]({m.group(2)})", part)
         out.append(_space_plain(part))
     return "".join(out)
+
+
+from lib._clip import clip_complete  # noqa: E402,F401 - re-exported for callers

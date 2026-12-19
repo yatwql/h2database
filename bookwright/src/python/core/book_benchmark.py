@@ -36,6 +36,7 @@ import time
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from lib import _config, _errors, _fsutil, _sourceclass, metrics
+from lib._benchcoverage import coverage_summary as _coverage_summary
 from lib._version import TOOL_VERSION
 
 from core import scaffold
@@ -57,6 +58,7 @@ GATE_SPECS = (
     ("book_score", "audit/book_score.py", ("--json",)),
     ("source_coverage", "audit/source_coverage.py", ("--json",)),
     ("source_refs", "audit/source_refs.py", ("--json",)),
+    ("book_consistency", "audit/book_consistency.py", ("--json",)),
 )
 TEXT_GATES = frozenset({"crossrefs", "baselines"})
 
@@ -490,32 +492,6 @@ def _manuscript_metrics(cfg) -> dict:
     }
 
 
-def _coverage_summary(payload: dict | None) -> dict:
-    if not isinstance(payload, dict):
-        return {"status": "error", "percent": None, "summary": {}, "counts": {}}
-    raw_summary = payload.get("summary")
-    summary: dict = raw_summary if isinstance(raw_summary, dict) else {}
-    raw_counts = payload.get("counts")
-    counts: dict = raw_counts if isinstance(raw_counts, dict) else {}
-    total = _int(summary.get("packages")) + _int(summary.get("units")) + _int(summary.get("apis"))
-    missing = (
-        _int(summary.get("missing_packages"))
-        + _int(summary.get("missing_units"))
-        + _int(summary.get("missing_apis"))
-    )
-    status = str(payload.get("status") or "unknown")
-    percent = None
-    if status == "ok":
-        percent = round(100.0 * max(0, total - missing) / total, 1) if total else 100.0
-    return {
-        "status": status,
-        "percent": percent,
-        "mapping_source": payload.get("mapping_source"),
-        "summary": dict(summary),
-        "counts": dict(counts),
-    }
-
-
 def _parse_gate(
     name: str, args: tuple[str, ...], code: int | None, stdout: str, stderr: str, seconds: float
 ) -> tuple[dict, dict | None]:
@@ -597,6 +573,17 @@ def _parse_gate(
             f"status={payload.get('status')} "
             f"packages={summary_data.get('packages', 0)} units={summary_data.get('units', 0)} "
             f"apis={summary_data.get('apis', 0)} missing={len(findings)}"
+        )
+    elif name == "book_consistency" and payload is not None:
+        violations = payload.get("violations") or []
+        findings = [
+            f"{item.get('code')}:{item.get('file')}: {item.get('message')}"
+            for item in violations
+            if isinstance(item, dict)
+        ][:FINDING_LIMIT]
+        summary = (
+            f"status={payload.get('status')} "
+            f"violations={payload.get('counts', {}).get('violations', 0)}"
         )
     elif name == "source_refs" and payload is not None:
         for key in ("offset", "missing", "ambiguous", "symbol_new"):
@@ -758,6 +745,12 @@ def _gaps(report: dict) -> list[str]:
     coverage = metrics.get("coverage") or {}
     if coverage.get("status") == "no-inventory":
         gaps.append("coverage unavailable: no source inventory")
+    mechanism = coverage.get("mechanism") or {}
+    if _int(mechanism.get("broken")) > 0:
+        gaps.append(
+            f"mechanism paths: {mechanism.get('broken')} broken of {mechanism.get('paths', 0)} "
+            f"(resolved {mechanism.get('resolved_ratio')}, multi-hop {mechanism.get('multi_hop', 0)})"
+        )
     elif coverage.get("percent") is not None and coverage["percent"] < 100.0:
         summary = coverage.get("summary") or {}
         gaps.append(
