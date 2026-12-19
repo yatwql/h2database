@@ -45,9 +45,10 @@ class ContentReportMenuTest(unittest.TestCase):
 
     def test_the_quality_screen_lists_the_content_report_row(self):
         rows = self.tui.screen_rows("quality")
-        self.assertEqual([row[0] for row in rows], ["1", "2", "3", "4", "5", "0"])
-        self.assertEqual(rows[4][1], "content-report")
-        self.assertEqual(rows[4][2], "产物与手稿全维度分析")
+        self.assertEqual([row[0] for row in rows], ["1", "2", "3", "4", "5", "6", "0"])
+        self.assertEqual(rows[2][1], "longform-review")
+        self.assertEqual(rows[5][1], "content-report")
+        self.assertEqual(rows[5][2], "产物与手稿全维度分析")
         self.assertEqual(rows[-1][1], self.menu.BACK_ACTION)
 
     def test_handle_runs_the_action_and_shows_the_complete_report(self):
@@ -73,7 +74,7 @@ class ContentReportMenuTest(unittest.TestCase):
             mock.patch.object(self.tui, "viewer") as viewer,
             mock.patch.object(self.tui, "_terminal_columns", return_value=100),
         ):
-            code, out = self.press("7", "5", "\x00", "q")
+            code, out = self.press("7", "6", "\x00", "q")
         self.assertEqual(code, 0)
         run.assert_called_once_with("content-report", width=100)
         viewer.assert_called_once_with(report, "产物与手稿全维度分析")

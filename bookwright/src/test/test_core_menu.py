@@ -88,9 +88,10 @@ class AliasesTest(unittest.TestCase):
         source = {key: action for key, action, _label in menu.entries(menu.SOURCE_SCREEN)}
         self.assertNotIn("longform-review", source.values())
         entries = {key: (action, label) for key, action, label in menu.entries("quality")}
-        self.assertEqual(entries.get("6", ("", ""))[0], "longform-review")
-        self.assertIn("LLM", entries["6"][1])
-        self.assertIn("计费", entries["6"][1])
+        self.assertEqual(entries.get("3", ("", ""))[0], "longform-review")
+        self.assertIn("LLM", entries["3"][1])
+        self.assertIn("计费", entries["3"][1])
+        self.assertEqual(entries.get("2", ("", ""))[0], "content-check")
         self.assertTrue(menu.is_llm("longform-review"))
 
     def test_the_config_screen_offers_template_sync(self):
