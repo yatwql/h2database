@@ -75,7 +75,7 @@ source_compat = "**与未来版本的兼容性**：{source_upstream} 上游每�
 
 # 每章/每篇末尾的术语参考行：10 个文件里逐字重复，只差「本章/本篇」两个字。
 # 措辞属于书，句式属于这本书的套路，所以放模板、正文只留令牌。
-glossary_ref_chapter = "> **术语参考**: 本章涉及的专业术语详见书末[术语表](back/glossary.md)。"
+glossary_ref_chapter = "> **术语参考**: 第{num}章涉及的专业术语详见书末[术语表](back/glossary.md)。"
 glossary_ref_part = "> **术语参考**: 本篇涉及的专业术语详见书末[术语表](back/glossary.md)。"
 
 # 阅读指南开篇：讲的是「怎么用这本书」，与具体项目无关；下面的阅读路径图是内容，不进模板。
