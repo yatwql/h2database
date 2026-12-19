@@ -102,7 +102,6 @@ def _line_pieces(text: str) -> list[str]:
 def _dedupe_line(line: str, seen: set[str]) -> str:
     if (
         line.strip().startswith(">")
-        or _is_protected(line)
         or BOLD_EXERCISE_RE.match(line)
         or NUMBERED_ITEM_RE.match(line)
         or MISREADING_RE.match(line)
@@ -113,12 +112,11 @@ def _dedupe_line(line: str, seen: set[str]) -> str:
     content = match.group(2) if match else line
     parts: list[str] = []
     for piece in _line_pieces(content):
-        if not _is_protected(piece):
-            key = sentence_key(piece)
-            if len(key) >= MIN_KEY_CHARS:
-                if key in seen:
-                    continue
-                seen.add(key)
+        key = sentence_key(piece)
+        if not _is_protected(piece) and len(key) >= MIN_KEY_CHARS:
+            if key in seen:
+                continue
+            seen.add(key)
         parts.append(piece)
     if not parts:
         return ""

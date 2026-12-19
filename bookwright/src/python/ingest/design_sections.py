@@ -661,7 +661,7 @@ def _flow_evidence_lines(cn: int, evidence: dict) -> list[str]:
         lines += ["", f"**依赖协作关系**（第{cn}章）", ""]
         if shared_with:
             lines.append(
-                f"包级依赖共 {total} 条，与第{shared_with}章所列相同，详情见第{shared_with}章。"
+                f"第{cn}章记录的包级依赖共 {total} 条，与第{shared_with}章所列相同，详情见第{shared_with}章。"
             )
         else:
             shown = dependencies[:8]

@@ -53,7 +53,7 @@ ACTIONS = {
     "analyze-llm": "源码 → 手稿（导读/小结用 LLM 润色，事实仍确定性）",
     "replan-chapters": "重新规划章节（LLM 按源码清单重写章节映射，旧章节先备份）",
     "plan-chapters": "预览章节规划（LLM 给出分章方案但不写入）",
-    "longform-review": "长文审稿：对当前章节起草/三视角审稿/有界修复，写只读报告（不改手稿）",
+    "longform-review": "LLM 长文审稿（计费）：起草/审稿/修复，只读报告（不改手稿）",
     "analyze-refresh": "重算手稿里的表格与坐标：只改已标记的事实块，正文不动",
     "analyze-markers": "预览事实块标记的插入位置（不写入）；按提示用 --block/--at 逐章应用",
     "build": "手稿 → 合并 Markdown + HTML",

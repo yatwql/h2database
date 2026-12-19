@@ -901,6 +901,11 @@ def _cross_target(chapters: list[tuple[int, str]], num: int) -> tuple[str, str] 
     return None
 
 
+GLOSSARY_REF_DEFAULT = (
+    "> **术语参考**: 第{num}章涉及的专业术语详见书末[术语表](back/glossary.md)。"
+)
+
+
 def render_chapter(
     ch: dict,
     table: dict | None = None,
@@ -947,7 +952,7 @@ def render_chapter(
             out += [
                 lead,
                 "",
-                "> **术语参考**: 本章涉及的专业术语详见书末[术语表](back/glossary.md)。",
+                tpl("glossary_ref_chapter", GLOSSARY_REF_DEFAULT, num=num),
                 "",
             ]
             out += lead_sections.goals_block(subset, tpl=tpl, num=num)

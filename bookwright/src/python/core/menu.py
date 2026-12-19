@@ -128,7 +128,6 @@ SCREENS: dict[str, list[tuple[str, str, str]]] = {
         ("2", "analyze", "更新书稿（事实块 + 补缺章，正文不动）"),
         ("3", "replan-chapters", "重规划章节（LLM 重写映射与骨架，先备份）"),
         ("4", "plan-chapters", "预览章节规划（LLM 规划但不写入）"),
-        ("5", "longform-review", "长文审稿（起草/审稿/修复，只读报告）"),
         (BACK_KEY, BACK_ACTION, "返回主菜单"),
     ],
     "library": [
@@ -144,11 +143,12 @@ SCREENS: dict[str, list[tuple[str, str, str]]] = {
     "quality": [
         ("1", "content-audit", "检查手稿中图的编号与引用"),
         ("2", "content-check", "检查手稿中全文内容"),
-        ("3", "artifact-check", "核对产物是否过期（不重建）"),
+        ("3", "longform-review", "LLM 长文审稿（计费）"),
+        ("4", "artifact-check", "核对产物是否过期（不重建）"),
         # 比对是这一屏唯一借自快照的动作：它出的是读数，不是新副本。选哪一份仍由
         # 快照屏那几行决定，所以这里只把人送过去，不复制那一层的标签规则。
-        ("4", OPEN_PREFIX + SNAPSHOTS_SCREEN, "与快照比对（在快照屏选一份）"),
-        ("5", "content-report", "产物与手稿全维度分析"),
+        ("5", OPEN_PREFIX + SNAPSHOTS_SCREEN, "与快照比对（在快照屏选一份）"),
+        ("6", "content-report", "产物与手稿全维度分析"),
         (BACK_KEY, BACK_ACTION, "返回主菜单"),
     ],
     "config": [
