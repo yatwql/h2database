@@ -306,7 +306,7 @@ class ApiSectionTest(SectionsCase):
             for row in range(8)
         ]
         text = self.api_text({"org.example": package_info})
-        self.assertIn("## 1.3.3.1 实质单元索引", text)
+        self.assertIn("#### 1.3.3.1 实质单元索引", text)
         for row in range(8):
             self.assertIn(f"`Widget{row}`", text)
             self.assertIn(f"org/example/Widget{row}.java:{row + 1}", text)
@@ -452,9 +452,9 @@ class RiskSectionTest(SectionsCase):
         text = self.chapters.render_chapter(
             {"file": "ch1-test.md", "source_lines": 80, "packages": packages}
         )
-        self.assertIn("## 1.8.4 失败路径", text)
+        self.assertIn("### 1.8.4 失败路径", text)
         self.assertIn("<!-- generated:failure -->", text)
-        self.assertIn("## 1.8.5 不变量", text)
+        self.assertIn("### 1.8.5 不变量", text)
         self.assertIn("<!-- generated:invariants -->", text)
         self.assertNotIn("## 1.8.6", text)
 
@@ -472,7 +472,7 @@ class RiskSectionTest(SectionsCase):
         ]
         packages = {"org.example": {**self.with_rows(package(80)), "paths": paths}}
         text = self.text(packages)
-        self.assertIn("## 1.3.5 调用路径", text)
+        self.assertIn("### 1.3.5 调用路径", text)
         self.assertIn("`org/example/Store.java:9`", text)
 
     def test_a_broken_chain_names_where_resolution_stopped(self):

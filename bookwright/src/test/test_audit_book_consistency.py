@@ -100,7 +100,7 @@ def _chapter_1(external: int = 3) -> str:
 
 ## 1.3 关键 API 与源码坐标
 
-## 1.3.5 调用路径
+### 1.3.5 调用路径
 
 - `Open` → `DB.Open`，1 跳
 
@@ -194,7 +194,7 @@ class BookConsistencyTest(Base):
         text = (
             _chapter_1()
             .replace("§1.2", "§9.9")
-            .replace("## 1.3.5 调用路径", "## 1.3.5 调用路径\n\n本章源码清单未记录生产调用路径。")
+            .replace("### 1.3.5 调用路径", "### 1.3.5 调用路径\n\n本章源码清单未记录生产调用路径。")
         )
         self.put("data/manuscript/ch1-test.md", text)
         self.put(
