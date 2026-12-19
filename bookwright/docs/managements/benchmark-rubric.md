@@ -91,7 +91,7 @@
 | `metrics.counts` | 小节、图、图块、表格、表行、源码坐标、符号计数 |
 | `metrics.coverage` | 覆盖状态、百分比、包/单元/API 缺口 |
 | `metrics.score` | 0–100 总分与五维分项 |
-| `metrics.quality` | `audit/book_quality` 读数：`totals`（重复句数/比、超长行、句数/平均句长、坐标、练习、表行）、`readings`（`readability`/`terms`/`exercises`/`chapter_length`/`coords` 与逐章 `per_chapter`）、合并稿与 `problems`；`problems` 同时写入 `gaps`（`quality: …`），不改变门禁计数 |
+| `metrics.quality` | `audit/book_quality` 读数：`totals`（重复句数/比、超长行、句数/平均句长、坐标、练习、表行、叙述行/结构行/叙述比 `narrative_ratio`、机制叙事小节数）、`readings`（`readability`/`narrative`/`terms`/`exercises`/`chapter_length`/`coords` 与逐章 `per_chapter`）、`reviewer_readiness`（叙述比、机制小节与门禁问题的加权就绪度）、合并稿与 `problems`；`problems` 同时写入 `gaps`（`quality: …`），不改变门禁计数 |
 | `metrics.llm` | 用量行数、token、费用、币种、按场景/模型分布 |
 | `metrics.longform` 与 `gates.longform_rounds` | 长文审稿报告是否存在，任务/调用/findings/错误计数 |
 | `gates` | 每道门禁的通过状态、退出码、耗时与摘要 |

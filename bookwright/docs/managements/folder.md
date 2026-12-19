@@ -199,12 +199,14 @@ bookwright/docs/managements/        # 管理文档；总索引在 bookwright/REA
 | `appendix.py` | Appendix rendering: verified source coordinates plus exercises. |
 | `architecture.py` | Deterministic architecture figures from chapter/book facts: layered package/module diagram (or unit groups plus external dependencies for one package), key call-flow paths, core-type collaboration, whole-book overview figures and architecture highlights. |
 | `chapter_sections.py` | Chapter prose sections split from `chapter_body.py`: dependency split helpers, trade-off/misreading prose, chapter angle, reading checklist, exercise block and cross-chapter navigation, all evidence-derived. |
-| `chapter_body.py` | The chapter body itself: every section, the exercise and glossary blocks, `render_chapter`; evidence-grounded module/type narrative and condensed prose-first section assembly. |
+| `chapter_body.py` | The chapter body itself: every section, the exercise and glossary blocks, `render_chapter`; mechanism-first section order driven by `reference_brief` (narrative sections lead, tables/diagrams follow as supporting appendices). |
 | `chapter_groups.py` | Dependency-component clustering, balanced packing and thin/non-substantive bucket merging for chapter planning. |
 | `chapter_plan.py` | Plan a fresh book's chapters from its source inventory (LLM or deterministic), writing the `[chapters]` tables: path-aware production package filtering, scale-bounded chapter budgets, dominant-package/unit titles, bounded architecture evidence (roles, public APIs, unit summaries/anchors, call paths, dependency roles, fact counts) and selector-covering LLM validation. |
 | `chapters.py` | Decide what to build: which chapter, when to rewrite, what to report (stage 1 -> manuscript). |
-| `design_fallbacks.py` | Deterministic fallback prose and prompt-fact formatting for design sections: synthesis/flows/trade-offs fallbacks, bullets, risk points and `_prompt_facts`. |
-| `design_sections.py` | Evidence context (top units with API/anchors/excerpts, call paths, dependency edges/roles, invariants/failures) and the `经典设计与风险要点`, `关键流程与协作机制`, `经典设计与权衡` sections: `architecture`/`flows`/`tradeoffs` LLM prompts with deterministic evidence and fallbacks. |
+| `design_fallbacks.py` | Deterministic fallback prose and prompt-fact formatting for design sections: synthesis/flows/trade-offs fallbacks (including mechanism dossier narratives), bullets, risk points and `_prompt_facts`. |
+| `design_sections.py` | Evidence context (top units with API/anchors/excerpts, call paths with intermediate steps, mechanism dossiers, dependency edges/roles, invariants/failures) and the `经典设计与风险要点`, `关键流程与协作机制`, `经典设计与权衡` sections: `architecture`/`flows`/`tradeoffs` LLM prompts with deterministic evidence and fallbacks. |
+| `mechanism_dossier.py` | Generic mechanism/state-machine dossiers from resolved multi-hop/private call paths: connected call-symbol/type-owner families, longest chains, all sinks, related invariants/failures and complete method excerpts for prompts and deterministic flow sections. |
+| `reference_brief.py` | Reference-calibrated chapter target: prioritized mechanism/domain outline (mechanisms, data structures, key flows, classic designs, risks), the narrative-first `expected_sections` skeleton and `diagram_types`, plus the deterministic mechanism-overview narrative and plan-prompt brief. |
 | `digest.py` | Digest a source tree into a machine-readable inventory. |
 | `factblocks.py` | Marked fact blocks: the parts of a chapter that are re-derived from source. |
 | `figureblocks.py` | Write a generated diagram into a chapter, or print it. |
@@ -399,7 +401,7 @@ bookwright/docs/managements/        # 管理文档；总索引在 bookwright/REA
 
 夹具与工具以 `_` 开头，其余是测试模块；目的取模块 docstring 首行。
 
-共 336 个测试模块、8 个夹具/工具模块。
+共 338 个测试模块、8 个夹具/工具模块。
 
 ### 夹具与工具
 
@@ -586,6 +588,7 @@ bookwright/docs/managements/        # 管理文档；总索引在 bookwright/REA
 | `test_ingest_chapter_consistency.py` | Chapter consistency: separate type/function/constant tables, no placeholder wording, chapter-specific misreading text, global dependency roles/reverse deps in evidence and generated chapters. |
 | `test_ingest_go_scale.py` | Go inventory scale: `*_test.go` exclusion into `test_totals`, real `file_lines` in figures, method vs declaration anchors, and global dependency roles/reverse edges. |
 | `test_ingest_chapters_sections.py` | Section rendering above the single-package case: truncated maps, empty type |
+| `test_ingest_longform_evidence.py` | Longform evidence carries mechanism dossier anchors and symbols into its tasks and keeps citations inside the evidence whitelist. |
 | `test_ingest_longform_sections.py` | Longform evidence sections: deterministic flows/collaboration and classic-design/trade-off sections, generated blocks, citation facts and empty-chapter fallbacks. |
 | `test_ingest_digest_and_archive_cli.py` | The inventory merge and the docs-archive CLI: the two paths nothing drove. |
 | `test_ingest_factblocks_markers.py` | Marker planning: put generated blocks into a chapter that was written first. |
@@ -599,6 +602,7 @@ bookwright/docs/managements/        # 管理文档；总索引在 bookwright/REA
 | `test_ingest_chapter_plan_scale.py` | Scale-aware chapter planning: heavy dependency components split for balanced chapters, thin buckets merged in multi-chapter books, connected books split into readable chapters. |
 | `test_ingest_outline.py` | Outline: inventory -> chapter plan, conflicts, missing packages, whole-book overview projection and CLI. |
 | `test_ingest_mechanism_integrity.py` | Multi-hop mechanism paths, domain chapter grouping and generated-text integrity. |
+| `test_ingest_reference_method.py` | Reference-calibrated mechanism-first chapter generation: brief fields/order, mechanism overview narrative with symbols/coordinates, narrative-before-appendix ordering, narrative/table balance and readiness metrics, plan evidence, zero LLM calls. |
 | `test_source_model.py` | The language-agnostic source model: nodes, edges, ranking, tests and evidence. |
 | `test_ingest_realtree.py` | Real-tree digest snapshot replay: normalization, hash and field-level diff. |
 | `test_isolation.py` | The suite runs offline and never touches the checked-out book. |
@@ -802,6 +806,7 @@ bookwright/docs/managements/        # 管理文档；总索引在 bookwright/REA
 | `adapter-matrix/plan.md` | 多语言适配器能力矩阵与注册表治理（待办） |
 | `blind-review-fixes/plan.md` | 盲评暴露的生成事实一致性与版面质量整改（进行中，待盲评复评） |
 | `blind-review-fixes-2/plan.md` | 二次盲评暴露的数据口径、正文模板与流程覆盖整改（进行中，LLM 复跑完成待盲评复评） |
+| `blind-review-fixes-3/plan.md` | 三次盲评暴露的算法深度、模板与契约残余整改（进行中，LLM 复跑完成待盲评复评） |
 | `c-language/plan.md` | C 语言分析器与真实树验收（阶段 5 已验证，剩余缺口见计划） |
 | `call-model/plan.md` | 语言无关调用边与符号解析模型（待办） |
 | `chapter-plan/plan.md` | 多章规划 |
@@ -831,6 +836,7 @@ bookwright/docs/managements/        # 管理文档；总索引在 bookwright/REA
 | `quality-benchmark/plan.md` | 陌生仓库成书质量基准与迭代打磨 |
 | `quality-validation/plan.md` | 人工双盲评分与 LLM 稳定性验收（进行中） |
 | `real-tree-replay/plan.md` | 真实树 digest 快照复跑脚本 |
+| `reference-method/plan.md` | 参照标定的机制优先成书方法重置（进行中，第一评审节点已落地） |
 | `rebuild-book/plan.md` | 当前书籍按打包默认重建 |
 | `rust-language/plan.md` | Rust 语言真实源码树验收 |
 | `template-sync/plan.md` | 版本化模板同步 |

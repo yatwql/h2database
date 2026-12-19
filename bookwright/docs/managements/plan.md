@@ -4,14 +4,14 @@
 > 版本：v0.10-dev
 > 定位：在办事项的**时机档与逐项验收**——每项现状 / 动作 / 验收 / 事实位只在这里；
 > 不记设计细节（看 `technical.md`），也不存问题台账（看 `review-findings.md`）。
-> **编号源**：`plan-next = 128`（新增计划项取此编号，写入后更新为 +1；已用最大 plan-127，
+> **编号源**：`plan-next = 129`（新增计划项取此编号，写入后更新为 +1；已用最大 plan-128，
 > 递增保证唯一，归档不回收。编号与 `review-findings.md` 的 `rf-*` 是两套，互不占用）
 
 ---
 
 ## 概述
 
-在办 26 项：P1 17 项（**plan-96**、**plan-97**、**plan-98**、**plan-99**、**plan-100**、**plan-101**、**plan-102** 进行中、**plan-12** 进行中、**plan-118** 进行中、**plan-119** 进行中、**plan-120** 待办、**plan-121** 待办、**plan-122** 待办、**plan-124** 待办、**plan-125** 进行中、**plan-126** 进行中、**plan-127** 待办）、P2 2 项（**plan-91** 待办、**plan-94** 进行中）、P3 2 项（**plan-92**、**plan-93**）、P4 5 项（**plan-4**、**plan-6**、**plan-88** Kotlin、**plan-43**、**plan-50** 先决门槛是「`diagram_form` 是否切 `image`」的决定，已决定保持 `ascii`：当前生图丢细节、ascii 保留的信息更全，故两项不排期）
+在办 27 项：P1 18 项（**plan-96**、**plan-97**、**plan-98**、**plan-99**、**plan-100**、**plan-101**、**plan-102** 进行中、**plan-12** 进行中、**plan-118** 进行中、**plan-119** 进行中、**plan-120** 待办、**plan-121** 待办、**plan-122** 待办、**plan-124** 待办、**plan-125** 进行中、**plan-126** 进行中、**plan-127** 进行中、**plan-128** 进行中）、P2 2 项（**plan-91** 待办、**plan-94** 进行中）、P3 2 项（**plan-92**、**plan-93**）、P4 5 项（**plan-4**、**plan-6**、**plan-88** Kotlin、**plan-43**、**plan-50** 先决门槛是「`diagram_form` 是否切 `image`」的决定，已决定保持 `ascii`：当前生图丢细节、ascii 保留的信息更全，故两项不排期）
 单项的范围、验收与事实位只在本文维护；系统怎么搭见 `technical.md`，怎么验证见
 `testplan.md`。
 
@@ -244,7 +244,7 @@
 **事实位**：`docs/plan/blind-review-fixes-2/`。
 
 #### `plan-127` 三次盲评暴露的算法深度、模板与契约残余整改
-**状态**：待办。
+**状态**：进行中（已落地：通用 `ingest/mechanism_dossier.py` 机制/状态机档案、路径中间 `steps` 与 Go 字面量绑定、提示词/确定性 flows-tradeoffs 机制展开、`_llm_contract` 限定名与绝对断言/清理断言校正、`book_consistency` 模板窄化与占位/空标签/排序/事实/归属检查、词边界截断与 `：—` 清理及回归测试；确定性 r13 四语料 100 分/100% 覆盖/11/11 门禁（boltdb 2,740 非空行、机制 279/279、多跳 127）；两次完整 LLM 复跑已完成（`data/tmp/benchmarks/plan127-llm-{a,b}.json`，均 6 章/100% 覆盖/机制 279/279/`book_score` 100/判定门禁 11/11，但 `longform_rounds` 因机制坐标未入 `anchors` 白名单致 6/6 长文草稿拒收，两次 11/12），盲评包 `data/tmp/plan127-blind/` 已备好。仍开：修复长文机制坐标白名单回归与 ch2–5 空依赖列表、两名独立盲评复评 ≥80（待 blind re-score），未标完成。）
 
 **现状**：plan-126 整改后三次独立盲评 A/B 均为 64/95（≈67.4/100，仍低于 80）：单维下限已满足，但算法/状态机深度不足（freelist pending/release/rollback、node split/rebalance/spill、DB.mmap 增长、inline bucket 仅有名词）、模板句/重复块仍偏高、Open 失败分支全部 close 等残留事实错误、ch-5 错误/断引用、表格/引文中词截断与空标题；自动侧 A 长文契约误拒 `DB.Begin`（1 error）、B `book_consistency` 把“共同构成”判模板 boilerplate（各 11/12），生成草稿拒收 18/78 与 9/81。
 
@@ -255,6 +255,21 @@
 **前置**：无
 
 **事实位**：`docs/plan/blind-review-fixes-3/`。
+
+**整改结果**：新增 `ingest/mechanism_dossier.py` 从多跳/私有调用链、不变量/失败与完整方法摘录生成机制档案并接入确定性证据/提示词（含 `freelist.pending/release/rollback`、`node.split/rebalance/spill`、`DB.mmap/grow`、inline bucket、`Tx.Commit` 写路径、`Cursor.seek/search` 证据）；`_base.resolve_paths` 记录中间 `steps`，Go 适配器补 `var x = &T{}`/`x = &T{}` 绑定使私有/helper 链可解析；提示词与确定性文案不再断言“各步失败都 close”。契约侧接受事实命名空间限定名（`DB.Begin`、`freelist.pending`）与事实/摘录引用，收窄“只有”等连接词误报并拒绝 `仅为…入口`/未证实清理断言；一致性门禁改用共享模板句模式（正常“共同构成”不误判），新增空标签/`：—`/未证实清理/单位表降序/最大类型与文件断言/跨章归属检查。表格按规模降序、导读排名单调、最小包按行数、跨章索引列全主责章；截断改边界裁剪（`50% bu` 等消除）并修正英文句号后空格；新增/扩展契约、机制、一致性与黄金锁测试；四语料确定性 r13 报告 `data/tmp/benchmarks/plan127-r13-{boltdb,c,rust,retype}.json` 均 100 分/100% 覆盖/11/11 门禁（boltdb 6 章/2,740 非空行/1,318 坐标/机制 279/279 多跳 127/句长 40.9/重复 2.4%；Rust 3,469 非空行、retype 2,818、C 1,123）。真实 LLM 两次复跑已完成（2026-12-19 北京时间）：A/B 均 6 章/2,921/2,926 非空行/157 节/21 图/50 表/1,421/1,409 坐标/63 行/90,767 与 115,434 token/¥1.525563 与 ¥1.678227/194.466s 与 191.791s，覆盖 100%、机制 279/279（多跳 127）、`book_score` 100、`book_consistency` 0 矛盾、`source_refs` 1,355/1,343 全有效；章节生成契约仅各拒 2 项（A `sort.Interface`/`CLI`，B `之首`+`MVCC`/未证实清理+`meta.pageSize`），较 plan-126 的 18/9 大幅下降，`：—`/`50% bu`/`sizes.The`/旧错值/占位/空标题均 0；但 `longform_evidence` 新增 `mechanisms` 证据后任务 `anchors` 未收录机制坐标，`longform_apply._citation_problems` 将 6/6 长文草稿全部判为 `citations absent from the evidence`（0 findings、评审未运行、`longform_rounds` 失败，两次 11/12），另残留 ch2–5「依赖协作关系」列 12 条却无条目；手稿副本 `data/tmp/plan127-book-{a,b}/`、盲评包 `data/tmp/plan127-blind/`（映射包外 `data/tmp/plan127-blind-mapping.json`）已备好，盲评复评仍待执行（待 blind re-score）。
+
+#### `plan-128` 参照标定的机制优先成书方法重置
+**状态**：进行中（已落地：通用参照目标模块 `ingest/reference_brief.py`（机制档案/数据结构/关键流程/经典设计/风险优先级 + `expected_sections`/`diagram_types`）；章节骨架改为机制叙事在前、表图作为支撑附录（首节 `机制总览` 由参照 brief 生成，`chapter_plan` 规划证据附带 `reference_brief`）；`design_fallbacks` 流程叙事改为机制档案先行；语言包/模板/配置 schema/用户手册同步（模板版本 6→7，新增 `generation.max_mechanism_overviews`、`quality.narrative_ratio_min`、`quality.mechanism_sections_min`）；`book_quality`/基准报告新增叙述/结构比与 `reviewer_readiness` 读数及窄测试；四语料确定性前后基准均 `book_score` 100、判定门禁 11/11（boltdb 2,828 行/叙述比 0.557/就绪 100，C 1,134/0.518/100，Rust 3,567/0.595/100，H2 脚手架 24,432/0.710/94）；方法文档 `docs/plan/reference-method/` 与 plan-127/quality-validation 取代说明已写。仍开：两次完整 LLM 复跑与节点盲评 ≥80、长文与生成契约残余误拒、旧书 `deep_dive` 模板迁移、H2 大仓长句问题评估。）
+
+**现状**：plan-119～plan-127 的补丁式迭代把表格、索引与事实块堆在章节前半段，机制叙事被压到后半段，盲评长期停在 67–73 分；本次改为参照标定（外部参照书只作标定样例，不进入运行时）的机制优先成书，并以「快层断言 + 节点盲评」两层验证替代逐条补丁循环。第一评审节点已落地：参照 brief 派生机制/数据/流程/设计/风险优先级与章节结构期望，章首输出机制总览且包表/类型表/API 坐标/图示/依赖表移为支撑附录，确定性叙事以真实符号与 `文件:行号` 展开；`book_quality` 输出 `narrative_ratio`、`mechanism_sections`、`reviewer_readiness`；四语料确定性基准前后对比与残余风险记在主题文档。
+
+**动作**：按 `docs/plan/reference-method/` 执行剩余评审节点：两次完整 `--generate llm` 复跑（记录草稿接受率、长文审稿、成本与耗时）与两名独立盲评（按 `benchmark-rubric.md` 门槛）；同步旧书模板版本并处理 `deep_dive` 旧占位引用；复核生成契约对真实符号/断言的少量误拒；评估长章句长与机制总览/长文内容重叠。后续补丁不再回到 plan-119～127 的旧式逐条整改循环，新缺陷按机制缺口立到对应主题或本项下。
+
+**验收**：快层测试/ruff/架构/文档/配置/文件长度/plan 门禁绿且确定性四语料前后读数可复跑；评审节点层两次 LLM 复跑总分波动 ≤5、无新硬门禁失败，两名独立盲评总分 ≥80、无维度 <2、架构/覆盖 ≥3、样板 ≥3。
+
+**前置**：无（与 plan-127 为并行轨道，共享树合入前先跑快层门禁）。
+
+**事实位**：`docs/plan/reference-method/`；确定性报告 `data/tmp/benchmarks/plan128-{before,after}-{boltdb,c,rust,h2}.json`。
 
 ### P2 — 下一阶段就绪（条件满足即开工）
 

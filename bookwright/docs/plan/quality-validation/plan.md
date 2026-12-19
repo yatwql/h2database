@@ -4,7 +4,7 @@
 > 版本：v0.10-dev
 > 定位：**人工双盲评分与 LLM 稳定性验收**——本文只定义目标、动作与验收，不记设计细节。
 >
-> **状态：进行中**（已落地：plan-119 两次同代码独立完整 `--generate llm` 受控构建与两名独立盲评者 A/B 逐维评分；**盲评未通过**：两名评审者均远低于 80 阈值，暴露大量事实/图表/引用/样板缺陷；plan-125 整改后已完成两次同代码完整 LLM 受控复跑（A 10/11 门禁、B 11/11 门禁）并备好新匿名盲评包，第二次双盲复评仍低于 80；plan-126 整改后已完成两次完整 LLM 受控复跑（两次均 11/12 门禁、失败门禁不同）与新盲评包 `data/tmp/plan126-blind/`，仍待两名独立盲评者复评（待 blind re-score），未标完成。）
+> **状态：进行中**（已落地：plan-119 两次同代码独立完整 `--generate llm` 受控构建与两名独立盲评者 A/B 逐维评分；**盲评未通过**：两名评审者均远低于 80 阈值，暴露大量事实/图表/引用/样板缺陷；plan-125 整改后已完成两次同代码完整 LLM 受控复跑（A 10/11 门禁、B 11/11 门禁）并备好新匿名盲评包，第二次双盲复评仍低于 80；plan-126 整改后已完成两次完整 LLM 受控复跑（两次均 11/12 门禁、失败门禁不同）与新盲评包 `data/tmp/plan126-blind/`；plan-127 整改后已完成两次完整 LLM 受控复跑（两次均 11/12，判定门禁 11/11，但 `longform_rounds` 因机制坐标不在 `anchors` 白名单致 6/6 长文草稿拒收、0 评审）与新盲评包 `data/tmp/plan127-blind/`，仍待两名独立盲评者复评（待 blind re-score），未标完成。）
 
 ## 现状
 
@@ -136,13 +136,13 @@
 
 按 benchmark-rubric 组织两名独立盲评者对当前 boltdb LLM 生成书评分并记录；用当前工具链再跑一次完整 --generate llm 复跑对比分数/费用/时长/门禁与长文接受率；补记读数与失败项。
 
-已完成：plan-119 两次独立完整 `--generate llm` 复跑、读数对比、盲评包与两名独立评审者 A/B 逐维盲评（未达 §2.1 门槛）；plan-125 整改后再次完成两次完整 `--generate llm` 复跑（A/B 报告 `plan125-llm-{a,b}.json`）、缺陷复核与匿名盲评包 `data/tmp/plan125-blind/`；plan-126 整改后完成两次完整 `--generate llm` 复跑（A/B 报告 `plan126-llm-{a,b}.json`）与匿名盲评包 `data/tmp/plan126-blind/`。仍开：两名独立盲评者对 plan-126 匿名书稿复评 ≥80（待 blind re-score）；修复 A 长文契约误拒（`DB.Begin`）、B 一致性门禁模板句命中、长文模板退化与残留截断/空项。
+已完成：plan-119 两次独立完整 `--generate llm` 复跑、读数对比、盲评包与两名独立评审者 A/B 逐维盲评（未达 §2.1 门槛）；plan-125 整改后再次完成两次完整 `--generate llm` 复跑（A/B 报告 `plan125-llm-{a,b}.json`）、缺陷复核与匿名盲评包 `data/tmp/plan125-blind/`；plan-126 整改后完成两次完整 `--generate llm` 复跑（A/B 报告 `plan126-llm-{a,b}.json`）与匿名盲评包 `data/tmp/plan126-blind/`；plan-127 整改后完成两次完整 `--generate llm` 复跑（A/B 报告 `plan127-llm-{a,b}.json`）与匿名盲评包 `data/tmp/plan127-blind/`。仍开：两名独立盲评者对匿名书稿复评 ≥80（待 blind re-score）；修复 plan-127 机制坐标未入 `anchors` 白名单导致的长文 6/6 拒收回归并重跑长文、ch2–5 空依赖列表与生成契约残余误拒；plan-126 的 A 长文契约误拒、B 一致性模板句、截断与占位已由 plan-127 复跑确认修复或不再出现。
 
 ## 验收
 
 两次同代码 LLM 复跑总分波动 ≤5、无新硬门禁失败、自动长文无需兜底、两位盲评者总分 ≥80 且无维度 <2、架构/覆盖 ≥3；记录报告路径与证据。
 
-plan-119 自动部分已满足（`book_score` 100.0/100.0、门禁 11/11、长文 0 errors/0 rejected/0 repairs）；plan-125 复跑 `book_score` 仍 100.0/100.0、覆盖 100%，B 门禁 11/11、长文 0 errors，A 门禁 10/11（1 个长文草稿契约误拒），自动稳定性未全部满足；plan-126 复跑 `book_score` 100.0/100.0、覆盖 100%、机制覆盖 268/268 两次一致，但 A 长文契约误拒 `DB.Begin`（11/12）、B 一致性门禁命中通用模板句“共同构成”（11/12），自动稳定性仍未全部满足；双盲人工复评部分待两名评审者对 plan-126 新盲评包完成后补齐证据。
+plan-119 自动部分已满足（`book_score` 100.0/100.0、门禁 11/11、长文 0 errors/0 rejected/0 repairs）；plan-125 复跑 `book_score` 仍 100.0/100.0、覆盖 100%，B 门禁 11/11、长文 0 errors，A 门禁 10/11（1 个长文草稿契约误拒），自动稳定性未全部满足；plan-126 复跑 `book_score` 100.0/100.0、覆盖 100%、机制覆盖 268/268 两次一致，但 A 长文契约误拒 `DB.Begin`（11/12）、B 一致性门禁命中通用模板句“共同构成”（11/12），自动稳定性仍未全部满足；plan-127 复跑 `book_score` 100.0/100.0、覆盖 100%、机制覆盖 279/279（多跳 127）两次一致且 `book_consistency` 0 矛盾，但两次 `longform_rounds` 均因机制档案坐标不在 `anchors` 白名单把 6/6 长文草稿判为 `citations absent from the evidence`（11/12，判定门禁 11/11），自动稳定性仍未全部满足；双盲人工复评部分待两名评审者对 plan-126/plan-127 新盲评包完成后补齐证据。
 
 ## plan-126 整改后确定性复核（2026-12-19 北京时间）
 
@@ -183,6 +183,50 @@ plan-119 自动部分已满足（`book_score` 100.0/100.0、门禁 11/11、长�
 
 仍存问题（待复评与后续修复）：① A 的 `longform_rounds` 因真实方法 `DB.Begin` 被判 `identifiers absent from facts/excerpts`（与 plan-125 的 `freelist.pending` 同类；B 生成阶段 architecture 草稿也误拒 `freelist.pending`），生成草稿拒收 A 18/78、B 9/81（`section` 15/27 与 20/27，另有“只有/最大”绝对断言误拒）；② B 的 `book_consistency` 命中 LLM 长文通用模板句“共同构成”而失败，两次失败门禁不同，自动稳定性未全部满足；③ 长文模板退化仍在：A 4/18、B 2/18 块呈通用模板（A：ch1 flows、ch3 architecture、ch5 flows、ch6 flows；B：ch2 architecture、ch6 flows），与二次盲评报告的 A4/B2 相同；④ 截断/空项仍存：抽表单元格无省略号截断（`50% bu`、`...function return`、`...sorted o`），正文引用截断（`tx.go:16` ...`on the。`、`cursor.go:9` ...`all。`、`node.go:358` ...`sizes.The first node will。`），ch2–5 的“依赖协作关系”空标题，`：—` 占位 8 处；⑤ 核心机制长文覆盖仍不完整：`meta.write` 0 处、`Cursor.search` 0 处（仅路径表含 8 处 `search`），ch5 的 node split/spill/rebalance 落在路径表/架构段而非完整流程长文；⑥ ch1 候选类型表声称“按规模列出”但顺序为 DB 570→meta 45→Stats 29→`batch`（50 行）→Options 26，非行数单调排序；⑦ 两名独立盲评复评尚未执行（待 blind re-score）。
 
+## plan-127 整改后确定性复核（2026-12-19 北京时间）
+
+plan-127 整改后按 `core/book_benchmark.py --scaffold --generate deterministic` 复跑 boltdb/C/Rust/Python retype（报告 `data/tmp/benchmarks/plan127-r13-{boltdb,c,rust,retype}.json`）：四语料 `book_score` 100.0、覆盖 100.0%、判定门禁 11/11（`book_consistency` 0 矛盾），`longform_rounds` 无报告不计判定。boltdb 6 章/2,740 非空行/157 节/21 图/50 表/1,318 坐标/机制 279/279（多跳 127）/平均句长 40.9/重复句 16（2.4%）/长行 0；C 2 章/1,123 非空行/句长 36.7/重复 1.7%；Rust 7 章/3,469 非空行/句长 41.7/重复 1.3%；retype 6 章/2,818 非空行/句长 38.4/重复 1.4%。
+
+缺陷回归证据：`ingest/mechanism_dossier.py` 为每个章节生成含多跳链、落点、不变量/失败与完整方法摘录的机制档案，ch3 覆盖 `inlineable`/`Bucket.maxInlineBucketSize`、ch1/ch2 覆盖 `freelist.pending_count`/`release`/`rollback`、ch5 覆盖 `node.split` 等；确定性产物无 `：—`/`50% bu`/空依赖标题/非单调单位表，跨章索引列全主责章；`_llm_contract` 接受 `DB.Begin`/`freelist.pending` 等限定名并拒绝未证实清理断言，`book_consistency` 不再把正常“共同构成”判模板。**此次未运行真实 LLM 构建**（成本约束下仅做确定性基准与单测），自动误拒率与模板退化的真实改善需下一次完整 LLM 复跑确认；两名独立盲评复评 ≥80 仍待执行，plan-119/125/126/127 均保持进行中。
+
+## plan-127 整改后两次 LLM 复跑读数（2026-12-19 北京时间，待 blind re-score）
+
+用当前工作树（plan-127 整改）按 plan-119 同一命令执行两次独立完整 `--generate llm` 受控构建（仅 `--slug`/`--out` 不同；源快照同 `boltdb__bolt` commit `fd01fc79c553a8e99d512a07e8e0c63d4a3ccfc5`；默认路由 `deepseek-main`/模型 `deepseek-v4-flash`，0 失败行、无 fallback/请求补丁；两次并发执行、各自独立脚手架，运行后已清理）：
+
+- 命令：`core/book_benchmark.py --scaffold --source books/boltdb-source-code-analysis/srcref/boltdb__bolt --slug plan127-llm-a|b --language go --generate llm --out data/tmp/benchmarks/plan127-llm-a|b.json`
+- 报告/原始数据：`data/tmp/benchmarks/plan127-llm-{a,b}.json`、`plan127-llm-{a,b}-{longform.json,usage.jsonl,ledger.jsonl}`；汇总 `data/tmp/plan127-{a,b}-{summary,key,quality}.json`
+- 手稿副本：`data/tmp/plan127-book-a/`、`data/tmp/plan127-book-b/`（各含 `manuscript/` 与 `book.toml`）
+- 盲评包：`data/tmp/plan127-blind/`（`README.md`、`scores-template.md`、`packet-a/`、`packet-b/`，仅正文章节 + `back/glossary.md` + `back/index.md`，不含报告/门禁/映射/评分）；映射只存于 `data/tmp/plan127-blind-mapping.json`
+
+| 指标 | A（`plan127-llm-a`） | B（`plan127-llm-b`） | 判定 |
+| --- | --- | --- | --- |
+| 章节 | 6/6 | 6/6 | 一致 |
+| 非空行（总行；叙述/代码） | 2,921（3,865；1,661/796） | 2,926（3,875；1,666/796） | 章均 486.8/487.7；Δ5 行 |
+| 小节 / 图 / 表（表行） | 157 / 21 / 50（314） | 157 / 21 / 50（314） | 一致 |
+| 源码坐标 / 符号 | 1,421 / 75 | 1,409 / 75 | 基本一致（Δ12 坐标、符号一致） |
+| 覆盖（包/单元/API） | 100.0%（2/26/90） | 100.0%（2/26/90） | 无缺口 |
+| 调用机制（解析/总数 · 多跳 · 断链） | 279/279 · 127 · 0 | 279/279 · 127 · 0 | 与确定性 r13 一致 |
+| `book_score` | 100.0/100 | 100.0/100 | 波动 0（≤5） |
+| 基准门禁 | 11/12（判定门禁 11/11；`longform_rounds` 退出 1，6 errors） | 11/12（判定门禁 11/11；`longform_rounds` 退出 1，6 errors） | 判定门禁全过，两次同一长文门禁失败 |
+| 生成 LLM 行 / token（入/出） | 63 / 90,767（49,400/41,367） | 63 / 115,434（75,122/40,312） | 场景 chapter-draft 57、summary 6（长文 6 草稿失败后无 review） |
+| 费用（CNY） | ¥1.525563 | ¥1.678227 | 默认路由提供全部行 |
+| 总耗时（准备 + 门禁） | 194.466s（193.687 + 0.630） | 191.791s（191.023 + 0.612） | 均约 3.2 分钟 |
+| 章节生成草稿接受 | 54/56（`section` 25/26、architecture 6/6、flows 6/6、tradeoffs 5/6；lead/summary 全接受） | 54/56（`section` 26/26、architecture 6/6、flows 6/6、tradeoffs 4/6；lead/summary 全接受） | 仅各拒 2 项；账本合计 62 行接受 54/拒 8（含长文 6 拒收） |
+| 自动长文 | 6 任务 / 6 调用 / 0 findings / 6 errors / 0 accepted / 6 rejected | 6 任务 / 6 调用 / 0 findings / 6 errors / 0 accepted / 6 rejected | 全部因机制坐标不在 `anchors` 白名单被拒，评审未运行 |
+| `failures` / `gaps` | `longform_rounds`（`citations absent from the evidence`）/ 含该失败与 0 findings | `longform_rounds`（`citations absent from the evidence`）/ 含该失败与 0 findings | 均 1 项门禁失败 |
+
+两次用量全部由默认路由 `deepseek-main`（模型 `deepseek-v4-flash`，63/63 行）提供，0 失败行或估算失败行。`metrics.quality`：平均句长 38.9/38.5、超长行 3/4、重复句 16（1.2%）/13（0.9%）、术语最少/总 23/220 与 23/222、练习 24/24、章长 392–661（均 486.8）/393–658（均 487.7）、坐标最少 186/187、`book_quality` problems 0/0；`source_refs` A 1,355/1,355、B 1,343/1,343；`book_consistency` A/B 均 0 矛盾。
+
+与 plan-126 对照：非空行 2,668/2,710→2,921/2,926、坐标 1,216/1,228→1,421/1,409、机制 268/121→279/127，结构保持 6 章/157 节/21 图/50 表；`book_consistency` 由 A 0/B 1 变为两次 0；章节生成契约拒收由 18/9 降至各 2（A `sort.Interface`、`CLI`；B `之首`+`MVCC`、未证实清理+`meta.pageSize`）；但长文由 plan-126 的 A 5 accepted/1 error、B 6 accepted/0 error 退化为两次 0 accepted/6 errors：`ingest/longform_evidence.py` 将 `mechanisms` 纳入证据并把机制档案坐标送入提示词，而任务 `anchors` 白名单只取 `evidence["anchors"]`（units/paths/invariants/failures），`longform_apply._citation_problems` 把 LLM 引用的真实机制坐标（如 `db.go:698`、`freelist.go:111`、`tx.go:457`）全部判为不在证据，长文三节回退确定性文本、评审（findings）未运行。
+
+盲评缺陷复核（A/B 同见）：旧错值 656/837/774/932/4,953/26 文件 0 处；规模统一 24 生产文件/6,305 行（`bolt` 23/4,564、`cmd/bolt` 1/1,741）；正文 0 处 `testing`/`_test.go`/`main_test`；`职责一句话` 0 处、`：—` 0 处（plan-126 为 8）、`50% bu`/`sizes.The` 0 处、词中截断与空标题 0 处（`sorted o` 仅命中合法 “sorted order”）、未证实清理断言 0 处、`未记录生产调用路径/类型边` 0 处；术语表 132 条、索引 77 主/94 子/42 参见且重复 0；机制词频显著上升（split 19/16、spill 10/8、rebalance 24/22、Commit 51/54、`meta.write` 1/1、freelist 251/235、search 33/32、pending 37/25、rollback 6/6、inlineable 5/3、mmap 25/24）。
+
+仍存问题（待修复与复评）：① 机制坐标未纳入长文 `anchors` 白名单导致两次全部 6 个长文草稿被拒（`longform_rounds` 失败、0 评审/0 findings），长文 LLM 内容实际未进入手稿（回退确定性机制块）；② ch2–5「依赖协作关系」列 “共 12 条，按引用次数列出：” 却无条目（跨章去重删掉与 ch1 重复的依赖行，A/B 各 4 处）；③ 生成契约仍误拒少量真实符号/断言（A `sort.Interface`、`CLI`；B `之首`/`MVCC`/未证实清理/`meta.pageSize`）；④ A/B token 与费用差异（90,767 vs 115,434；¥1.525563 vs ¥1.678227）主要来自 prompt token（49,400 vs 75,122）而调用数一致；⑤ 两名独立盲评复评尚未执行（待 blind re-score）。
+
 ## 事实位
 
-`docs/plan/quality-validation/`；报告与盲评包见 `data/tmp/benchmarks/plan119-llm-{a,b}.json`、`data/tmp/plan119-blind/`、`data/tmp/benchmarks/plan125-llm-{a,b}.json`、`data/tmp/plan125-book-{a,b}/`、`data/tmp/plan125-blind/`、`data/tmp/benchmarks/plan126-llm-{a,b}.json`、`data/tmp/plan126-book-{a,b}/`、`data/tmp/plan126-blind/`。
+`docs/plan/quality-validation/`；报告与盲评包见 `data/tmp/benchmarks/plan119-llm-{a,b}.json`、`data/tmp/plan119-blind/`、`data/tmp/benchmarks/plan125-llm-{a,b}.json`、`data/tmp/plan125-book-{a,b}/`、`data/tmp/plan125-blind/`、`data/tmp/benchmarks/plan126-llm-{a,b}.json`、`data/tmp/plan126-book-{a,b}/`、`data/tmp/plan126-blind/`、`data/tmp/benchmarks/plan127-llm-{a,b}.json`、`data/tmp/plan127-book-{a,b}/`、`data/tmp/plan127-blind/`、`data/tmp/plan127-blind-mapping.json`、`data/tmp/benchmarks/plan127-r13-{boltdb,c,rust,retype}.json`。
+
+## plan-128 方法重置取代说明
+
+plan-119～plan-127 的「盲评→逐条补丁→复跑」循环由 plan-128 取代：新生成目标为参照标定的机制优先成书（`docs/plan/reference-method/plan.md`），验证分两层——快层无 LLM 断言（机制叙事/坐标/样板/比例/一致性）与评审节点层独立双盲评分（`benchmark-rubric.md` 门槛不变）。本节已有的 plan-119～plan-127 读数保留为历史对照；后续复跑与盲评不再针对旧式表格式骨架，按 plan-128 评审节点执行，并同步记录机制叙事是否进入 LLM 长文、`longform_rounds` 与成本/耗时。
