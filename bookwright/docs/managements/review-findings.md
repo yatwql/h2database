@@ -4,7 +4,7 @@
 > 版本：v0.10-dev
 > 定位：**问题台账**——发现了什么、怎么修、修到哪；不记设计决策（看
 > `technical.md`），不复述变更清单（看 `changelog.md`）。
-> **编号源**：`rf-next = 409`（新增问题提出后取此编号，写入后更新为 +1；已用最大 rf-408，
+> **编号源**：`rf-next = 410`（新增问题提出后取此编号，写入后更新为 +1；已用最大 rf-409，
 > 递增保证唯一，归档不回收。编号与 `plan.md` 的 `plan-N` 是两套，互不占用）
 
 **状态词只有四个**：`待处理`（未开工；含 H1/H2/H3 分档与文件膨胀登记）、`进行中`（已有
@@ -73,6 +73,7 @@
 | rf-406 | **删除书籍后遗留书级 CI 文件与失效 `.active` 无人清理** | 启动时 `core.book_choice.cleanup_stale()` 删除无对应书目录的 `book-*-content.yml` 并修复/清理失效 `.active`（唯一书时改指向它，多书/无书时移除）；CLI/TUI/Web 启动入口统一调用并把结果写入日志与界面 | `core/book_choice.py`、`app/{cli,tui,web}.py` 与 `test_core_scaffold_branches.py` | 已修复／已核销 · 清理/修复/可见提示用例通过 |
 | rf-407 | **`book_consistency` 把源码注释里的 `§9` 误判为章节引用** | 生成侧把源码注释/不变量/失败文本用「」引用；门禁侧先去掉围栏、多行「…」引文与源码事实表行，再按 `§N.M` 查章节标题 | `audit/book_consistency.py`、`ingest/design_fallbacks.py`、`ingest/reference_brief.py`、`ingest/design_sections.py` 与 `test_audit_book_consistency.py`、`test_lib_prose_dedupe.py` | 已修复／已核销 · retype 确定性基准门禁 11/11，引文保护测试通过 |
 | rf-408 | **模板尾句跨章重复、未注释单元占位与机制叙事重复** | 去重按归一化 `split_sentence_list` 句界取键并跨章生效；`source_model.unit_responsibility` 用声明/入口/调用关联事实替代占位；机制叙事按角色分工（拓扑/多入口 `chains`/约束），落点按 owner 分组、分号分段并保护引文/证据行 | `lib/_prose_dedupe.py`、`lib/_prose_format.py`、`lib/_sentences.py`、`ingest/source_model.py`、`ingest/mechanism_dossier.py`、`ingest/design_fallbacks.py`、`ingest/design_sections.py`、`ingest/reference_brief.py` 与 `test_lib_prose_dedupe.py`、`test_ingest_reference_method.py`、`test_core_book_benchmark.py` | 已修复／已核销 · 五语料确定性基准 `book_score` 100、门禁 11/11，回归断言通过 |
+| rf-409 | **长文审稿入口放在源码成书主流程屏且描述未提示模型计费**：TUI「源码 → 手稿」屏第 5 行为 `longform-review`，与确定性的 1-2 相邻且标签只写「长文审稿」，用户易误以为是零成本检查或重复执行（1-1 已自动后置同一审稿） | 把 `longform-review` 移入质量屏第 3 行（7-3，紧随同为手稿检查的 7-2），标签精简为「LLM 长文审稿（计费）」；动作描述同步标注 LLM 与计费；更新 TUI/菜单测试与手册 | `src/python/core/menu.py`、`src/python/core/actions.py`、`src/test/test_core_menu.py`、`src/test/test_app_tui_interaction.py`、`docs/manuals/how-to-use-tui.md` 等 | 已修复／已核销 · 菜单测试断言源屏无 `longform-review`、质量屏 3 行为该动作且标签含 LLM/计费；TUI 交互按键 7-3 触发通过 |
 
 本版本的已修复条目已归档：见 [`archived_review-findings.0.9.md`](../archive/v0.9/archived_review-findings.0.9.md)。
 

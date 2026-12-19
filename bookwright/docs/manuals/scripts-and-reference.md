@@ -392,7 +392,7 @@ LLM 客户端、版式与字体、基线与快照的存储。脚本一律经 `_c
 | 给整本书打质量分 | `audit/book_score.py [--json]` |
 | 跑陌生仓库成书质量基准并出报告 | `src/python/core/book_benchmark.py --book books/<书标识> --out data/tmp/benchmarks/<名>.json`；从源码树新建临时书并确定性生成用 `--scaffold --source <源码树> --slug <名> --generate deterministic`；人工评分按基准评分表逐维记录 |
 | 三视角多轮审稿 | `core/review_rounds.py [--chapter <文件>] [--lens technical,structure,reader] [--rounds N]` |
-| 长文起草、审稿与有界修复 | `bookctl longform-review`（CLI/TUI 源屏 `5`/Web 按钮同源），或 `core/longform_rounds.py [--chapter <文件>] [--section <种类或标题>] [--rounds N] [--dry-run] [--json]`（只读报告） |
+| 长文起草、审稿与有界修复 | `bookctl longform-review`（CLI/TUI 质量屏 `3`/Web 按钮同源；LLM 计费动作），或 `core/longform_rounds.py [--chapter <文件>] [--section <种类或标题>] [--rounds N] [--dry-run] [--json]`（只读报告） |
 
 ## 按需执行的工具脚本
 

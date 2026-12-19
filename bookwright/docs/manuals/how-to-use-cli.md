@@ -63,7 +63,7 @@ python bookwright/src/python/core/template_sync.py --dry-run  # 预览将补齐�
 python bookwright/src/python/core/template_sync.py --json     # 结构化摘要
 python bookwright/src/python/core/rebuild_book.py --force     # 重建当前活动书（先确认保留项与刷新范围）
 python bookwright/src/python/core/longform_rounds.py --chapter <章节文件> --section flows --rounds 2 --dry-run  # 长文起草/审稿/修复预览（只读报告）
-python bookwright/src/python/app/cli.py longform-review  # 与 TUI 源屏第 5 行/Web 按钮同一条有界只读审稿
+python bookwright/src/python/app/cli.py longform-review  # 与 TUI 质量屏第 3 行（7-3，LLM 计费）/Web 按钮同一条有界只读审稿
 
 ```
 
