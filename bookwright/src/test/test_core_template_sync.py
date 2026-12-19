@@ -363,6 +363,23 @@ class TemplateSyncTest(TemplateSyncBase):
         self.assertIn("invalid JSON", json.loads(out)["error"])
 
 
+class LegacyDeepDiveSyncTest(TemplateSyncBase):
+    def test_old_deep_dive_fixed_section_ref_migrates_to_role_ref(self):
+        templates_path = self.path("data", "templates", "templates.toml")
+        with open(templates_path, "w", encoding="utf-8") as fh:
+            fh.write(
+                'map_intro = "自定义开场白"\n'
+                'types_intro = "自定义类型说明"\n'
+                'deep_dive = ["- 入口坐标见 §{num}.3（第{num}章）。"]\n'
+            )
+        self.sync.sync_book(self.root)
+        with open(templates_path, encoding="utf-8") as fh:
+            templates = tomllib.loads(fh.read())
+        line = templates["deep_dive"][0]
+        self.assertIn("{api_ref}", line)
+        self.assertNotIn("§{num}.3", line)
+
+
 class ContainerLayoutSyncTest(TemplateSyncBase):
     def test_container_book_syncs_into_meta_dirs_and_shared_language_dir(self):
         tree = os.path.join(self.tmp.name, "tree")
