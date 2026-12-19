@@ -221,8 +221,21 @@ def _appendix_sections(cn: int, packages: dict, ctx: dict, out: list[str], numbe
     return next_no
 
 
+def _support_group_label() -> str:
+    """Heading of the grouped support tail (narrative label lives in templates.toml)."""
+    try:
+        return str(_config.templates().get("support_group") or "回顾与导航")
+    except Exception:
+        return "回顾与导航"
+
+
 def _support_sections(cn: int, packages: dict, ctx: dict, out: list[str], number: int) -> None:
-    """Pitfalls, terms, summary/exercises, checklist/cross-index/further extensions."""
+    """Pitfalls, optional terms, then one grouped top-level support heading.
+
+    The support tail (summary, exercises, checklist, cross-index, further reading) is
+    one chapter-navigation group: one top-level heading with one numbered subheading
+    per role, so a chapter does not end in five peer top-level sections.
+    """
     out += _pitfalls_sections(cn, ctx, number)
     number += 1
     terms, next_no = lead_sections.term_sections(
@@ -231,9 +244,23 @@ def _support_sections(cn: int, packages: dict, ctx: dict, out: list[str], number
     if terms:
         out += terms
         number = next_no
-    out += _summary_sections(cn, packages, ctx, number)
-    number += 2
-    out += _checklist_sections(cn, packages, ctx, number, checklist_no=number)
+    group_no = number
+    blocks = [
+        _summary_sections(cn, packages, ctx, group_no),
+        _checklist_sections(cn, packages, ctx, group_no, checklist_no=group_no),
+    ]
+    grouped: list[str] = []
+    index = 0
+    for block in blocks:
+        for line in block:
+            if line.startswith(f"## {cn}."):
+                index += 1
+                rest = line[3:].split(" ", 1)
+                title = rest[1] if len(rest) > 1 else ""
+                grouped.append(f"### {cn}.{group_no}.{index} {title}")
+            else:
+                grouped.append(line)
+    out += [f"## {cn}.{group_no} {_support_group_label()}", "", *grouped]
 
 
 def _sections(

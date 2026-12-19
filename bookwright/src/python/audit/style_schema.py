@@ -64,6 +64,7 @@ KNOWN_TEMPLATES = {
     "narrative_constraints_subhead",
     "narrative_excerpt_subhead",
     "narrative_excerpt_lead",
+    "support_group",
 }
 KNOWN_TOP = {
     "_note",
