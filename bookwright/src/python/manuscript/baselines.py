@@ -98,6 +98,10 @@ KNOWN = {
         "audit/code_density.py",
         "每章符号与坐标密度的记录值（只许升）与代码块占比（只许降）",
     ),
+    "shape.json": (
+        "audit/book_quality.py",
+        "每章结构形态读数记录：二级节、三级节、代码围栏与表行（对照生成形态区间）",
+    ),
     "chapter-lines.json": (
         "audit/book_quality.py",
         "正文每文件非空行数的记录值（只许长 max_chapter_growth_pct），附录不在内",

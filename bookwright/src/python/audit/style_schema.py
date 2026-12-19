@@ -51,6 +51,19 @@ KNOWN_TEMPLATES = {
     # whole paragraphs the book keeps as tokens: the tool credit, the disclaimer
     "tokens",
     "term_line",
+    # numbered subheadings and excerpt lead inside mechanism narrative sections
+    "narrative_overview_subhead",
+    "narrative_flow_subhead",
+    "narrative_flow_evidence_subhead",
+    "narrative_tradeoff_subhead",
+    "narrative_design_evidence_subhead",
+    "narrative_tradeoff_points_subhead",
+    "narrative_design_subhead",
+    "narrative_types_subhead",
+    "narrative_paths_subhead",
+    "narrative_constraints_subhead",
+    "narrative_excerpt_subhead",
+    "narrative_excerpt_lead",
 }
 KNOWN_TOP = {
     "_note",

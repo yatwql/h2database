@@ -31,6 +31,42 @@ from ingest.design_fallbacks import (
 from lib import _excerpt, _mdutil
 from lib._lazy import config as _config
 
+
+def _excerpt_limit() -> int:
+    """How many source excerpts one narrative section may carry."""
+    return max(0, int((_config.POLICY.get("generation") or {}).get("max_section_excerpts", 3) or 0))
+
+
+def _narrative_label(key: str, default: str) -> str:
+    """A narrative subheading/label from templates.toml, with the built-in wording as fallback."""
+    try:
+        value = _config.templates().get(key)
+    except Exception:
+        value = None
+    return str(value or default)
+
+
+def _subheading(cn: int, number: int, index: int, title_key: str, default: str) -> str:
+    return f"### {cn}.{number}.{index} {_narrative_label(title_key, default)}"
+
+
+def _excerpt_lines(cn: int, number: int, index: int, units: list, *, intro: str = "") -> list[str]:
+    """A numbered source-excerpt subsection: real fenced blocks, at most the configured limit."""
+    out: list[str] = []
+    for unit in units:
+        if len([row for row in out if row.startswith("```")]) // 2 >= _excerpt_limit():
+            break
+        block = excerpt_block(unit)
+        if not block:
+            continue
+        if not out:
+            out += [_subheading(cn, number, index, "narrative_excerpt_subhead", "源码摘录"), ""]
+            if intro:
+                out += [intro, ""]
+        label = unit.get("anchor") or unit.get("name") or ""
+        out += [str(_config.templates().get("narrative_excerpt_lead") or "以下摘录对应 `{label}`，用于核对实现与职责摘要是否一致：").format(label=label), "", *block, ""]
+    return out
+
 UNKNOWN_CELL = _mdutil.UNKNOWN_CELL
 
 
@@ -665,9 +701,12 @@ def flows_section(
     drafted = prose_fn("flows", flows_fallback(evidence), **_prompt_facts(ctx, evidence))
     out = [f"## {cn}.{number} 关键流程与协作机制", ""]
     out += [intro, ""] if intro else []
+    out += [_subheading(cn, number, 1, "narrative_flow_subhead", "机制综述"), ""]
     out += ["<!-- longform:flows -->", drafted, "<!-- /longform:flows -->", ""]
+    out += [_subheading(cn, number, 2, "narrative_flow_evidence_subhead", "调用链与依赖证据"), ""]
     out += mark("flows-evidence", _flow_evidence_lines(cn, evidence))
     out.append("")
+    out += _excerpt_lines(cn, number, 3, list(evidence.get("units") or []))
     return out
 
 
@@ -686,9 +725,10 @@ def tradeoffs_section(
     drafted = prose_fn("tradeoffs", tradeoffs_fallback(evidence), **_prompt_facts(ctx, evidence))
     out = [f"## {cn}.{number} 经典设计与权衡", ""]
     out += [intro, ""] if intro else []
+    out += [_subheading(cn, number, 1, "narrative_tradeoff_subhead", "设计取舍综述"), ""]
     out += ["<!-- longform:tradeoffs -->", drafted, "<!-- /longform:tradeoffs -->", ""]
 
-    lines: list[str] = ["**核心设计证据**", ""]
+    lines: list[str] = [_subheading(cn, number, 2, "narrative_design_evidence_subhead", "核心设计证据"), ""]
     units = evidence.get("units") or []
     if units:
         for unit in units[:8]:
@@ -706,9 +746,10 @@ def tradeoffs_section(
             )
     else:
         lines.append(f"第{cn}章未记录可列出的实质类型单元。")
-    lines += ["", "**权衡与约束要点**", "", *_tradeoff_bullets(evidence)]
+    lines += ["", _subheading(cn, number, 3, "narrative_tradeoff_points_subhead", "权衡与约束要点"), "", *_tradeoff_bullets(evidence)]
     out += mark("tradeoffs-evidence", lines)
     out.append("")
+    out += _excerpt_lines(cn, number, 4, units)
     return out
 
 
@@ -763,6 +804,8 @@ def design_section(
     out = [
         heading,
         "",
+        _subheading(cn, number, 1, "narrative_design_subhead", "证据约束综述"),
+        "",
         "<!-- longform:architecture -->",
         drafted,
         "<!-- /longform:architecture -->",
@@ -770,7 +813,7 @@ def design_section(
     ]
 
     units = evidence.get("units") or []
-    out += ["**核心类型与证据坐标**", ""]
+    out += [_subheading(cn, number, 2, "narrative_types_subhead", "核心类型与证据坐标"), ""]
     if units:
         for unit in units:
             summary = _clip(unit.get("summary") or "", 120)
@@ -789,7 +832,7 @@ def design_section(
     out.append("")
 
     paths = evidence.get("paths") or []
-    out += ["**关键协作路径**", ""]
+    out += [_subheading(cn, number, 3, "narrative_paths_subhead", "关键协作路径"), ""]
     if paths:
         out += [
             f"- `{row['entry']}`（`{row['entry_anchor']}`）→ `{row['sink']}`"
@@ -800,22 +843,34 @@ def design_section(
         out.append(f"第{cn}章源码清单未记录可解析的生产调用路径。")
     out.append("")
 
-    out += mark("design-risks", ["**设计约束与风险要点**", "", *_risk_bullets(evidence)])
+    out += mark(
+        "design-risks",
+        [_subheading(cn, number, 4, "narrative_constraints_subhead", "设计约束与风险要点"), "", *_risk_bullets(evidence)],
+    )
     out.append("")
     render_excerpt = excerpt_lines or excerpt_block
-    if units:
-        block = render_excerpt(units[0])
-        if block:
-            unit = units[0]
+    shown = 0
+    for unit in units:
+        if shown >= _excerpt_limit():
+            break
+        block = render_excerpt(unit)
+        if not block:
+            continue
+        if shown == 0:
+            out += [_subheading(cn, number, 5, "narrative_excerpt_subhead", "源码摘录"), ""]
+        out += [
+            f"以下摘录对应 `{unit['anchor']}`，用于核对实现与注释摘要是否一致：",
+            "",
+            *block,
+            "",
+        ]
+        if shown == 0:
             out += [
-                f"以下摘录对应 `{unit['anchor']}`，用于核对实现与注释摘要是否一致：",
-                "",
-                *block,
-                "",
                 (
                     f"该摘录来自 `{unit['name']}` 的主入口附近，阅读时先对照上文的职责判断，"
                     "再沿调用路径核对参数与返回值。"
                 ),
                 "",
             ]
+        shown += 1
     return out
