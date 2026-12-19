@@ -57,10 +57,10 @@
 
 | 对象 | 文件 | 非空行/章 | 二级节/章 | 三级节/章 | 代码围栏/章 | 表行/章 | 叙述/结构比 |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| 参照书 H2 | 11 章文件（另 2 附录） | 3,179 | 12.45 | 34.0 | 89.09 | 129.73 | 0.16 |
+| 参照书 H2 | 13（含 2 附录） | 2,818.5 | 11.31 | 30.92 | 74.92 | 120.38 | 0.16 |
 | 生成书 boltdb（当前确定性） | 6 | 460.8 | 24.17 | 2.0 | 5.17 | 52.5 | 0.55 |
 
-**形态区间（生成稿目标，按参照方向，不追总行数）**：二级节 6–14/章；三级节 ≥10/章（参照 34）；代码/图示围栏 ≥10/章（参照 89）；表行 ≤130/章；平均句长 35–45；重复句比 ≤1%；章均无 <150 非空行薄章。**不采纳为参照区间**：`narrative_ratio` 与 `mechanism_sections`——参照书为图/代码密集（0.164）、标题族不同（0），现有量具对人工参照书失真，只保留为生成稿内部基线；评审就绪度改用上述结构形状读数（或校准量表后重定）。评分量表校准待两名独立评审者对参照样评分；未评分前不启动 LLM 复跑与盲评（零模型成本）。
+**形态区间（生成稿目标，按参照方向，不追总行数）**：二级节 6–14/章；三级节 ≥10/章（参照 30.92）；代码/图示围栏 ≥10/章（参照 74.92）；表行 ≤130/章；平均句长 35–45；重复句比 ≤1%；章均无 <150 非空行薄章。**不采纳为参照区间**：`narrative_ratio` 与 `mechanism_sections`——参照书为图/代码密集（0.164）、标题族不同（0），现有量具对人工参照书失真，只保留为生成稿内部基线；评审就绪度改用上述结构形状读数（或校准量表后重定）。评分量表校准待两名独立评审者对参照样评分；未评分前不启动 LLM 复跑与盲评（零模型成本）。
 
 ## 当前确定性读数
 
@@ -90,4 +90,4 @@
 
 ## 事实位
 
-`docs/plan/reference-method/`；参照书基准 `data/tmp/benchmarks/plan128-h2-reference.json` 与形态剖面 `data/tmp/benchmarks/plan128-shape-profile.json`；确定性报告 `data/tmp/benchmarks/plan128-{before,after}-{boltdb,c,rust,h2}.json` 与 `data/tmp/benchmarks/plan129-{before,after}-{boltdb,c,rust,retype,h2}.json`；参照实现 `src/python/ingest/reference_brief.py`、`ingest/mechanism_dossier.py`、`ingest/chapter_body.py`、`ingest/design_fallbacks.py`；质量读数 `audit/book_quality.py`、`core/book_benchmark.py`；测试 `src/test/test_ingest_reference_method.py`、`test_lib_prose_dedupe.py`、`test_audit_book_consistency.py`、`test_core_book_benchmark.py`。
+`docs/plan/reference-method/`；参照书基准 `data/tmp/benchmarks/plan128-h2-reference.json`、形态报告 `data/tmp/benchmarks/plan128-h2-shape.json` 与 `data/tmp/benchmarks/plan128-boltdb-current-shape.json`；确定性报告 `data/tmp/benchmarks/plan128-{before,after}-{boltdb,c,rust,h2}.json` 与 `data/tmp/benchmarks/plan129-{before,after}-{boltdb,c,rust,retype,h2}.json`；参照实现 `src/python/ingest/reference_brief.py`、`ingest/mechanism_dossier.py`、`ingest/chapter_body.py`、`ingest/design_fallbacks.py`；质量读数 `audit/book_quality.py`、`core/book_benchmark.py`；测试 `src/test/test_ingest_reference_method.py`、`test_lib_prose_dedupe.py`、`test_audit_book_consistency.py`、`test_core_book_benchmark.py`。
