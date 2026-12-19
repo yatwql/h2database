@@ -1101,9 +1101,9 @@ class ClassicDesignSectionTest(SectionsCase):
         self.assertIn("Engine0.start", section)
         self.assertIn("org/example/core/Engine0.java:20", section)
         self.assertIn("checksum mismatch", section)
-        self.assertIn("**核心类型与证据坐标**", section)
-        self.assertIn("**关键协作路径**", section)
-        self.assertIn("**设计约束与风险要点**", section)
+        self.assertIn("### 1.2.2 核心类型与证据坐标", section)
+        self.assertIn("### 1.2.3 关键协作路径", section)
+        self.assertIn("### 1.2.4 设计约束与风险要点", section)
         self.assertIn("<!-- generated:design-risks -->", section)
 
     def test_design_section_uses_the_architecture_prose_kind_when_enabled(self):
