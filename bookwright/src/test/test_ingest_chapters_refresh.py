@@ -97,7 +97,7 @@ class RefreshBlocksTest(unittest.TestCase):
     def test_prose_outside_the_markers_survives_verbatim(self):
         old = self.chapters.render_chapter(self.chapter(120))
         prose = "这是作者自己写的一段正文，刷新事实块时一个字都不该动。"
-        injected = old.replace("## 1.1 模块版图", prose + "\n\n## 1.1 模块版图", 1)
+        injected = old.replace("## 1.6 模块版图", prose + "\n\n## 1.6 模块版图", 1)
         refreshed, _removed, _added = self.factblocks.refresh_blocks(
             injected, self.chapters.render_chapter(self.chapter(480))
         )
@@ -175,7 +175,7 @@ class RiskBlockRefreshTest(unittest.TestCase):
     def test_a_moved_row_changes_the_block_and_nothing_else(self):
         old = self.chapters.render_chapter(self.chapter(2))
         prose = "作者写在这句话后面的是自己的判断：CRC 校验通过不代表内容正确。"
-        injected = old.replace("## 1.3.4 失败路径", prose + "\n\n## 1.3.4 失败路径", 1)
+        injected = old.replace("## 1.8.4 失败路径", prose + "\n\n## 1.8.4 失败路径", 1)
         refreshed, _removed, _added = self.factblocks.refresh_blocks(
             injected, self.chapters.render_chapter(self.chapter(3)))
         self.assertIn(prose, refreshed)
@@ -373,7 +373,7 @@ class DefaultModeTest(unittest.TestCase):
         prose = "作者写的一段正文。"
         rendered = self.chapters.render_chapter(self.chapter)
         with open(self.path(), "w", encoding="utf-8") as fh:
-            fh.write(rendered.replace("## 1.1 模块版图", prose + "\n\n## 1.1 模块版图", 1))
+            fh.write(rendered.replace("## 1.6 模块版图", prose + "\n\n## 1.6 模块版图", 1))
         self.chapter["source_lines"] = 900
         self.chapter["packages"] = {"org.example": package(900)}
 

@@ -178,7 +178,14 @@
      "hops": 1,
      "sink": "Widget.describe",
      "sink_line": 12,
-     "sink_rel": "pkg/widget.py"
+     "sink_rel": "pkg/widget.py",
+     "steps": [
+      {
+       "call": "Widget.describe",
+       "line": 12,
+       "rel": "pkg/widget.py"
+      }
+     ]
     }
    ],
    "public_classes": [

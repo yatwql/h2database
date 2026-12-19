@@ -61,6 +61,7 @@ PATH_KEYS = {
     "sink_rel",
     "sink_line",
     "hops",
+    "steps",
     "broken_at",
 }
 

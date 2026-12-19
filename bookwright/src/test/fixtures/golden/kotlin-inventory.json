@@ -107,7 +107,14 @@
      "hops": 1,
      "sink": "Registry.lookup",
      "sink_line": 22,
-     "sink_rel": "src/main/kotlin/com/example/Widget.kt"
+     "sink_rel": "src/main/kotlin/com/example/Widget.kt",
+     "steps": [
+      {
+       "call": "Registry.lookup",
+       "line": 22,
+       "rel": "src/main/kotlin/com/example/Widget.kt"
+      }
+     ]
     }
    ],
    "public_classes": [

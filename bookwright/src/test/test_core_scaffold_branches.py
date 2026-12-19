@@ -497,7 +497,7 @@ class DefaultPackageTest(unittest.TestCase):
             self.assertIn(key, templates)
         self.assertIn("longform_review = true", book)
         self.assertIn("longform_rounds = 1", book)
-        self.assertIn("template_version = 6", book)
+        self.assertIn("template_version = 7", book)
 
     def test_the_packaged_default_package_is_complete(self):
         for name in (

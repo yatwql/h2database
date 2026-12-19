@@ -227,6 +227,48 @@ class BookConsistencyTest(Base):
         self.assertIn("empty-item", codes)
         self.assertIn("half-explanation", codes)
 
+    def test_normal_common_phrase_is_not_boilerplate_but_empty_label_and_placeholder_fail(
+        self,
+    ) -> None:
+        self.setup_clean()
+        text = _chapter_1().replace(
+            "## 1.4 本章小结", "## 1.4 本章小结\n\n这些包共同构成对外契约。"
+        )
+        self.put("data/manuscript/ch1-test.md", text)
+        code, report = self.report()
+        self.assertEqual(code, 0, report["violations"])
+        bad = text.replace(
+            "## 1.4 本章小结",
+            "## 1.4 本章小结\n\n**依赖协作关系**\n\n\n**流程约束与失败点**\n\n**x**",
+        ).replace(
+            "详见 §1.2 与 §1.3.5。",
+            "详见 §1.2 与 §1.3.5；职责：—。\n\nOpen 任一环节失败都走 db.close() 回滚。",
+        )
+        self.put("data/manuscript/ch1-test.md", bad)
+        code, report = self.report()
+        self.assertEqual(code, 1)
+        codes = {item["code"] for item in report["violations"]}
+        self.assertIn("empty-heading", codes)
+        self.assertIn("placeholder-dash", codes)
+        self.assertIn("unproven-cleanup-claim", codes)
+        self.assertNotIn("boilerplate-prose", codes)
+
+    def test_unsorted_unit_table_and_largest_type_claim_fail(self) -> None:
+        self.setup_clean()
+        text = _chapter_1().replace(
+            "| `DB` | 60 | 2 | db |\n| `Node` | 40 | 2 | node |",
+            "| `Node` | 40 | 2 | node |\n| `DB` | 60 | 2 | db |",
+        ).replace(
+            "项目内依赖 0 个",
+            "最大类型 `Node`；项目内依赖 0 个",
+        )
+        self.put("data/manuscript/ch1-test.md", text)
+        code, report = self.report()
+        self.assertEqual(code, 1)
+        codes = {item["code"] for item in report["violations"]}
+        self.assertIn("table-order", codes)
+        self.assertIn("fact-claim", codes)
+
     def test_no_inventory_skips_cleanly(self) -> None:
         code, report = self.report()
         self.assertEqual(code, 0)

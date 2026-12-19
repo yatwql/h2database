@@ -452,11 +452,11 @@ class RiskSectionTest(SectionsCase):
         text = self.chapters.render_chapter(
             {"file": "ch1-test.md", "source_lines": 80, "packages": packages}
         )
-        self.assertIn("## 1.3.4 失败路径", text)
+        self.assertIn("## 1.8.4 失败路径", text)
         self.assertIn("<!-- generated:failure -->", text)
-        self.assertIn("## 1.3.5 不变量", text)
+        self.assertIn("## 1.8.5 不变量", text)
         self.assertIn("<!-- generated:invariants -->", text)
-        self.assertNotIn("## 1.3.6", text)
+        self.assertNotIn("## 1.8.6", text)
 
     def test_a_chain_that_both_ends_are_in_the_tree_gets_its_own_block(self):
         paths = [
@@ -802,7 +802,7 @@ class ArchitectureFiguresInChapterTest(SectionsCase):
         factblocks = _fixture.load_module(self.root, "factblocks")
         old = self.render(figure_packages(120))
         old = old.replace(
-            "## 1.1 模块版图", "手写正文，刷新时一个字都不该动。\n\n## 1.1 模块版图", 1
+            "## 1.6 模块版图", "手写正文，刷新时一个字都不该动。\n\n## 1.6 模块版图", 1
         )
         fresh = self.render(figure_packages(240))
         result = factblocks.refresh_blocks(old, fresh)
@@ -891,7 +891,7 @@ class BookOverviewSectionTest(SectionsCase):
 
     def test_first_chapter_renders_all_book_level_blocks(self):
         text = self.render()
-        self.assertIn("## 1.6 全书架构总览", text)
+        self.assertIn("## 1.11 全书架构总览", text)
         for block in (
             "overview-packages",
             "overview-architecture-map",
@@ -977,7 +977,7 @@ class BookOverviewSectionTest(SectionsCase):
     def test_refresh_facts_replaces_the_overview_blocks_only(self):
         factblocks = _fixture.load_module(self.root, "factblocks")
         old = self.render()
-        old = old.replace("## 1.6 全书架构总览", "手写总览正文。\n\n## 1.6 全书架构总览", 1)
+        old = old.replace("## 1.11 全书架构总览", "手写总览正文。\n\n## 1.11 全书架构总览", 1)
         changed = figure_packages(240)
         fresh = self.render(changed, overview=self.overview(changed))
         result = factblocks.refresh_blocks(old, fresh)

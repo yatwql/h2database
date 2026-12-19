@@ -158,6 +158,35 @@ class LongformSectionsTest(unittest.TestCase):
         self.assertLess(start, text.index("经典设计与权衡"))
         self.assertLess(text.index("经典设计与风险要点"), text.index("关键流程与协作机制"))
 
+    def test_shared_package_dependencies_are_not_relisted_in_later_chapters(self):
+        packages = self.packages()
+        chapters_packages = {
+            "ch1-test.md": ["org.example.cli", "org.example.core"],
+            "ch2-test.md": ["org.example.cli", "org.example.core"],
+        }
+        numbering = {"ch1-test.md": [1], "ch2-test.md": [2]}
+        config = self.body.design_sections._config
+        seen: set[str] = set()
+        with (
+            mock.patch.object(config, "chapter_packages", return_value=chapters_packages),
+            mock.patch.object(config, "chapter_numbering", return_value=numbering),
+        ):
+            first = self.chapters.render_chapter(
+                {"file": "ch1-test.md", "source_lines": 300, "packages": packages}, seen=seen
+            )
+            second = self.chapters.render_chapter(
+                {"file": "ch2-test.md", "source_lines": 300, "packages": packages}, seen=seen
+            )
+        self.assertIn("第1章记录的包级依赖共 1 条，以下为引用次数最高的 1 条：", first)
+        self.assertIn("`org.example.cli` → `org.example.core`", first)
+        flow = second[second.index("关键流程与协作机制") : second.index("经典设计与权衡")]
+        self.assertIn("**依赖协作关系**", flow)
+        self.assertIn("包级依赖共 1 条，与第1章所列相同，详情见第1章。", flow)
+        self.assertNotIn("按引用次数列出", flow)
+        self.assertNotRegex(
+            flow, r"\*\*依赖协作关系\*\*[^\n]*\n+\s*\n?\*\*流程约束与失败点\*\*"
+        )
+
     def test_flows_and_tradeoffs_use_their_own_llm_tasks_with_citation_facts(self):
         with mock.patch.object(
             self.body, "prose", return_value="这是综述正文，引用 Engine.start。"

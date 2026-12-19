@@ -19,7 +19,10 @@ languages = importlib.import_module("ingest.languages")
 chapter_plan = importlib.import_module("ingest.chapter_plan")
 architecture = importlib.import_module("ingest.architecture")
 design_fallbacks = importlib.import_module("ingest.design_fallbacks")
+design_sections = importlib.import_module("ingest.design_sections")
+mechanism_dossier = importlib.import_module("ingest.mechanism_dossier")
 api_sections = importlib.import_module("ingest.api_sections")
+_syntax = importlib.import_module("ingest.languages._syntax")
 outline = importlib.import_module("ingest.outline")
 source_model = importlib.import_module("ingest.source_model")
 source_coverage = importlib.import_module("audit.source_coverage")
@@ -219,8 +222,184 @@ class MultiHopMechanismTest(unittest.TestCase):
             ),
         ):
             block = "\n".join(chapter_sections.cross_index_block(1, ["bolt"], 9))
+        self.assertIn("第1章", block)
         self.assertIn("第2章", block)
         self.assertIn("第3章", block)
+
+
+def _state_tree(root: str) -> None:
+    """A generic storage-state fixture: private helpers, transitions, invariant, failure."""
+    _write(
+        root,
+        "ledger.go",
+        "package demo\n\n"
+        "// pending must always be cleared before release.\n"
+        "type Ledger struct{ pending []int }\n\n"
+        "func NewLedger() *Ledger {\n"
+        "\tvar l = &Ledger{}\n"
+        "\tl.release()\n"
+        "\treturn l\n"
+        "}\n\n"
+        "func (l *Ledger) release() {\n"
+        "\tif len(l.pending) > 8 { panic(\"pending overflow\") }\n"
+        "\tl.pending = nil\n"
+        "\tl.reindex()\n"
+        "}\n\n"
+        "func (l *Ledger) rollback() {\n"
+        "\tl.pending = nil\n"
+        "\tl.reindex()\n"
+        "}\n\n"
+        "func (l *Ledger) reindex() { l.scan() }\n\n"
+        "func (l *Ledger) scan() {}\n",
+    )
+
+
+class MechanismDossierTest(unittest.TestCase):
+    def setUp(self) -> None:
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        _state_tree(self.tmp.name)
+        self.inventory = languages.get("go").analyze(self.tmp.name)
+
+    def test_private_multihop_chains_become_mechanism_dossiers(self) -> None:
+        package = self.inventory["packages"]["demo"]
+        rows = package["paths"]
+        self.assertTrue(rows)
+        self.assertEqual([row for row in rows if row["broken_at"]], [])
+        starts = [row for row in rows if row["entry"] == "NewLedger"]
+        self.assertTrue(starts)
+        self.assertTrue(any(len(row.get("steps") or []) >= 2 for row in starts), starts)
+        evidence = design_sections.chapter_evidence(
+            {"demo": package}, [("demo", package)], {}
+        )
+        mechanisms = evidence["mechanisms"]
+        self.assertTrue(mechanisms)
+        dossier = next(
+            item
+            for item in mechanisms
+            if any(entry["name"] == "NewLedger" for entry in item["entries"])
+        )
+        flow_calls = [step["call"] for step in dossier["flow"]]
+        self.assertIn("NewLedger", flow_calls)
+        self.assertTrue(any("Ledger." in call for call in flow_calls), flow_calls)
+        self.assertGreaterEqual(len(flow_calls), 3)
+        self.assertTrue(dossier["sinks"])
+        self.assertTrue(dossier["invariants"])
+        self.assertTrue(dossier["failures"])
+        message = mechanism_dossier.format_mechanisms(mechanisms)
+        self.assertIn("NewLedger", message)
+        self.assertIn("Ledger.release", message)
+        fallback = design_fallbacks.flows_fallback(evidence)
+        self.assertIn("机制", fallback)
+        self.assertIn("Ledger", fallback)
+        self.assertNotIn("…", fallback)
+        self.assertNotIn("唯一", fallback)
+
+    def test_dossier_excerpts_are_complete_and_attached_to_the_mechanism(self) -> None:
+        package = self.inventory["packages"]["demo"]
+        dossier = mechanism_dossier.build_mechanisms(
+            package["paths"],
+            package["invariants"],
+            package["failures"],
+            excerpt_fn=lambda call, anchor: f"func {call}() {{\n}}",
+        )
+        self.assertTrue(dossier)
+        excerpts = dossier[0]["excerpts"]
+        self.assertTrue(excerpts)
+        self.assertTrue(all(row["text"].startswith("func ") for row in excerpts))
+        self.assertTrue(all(row["anchor"] for row in excerpts))
+
+    def test_source_fact_clipping_stays_on_complete_words_and_sentences(self) -> None:
+        text = "the bucket must fill to 50% but it can be useful to increase this amount"
+        clipped = _syntax.clip_text(text, 60)
+        self.assertTrue(clipped)
+        self.assertIn(clipped.split()[-1], text.split())
+        self.assertLessEqual(len(clipped), 60)
+        mdutil = importlib.import_module("lib._mdutil")
+        sentence = "Nodes split at appropriate sizes. The first node stays."
+        self.assertEqual(mdutil.clip_complete(sentence, 40), "Nodes split at appropriate sizes.")
+
+    def test_type_table_is_ordered_by_lines_descending(self) -> None:
+        _fixture.ensure_tools_path()
+        previous = _fixture._active_config()
+        previous_root = os.environ.get("BOOK_ROOT")
+        with tempfile.TemporaryDirectory() as tmp:
+            root = _fixture.build_book(tmp)
+            chapters = _fixture.load_module(root, "chapters")
+            body = chapters.chapter_body
+            packages = {
+                "org.example": {
+                    "lines": 200,
+                    "files": 2,
+                    "summary": "示例包",
+                    "depends_on": {},
+                    "key_classes": [
+                        {
+                            "name": "Small",
+                            "lines": 10,
+                            "kind": "type",
+                            "public_methods": 0,
+                            "summary": "s",
+                            "rel": "a.go",
+                            "api": [],
+                            "api_lines": {},
+                        },
+                        {
+                            "name": "Big",
+                            "lines": 90,
+                            "kind": "type",
+                            "public_methods": 0,
+                            "summary": "b",
+                            "rel": "b.go",
+                            "api": [],
+                            "api_lines": {},
+                        },
+                        {
+                            "name": "Middle",
+                            "lines": 30,
+                            "kind": "type",
+                            "public_methods": 0,
+                            "summary": "m",
+                            "rel": "m.go",
+                            "api": [],
+                            "api_lines": {},
+                        },
+                    ],
+                }
+            }
+            ordered = [("org.example", packages["org.example"])]
+            ctx = body._chapter_context(1, packages, ordered, 200)
+            with mock.patch.object(
+                body, "_generation", return_value={"max_classes_per_package": 3}
+            ):
+                lines = body._map_sections(1, packages, ctx)
+            _fixture._restore_config(previous)
+            if previous_root is None:
+                os.environ.pop("BOOK_ROOT", None)
+            else:
+                os.environ["BOOK_ROOT"] = previous_root
+            names = []
+            for line in lines:
+                cells = [cell.strip() for cell in line.strip().strip("|").split("|")]
+                if len(cells) >= 2 and cells[0].strip("`") in {"Big", "Middle", "Small"}:
+                    names.append(cells[0].strip("`"))
+            self.assertEqual(names, ["Big", "Middle", "Small"])
+
+    def test_per_class_guide_orders_by_scale(self) -> None:
+        packages = [
+            (
+                "demo",
+                {
+                    "key_classes": [
+                        {"name": "Small", "lines": 8, "kind": "type"},
+                        {"name": "Big", "lines": 90, "kind": "type"},
+                        {"name": "Middle", "lines": 30, "kind": "function"},
+                    ]
+                },
+            )
+        ]
+        names = [row["name"] for _pkg, row in api_sections._guide_entries(packages)]
+        self.assertEqual(names, ["Big", "Middle", "Small"])
 
 
 class GeneratedTextIntegrityTest(unittest.TestCase):

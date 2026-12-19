@@ -219,6 +219,84 @@ class ProseContractTest(FixtureCase):
 class EvidenceFaithfulnessTest(FixtureCase):
     """Replies must stay inside facts/excerpts and end as complete sentences."""
 
+    def test_qualified_members_in_fact_namespaces_are_accepted(self):
+        contract = self.module("_llm_contract")
+        facts = {
+            "symbols": "DB.Batch、freelist",
+            "anchors": "db.go:660、freelist.go:132",
+            "units": "bolt@DB（API：`Batch`、`Begin`）；bolt@freelist",
+            "excerpts": "type freelist struct { pending map[int][]int }\nBegin starts a transaction.",
+        }
+        text = (
+            "DB.Begin 与 freelist.pending 在事实给定的命名空间中，"
+            "与 DB.Batch 一起说明事务入口与待释放页集合的关系。" * 6
+        )
+        problems = contract.check("architecture", text, facts)
+        self.assertFalse(
+            [p for p in problems if "identifiers absent" in p], problems
+        )
+        invented = (
+            "DB.Begin 说明了事务入口，同时调用 Stats.Sub 的统计差值，"
+            "与 DB.Batch 一起说明边界。" * 6
+        )
+        problems = contract.check("architecture", invented, facts)
+        self.assertTrue(any("Stats.Sub" in p for p in problems), problems)
+
+    def test_connective_only_and_unproven_failure_cleanup_are_not_false_positives(self):
+        contract = self.module("_llm_contract")
+        facts = {
+            "symbols": "Open",
+            "anchors": "db.go:150",
+            "excerpts": "func Open() { db.close() }",
+        }
+        connective = "只有项目内包边才进入反向依赖统计，坐标 db.go:150。" + "说明" * 25
+        self.assertFalse(
+            [p for p in contract.check("architecture", connective, facts) if "absolute" in p]
+        )
+        only_entry = "Open 的公开入口仅为这四个导出字段，坐标 db.go:150。" + "说明" * 25
+        self.assertTrue(
+            any("absolute" in p for p in contract.check("architecture", only_entry, facts))
+        )
+        cleanup = "Open 任一环节失败都走 db.close() 回滚，坐标 db.go:150。" + "说明" * 25
+        self.assertTrue(
+            any("cleanup" in p for p in contract.check("architecture", cleanup, facts))
+        )
+
+    def test_citations_accept_grounded_qualified_symbols_and_excerpt_coordinates(self):
+        contract = self.module("_llm_contract")
+        facts = {
+            "symbols": "Engine.start",
+            "anchors": "src/Engine.java:8",
+            "excerpts": "func (e *Engine) stop() { e.halt() } // src/Engine.java:12",
+        }
+        text = (
+            "Engine.stop 释放资源，源码坐标 src/Engine.java:12 标出调用点，"
+            "Engine.start 负责启动流程。" * 6
+        )
+        problems = contract.check("architecture", text, facts)
+        self.assertFalse([p for p in problems if "carries none" in p], problems)
+
+    def test_identifiers_from_facts_excerpts_and_mechanism_anchors_are_accepted(self):
+        contract = self.module("_llm_contract")
+        facts = {
+            "symbols": "Tx.Page、sort.Sort、DB.meta",
+            "anchors": "tx.go:601、db.go:698",
+            "excerpts": (
+                "func (tx *Tx) writeMeta() {\n\ttx.meta.write(p)\n\tsort.Sort(m)\n}"
+                "\n// meta.pageSize is set above"
+            ),
+        }
+        text = (
+            "Tx.Page 读取页结构，meta.pageSize 决定页大小，sort.Interface 约束排序集合，"
+            "依据 tx.go:601 与 db.go:698 标注入口。" * 6
+        )
+        problems = contract.check("architecture", text, facts)
+        self.assertFalse([p for p in problems if "identifiers absent" in p], problems)
+        self.assertFalse([p for p in problems if "none of the facts" in p], problems)
+        invented = "Tx.Page 之外还调用 CompactCommand 与 Stats.Sub，见 tx.go:601。" * 8
+        problems = contract.check("architecture", invented, facts)
+        self.assertTrue(any("identifiers absent" in p for p in problems), problems)
+
     def test_unknown_identifiers_are_rejected(self):
         contract = self.module("_llm_contract")
         facts = {

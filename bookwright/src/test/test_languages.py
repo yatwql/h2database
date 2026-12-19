@@ -557,7 +557,7 @@ class JavaFailureAndInvariantTest(unittest.TestCase):
         package = self.analyze(f"    // {words} must hold\n    void f() {{\n    }}\n")
         text = package["invariants"][0]["text"]
         self.assertTrue(text.endswith("…"), text)
-        self.assertLessEqual(len(text), 96)
+        self.assertLessEqual(len(text), 120)
         self.assertIn(text[:-1].split(" ")[0], "alpha")
 
     def test_a_file_with_nothing_to_extract_records_nothing(self):

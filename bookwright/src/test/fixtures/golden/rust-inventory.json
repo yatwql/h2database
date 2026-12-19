@@ -165,7 +165,8 @@
      "hops": 0,
      "sink": "Engine.run",
      "sink_line": 13,
-     "sink_rel": "src/lib.rs"
+     "sink_rel": "src/lib.rs",
+     "steps": []
     }
    ],
    "public_classes": [
