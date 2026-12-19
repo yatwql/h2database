@@ -354,6 +354,7 @@ sources、paths、logging、budgets、阈值、术语、limits 与自定义值�
 | `BOOK_TEST_GUARD` | 测试 | 隔离守卫：指向工具链根，测试不得写生产树任何目录（含书内 `tmp/cache/state/dist`、树 `data/tmp`、`logs`） |
 | `BOOK_TEST_REDIRECT` | 测试 | 会话镜像根：测试读写的生产书派生目录与门禁日志落到这里，不碰真实目录 |
 | `BOOK_TEST_MODE` | 测试 | 让日志走会话目录，不碰真实 `logs/` |
+| `BOOK_ACTIVE_FILE` | 测试 | 会话私有活动书标记：仅对 `BOOK_TEST_GUARD` 指的那棵树生效，测试不再读写生产 `books/.active` |
 
 ### 3.5 修一次，进工具：缺陷的处理方式
 
