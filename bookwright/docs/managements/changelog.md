@@ -9,6 +9,7 @@
 
 ## [0.10-dev]
 
+- **章节小节标题层级修正（plan-128）**：`ingest/api_sections.py` 与 `ingest/risk_sections.py` 的二级编号子节（公开单元分类/逐类导读/源码坐标明细/实质单元索引/失败路径/调用路径/不变量）改用 `###`/`####`，不再与二级节同级；boltdb 确定性基准形态由二级节 24.17/章、三级节 2.0/章改善为 16.17/章、8.0/章（`book_score` 100、门禁 11/11 不变）；相关章节/刷新/一致性测试断言同步。
 - **基准报告新增形态读数（plan-128）**：`core/book_benchmark.py` 的 `metrics.counts` 增加 `level2`/`level3`/`fences`，并新增 `metrics.shape`——每章均值的非空行、二级节、三级节、代码围栏与表行，用于对照 plan-128 的生成形态区间（`test_core_book_benchmark.py` 同步断言）。
 - **参照读数与生成形态区间落档（plan-128）**：对参照书跑基准与形态剖面（`data/tmp/benchmarks/plan128-h2-reference.json`、`plan128-shape-profile.json`）：13 章/36,640 非空行/564 节/595 图/185 表、门禁 11/11、平均句长 39.6、重复句比 0.4%、三级节 34.0/章、代码围栏 89.09/章；当前确定性生成 boltdb 6 章/460.8 非空行、二级节 24.17/章、三级节 2.0/章、围栏 5.17/章。生成形态区间定为：二级节 6–14/章、三级节 ≥10/章、围栏 ≥10/章、表行 ≤130/章、平均句长 35–45、重复句比 ≤1%、无 <150 非空行薄章；`narrative_ratio` 与 `mechanism_sections` 在参照书上失真（0.164、0），不采纳为参照区间。
 - **台账与主题文档收敛为最新状态**：`docs/managements/plan.md`、`review-findings.md` 压缩在办/已完成与已修复行，去掉逐轮运行日志与前后对照读数；`docs/plan/` 下 `reference-method`、`quality-benchmark`、`quality-validation`、`blind-review-fixes{,-2,-3}`、`book-readability`、`c-language`、`python-language`、`rust-language` 改为只记当前方法、最新读数、仍开缺口、验收与事实位。
