@@ -8,7 +8,7 @@ types_intro_single = "下表列出 `{top}` 的前 {take} 个类型，按规模�
 
 api_intro = "把 {pkgcount} 个包的关键入口与源码位置对应起来，共 {rows} 条坐标，行号由脚本核验（第{num}章）。"
 
-path_intro = "读 `{top}` 的 {files} 个文件时，先看骨架类，再沿 `{dep}` 方向下钻（第{num}章）。"
+path_intro = "读 `{top}` 的 {files} 个生产文件时，先看核心单元的声明，再按项目内依赖与调用坐标下钻。"
 
 architecture_intro = "如图 {figure} 所示，本章 {pkgs} 个源码包按入口、核心与基础分层，箭头标注包依赖方向。"
 
@@ -29,9 +29,9 @@ flows_intro = "本节沿 {paths} 条代表性生产调用路径梳理组件协�
 tradeoffs_intro = "本节围绕 {units} 个核心单元与 {deps} 条依赖关系，归纳经典设计选择、约束与权衡。"
 
 deep_dive = [
-    "第{num}章规模信号：`{top}` 占本章 {share}% 的实现行数，改动风险最高。",
-    "第{num}章耦合信号：`{top}` 依赖 {deps} 个{scope}包，其中 `{dep}` 出现最频繁。",
-    "第{num}章入口信号：`{big}` 的公开方法 {methods} 个，读它等于读本章的主干。",
+    "- `{top}` 占本章 {share}% 的包实现行数，公开单元 {units} 个；入口坐标见 §{num}.3。",
+    "- `{top}` 记录项目内依赖 {deps} 个、标准库/第三方导入 {external} 个；反向依赖只按项目内包边统计。",
+    "- 主单元 `{big}` 有 {methods} 个公开入口、调用关联 {degree} 条。",
 ]
 
 # 章首条目的文案：学习目标、源码围栏导语、术语对照行（占位符是事实，改文案不改占位符）
