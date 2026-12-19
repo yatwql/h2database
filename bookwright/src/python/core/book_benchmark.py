@@ -200,7 +200,7 @@ def _scaffold_book(args) -> tuple[str, dict]:
     work_root = (
         os.path.abspath(args.work_root)
         if args.work_root
-        else os.path.join(_config.checkout_root(), "books")
+        else os.path.join(_config.checkout_root(), "data", "tmp", "bench-books")
     )
     os.makedirs(work_root, exist_ok=True)
     slug = args.slug or _slug_for(source)
@@ -882,7 +882,7 @@ def _parser() -> argparse.ArgumentParser:
         "--gate-timeout", type=float, default=0.0, help="seconds per gate (default: step_timeout_s)"
     )
     parser.add_argument(
-        "--work-root", default="", help="book container for --scaffold (default books/)"
+        "--work-root", default="", help="book container for --scaffold (default data/tmp/bench-books/)"
     )
     parser.add_argument(
         "--rebuild", action="store_true", help="rebuild the target book before measuring"
