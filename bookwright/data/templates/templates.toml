@@ -62,6 +62,9 @@ narrative_constraints_subhead = "设计约束与风险要点"
 narrative_excerpt_subhead = "源码摘录"
 narrative_excerpt_lead = "以下摘录对应 `{label}`，用于核对实现与职责摘要是否一致："
 
+# 章末支撑尾节的统一二级标题（小结/延伸思考/检查清单/跨章索引/延展阅读归在其下）。
+support_group = "回顾与导航"
+
 [tokens]
 
 # 致谢里的工具署名：{tool} 与 {tool_zh} 取自 lib/_version.py，书里不写死名字。
