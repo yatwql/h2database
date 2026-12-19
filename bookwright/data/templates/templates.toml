@@ -47,6 +47,21 @@ term_line = "- **{term}**：详见[术语表](back/glossary.md)对应条目。"
 
 # 整段通稿：手稿里留令牌（{{名称}}），合并时由 lib/_facts.py 用这里的文字回填。
 # 放这里的理由只有一条：换一本书、换一种语言时，这段文字可以整份替换而不动正文。
+
+# 机制叙事小节内的编号子标题与源码摘录导语（角色名跨书通用，措辞可整份改写）。
+narrative_overview_subhead = "机制综述"
+narrative_flow_subhead = "机制综述"
+narrative_flow_evidence_subhead = "调用链与依赖证据"
+narrative_tradeoff_subhead = "设计取舍综述"
+narrative_design_evidence_subhead = "核心设计证据"
+narrative_tradeoff_points_subhead = "权衡与约束要点"
+narrative_design_subhead = "证据约束综述"
+narrative_types_subhead = "核心类型与证据坐标"
+narrative_paths_subhead = "关键协作路径"
+narrative_constraints_subhead = "设计约束与风险要点"
+narrative_excerpt_subhead = "源码摘录"
+narrative_excerpt_lead = "以下摘录对应 `{label}`，用于核对实现与职责摘要是否一致："
+
 [tokens]
 
 # 致谢里的工具署名：{tool} 与 {tool_zh} 取自 lib/_version.py，书里不写死名字。
