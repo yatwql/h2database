@@ -162,6 +162,18 @@ def main(argv: list[str] | None = None) -> int:
         return 0
 
     if base is None:
+        if args.json:
+            payload = {
+                "count": total,
+                "files": rows,
+                "recorded": None,
+                "baseline_recorded": False,
+                "findings": [item.to_record() for item in found],
+                "over": [],
+                "shrunk": [],
+            }
+            print(json.dumps(payload, ensure_ascii=False, indent=2))
+            return 0
         print(f"空壳图读数：{total} 处（尚无基线，本次只报读数；--update-baseline 记账）")
         for name, count in rows.items():
             if count:

@@ -25,6 +25,7 @@ import argparse
 import datetime
 import json
 import os
+import subprocess
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -33,6 +34,107 @@ from ingest import languages
 from lib import _config, _errors, _fsutil, _log, _source_digest, _source_state
 
 LOG = _log.get_logger("ingest")
+ACTIVITY_LOG_LIMIT = 200
+GIT_TIMEOUT_S = 20
+
+
+def _relative_path(value: object) -> str:
+    """Normalise a package or changed-file path to a root-relative POSIX form."""
+    text = str(value or "").replace("\\", "/").strip()
+    while text.startswith("./"):
+        text = text[2:]
+    text = text.strip("/")
+    return "" if text in ("", ".") else text
+
+
+def _run_git(args: list[str]) -> str | None:
+    """Run git and return stdout, or None when git is missing or refuses the tree."""
+    try:
+        completed = subprocess.run(
+            args,
+            capture_output=True,
+            text=True,
+            check=False,
+            timeout=GIT_TIMEOUT_S,
+        )
+    except (OSError, subprocess.SubprocessError):
+        return None
+    if completed.returncode != 0:
+        return None
+    return completed.stdout or ""
+
+
+def _packages_for_file(path: str, packages: dict) -> list[str]:
+    """Inventory package keys whose declared path is the longest prefix of ``path``."""
+    best = -1
+    matched: list[str] = []
+    for key in sorted(packages):
+        info = packages[key] if isinstance(packages[key], dict) else {}
+        prefix = _relative_path(info.get("path"))
+        if prefix and path != prefix and not path.startswith(prefix + "/"):
+            continue
+        depth = len(prefix)
+        if depth > best:
+            best = depth
+            matched = [key]
+        elif depth == best:
+            matched.append(key)
+    return matched
+
+
+def collect_activity(
+    root: str,
+    packages: dict,
+    *,
+    runner=None,
+    limit: int = ACTIVITY_LOG_LIMIT,
+) -> dict[str, dict]:
+    """Recent commit counts and last-change dates per inventory package.
+
+    The history read is bounded to the last ``limit`` commits and only touches files
+    under ``root``. A tree that is not a git work tree, a missing git binary or a
+    failing command all yield an empty mapping so the inventory stays unchanged.
+    """
+    args = [
+        "git",
+        "-C",
+        os.path.abspath(root),
+        "log",
+        f"-n{int(limit)}",
+        "--relative",
+        "--name-only",
+        "--format=%x1f%ct",
+    ]
+    output = runner(args) if runner is not None else _run_git(args)
+    if not output:
+        return {}
+    commits: dict[str, set[int]] = {}
+    last_change: dict[str, datetime.date] = {}
+    for index, chunk in enumerate(output.split("\x1f")):
+        lines = chunk.splitlines()
+        if not lines:
+            continue
+        stamp = lines[0].strip().split(" ", 1)[0]
+        try:
+            seconds = int(stamp)
+        except ValueError:
+            continue
+        changed = [_relative_path(line) for line in lines[1:] if line.strip()]
+        changed = [path for path in changed if path]
+        if not changed:
+            continue
+        day = datetime.datetime.fromtimestamp(seconds, datetime.UTC).date()
+        touched: set[str] = set()
+        for path in sorted(set(changed)):
+            touched.update(_packages_for_file(path, packages))
+        for key in sorted(touched):
+            commits.setdefault(key, set()).add(index)
+            if key not in last_change or day > last_change[key]:
+                last_change[key] = day
+    return {
+        key: {"commits": len(commits[key]), "last_change": last_change[key].isoformat()}
+        for key in sorted(commits)
+    }
 
 
 def _words(lists: list[list[str]]) -> list[str]:
@@ -91,6 +193,11 @@ def digest(root: str, selected: list[str] | None = None) -> dict:
             inventory["totals"]["lines"],
         )
     merged["source_digest"] = _source_digest.tree_digest(root, read)
+    activity = collect_activity(merged["root"], merged["packages"])
+    for key in sorted(activity):
+        package = merged["packages"].get(key)
+        if isinstance(package, dict):
+            package["activity"] = activity[key]
     return merged
 
 

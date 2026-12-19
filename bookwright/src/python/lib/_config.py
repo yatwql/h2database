@@ -52,6 +52,9 @@ from lib._config_load import (
     books_in as books_in,
 )
 from lib._config_load import (
+    template_version as template_version,
+)
+from lib._config_load import (
     toolchain_dir as toolchain_dir,
 )
 from lib._paths import PathPlan
@@ -776,6 +779,17 @@ class Config(BookVersions, PathPlan):
     def llm_ingest_prose(self) -> bool:
         """Whether source -> manuscript may use the LLM for prose sections."""
         return bool((self.cfg.get("llm") or {}).get("ingest_prose", False))
+
+    def llm_longform_review(self) -> bool:
+        """Whether LLM ingest modes follow generated chapters with a longform review pass."""
+        return bool((self.cfg.get("llm") or {}).get("longform_review", True))
+
+    def llm_longform_rounds(self) -> int:
+        """Draft/review/repair rounds for the post-generation pass (missing -> 1)."""
+        try:
+            return max(1, int((self.cfg.get("llm") or {}).get("longform_rounds", 1)))
+        except (TypeError, ValueError):
+            return 1
 
     def provenance_required_chapters(self) -> list[str]:
         """Chapters whose figures must carry a `源：` row: the ratchet, opened per chapter.

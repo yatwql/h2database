@@ -173,10 +173,24 @@ def is_test_case(node: ast.ClassDef) -> bool:
 
 def dead_cases(path: str) -> list[dict]:
     tree = ast.parse(_fsutil.read_text(path))
+    classes = {node.name: node for node in ast.walk(tree) if isinstance(node, ast.ClassDef)}
+
+    def is_case(node: ast.ClassDef, seen: set[str] | None = None) -> bool:
+        if is_test_case(node):
+            return True
+        seen = set() if seen is None else set(seen)
+        for base in node.bases:
+            name = getattr(base, "id", None) or getattr(base, "attr", None) or ""
+            if name in classes and name not in seen:
+                seen.add(name)
+                if is_case(classes[name], seen):
+                    return True
+        return False
+
     findings = []
     for node in ast.walk(tree):
         if isinstance(node, ast.ClassDef):
-            if not is_test_case(node):
+            if not is_case(node):
                 for item in node.body:
                     if isinstance(item, ast.FunctionDef) and item.name.startswith("test_"):
                         findings.append(

@@ -26,6 +26,7 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
+from ingest import source_model
 from lib import _config, _errors, _fsutil
 
 
@@ -75,10 +76,175 @@ def ownership_conflicts(mapping: dict[str, list[str]]) -> dict[str, list[str]]:
     return conflicts
 
 
+def _norm_path(value: object) -> str:
+    return str(value or "").replace("\\", "/")
+
+
+def _is_test_path(path: object) -> bool:
+    """Whether a source coordinate lives in a test file or test directory."""
+    rel = _norm_path(path)
+    if not rel:
+        return False
+    return source_model.is_test_unit({"file": os.path.basename(rel), "rel": rel})
+
+
+def _production_paths(paths: list[dict] | None) -> list[dict]:
+    """Call paths with both ends in production files; test chains are not chapter prose."""
+    return [
+        row
+        for row in (paths or [])
+        if not _is_test_path(row.get("entry_rel")) and not _is_test_path(row.get("sink_rel"))
+    ]
+
+
+def _selected_files(classes: list[dict]) -> set[str]:
+    """Paths and basenames a unit selection covers, for filtering package-level facts."""
+    found: set[str] = set()
+    for row in classes or []:
+        for key in ("rel", "file"):
+            value = _norm_path(row.get(key))
+            if value:
+                found.add(value)
+                found.add(os.path.basename(value))
+    return found
+
+
+def _matches_selected(rel: object, selected: set[str]) -> bool:
+    path = _norm_path(rel)
+    if not path:
+        return False
+    return path in selected or os.path.basename(path) in selected
+
+
+def _fact_rows(
+    rows: list[dict] | None, selected: set[str] | None, include_unscoped: bool
+) -> list[dict]:
+    """Failure/invariant rows that belong to production files of the selection."""
+    kept: list[dict] = []
+    for row in rows or []:
+        if not isinstance(row, dict):
+            continue
+        rel = _norm_path(row.get("rel"))
+        if not rel:
+            if include_unscoped:
+                kept.append(row)
+            continue
+        if _is_test_path(rel):
+            continue
+        if selected is not None and not _matches_selected(rel, selected):
+            continue
+        kept.append(row)
+    return kept
+
+
+def _relevant_paths(paths: list[dict] | None, selected: set[str] | None) -> list[dict]:
+    """Production call paths touching a selected unit's files (all when no split)."""
+    rows = _production_paths(paths)
+    if selected is None:
+        return rows
+    return [
+        row
+        for row in rows
+        if _matches_selected(row.get("entry_rel"), selected)
+        or _matches_selected(row.get("sink_rel"), selected)
+    ]
+
+
+def _extend_unique(target: dict, key: str, rows: list[dict]) -> None:
+    """Append rows not already present, so selectors sharing a chapter never duplicate."""
+    existing = target[key]
+    seen = {json.dumps(row, sort_keys=True, ensure_ascii=False) for row in existing}
+    for row in rows:
+        signature = json.dumps(row, sort_keys=True, ensure_ascii=False)
+        if signature not in seen:
+            seen.add(signature)
+            existing.append(row)
+
+
+def _unit_surface_rows(classes: list[dict]) -> list[dict]:
+    """Every public substantive production unit in a selection, with its coordinate.
+
+    Chapters must name every unit the coverage matrix checks; the type tables cap
+    their rows for readability, this index is the complete evidence list behind them.
+    """
+    rows: list[dict] = []
+    seen: set[tuple[str, str]] = set()
+    for unit in classes or []:
+        if not isinstance(unit, dict) or not unit.get("name"):
+            continue
+        if source_model.is_test_unit(unit) or source_model.unit_kind(unit) == "const":
+            continue
+        unit_name = str(unit.get("name") or "")
+        rel = _norm_path(unit.get("rel") or unit.get("file"))
+        if not rel:
+            continue
+        public = bool(unit.get("public", source_model.public_api_count(unit) > 0))
+        if not public:
+            continue
+        raw_lines = unit.get("api_lines")
+        api_lines: dict = raw_lines if isinstance(raw_lines, dict) else {}
+        lines = [_int(value) for value in api_lines.values() if _int(value) > 0]
+        line = _int(unit.get("line")) or (min(lines) if lines else 0)
+        key = (unit_name, rel)
+        if key in seen:
+            continue
+        seen.add(key)
+        rows.append(
+            {
+                "unit": unit_name,
+                "kind": str(unit.get("kind") or ""),
+                "rel": rel,
+                "line": line,
+            }
+        )
+    return rows
+
+
+def _api_surface_rows(classes: list[dict]) -> list[dict]:
+    """Every public API entry in a unit selection, with its production coordinate."""
+    rows: list[dict] = []
+    seen: set[tuple[str, str]] = set()
+    for unit in classes or []:
+        if not isinstance(unit, dict) or not unit.get("public"):
+            continue
+        if source_model.is_test_unit(unit):
+            continue
+        unit_name = str(unit.get("name") or "")
+        rel = _norm_path(unit.get("rel") or unit.get("file"))
+        if not unit_name or not rel:
+            continue
+        raw_lines = unit.get("api_lines")
+        api_lines: dict = raw_lines if isinstance(raw_lines, dict) else {}
+        names = {str(item) for item in (unit.get("api") or []) if str(item)}
+        names.update(str(item) for item in api_lines if str(item))
+        for api in sorted(names):
+            key = (unit_name, api)
+            if key in seen:
+                continue
+            seen.add(key)
+            rows.append(
+                {
+                    "unit": unit_name,
+                    "api": api,
+                    "kind": str(unit.get("kind") or ""),
+                    "rel": rel,
+                    "line": _int(api_lines.get(api)),
+                }
+            )
+    return rows
+
+
 def _merged_entry(
-    target: dict, source: dict, classes: list[dict] | None, facts: bool = True
+    target: dict,
+    source: dict,
+    classes: list[dict] | None,
+    *,
+    include_unscoped: bool = True,
 ) -> None:
     """Fold one resolved package or unit selection into the chapter's package entry."""
+    selected = None if classes is None else _selected_files(classes)
+    paths = _relevant_paths(source.get("paths"), selected)
+    selected_classes = list(source.get("classes") or []) if classes is None else list(classes)
     if not target:
         target.update(
             {
@@ -90,27 +256,38 @@ def _merged_entry(
                 "invariants": [],
                 "paths": [],
                 "key_classes": [],
+                "unit_surface": [],
+                "api_surface": [],
             }
         )
-    if facts:
-        target["failures"] = source.get("failures") or []
-        target["invariants"] = source.get("invariants") or []
-        target["paths"] = source.get("paths") or []
+    _extend_unique(
+        target, "failures", _fact_rows(source.get("failures"), selected, include_unscoped)
+    )
+    _extend_unique(
+        target, "invariants", _fact_rows(source.get("invariants"), selected, include_unscoped)
+    )
+    _extend_unique(target, "paths", paths)
+    _extend_unique(target, "unit_surface", _unit_surface_rows(selected_classes))
+    _extend_unique(target, "api_surface", _api_surface_rows(selected_classes))
     if classes is None:
-        target["key_classes"].extend(_class_rows(source.get("classes") or []))
+        target["key_classes"].extend(_class_rows(selected_classes, paths))
         target["lines"] = source.get("lines", target["lines"])
         target["files"] = source.get("files", target["files"])
     else:
-        target["key_classes"].extend(_class_rows(classes))
+        target["key_classes"].extend(_class_rows(classes, paths))
         target["lines"] = int(target.get("lines") or 0) + sum(
             int(c.get("lines") or 0) for c in classes
         )
 
 
-def _class_rows(classes: list[dict]) -> list[dict]:
+def _class_rows(classes: list[dict], paths: list[dict] | None = None) -> list[dict]:
+    ranked = source_model.ranked_units({"classes": classes, "paths": paths or []})
     return [
         {
             "name": c["name"],
+            "kind": c.get("kind", ""),
+            "public": bool(c.get("public", False)),
+            "line": _int(c.get("line")),
             "lines": c["lines"],
             "summary": c["summary"],
             "public_methods": c["public_methods"],
@@ -118,8 +295,238 @@ def _class_rows(classes: list[dict]) -> list[dict]:
             "api": c.get("api", []),
             "api_lines": c.get("api_lines", {}),
         }
-        for c in classes[:8]
+        for c in ranked[:8]
     ]
+
+
+OVERVIEW_UNITS_MAX = 12
+OVERVIEW_PATHS_MAX = 12
+OVERVIEW_EXAMPLES_MAX = 5
+
+
+def _int(value: object, default: int = 0) -> int:
+    try:
+        return int(value)  # type: ignore[arg-type]
+    except (TypeError, ValueError):
+        return default
+
+
+def _overview_unit(unit: dict, package: str) -> dict:
+    """One ranked substantive unit as the global overview carries it."""
+    return {
+        "package": package,
+        "name": str(unit.get("name") or ""),
+        "kind": str(unit.get("kind") or ""),
+        "public": bool(unit.get("public", False)),
+        "line": _int(unit.get("line")),
+        "lines": _int(unit.get("lines")),
+        "summary": str(unit.get("summary") or ""),
+        "public_methods": _int(unit.get("public_methods")),
+        "rel": _norm_path(unit.get("rel")),
+        "file": _norm_path(unit.get("file")),
+        "api": [str(item) for item in (unit.get("api") or [])],
+        "api_lines": dict(unit.get("api_lines") or {}),
+        "importance": round(float(unit.get("importance") or 0.0), 4),
+    }
+
+
+def _theme_counts(rows: list[dict], key: str) -> dict[str, int]:
+    counts: dict[str, int] = {}
+    for row in rows:
+        label = str(row.get(key) or row.get("type") or "unknown").strip() or "unknown"
+        counts[label] = counts.get(label, 0) + 1
+    return dict(sorted(counts.items(), key=lambda item: (-item[1], item[0])))
+
+
+def _overview_paths(entries: dict[str, dict]) -> tuple[list[dict], int]:
+    """Representative production call paths from every non-test package."""
+    by_entry: dict[tuple, list[dict]] = {}
+    total = 0
+    for package, info in entries.items():
+        for row in _production_paths(info.get("paths")):
+            if str(row.get("broken_at") or "").strip():
+                continue
+            entry = str(row.get("entry") or "").strip()
+            sink = str(row.get("sink") or "").strip()
+            if not entry or not sink:
+                continue
+            item = {
+                "package": package,
+                "entry": entry,
+                "entry_rel": _norm_path(row.get("entry_rel")),
+                "entry_line": _int(row.get("entry_line")),
+                "sink": sink,
+                "sink_rel": _norm_path(row.get("sink_rel")),
+                "sink_line": _int(row.get("sink_line")),
+                "hops": max(0, _int(row.get("hops"))),
+            }
+            total += 1
+            key = (package, entry, item["entry_rel"], item["entry_line"])
+            by_entry.setdefault(key, []).append(item)
+    chosen: list[dict] = []
+    for group in by_entry.values():
+        group.sort(
+            key=lambda r: (
+                r["hops"] or 999,
+                r["sink"],
+                r["sink_rel"],
+                r["sink_line"],
+            )
+        )
+        chosen.append(group[0])
+    chosen.sort(
+        key=lambda r: (
+            r["hops"] or 999,
+            r["entry"],
+            r["sink"],
+            r["entry_rel"],
+            r["entry_line"],
+            r["sink_rel"],
+            r["sink_line"],
+            r["package"],
+        )
+    )
+    return chosen[:OVERVIEW_PATHS_MAX], total
+
+
+def overview_of(packages: dict) -> dict:
+    """Whole-book overview: non-test packages, ranked units, paths and fact counts."""
+    source = {str(name): info for name, info in (packages or {}).items() if isinstance(info, dict)}
+    model = source_model.SourceModel(source)
+    entries: dict[str, dict] = {}
+    ranked_units: list[dict] = []
+    failures: list[dict] = []
+    invariants: list[dict] = []
+    for package in sorted(model.packages):
+        raw = source.get(package) or {}
+        if source_model.is_test_package(package, str(raw.get("path") or "")):
+            continue
+        node = model.package_node(package)
+        units = [
+            unit
+            for unit in model.package_units.get(package, [])
+            if source_model.is_substantive_unit(unit)
+        ]
+        units.sort(
+            key=lambda unit: (
+                -float(unit.get("importance") or 0.0),
+                -_int(unit.get("lines")),
+                str(unit.get("name") or ""),
+            )
+        )
+        normalized = [_overview_unit(unit, package) for unit in units]
+        raw_deps = raw.get("depends_on")
+        deps: dict = dict(raw_deps) if isinstance(raw_deps, dict) else {}
+        depends_on = {
+            str(name): _int(count)
+            for name, count in sorted(deps.items(), key=lambda item: str(item[0]))
+        }
+        package_failures = [
+            {**row, "package": package}
+            for row in _fact_rows(raw.get("failures"), None, True)
+            if isinstance(row, dict)
+        ]
+        package_invariants = [
+            {**row, "package": package}
+            for row in _fact_rows(raw.get("invariants"), None, True)
+            if isinstance(row, dict)
+        ]
+        entries[package] = {
+            "lines": _int(raw.get("lines")),
+            "files": _int(raw.get("files")),
+            "summary": str(raw.get("summary") or ""),
+            "depends_on": depends_on,
+            "paths": _relevant_paths(raw.get("paths"), None),
+            "key_classes": normalized[:8],
+            "role": str(node.get("role") or "module"),
+            "importance": round(float(node.get("importance") or 0.0), 4),
+            "fan_in": _int(node.get("fan_in")),
+            "failure_count": len(package_failures),
+            "invariant_count": len(package_invariants),
+        }
+        ranked_units.extend(normalized)
+        failures.extend(package_failures)
+        invariants.extend(package_invariants)
+    ranked_units.sort(
+        key=lambda row: (
+            -float(row.get("importance") or 0.0),
+            -_int(row.get("lines")),
+            row["name"],
+            row["package"],
+        )
+    )
+    paths, path_total = _overview_paths(entries)
+    failures.sort(
+        key=lambda row: (
+            row["package"],
+            _norm_path(row.get("rel")),
+            _int(row.get("line")),
+            str(row.get("reason") or ""),
+            str(row.get("type") or ""),
+        )
+    )
+    invariants.sort(
+        key=lambda row: (
+            row["package"],
+            _norm_path(row.get("rel")),
+            _int(row.get("line")),
+            str(row.get("text") or ""),
+            str(row.get("kind") or ""),
+        )
+    )
+    return {
+        "package_count": len(entries),
+        "total_lines": sum(info["lines"] for info in entries.values()),
+        "total_files": sum(info["files"] for info in entries.values()),
+        "packages": entries,
+        "unit_count": len(ranked_units),
+        "units": ranked_units[:OVERVIEW_UNITS_MAX],
+        "paths": paths,
+        "path_count": path_total,
+        "failure_count": len(failures),
+        "invariant_count": len(invariants),
+        "failure_modes": _theme_counts(failures, "mode"),
+        "failure_types": _theme_counts(failures, "type"),
+        "invariant_kinds": _theme_counts(invariants, "kind"),
+        "failure_examples": failures[:OVERVIEW_EXAMPLES_MAX],
+        "invariant_examples": invariants[:OVERVIEW_EXAMPLES_MAX],
+    }
+
+
+def _chapter_owners(mapping: dict, numbering: dict, packages: dict) -> dict[tuple[str, str], int]:
+    """(package, unit) -> chapter number for units a chapter selector owns."""
+    owners: dict[tuple[str, str], int] = {}
+    for chapter, selectors in mapping.items():
+        numbers = numbering.get(chapter) or []
+        if not numbers:
+            continue
+        number = _int(numbers[0])
+        for selector in selectors:
+            package, unit = _selector(selector)
+            if unit:
+                owners.setdefault((package, unit), number)
+                continue
+            raw_entry = packages.get(package)
+            entry: dict = raw_entry if isinstance(raw_entry, dict) else {}
+            for row in entry.get("classes") or []:
+                if isinstance(row, dict) and row.get("name"):
+                    owners.setdefault((package, str(row["name"])), number)
+    return owners
+
+
+def _annotate_overview(overview: dict, owners: dict[tuple[str, str], int]) -> None:
+    """Attach the owning chapter to overview units/paths so cross-chapter mentions signpost."""
+    for unit in overview.get("units") or []:
+        chapter = owners.get((str(unit.get("package") or ""), str(unit.get("name") or "")))
+        if chapter:
+            unit["chapter"] = chapter
+    for row in overview.get("paths") or []:
+        package = str(row.get("package") or "")
+        for side in ("entry", "sink"):
+            name = str(row.get(side) or "").split(".", 1)[0]
+            chapter = owners.get((package, name))
+            if chapter:
+                row[f"{side}_chapter"] = chapter
 
 
 def _resolve_chapter(wanted: list[str], packages: dict) -> tuple[dict, list[str]]:
@@ -142,15 +549,19 @@ def _resolve_chapter(wanted: list[str], packages: dict) -> tuple[dict, list[str]
                 continue
             slot = resolved.setdefault(package, {})
             first_unit = classes[0].get("name") if classes else None
-            _merged_entry(slot, entry, chosen, facts=unit == first_unit)
+            _merged_entry(slot, entry, chosen, include_unscoped=unit == first_unit)
             continue
         seen_full.add(package)
         resolved[package] = {}
         _merged_entry(resolved[package], entry, None)
     for slot in resolved.values():
-        slot["key_classes"] = sorted(
-            slot.get("key_classes") or [], key=lambda c: -int(c.get("lines") or 0)
+        slot["key_classes"] = source_model.ranked_units(
+            {"classes": slot.get("key_classes") or [], "paths": slot.get("paths") or []}
         )[:8]
+        for row in slot["key_classes"]:
+            row.pop("importance", None)
+            row.pop("call_degree", None)
+            row.pop("test", None)
     return resolved, missing
 
 
@@ -164,7 +575,14 @@ def build_outline() -> dict:
     mapping = dict(_config.chapter_packages())
     names = _config.chapter_names(include_cover=False)
     if names and packages and not any(mapping.get(name) for name in names):
-        mapping[names[0]] = sorted(packages)
+        production = [
+            name
+            for name in sorted(packages)
+            if not source_model.is_test_package(
+                name, str((packages.get(name) or {}).get("path") or "")
+            )
+        ]
+        mapping[names[0]] = production or sorted(packages)
     chapters = []
     for name in names:
         wanted = mapping.get(name, [])
@@ -181,10 +599,14 @@ def build_outline() -> dict:
             }
         )
     conflicts = ownership_conflicts(mapping)
+    overview = overview_of(packages)
+    _annotate_overview(overview, _chapter_owners(mapping, _config.chapter_numbering(), packages))
+    overview["first_chapter"] = names[0] if names else (chapters[0]["file"] if chapters else "")
     return {
         "ownership_conflicts": conflicts,
         "source_root": inventory["root"],
         "source_totals": inventory["totals"],
+        "overview": overview,
         "chapters": chapters,
     }
 

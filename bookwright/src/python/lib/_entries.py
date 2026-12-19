@@ -42,10 +42,15 @@ STANDALONE = frozenset(
         "core/apply_proposal.py",  # the valve for a drafted paragraph
         "core/draft_paragraph.py",  # asks the model for one paragraph, as a proposal
         "core/review_paragraph.py",  # asks the model what a reader cannot follow
+        "core/review_rounds.py",  # runs technical/structure/reader lenses into one report
+        "core/longform_rounds.py",  # drafts/reviews/repairs longform sections into a report
+        "core/book_benchmark.py",  # repeatable unfamiliar-repository book-quality benchmark report
         "core/review_merge.py",  # puts that review beside the gates' findings
+        "core/template_sync.py",  # sync versioned default templates into an existing book
         # generating manuscript blocks
         "ingest/figureblocks.py",  # draws a dependency figure into a chapter
         "ingest/chapter_plan.py",  # plans chapters from a fresh book's inventory
+        "ingest/longform_evidence.py",  # builds evidence context for core.longform_rounds
         "ingest/realtree.py",  # snapshot / diff a real tree's normalized digest
         # measurement and diagnosis
         "audit/compare.py",  # two states of the book; `make.py compare` writes
@@ -59,6 +64,8 @@ STANDALONE = frozenset(
         "audit/scorecard.py",  # dispatched by `make.py report`
         "audit/health.py",  # dispatched by `make.py report health`
         "audit/review_packet.py",  # collects failures, decides nothing
+        "audit/source_coverage.py",  # public package/unit/API coverage matrix
+        "audit/book_score.py",  # deterministic book quality score from reports
         "audit/failure_extract.py",  # pull failures out of a CI log
         "audit/order_dependence.py",  # slow tier, driven by check_runner --mode p2
         "test_report.py",  # run the suite with a saved report
@@ -78,6 +85,10 @@ REPORT_MARKERS = (
     "pdf_invariants.py",
     "font_coverage.py",
     "review_packet.py",
+    "review_rounds.py",
+    "source_coverage.py",
+    "book_score.py",
+    "book_benchmark.py",
     "failure_extract.py",
 )
 REPORT_TOOLS = frozenset(

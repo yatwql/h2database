@@ -153,6 +153,7 @@ def _declaration_units(
                     api=api,
                     api_lines=api_lines,
                     rel=rel,
+                    line=decl_line,
                 ),
             )
         )
@@ -170,6 +171,7 @@ def _declaration_units(
                     api=[],
                     api_lines={},
                     rel=rel,
+                    line=decl_line,
                 ),
             )
         )

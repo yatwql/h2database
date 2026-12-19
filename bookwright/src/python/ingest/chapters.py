@@ -44,9 +44,9 @@ from lib import _config, _errors, _fsutil, _log, _source_state
 CHAPTER_SPEC: dict[str, list[tuple[int, str]]] = _chapter_spec_table()
 
 
-def render_chapter(ch: dict) -> str:
+def render_chapter(ch: dict, overview: dict | None = None, seen: set[str] | None = None) -> str:
     """Render one chapter against this book's table, so a caller can swap it."""
-    return chapter_body.render_chapter(ch, CHAPTER_SPEC)
+    return chapter_body.render_chapter(ch, CHAPTER_SPEC, overview=overview, seen=seen)
 
 
 def _outline_path() -> str:
@@ -94,7 +94,13 @@ def _refresh_chapter(ch: dict, text: str, dry_run: bool) -> str:
     return "refresh"
 
 
-def _emit_chapter(ch: dict, args, stamp: str) -> str:
+def _emit_chapter(
+    ch: dict,
+    args,
+    stamp: str,
+    overview: dict | None = None,
+    seen: set[str] | None = None,
+) -> str:
     """Write, refresh or skip one chapter; returns its status.
 
     Without ``--force`` an existing chapter is never thrown away: when it carries
@@ -102,7 +108,7 @@ def _emit_chapter(ch: dict, args, stamp: str) -> str:
     carries none the file is left alone and the skip is reported. ``--force`` is
     the explicit "rewrite the whole chapter" path, and it backs the old file up.
     """
-    text = _space(render_chapter(ch))
+    text = _space(render_chapter(ch, overview=overview, seen=seen))
     path = _config.manuscript(ch["file"])
     if args.refresh_facts:
         return _refresh_chapter(ch, text, args.dry_run)
@@ -196,16 +202,22 @@ def _parser() -> argparse.ArgumentParser:
         help="let the LLM draft the lead-in and summary prose "
         "(facts, tables and coordinates stay deterministic)",
     )
+    parser.add_argument(
+        "--no-llm",
+        action="store_true",
+        help="stay deterministic even when the book config enables [llm].ingest_prose",
+    )
     return parser
 
 
 def _marker_mode(outline: dict, args) -> int:
     """Report or perform marker insertion; the policy lives in `factblocks`."""
+    overview = outline.get("overview")
     return factblocks.marker_mode(
         outline["chapters"],
         args,
         spec=CHAPTER_SPEC,
-        skeleton_for=render_chapter,
+        skeleton_for=lambda chapter: render_chapter(chapter, overview=overview),
         path_of=lambda name: os.path.join(_config.MANUSCRIPT_DIR, name),
         declared_blocks=_config.chapter_generated_blocks(),
     )
@@ -229,6 +241,7 @@ def _load_state() -> dict | None:
 def _emit_all(outline: dict, args, stamp: str) -> dict[str, int]:
     """Render or refresh every chapter the outline lists; returns the counters."""
     counters = {"written": 0, "skipped": 0, "refreshed": 0, "unchanged": 0, "unmarked": 0}
+    seen: set[str] = set()
     for chapter in outline["chapters"]:
         if args.only and chapter["file"] != args.only:
             continue
@@ -237,7 +250,7 @@ def _emit_all(outline: dict, args, stamp: str) -> dict[str, int]:
             continue
         if chapter["file"] not in CHAPTER_SPEC:
             continue
-        status = _emit_chapter(chapter, args, stamp)
+        status = _emit_chapter(chapter, args, stamp, overview=outline.get("overview"), seen=seen)
         counters["written"] += status == "written"
         counters["refreshed"] += status == "refresh"
         counters["unchanged"] += status == "unchanged"
@@ -297,10 +310,16 @@ def main(argv: list[str] | None = None) -> int:
     if args.refresh_facts and args.force:
         print("error: --refresh-facts 与 --force 是两条路径，不能同时使用", file=sys.stderr)
         return 2
+    if args.llm and args.no_llm:
+        print("error: --llm 与 --no-llm 不能同时使用", file=sys.stderr)
+        return 2
 
-    chapter_body.set_request_llm(
-        bool(args.llm or os.environ.get("BOOK_LLM_INGEST") == "1" or _config.llm_ingest_prose())
-    )
+    if args.no_llm:
+        chapter_body.disable_llm_prose()
+    else:
+        chapter_body.set_request_llm(
+            bool(args.llm or os.environ.get("BOOK_LLM_INGEST") == "1" or _config.llm_ingest_prose())
+        )
 
     # Nothing to polish is knowable before the source scan, which is what makes the
     # wait long. Saying it up front costs milliseconds; saying it after two minutes

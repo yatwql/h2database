@@ -25,9 +25,10 @@ A review is the other half of the same contract: its findings are kept or droppe
 import hashlib
 import json
 import os
+import re
 import sys
 
-from lib import _mdutil
+from lib import _mdutil, _prose_dedupe
 from lib._lazy import config as _config
 
 DEFAULT_TASK = {
@@ -67,7 +68,11 @@ def contract(task: str) -> dict:
     """The rule set in force for one drafting task."""
     rules = dict(DEFAULT_TASK)
     if task == "section":
-        rules.update({"min_chars": 60, "max_chars": 900})
+        rules.update({"min_chars": 60, "max_chars": 1200})
+    elif task == "architecture":
+        rules.update({"min_chars": 120, "max_chars": 1200})
+    elif task in ("flows", "tradeoffs"):
+        rules.update({"min_chars": 400, "max_chars": 1600})
     data = task_table()
     defaults = data.get("default") or {}
     rules.update({key: defaults[key] for key in DEFAULT_TASK if key in defaults})
@@ -81,14 +86,69 @@ def fact_references(facts: dict) -> list[str]:
 
     `symbols` are `Class.member` names a chapter's code actually shows, `anchors` are
     `file:line` spans it cites; both are what the drafting prompt tells the model to quote.
+    Prompt facts may carry the list already joined for display (`、`-separated); each
+    reference is checked on its own, not as one impossible mega-string.
     """
     out: list[str] = []
     for key in ANCHOR_KEYS:
         value = facts.get(key) or ()
         if isinstance(value, str):
-            value = (value,)
+            value = re.split(r"[、,;\n]+", value)
         out.extend(str(item).strip() for item in value if str(item).strip())
     return out
+
+
+def _truncate_with_reference(
+    text: str, limit: int, references: list[str], *, single_paragraph: bool
+) -> str:
+    """Cut a draft to its budget while keeping at least one fact reference visible."""
+    if len(text) <= limit:
+        return text
+    head = text[:limit]
+    if not references or any(reference in head for reference in references):
+        return head
+    present = next((reference for reference in references if reference in text), "")
+    if not present:
+        return head
+    marker = f" {present}" if single_paragraph else f"\n- {present}"
+    if len(marker) >= limit:
+        return marker.strip()[:limit]
+    return (text[: limit - len(marker)].rstrip() + marker)[:limit]
+
+
+def clean_reply(raw: str, kind: str, facts: dict | None = None) -> str:
+    """Reduce a model reply to one paragraph/list under the task budget.
+
+    Truncation keeps a fact reference when the full reply carried one: the contract
+    rejects drafts that cite nothing, so cutting the tail must not silently strip the
+    only citation the model wrote.
+    """
+    rules = contract(kind)
+    body: list[str] = []
+    in_fence = False
+    for line in (raw or "").splitlines():
+        if line.strip().startswith("```"):
+            in_fence = not in_fence
+            continue
+        if in_fence:
+            continue
+        stripped = line.strip(" #>*\t")
+        if stripped:
+            body.append(stripped)
+    limit = int(rules.get("max_chars") or 220)
+    single = bool(rules.get("single_paragraph", True))
+    if single:
+        cleaned = " ".join(item.lstrip("- ").strip() for item in body)
+        cleaned = _prose_dedupe.dedupe_sentences(cleaned).replace("`", "")
+    else:
+        cleaned = "\n".join(
+            f"- {_prose_dedupe.dedupe_sentences(item.lstrip('- ').strip())}"
+            for item in body
+            if item.lstrip("- ").strip()
+        )
+    return _truncate_with_reference(
+        cleaned, limit, fact_references(facts or {}), single_paragraph=single
+    )
 
 
 def check(task: str, text: str, facts: dict) -> list[str]:

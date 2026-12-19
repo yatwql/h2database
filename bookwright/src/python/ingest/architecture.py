@@ -1,0 +1,921 @@
+#!/usr/bin/env python3
+"""Deterministic architecture views drawn from a chapter's source facts.
+
+Three figures a reader can trust without opening the source: how packages depend on
+each other (or, for a single package, how its units group and what it imports), which
+call paths connect entry points to sinks, and how the ranked core types collaborate.
+Every edge comes from the inventory rows the chapter already prints; nothing is
+inferred and nothing names a book, repository or language. The output is ASCII built
+from display columns, so wide CJK labels are padded to the same column budget the
+diagram gate counts, and the same facts always produce the same bytes.
+
+A view is returned as a `Figure`: its title, ASCII body, caption title and statement
+row. The statement row says `示意：` because a multi-package or cross-file drawing
+renders no single source range; `audit/figure_facts.py` and `audit/figure_members.py`
+read that row and skip tracing it to one declaration range.
+"""
+
+from __future__ import annotations
+
+import os
+from collections.abc import Mapping
+from dataclasses import dataclass, field
+
+from ingest import source_model
+from lib import _mdutil
+
+FIGURE_INTROS = {
+    "architecture_intro": "如图 {figure} 所示，本章 {pkgs} 个源码包按入口、核心与基础分层，箭头标注包依赖方向。",
+    "flow_intro": "如图 {figure} 所示，{paths} 条关键入口的调用路径按起止顺序列出，箭头标注跳数与源码坐标。",
+    "data_model_intro": "如图 {figure} 所示，{units} 个核心类型按调用协作关系排列，标注规模与公开入口数。",
+}
+
+DEFAULT_WIDTH = 96
+MAX_PATHS = 4
+MAX_TYPES = 6
+MAX_EDGES = 10
+MAX_LAYER_BOXES = 4
+MAX_UNIT_GROUPS = 4
+MAX_EXTERNAL_BOXES = 5
+BOX_MIN_WIDTH = 12
+SKETCH_NOTE = "（由源码清单生成，示意画法，不渲染单一源码声明）"
+
+# Roles from `source_model.package_role` laid out top to bottom: callers above the
+# packages they depend on; isolated modules last.
+_LAYERS = (
+    ("entry", "入口层"),
+    ("core", "核心层"),
+    ("foundation", "基础层"),
+    ("module", "模块层"),
+)
+
+
+@dataclass(frozen=True)
+class Figure:
+    """One figure-ready block: title, ASCII body, caption title and source statement."""
+
+    kind: str
+    title: str
+    caption: str
+    ascii: tuple[str, ...]
+    source_note: str
+    stats: dict[str, int] = field(default_factory=dict)
+
+    @property
+    def has_data(self) -> bool:
+        """Whether the figure draws rows from the chapter rather than an empty note."""
+        return bool(self.stats.get("data"))
+
+
+def _width(text: str) -> int:
+    return _mdutil.display_width(text)
+
+
+def _int(value: object, default: int = 0) -> int:
+    try:
+        return int(value)  # type: ignore[arg-type]
+    except (TypeError, ValueError):
+        return default
+
+
+def _fit(text: str, width: int) -> str:
+    """Clip one row to the display-column budget, marking the cut with an ellipsis."""
+    if width <= 0:
+        return ""
+    if _width(text) <= width:
+        return text
+    kept = ""
+    for char in text:
+        if _width(kept + char + "…") > width:
+            break
+        kept += char
+    return f"{kept}…" if kept else "…"
+
+
+def _pad(text: str, width: int) -> str:
+    return text + " " * max(0, width - _width(text))
+
+
+def _box(lines: list[str], width: int) -> list[str]:
+    """A box-drawing card whose every row is exactly `width` display columns wide."""
+    width = int(width)
+    if width < 6:
+        return [_fit(line, max(1, width)) for line in lines]
+    inner = width - 2
+    out = ["┌" + "─" * inner + "┐"]
+    for line in lines:
+        content = _fit(str(line), inner - 2)
+        out.append("│ " + _pad(content, inner - 2) + " │")
+    out.append("└" + "─" * inner + "┘")
+    return out
+
+
+def _card(label: str, details: list[str], width: int, *, max_width: int = 34) -> list[str]:
+    rows = [str(label), *(str(item) for item in details if str(item))]
+    needed = max((_width(row) for row in rows), default=0) + 4
+    box_width = min(max(1, width), max(BOX_MIN_WIDTH, min(needed, max_width)))
+    return _box(rows, box_width)
+
+
+def _pack_boxes(cards: list[list[str]], width: int, gap: int = 2) -> list[str]:
+    """Lay boxes left to right, wrapping onto a new row before the column budget ends."""
+    if not cards:
+        return []
+    rows: list[list[list[str]]] = []
+    current: list[list[str]] = []
+    used = 0
+    for card in cards:
+        card_width = max((_width(line) for line in card), default=0)
+        addition = card_width + (gap if current else 0)
+        if current and used + addition > width:
+            rows.append(current)
+            current, used = [card], card_width
+        else:
+            current.append(card)
+            used += addition
+    if current:
+        rows.append(current)
+    out: list[str] = []
+    for row in rows:
+        widths = [max((_width(line) for line in card), default=0) for card in row]
+        height = max((len(card) for card in row), default=0)
+        for index in range(height):
+            parts = [
+                _pad(card[index] if index < len(card) else "", card_width)
+                for card, card_width in zip(row, widths, strict=True)
+            ]
+            out.append(_fit((" " * gap).join(parts), width))
+    return out
+
+
+def _entries(packages: object) -> list[tuple[str, dict]]:
+    """Normalised, sorted (package, info) rows; unreadable values become empty rows."""
+    if not isinstance(packages, Mapping):
+        return []
+    rows = []
+    for raw_name, raw_info in packages.items():
+        name = str(raw_name)
+        info = raw_info if isinstance(raw_info, dict) else {}
+        if source_model.is_test_package(name, str(info.get("path") or "")):
+            continue
+        rows.append((name, info))
+    return sorted(rows, key=lambda item: item[0])
+
+
+def _resolve_target(target: str, packages: Mapping, source: str = "") -> tuple[str, bool]:
+    return source_model.resolve_dependency(target, dict(packages), exclude=source)
+
+
+def _dependency_rows(
+    entries: list[tuple[str, dict]],
+) -> tuple[list[tuple[str, str, int]], list[tuple[str, str, int]]]:
+    table = {name: info for name, info in entries}
+    internal: list[tuple[str, str, int]] = []
+    external: list[tuple[str, str, int]] = []
+    for name, info in entries:
+        if source_model.is_test_package(name, str(info.get("path") or "")):
+            continue
+        raw = info.get("depends_on")
+        if not isinstance(raw, Mapping):
+            continue
+        for key, value in raw.items():
+            target = str(key)
+            resolved, is_internal = _resolve_target(target, table, name)
+            if is_internal:
+                target_info = table.get(resolved) or {}
+                if source_model.is_test_package(resolved, str(target_info.get("path") or "")):
+                    continue
+            weight = max(0, _int(value))
+            if is_internal and resolved != name:
+                internal.append((name, resolved, weight))
+            elif resolved != name:
+                external.append((name, target, weight))
+    internal.sort(key=lambda row: (-row[2], row[0], row[1]))
+    external.sort(key=lambda row: (-row[2], row[0], row[1]))
+    return internal, external
+
+
+def _arrow(source: str, target: str, weight: int, width: int) -> str:
+    return _fit(f"  {source} ──{weight}──▶ {target}", width)
+
+
+def _ranked_units(info: dict) -> list[dict]:
+    """Substantive units of one package, most important first."""
+    for key in ("key_classes", "classes"):
+        rows = info.get(key)
+        units = [dict(row) for row in (rows or []) if isinstance(row, dict) and row.get("name")]
+        if not units:
+            continue
+        ranked = source_model.ranked_units(
+            {"classes": units, "paths": list(info.get("paths") or [])}
+        )
+        substantive = [row for row in ranked if source_model.is_substantive_unit(row)]
+        return substantive or ranked
+    return []
+
+
+def _unit_groups(units: list[dict]) -> list[tuple[str, list[dict]]]:
+    """Group units that share a source file, keeping the largest groups first."""
+    groups: dict[str, list[dict]] = {}
+    for unit in units:
+        rel = str(unit.get("rel") or unit.get("file") or "").replace("\\", "/")
+        label = os.path.basename(rel) if rel else str(unit.get("name") or "")
+        groups.setdefault(label, []).append(unit)
+    ordered = sorted(
+        groups.items(),
+        key=lambda item: (
+            -sum(_int(unit.get("lines")) for unit in item[1]),
+            item[0],
+        ),
+    )
+    return ordered
+
+
+def _source_note(title: str, width: int) -> str:
+    head, tail = "<!-- 示意：", " -->"
+    room = width - _width(head + tail)
+    if room < 1:
+        return ""
+    return f"{head}{_fit(f'{title}{SKETCH_NOTE}', room)}{tail}"
+
+
+def _figure(
+    kind: str,
+    title: str,
+    caption: str,
+    lines: list[str],
+    width: int,
+    stats: dict[str, int],
+) -> Figure:
+    body = [*lines, _fit("数据源：源码清单（packages / depends_on / paths）", width)]
+    return Figure(
+        kind=kind,
+        title=title,
+        caption=caption,
+        ascii=tuple(line.rstrip() for line in body),
+        source_note=_source_note(title, width),
+        stats=stats,
+    )
+
+
+def _single_package_figure(pkg: str, info: dict, width: int) -> Figure:
+    title = "内部单元分组与外部依赖"
+    caption = "展示内部单元分组与外部依赖"
+    lines: list[str] = [_fit(f"内部单元分组与外部依赖（{pkg}）：", width)]
+    units = _ranked_units(info)
+    groups = _unit_groups(units)
+    if groups:
+        cards = []
+        for label, members in groups[:MAX_UNIT_GROUPS]:
+            total_lines = sum(_int(unit.get("lines")) for unit in members)
+            if len(members) == 1:
+                card_lines = [
+                    str(members[0]["name"]),
+                    f"{total_lines:,} 行 · {_int(members[0].get('public_methods'))} 公开入口",
+                ]
+            else:
+                names = "、".join(str(unit["name"]) for unit in members[:4])
+                if len(members) > 4:
+                    names += " 等"
+                card_lines = [label, f"{total_lines:,} 行 · {len(members)} 单元", names]
+            cards.append(card_lines)
+        lines += _pack_boxes([_card(card[0], card[1:], width) for card in cards], width)
+        if len(groups) > MAX_UNIT_GROUPS:
+            lines.append(_fit(f"… 其余 {len(groups) - MAX_UNIT_GROUPS} 组单元见核心类型表", width))
+    else:
+        lines.append(_fit("（未记录到可列出的类型单元）", width))
+
+    names = {pkg}
+    _internal, external = _dependency_rows([(pkg, info)])
+    external = [row for row in external if row[0] == pkg and row[1] not in names]
+    lines.append("")
+    lines.append(_fit(f"外部依赖（{pkg} 引用的外部包）：", width))
+    if external:
+        cards = [
+            _card(name, [f"引用 {weight} 次"], width, max_width=26)
+            for _source, name, weight in external[:MAX_EXTERNAL_BOXES]
+        ]
+        lines += _pack_boxes(cards, width)
+        for _source, name, weight in external[:MAX_EXTERNAL_BOXES]:
+            lines.append(_arrow(pkg, name, weight, width))
+        if len(external) > MAX_EXTERNAL_BOXES:
+            lines.append(
+                _fit(f"… 其余 {len(external) - MAX_EXTERNAL_BOXES} 个外部依赖见依赖方向表", width)
+            )
+    else:
+        lines.append(_fit("（未记录到外部依赖）", width))
+    lines.append("")
+    lines.append(
+        _fit(
+            "读图：方块为内部单元分组与外部依赖，箭头为包依赖方向，数字是引用次数；"
+            "单元按重要性与规模排序。",
+            width,
+        )
+    )
+    return _figure(
+        "architecture",
+        title,
+        caption,
+        lines,
+        width,
+        {"pkgs": 1, "units": len(units), "edges": len(external), "data": 1},
+    )
+
+
+def _multi_package_figure(entries: list[tuple[str, dict]], width: int) -> Figure:
+    title = "模块分层与包依赖关系"
+    caption = "展示模块分层与包依赖关系"
+    internal, external = _dependency_rows(entries)
+    fan_in = {name: 0 for name, _info in entries}
+    internal_out = {name: 0 for name, _info in entries}
+    for source, target, _weight in internal:
+        fan_in[target] = fan_in.get(target, 0) + 1
+        internal_out[source] = internal_out.get(source, 0) + 1
+    layers: dict[str, list[tuple[str, dict]]] = {role: [] for role, _label in _LAYERS}
+    for name, info in entries:
+        role = source_model.package_role(fan_in.get(name, 0), internal_out.get(name, 0))
+        layers.setdefault(role, []).append((name, info))
+
+    lines: list[str] = [_fit("模块分层（依赖方向：入口 → 核心 → 基础）：", width)]
+    for role, label in _LAYERS:
+        members = layers.get(role) or []
+        if not members:
+            continue
+        members.sort(key=lambda item: (-_int(item[1].get("lines")), item[0]))
+        lines.append(_fit(f"{label}（{len(members)}）", width))
+        cards = [
+            _card(name, [f"{_int(info.get('files'))} 文件 · {_int(info.get('lines')):,} 行"], width)
+            for name, info in members[:MAX_LAYER_BOXES]
+        ]
+        lines += _pack_boxes(cards, width)
+        if len(members) > MAX_LAYER_BOXES:
+            lines.append(_fit(f"… 其余 {len(members) - MAX_LAYER_BOXES} 个包见模块版图表", width))
+
+    lines.append("")
+    lines.append(_fit("包依赖（箭头指向被依赖方，数字为引用次数）：", width))
+    if internal:
+        for source, target, weight in internal[:MAX_EDGES]:
+            lines.append(_arrow(source, target, weight, width))
+        if len(internal) > MAX_EDGES:
+            lines.append(_fit(f"… 其余 {len(internal) - MAX_EDGES} 条包间依赖见依赖方向表", width))
+    else:
+        lines.append(_fit("（未记录到包间依赖）", width))
+    if external:
+        lines.append(_fit("外部依赖（前 4 条）：", width))
+        for source, target, weight in external[:4]:
+            lines.append(_arrow(source, target, weight, width))
+    lines.append("")
+    lines.append(
+        _fit(
+            "读图：方块为源码包（文件数、行数），自上而下按入口、核心、基础与模块分层，"
+            "箭头为包依赖方向，数字是引用次数。",
+            width,
+        )
+    )
+    return _figure(
+        "architecture",
+        title,
+        caption,
+        lines,
+        width,
+        {"pkgs": len(entries), "edges": len(internal) + len(external), "data": 1},
+    )
+
+
+def architecture_figure(packages: object, *, width: int = DEFAULT_WIDTH) -> Figure:
+    """System/module dependency diagram for the chapter's packages.
+
+    Multi-package chapters get layered boxes with dependency arrows; a single-package
+    chapter gets its internal unit groups plus external dependency boxes. An empty
+    mapping yields a figure that says so, never an exception.
+    """
+    width = max(1, int(width))
+    entries = _entries(packages)
+    if not entries:
+        title = "模块分层与包依赖关系"
+        lines = [
+            _fit("模块分层与包依赖：", width),
+            _fit("（没有可分析的源码包）", width),
+            _fit("读图：本图需要源码清单中的包与依赖记录。", width),
+        ]
+        return _figure(
+            "architecture",
+            title,
+            "展示模块分层与包依赖关系",
+            lines,
+            width,
+            {"pkgs": 0, "edges": 0, "data": 0},
+        )
+    if len(entries) == 1:
+        return _single_package_figure(entries[0][0], entries[0][1], width)
+    return _multi_package_figure(entries, width)
+
+
+def _is_test_path(rel: object) -> bool:
+    path = str(rel or "").replace("\\", "/")
+    if not path:
+        return False
+    return source_model.is_test_unit({"file": os.path.basename(path), "rel": path})
+
+
+def _anchor(rel: object, line: object) -> str:
+    path = str(rel or "").replace("\\", "/")
+    if not path:
+        return ""
+    lineno = _int(line)
+    return f"{path}:{lineno}" if lineno > 0 else path
+
+
+def _path_rows(entries: list[tuple[str, dict]]) -> list[dict]:
+    rows: list[dict] = []
+    for package, info in entries:
+        paths = info.get("paths")
+        if not isinstance(paths, list):
+            continue
+        for path in paths:
+            if not isinstance(path, dict):
+                continue
+            entry = str(path.get("entry") or "").strip()
+            sink = str(path.get("sink") or "").strip()
+            if not entry or not sink:
+                continue
+            if _is_test_path(path.get("entry_rel")) or _is_test_path(path.get("sink_rel")):
+                continue
+            if str(path.get("broken_at") or "").strip():
+                continue
+            rows.append(
+                {
+                    "package": package,
+                    "entry": entry,
+                    "sink": sink,
+                    "entry_anchor": _anchor(path.get("entry_rel"), path.get("entry_line")),
+                    "sink_anchor": _anchor(path.get("sink_rel"), path.get("sink_line")),
+                    "hops": max(0, _int(path.get("hops"))),
+                }
+            )
+    return rows
+
+
+def _representative_paths(rows: list[dict], limit: int) -> list[dict]:
+    by_entry: dict[tuple[str, str], list[dict]] = {}
+    for row in rows:
+        by_entry.setdefault((row["entry"], row["entry_anchor"]), []).append(row)
+    chosen: list[dict] = []
+    for group in by_entry.values():
+        group.sort(key=lambda row: (row["hops"] or 999, row["sink"], row["sink_anchor"]))
+        chosen.append(group[0])
+    chosen.sort(
+        key=lambda row: (
+            row["hops"] or 999,
+            row["entry"],
+            row["sink"],
+            row["entry_anchor"],
+            row["sink_anchor"],
+        )
+    )
+    return chosen[: max(0, limit)]
+
+
+def _path_row(entry_lines: list[str], sink_lines: list[str], hops: int, width: int) -> list[str]:
+    if width < 48:
+        left = _box(entry_lines, width)
+        right = _box(sink_lines, width)
+        label = f"{hops} 跳" if hops > 0 else "调用"
+        connector = [
+            _fit(f"      │ {label}", width),
+            _fit("      ▼", width),
+        ]
+        return [*left, *connector, *right]
+    arrow_text = f"──{hops}跳▶" if hops > 0 else "──▶"
+    gap = max(6, min(10, _width(arrow_text) + 2))
+    box_width = max(8, (width - gap) // 2)
+    left = _box(entry_lines, box_width)
+    right = _box(sink_lines, box_width)
+    arrow = _pad(_fit(arrow_text, gap), gap)
+    blank = " " * gap
+    middle = len(left) // 2
+    out: list[str] = []
+    for index in range(max(len(left), len(right))):
+        left_row = left[index] if index < len(left) else " " * box_width
+        right_row = right[index] if index < len(right) else " " * box_width
+        separator = arrow if index == middle else blank
+        out.append(_fit(left_row + separator + right_row, width))
+    return out
+
+
+def call_flow_figure(
+    packages: object, *, width: int = DEFAULT_WIDTH, max_paths: int = MAX_PATHS
+) -> Figure:
+    """Key call-flow paths from top entry points to their sinks, with coordinates."""
+    width = max(1, int(width))
+    entries = _entries(packages)
+    rows = _path_rows(entries)
+    title = "关键入口的调用路径"
+    caption = "展示关键入口的调用路径"
+    if not rows:
+        lines = [
+            _fit("关键入口的调用路径（入口 → 落点）：", width),
+            _fit("（本章未记录到生产调用路径）", width),
+            _fit(
+                "读图：每条路径从入口（左）指向落点（右），箭头标注调用跳数，框内第二行为源码坐标。",
+                width,
+            ),
+        ]
+        return _figure(
+            "call-flow",
+            title,
+            caption,
+            lines,
+            width,
+            {"paths": 0, "nodes": 0, "data": 0},
+        )
+    selected = _representative_paths(rows, max_paths)
+    lines: list[str] = [
+        _fit("关键入口的调用路径（入口 → 落点）：", width),
+    ]
+    for index, row in enumerate(selected):
+        if index:
+            lines.append("")
+        entry_anchor = row["entry_anchor"] or "（无源码坐标）"
+        sink_anchor = row["sink_anchor"] or "（无源码坐标）"
+        lines += _path_row(
+            [row["entry"], entry_anchor],
+            [row["sink"], sink_anchor],
+            int(row["hops"]),
+            width,
+        )
+    if len(rows) > len(selected):
+        lines.append("")
+        lines.append(_fit(f"… 其余 {len(rows) - len(selected)} 条调用路径见源码坐标表", width))
+    lines.append("")
+    lines.append(
+        _fit(
+            "读图：每条路径从入口（左）指向落点（右），箭头标注调用跳数，框内第二行为源码坐标；"
+            "只取生产代码中的代表性路径。",
+            width,
+        )
+    )
+    return _figure(
+        "call-flow",
+        title,
+        caption,
+        lines,
+        width,
+        {"paths": len(selected), "nodes": len(entries), "data": 1},
+    )
+
+
+def _unit_edges(
+    entries: list[tuple[str, dict]],
+    units_by_package: dict[str, list[dict]],
+) -> dict[tuple[str, str, str], int]:
+    edges: dict[tuple[str, str, str], int] = {}
+    for package, info in entries:
+        units = units_by_package.get(package) or []
+        names = {str(unit.get("name") or "") for unit in units}
+        for entry, sink in source_model.path_unit_edges(info, units):
+            if entry in names and sink in names and entry != sink:
+                key = (package, entry, sink)
+                edges[key] = edges.get(key, 0) + 1
+    return edges
+
+
+def data_model_figure(
+    packages: object, *, width: int = DEFAULT_WIDTH, max_types: int = MAX_TYPES
+) -> Figure:
+    """Core types (ranked substantive units) and the call edges that connect them."""
+    width = max(1, int(width))
+    entries = _entries(packages)
+    title = "核心类型与调用协作"
+    caption = "展示核心类型与调用协作关系"
+    units_by_package = {package: _ranked_units(info) for package, info in entries}
+    ranked: list[tuple[str, dict]] = []
+    for package in sorted(units_by_package):
+        for unit in units_by_package[package]:
+            ranked.append((package, unit))
+    ranked.sort(
+        key=lambda item: (
+            -float(item[1].get("importance") or 0),
+            -_int(item[1].get("lines")),
+            str(item[1].get("name") or ""),
+            item[0],
+        )
+    )
+    typed = [item for item in ranked if source_model.unit_kind(item[1]) in ("type", "unknown")]
+    pool = typed if len(typed) >= 2 else ranked
+    edges = _unit_edges(entries, units_by_package)
+    edge_rows = sorted(
+        ((count, package, entry, sink) for (package, entry, sink), count in edges.items()),
+        key=lambda row: (-row[0], row[1], row[2], row[3]),
+    )
+
+    selected: list[tuple[str, dict]] = []
+    seen: set[tuple[str, str]] = set()
+
+    def add(pair: tuple[str, dict]) -> None:
+        key = (pair[0], str(pair[1].get("name") or ""))
+        if key in seen or len(selected) >= max_types:
+            return
+        seen.add(key)
+        selected.append(pair)
+
+    def within(items: list[tuple[str, dict]]) -> list[tuple[int, str, str, str]]:
+        keys = {(package, str(unit.get("name") or "")) for package, unit in items}
+        return [row for row in edge_rows if (row[1], row[2]) in keys and (row[1], row[3]) in keys]
+
+    for pair in pool:
+        add(pair)
+        if len(selected) >= max_types:
+            break
+    if edge_rows and not within(selected):
+        endpoints: list[tuple[str, dict]] = []
+        lookup = {
+            (package, str(unit.get("name") or "")): (package, unit) for package, unit in ranked
+        }
+        endpoint_keys: list[tuple[str, str]] = []
+        for _count, package, entry, sink in edge_rows:
+            for name in (entry, sink):
+                key = (package, name)
+                if key in lookup and key not in endpoint_keys:
+                    endpoint_keys.append(key)
+        for key in endpoint_keys[:max_types]:
+            endpoints.append(lookup[key])
+        selected = []
+        seen = set()
+        for pair in endpoints:
+            add(pair)
+        for pair in pool:
+            add(pair)
+
+    labels: dict[tuple[str, str], str] = {}
+    name_counts: dict[str, int] = {}
+    for _package, unit in selected:
+        name = str(unit.get("name") or "")
+        name_counts[name] = name_counts.get(name, 0) + 1
+    for package, unit in selected:
+        name = str(unit.get("name") or "")
+        labels[(package, name)] = f"{package}@{name}" if name_counts.get(name, 0) > 1 else name
+
+    lines: list[str] = [
+        _fit(f"核心类型与调用协作（前 {len(selected)} 个单元）：", width),
+    ]
+    if selected:
+        cards = []
+        for package, unit in selected:
+            name = str(unit.get("name") or "")
+            detail = f"{_int(unit.get('lines')):,} 行 · {_int(unit.get('public_methods'))} 公开入口"
+            cards.append(_card(labels[(package, name)], [detail], width, max_width=32))
+        lines += _pack_boxes(cards, width)
+    else:
+        lines.append(_fit("（本章未记录到类型单元）", width))
+
+    lines.append("")
+    lines.append(_fit("类型协作（箭头指向被调用方，数字为调用路径条数）：", width))
+    shown_edges = within(selected)
+    if shown_edges:
+        for count, package, entry, sink in shown_edges[:MAX_EDGES]:
+            source = labels[(package, entry)]
+            target = labels[(package, sink)]
+            lines.append(_fit(f"  {source} ──{count}──▶ {target}", width))
+        if len(shown_edges) > MAX_EDGES:
+            lines.append(_fit(f"… 其余 {len(shown_edges) - MAX_EDGES} 条调用边见源码坐标表", width))
+    else:
+        lines.append(_fit("（未记录到类型间调用边；按重要性列出核心类型）", width))
+    lines.append("")
+    lines.append(
+        _fit(
+            "读图：方块为核心类型（行数与公开入口数），箭头为调用协作方向，数字为调用路径条数；"
+            "按重要性取前若干实质单元。",
+            width,
+        )
+    )
+    return _figure(
+        "data-model",
+        title,
+        caption,
+        lines,
+        width,
+        {"units": len(selected), "edges": len(shown_edges), "data": 1 if selected else 0},
+    )
+
+
+def figures(packages: object, *, width: int = DEFAULT_WIDTH) -> dict[str, Figure]:
+    """All three chapter figures in reading order, keyed by block kind."""
+    return {
+        "architecture": architecture_figure(packages, width=width),
+        "data-model": data_model_figure(packages, width=width),
+        "call-flow": call_flow_figure(packages, width=width),
+    }
+
+
+def _overview_packages(overview: object) -> dict:
+    """The package mapping inside an outline overview, or {} when it has none."""
+    if not isinstance(overview, Mapping):
+        return {}
+    packages = overview.get("packages")
+    return dict(packages) if isinstance(packages, Mapping) else {}
+
+
+def overview_figures(overview: object, *, width: int = DEFAULT_WIDTH) -> dict[str, Figure]:
+    """Whole-book architecture views drawn from an outline overview's packages."""
+    return figures(_overview_packages(overview), width=width)
+
+
+def _unit_anchor(unit: Mapping) -> str:
+    rel = str(unit.get("rel") or unit.get("file") or "").replace("\\", "/")
+    decl_line = _int(unit.get("line"))
+    if decl_line > 0:
+        return _anchor(rel, decl_line)
+    raw_api_lines = unit.get("api_lines")
+    api_lines: dict = dict(raw_api_lines) if isinstance(raw_api_lines, Mapping) else {}
+    line = 0
+    for name in unit.get("api") or []:
+        candidate = _int(api_lines.get(str(name)))
+        if candidate > 0:
+            line = candidate
+            break
+    if not line and api_lines:
+        line = _int(next(iter(api_lines.values()), 0))
+    return _anchor(rel, line)
+
+
+def _theme_text(counts: object) -> str:
+    if not isinstance(counts, Mapping) or not counts:
+        return ""
+    parts = [
+        f"{label} {int(count)} 条"
+        for label, count in sorted(counts.items(), key=lambda item: (-_int(item[1]), str(item[0])))
+        if _int(count)
+    ]
+    return "（" + "、".join(parts) + "）" if parts else ""
+
+
+def _example_coordinate(row: object) -> str:
+    if not isinstance(row, Mapping):
+        return ""
+    return _anchor(row.get("rel"), row.get("line"))
+
+
+def highlights_lines(
+    overview: object, *, width: int = DEFAULT_WIDTH, current_chapter: int = 0
+) -> list[str]:
+    """Book-level architecture highlights: central packages/types and risk themes."""
+    width = max(1, int(width))
+    packages = _overview_packages(overview)
+    entries = _entries(packages)
+    units = []
+    paths = []
+    if isinstance(overview, Mapping):
+        raw_units = overview.get("units")
+        if isinstance(raw_units, list):
+            units = [row for row in raw_units if isinstance(row, Mapping)]
+        raw_paths = overview.get("paths")
+        if isinstance(raw_paths, list):
+            paths = [row for row in raw_paths if isinstance(row, Mapping)]
+    if not units:
+        for package, info in entries:
+            for unit in _ranked_units(info):
+                units.append({**unit, "package": package})
+    units.sort(
+        key=lambda unit: (
+            -float(unit.get("importance") or 0.0),
+            -_int(unit.get("lines")),
+            str(unit.get("name") or ""),
+            str(unit.get("package") or ""),
+        )
+    )
+    if not paths:
+        paths = _representative_paths(_path_rows(entries), 3)
+    paths.sort(
+        key=lambda row: (
+            _int(row.get("hops")),
+            str(row.get("entry") or ""),
+            str(row.get("sink") or ""),
+            str(row.get("entry_rel") or ""),
+            _int(row.get("entry_line")),
+        )
+    )
+    if not entries and not units:
+        return [_fit("全书暂无可汇总的架构要点。", width)]
+
+    lines: list[str] = []
+    if entries:
+        ranked = sorted(
+            entries,
+            key=lambda item: (
+                -float(item[1].get("importance") or 0.0),
+                -_int(item[1].get("lines")),
+                item[0],
+            ),
+        )
+        for name, info in ranked[:3]:
+            role = source_model.role_label(info.get("role"))
+            files = _int(info.get("files"))
+            lines.append(
+                _fit(
+                    f"- **核心包**：`{name}`（{role}，{files} 文件、"
+                    f"{_int(info.get('lines')):,} 行）",
+                    width,
+                )
+            )
+    if units:
+        duplicate = _duplicate_names(units)
+        for unit in units[:3]:
+            name = str(unit.get("name") or "")
+            package = str(unit.get("package") or "")
+            label = f"{package}@{name}" if package and duplicate else name
+            anchor = _unit_anchor(unit) or "无坐标"
+            chapter = _int(unit.get("chapter"))
+            signpost = (
+                f"，第{chapter}章"
+                if chapter and current_chapter and chapter != current_chapter
+                else ""
+            )
+            lines.append(
+                _fit(
+                    f"- **核心类型**：`{label}`（`{anchor}`{signpost}，"
+                    f"{_int(unit.get('lines')):,} 行、{_int(unit.get('public_methods'))} 个公开入口）",
+                    width,
+                )
+            )
+    if paths:
+        for row in paths[:3]:
+            entry_anchor = _anchor(row.get("entry_rel"), row.get("entry_line"))
+            sink_anchor = _anchor(row.get("sink_rel"), row.get("sink_line"))
+            entry_ch = _int(row.get("entry_chapter"))
+            sink_ch = _int(row.get("sink_chapter"))
+            entry_note = (
+                f"，第{entry_ch}章"
+                if entry_ch and current_chapter and entry_ch != current_chapter
+                else ""
+            )
+            sink_note = (
+                f"，第{sink_ch}章"
+                if sink_ch and current_chapter and sink_ch != current_chapter
+                else ""
+            )
+            lines.append(
+                _fit(
+                    f"- **调用主线**：`{row.get('entry')}`（`{entry_anchor or '无坐标'}`{entry_note}）→ "
+                    f"`{row.get('sink')}`（`{sink_anchor or '无坐标'}`{sink_note}，"
+                    f"{_int(row.get('hops'))} 跳）",
+                    width,
+                )
+            )
+
+    invariant_count = _int(overview.get("invariant_count")) if isinstance(overview, Mapping) else 0
+    invariant_kinds = overview.get("invariant_kinds") if isinstance(overview, Mapping) else {}
+    invariant_examples = overview.get("invariant_examples") if isinstance(overview, Mapping) else []
+    if invariant_count:
+        example = _example_coordinate((invariant_examples or [None])[0])
+        tail = f"；例 `{example}`" if example else ""
+        lines.append(
+            _fit(
+                f"- **不变量主题**：共 {invariant_count} 条{_theme_text(invariant_kinds)}{tail}。",
+                width,
+            )
+        )
+    else:
+        lines.append(_fit("- **不变量主题**：源码清单未记录不变量。", width))
+    failure_count = _int(overview.get("failure_count")) if isinstance(overview, Mapping) else 0
+    failure_modes = overview.get("failure_modes") if isinstance(overview, Mapping) else {}
+    failure_examples = overview.get("failure_examples") if isinstance(overview, Mapping) else []
+    if failure_count:
+        example = _example_coordinate((failure_examples or [None])[0])
+        tail = f"；例 `{example}`" if example else ""
+        lines.append(
+            _fit(
+                f"- **失败入口主题**：共 {failure_count} 条{_theme_text(failure_modes)}{tail}。",
+                width,
+            )
+        )
+    else:
+        lines.append(_fit("- **失败入口主题**：源码清单未记录失败入口。", width))
+    return lines
+
+
+def _duplicate_names(units: list[Mapping]) -> bool:
+    names = [str(unit.get("name") or "") for unit in units]
+    return len(names) != len(set(names))
+
+
+def block_lines(
+    fig: Figure, *, chapter: int, number: int, lead: str = "", namespace: str = ""
+) -> list[str]:
+    """Figure-ready markdown lines: citation lead, caption, fenced drawing, source row."""
+    figure_id = f"{chapter}-{number}"
+    frame = namespace or f"ch{chapter}"
+    citation = lead.strip() or f"如图 {figure_id} 所示，{fig.title}。"
+    lines = [
+        citation,
+        "",
+        f"**图 {figure_id}: {fig.caption}**",
+        "",
+        "```text",
+        _mdutil.fence_mark(frame, figure_id),
+        *fig.ascii,
+    ]
+    if fig.source_note:
+        lines.append(fig.source_note)
+    lines.append("```")
+    return lines

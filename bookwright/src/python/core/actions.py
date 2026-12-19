@@ -19,14 +19,13 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-import json
 import subprocess
 import threading
 import time
 
-from lib import _config, _fsutil, _llm, _log
+from lib import _config, _errors, _fsutil, _llm, _log
 
-from core import archives, progress, snapshots
+from core import archives, ingest_report, progress, rebuild_book, snapshots, template_sync
 from core import snapshot_compare as compare_service
 
 PY_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -54,6 +53,7 @@ ACTIONS = {
     "analyze-llm": "源码 → 手稿（导读/小结用 LLM 润色，事实仍确定性）",
     "replan-chapters": "重新规划章节（LLM 按源码清单重写章节映射，旧章节先备份）",
     "plan-chapters": "预览章节规划（LLM 给出分章方案但不写入）",
+    "longform-review": "长文审稿：对当前章节起草/三视角审稿/有界修复，写只读报告（不改手稿）",
     "analyze-refresh": "重算手稿里的表格与坐标：只改已标记的事实块，正文不动",
     "analyze-markers": "预览事实块标记的插入位置（不写入）；按提示用 --block/--at 逐章应用",
     "build": "手稿 → 合并 Markdown + HTML",
@@ -83,6 +83,8 @@ ACTIONS = {
     "archive-trash-list": "列出归档回收站：目录名、原日期、删除时间、文件与占用",
     "archive-restore": "把回收站里的一份归档按原日期放回去（日期已被占用就拒绝）",
     "archive-empty-trash": "清空归档回收站：彻底删除里面所有副本",
+    "sync-templates": "同步模板与默认配置：补齐缺失项并记录版本",
+    "rebuild-book": "从打包默认重建当前书：保留书名/目录/源码，刷新配置与占位稿",
 }
 
 # Snapshot actions, split by whether they write: only a creation takes a label plus the
@@ -301,22 +303,8 @@ def status() -> tuple[int, str]:
     return 0, "\n".join(lines) + "\n"
 
 
-VOLUME_SCRIPT = "audit/content_volume.py"
-
-
-def _volume_line(payload: str) -> tuple[int, str]:
-    """One-line verdict on the volume baseline, for the same report."""
-    try:
-        report = json.loads(payload)
-    except (TypeError, ValueError):
-        return 0, "内容体积：无基线可比（首版定稿后执行 --update-baseline 建立）"
-    count = int(report.get("count") or 0)
-    if not count:
-        return 0, "内容体积：与基线一致（0 项低于下限）"
-    return 1, (
-        f"内容体积：{count} 项低于基线——先复核是否有章被覆盖或删减；"
-        f"确认是有意收缩后执行 {VOLUME_SCRIPT} --update-baseline"
-    )
+VOLUME_SCRIPT = ingest_report.VOLUME_SCRIPT
+_volume_line = ingest_report.volume_line
 
 
 def _llm_lines(before: dict | None = None, rows: list[dict] | None = None) -> str:
@@ -353,7 +341,9 @@ def _chapter_args(
 ) -> list[str]:
     if not script.endswith("chapters.py"):
         return []
-    extra = ["--llm"] if use_llm else []
+    # Both modes are explicit: a deterministic run must not inherit `[llm].ingest_prose`
+    # from the book config, and an LLM run must not depend on that config being true.
+    extra = ["--llm"] if use_llm else ["--no-llm"]
     # Markers are inserted first and only added: the blocks a hand-written chapter
     # never carried become refreshable from then on. Preview only: a block that does
     # not belong in that chapter (an appendix) must not be written on one keypress.
@@ -408,7 +398,7 @@ def analyze(
     The run ends with the volume comparison, so "did the manuscript survive this
     ingest" is answered in the same report instead of a later gate.
     """
-    out = []
+    out, written = [], False
     llm_before = _llm.take_totals() if use_llm else None
     llm_cursor = _llm.usage_cursor() if use_llm else None
     scaffold_only = _fresh_placeholder_book()
@@ -422,6 +412,7 @@ def analyze(
             extra = ["--llm"] if use_llm else []
         code, text = _run(script, *extra)
         out.append(text)
+        written = written or ingest_report.chapters_written(text)
         if code != 0:
             return code, "\n".join(out)
     if scaffold_only:
@@ -432,6 +423,7 @@ def analyze(
     _code, report = _run(VOLUME_SCRIPT, "--json")
     volume_code, line = _volume_line(report)
     out.append(line)
+    ingest_report.after_ingest(out, use_llm, written)
     _llm_report(out, use_llm, llm_before, llm_cursor)
     return volume_code, "\n".join(out)
 
@@ -795,7 +787,7 @@ def settings_table() -> tuple[int, str]:
 
 def replan_chapters() -> tuple[int, str]:
     """Re-plan the book's chapters from the inventory, then rewrite chapters (with backups)."""
-    out: list[str] = []
+    out, written = [], False
     before = _llm.take_totals()
     cursor = _llm.usage_cursor()
     for script, extra in (
@@ -807,13 +799,20 @@ def replan_chapters() -> tuple[int, str]:
     ):
         code, text = _run(script, *extra)
         out.append(text)
+        written = written or ingest_report.chapters_written(text)
         if code != 0:
             return code, "\n".join(out)
     _code, report = _run(VOLUME_SCRIPT, "--json")
     volume_code, line = _volume_line(report)
     out.append(line)
+    ingest_report.after_ingest(out, True, written)
     _llm_report(out, True, before, cursor)
     return volume_code, "\n".join(out)
+
+
+def longform_review() -> tuple[int, str]:
+    """Run the bounded read-only longform review over the current chapters."""
+    return ingest_report.review_action()
 
 
 def plan_chapters() -> tuple[int, str]:
@@ -831,6 +830,7 @@ DISPATCH = {
     "analyze-markers": lambda: analyze(markers=True),
     "replan-chapters": replan_chapters,
     "plan-chapters": plan_chapters,
+    "longform-review": longform_review,
     "build": build,
     "check": check,
     "content-audit": content_audit,
@@ -850,26 +850,44 @@ DISPATCH = {
     "snapshot-restore": snapshot_restore,
     "snapshot-empty-trash": snapshot_empty_trash,
     "compare-snapshot": snapshot_compare,
+    "sync-templates": template_sync.action,
+    "rebuild-book": rebuild_book.action,
 }
 
 # Actions whose renderer step takes switches; forwarded to `analyze` as-is.
 ANALYZE_ACTIONS = frozenset({"analyze", "analyze-llm", "analyze-refresh", "analyze-markers"})
 ARTIFACT_ACTIONS = frozenset({"build", "deliver", "print", "deliver-all"})
+# Actions the UI marks as provider-dependent (badge, confirmation).
+LLM_ACTIONS = frozenset(
+    {"analyze-llm", "replan-chapters", "plan-chapters", "longform-review", "llm-ask"}
+)
+# `analyze` may draft prose via `[llm].ingest_prose`, so it reports usage without the LLM badge.
+LLM_USAGE_ACTIONS = LLM_ACTIONS | {"analyze"}
+
+
+def _llm_summary(text: str, cursor) -> str:
+    """Append the run's tokens and cost unless a summary line is already there."""
+    if any(line.startswith("LLM：") for line in (text or "").splitlines()):
+        return text
+    try:
+        rows = _llm.usage_since(cursor) if cursor is not None else []
+        line = _llm.summary_rows(rows)
+    except (_llm.LLMError, OSError, _errors.ToolError) as exc:
+        line = f"LLM：用量记账不可用（{exc}）"
+    sep = "" if not text or text.endswith("\n") else "\n"
+    return f"{text}{sep}{line}\n"
 
 
 def run(action: str, **kwargs) -> tuple[int, str]:
-    """Execute one action by name (used by every channel).
-
-    ``book`` and ``edition`` select what the action works on. Child processes read
-    the selection from the environment; the few actions that run in-process read it
-    from an active-config context, so both paths see the same book.
-    """
+    """Execute one action by name (used by every channel); book/edition select the target."""
     book = str(kwargs.get("book") or "")
     select(book, str(kwargs.get("edition") or ""))
-    if book:
-        with _config.use(_config.Config(book, _SELECTION["edition"] or None)):
-            return _dispatch(action, **kwargs)
-    return _dispatch(action, **kwargs)
+    with contextlib.ExitStack() as stack:
+        if book:
+            stack.enter_context(_config.use(_config.Config(book, _SELECTION["edition"] or None)))
+        cursor = _llm.session_track() if action in LLM_USAGE_ACTIONS else None
+        code, text = _dispatch(action, **kwargs)
+        return code, _llm_summary(text, cursor) if action in LLM_USAGE_ACTIONS else text
 
 
 def _dispatch_build(action: str, on_line) -> tuple[int, str]:
@@ -941,6 +959,9 @@ def _dispatch(action: str, **kwargs) -> tuple[int, str]:
         return archive_list()
     if action == "llm-ask":
         return llm_ask(kwargs.get("prompt", ""), kwargs.get("scenario", "summary"))
+    if action in ("sync-templates", "rebuild-book"):
+        module = rebuild_book if action == "rebuild-book" else template_sync
+        return module.action(**kwargs)
     if action == "content-report":
         LOG.info("action %s start (pid=%d, parent=%d)", action, os.getpid(), os.getppid())
         code, text = content_report(

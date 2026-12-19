@@ -85,7 +85,10 @@ def _baseline() -> dict[str, float]:
 
 def _suite_counts() -> dict[str, collections.Counter]:
     """Suites per layer and per tier, read from the `TAGS` line of each suite."""
-    counts: dict[str, collections.Counter] = {"layer": collections.Counter(), "tier": collections.Counter()}
+    counts: dict[str, collections.Counter] = {
+        "layer": collections.Counter(),
+        "tier": collections.Counter(),
+    }
     for path in glob.glob(os.path.join(TOOLCHAIN, "src", "test", "test_*.py")):
         text = _fsutil.read_text(path)
         for key in ("layer", "tier"):
@@ -131,7 +134,13 @@ def _layer_rows(data: dict) -> list[tuple[str, int, float, int, int]]:
         bucket["miss"] += int(summary.get("missing_lines") or 0)
         bucket["files"] += 1
     rows = [
-        (name, b["stmts"], 100.0 * b["cover"] / b["stmts"] if b["stmts"] else 0.0, b["miss"], b["files"])
+        (
+            name,
+            b["stmts"],
+            100.0 * b["cover"] / b["stmts"] if b["stmts"] else 0.0,
+            b["miss"],
+            b["files"],
+        )
         for name, b in buckets.items()
     ]
     return sorted(rows, key=lambda row: row[2])
@@ -142,15 +151,15 @@ def _partial_files(data: dict) -> list[tuple[str, dict]]:
     partial = [
         (path, row)
         for path, row in data.get("files", {}).items()
-        if int((row.get("summary") or {}).get("num_statements") or 0) and _pct(row["summary"]) < 100.0
+        if int((row.get("summary") or {}).get("num_statements") or 0)
+        and _pct(row["summary"]) < 100.0
     ]
     return sorted(partial, key=lambda pair: _pct(pair[1]["summary"]))
 
 
-def render(data: dict, floors: dict[str, float], suites: dict[str, collections.Counter]) -> str:
-    """The whole document, as one string."""
-    totals = data.get("totals") or {}
-    lines = [
+def _render_header() -> list[str]:
+    """Title block and the overview table header, before any reading."""
+    return [
         "# 测试覆盖率",
         "",
         f"> 软件：{_config.app_title()}",
@@ -165,15 +174,25 @@ def render(data: dict, floors: dict[str, float], suites: dict[str, collections.C
         "| 指标 | 值 |",
         "| --- | --- |",
     ]
-    if not totals:
-        return "\n".join(lines + ["| 量测 | **没有可读的覆盖率数据**（先跑 `make.py cover`） |", ""]) + "\n"
-    lines += _totals_block(totals)
-    lines += [f"| 满分文件 | {sum(1 for row in data.get('files', {}).values() if _pct(row['summary']) >= 100.0)} 个 |", ""]
-    lines += ["## 2. 按层", "", "| 层 | 语句 | 覆盖 | 未覆盖 | 文件数 |", "| --- | --- | --- | --- | --- |"]
+
+
+def _render_layers(data: dict) -> list[str]:
+    """Section 2: the same percentages aggregated per layer."""
+    lines = [
+        "## 2. 按层",
+        "",
+        "| 层 | 语句 | 覆盖 | 未覆盖 | 文件数 |",
+        "| --- | --- | --- | --- | --- |",
+    ]
     for name, stmts, share, miss, files in _layer_rows(data):
         lines.append(f"| `{name}` | {stmts} | {share:.1f}% | {miss} | {files} |")
+    return lines
+
+
+def _render_files(data: dict) -> list[str]:
+    """Section 3: every file below 100%, worst first, with its missing lines."""
     partial = _partial_files(data)
-    lines += [
+    lines = [
         "",
         "## 3. 逐文件（未满 100%，最差在前）",
         "",
@@ -185,20 +204,52 @@ def render(data: dict, floors: dict[str, float], suites: dict[str, collections.C
         missing = [int(number) for number in row.get("missing_lines") or []]
         shown = ", ".join(str(number) for number in missing[:NUM_LIMIT])
         more = f" …（共 {len(missing)} 行）" if len(missing) > NUM_LIMIT else ""
-        lines.append(f"| `{path}` | {_pct(summary):.1f}% | {summary['num_statements']} | {shown}{more} |")
-    lines += ["", f"共 {len(partial)} 个文件未满 100%，上表按覆盖升序列出前 40 个。", "", "## 4. 与记录值（逐文件下限）", ""]
-    lines += _baseline_block(data, floors)
+        lines.append(
+            f"| `{path}` | {_pct(summary):.1f}% | {summary['num_statements']} | {shown}{more} |"
+        )
     lines += [
+        "",
+        f"共 {len(partial)} 个文件未满 100%，上表按覆盖升序列出前 40 个。",
+        "",
+        "## 4. 与记录值（逐文件下限）",
+        "",
+    ]
+    return lines
+
+
+def _render_suites(suites: dict[str, collections.Counter]) -> list[str]:
+    """Section 5: what the test tree looks like from the other side."""
+    by_layer = "、".join(f"{name} {count}" for name, count in sorted(suites["layer"].items()))
+    by_tier = "、".join(f"{name} {count}" for name, count in sorted(suites["tier"].items()))
+    return [
         "",
         "## 5. 测试侧（套件分布）",
         "",
         "| 维度 | 分布 |",
         "| --- | --- |",
-        "| 按层 | " + "、".join(f"{name} {count}" for name, count in sorted(suites["layer"].items())) + " |",
-        "| 按档 | " + "、".join(f"{name} {count}" for name, count in sorted(suites["tier"].items())) + " |",
+        f"| 按层 | {by_layer} |",
+        f"| 按档 | {by_tier} |",
         "",
         "覆盖率只说「跑到的代码有多少被执行」，不说「该判的有没有判」：后者在 `testplan.md` 的门禁表里。",
     ]
+
+
+def render(data: dict, floors: dict[str, float], suites: dict[str, collections.Counter]) -> str:
+    """The whole document, as one string."""
+    totals = data.get("totals") or {}
+    lines = _render_header()
+    if not totals:
+        return (
+            "\n".join(lines + ["| 量测 | **没有可读的覆盖率数据**（先跑 `make.py cover`） |", ""])
+            + "\n"
+        )
+    lines += _totals_block(totals)
+    full = sum(1 for row in data.get("files", {}).values() if _pct(row["summary"]) >= 100.0)
+    lines += [f"| 满分文件 | {full} 个 |", ""]
+    lines += _render_layers(data)
+    lines += _render_files(data)
+    lines += _baseline_block(data, floors)
+    lines += _render_suites(suites)
     return "\n".join(lines) + "\n"
 
 
@@ -261,8 +312,11 @@ def main(argv: list[str] | None = None) -> int:
     _fsutil.ensure_dir(os.path.dirname(path))
     _fsutil.write_text(path, text)
     totals = data.get("totals") or {}
-    print(f"覆盖率报告 → {os.path.relpath(path, _config.TOOLCHAIN_ROOT)}"
-          f"（{_pct(totals):.1f}%）" if totals else "没有可读的覆盖率数据；报告只写了提示")
+    print(
+        f"覆盖率报告 → {os.path.relpath(path, _config.TOOLCHAIN_ROOT)}（{_pct(totals):.1f}%）"
+        if totals
+        else "没有可读的覆盖率数据；报告只写了提示"
+    )
     return 0
 
 

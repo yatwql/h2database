@@ -43,6 +43,7 @@ from http import server
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from core import actions, archives, menu, snapshots
+from core import llm_session as _llm
 from lib import _config, _errors, _fsutil, status
 
 _fsutil.pin_stdout_utf8()
@@ -54,9 +55,10 @@ button{margin:.2rem;padding:.4rem .8rem}pre{background:#f5f5f5;padding:1rem;
 white-space:pre-wrap}h2{font-size:1.1rem;margin:2rem 0 .5rem}
 #report-out{max-height:40rem;overflow:auto;border:1px solid #ddd}
 table{border-collapse:collapse}th,td{padding:.2rem .6rem;text-align:left;
-border-bottom:1px solid #eee}</style></head>
+border-bottom:1px solid #eee}#usage{font-weight:600}</style></head>
 <body><h1>__APP__ · __BOOK__</h1>
 <p id="startup-notice" style="color:#a00">__NOTICE__</p>
+<p id="usage">本次启动 LLM：__USAGE__</p>
 <p><label>书 <select id="book"></select></label>
 <label>版本 <select id="edition"><option value="">main</option></select></label>
 <span id="where"></span></p>
@@ -105,17 +107,26 @@ async function loadBooks() {
     data.current ? `工作目录：${data.current}` : '';
 }
 loadBooks();
+async function loadUsage() {
+  const data = await (await fetch('/api/usage')).json();
+  const compact = data.compact || '';
+  const detail = compact.startsWith('本次启动：') ? compact.slice('本次启动：'.length) : compact;
+  document.getElementById('usage').textContent = `本次启动 LLM：${detail || '未调用'}`;
+}
 async function run(action) {
   if (action === 'replan-chapters' && !confirm('重新规划章节会重写 book.toml 章节映射并备份旧章节，继续？')) return;
+  if (action === 'rebuild-book' && !confirm('重建当前书籍会清空配置、手稿、基线与状态并恢复打包默认（保留书名、目录、源码与 srcref），继续？')) return;
   const out = document.getElementById('out');
   out.textContent = `运行 ${action} …`;
   const response = await fetch('/api/run', {method: 'POST',
     headers: {'Content-Type': 'application/json'},
     body: JSON.stringify({action, prompt: document.getElementById('prompt').value,
+      force: action === 'rebuild-book',
       book: document.getElementById('book').value,
       edition: document.getElementById('edition').value})});
   const data = await response.json();
   out.textContent = `[退出码 ${data.code}]\\n${data.output}`;
+  loadUsage();
 }
 async function contentReport() {
   const out = document.getElementById('report-out');
@@ -128,6 +139,7 @@ async function contentReport() {
   } catch (err) {
     out.textContent = `内容报告请求失败：${err}`;
   }
+  loadUsage();
 }
 const KIND_TEXT = {manuscript: '手稿', artifacts: '产物', pair: '成对'};
 const BATCH_TEXT = {true: '同批', false: '不同批'};
@@ -228,6 +240,7 @@ async function emptyTrash() {
   out.textContent = data.output;
   loadTrash();
 }
+loadUsage();
 loadSnapshots();
 loadTrash();
 </script></body></html>
@@ -266,6 +279,32 @@ def _book_banner() -> str:
     title = html.escape(cfg.title or os.path.basename(cfg.root))
     version = html.escape(cfg.version or "")
     return f"{title}（v{version}）" if version else title
+
+
+def usage_payload() -> dict:
+    """Cumulative session LLM usage for the page and its `/api/usage` route."""
+    try:
+        compact = _llm.session_compact()
+        full = _llm.session_summary()
+        totals = _llm.session_totals()
+    except Exception:
+        compact = "本次启动：—"
+        full = "本次启动：—"
+        totals = {
+            "calls": 0,
+            "prompt_tokens": 0,
+            "completion_tokens": 0,
+            "tokens": 0,
+            "cost": 0.0,
+            "currency": "CNY",
+        }
+    return {"compact": compact, "full": full, "totals": totals}
+
+
+def _usage_detail() -> str:
+    compact = usage_payload()["compact"]
+    prefix = "本次启动："
+    return compact[len(prefix) :] if compact.startswith(prefix) else compact
 
 
 def _remember_choice(book: str) -> None:
@@ -330,6 +369,7 @@ class Handler(server.BaseHTTPRequestHandler):
                 .replace("__APP__", _config.app_title())
                 .replace("__BOOK__", _book_banner())
                 .replace("__NOTICE__", _notice_html())
+                .replace("__USAGE__", html.escape(_usage_detail()))
             )
             self._send(200, page, "text/html; charset=utf-8")
         elif self.path == "/api/books":
@@ -345,6 +385,8 @@ class Handler(server.BaseHTTPRequestHandler):
         elif self.path == "/api/status":
             code, text = actions.run("status")
             self._json(200, {"code": code, "output": text})
+        elif self.path == "/api/usage":
+            self._json(200, usage_payload())
         else:
             self._send(404, "not found", "text/plain; charset=utf-8")
 
@@ -475,6 +517,8 @@ class Handler(server.BaseHTTPRequestHandler):
             kwargs = {"prompt": str(payload.get("prompt", ""))}
         elif action in actions.ANALYZE_ACTIONS:
             kwargs = {"refresh": bool(payload.get("refresh")), "force": bool(payload.get("force"))}
+        elif action in ("sync-templates", "rebuild-book"):
+            kwargs = {"force": bool(payload.get("force"))}
         else:
             kwargs = {}
         # The active book is process state, so two requests that pick different
@@ -547,14 +591,19 @@ def main(argv: list[str] | None = None) -> int:
         book_choice.remember(chosen)
         _config.reset(_config.Config(chosen))
 
-    httpd = server.ThreadingHTTPServer((args.host, args.port), Handler)
-    print(f"books toolchain on http://{args.host}:{args.port} (Ctrl+C 退出)")
+    _llm.session_start()
+    httpd = None
     try:
-        httpd.serve_forever()
-    except KeyboardInterrupt:
-        print("\nbye")
+        httpd = server.ThreadingHTTPServer((args.host, args.port), Handler)
+        print(f"books toolchain on http://{args.host}:{args.port} (Ctrl+C 退出)")
+        try:
+            httpd.serve_forever()
+        except KeyboardInterrupt:
+            print("\nbye")
+        finally:
+            httpd.server_close()
     finally:
-        httpd.server_close()
+        _llm.log_session_usage()
     return 0
 
 

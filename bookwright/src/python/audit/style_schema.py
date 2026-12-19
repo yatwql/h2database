@@ -29,8 +29,18 @@ from lib import _config, _errors, _fsutil
 KNOWN_TEMPLATES = {
     "map_intro",
     "types_intro",
+    "types_intro_single",
     "api_intro",
     "path_intro",
+    "architecture_intro",
+    "flow_intro",
+    "data_model_intro",
+    "overview_intro",
+    "overview_architecture_intro",
+    "overview_data_model_intro",
+    "overview_flow_intro",
+    "flows_intro",
+    "tradeoffs_intro",
     "deep_dive",
     # the shapes a generated chapter's lead carries: goals, the listing lead-in, terms
     "goals_package",
@@ -235,9 +245,28 @@ def _check_templates(style: dict) -> list[str]:
     tokens = templates.get("tokens")
     if tokens is not None and not isinstance(tokens, dict):
         problems.append("templates.tokens must be a table of name -> paragraph")
-    for key in ("map_intro", "types_intro", "api_intro", "path_intro"):
-        if not isinstance(templates.get(key), str) or "{" not in templates.get(key, ""):
-            problems.append(f"templates.{key} must be a template string with placeholders")
+    problems += _template_problems(
+        templates,
+        ("map_intro", "types_intro", "api_intro", "path_intro"),
+        required=True,
+    )
+    problems += _template_problems(
+        templates,
+        ("architecture_intro", "flow_intro", "data_model_intro"),
+        required=False,
+    )
+    problems += _template_problems(
+        templates,
+        (
+            "overview_intro",
+            "overview_architecture_intro",
+            "overview_data_model_intro",
+            "overview_flow_intro",
+            "flows_intro",
+            "tradeoffs_intro",
+        ),
+        required=False,
+    )
     if templates and not isinstance(templates.get("deep_dive"), list):
         problems.append("templates.deep_dive must be a list of strings")
     if (style.get("generation") or {}).get("templates"):
@@ -247,6 +276,18 @@ def _check_templates(style: dict) -> list[str]:
     if "project" in style:
         problems.append("style.json must not carry display copy (belongs to book.toml [project])")
 
+    return problems
+
+
+def _template_problems(templates: dict, keys: tuple[str, ...], *, required: bool) -> list[str]:
+    """Template keys that are not strings with placeholders."""
+    problems: list[str] = []
+    for key in keys:
+        value = templates.get(key)
+        if value is None and not required:
+            continue
+        if not isinstance(value, str) or "{" not in value:
+            problems.append(f"templates.{key} must be a template string with placeholders")
     return problems
 
 
@@ -272,7 +313,7 @@ def _number(value: object) -> float | None:
 def _packaged_thresholds() -> dict:
     """The defaults a book that declares nothing gets: `lib/_defaults/` alone."""
     payload: dict = {}
-    for parts in (( "base.json",), ("style.json",)):
+    for parts in (("base.json",), ("style.json",)):
         path = _config.default_path(*parts)
         try:
             with open(path, encoding="utf-8") as fh:

@@ -60,6 +60,7 @@ def _page_runs(page) -> dict:
         "prose_ys": set(),
         "prose_sizes": Counter(),
         "prose_chars": 0,
+        "prose_runs": [],
         "code_ys": set(),
         "code_sizes": Counter(),
     }
@@ -92,6 +93,8 @@ def _page_runs(page) -> dict:
             state["prose_ys"].add(baseline)
             state["prose_sizes"][size] += len(text)
             state["prose_chars"] += len(text)
+            end_x = start_x + advance
+            state["prose_runs"].append((baseline, start_x, end_x, size, text))
 
     try:
         page.extract_text(visitor_text=visit)
@@ -143,6 +146,70 @@ def _ratio(gaps: list[float], size: float) -> float:
     return round(statistics.median(gaps) / size, 3) if gaps and size else 0.0
 
 
+TERMINAL_PUNCTUATION = ("。", "！", "？", ".", "!", "?", "；", ";", "：", ":")
+
+
+def _prose_rows(runs: list[tuple]) -> list[dict]:
+    """Group runs into visual prose rows with geometry and text."""
+    ordered = sorted(runs, key=lambda run: -run[0])
+    rows: list[dict] = []
+    for baseline, start_x, end_x, size, text in ordered:
+        if rows and abs(rows[-1]["y"] - baseline) <= SAME_LINE_PT:
+            row = rows[-1]
+            row["runs"].append((start_x, end_x, size, text))
+            continue
+        rows.append(
+            {
+                "y": baseline,
+                "runs": [(start_x, end_x, size, text)],
+            }
+        )
+    out: list[dict] = []
+    for row in rows:
+        runs_sorted = sorted(row["runs"])
+        sizes = Counter()
+        for _x0, _x1, size, text in runs_sorted:
+            sizes[size] += len(text)
+        size = _top(sizes) or 0.0
+        gaps = [
+            runs_sorted[index][0] - runs_sorted[index - 1][1]
+            for index in range(1, len(runs_sorted))
+        ]
+        # A table row has runs in several columns separated by a wide gap; a paragraph
+        # line may be split into many runs (markup, CJK spans) but never across columns.
+        multi_column = any(gap > 2.5 * max(size, 1.0) for gap in gaps)
+        text = "".join(item[3] for item in runs_sorted).strip()
+        out.append(
+            {
+                "y": row["y"],
+                "x": runs_sorted[0][0],
+                "size": size,
+                "multi": multi_column,
+                "text": text,
+            }
+        )
+    return out
+
+
+def _prose_gaps(rows: list[dict], body: float) -> list[float]:
+    """Baseline gaps within wrapped running text, never table or block margins."""
+    gaps: list[float] = []
+    for previous, current in zip(rows, rows[1:], strict=False):
+        gap = previous["y"] - current["y"]
+        if not MIN_GAP_PT < gap < MAX_GAP_PT:
+            continue
+        if previous["multi"] or current["multi"]:
+            continue
+        if abs(previous["size"] - body) > 0.1 or abs(current["size"] - body) > 0.1:
+            continue
+        if abs(previous["x"] - current["x"]) > 2.0:
+            continue
+        if previous["text"].endswith(TERMINAL_PUNCTUATION):
+            continue
+        gaps.append(gap)
+    return gaps
+
+
 def measure(path: str) -> dict:
     """Layout metrics for one PDF; empty dict when the file cannot be read."""
     reader = PdfReader(path)
@@ -153,7 +220,7 @@ def measure(path: str) -> dict:
     prose_sizes: Counter = Counter()
     code_sizes: Counter = Counter()
     pitches: list[float] = []
-    prose_pitches: list[float] = []
+    prose_pitches_by_page: list[list[dict]] = []
     code_pitches: list[float] = []
     baselines: list[int] = []
     prose_baselines: list[int] = []
@@ -167,9 +234,9 @@ def measure(path: str) -> dict:
         baseline_rows = _rows(page_run["ys"])
         baselines.append(len(baseline_rows))
         pitches.extend(_gaps(baseline_rows))
-        prose_rows = _rows(page_run["prose_ys"])
+        prose_rows = _prose_rows(page_run["prose_runs"])
         prose_baselines.append(len(prose_rows))
-        prose_pitches.extend(_gaps(prose_rows))
+        prose_pitches_by_page.append(prose_rows)
         code_pitches.extend(_gaps(_rows(page_run["code_ys"])))
         if page_run["xs"]:
             widths.append(max(page_run["xs"]) - min(page_run["xs"]))
@@ -180,6 +247,7 @@ def measure(path: str) -> dict:
     sample_chars = sum(len(_page_text(page)) for page in pages)
     body = _top(sizes)
     prose_body = _top(prose_sizes)
+    prose_pitches = [gap for rows in prose_pitches_by_page for gap in _prose_gaps(rows, prose_body)]
     prose_line_count = sum(prose_baselines)
     return {
         "path": path,

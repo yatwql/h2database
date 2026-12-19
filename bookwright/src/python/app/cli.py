@@ -17,6 +17,7 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from core import actions, settings
+from core import llm_session as _llm
 from lib import _config, _errors, _fsutil
 
 _fsutil.pin_stdout_utf8()
@@ -38,7 +39,9 @@ def _parser() -> argparse.ArgumentParser:
         action="store_true",
         help="analyze: overwrite chapters that already carry prose (each previous file "
         "is backed up); snapshot-*: replace a label already in use (the old snapshot "
-        "moves to the snapshot trash)",
+        "moves to the snapshot trash); sync-templates: overwrite default-managed "
+        "template/language keys with the packaged defaults; rebuild-book: confirm "
+        "rebuilding the current book from packaged defaults",
     )
     parser.add_argument(
         "--refresh-facts", action="store_true", help="analyze: replace only the marked fact blocks"
@@ -84,8 +87,14 @@ def _parser() -> argparse.ArgumentParser:
 def _flag_errors(args) -> str:
     """The message for a flag used with the wrong action ('' when fine)."""
     writing = actions.ANALYZE_ACTIONS | actions.SNAPSHOT_FORCE_ACTIONS
-    if (args.force or args.refresh_facts) and args.action not in writing:
-        return "error: --force / --refresh-facts 只能用于 analyze 类与建快照的动作"
+    if (
+        (args.force or args.refresh_facts)
+        and args.action not in writing
+        and args.action not in ("sync-templates", "rebuild-book")
+    ):
+        return (
+            "error: --force / --refresh-facts 只能用于 analyze 类、建快照、同步模板与重建书籍动作"
+        )
     if args.force and args.refresh_facts:
         return "error: --force 与 --refresh-facts 不能同时使用"
     if args.suffix and args.action not in actions.SNAPSHOT_CREATE_ACTIONS:
@@ -96,6 +105,13 @@ def _flag_errors(args) -> str:
         return "error: --archive-date 只能用于归档动作"
     if args.json and args.action != "content-report":
         return "error: --json 只能用于 content-report 动作"
+    if (
+        args.action == "settings"
+        and args.prompt
+        and args.prompt[0] == "set"
+        and len(args.prompt) < 3
+    ):
+        return "usage: cli.py settings set <key> <value>"
     return ""
 
 
@@ -149,7 +165,6 @@ def main(argv: list[str] | None = None) -> int:
     from core import book_choice
 
     book_choice.cleanup_stale(out=sys.stderr)
-
     try:
         book = _config.resolve_book_root(args.book or None)
     except _config.ConfigError as exc:
@@ -166,25 +181,38 @@ def main(argv: list[str] | None = None) -> int:
     if not _config.config_file_of(book):
         sys.stderr.write(f"error: 没找到 book.toml，试过 {book}\n")
         return 2
+    # The session ledger and every child process follow the selected book, not
+    # whichever book happened to be active when the process imported `_config`.
+    os.environ["BOOK_ROOT"] = book
     selection = {"book": book, "edition": args.edition}
-
-    if args.action == "settings":
-        return _settings(book, args)
-
-    kwargs = {}
-    if args.action == "llm-ask":
-        kwargs = {"prompt": " ".join(args.prompt), "scenario": args.scenario}
-    elif args.action in actions.ANALYZE_ACTIONS:
-        kwargs = {"force": args.force, "refresh": args.refresh_facts}
-    elif args.action in actions.ARCHIVE_ACTIONS:
-        kwargs = {"date": args.archive_date}
-    elif args.action == "content-report":
-        kwargs = {"json": args.json}
-    elif args.action in actions.SNAPSHOT_ACTIONS:
-        kwargs = {"label": args.snapshot_label, "force": args.force, "suffix": args.suffix}
-    code, text = actions.run(args.action, **kwargs, **selection)
-    sys.stdout.write(text)
-    return code
+    try:
+        selected = _config.Config(book, args.edition or None)
+    except _config.ConfigError as exc:
+        sys.stderr.write(f"error: {exc}\n")
+        return 2
+    with _config.use(selected):
+        _llm.session_start()
+        try:
+            if args.action == "settings":
+                return _settings(book, args)
+            kwargs = {}
+            if args.action == "llm-ask":
+                kwargs = {"prompt": " ".join(args.prompt), "scenario": args.scenario}
+            elif args.action in actions.ANALYZE_ACTIONS:
+                kwargs = {"force": args.force, "refresh": args.refresh_facts}
+            elif args.action in actions.ARCHIVE_ACTIONS:
+                kwargs = {"date": args.archive_date}
+            elif args.action == "content-report":
+                kwargs = {"json": args.json}
+            elif args.action in actions.SNAPSHOT_ACTIONS:
+                kwargs = {"label": args.snapshot_label, "force": args.force, "suffix": args.suffix}
+            elif args.action in ("sync-templates", "rebuild-book"):
+                kwargs = {"force": args.force}
+            code, text = actions.run(args.action, **kwargs, **selection)
+            sys.stdout.write(text)
+            return code
+        finally:
+            _llm.log_session_usage()
 
 
 if __name__ == "__main__":

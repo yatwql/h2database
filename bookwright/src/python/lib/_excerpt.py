@@ -29,6 +29,9 @@ BUILTIN_LANG = {
     ".c": "c",
 }
 DEFAULT_LINES = 12
+# Languages whose line comment is not `//`; the citation head is a comment in the
+# quoted language, so a Python excerpt does not open with an invalid `//` line.
+COMMENT_PREFIX = {"python": "#"}
 
 
 def locate(name: str, root: str | None = None) -> str:
@@ -81,8 +84,10 @@ def build(path: str, start: int, end: int | None = None) -> str:
     if start < 1 or last < start or last > len(lines):
         return ""
     body = [line.rstrip() for line in lines[start - 1 : last]]
-    head = f"// {os.path.basename(path)}:{start}-{last}"
-    return "\n".join([f"```{lang_of(path)}", head, *body, "```"])
+    language = lang_of(path)
+    mark = COMMENT_PREFIX.get(language, "//")
+    head = f"{mark} {os.path.basename(path)}:{start}-{last}"
+    return "\n".join([f"```{language}", head, *body, "```"])
 
 
 def block(name: str, start: int, end: int | None = None) -> str:

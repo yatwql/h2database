@@ -26,8 +26,13 @@ import os
 import re
 from dataclasses import dataclass, field
 
+from lib import _sourceclass
+
 FIRST_SENTENCE = re.compile(r"[.!?。！？]+[\"')\]}」』】》〉）]*")
 _DOTTED_INITIALISM = re.compile(r"(?:^|[^A-Za-z0-9.])(?:[A-Za-z]\.){2,}$")
+# At most this many unresolved call rows per package reach the outline: one node of
+# "static resolution stopped here" is a finding; thousands are noise from dependencies.
+BROKEN_PATH_LIMIT = 16
 
 
 def first_sentence(text: str, limit: int = 220) -> str:
@@ -61,12 +66,14 @@ class Unit:
     api: list[str] = field(default_factory=list)
     api_lines: dict[str, int] = field(default_factory=dict)
     rel: str = ""
+    line: int = 0
 
     def as_dict(self) -> dict:
         return {
             "name": self.name,
             "file": self.file,
             "rel": self.rel,
+            "line": self.line,
             "lines": self.lines,
             "public": self.public,
             "kind": self.kind,
@@ -94,15 +101,23 @@ class Module:
     # walk over the whole tree can say whether the called method is in this codebase, so the
     # resolution happens once, in `analyze`, not per file.
     calls: list[dict] = field(default_factory=list)
+    # Raw import declarations an adapter resolves against the analyzed root in `adapt`.
+    imports: list[dict] = field(default_factory=list)
 
-    def as_dict(self, paths: list[dict] | None = None) -> dict:
+    def as_dict(
+        self, paths: list[dict] | None = None, keep_dependencies: set[str] | None = None
+    ) -> dict:
         units = [u.as_dict() for u in sorted(self.units, key=lambda u: -u.lines)]
+        ordered = sorted(self.depends_on.items(), key=lambda kv: -kv[1])
+        selected = ordered[:8]
+        keep = keep_dependencies or set()
+        selected += [item for item in ordered[8:] if item[0] in keep]
         return {
             "path": self.path,
             "summary": self.summary,
             "files": self.files,
             "lines": self.lines,
-            "depends_on": dict(sorted(self.depends_on.items(), key=lambda kv: -kv[1])[:8]),
+            "depends_on": dict(selected),
             "failures": self.failures,
             "invariants": self.invariants,
             "paths": paths or [],
@@ -195,7 +210,12 @@ def _follow_chain(
     return chain, ""
 
 
-def resolve_paths(modules: dict[str, Module], package: str, hops: int = 3) -> list[dict]:
+def resolve_paths(
+    modules: dict[str, Module],
+    package: str,
+    hops: int = 3,
+    indexes: tuple[dict, dict, dict] | None = None,
+) -> list[dict]:
     """Entry → sink chains the tree can prove, for one package.
 
     A call row says "this method calls `Type.method(` on line N". Whether `Type.method` is
@@ -204,11 +224,14 @@ def resolve_paths(modules: dict[str, Module], package: str, hops: int = 3) -> li
     where the target is not in the tree. `broken_at` names the call that stopped it — the
     static resolution broke there, and the block says so instead of guessing a target.
     """
-    index = _method_index(modules)
-    # where a method's own body first calls out of its class: following the chain means
-    # asking "what does this method call", which the call rows already say by entry name
-    # and declaration line (same-named methods can live in one file)
-    callers, callers_by_name = _callers_index(modules)
+    if indexes is None:
+        index = _method_index(modules)
+        # where a method's own body first calls out of its class: following the chain means
+        # asking "what does this method call", which the call rows already say by entry name
+        # and declaration line (same-named methods can live in one file)
+        callers, callers_by_name = _callers_index(modules)
+    else:
+        index, callers, callers_by_name = indexes
     module = modules[package]
     out: list[dict] = []
     for row in module.calls:
@@ -229,7 +252,14 @@ def resolve_paths(modules: dict[str, Module], package: str, hops: int = 3) -> li
                 "broken_at": broken,
             }
         )
-    return sorted(out, key=lambda p: (-p["hops"], p["entry"], p["entry_line"]))
+    ordered = sorted(out, key=lambda p: (-p["hops"], p["entry"], p["entry_line"]))
+    # Every unresolved external call would otherwise become a row; keep the proven chains
+    # and a bounded slice of break points so a large tree does not drown the outline.
+    broken = [row for row in ordered if row.get("broken_at")]
+    if len(broken) > BROKEN_PATH_LIMIT:
+        broken = broken[:BROKEN_PATH_LIMIT]
+    kept = [row for row in ordered if not row.get("broken_at")] + broken
+    return sorted(kept, key=lambda p: (-p["hops"], p["entry"], p["entry_line"]))
 
 
 def coordinate_path(root: str, rel: str) -> str:
@@ -257,6 +287,17 @@ def coordinates(root: str, rows: list[dict]) -> list[dict]:
     it leaves the adapter in the convention the manuscript already reads.
     """
     return [{**row, "rel": coordinate_path(root, row["rel"])} for row in rows]
+
+
+def _internal_dependencies(module: Module, package_view: dict) -> set[str]:
+    """Dependency targets that resolve to another package in this tree."""
+    from ingest import source_model  # noqa: PLC0415 - keeps the import graph one-way
+
+    return {
+        target
+        for target in module.depends_on
+        if source_model.resolve_dependency(target, package_view, exclude=module.package)[1]
+    }
 
 
 class Analyzer:
@@ -332,6 +373,8 @@ class Analyzer:
             for dep, count in fragment.depends_on.items():
                 if dep != key:
                     target.depends_on[dep] = target.depends_on.get(dep, 0) + count
+        package_view = {name: {"path": module.path} for name, module in sorted(modules.items())}
+        indexes = (_method_index(modules), *_callers_index(modules))
         return {
             "root": os.path.abspath(root),
             "language": self.name,
@@ -342,15 +385,23 @@ class Analyzer:
                 "lines": sum(m.lines for m in modules.values()),
             },
             "packages": {
-                name: module.as_dict(resolve_paths(modules, name))
+                name: module.as_dict(
+                    resolve_paths(modules, name, indexes=indexes),
+                    keep_dependencies=_internal_dependencies(module, package_view),
+                )
                 for name, module in sorted(modules.items())
             },
         }
 
     def discover(self, root: str) -> list[str]:
-        """Every source file under ``root`` with a recognised suffix."""
+        """Every source file under ``root`` with a recognised suffix.
+
+        Dependency, build and cache directories are pruned so a local virtualenv or
+        build copy never joins the project inventory.
+        """
         found: list[str] = []
-        for dirpath, _dirs, files in os.walk(root):
+        for dirpath, dirs, files in os.walk(root):
+            dirs[:] = sorted(d for d in dirs if not _sourceclass.is_artifact_dir(d))
             for name in files:
                 if name.endswith(self.suffixes):
                     found.append(os.path.join(dirpath, name))

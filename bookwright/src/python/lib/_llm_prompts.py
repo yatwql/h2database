@@ -11,25 +11,69 @@ where configuration comes from.
 FALLBACKS = {
     "lead": (
         "Write two sentences as the chapter lead: the chapter covers {pkgs} packages and "
-        '{lines} lines of implementation, its title is "{title}". Output prose only — '
-        "no lists, headings or code."
+        '{lines} lines of implementation, its title is "{title}". Do not restate the title '
+        "or open with a generic template sentence. Output prose only — no lists, headings "
+        "or code."
     ),
     "summary": (
         "Write two sentences as the chapter summary: the chapter covers {pkgs} packages "
-        "and {lines} lines; the largest package is {top}. Output prose only — no lists, "
-        "headings or code."
+        "and {lines} lines; the largest package is {top}. Do not repeat sentences from the "
+        "lead or adjacent sections. Output prose only — no lists, headings or code."
     ),
     "section": (
         "Write one Chinese paragraph as the source walkthrough for `{cls}` in chapter "
         '"{chapter}" (package {pkg}, {lines} lines, {methods} public methods). '
         "Use only the given excerpt and facts. Cite at least one of {symbols} / {anchors} "
-        "verbatim; invent no numbers, headings, lists or code fences.\n\n"
+        "verbatim; invent no numbers, headings, lists or code fences. Do not repeat facts or "
+        "sentences already given in adjacent sections, and avoid generic template lines.\n\n"
         "Excerpt:\n<<<\n{excerpt}\n>>>\n"
     ),
+    "architecture": (
+        'Write one Chinese architecture-and-design synthesis for chapter "{chapter}" '
+        "({pkgs} packages, {lines} lines). Explain the roles and collaboration of the "
+        "components, the classic design choices and trade-offs, and the main risks. "
+        "Facts: roles={roles}; units={units}; paths={paths}; invariants={invariants}; "
+        "failures={failures}; source excerpts={excerpts}. "
+        "Cite at least one of {symbols} / {anchors} verbatim and invent no numbers, "
+        "headings, lists or code fences. Do not repeat sentences or facts already stated in "
+        "the chapter lead, summary or adjacent sections; prefer concrete symbols over "
+        "boilerplate."
+    ),
+    "flows": (
+        'Write one Chinese section on key flows and collaboration for chapter "{chapter}" '
+        "({pkgs} packages, {lines} lines). Follow the representative call paths and show "
+        "how components collaborate, where invariants and failures sit, and how dependencies "
+        "shape the flow. Dependencies: {dependencies}. Facts: roles={roles}; units={units}; "
+        "paths={paths}; invariants={invariants}; failures={failures}; source "
+        "excerpts={excerpts}. Cite at least one of {symbols} / {anchors} verbatim and "
+        "invent no numbers, headings, lists or code fences. Do not repeat sentences or facts "
+        "already stated in adjacent sections; prefer concrete symbols over boilerplate."
+    ),
+    "tradeoffs": (
+        "Write one Chinese section on classic design choices and trade-offs for chapter "
+        '"{chapter}" ({pkgs} packages, {lines} lines). Explain the structural choices of the '
+        "central units, the dependency direction, the constraints recorded as invariants and "
+        "failure modes, and what each choice costs. Dependencies: {dependencies}. Facts: "
+        "roles={roles}; units={units}; paths={paths}; invariants={invariants}; "
+        "failures={failures}; source excerpts={excerpts}. Cite at least one of {symbols} / "
+        "{anchors} verbatim and invent no numbers, headings, lists or code fences. Do not "
+        "repeat sentences or facts already stated in adjacent sections; prefer concrete "
+        "symbols over boilerplate."
+    ),
     "plan": (
-        "Plan the chapters of a source-analysis book from the package list below. "
+        "Plan the chapters of a source-analysis book from the bounded source evidence "
+        "below (package/unit summaries, public API counts, representative call paths, "
+        "dependency roles, invariant/failure counts). Group by architectural narrative, "
+        "not by generic file chunks: give the book an overview/architecture opening where "
+        "appropriate, core component chapters, data-model chapters, key flow/algorithm "
+        "chapters, and trade-off/risk chapters. Titles must be narrative Chinese names and "
+        "blurbs must state the leading components and their responsibilities from the "
+        "evidence; cite the evidence's names and never invent numbers or coordinates. "
+        "Choose the number of chapters from the evidence size (about 4-12 for larger "
+        "repositories) instead of a fixed small cap. "
         'Output a JSON array only, each item {"slug","title","blurb","packages"}; '
-        "assign every non-test package to exactly one chapter.\n\n{packages}"
+        "every selector (package name, or package@unit for a single-package split) must "
+        "be assigned to exactly one chapter and no other selector may appear.\n\n{packages}"
     ),
     "review": (
         "You cross-review one section of a book as its reader: the scripts judge whether "
@@ -41,12 +85,50 @@ FALLBACKS = {
         "Text:\n<<<\n{text}\n>>>\n\n"
         "Report only what a script cannot measure: an argument that jumps to its conclusion, "
         "a claim that never says how it is known, an example that does not land, a term used "
-        "before it is defined, a paragraph with nothing tying it to the one before it. "
+        "before it is defined, a paragraph with nothing tying it to the one before it, or a "
+        "sentence or fact repeated from an adjacent paragraph or section. "
         "Script-checked properties are not your business; reporting them does not count.\n\n"
         "One JSON object per finding, these fields exactly:\n"
         '[{{"section": "section title", "quote": "text copied verbatim from the '
         'manuscript", "reason": "where a reader gets stuck", "evidence": "the clue in '
         'the text you judged from, with a coordinate when you have one"}}]\n\n'
+        "Output the JSON array only, with no prose before or after; output [] when nothing is "
+        "wrong. {cut}\n"
+    ),
+    "review_technical": (
+        "You cross-review one section of a technical book for technical correctness: does "
+        "every claim and citation agree with the source evidence it points at? Read only — "
+        "do not rewrite, do not offer replacement text.\n\n"
+        'The section is "{section}" of chapter "{chapter}".\n\n'
+        "Text:\n<<<\n{text}\n>>>\n\n"
+        "Report only contradictions with source evidence: a symbol or coordinate that names "
+        "something the quoted code does not show, a behaviour description that disagrees "
+        "with the cited excerpt, a confidently stated fact carrying no checkable evidence, "
+        "or a citation whose range does not contain the claim. Style, structure and reader "
+        "flow belong to other lenses; reporting them does not count.\n\n"
+        "One JSON object per finding, these fields exactly:\n"
+        '[{{"section": "section title", "quote": "text copied verbatim from the '
+        'manuscript", "reason": "which claim contradicts which evidence", "evidence": '
+        '"the source excerpt, symbol or coordinate that proves it"}}]\n\n'
+        "Output the JSON array only, with no prose before or after; output [] when nothing is "
+        "wrong. {cut}\n"
+    ),
+    "review_structure": (
+        "You cross-review one section of a technical book for architecture and narrative "
+        "coherence: does the chapter build a sequence a reader can follow, with each part "
+        "in its place? Read only — do not rewrite, do not offer replacement text.\n\n"
+        'The section is "{section}" of chapter "{chapter}".\n\n'
+        "Text:\n<<<\n{text}\n>>>\n\n"
+        "Report only structural problems: a section that arrives before the concept it "
+        "depends on, an ordering that hides the main line, a missing bridge between two "
+        "parts, a detour with no link to the chapter's purpose, a repeated topic or sentence "
+        "across adjacent sections, or a summary that does not answer the question the "
+        "section opened. Line-level wording and unverifiable claims "
+        "belong to other lenses; reporting them does not count.\n\n"
+        "One JSON object per finding, these fields exactly:\n"
+        '[{{"section": "section title", "quote": "text copied verbatim from the '
+        'manuscript", "reason": "where the architecture or narrative breaks", "evidence": '
+        '"the surrounding headings or sentences that show the break"}}]\n\n'
         "Output the JSON array only, with no prose before or after; output [] when nothing is "
         "wrong. {cut}\n"
     ),

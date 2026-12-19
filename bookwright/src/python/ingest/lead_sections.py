@@ -13,9 +13,11 @@ and a shape with no evidence is omitted rather than filled with a plausible line
 
 from __future__ import annotations
 
+import re
 from collections.abc import Callable
 
-from lib import _config, _excerpt, _glossary
+from ingest import source_model
+from lib import _config, _errors, _excerpt, _fsutil, _glossary, _mdutil
 
 
 # The wording lives in `data/templates/templates.toml`; a caller passes the book's
@@ -177,3 +179,82 @@ def term_sections(
         ] + [""]
         return L, number + 1
     return L, number
+
+
+def glossary_terms_for_chapter(cn: int) -> list[str]:
+    """Glossary terms whose entry cites this chapter number."""
+    text = _fsutil.read_text(_config.glossary_path())
+    entries = re.split(r"^- \*\*", text, flags=re.MULTILINE)[1:]
+    hits = []
+    for entry in entries:
+        term = entry.split("**", 1)[0].strip()
+        if re.search(rf"第{cn}章", entry):
+            hits.append(term)
+    return hits
+
+
+# Read once per book, not once per process: the same reason CHAPTER_SPEC is a mapping.
+_GLOSSARY: tuple[str, list[str]] | None = None
+
+
+def glossary_hits(packages: dict) -> list[str]:
+    """Glossary terms that occur in this chapter's package/class summaries."""
+    global _GLOSSARY
+    root = _config.TOOLCHAIN_ROOT
+    if _GLOSSARY is None or _GLOSSARY[0] != root:
+        try:
+            text = _fsutil.read_text(_config.glossary_path())
+        except _errors.ToolError:
+            # A book without a glossary links nothing; that is a state, not an error.
+            text = ""
+        terms = [t.strip() for t in re.findall(r"^- \*\*([^*]+)\*\*", text, re.MULTILINE)]
+        _GLOSSARY = (root, terms)
+    text = blob(packages)
+    return [t for t in _GLOSSARY[1] if t.lower() in text]
+
+
+def map_narrative(top_pkg: str, top_info: dict) -> str:
+    """One evidence-grounded paragraph naming the chapter's reading axis."""
+    units = source_model.substantive_units(top_info, units_key="key_classes")[:3]
+    unit_names = "、".join(f"`{unit['name']}`" for unit in units) or "暂无类型"
+    dep_names = list((top_info.get("depends_on") or {}).keys())[:3]
+    dep_text = (
+        f"依赖方向以 {'、'.join(f'`{name}`' for name in dep_names)} 为主"
+        if dep_names
+        else "没有记录跨包依赖"
+    )
+    return (
+        f"从职责边界看，`{top_pkg}` 是本章的阅读主轴：它包含 {top_info.get('files', 0)} 个文件、"
+        f"{top_info.get('lines', 0):,} 行实现，核心单元集中在 {unit_names}；{dep_text}。"
+    )
+
+
+def type_narrative(pkg: str, classes: list[dict]) -> str:
+    """One evidence-grounded paragraph introducing a package's candidate types."""
+    kinds = {source_model.unit_kind(row) for row in classes}
+    kind_text = (
+        "类型与函数混合"
+        if {"type", "function"} <= kinds
+        else ("函数入口" if "function" in kinds else "类型族")
+    )
+    lead_names = "、".join(f"`{row['name']}`" for row in classes[:2])
+    return (
+        f"`{pkg}` 的{kind_text}以 {lead_names} 为先导；"
+        "下表按规模列出候选类型，行数与公开入口数用于安排阅读顺序。"
+    )
+
+
+def space_text(text: str) -> str:
+    """Normalise CJK/Latin spacing in prose; tables and fences stay untouched."""
+    out = []
+    in_fence = False
+    for line in text.split("\n"):
+        if line.lstrip().startswith("```"):
+            in_fence = not in_fence
+            out.append(line)
+            continue
+        if in_fence or line.lstrip().startswith("#"):
+            out.append(line)
+            continue
+        out.append(_mdutil.space_cjk_latin(line))
+    return "\n".join(out)

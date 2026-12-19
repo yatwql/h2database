@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import math
 import os
 import re
 import shutil
@@ -19,39 +20,197 @@ import time
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
+from ingest import source_model
 from lib import _config, _errors, _fsutil
 
-TEST_PACKAGE_RE = re.compile(r"(^|[/.])(tests?|test_[^/]*|[^/]*_test)$")
 CHAPTER_SECTION_RE = re.compile(r"^\[(?!chapters).*", re.MULTILINE)
+BRIEF_UNITS = 3
+BRIEF_PATHS = 4
+BRIEF_DEPENDENCIES = 4
+SPLIT_PATHS = 6
+KIND_LABELS = {"type": "类型", "function": "函数", "const": "常量", "unknown": "单元"}
+ROLE_THEMES = {
+    "entry": "入口编排与请求路由",
+    "core": "核心实现与调用枢纽",
+    "foundation": "基础支撑与共享能力",
+    "module": "组件实现与模块协作",
+}
+KIND_THEMES = {
+    "types": "类型群",
+    "functions": "函数群",
+    "mixed": "类型与函数协作",
+    "unknown": "实现单元",
+}
+# Scale-aware chapter budgets: target chapter counts grow with package/substantive-unit
+# counts instead of a fixed 12-chapter cap. Small repositories keep the floor; large
+# trees get bounded room so a chapter no longer crams dozens of packages.
+PACKAGE_CHAPTER_FLOOR = 4
+PACKAGE_CHAPTER_CAP = 64
+PACKAGE_PACKAGES_PER_CHAPTER = 6
+PACKAGE_UNITS_PER_CHAPTER = 24
+UNIT_CHAPTER_FLOOR = 4
+UNIT_CHAPTER_CAP = 8
+UNIT_UNITS_PER_CHAPTER = 8
+MIN_CHAPTER_LINES = 40
 
 
 def _inventory_path() -> str:
     return _config.state_path("source-inventory.json")
 
 
-def _is_test_package(name: str) -> bool:
-    return bool(TEST_PACKAGE_RE.search(name))
+def _clip(value: object, limit: int = 120) -> str:
+    text = " ".join(str(value or "").split())
+    return text if len(text) <= limit else text[: max(0, limit - 1)] + "…"
 
 
-def _brief(packages: dict) -> list[dict]:
-    rows = []
-    for name, info in sorted(packages.items(), key=lambda kv: -int(kv[1].get("lines") or 0)):
-        classes = [str(c.get("name") or "") for c in (info.get("key_classes") or [])[:4]]
+def _is_test_rel(rel: object) -> bool:
+    path = str(rel or "").replace("\\", "/")
+    return bool(path) and source_model.is_test_unit({"file": os.path.basename(path), "rel": path})
+
+
+def _anchor(rel: object, line: object) -> str:
+    path = str(rel or "").replace("\\", "/")
+    try:
+        lineno = int(line or 0)  # type: ignore[arg-type]
+    except (TypeError, ValueError):
+        lineno = 0
+    if not path:
+        return ""
+    return f"{path}:{lineno}" if lineno > 0 else path
+
+
+def _named_classes(info: dict, limit: int = 4) -> list[str]:
+    rows = info.get("classes") or info.get("key_classes") or []
+    return [str(c.get("name") or "") for c in rows[:limit]]
+
+
+def _production_paths(info: dict, limit: int = BRIEF_PATHS) -> list[dict]:
+    rows: list[dict] = []
+    seen: set[tuple] = set()
+    for raw in info.get("paths") or []:
+        if not isinstance(raw, dict) or str(raw.get("broken_at") or "").strip():
+            continue
+        if _is_test_rel(raw.get("entry_rel")) or _is_test_rel(raw.get("sink_rel")):
+            continue
+        entry = str(raw.get("entry") or "").strip()
+        sink = str(raw.get("sink") or "").strip()
+        if not entry or not sink:
+            continue
+        try:
+            hops = max(0, int(raw.get("hops") or 0))  # type: ignore[arg-type]
+        except (TypeError, ValueError):
+            hops = 0
+        row = {
+            "entry": entry,
+            "sink": sink,
+            "hops": hops,
+            "entry_anchor": _anchor(raw.get("entry_rel"), raw.get("entry_line")),
+            "sink_anchor": _anchor(raw.get("sink_rel"), raw.get("sink_line")),
+        }
+        key = (entry, sink, hops, row["entry_anchor"], row["sink_anchor"])
+        if key in seen:
+            continue
+        seen.add(key)
+        rows.append(row)
+    rows.sort(
+        key=lambda r: (-r["hops"], r["entry"], r["sink"], r["entry_anchor"], r["sink_anchor"])
+    )
+    return rows[: max(0, int(limit))]
+
+
+def _dependency_brief(package: str, info: dict, model: source_model.SourceModel) -> list[dict]:
+    deps = info.get("depends_on")
+    if not isinstance(deps, dict):
+        return []
+    rows: list[dict] = []
+    for dep, count in sorted(deps.items(), key=lambda item: (-int(item[1] or 0), str(item[0])))[
+        :BRIEF_DEPENDENCIES
+    ]:
+        target = str(dep)
+        matched = target if target in model.packages else ""
+        if not matched:
+            matched = next(
+                (
+                    other
+                    for other in sorted(model.packages)
+                    if other.endswith("/" + target) or other.endswith("." + target)
+                ),
+                "",
+            )
+        role = model.package_node(matched).get("role") if matched else ""
         rows.append(
             {
-                "package": name,
-                "files": info.get("files", 0),
-                "lines": info.get("lines", 0),
-                "classes": classes,
-                "summary": str(info.get("summary") or "")[:120],
+                "target": target,
+                "weight": int(count or 0),
+                "internal": bool(matched),
+                "role": role or "external",
+                "role_label": source_model.role_label(role) if matched else "外部依赖",
             }
         )
     return rows
 
 
+def _fact_brief(rows: list | None, label_key: str, limit: int = 2) -> dict:
+    entries = [row for row in (rows or []) if isinstance(row, dict)]
+    examples = []
+    for row in entries[:limit]:
+        examples.append(
+            {
+                "label": str(row.get(label_key) or row.get("type") or "unknown"),
+                "anchor": _anchor(row.get("rel"), row.get("line")),
+                "text": _clip(row.get("text") or row.get("reason") or "", 60),
+            }
+        )
+    return {"count": len(entries), "examples": examples}
+
+
+def _unit_brief(unit: dict, package: str = "") -> dict:
+    evidence = source_model.evidence_for_unit(unit, package=package)
+    return {
+        "name": evidence["name"],
+        "kind": evidence["kind"],
+        "kind_label": KIND_LABELS.get(evidence["kind"], "单元"),
+        "lines": evidence["lines"],
+        "public_api": evidence["public_api"],
+        "api": evidence["api"][:4],
+        "summary": _clip(evidence["summary"], 80),
+        "anchor": evidence["anchor"],
+        "call_degree": int(unit.get("call_degree") or 0),
+    }
+
+
+def _package_brief(node: dict, info: dict, model: source_model.SourceModel) -> dict:
+    name = str(node["name"])
+    units = source_model.substantive_units(info)[:BRIEF_UNITS]
+    role = str(node.get("role") or "module")
+    return {
+        "package": name,
+        "role": role,
+        "role_label": source_model.role_label(role),
+        "files": node.get("files", 0),
+        "lines": node.get("lines", 0),
+        "classes": _named_classes(info),
+        "summary": _clip(info.get("summary"), 120),
+        "public_api": int(node.get("public_api") or 0),
+        "unit_count": int(node.get("unit_count") or 0),
+        "units": [_unit_brief(unit, name) for unit in units],
+        "paths": _production_paths(info, limit=BRIEF_PATHS),
+        "depends_on": _dependency_brief(name, info, model),
+        "invariants": _fact_brief(info.get("invariants"), "kind"),
+        "failures": _fact_brief(info.get("failures"), "mode"),
+    }
+
+
+def _brief(packages: dict) -> list[dict]:
+    model = source_model.SourceModel(packages)
+    return [
+        _package_brief(node, packages.get(node["name"]) or {}, model)
+        for node in model.chapter_candidates()
+    ]
+
+
 def _slug(value: str) -> str:
-    text = re.sub(r"[^0-9A-Za-z]+", "-", value.strip().lower()).strip("-")
-    return text or "chapter"
+    return re.sub(r"[^0-9A-Za-z]+", "-", value.strip().lower()).strip("-") or "chapter"
 
 
 def _union_groups(names: list[str], edges: list[tuple[str, str]]) -> list[list[str]]:
@@ -75,9 +234,22 @@ def _union_groups(names: list[str], edges: list[tuple[str, str]]) -> list[list[s
     return list(buckets.values())
 
 
-def _pack_groups(groups: list[list[str]], weights: dict[str, int], limit: int) -> list[list[str]]:
+def _pack_groups(
+    groups: list[list[str]],
+    weights: dict[str, int],
+    limit: int,
+    order: dict[str, float] | None = None,
+) -> list[list[str]]:
     """Keep related groups together while balancing chapter sizes into `limit` buckets."""
-    ordered = sorted(groups, key=lambda g: -sum(weights.get(n, 0) for n in g))
+    order = order or {}
+    ordered = sorted(
+        groups,
+        key=lambda g: (
+            -max((order.get(n, 0.0) for n in g), default=0.0),
+            -sum(weights.get(n, 0) for n in g),
+            g,
+        ),
+    )
     count = max(1, min(limit, len(ordered)))
     buckets: list[list[str]] = [[] for _ in range(count)]
     totals = [0] * count
@@ -85,65 +257,15 @@ def _pack_groups(groups: list[list[str]], weights: dict[str, int], limit: int) -
         target = min(range(count), key=lambda i: (totals[i], len(buckets[i])))
         buckets[target].extend(group)
         totals[target] += sum(weights.get(n, 0) for n in group)
-    return [bucket for bucket in buckets if bucket]
-
-
-def _unit_matches_file(cls: dict, where: str) -> bool:
-    """Whether a path coordinate or basename names the file a unit lives in."""
-    if not where:
-        return False
-    candidates = {
-        str(cls.get("rel") or "").replace("\\", "/"),
-        str(cls.get("file") or "").replace("\\", "/"),
-    }
-    candidates.discard("")
-    if where in candidates:
-        return True
-    base = os.path.basename(where)
-    return bool(base) and base in {os.path.basename(path) for path in candidates}
-
-
-def _unit_has_method(cls: dict, method: str) -> bool:
-    if not method:
-        return False
-    if method in (cls.get("api_lines") or {}):
-        return True
-    return any(str(name) == method for name in (cls.get("api") or []))
-
-
-def _resolve_path_unit(
-    ref: object, rel: object, classes: list[dict], names: set[str]
-) -> str | None:
-    """Map a call-path endpoint to the unit that owns it.
-
-    Real rows name a method (`Open`) and the file it lives in; synthetic rows name
-    `Class.Method` (`DB.Open`). A class-name prefix wins first, then a file match
-    combined with `api`/`api_lines`, then a file's unique unit.
-    """
-    text = str(ref or "").strip()
-    if not text:
-        return None
-    head = text.split(".", 1)[0]
-    if "." in text and head in names:
-        return head
-    method = text.rsplit(".", 1)[-1]
-    where = str(rel or "").replace("\\", "/")
-    if where:
-        candidates = [cls for cls in classes if _unit_matches_file(cls, where)]
-    else:
-        candidates = list(classes)
-    if candidates:
-        api_lines = [cls for cls in candidates if method in (cls.get("api_lines") or {})]
-        if len(api_lines) == 1:
-            return str(api_lines[0]["name"])
-        exposed = [cls for cls in candidates if _unit_has_method(cls, method)]
-        if len(exposed) == 1:
-            return str(exposed[0]["name"])
-        if len(candidates) == 1:
-            return str(candidates[0]["name"])
-    if head in names:
-        return head
-    return None
+    buckets = [bucket for bucket in buckets if bucket]
+    buckets.sort(
+        key=lambda b: (
+            -max((order.get(n, 0.0) for n in b), default=0.0),
+            -sum(weights.get(n, 0) for n in b),
+            b[0],
+        )
+    )
+    return buckets
 
 
 def _merge_tiny_buckets(buckets: list[list[str]], weights: dict[str, int]) -> list[list[str]]:
@@ -172,23 +294,98 @@ def _merge_tiny_buckets(buckets: list[list[str]], weights: dict[str, int]) -> li
     return merged
 
 
+def _merge_nonsubstantive_buckets(
+    buckets: list[list[str]], by_name: dict[str, dict], weights: dict[str, int]
+) -> list[list[str]]:
+    """Fold a constant-only bucket into a neighbour so data never titles a chapter."""
+    merged = [list(bucket) for bucket in buckets]
+
+    def substantive(bucket: list[str]) -> bool:
+        return any(
+            not name.startswith("file:")
+            and name in by_name
+            and source_model.is_substantive_unit(by_name[name])
+            for name in bucket
+        )
+
+    while len(merged) > 1:
+        index = next((i for i, bucket in enumerate(merged) if not substantive(bucket)), None)
+        if index is None:
+            break
+        sizes = [sum(weights.get(name, 0) for name in bucket) for bucket in merged]
+        target = min(
+            (i for i in range(len(merged)) if i != index),
+            key=lambda i: (sizes[i], i),
+        )
+        merged[target].extend(merged[index])
+        del merged[index]
+    return merged
+
+
 def _split_classes(info: dict) -> list[dict]:
-    """Named classes of a package, heaviest first; the units a split may select."""
-    classes = [c for c in (info.get("classes") or []) if c.get("name")]
-    return sorted(classes, key=lambda c: -int(c.get("lines") or 0))
+    """Named non-test units of a package, most important first."""
+    return source_model.ranked_units(info)
+
+
+def _substantive_count(info: dict) -> int:
+    """Units that can lead a chapter: substantive types/functions, else ranked units."""
+    ranked = source_model.ranked_units(info)
+    substantive = [unit for unit in ranked if source_model.is_substantive_unit(unit)]
+    return len(substantive or ranked)
+
+
+def _line_budget(lines: int, target: int) -> int:
+    """Never plan more chapters than the code can fill at `MIN_CHAPTER_LINES` each."""
+    if lines <= 0:
+        return target
+    return max(1, min(target, math.ceil(lines / MIN_CHAPTER_LINES)))
+
+
+_production_packages = source_model.production_packages
+_empty_host = source_model.empty_package_host
+_fold_empty_packages = source_model.fold_empty_packages
+
+
+def package_chapter_budget(packages: dict) -> int:
+    """Target chapter count for a multi-package plan, scaled by packages and units.
+
+    Formula: `max(4, min(64, ceil(packages / 6), ceil(substantive_units / 24)))`,
+    bounded by total lines so tiny packages do not create empty chapters. Both axes
+    matter: hundreds of small packages still get one chapter per few packages, while a
+    dense many-unit tree gets enough chapters for every unit cluster to be readable.
+    """
+    kept = _production_packages(packages)
+    units = sum(_substantive_count(info) for info in kept.values())
+    target = max(
+        PACKAGE_CHAPTER_FLOOR,
+        math.ceil(len(kept) / PACKAGE_PACKAGES_PER_CHAPTER),
+        math.ceil(units / PACKAGE_UNITS_PER_CHAPTER),
+    )
+    target = min(PACKAGE_CHAPTER_CAP, target)
+    lines = sum(int(info.get("lines") or 0) for info in kept.values())
+    return _line_budget(lines, target)
+
+
+def unit_chapter_budget(info: dict) -> int:
+    """Target chapter count for a split package, scaled by its substantive units.
+
+    Formula: `max(4, min(8, ceil(substantive_units / 8)))`, bounded by total lines.
+    """
+    units = _substantive_count(info)
+    target = max(
+        UNIT_CHAPTER_FLOOR, min(UNIT_CHAPTER_CAP, math.ceil(units / UNIT_UNITS_PER_CHAPTER))
+    )
+    lines = int(info.get("lines") or 0)
+    if lines <= 0:
+        lines = sum(int(unit.get("lines") or 0) for unit in source_model.ranked_units(info))
+    return _line_budget(lines, target)
 
 
 def _unit_clusters(
     classes: list[dict], info: dict, limit: int
 ) -> tuple[list[list[str]], dict[str, dict]]:
     """Cluster units by call paths and shared files, splitting oversized components by file."""
-    names = {c["name"] for c in classes}
-    edges: list[tuple[str, str]] = []
-    for row in info.get("paths") or []:
-        entry = _resolve_path_unit(row.get("entry"), row.get("entry_rel"), classes, names)
-        sink = _resolve_path_unit(row.get("sink"), row.get("sink_rel"), classes, names)
-        if entry and sink:
-            edges.append((entry, sink))
+    edges: list[tuple[str, str]] = list(source_model.path_unit_edges(info, classes))
     by_name = {c["name"]: c for c in classes}
     file_edges: list[tuple[str, str]] = []
     for c in classes:
@@ -210,10 +407,105 @@ def _unit_clusters(
     return clustered, by_name
 
 
+def _top_substantive(chunk: list[dict], limit: int = 2) -> list[dict]:
+    """The leading substantive units of a chapter chunk, constants excluded."""
+    return ([c for c in chunk if source_model.is_substantive_unit(c)] or chunk)[: max(1, limit)]
+
+
+def _role_theme(role: str) -> str:
+    """Architecture theme phrase for a package role."""
+    return ROLE_THEMES.get(str(role or "module"), ROLE_THEMES["module"])
+
+
+def _kind_theme(units: list[dict]) -> str:
+    """Theme phrase from the kind mix of a chapter's leading units."""
+    kinds = {source_model.unit_kind(unit) for unit in units if isinstance(unit, dict)}
+    has_type = "type" in kinds
+    has_function = "function" in kinds
+    if has_type and has_function:
+        return KIND_THEMES["mixed"]
+    if has_function:
+        return KIND_THEMES["functions"]
+    if has_type:
+        return KIND_THEMES["types"]
+    return KIND_THEMES["unknown"]
+
+
+def _call_hub(units: list[dict]) -> tuple[str, int]:
+    """(name, call_degree) of the unit with the highest call-graph centrality."""
+    rows = [unit for unit in units if int(unit.get("call_degree") or 0) > 0]
+    if not rows:
+        return "", 0
+    hub = sorted(
+        rows,
+        key=lambda unit: (
+            -int(unit.get("call_degree") or 0),
+            -int(unit.get("lines") or 0),
+            str(unit.get("name") or ""),
+        ),
+    )[0]
+    return str(hub.get("name") or ""), int(hub.get("call_degree") or 0)
+
+
+def _unit_title(package: str, chunk: list[dict], role: str) -> str:
+    """Architecture-themed title from role, kind mix and leading/call-hub units."""
+    top = _top_substantive(chunk)
+    names = [str(c.get("name") or "") for c in top if c.get("name")]
+    theme = _role_theme(role)
+    kind_theme = _kind_theme(top)
+    if not names:
+        return f"{package}｜{theme}：{kind_theme}"[:80]
+    total = sum(int(unit.get("lines") or 0) for unit in chunk) or 1
+    share = int(top[0].get("lines") or 0) / total
+    hub, _degree = _call_hub(chunk)
+    if hub and hub not in names[:2]:
+        return f"{package}｜{theme}：{names[0]} 与 {hub} 枢纽的{kind_theme}"[:80]
+    if len(names) == 1:
+        return f"{package}｜{theme}：{names[0]} 主导的{kind_theme}"[:80]
+    if share >= 0.5:
+        return f"{package}｜{theme}：{names[0]} 主导的{kind_theme}（{names[1]} 协同）"[:80]
+    if hub and hub != names[0]:
+        return f"{package}｜{theme}：以 {hub} 为调用枢纽的{kind_theme}"[:80]
+    return f"{package}｜{theme}：{names[0]} 牵头、{names[1]} 协作的{kind_theme}"[:80]
+
+
+def _unit_blurb(
+    package: str, chunk: list[dict], role: str, *, unit_count: int, total_lines: int
+) -> str:
+    """Explanatory blurb naming the leading units, their sizes, APIs and summaries."""
+    top = _top_substantive(chunk)
+    parts = [
+        f"{package} 的{_role_theme(role)}（{source_model.role_label(role)}，"
+        f"{unit_count} 个单元、{total_lines:,} 行）"
+    ]
+    hub, degree = _call_hub(top)
+    if hub and degree:
+        parts.append(f"调用枢纽 `{hub}`（关联 {degree} 条）")
+    for unit in top:
+        name = str(unit.get("name") or "")
+        if not name:
+            continue
+        kind = KIND_LABELS.get(str(unit.get("kind") or "unknown"), "单元")
+        api = source_model.public_api_count(unit)
+        desc = f"`{name}`（{kind}，{int(unit.get('lines') or 0):,} 行"
+        if api:
+            desc += f"，{api} 个公开入口"
+        desc += "）"
+        summary = _clip(unit.get("summary"), 48)
+        if summary:
+            desc += f"职责：{summary}"
+        parts.append(desc)
+    return "；".join(parts)[:160]
+
+
 def _unit_chapter_entries(
-    package: str, by_name: dict[str, dict], buckets: list[list[str]]
+    package: str,
+    by_name: dict[str, dict],
+    buckets: list[list[str]],
+    node: dict | None = None,
 ) -> list[dict]:
     """Turn packed unit buckets into chapter dicts with `package@unit` selectors."""
+    role = (node or {}).get("role") or source_model.package_role(0, 0)
     plan: list[dict] = []
     for bucket in buckets:
         chunk = [
@@ -221,24 +513,39 @@ def _unit_chapter_entries(
         ]
         if not chunk:
             continue
-        chunk.sort(key=lambda c: -int(c.get("lines") or 0))
+        chunk.sort(
+            key=lambda c: (
+                -float(c.get("importance") or 0),
+                -int(c.get("lines") or 0),
+                str(c.get("name") or ""),
+            )
+        )
+        lead = next(
+            (c for c in chunk if source_model.is_substantive_unit(c)),
+            chunk[0],
+        )
         selectors = [f"{package}@{c['name']}" for c in chunk]
-        names_in = [c["name"] for c in chunk]
-        first = names_in[0]
-        title = f"{package}：{first}" if len(names_in) == 1 else f"{package}：{first} 等"
-        summary = str(chunk[0].get("summary") or "")
+        first = str(lead["name"])
+        total_lines = sum(int(c.get("lines") or 0) for c in chunk)
         plan.append(
             {
                 "slug": f"{len(plan) + 1}-{_slug(package.replace('/', '-'))}-{_slug(first)}",
-                "title": title,
-                "blurb": (summary or f"{package} 的 {first} 等单元")[:80],
+                "title": _unit_title(package, chunk, role),
+                "blurb": _unit_blurb(
+                    package,
+                    chunk,
+                    role,
+                    unit_count=len(chunk),
+                    total_lines=total_lines,
+                ),
                 "packages": selectors,
+                "role": role,
             }
         )
-    return plan
+    return _ensure_unique_slugs(_ensure_unique_titles(plan))
 
 
-def _unit_chapters(package: str, info: dict) -> list[dict] | None:
+def _unit_chapters(package: str, info: dict, node: dict | None = None) -> list[dict] | None:
     """Split a package into chapters by code-related units (`package@unit` selectors).
 
     Units are clustered by the package's call paths and by the files they share, then
@@ -249,12 +556,14 @@ def _unit_chapters(package: str, info: dict) -> list[dict] | None:
     classes = _split_classes(info)
     if len(classes) < 2:
         return None
-    limit = min(4, len(classes))
+    limit = max(1, min(unit_chapter_budget(info), len(classes)))
     clustered, by_name = _unit_clusters(classes, info, limit)
     weights = {c["name"]: int(c.get("lines") or 0) for c in classes}
-    buckets = _pack_groups(clustered, weights, limit)
+    order = {c["name"]: float(c.get("importance") or 0) for c in classes}
+    buckets = _pack_groups(clustered, weights, limit, order)
     buckets = _merge_tiny_buckets(buckets, weights)
-    return _unit_chapter_entries(package, by_name, buckets) or None
+    buckets = _merge_nonsubstantive_buckets(buckets, by_name, weights)
+    return _unit_chapter_entries(package, by_name, buckets, node) or None
 
 
 def _split_candidates(kept: dict) -> list[str]:
@@ -263,11 +572,12 @@ def _split_candidates(kept: dict) -> list[str]:
         name, info = next(iter(kept.items()))
         return [name] if len(_split_classes(info)) >= 2 else []
     total = sum(int(i.get("lines") or 0) for i in kept.values()) or 1
-    ranked = sorted(kept.items(), key=lambda kv: -int(kv[1].get("lines") or 0))
-    top_name, top_info = ranked[0]
+    ranked = source_model.chapter_candidates(kept)
+    top = ranked[0]
+    top_info = kept[top["name"]]
     top_share = int(top_info.get("lines") or 0) / total
     if top_share >= 0.5 and len(_split_classes(top_info)) >= 4:
-        return [top_name]
+        return [top["name"]]
     return []
 
 
@@ -297,11 +607,13 @@ def _split_oversized_groups(groups: list[list[str]], limit: int) -> list[list[st
     return split
 
 
-def _package_groups(kept: dict, limit: int = 6) -> list[list[str]]:
+def _package_groups(kept: dict, limit: int | None = None) -> list[list[str]]:
     """Cluster packages by declared dependencies, keeping related packages together."""
-    names = [
-        name for name, _info in sorted(kept.items(), key=lambda kv: -int(kv[1].get("lines") or 0))
-    ]
+    if limit is None:
+        limit = package_chapter_budget(kept)
+    candidates = source_model.chapter_candidates(kept)
+    names = [node["name"] for node in candidates]
+    order = {node["name"]: float(node["importance"]) for node in candidates}
     edges: list[tuple[str, str]] = []
     for name, info in kept.items():
         for dep in info.get("depends_on") or {}:
@@ -315,57 +627,169 @@ def _package_groups(kept: dict, limit: int = 6) -> list[list[str]]:
     groups = _union_groups(names, edges)
     weights = {name: int(info.get("lines") or 0) for name, info in kept.items()}
     groups = _split_oversized_groups(groups, limit)
-    return _pack_groups(groups, weights, limit)
+    return _pack_groups(groups, weights, limit, order)
+
+
+def _group_units(names: list[str], packages: dict, limit: int = 2) -> list[tuple[str, dict]]:
+    """Top substantive units across a chapter's packages, most important first."""
+    rows: list[tuple[str, dict]] = []
+    for name in names:
+        info = packages.get(name) or {}
+        for unit in source_model.substantive_units(info):
+            rows.append((name, unit))
+    rows.sort(
+        key=lambda item: (
+            -float(item[1].get("importance") or 0.0),
+            -int(item[1].get("lines") or 0),
+            str(item[0]),
+            str(item[1].get("name") or ""),
+        )
+    )
+    return rows[: max(0, limit)]
+
+
+def _primary_units(
+    first: str, names: list[str], packages: dict, limit: int = 2
+) -> list[tuple[str, dict]]:
+    """Lead units from the chapter's dominant package, so its title matches its name."""
+    info = packages.get(first) or {}
+    rows = [(first, unit) for unit in source_model.substantive_units(info)]
+    if rows:
+        return rows[: max(0, limit)]
+    return _group_units(names, packages, limit)
+
+
+def _package_title(
+    first: str, names: list[str], role: str, units: list[tuple[str, dict]] | None = None
+) -> str:
+    """Architecture-themed title for a package chapter."""
+    theme = _role_theme(role)
+    selected = [unit for _package, unit in (units or []) if unit.get("name")][:2]
+    top = [str(unit.get("name") or "") for unit in selected]
+    kind_theme = _kind_theme(selected)
+    hub, _degree = _call_hub(selected)
+    scope = first if len(names) == 1 else f"{first} 及相关包"
+    if hub and len(top) > 1 and hub != top[0]:
+        return f"{scope}：{theme}（以 {hub} 为调用枢纽的{kind_theme}）"[:80]
+    if top:
+        return f"{scope}：{theme}（{top[0]} 主导的{kind_theme}）"[:80]
+    return f"{scope}：{theme}"[:80]
+
+
+def _package_blurb(
+    first: str,
+    names: list[str],
+    info: dict,
+    node: dict,
+    role: str,
+    units: list[tuple[str, dict]] | None = None,
+) -> str:
+    rows = (
+        units
+        if units is not None
+        else [(first, unit) for unit in source_model.substantive_units(info)[:2]]
+    )
+    lines = int(node.get("lines") or info.get("lines") or 0)
+    parts = [
+        f"{first}（{source_model.role_label(role)}，{int(node.get('files') or info.get('files') or 0)} 个文件、"
+        f"{lines:,} 行）"
+    ]
+    for _package, unit in rows:
+        summary = _clip(unit.get("summary"), 48)
+        name = str(unit.get("name") or "")
+        if name:
+            parts.append(f"`{name}`（{summary}）" if summary else f"`{name}`")
+    if len(rows) < 2:
+        summary = _clip(info.get("summary"), 80)
+        if summary:
+            parts.append(summary)
+    if len(names) > 1:
+        others = "、".join(f"`{name}`" for name in names[1:4])
+        parts.append(f"共 {len(names)} 个包：{others}")
+    return "；".join(parts)[:160]
+
+
+def _package_entry(index: int, names: list[str], kept: dict, model) -> dict:
+    ordered = sorted(
+        names,
+        key=lambda name: (
+            -float((model.package_node(name) or {}).get("importance") or 0.0),
+            -int((kept.get(name) or {}).get("lines") or 0),
+            str(name),
+        ),
+    )
+    first = ordered[0]
+    node = model.package_node(first)
+    role = str(node.get("role") or "module")
+    units = _primary_units(first, ordered, kept)
+    names = ordered
+    return {
+        "slug": f"{index}-{_slug(first.replace('/', '-'))}",
+        "title": _package_title(first, names, role, units),
+        "blurb": _package_blurb(first, names, kept[first], node, role, units),
+        "packages": names,
+        "role": role,
+    }
+
+
+def _ensure_unique_titles(plan: list[dict]) -> list[dict]:
+    """Keep deterministic titles distinct when truncation makes two collide."""
+    seen: set[str] = set()
+    for index, item in enumerate(plan, start=1):
+        title = str(item.get("title") or "")
+        if title in seen:
+            extra = item["packages"][1] if len(item["packages"]) > 1 else item["packages"][0]
+            title = f"{title}（{extra}）"[:80]
+            while title in seen:
+                title = f"{title}（{index}）"[:80]
+            item["title"] = title
+        seen.add(title)
+    return plan
+
+
+def _ensure_unique_slugs(plan: list[dict]) -> list[dict]:
+    """Keep deterministic slugs unique when two selections normalise to the same stem."""
+    seen: set[str] = set()
+    for index, item in enumerate(plan, start=1):
+        slug = _slug(str(item.get("slug") or f"{index}-chapter"))
+        base = slug
+        suffix = 2
+        while slug in seen:
+            slug = f"{base}-{suffix}"
+            suffix += 1
+        item["slug"] = slug
+        seen.add(slug)
+    return plan
 
 
 def _deterministic_plan(packages: dict) -> list[dict]:
-    kept = {name: info for name, info in packages.items() if not _is_test_package(name)}
-    if not kept:
-        kept = dict(packages)
+    model = source_model.SourceModel(packages)
+    kept = _production_packages(packages)
     split_names = _split_candidates(kept)
     if split_names:
         plan: list[dict] = []
         for package in split_names:
-            split = _unit_chapters(package, kept[package]) or []
+            split = _unit_chapters(package, kept[package], model.package_node(package)) or []
             plan.extend(split)
         others = {name: info for name, info in kept.items() if name not in split_names}
         if others:
-            groups = (
-                _package_groups(others, limit=len(others))
-                if len(others) > 1
-                else [[next(iter(others))]]
-            )
+            groups = _package_groups(others) if len(others) > 1 else [[next(iter(others))]]
             for names in groups:
-                first = names[0]
-                summary = str(others[first].get("summary") or rendered_name(first))
-                plan.append(
-                    {
-                        "slug": f"{len(plan) + 1}-{_slug(first.replace('/', '-'))}",
-                        "title": first if len(names) == 1 else f"{first} 及相关包",
-                        "blurb": summary[:80],
-                        "packages": names,
-                    }
-                )
+                plan.append(_package_entry(len(plan) + 1, names, others, model))
         if plan:
-            return plan
-    ordered = sorted(kept.items(), key=lambda kv: -int(kv[1].get("lines") or 0))
-    groups = [[name] for name, _info in ordered]
-    if len(kept) > 1:
-        groups = _package_groups(kept)
-    plan: list[dict] = []
-    for index, names in enumerate(groups, start=1):
-        first = names[0]
-        title = first if len(names) == 1 else f"{first} 及相关包"
-        summary = str(kept[first].get("summary") or rendered_name(first))
-        plan.append(
-            {
-                "slug": f"{index}-{_slug(first.replace('/', '-'))}",
-                "title": title,
-                "blurb": summary[:80],
-                "packages": names,
-            }
-        )
-    return plan
+            return _fold_empty_packages(_ensure_unique_slugs(_ensure_unique_titles(plan)), kept)
+    groups = _package_groups(kept) if len(kept) > 1 else [[next(iter(kept))]]
+    return _fold_empty_packages(
+        _ensure_unique_slugs(
+            _ensure_unique_titles(
+                [
+                    _package_entry(index, names, kept, model)
+                    for index, names in enumerate(groups, start=1)
+                ]
+            )
+        ),
+        kept,
+    )
 
 
 def rendered_name(package: str) -> str:
@@ -400,37 +824,42 @@ def _validate_plan(raw: object, allowed: set[str]) -> list[dict] | None:
     return out
 
 
-def _llm_plan(packages: dict) -> list[dict] | None:
-    kept = {name: info for name, info in packages.items() if not _is_test_package(name)}
-    if not kept:
-        kept = dict(packages)
+def _split_evidence(package: str, info: dict, node: dict, model: source_model.SourceModel) -> dict:
+    """Package context plus enriched unit rows for a single-package split plan."""
+    context = _package_brief(node, info, model)
+    units = []
+    for unit in _split_classes(info):
+        row = _unit_brief(unit, package)
+        units.append({"selector": f"{package}@{unit['name']}", **row})
+    return {"mode": "split", "package": package, "context": context, "units": units}
+
+
+def _plan_evidence(kept: dict, model: source_model.SourceModel) -> dict:
+    """Bounded evidence passed to the chapter-plan prompt for either plan mode."""
     split_names = set(_split_candidates(kept))
-    if split_names:
-        brief_rows = []
-        for name, info in kept.items():
-            if name in split_names:
-                for c in _split_classes(info):
-                    brief_rows.append(
-                        {
-                            "selector": f"{name}@{c['name']}",
-                            "lines": c.get("lines", 0),
-                            "summary": str(c.get("summary") or "")[:120],
-                        }
-                    )
-            else:
-                brief_rows.append(
-                    {
-                        "selector": name,
-                        "lines": info.get("lines", 0),
-                        "classes": [
-                            str(c.get("name") or "") for c in (info.get("key_classes") or [])[:4]
-                        ],
-                        "summary": str(info.get("summary") or "")[:120],
-                    }
-                )
-        prompt_payload = json.dumps(brief_rows, ensure_ascii=False, indent=1)
-    else:
-        prompt_payload = json.dumps(_brief(kept), ensure_ascii=False, indent=1)
+    if not split_names:
+        return {"mode": "packages", "packages": _brief(kept)}
+    split = next(iter(split_names))
+    info = kept.get(split) or {}
+    node = model.package_node(split)
+    evidence = _split_evidence(split, info, node, model)
+    others = []
+    for other in model.chapter_candidates():
+        name = other["name"]
+        if name == split:
+            continue
+        row = _package_brief(other, kept.get(name) or {}, model)
+        row["selector"] = name
+        others.append(row)
+    if others:
+        evidence["other_packages"] = others
+    return evidence
+
+
+def _llm_plan(packages: dict) -> list[dict] | None:
+    kept = _production_packages(packages)
+    model = source_model.SourceModel(kept)
+    prompt_payload = json.dumps(_plan_evidence(kept, model), ensure_ascii=False, indent=1)
     try:
         from lib import _llm, _llm_prompts
 
@@ -444,12 +873,29 @@ def _llm_plan(packages: dict) -> list[dict] | None:
         return None
     match = re.search(r"\[.*\]", text or "", re.DOTALL)
     if not match:
+        print(
+            "  [warn] LLM chapter plan rejected (reply contained no JSON array); "
+            "using deterministic grouping",
+            file=sys.stderr,
+        )
         return None
     try:
         raw = json.loads(match.group(0))
-    except ValueError:
+    except ValueError as exc:
+        print(
+            f"  [warn] LLM chapter plan rejected (invalid JSON: {exc}); "
+            "using deterministic grouping",
+            file=sys.stderr,
+        )
         return None
-    return _validate_plan(raw, _scope(kept))
+    plan = _validate_plan(raw, _scope(kept))
+    if plan is None:
+        print(
+            "  [warn] LLM chapter plan rejected (missing or invalid packages); "
+            "using deterministic grouping",
+            file=sys.stderr,
+        )
+    return plan
 
 
 def _chapters_block(plan: list[dict]) -> str:
@@ -514,8 +960,9 @@ def main(argv: list[str] | None = None) -> int:
     if not packages:
         print("章节规划：源码清单里没有包，跳过")
         return 0
-    plan = (_llm_plan(packages) if args.llm else None) or _deterministic_plan(packages)
-    source = "LLM" if args.llm and plan != _deterministic_plan(packages) else "确定性分组"
+    llm_plan = _llm_plan(packages) if args.llm else None
+    plan = llm_plan or _deterministic_plan(packages)
+    source = "LLM" if llm_plan else "确定性分组"
     if args.dry_run:
         print(f"章节规划预览（{source}，未写入）：{len(plan)} 章")
         for item in plan:

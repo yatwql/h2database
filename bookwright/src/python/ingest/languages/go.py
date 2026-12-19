@@ -187,6 +187,66 @@ def _scan_declarations(code: str) -> list[tuple[str, str, int]]:
     return found
 
 
+_SPAN_SCAN_LINES = 10
+_TOP_DECL_RE = re.compile(r"^(?:func|type|const|var)\b")
+
+
+def _span_at(code_lines: list[str], lineno: int) -> int:
+    """Lines a declaration occupies from ``lineno`` to its closing brace (or one line).
+
+    Go signatures may wrap across lines before the body's opening brace, so the
+    search for that brace is bounded and stops at the next top-level declaration;
+    a declaration without a body (a named type or alias) still counts one line.
+    """
+    start = max(0, lineno - 1)
+    if start >= len(code_lines):
+        return 1
+    first = code_lines[start]
+    # A non-func declaration without a brace on its own line (an alias, a constant,
+    # a grouped entry) is one line; scanning ahead would swallow the next entry.
+    if "{" not in first and not first.lstrip().startswith("func"):
+        return 1
+    depth = 0
+    opened = False
+    limit = min(len(code_lines), start + _SPAN_SCAN_LINES)
+    index = start
+    while index < len(code_lines):
+        line = code_lines[index]
+        if not opened:
+            if index >= limit:
+                return 1
+            if index > start and _TOP_DECL_RE.match(line):
+                return 1
+        for col, char in enumerate(line):
+            if char == "{":
+                depth += 1
+                opened = True
+            elif char == "}":
+                depth = max(0, depth - 1)
+                if opened and depth == 0:
+                    tail = line[col + 1 :].strip()
+                    if not tail or tail.startswith("//"):
+                        return index - start + 1
+                    # A balanced brace pair inside a wrapped signature (e.g.
+                    # `struct{...},`) is not the function body: keep looking.
+                    opened = False
+        index += 1
+    return max(1, len(code_lines) - start) if opened else 1
+
+
+BOILERPLATE_DOC_RE = re.compile(r"(?i)^(?:do not edit\b|copied from\b)")
+
+
+def _doc_summary(
+    text: str, comments: list[tuple[int, str, bool]], lineno: int, fallback: str
+) -> str:
+    """Declaration doc summary, ignoring generated-file boilerplate comments."""
+    doc = doc_before(text, comments, lineno)
+    if BOILERPLATE_DOC_RE.match(doc.strip()):
+        doc = ""
+    return first_sentence(doc) or fallback
+
+
 def _go_units(
     text: str,
     code: str,
@@ -199,19 +259,33 @@ def _go_units(
     rel: str,
 ) -> list[Unit]:
     base = os.path.basename(path)
+    code_lines = code.split("\n")
     units: list[Unit] = []
     for kind, name, lineno in _scan_declarations(code):
+        declared_lines = _span_at(code_lines, lineno)
+        package_methods = methods.get(name, {})
+        # Go's visibility rule applies to methods too: an unexported helper belongs to
+        # the type's size but not to its public API surface.
+        exported_methods = {
+            method: line for method, line in package_methods.items() if _exported(method)
+        }
+        if kind == "type":
+            # Go methods live outside the type body but belong to its surface.
+            declared_lines += sum(
+                _span_at(code_lines, method_line) for method_line in package_methods.values()
+            )
         units.append(
             Unit(
                 name=name,
                 file=base,
-                lines=lines,
+                lines=max(1, declared_lines),
                 public=_exported(name),
                 kind=kind,
-                summary=first_sentence(doc_before(text, comments, lineno)) or summary,
-                api=sorted(methods.get(name, {})) if kind == "type" else [],
-                api_lines=dict(sorted(methods.get(name, {}).items())) if kind == "type" else {},
+                summary=_doc_summary(text, comments, lineno, summary),
+                api=sorted(exported_methods) if kind == "type" else [],
+                api_lines=dict(sorted(exported_methods.items())) if kind == "type" else {},
                 rel=rel,
+                line=lineno,
             )
         )
     for fn_name, lineno in package_funcs:
@@ -221,13 +295,14 @@ def _go_units(
             Unit(
                 name=fn_name,
                 file=base,
-                lines=lines,
+                lines=_span_at(code_lines, lineno),
                 public=True,
                 kind="function",
-                summary=first_sentence(doc_before(text, comments, lineno)) or summary,
+                summary=_doc_summary(text, comments, lineno, summary),
                 api=[fn_name],
                 api_lines={fn_name: lineno},
                 rel=rel,
+                line=lineno,
             )
         )
     return units
@@ -579,8 +654,11 @@ class GoAnalyzer(Analyzer):
         rel = os.path.relpath(path)
         units = _go_units(text, code, comments, lines, summary, methods, package_funcs, path, rel)
         deps: dict[str, int] = {}
-        for target in _imports(text, comments):
-            deps[target] = deps.get(target, 0) + 1
+        # Imports of a `_test.go` file belong to the test build, not to the
+        # production package's dependency graph (for example `testing`).
+        if not os.path.basename(path).endswith("_test.go"):
+            for target in _imports(text, comments):
+                deps[target] = deps.get(target, 0) + 1
         failures, invariants = _facts(text, rel, code, comments)
         return Module(
             package=self.package_of("", path),

@@ -59,6 +59,11 @@ def _name_of(node: ast.expr) -> str:
     return ""
 
 
+def _looks_like_type(name: str) -> bool:
+    """PascalCase receiver: `Widget.describe` yes, `KEYMAP.get` is a constant."""
+    return bool(name) and name[0].isupper() and "_" not in name and any(ch.islower() for ch in name)
+
+
 def _target_names(node: ast.expr) -> list[str]:
     """Names a module-level assignment binds, including tuple unpacks."""
     if isinstance(node, ast.Name):
@@ -82,6 +87,43 @@ def _comment_doc(text: str, line: int) -> str:
             parts.append(body)
         cursor -= 1
     return " ".join(reversed(parts))
+
+
+def _package_parts(root: str, path: str) -> list[str]:
+    """Directory parts of a file relative to the analyzed root."""
+    rel_dir = os.path.dirname(os.path.relpath(path, root)).replace(os.sep, "/")
+    if rel_dir in ("", "."):
+        return []
+    return [part for part in rel_dir.split("/") if part and part != "."]
+
+
+def _resolve_package(packages: set[str], dotted: str) -> str:
+    """Longest project package a dotted module path names, '' if external."""
+    parts = [part for part in dotted.split(".") if part]
+    for end in range(len(parts), 0, -1):
+        candidate = ".".join(parts[:end])
+        if candidate in packages:
+            return candidate
+    return ""
+
+
+def _import_modules(raw: dict, current_parts: list[str]) -> list[str]:
+    """Dotted module candidates one import declaration names (relative or absolute)."""
+    module = str(raw.get("module") or "").strip(".")
+    try:
+        level = int(raw.get("level") or 0)
+    except (TypeError, ValueError):
+        level = 0
+    if level <= 0:
+        return [module] if module else []
+    base = current_parts[: max(0, len(current_parts) - (level - 1))]
+    names = [module] if module else [str(n) for n in raw.get("names") or [] if n and n != "*"]
+    candidates: list[str] = []
+    for name in names:
+        parts = [*base, *(part for part in name.split(".") if part)]
+        if parts:
+            candidates.append(".".join(parts))
+    return candidates
 
 
 def _facts(tree: ast.Module, text: str, rel: str) -> tuple[list[dict], list[dict], list[dict]]:
@@ -126,7 +168,7 @@ def _facts(tree: ast.Module, text: str, rel: str) -> tuple[list[dict], list[dict
                 receiver = child.func.value
                 if (
                     isinstance(receiver, ast.Name)
-                    and receiver.id[:1].isupper()
+                    and _looks_like_type(receiver.id)
                     and isinstance(child.func.attr, str)
                 ):
                     calls.append(
@@ -151,6 +193,10 @@ class PythonAnalyzer(Analyzer):
     suffixes = (".py",)
     invariant_words = INVARIANT_WORDS
 
+    def tree_context(self, root: str) -> object:
+        """Project package map, shared by every file's import resolution."""
+        return {"packages": {self.package_of(root, path) for path in self.discover(root)}}
+
     def parse(self, path: str) -> Module:
         text = ""
         try:
@@ -166,7 +212,7 @@ class PythonAnalyzer(Analyzer):
         rel = os.path.relpath(path)
         module_doc = first_sentence(ast.get_docstring(tree) or "")
         units: list[Unit] = []
-        deps: dict[str, int] = {}
+        raw_imports: list[dict] = []
         lines = text.count("\n") + 1
         for node in tree.body:
             if isinstance(node, ast.ClassDef):
@@ -193,6 +239,7 @@ class PythonAnalyzer(Analyzer):
                         api=methods,
                         api_lines=method_lines,
                         rel=rel,
+                        line=node.lineno,
                     )
                 )
             elif isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
@@ -209,6 +256,7 @@ class PythonAnalyzer(Analyzer):
                         api=[node.name],
                         api_lines={node.name: node.lineno},
                         rel=rel,
+                        line=node.lineno,
                     )
                 )
             elif isinstance(node, (ast.Assign, ast.AnnAssign)):
@@ -227,24 +275,60 @@ class PythonAnalyzer(Analyzer):
                             api=[],
                             api_lines={},
                             rel=rel,
+                            line=node.lineno,
                         )
                     )
-            elif isinstance(node, ast.ImportFrom) and node.module:
-                head = node.module.split(".")[0]
-                deps[head] = deps.get(head, 0) + 1
+            elif isinstance(node, ast.ImportFrom):
+                raw_imports.append(
+                    {
+                        "module": node.module or "",
+                        "level": node.level,
+                        "names": [alias.name for alias in node.names],
+                    }
+                )
             elif isinstance(node, ast.Import):
                 for alias in node.names:
-                    head = alias.name.split(".")[0]
-                    deps[head] = deps.get(head, 0) + 1
+                    raw_imports.append({"module": alias.name, "level": 0, "names": []})
         failures, invariants, calls = _facts(tree, text, rel)
+        raw_deps: dict[str, int] = {}
+        for raw in raw_imports:
+            module = str(raw.get("module") or "")
+            if module:
+                head = module.split(".")[0]
+                raw_deps[head] = raw_deps.get(head, 0) + 1
         return Module(
             package=self.package_of("", path),
             path=os.path.dirname(os.path.relpath(path)).replace(os.sep, "/"),
             summary=module_doc,
             lines=lines,
-            depends_on=deps,
+            depends_on=raw_deps,
             units=units,
             failures=failures,
             invariants=invariants,
             calls=calls,
+            imports=raw_imports,
         )
+
+    def adapt(self, root: str, path: str, fragment: Module, context: object) -> Module:
+        """Resolve imports to project package names; keep external roots by head name."""
+        parts = _package_parts(root, path)
+        package = ".".join(parts) or self.package_of(root, path)
+        package_map: set[str] = set()
+        if isinstance(context, dict):
+            package_map = {str(name) for name in (context.get("packages") or ())}
+        deps: dict[str, int] = {}
+        for raw in fragment.imports:
+            targets: set[str] = set()
+            for dotted in _import_modules(raw, parts):
+                resolved = _resolve_package(package_map, dotted)
+                if resolved:
+                    if resolved != package:
+                        targets.add(resolved)
+                    continue
+                head = dotted.split(".")[0]
+                if head and head != package:
+                    targets.add(head)
+            for target in sorted(targets):
+                deps[target] = deps.get(target, 0) + 1
+        fragment.depends_on = deps
+        return fragment

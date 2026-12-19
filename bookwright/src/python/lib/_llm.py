@@ -21,6 +21,7 @@ Routing precedence: chapter > book > scenario > default_provider.
 
 from __future__ import annotations
 
+import contextlib
 import http.client
 import json
 import os
@@ -29,6 +30,19 @@ from datetime import UTC
 from urllib.parse import urlsplit
 
 from lib import _fsutil, _log
+from lib._llm_wire import (
+    _anthropic_text,
+    _anthropic_thinking,
+    _has_reported_usage,
+    _openai_text,
+    _provider_error,
+    _provider_headers,
+    _response_usage,
+    _safe_float,
+    _safe_int,
+    _thinking_only,
+    estimate_tokens,
+)
 
 
 def _conf():
@@ -240,6 +254,113 @@ def _endpoint_for(provider: str, spec: dict) -> str:
     return str(block.get("endpoint") or spec.get("base_url") or "").rstrip("/")
 
 
+_UNSUPPORTED_THINKING: set[tuple[str, str]] = set()
+
+
+def _record_failed_response(
+    provider: str,
+    model: str,
+    scenario: str,
+    prompt: str,
+    body: object,
+    params: dict,
+    stop_reason: str,
+    error: str,
+) -> None:
+    """Record a failed response without charging estimated tokens for error envelopes.
+
+    A real response that reported usage (for example a thinking-only reply truncated at
+    `max_tokens`) keeps its provider-reported tokens. An error envelope has no usage
+    block: it is recorded with an error flag, zero tokens and zero cost so it cannot
+    inflate token or budget totals.
+    """
+    try:
+        if _has_reported_usage(body):
+            usage = body.get("usage") if isinstance(body, dict) else {}
+            prompt_tokens, completion_tokens = _response_usage(
+                usage, prompt, "", params, stop_reason
+            )
+            _record(provider, model, scenario, prompt_tokens, completion_tokens, error=error)
+        else:
+            _record(provider, model, scenario, 0, 0, error=error, billed=False)
+    except Exception:  # accounting must never replace the provider failure
+        LOG.debug("cannot record failed provider response", exc_info=True)
+
+
+def _provider_text(
+    data: object,
+    extract,
+    provider: str,
+    model: str,
+    scenario: str,
+    prompt: str,
+    params: dict,
+    stop_reason: str,
+) -> str:
+    """Extract answer text; a malformed or empty body is recorded then refused."""
+    try:
+        text = extract(data)
+    except (KeyError, IndexError, TypeError) as exc:
+        detail = _provider_error(data)
+        message = (
+            f"unexpected provider response: {detail}" if detail else "unexpected provider response"
+        )
+        _record_failed_response(
+            provider, model, scenario, prompt, data, params, stop_reason, message
+        )
+        raise LLMError(f"{message}: {data!r}") from exc
+    if not text:
+        detail = _provider_error(data)
+        message = (
+            f"provider returned no text (stop_reason={stop_reason})"
+            if stop_reason
+            else "provider returned no text"
+        )
+        if detail:
+            message += f": {detail}"
+        _record_failed_response(
+            provider, model, scenario, prompt, data, params, stop_reason, message
+        )
+        raise LLMError(f"{message}: {data!r}")
+    return str(text)
+
+
+def _send_anthropic(
+    prompt: str,
+    provider: str,
+    spec: dict,
+    api_key: str,
+    model_name: str,
+    params: dict,
+    switch: dict,
+) -> tuple[dict, dict, str]:
+    """POST one Anthropic Messages payload and return (payload, body, stop_reason)."""
+    request = {
+        "model": model_name,
+        "max_tokens": params.get("max_tokens", 2048),
+        "temperature": params.get("temperature", 0.3),
+        "messages": [{"role": "user", "content": prompt}],
+        "thinking": switch,
+    }
+    headers = _provider_headers(
+        provider,
+        spec,
+        {
+            "Content-Type": "application/json",
+            "x-api-key": api_key,
+            "anthropic-version": spec.get("anthropic_version", "2023-06-01"),
+        },
+    )
+    body = _post_json(
+        _endpoint_for(provider, spec) + "/v1/messages",
+        request,
+        api_key,
+        _safe_float(params.get("timeout_s"), 60.0) or 60.0,
+        headers=headers,
+    )
+    return request, body, str(body.get("stop_reason") or "")
+
+
 def _complete_anthropic(
     prompt: str, provider: str, spec: dict, params: dict, model: str | None
 ) -> str:
@@ -251,43 +372,40 @@ def _complete_anthropic(
             f"${spec.get('api_key_env')} or add it to "
             f"data/config/llm_key.json"
         )
-    payload = {
-        "model": _model_for(provider, spec, model),
-        "max_tokens": params.get("max_tokens", 2048),
-        "temperature": params.get("temperature", 0.3),
-        "messages": [{"role": "user", "content": prompt}],
-    }
-    headers = {
-        "Content-Type": "application/json",
-        "x-api-key": api_key,
-        "anthropic-version": spec.get("anthropic_version", "2023-06-01"),
-    }
-    data = _post_json(
-        _endpoint_for(provider, spec) + "/v1/messages",
-        payload,
-        api_key,
-        _safe_float(params.get("timeout_s"), 60.0) or 60.0,
-        headers=headers,
+    model_name = _model_for(provider, spec, model)
+    key = (provider, model_name)
+    thinking = (
+        {"type": "disabled"} if key in _UNSUPPORTED_THINKING else _anthropic_thinking(params, spec)
     )
-    try:
-        blocks = data["content"]
-        text = "".join(
-            part.get("text", "")
-            for part in blocks
-            if isinstance(part, dict) and part.get("type", "text") == "text"
+    scenario = str(params.get("scenario", ""))
+    _payload, data, stop_reason = _send_anthropic(
+        prompt, provider, spec, api_key, model_name, params, thinking
+    )
+    if _thinking_only(data, stop_reason) and thinking.get("type") == "enabled":
+        # The model ignored the thinking budget and spent max_tokens without an answer.
+        # Record the real response, remember the model cannot think explicitly, and
+        # retry once with thinking disabled so review/high calls still complete.
+        _record_failed_response(
+            provider,
+            model_name,
+            scenario,
+            prompt,
+            data,
+            params,
+            stop_reason,
+            f"thinking-only response (stop_reason={stop_reason}); retrying disabled",
         )
-    except (KeyError, TypeError) as exc:
-        raise LLMError(f"unexpected provider response: {data!r}") from exc
-    if not text:
-        raise LLMError(f"provider returned no text: {data!r}")
-    usage = data.get("usage") or {}
-    _record(
-        provider,
-        payload["model"],
-        str(params.get("scenario", "")),
-        _safe_int(usage.get("input_tokens"), estimate_tokens(prompt)),
-        _safe_int(usage.get("output_tokens"), estimate_tokens(text)),
+        _UNSUPPORTED_THINKING.add(key)
+        _payload, data, stop_reason = _send_anthropic(
+            prompt, provider, spec, api_key, model_name, params, {"type": "disabled"}
+        )
+    text = _provider_text(
+        data, _anthropic_text, provider, model_name, scenario, prompt, params, stop_reason
     )
+    prompt_tokens, completion_tokens = _response_usage(
+        data.get("usage") or {}, prompt, text, params, stop_reason
+    )
+    _record(provider, model_name, scenario, prompt_tokens, completion_tokens)
     return text
 
 
@@ -315,26 +433,34 @@ def _attempt(prompt: str, provider: str, spec: dict, params: dict, model: str | 
         "messages": [{"role": "user", "content": prompt}],
         "temperature": params.get("temperature", 0.3),
         "max_tokens": params.get("max_tokens", 2048),
-        "reasoning_effort": params.get("thinking", "low"),
     }
+    if spec.get("supports_thinking") is not False:
+        payload["reasoning_effort"] = params.get("thinking", "low")
+    headers = _provider_headers(
+        provider,
+        spec,
+        {"Content-Type": "application/json", "Authorization": f"Bearer {api_key}"},
+    )
     data = _post_json(
         _endpoint_for(provider, spec) + "/chat/completions",
         payload,
         api_key,
         _safe_float(params.get("timeout_s"), 60.0) or 60.0,
+        headers=headers,
     )
-    try:
-        text = data["choices"][0]["message"]["content"]
-    except (KeyError, IndexError, TypeError) as exc:
-        raise LLMError(f"unexpected provider response: {data!r}") from exc
-    usage = data.get("usage") or {}
-    _record(
-        provider,
-        payload["model"],
-        str(params.get("scenario", "")),
-        _safe_int(usage.get("prompt_tokens"), estimate_tokens(prompt)),
-        _safe_int(usage.get("completion_tokens"), estimate_tokens(text)),
+    stop_reason = (
+        str(data.get("choices", [{}])[0].get("finish_reason") or "")
+        if isinstance(data, dict) and data.get("choices")
+        else ""
     )
+    scenario = str(params.get("scenario", ""))
+    text = _provider_text(
+        data, _openai_text, provider, payload["model"], scenario, prompt, params, stop_reason
+    )
+    prompt_tokens, completion_tokens = _response_usage(
+        data.get("usage") or {}, prompt, text, params, stop_reason
+    )
+    _record(provider, payload["model"], scenario, prompt_tokens, completion_tokens)
     return text
 
 
@@ -366,11 +492,10 @@ def usage_log() -> str:
     return path
 
 
-# ~3.5 characters per token is the usual rule of thumb for mixed Chinese/English
-CHARS_PER_TOKEN = 3.5
-
 _last_usage: dict = {}
 _totals: dict = {"calls": 0, "prompt_tokens": 0, "completion_tokens": 0, "cost": 0.0}
+# `None` means no session was started; a list tracks one (path, cursor) per book ledger.
+_SESSION_CURSORS: list[tuple[str, int]] | None = None
 
 
 def pricing() -> dict:
@@ -410,28 +535,6 @@ def cost_of(model: str, prompt_tokens: int, completion_tokens: int) -> float | N
         prompt_tokens * _safe_float(entry.get("input_per_mtok"))
         + completion_tokens * _safe_float(entry.get("output_per_mtok"))
     ) / 1_000_000
-
-
-def _safe_float(value, default: float = 0.0) -> float:
-    """Same contract as ``_safe_int`` for prices and ceilings."""
-    try:
-        return float(value)
-    except (TypeError, ValueError):
-        return default
-
-
-def _safe_int(value, default: int = 0) -> int:
-    """Provider-reported numbers are untrusted: a malformed usage block must not
-    turn a successful call into a crash."""
-    try:
-        return int(value)
-    except (TypeError, ValueError):
-        return default
-
-
-def estimate_tokens(text: str) -> int:
-    """Rough prompt size, good enough to choose between "cents" and "dollars"."""
-    return max(1, int(len(text or "") / CHARS_PER_TOKEN))
 
 
 def estimate(prompt: str, scenario: str = "chapter-draft") -> dict:
@@ -492,13 +595,29 @@ def _money(value: float | None, currency: str | None = None) -> str:
 
 
 def _record(
-    provider: str, model: str, scenario: str, prompt_tokens: int, completion_tokens: int
+    provider: str,
+    model: str,
+    scenario: str,
+    prompt_tokens: int,
+    completion_tokens: int,
+    *,
+    error: str = "",
+    billed: bool = True,
 ) -> None:
-    """Remember one call: module totals, a one-line log row, and the last usage."""
-    cost = cost_of(model, prompt_tokens, completion_tokens)
+    """Remember one call: module totals, a one-line log row, and the last usage.
+
+    A provider response that arrived and failed validation still spent tokens; `error`
+    marks that row as a failed attempt while keeping the same accounting path. An error
+    envelope that reported no usage passes `billed=False`: it stays visible in the ledger
+    at zero tokens and zero cost and never reaches the daily budget.
+    """
+    if not billed:
+        prompt_tokens = 0
+        completion_tokens = 0
+    cost = cost_of(model, prompt_tokens, completion_tokens) if billed else 0.0
     currency = pricing().get("currency", "USD")
     shown_currency = display_currency()
-    cost_display = convert(cost, currency) if cost is not None else None
+    cost_display = (convert(cost, currency) if cost is not None else None) if billed else 0.0
     global _last_usage
     _last_usage = {
         "provider": provider,
@@ -515,11 +634,17 @@ def _record(
     _totals["prompt_tokens"] += prompt_tokens
     _totals["completion_tokens"] += completion_tokens
     _totals["cost"] += cost_display or 0.0
+    row = {"at": _utcnow(), **_last_usage}
+    if error:
+        row["ok"] = False
+        row["error"] = error
+    if not billed:
+        row["billed"] = False
     try:
         log = usage_log()
-        _fsutil.ensure_dir(os.path.dirname(log))
+        _fsutil.ensure_dir(log)
         with open(log, "a", encoding="utf-8") as fh:
-            fh.write(json.dumps({"at": _utcnow(), **_last_usage}, ensure_ascii=False) + "\n")
+            fh.write(json.dumps(row, ensure_ascii=False) + "\n")
     except OSError as exc:  # pragma: no cover - a read-only log dir must not break a call
         LOG.debug("cannot record usage: %s", exc)
 
@@ -550,11 +675,12 @@ def take_totals() -> dict:
 
 def usage_cursor() -> tuple[str, int]:
     """Where the append-only usage log ends now; child processes append past it."""
-    path = usage_log()
+    path = ""
     try:
+        path = usage_log()
         with open(path, encoding="utf-8") as fh:
             return path, sum(1 for _fh in fh)
-    except OSError:
+    except Exception:
         return path, 0
 
 
@@ -576,18 +702,167 @@ def usage_since(cursor: tuple[str, int]) -> list[dict]:
     return rows
 
 
+def session_start() -> tuple[str, int]:
+    """Mark where the active book's usage log stands at application launch.
+
+    Switching books mid-session adds that book's ledger through ``session_track()``;
+    one launch total spans every ledger it touched.
+    """
+    global _SESSION_CURSORS
+    _SESSION_CURSORS = []
+    try:
+        cursor = usage_cursor()
+    except Exception:
+        return "", 0
+    if cursor[0]:
+        _SESSION_CURSORS.append(cursor)
+    return cursor
+
+
+def session_track() -> tuple[str, int] | None:
+    """Register the active book's ledger from now if untracked; returns its cursor."""
+    try:
+        cursor = usage_cursor()
+    except Exception:
+        return None
+    path, _start = cursor
+    if not path:
+        return cursor
+    if _SESSION_CURSORS is not None and not any(
+        known == path for known, _cursor in _SESSION_CURSORS
+    ):
+        _SESSION_CURSORS.append(cursor)
+    return cursor
+
+
+def session_rows() -> list[dict]:
+    """Usage rows appended since ``session_start()``, across every tracked ledger."""
+    if not _SESSION_CURSORS:
+        return []
+    rows: list[dict] = []
+    for cursor in list(_SESSION_CURSORS):
+        rows.extend(usage_since(cursor))
+    return rows
+
+
+def _safe_display_currency(default: str = "CNY") -> str:
+    try:
+        return display_currency()
+    except Exception:
+        return default
+
+
+def _safe_money(value: float, currency: str | None = None) -> str:
+    try:
+        return _money(value, currency)
+    except Exception:
+        return "未定价"
+
+
+def _rows_totals(rows: list[dict]) -> dict:
+    prompt = sum(_safe_int(row.get("prompt_tokens")) for row in rows)
+    completion = sum(_safe_int(row.get("completion_tokens")) for row in rows)
+    currency = (rows[-1].get("display_currency") if rows else None) or _safe_display_currency()
+    cost = 0.0
+    unconverted: dict[str, float] = {}
+    for row in rows:
+        value = _safe_float(row.get("cost_display") or row.get("cost"))
+        source = str(row.get("display_currency") or row.get("currency") or currency)
+        if source == currency:
+            cost += value
+            continue
+        try:
+            converted = convert(value, source, currency)
+        except Exception:
+            converted = None
+        if converted is None:
+            unconverted[source] = unconverted.get(source, 0.0) + value
+        else:
+            cost += converted
+    totals = {
+        "calls": len(rows),
+        "prompt_tokens": prompt,
+        "completion_tokens": completion,
+        "tokens": prompt + completion,
+        "cost": cost,
+        "currency": currency,
+    }
+    if unconverted:
+        totals["unconverted_cost"] = unconverted
+    return totals
+
+
+def _session_cost_text(totals: dict) -> str:
+    """Money cell for a session, keeping currencies that had no conversion rate."""
+    parts = [_safe_money(totals.get("cost", 0.0), totals.get("currency"))]
+    for source, amount in sorted((totals.get("unconverted_cost") or {}).items()):
+        parts.append(_safe_money(amount, source))
+    return " + ".join(parts)
+
+
+def session_totals() -> dict:
+    """Cumulative calls, tokens and cost since launch; never raises for the UI."""
+    try:
+        return _rows_totals(session_rows())
+    except Exception:
+        return {
+            "calls": 0,
+            "prompt_tokens": 0,
+            "completion_tokens": 0,
+            "tokens": 0,
+            "cost": 0.0,
+            "currency": "CNY",
+        }
+
+
+def session_compact() -> str:
+    """Compact cumulative usage line for UI headers; safe when LLM is unavailable."""
+    totals = session_totals()
+    if not totals["calls"]:
+        return "本次启动：未调用"
+    return (
+        f"本次启动：{totals['calls']} 次调用 · {totals['tokens']} token"
+        f" · ≈ {_session_cost_text(totals)}"
+    )
+
+
+def session_summary() -> str:
+    """Full cumulative usage line since launch; safe when LLM is unavailable."""
+    totals = session_totals()
+    if not totals["calls"]:
+        return "本次启动：未调用"
+    return (
+        f"本次启动：{totals['calls']} 次调用，{totals['tokens']} token"
+        f"（入 {totals['prompt_tokens']} / 出 {totals['completion_tokens']}）"
+        f" ≈ {_session_cost_text(totals)}"
+    )
+
+
+def log_session_usage() -> str:
+    """Append the launch-to-exit usage line to the log; returns the line."""
+    totals = session_totals()
+    line = (
+        f"LLM 本次应用启动到结束：{totals['calls']} 次调用，{totals['tokens']} token"
+        f"（入 {totals['prompt_tokens']} / 出 {totals['completion_tokens']}）"
+        f" ≈ {_session_cost_text(totals)}"
+    )
+    with contextlib.suppress(Exception):  # a broken log handler must not break exit
+        LOG.info(line)
+    return line
+
+
 def summary_rows(rows: list[dict]) -> str:
     """One summary line built from the usage rows one run appended."""
     if not rows:
         return "LLM：本次未调用"
-    tokens = sum(
-        _safe_int(row.get("prompt_tokens")) + _safe_int(row.get("completion_tokens"))
-        for row in rows
-    )
+    prompt = sum(_safe_int(row.get("prompt_tokens")) for row in rows)
+    completion = sum(_safe_int(row.get("completion_tokens")) for row in rows)
+    tokens = prompt + completion
     cost = sum(_safe_float(row.get("cost_display") or row.get("cost")) for row in rows)
     currency = rows[-1].get("display_currency") or display_currency()
     return (
         f"LLM：本次 {len(rows)} 次调用，{tokens} token"
+        f"（入 {prompt} / 出 {completion}）"
         f" ≈ {_money(cost, currency)}；今日累计 ≈ {_money(today_cost(), currency)}"
     )
 

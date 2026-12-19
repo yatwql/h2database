@@ -4,7 +4,10 @@
 C has no package declaration, so the package is the directory the file lives in
 (relative to the analyzed root, `.`-joined). A header and its same-named `.c`
 share one package by construction. Visibility is C's own rule, spelled out:
-what the headers declare is public, what only the `.c` defines is not.
+what the headers declare is public, and a `.c` function definition with external
+linkage (not `static`) is exported while static helpers and `.c`-only types stay
+private. Top-level function definitions become `function` units alongside types,
+and every unit's `lines` is its declaration span, not the whole file.
 
 Only quoted includes (`#include "x.h"`) become dependencies; angle-bracket
 includes name system headers and are dropped. Include targets are resolved
@@ -29,8 +32,6 @@ from ingest.languages._syntax import (
 from lib import _fsutil
 
 INCLUDE_RE = re.compile(r'^\s*#\s*include\s+"([^"]+)"', re.MULTILINE)
-BLOCK_DOC_RE = re.compile(r"/\*(.*?)\*/", re.DOTALL)
-LINE_DOC_RE = re.compile(r"^((?:\s*//.*\n)+)", re.MULTILINE)
 # `struct Foo {`, `union Bar {`, `enum Baz {` — the definition, not typedef aliases.
 TAGGED_TYPE_RE = re.compile(r"^[ \t]*(struct|union|enum)\s+(\w+)\s*\{", re.MULTILINE)
 # `typedef struct {...} Foo;` / `typedef enum {...} Bar;` — the alias is the name.
@@ -44,22 +45,127 @@ PROTOTYPE_RE = re.compile(
     re.MULTILINE,
 )
 KIND_BY_TAG = {"struct": "struct", "union": "union", "enum": "enum"}
+CONTROL_WORDS = frozenset({"if", "for", "while", "switch", "else", "do", "return", "sizeof"})
 FAILURE_RE = re.compile(r"\b(abort|exit)\s*\(")
 ASSERT_RE = re.compile(r"\bassert\s*\((.*)\)\s*;")
 
 
-def _doc_summary(text: str) -> str:
-    """First sentence of the file's leading comment block, if it has one."""
-    for pattern in (BLOCK_DOC_RE, LINE_DOC_RE):
-        match = pattern.search(text)
-        if not match:
-            continue
-        body = match.group(1)
-        body = " ".join(line.strip().lstrip("/*").lstrip("/").strip() for line in body.split("\n"))
+def _doc_summary(text: str, comments: list[tuple[int, str, bool]], code: str) -> str:
+    """First sentence of the file's leading comment block, if it has one.
+
+    A comment that appears after code (inside a type, next to a macro, above a
+    function) documents that declaration, not the file; taking the first block
+    comment anywhere would attribute an enum value's comment to the package.
+    """
+    first_code = next(
+        (lineno for lineno, line in enumerate(code.split("\n"), start=1) if line.strip()),
+        1 << 30,
+    )
+    for lineno, body, _is_block in comments:
+        if lineno >= first_code:
+            break
         summary = first_sentence(body)
         if summary:
             return summary
     return ""
+
+
+def _brace_span(code_lines: list[str], start_line: int) -> int:
+    """Lines from ``start_line`` through the matching closing brace (inclusive)."""
+    depth = 0
+    opened = False
+    for index in range(start_line - 1, len(code_lines)):
+        for char in code_lines[index]:
+            if char == "{":
+                depth += 1
+                opened = True
+            elif char == "}":
+                depth -= 1
+                if opened and depth == 0:
+                    return max(1, index - (start_line - 1) + 1)
+    return 1
+
+
+def _semicolon_span(code_lines: list[str], start_line: int) -> int:
+    """Lines from ``start_line`` through the top-level `;` ending the declaration."""
+    depth = 0
+    for index in range(start_line - 1, len(code_lines)):
+        for char in code_lines[index]:
+            if char in "{(":
+                depth += 1
+            elif char in "})":
+                depth = max(0, depth - 1)
+            elif char == ";" and depth == 0:
+                return max(1, index - (start_line - 1) + 1)
+    return 1
+
+
+def _strip_preprocessor(code: str) -> str:
+    """Blank preprocessor lines (with continuations), keeping line positions."""
+    out: list[str] = []
+    continued = False
+    for line in code.split("\n"):
+        if continued or line.lstrip().startswith("#"):
+            continued = line.rstrip().endswith("\\")
+            out.append(" " * len(line))
+        else:
+            out.append(line)
+    return "\n".join(out)
+
+
+def _function_definitions(code: str) -> list[tuple[str, int, bool, int]]:
+    """(name, start_line, is_static, span) for each top-level C function body."""
+    clean = _strip_preprocessor(code)
+    results: list[tuple[str, int, bool, int]] = []
+    depth = 0
+    header: list[str] = []
+    start_line = 0
+    body_start = 0
+    current: tuple[str, bool] | None = None
+    lineno = 1
+    for char in clean:
+        if char == "\n":
+            lineno += 1
+        if depth > 0:
+            if char == "{":
+                depth += 1
+            elif char == "}":
+                depth -= 1
+                if depth == 0 and current is not None:
+                    name, is_static = current
+                    results.append((name, body_start, is_static, lineno - body_start + 1))
+                    current = None
+            continue
+        if char == "{":
+            text = " ".join("".join(header).split())
+            header = []
+            depth = 1
+            name = _function_name(text)
+            if name:
+                current = (name, bool(re.match(r"^static\b", text)))
+                body_start = start_line
+            continue
+        if char in ";}":
+            header = []
+            start_line = 0
+            continue
+        if not char.isspace() and not header:
+            start_line = lineno
+        if header or not char.isspace():
+            header.append(char)
+    return results
+
+
+def _function_name(header: str) -> str:
+    """The name of a top-level function definition from its header text."""
+    if not header or "(" not in header or not header.endswith(")"):
+        return ""
+    if header.startswith("typedef ") or "=" in header:
+        return ""
+    head = header.split("(", 1)[0]
+    match = re.search(r"([A-Za-z_]\w*)\s*$", head)
+    name = match.group(1) if match else ""
+    return "" if not name or name in CONTROL_WORDS else name
 
 
 def _type_names(text: str) -> list[tuple[str, str, int]]:
@@ -110,7 +216,6 @@ def _prototype_units(
     code: str,
     path: str,
     rel: str,
-    lines: int,
     summary: str,
 ) -> list[Unit]:
     """Header function prototypes as units with their own declaration docs.
@@ -123,17 +228,19 @@ def _prototype_units(
     if not path.endswith(".h") or not _type_names(code):
         return []
     base = os.path.basename(path)
+    code_lines = code.split("\n")
     return [
         Unit(
             name=name,
             file=base,
-            lines=lines,
+            lines=_semicolon_span(code_lines, lineno),
             public=True,
             kind="function",
             summary=first_sentence(doc_before(text, comments, lineno)) or summary,
             api=[name],
             api_lines={name: lineno},
             rel=rel,
+            line=lineno,
         )
         for name, lineno in _prototypes(code).items()
     ]
@@ -204,30 +311,49 @@ class CAnalyzer(Analyzer):
         text = _fsutil.read_text_raw(path)
         code, comments = scan(text, C_SPEC)
         lines = text.count("\n") + 1
-        summary = _doc_summary(text)
-        header = path.endswith(".h")
+        summary = _doc_summary(text, comments, code)
+        base, rel = os.path.basename(path), os.path.relpath(path)
+        code_lines = code.split("\n")
         units = [
             Unit(
                 name=name,
-                file=os.path.basename(path),
-                lines=lines,
-                public=header,
+                file=base,
+                lines=(
+                    _semicolon_span(code_lines, decl_line)
+                    if kind == "typedef"
+                    else _brace_span(code_lines, decl_line)
+                ),
+                public=path.endswith(".h"),
                 kind=kind,
                 summary=first_sentence(doc_before(text, comments, decl_line)) or summary,
                 api=[],
                 api_lines={},
-                rel=os.path.relpath(path),
+                rel=rel,
+                line=decl_line,
             )
             for name, kind, decl_line in _type_names(code)
         ]
-        units.extend(
-            _prototype_units(text, comments, code, path, os.path.relpath(path), lines, summary)
-        )
+        units.extend(_prototype_units(text, comments, code, path, rel, summary))
+        for name, decl_line, is_static, span in _function_definitions(code):
+            exported = not is_static
+            units.append(
+                Unit(
+                    name=name,
+                    file=base,
+                    lines=span,
+                    public=exported,
+                    kind="function",
+                    summary=first_sentence(doc_before(text, comments, decl_line)) or summary,
+                    api=[name] if exported else [],
+                    api_lines={name: decl_line} if exported else {},
+                    rel=rel,
+                    line=decl_line,
+                )
+            )
         comment_free, _comments = scan(text, C_COMMENT_SPEC)
         deps: dict[str, int] = {}
         for target in INCLUDE_RE.findall(comment_free):
             deps[target] = deps.get(target, 0) + 1
-        rel = os.path.relpath(path)
         failures, invariants = _facts(text, rel)
         return Module(
             package=self.package_of("", path),
@@ -264,13 +390,21 @@ class CAnalyzer(Analyzer):
         text = _fsutil.read_text_raw(path) if declared else ""
         code, _comments = scan(text, C_SPEC) if text else ("", [])
         api = _prototypes(code) if declared else {}
+        units: list[Unit] = []
         for unit in fragment.units:
-            unit.public = declared or unit.name in names
+            if not declared and unit.kind == "function" and unit.name in prototypes:
+                # the header declares this function; its prototype unit carries the
+                # declaration line and doc regardless of which file is scanned first
+                continue
+            if unit.kind != "function":
+                unit.public = declared or unit.name in names
             # a type unit carries the header's whole API list; a prototype unit is
             # one declared function and keeps its own signature line
             if unit.public and api and unit.kind != "function":
                 unit.api = sorted(api)
                 unit.api_lines = dict(sorted(api.items()))
+            units.append(unit)
+        fragment.units = units
         if declared and prototypes and not fragment.units:
             # a header with prototypes but no types still exposes an API
             fragment.units.append(
@@ -284,6 +418,7 @@ class CAnalyzer(Analyzer):
                     api=sorted(api),
                     api_lines=dict(sorted(api.items())),
                     rel=os.path.relpath(path),
+                    line=1,
                 )
             )
         deps: dict[str, int] = {}

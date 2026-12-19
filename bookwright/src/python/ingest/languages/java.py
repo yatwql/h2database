@@ -8,7 +8,7 @@ import re
 
 from ingest.languages._base import Analyzer, Module, Unit, first_sentence
 from ingest.languages._syntax import INVARIANT_LIMIT, INVARIANT_WORDS, states_rule
-from lib import _config, _fsutil, _mdutil
+from lib import _config, _fsutil, _mdutil, _sourceclass
 
 PACKAGE_RE = re.compile(r"^\s*package\s+([\w.]+)\s*;", re.MULTILINE)
 TYPE_RE = re.compile(
@@ -25,6 +25,15 @@ METHOD_RE = re.compile(
     r"^\s*public\s+(?:static\s+|final\s+|synchronized\s+|native\s+|"
     r"default\s+|abstract\s+)*[\w<>\[\],.?\s]+\s+(\w+)\s*\(",
     re.MULTILINE,
+)
+# Interface methods are implicitly public when the declaration omits `public`; the
+# adapter reads them at the interface body's top level so a package-private class
+# method is still never mistaken for a public entry point.
+INTERFACE_DECL_RE = re.compile(r"\binterface\s+([A-Za-z_]\w*)")
+INTERFACE_METHOD_RE = re.compile(
+    r"^\s*(?:(?:public|default|static|abstract|synchronized|strictfp)\s+)*"
+    r"(?:<[^>]+>\s*)?"
+    r"[\w$<>\[\],.?]+(?:\s*<[^>]+>)?(?:\s*\[\s*\])*\s+(\w+)\s*\("
 )
 # A Javadoc block. Which one speaks for the file depends on the file: `package-info.java`
 # carries the package's own doc (the first block), while an ordinary type file carries the
@@ -73,9 +82,7 @@ def import_re() -> re.Pattern[str]:
     """
     prefix = str(_config.SOURCES.get("package_prefix") or "").strip()
     scope = re.escape(prefix) + r"\." if prefix else ""
-    return re.compile(
-        rf"^\s*import\s+(?:static\s+)?({scope}[\w.]+?)(?:\.\w+)?\s*;", re.MULTILINE
-    )
+    return re.compile(rf"^\s*import\s+(?:static\s+)?({scope}[\w.]+?)(?:\.\w+)?\s*;", re.MULTILINE)
 
 
 class JavaAnalyzer(Analyzer):
@@ -89,7 +96,14 @@ class JavaAnalyzer(Analyzer):
     def package_of(self, root: str, path: str) -> str:
         text = _fsutil.read_text_raw(path)
         match = PACKAGE_RE.search(text)
-        return match.group(1) if match else "default"
+        name = match.group(1) if match else "default"
+        if root:
+            rel = os.path.relpath(path, root)
+            if _sourceclass.is_nonproduction_path(rel):
+                # Java test sources declare the production package name; keeping them
+                # under it would add their files/lines/imports to the production package.
+                return f"{name}.__test__"
+        return name
 
     def own_doc(self, text: str, path: str) -> str:
         """The Javadoc that speaks for this file, or '' when it has none.
@@ -121,12 +135,17 @@ class JavaAnalyzer(Analyzer):
         doc = self.own_doc(text, path)
         summary = first_sentence(TAG_RE.sub(" ", doc.replace("*", " "))) if doc else ""
         names = TYPE_RE.findall(text) or ANY_TYPE_RE.findall(text)
-        api = METHOD_RE.findall(text)
+        declaration = TYPE_RE.search(text) or ANY_TYPE_RE.search(text)
+        decl_line = text.count("\n", 0, declaration.start()) + 1 if declaration else 1
+        implicit = _interface_methods(text)
+        api = list(dict.fromkeys([*METHOD_RE.findall(text), *(name for _line, name in implicit)]))
         api_lines: dict[str, int] = {}
         for lineno, line in enumerate(text.split("\n"), start=1):
             match = METHOD_RE.match(line)
             if match:
                 api_lines.setdefault(match.group(1), lineno)
+        for lineno, name in implicit:
+            api_lines.setdefault(name, lineno)
         rel = os.path.relpath(path)
         spans = _comment_spans(text)
         units = [
@@ -140,6 +159,7 @@ class JavaAnalyzer(Analyzer):
                 api=api,
                 api_lines=api_lines,
                 rel=rel,
+                line=decl_line,
             )
             for name in names[:1]
         ]
@@ -286,6 +306,41 @@ class JavaAnalyzer(Analyzer):
             return factory.group(1)
         message = MESSAGE_RE.search(statement)
         return _clip(" ".join(message.group(1).split()), REASON_LIMIT) if message else ""
+
+
+def _matching_brace(code: str, start: int) -> int:
+    """Index of the `}` closing the `{` at ``start``, or -1 when unbalanced."""
+    depth = 0
+    for index in range(start, len(code)):
+        if code[index] == "{":
+            depth += 1
+        elif code[index] == "}":
+            depth -= 1
+            if depth == 0:
+                return index
+    return -1
+
+
+def _interface_methods(text: str) -> list[tuple[int, str]]:
+    """`(line, name)` of top-level interface methods, including implicit-public ones."""
+    code = _code_only(text)
+    found: list[tuple[int, str]] = []
+    for match in INTERFACE_DECL_RE.finditer(code):
+        start = code.find("{", match.end())
+        if start < 0:
+            continue
+        end = _matching_brace(code, start)
+        if end < 0:
+            continue
+        base_line = code.count("\n", 0, start) + 1
+        depth = 0
+        for offset, line in enumerate(code[start + 1 : end].split("\n")):
+            if depth == 0:
+                method = INTERFACE_METHOD_RE.match(line)
+                if method:
+                    found.append((base_line + offset, method.group(1)))
+            depth += line.count("{") - line.count("}")
+    return found
 
 
 def _skip_text_block(text: str, start: int) -> int:

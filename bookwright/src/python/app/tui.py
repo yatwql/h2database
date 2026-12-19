@@ -22,6 +22,7 @@ import unicodedata
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from core import actions, menu, progress, settings
+from core import llm_session as _llm
 from core.progress import (
     STEP_FAIL as STEP_FAIL,
 )
@@ -48,8 +49,7 @@ _fsutil.pin_stdout_utf8()
 
 USE_COLOR = sys.stdout.isatty() and not os.environ.get("NO_COLOR")
 
-# One palette, used everywhere: chrome is quiet, identity is bright, keys are
-# the only saturated colour in the menu so the eye lands on what is actionable.
+# One palette: chrome is quiet, identity is bright, keys stay actionable.
 PALETTE = {
     "frame": "38;5;240",  # dim grey: borders and rules
     "label": "38;5;245",  # muted grey: field labels
@@ -116,6 +116,7 @@ def _header_facts(info: dict) -> list[tuple[str, str]]:
         (
             "用量",
             f"{_c('LLM 今日', PALETTE['label'])} {info['llm_spend']}   "
+            f"{info.get('llm_session', '—')}   "
             f"{_c('手稿', PALETTE['label'])} {info['volume_margin']}",
         ),
     ]
@@ -386,7 +387,7 @@ def run_entry(action: str, label: str, force: bool = False) -> str:
     if action == "settings":
         return configure()
     rewritten = menu.artifacts(action)
-    if menu.needs_confirmation(action):
+    if menu.needs_confirmation(action) and not force:
         short = menu.short_artifacts(action)
         question = f"重建 {short}，覆盖同名文件？" if short else f"{label} 会重写产物，继续？"
         if not confirm(question, default_yes=menu.default_yes(action)):
@@ -415,7 +416,7 @@ def run_entry(action: str, label: str, force: bool = False) -> str:
         )
     sys.stdout.write(_c(progress, PALETTE["hint"]) + "\n")
     sys.stdout.flush()
-    outcome = _run_with_progress(action, label, force)
+    outcome = _run_with_progress(action, label, force or action == "rebuild-book")
     summary = status.render(
         outcome.ok, outcome.label + ("  --force" if force else ""), outcome.elapsed, outcome.code
     )
@@ -693,6 +694,10 @@ def handle(action: str, label: str, screen: str) -> tuple[bool, str, str]:
         return False, screen, empty_trash()
     if action == "content-report":
         return False, screen, content_report()
+    if action == "rebuild-book":
+        if not confirm("重建当前书籍：清空配置、手稿、基线与状态并恢复打包默认？"):
+            return False, screen, _c("已取消：重建当前书籍", PALETTE["warn"])
+        return False, screen, run_entry(action, label, force=True)
     if action == "replan-chapters":
         force = confirm("重新规划章节并重写全部章节骨架？（旧章节会先备份，回答 n 则取消）")
         if not force:
@@ -757,6 +762,7 @@ def switch_book(root: str) -> str:
         return _c(f"没有找到 book.toml：{root}", PALETTE["warn"])
     os.environ["BOOK_ROOT"] = root
     _config.reset(_config.Config(root))
+    _llm.session_track()
     from lib import _books
 
     _books.remember_active_book(_config.current().tree_root, root)
@@ -882,15 +888,19 @@ def main(argv: list[str] | None = None) -> int:
         invalid = _ensure_book()
         if invalid:
             return invalid
-        return _once(args)
-
+    _llm.session_start()
     try:
-        return _menu(args, notes)
-    except KeyboardInterrupt:
-        # Whatever the launcher was, Ctrl+C ends the session quietly: one newline and
-        # the status a shell reports for an interrupted run.
-        sys.stdout.write("\n")
-        return 130
+        if args.once:
+            return _once(args)
+        try:
+            return _menu(args, notes)
+        except KeyboardInterrupt:
+            # Whatever the launcher was, Ctrl+C ends the session quietly: one newline and
+            # the status a shell reports for an interrupted run.
+            sys.stdout.write("\n")
+            return 130
+    finally:
+        _llm.log_session_usage()
 
 
 def _say(line: str) -> None:

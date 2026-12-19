@@ -16,6 +16,7 @@ from ingest.languages.java import JavaAnalyzer
 from ingest.languages.kotlin import KotlinAnalyzer
 from ingest.languages.python import PythonAnalyzer
 from ingest.languages.rust import RustAnalyzer
+from lib import _sourceclass
 
 ANALYZERS: dict[str, type[Analyzer]] = {
     "java": JavaAnalyzer,
@@ -45,7 +46,8 @@ def detect(root: str) -> str:
         suffix: name for name, analyzer in ANALYZERS.items() for suffix in analyzer.suffixes
     }
     counts: dict[str, int] = {}
-    for _dirpath, _dirs, files in os.walk(root):
+    for _dirpath, dirs, files in os.walk(root):
+        dirs[:] = sorted(d for d in dirs if not _sourceclass.is_artifact_dir(d))
         for name in files:
             language = suffixes.get(os.path.splitext(name)[1])
             if language:

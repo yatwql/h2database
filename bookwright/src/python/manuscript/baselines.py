@@ -212,6 +212,7 @@ def _row(name: str, folder: str) -> dict:
             "shape": shape,
             "count": _count(payload, shape),
             "updated": _stamp(payload.get("updated") or payload.get("review")),
+            "seeded": bool(payload.get("seeded")),
         }
     )
     return row
@@ -261,7 +262,7 @@ def problems(rows_: list[dict]) -> list[str]:
         elif row["shape"] == "unknown":
             found.append(f"{row['file']}: no gate claims it (see KNOWN in this module)")
         elif row["count"] == 0 and not (
-            row["file"] in EMPTY_IS_CLEAN or row["file"] in EMPTY_OR_ABSENT
+            row["file"] in EMPTY_IS_CLEAN or row["file"] in EMPTY_OR_ABSENT or row.get("seeded")
         ):
             found.append(f"{row['file']}: empty; delete it and let the gate start clean")
     return found
@@ -512,7 +513,9 @@ def staleness(rows_: list[dict]) -> dict[str, list[str]]:
     for row in rows_:
         owner = row.get("owner") or ""
         gate = last_change(os.path.join("src", "python", owner)) if owner not in ("", "?") else ""
-        since = [name for name, date in (("内容", content), ("门禁", gate)) if date > row["updated"]]
+        since = [
+            name for name, date in (("内容", content), ("门禁", gate)) if date > row["updated"]
+        ]
         marks[row["file"]] = since
     return marks
 

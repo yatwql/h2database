@@ -135,6 +135,28 @@ def default_path(*parts: str) -> str:
     return os.path.join(DEFAULTS_DIR, *parts)
 
 
+TEMPLATE_VERSION_FILE = "template-version.json"
+
+
+def template_version() -> int:
+    """Version of the packaged default template/config package.
+
+    A book records the version it was last synced to in `book.toml
+    [toolchain] template_version`; bumping the packaged package is what makes an
+    older book report itself as out of date.
+    """
+    path = default_path(TEMPLATE_VERSION_FILE)
+    try:
+        with open(path, encoding="utf-8") as fh:
+            payload = json.load(fh)
+    except (OSError, json.JSONDecodeError) as exc:
+        raise ConfigError(f"cannot read template version {path}: {exc}") from exc
+    version = payload.get("version") if isinstance(payload, dict) else None
+    if not isinstance(version, int) or isinstance(version, bool) or version < 1:
+        raise ConfigError(f"invalid template version {path}: positive integer required")
+    return version
+
+
 def _deep_merge(base: dict, over: dict) -> dict:
     """Keys in ``over`` win; nested dicts merge instead of replacing."""
     merged = dict(base)
@@ -178,5 +200,3 @@ def _merge_policy(base: dict, style: dict, legacy_path: str) -> dict:
     merged.setdefault("thresholds", {})
     merged["thresholds"] = {**merged.get("toolchain", {}), **merged["thresholds"]}
     return merged
-
-

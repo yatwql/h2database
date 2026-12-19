@@ -159,6 +159,11 @@ FENCE_LINE_RE = re.compile(r"^```")
 # prose_quality and smart must not each keep matching one hard-coded suffix. The
 # three views of it are `source_ref_re` (prose), `source_span_re` (a cited span) and
 # `excerpt_head_re` (the head line of a quoted excerpt).
+# A cited source coordinate in prose: any path/name with an extension and line number.
+# Shared by the longform citation gate and generated-prose dedupe protection.
+SOURCE_CITATION_RE = re.compile(r"[A-Za-z0-9_./\\-]+\.[A-Za-z0-9_]+:\d+")
+
+
 def source_suffixes_re(suffixes: tuple[str, ...]) -> str:
     r"""The suffixes a book declares, as one regex alternation (`(?:\.java|\.py)`).
 

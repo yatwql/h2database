@@ -44,6 +44,7 @@ def scripts() -> list[str]:
         os.sep + "core" + os.sep + "actions.py",
         os.sep + "core" + os.sep + "settings.py",
         os.sep + "core" + os.sep + "menu.py",
+        os.sep + "core" + os.sep + "llm_session.py",
         os.sep + "app" + os.sep + "keys.py",
         os.sep + "ingest" + os.sep + "languages" + os.sep,
         # chapter-body sections split out of chapters.py: pure helpers
@@ -52,6 +53,14 @@ def scripts() -> list[str]:
         os.sep + "ingest" + os.sep + "lead_sections.py",
         # the chapter body those sections assemble into, driven by chapters.py
         os.sep + "ingest" + os.sep + "chapter_body.py",
+        # language-agnostic source model shared by plan/outline/body
+        os.sep + "ingest" + os.sep + "source_model.py",
+        # deterministic architecture figures built from the chapter's source facts
+        os.sep + "ingest" + os.sep + "architecture.py",
+        # whole-book overview section rendered into the first chapter
+        os.sep + "ingest" + os.sep + "overview_sections.py",
+        # chapter evidence context and classic-design analysis section
+        os.sep + "ingest" + os.sep + "design_sections.py",
         # per-chapter PDF assembly, driven by render/to_pdf.py
         os.sep + "render" + os.sep + "pdf_split.py",
         # what each part's font codes meant, read off the part pdf_split just wrote

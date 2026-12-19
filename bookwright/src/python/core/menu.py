@@ -77,7 +77,7 @@ LETTER_ALIASES: dict[str, dict[str, str]] = {
         "q": "0",
     },
     SOURCE_SCREEN: {"l": "1", "r": "2", "g": "2", "p": "3", "v": "4"},
-    "library": {"s": "1", "n": "2"},
+    "library": {"s": "1", "n": "2", "b": "5"},
     # The three ways to freeze one, by the letter of what they freeze: the rows are
     # numbered by position as the list grows, so the letters are what stays addressable.
     # 字母跟着「冻结什么」走，不跟位置走：成对＝B 是第 1 行，只手稿＝M 是第 3 行。
@@ -128,6 +128,7 @@ SCREENS: dict[str, list[tuple[str, str, str]]] = {
         ("2", "analyze", "更新书稿（事实块 + 补缺章，正文不动）"),
         ("3", "replan-chapters", "重规划章节（LLM 重写映射与骨架，先备份）"),
         ("4", "plan-chapters", "预览章节规划（LLM 规划但不写入）"),
+        ("5", "longform-review", "长文审稿（起草/审稿/修复，只读报告）"),
         (BACK_KEY, BACK_ACTION, "返回主菜单"),
     ],
     "library": [
@@ -135,6 +136,7 @@ SCREENS: dict[str, list[tuple[str, str, str]]] = {
         ("2", NEW_BOOK_ACTION, "新增书籍"),
         ("3", OPEN_PREFIX + SNAPSHOTS_SCREEN, "快照管理"),
         ("4", OPEN_PREFIX + ARCHIVES_SCREEN, "书籍归档文件管理"),
+        ("5", "rebuild-book", "重建当前书籍（保留书名/目录/源码，刷新配置与占位稿）"),
         (BACK_KEY, BACK_ACTION, "返回主菜单"),
     ],
     # 这一屏判「这本书」，不判工具链：工具链自己的健康度由 scripts/check-*.sh 与交付
@@ -155,6 +157,7 @@ SCREENS: dict[str, list[tuple[str, str, str]]] = {
         ("3", OPEN_PREFIX + SETTINGS_SCREEN, "修改配置项（书名、目录、日志级别）"),
         ("4", OPEN_PREFIX + PROVIDERS_SCREEN, "LLM provider：先用哪一家"),
         ("5", "doctor", "检查依赖与环境"),
+        ("6", "sync-templates", "同步模板与默认配置（补齐缺失项）"),
         (BACK_KEY, BACK_ACTION, "返回主菜单"),
     ],
 }
@@ -208,11 +211,24 @@ TITLES: dict[str, str] = {
     PROVIDERS_SCREEN: "LLM provider 优先级",
 }
 
-# Entries whose output depends on the provider.
-LLM_ACTIONS = frozenset({"analyze-llm", "llm-ask", "replan-chapters", "plan-chapters"})
+
+# Entries whose output depends on the provider (badge/confirmation).
+# Resolved lazily so importing `core.menu` stays lib-only and startup-cheap;
+# tests can still read `menu.LLM_ACTIONS` (PEP 562 module attribute).
+def _llm_actions() -> frozenset[str]:
+    from core import actions
+
+    return actions.LLM_ACTIONS
+
+
+def __getattr__(name: str):
+    if name == "LLM_ACTIONS":
+        return _llm_actions()
+    raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
+
 
 # Actions that rewrite many artifacts and take minutes.
-CONFIRM_ACTIONS = frozenset({"deliver", "deliver-all", "print"})
+CONFIRM_ACTIONS = frozenset({"deliver", "deliver-all", "print", "rebuild-book"})
 
 # The main screen's four write rows (`3`–`6`): pressing the key *is* the decision, so their
 # confirmation opens on "yes" — the prompt still lists what it overwrites, and Enter goes.
@@ -231,6 +247,7 @@ ARTIFACTS: dict[str, str] = {
     "deliver": "EPUB 与标准版 PDF（dist/<book>.epub、dist/<book>.pdf）",
     "deliver-all": "Markdown、HTML、EPUB、标准版 PDF、印刷版 PDF（dist/ 下五份产物）",
     "print": "印刷版 PDF（dist/<book>-print.pdf）",
+    "rebuild-book": "本书的配置、模板、语言包、基线、状态、缓存、产物与占位手稿（保留书名、目录、源码与 srcref）",
 }
 
 
@@ -245,6 +262,7 @@ SHORT_ARTIFACTS: dict[str, str] = {
     "deliver": "EPUB 与标准 PDF",
     "deliver-all": "5 份产物（MD / HTML / EPUB / 标准 PDF / 印刷 PDF）",
     "print": "印刷版 PDF",
+    "rebuild-book": "整本书（保留书名/目录/源码）",
 }
 
 
@@ -292,6 +310,7 @@ ESTIMATES: dict[str, tuple[int, int]] = {
     "status": (1, 5),
     "doctor": (1, 10),
     "llm-ask": (5, 60),
+    "longform-review": (30, 300),
 }
 
 # which perf-history mode a shortcut's duration can be read from
@@ -410,7 +429,7 @@ def default_yes(action: str) -> bool:
 
 
 def is_llm(action: str) -> bool:
-    return action in LLM_ACTIONS
+    return action in _llm_actions()
 
 
 @dataclass(frozen=True)

@@ -156,11 +156,15 @@ def source_facts() -> dict[str, str]:
             # the same as stating zero, so the tokens stay unresolved and say so
             main_files = main_lines = 0
     test_files = test_lines = 0
-    test_root = str(_config.SOURCES.get("test_root") or "")
+    test_root = str(_config.SOURCES.get("test_root") or "").strip()
+    # No configured separate test tree is measured as zero; a configured tree that
+    # is missing stays unresolved so the token says the measurement could not happen.
+    test_known = not test_root
     if test_root:
         tree = _config.source_tree("test_root")
         if os.path.isdir(tree):
             test_files, test_lines = _tree_size(tree)
+            test_known = True
     language = _language_label()
     stamp = ""
     inventory_path = _config.state_path("source-inventory.json")
@@ -177,8 +181,8 @@ def source_facts() -> dict[str, str]:
         "source_version": version if version != "unknown" else "",
         "source_files": f"{main_files:,} 个{suffix} 文件" if main_files else "",
         "source_lines": f"{main_lines:,} 行" if main_lines else "",
-        "test_files": f"{test_files:,} 个{suffix} 测试文件" if test_files else "",
-        "test_lines": f"{test_lines:,} 行" if test_lines else "",
+        "test_files": f"{test_files:,} 个{suffix} 测试文件" if test_known else "",
+        "test_lines": f"{test_lines:,} 行" if test_known else "",
         "source_total": (
             f"{main_files + test_files:,} 个文件 · {main_lines + test_lines:,} 行"
             if main_files

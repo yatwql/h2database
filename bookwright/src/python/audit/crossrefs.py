@@ -65,6 +65,8 @@ def chapter_blocks() -> tuple[list[tuple[int, str, str]], list[str]]:
     for path in chapter_files():
         name = os.path.basename(path)
         text = _fsutil.read_text(path)
+        if "scaffold:placeholder" in text:
+            continue  # a fresh scaffold chapter has no prose or links to audit yet
         parts = re.split(r"(?m)^# 第(\d+)章", text)
         if len(parts) > 1:
             for index in range(1, len(parts) - 1, 2):

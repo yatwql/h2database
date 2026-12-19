@@ -1,0 +1,238 @@
+#!/usr/bin/env python3
+"""Build the bounded evidence context for longform drafting and review.
+
+The longform orchestration in `core/longform_rounds.py` is a core-layer script and may
+not import ingest modules directly; this helper is the seam (same pattern as
+`core/review_merge.py` calling audit gates): it reads the current outline (or builds it
+read-only from the inventory), narrows the chapter to its evidence context through
+`ingest/design_sections.py`, and emits the prompts' facts, deterministic fallbacks and
+allowed symbols/anchors as one JSON payload.
+
+Usage:
+  python ingest/longform_evidence.py --chapter ch1-topic.md [--json]
+
+Exit codes: 0 context emitted, 2 usage error (missing chapter, no outline/inventory,
+invalid outline).
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import sys
+
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+
+from ingest import design_sections, outline, source_model
+from lib import _config, _errors, _fsutil
+
+SECTION_TITLES = {
+    "architecture": "经典设计与风险要点",
+    "flows": "关键流程与协作机制",
+    "tradeoffs": "经典设计与权衡",
+}
+SECTION_TASK_LIMIT = 2
+FALLBACKS = {
+    "architecture": design_sections.synthesis_fallback,
+    "flows": design_sections.flows_fallback,
+    "tradeoffs": design_sections.tradeoffs_fallback,
+}
+
+
+def _clip(value: object, limit: int = 80) -> str:
+    text = " ".join(str(value or "").split())
+    return text if len(text) <= limit else text[: max(0, limit - 1)] + "…"
+
+
+def _ranked_packages(packages: dict) -> list[tuple[str, dict]]:
+    order = {
+        node["name"]: float(node["importance"])
+        for node in source_model.chapter_candidates(packages)
+    }
+    return sorted(
+        packages.items(),
+        key=lambda kv: (-order.get(kv[0], 0.0), -int(kv[1].get("lines") or 0), kv[0]),
+    )
+
+
+def _load_outline() -> dict:
+    path = outline.outline_path()
+    if os.path.isfile(path):
+        try:
+            data = json.loads(_fsutil.read_text(path))
+        except json.JSONDecodeError as exc:
+            raise _errors.ToolError(f"error: invalid outline {path}: {exc}", 2) from exc
+        if isinstance(data, dict) and isinstance(data.get("chapters"), list):
+            return data
+        raise _errors.ToolError(f"error: invalid outline {path}: missing chapters", 2)
+    if os.path.isfile(outline.inventory_path()):
+        try:
+            return outline.build_outline()
+        except Exception as exc:
+            raise _errors.ToolError(f"error: cannot build outline: {exc}", 2) from exc
+    raise _errors.ToolError(
+        "error: no outline or source inventory; run digest.py and outline.py first", 2
+    )
+
+
+def _chapter_entry(data: dict, chapter_file: str) -> dict:
+    wanted = os.path.basename(str(chapter_file or ""))
+    for entry in data.get("chapters") or []:
+        if not isinstance(entry, dict):
+            continue
+        if entry.get("file") == wanted or os.path.basename(str(entry.get("file"))) == wanted:
+            return entry
+    raise _errors.ToolError(f"error: chapter {wanted!r} is not in the outline", 2)
+
+
+def _chapter_meta(file_name: str) -> tuple[int, str]:
+    numbers = _config.chapter_numbering().get(file_name) or [1]
+    titles = _config.chapter_titles().get(file_name) or [file_name]
+    try:
+        number = int(numbers[0])
+    except (TypeError, ValueError, IndexError):
+        number = 1
+    title = str(titles[0]) if titles else file_name
+    return number, title
+
+
+def _section_fallback(unit: dict) -> str:
+    name = str(unit.get("name") or "单元")
+    anchor = str(unit.get("anchor") or unit.get("symbol") or name)
+    summary = _clip(unit.get("summary"), 80) or "承担该组件的核心实现"
+    kind = str(unit.get("kind") or "unit")
+    return (
+        f"`{name}`（{kind}，`{anchor}`，{int(unit.get('lines') or 0):,} 行、"
+        f"{int(unit.get('public_api') or 0)} 个公开入口）{summary}。"
+        "阅读时对照源码摘录核对其公开入口、调用方与边界条件，并留意不变量与失败路径。"
+    )
+
+
+def _section_task(ctx: dict, unit: dict) -> dict | None:
+    name = str(unit.get("name") or "")
+    if not name:
+        return None
+    symbol = str(unit.get("symbol") or name)
+    anchors = [str(item) for item in (unit.get("anchors") or []) if item] or [symbol]
+    facts = {
+        "chapter": ctx["cn"],
+        "cls": name,
+        "pkg": str(unit.get("package") or ""),
+        "lines": f"{int(unit.get('lines') or 0):,}",
+        "methods": int(unit.get("public_api") or 0),
+        "summary": _clip(unit.get("summary"), 120) or "无",
+        "symbols": symbol,
+        "anchors": "、".join(anchors),
+        "excerpt": str(unit.get("excerpt") or "（无源码节选）")[:1200],
+    }
+    return {
+        "kind": "section",
+        "prompt_kind": "section",
+        "section": f"源码精读 · {name}",
+        "facts": facts,
+        "fallback": _section_fallback(unit),
+        "symbols": [symbol],
+        "anchors": anchors,
+        "grounded": True,
+    }
+
+
+def build_evidence(chapter_file: str) -> dict:
+    """The evidence context and draft tasks for one chapter, read-only."""
+    entry = _chapter_entry(_load_outline(), chapter_file)
+    file_name = str(entry.get("file") or os.path.basename(chapter_file))
+    packages = entry.get("packages") or {}
+    if not isinstance(packages, dict):
+        packages = {}
+    pkgs_sorted = _ranked_packages(packages)
+    cn, title = _chapter_meta(file_name)
+    total_lines = sum(int(info.get("lines") or 0) for info in packages.values())
+    ctx = {
+        "chapter_file": file_name,
+        "chapter_title": title,
+        "cn": cn,
+        "packages": packages,
+        "pkgs_sorted": pkgs_sorted,
+        "facts": {"pkgs": len(packages), "lines": f"{total_lines:,}"},
+        "total_lines": total_lines,
+        "invariant_words": entry.get("invariant_words") or [],
+    }
+    generation = _config.POLICY.get("generation") or {}
+    evidence = design_sections.chapter_evidence_for(ctx, generation, design_sections.source_excerpt)
+    facts = design_sections._prompt_facts(ctx, evidence)
+    symbols = [str(item) for item in (evidence.get("symbols") or []) if item]
+    anchors = [str(item) for item in (evidence.get("anchors") or []) if item]
+    grounded = bool(symbols or anchors)
+    tasks: list[dict] = []
+    for kind in ("architecture", "flows", "tradeoffs"):
+        tasks.append(
+            {
+                "kind": kind,
+                "prompt_kind": kind,
+                "section": SECTION_TITLES[kind],
+                "facts": dict(facts),
+                "fallback": FALLBACKS[kind](evidence),
+                "symbols": symbols,
+                "anchors": anchors,
+                "grounded": grounded,
+            }
+        )
+    for unit in (evidence.get("units") or [])[:SECTION_TASK_LIMIT]:
+        task = _section_task(ctx, unit)
+        if task is not None:
+            tasks.append(task)
+    return {
+        "schema": 1,
+        "chapter": {"file": file_name, "title": title, "number": cn},
+        "packages": sorted(str(name) for name in packages),
+        "lines": total_lines,
+        "evidence": {
+            key: evidence.get(key) or []
+            for key in (
+                "packages",
+                "paths",
+                "dependencies",
+                "invariants",
+                "failures",
+                "symbols",
+                "anchors",
+            )
+        }
+        | {
+            "units": [
+                {
+                    key: unit.get(key)
+                    for key in (
+                        "package",
+                        "name",
+                        "kind",
+                        "lines",
+                        "public_api",
+                        "symbol",
+                        "anchor",
+                        "summary",
+                    )
+                }
+                for unit in evidence.get("units") or []
+            ]
+        },
+        "tasks": tasks,
+    }
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(
+        description=(__doc__ or "").splitlines()[0],
+        epilog="Exit codes: 0 context emitted, 2 usage error",
+    )
+    parser.add_argument("--chapter", required=True, help="chapter file name to build evidence for")
+    parser.add_argument("--json", action="store_true", help="print JSON (always JSON)")
+    args = parser.parse_args(argv)
+    payload = build_evidence(args.chapter)
+    print(json.dumps(payload, ensure_ascii=False, indent=2, sort_keys=True))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(_errors.run(main, sys.argv[1:]))

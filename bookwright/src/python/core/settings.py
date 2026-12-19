@@ -292,6 +292,16 @@ def spend_summary() -> str:
     return f"{symbol}{spent:.2f}{left}"
 
 
+def session_summary() -> str:
+    """Cumulative LLM tokens and cost since this application launch, for the header."""
+    from lib import _llm
+
+    try:
+        return _llm.session_compact()
+    except Exception:
+        return "本次启动：—"  # a header cell must never break the screen
+
+
 def volume_summary() -> str:
     """The manuscript's line count and what would happen if it kept shrinking.
 
@@ -331,10 +341,9 @@ def summary() -> dict:
         "log_level": get("log.level") if "log.level" in spec_table() else "",
         "llm_provider": get("llm.provider"),
         "source_dir": source_dir,
-        "source_updated": _source_state.updated_at(
-            _config.state_path("source-inventory.json")
-        ),
+        "source_updated": _source_state.updated_at(_config.state_path("source-inventory.json")),
         "llm_spend": spend_summary(),
+        "llm_session": session_summary(),
         "volume_margin": volume_summary(),
         "tool_version": tool_version,
         "source_version": source_version,

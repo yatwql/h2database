@@ -29,144 +29,83 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from lib import _config, _errors, _fsutil
 
-BOOK_TOML_TEMPLATE = """[book]
-title = "{title}"
-version = "0.1"
-merged_name = "{slug}"
+BOOK_TOML_TEMPLATE_FILE = "book.toml.tmpl"
+BASELINE_KINDS = ("accepted", "counts", "records")
 
-[project]
-display_title_en = "{title}"
-display_title_zh = "{title}"
-author = ""
-email = ""
-publisher = ""
-description = ""
-running_head = "{title}"
-breadcrumb_root = "{title}"
 
-[paths]
-dist = "dist"
-docs = "{docs}"
-manuscript = "{manuscript}"
-book = "{book}"
-state = "state"
-tmp = "tmp"
-cache = "cache"
-srcref = "srcref"
-baselines = "baselines"
-templates = "{templates}"
-library = "{library}"
-tools = "src/python"
-cover_image = ""
+# Tests patch this attribute to supply a template without touching the package;
+# the packaged file itself is read lazily so a packaging hole fails where it is
+# used, not while importing the scaffold module.
+BOOK_TOML_TEMPLATE: str | None = None
 
-[chapters]
-ladder = []
-files = ["cover.md", "ch1-topic.md"]
-front_glob = "front/*.md"
-back_glob = "back/*.md"
 
-[chapters.titles]
-"ch1-topic.md" = ["{title} Overview"]
+def _read_book_template() -> str:
+    """The generic book.toml template shipped in the default package."""
+    path = _config.default_path(BOOK_TOML_TEMPLATE_FILE)
+    try:
+        return _fsutil.read_text(path)
+    except (_errors.ToolError, OSError) as exc:
+        raise SystemExit(f"error: cannot read book template {path}: {exc}") from exc
 
-[chapters.numbering]
-"ch1-topic.md" = [1]
 
-[chapters.coverage]
-"ch1-topic.md" = [1]
+def book_toml_template() -> str:
+    """The book.toml template in force: patched constant, else the packaged file."""
+    if BOOK_TOML_TEMPLATE is not None:
+        return BOOK_TOML_TEMPLATE
+    return _read_book_template()
 
-[chapters.packages]
-"ch1-topic.md" = []
 
-[chapters.blurbs]
-# 前言「内容概要」表的第三列，一行一章；键是章号（"1"..）或附录字母（"A"..）
-"1" = "本书第一章的说明"
+def baseline_manifest() -> dict:
+    """The packaged baseline manifest: schema, note and seed definitions."""
+    path = _config.default_path("baselines", "manifest.json")
+    try:
+        payload = json.loads(_fsutil.read_text(path))
+    except (_errors.ToolError, OSError, json.JSONDecodeError) as exc:
+        raise SystemExit(f"error: invalid baseline manifest {path}: {exc}") from exc
+    seeds = payload.get("seeds") if isinstance(payload, dict) else None
+    if not isinstance(seeds, list) or payload.get("schema") != 1:
+        raise SystemExit(f"error: invalid baseline manifest {path}: schema/seeds missing")
+    for seed in seeds:
+        if not _valid_seed(seed):
+            raise SystemExit(f"error: invalid baseline manifest {path}: bad seed {seed!r}")
+    return payload
 
-[chapters.generated_blocks]
-# 按章声明允许插入的生成块；未列出的章沿用骨架默认，空列表表示该章不插生成块。
 
-[sections]
-# 每章正文必须包含的小节（键名来自语言包 sections）。
-per_chapter = ["guide", "summary", "pitfalls", "exercises", "further"]
+def baseline_seeds() -> list[dict]:
+    """Book-agnostic baseline seed definitions from the default package."""
+    return list(baseline_manifest()["seeds"])
 
-[llm]
-# 新建书的源码 → 手稿阶段默认尝试 LLM 起草导读/小结；未配置 provider 时自动退回确定性文案。
-ingest_prose = true
 
-[figures]
-provenance_required = []
-# 本书图体空壳句（`text` 围栏里的模板句子）；新建书先留空，按本书模板补。
-template_phrases = []
+def _valid_seed(seed: object) -> bool:
+    if not isinstance(seed, dict):
+        return False
+    name = str(seed.get("file") or "")
+    data = seed.get("data")
+    return bool(
+        name.endswith(".json")
+        and os.path.basename(name) == name
+        and isinstance(seed.get("gate"), str)
+        and seed.get("gate")
+        and seed.get("kind") in BASELINE_KINDS
+        and isinstance(seed.get("keyed_by"), str)
+        and seed.get("keyed_by")
+        and isinstance(data, dict)
+        and all(value in ({}, [], "") for value in data.values())
+    )
 
-[quality]
-# 章长区间（非空行）：按本书规模声明，新建书给一个起步区间。
-chapter_lines = [150, 5000]
 
-[editing.profile]
-name = "tutorial"
+def _baseline_payload(manifest_note: str, seed: dict) -> str:
+    payload = {
+        "schema": 1,
+        "gate": seed["gate"],
+        "kind": seed["kind"],
+        "keyed_by": seed["keyed_by"],
+        "note": manifest_note,
+        "seeded": True,
+    }
+    payload.update(seed.get("data") or {})
+    return json.dumps(payload, ensure_ascii=False, indent=2) + "\n"
 
-[editing.elements.key_points]
-enabled = true
-
-[editing.elements.learning_goals]
-heading = "章节要点"
-enabled = true
-
-[editing.elements.pitfalls]
-enabled = true
-
-[editing.elements.table_density]
-enabled = true
-
-[editing.elements.code_listings]
-enabled = true
-
-[editing.elements.term_pairs]
-enabled = true
-
-[editing.elements.callouts]
-enabled = true
-
-[llm_tasks.default]
-min_chars = 20
-max_chars = 220
-single_paragraph = true
-allow_unknown_digits = false
-
-[llm_tasks.tasks.lead]
-max_chars = 200
-
-[llm_tasks.tasks.summary]
-max_chars = 600
-single_paragraph = false
-
-[llm_tasks.tasks.section]
-min_chars = 60
-max_chars = 900
-single_paragraph = true
-allow_unknown_digits = false
-
-[sources]
-# 这本书读哪棵树、以哪个包前缀认坐标、收录哪些语言：都是书自己的事实，所以写在这里。
-# `bookctl analyze` 填 src_main；换一本书就换这一段，树级 base.json 只留后缀表。
-src_main = ""
-languages = {languages}
-package_prefix = ""
-
-[toolchain]
-# 禁用词表：只在本书语境里才有意义的词（类型名、组件名、书名），工具链代码里不得出现。
-# 留空表示本书暂无词表；树级 base.json [toolchain] 里写的值可作缺省。
-book_vocabulary = []
-
-[cover]
-# 封面「源代码信息」表的行名。数值不写在这里：cover_stats 从源清单与两棵树测量后写回。
-version_row = "源码版本"
-files_row = "源文件数"
-lines_row = "源码行数"
-test_files_row = "测试文件数"
-test_lines_row = "测试行数"
-total_row = "代码总规模"
-changed_row = "源码变更"
-"""
 
 COVER_MD = """# {title}
 
@@ -250,6 +189,7 @@ def rel_paths(target: str) -> dict[str, str]:
             "language": os.path.join(shared, "data", "language"),
             "docs": os.path.join(shared, "docs"),
             "library": "..",
+            "baselines": "baselines",
         }
     return {
         "manuscript": _rel(_config.MANUSCRIPT_DIR),
@@ -259,6 +199,7 @@ def rel_paths(target: str) -> dict[str, str]:
         "language": _rel(_config.LANGUAGE_DIR),
         "docs": _rel(_config.DOCS_DIR),
         "library": "..",
+        "baselines": "baselines",
     }
 
 
@@ -278,11 +219,12 @@ def policy_dir() -> str:
 
 
 def template_source() -> str:
-    """The prose template to copy into a new book, preferred from the tree.
+    """The prose template to copy into a new book, preferring the packaged default.
 
-    Same reason as `policy_dir()`: the active book's `Config` is not built here, so
-    a book whose policy file will not parse can still be reported by name instead of
-    failing at an unrelated line.
+    Falls back to the tree copy when the packaged file is absent. Same reason as
+    `policy_dir()`: the active book's `Config` is not built here, so a book whose
+    policy file will not parse can still be reported by name instead of failing at
+    an unrelated line.
     """
     packaged = _config.default_path("templates.toml")
     if os.path.isfile(packaged):
@@ -312,14 +254,18 @@ PROSE_ANCHORS = {
     "cjk": {
         "avg_sentence_good": 28,
         "avg_sentence_bad": 45,
-        "long_sentence_ratio": 8,
-        "bullet_ratio": 15,
+        "long_ratio_good": 9,
+        "long_ratio_bad": 31,
+        "bullet_good": 12,
+        "bullet_bad": 60,
     },
     "latin": {
         "avg_sentence_good": 18,
         "avg_sentence_bad": 30,
-        "long_sentence_ratio": 12,
-        "bullet_ratio": 18,
+        "long_ratio_good": 12,
+        "long_ratio_bad": 36,
+        "bullet_good": 18,
+        "bullet_bad": 45,
     },
 }
 CJK_LANGS = ("zh", "ja", "ko")
@@ -332,10 +278,10 @@ def _script_family(lang: str) -> str:
 def style_for(lang: str) -> dict:
     """A fresh style.json for the new book: same schema, no inherited vocabulary.
 
-    Structure (sections, keys) comes from the current style.json so the schema
-    gate keeps passing; everything book- or language-specific is reset:
-    terminology, banned link text, phrase lists, per-book limits and the prose
-    anchors for the target script family.
+    Structure (sections, keys) comes from the packaged style.json so the schema gate
+    keeps passing; everything book- or language-specific is reset: terminology, banned
+    link text, phrase lists, per-book thresholds and the prose anchors for the target
+    script family. Generic toolchain limits stay as packaged.
     """
     source = _config.default_path("style.json")
     try:
@@ -359,10 +305,17 @@ def style_for(lang: str) -> dict:
                 style["captions"][key] = []
     depth = style.setdefault("content_depth", {})
     depth["glossary_ignore"] = []
-    for section in ("limits", "thresholds"):
-        if isinstance(style.get(section), dict):
-            style[section] = {}
+    if isinstance(style.get("thresholds"), dict):
+        style["thresholds"] = {}
     return style
+
+
+def _write_baseline_files(write, rel) -> None:
+    manifest = baseline_manifest()
+    note = str(manifest.get("note") or "")
+    folder = rel.get("baselines", "baselines")
+    for seed in baseline_seeds():
+        write(f"{folder}/{seed['file']}", _baseline_payload(note, seed))
 
 
 def _write_book_files(
@@ -370,7 +323,7 @@ def _write_book_files(
 ) -> None:
     write(
         f"{rel['book']}/book.toml",
-        BOOK_TOML_TEMPLATE.format(
+        book_toml_template().format(
             title=title,
             slug=slug,
             manuscript=rel["manuscript"],
@@ -379,6 +332,7 @@ def _write_book_files(
             docs=rel.get("docs", "docs"),
             templates=rel.get("templates", "templates"),
             library=rel.get("library", ".."),
+            template_version=_config.template_version(),
         ),
     )
     write(f"{rel['templates']}/templates.toml", _fsutil.read_text(template_source()))
@@ -393,6 +347,7 @@ def _write_book_files(
     write(
         f"{rel['config']}/style.json", json.dumps(style_config, ensure_ascii=False, indent=2) + "\n"
     )
+    _write_baseline_files(write, rel)
     write(
         f"{rel['manuscript']}/cover.md",
         COVER_MD.format(title=title, date=__import__("datetime").date.today().isoformat()),
@@ -481,6 +436,26 @@ def record_src_main(book_root: str, source_path: str) -> str:
     value = os.path.relpath(os.path.abspath(source_path), os.path.abspath(book_root))
     text = _fsutil.read_text(path)
     _fsutil.write_text(path, _with_source_line(text, "src_main", f"src_main = {json.dumps(value)}"))
+    return value
+
+
+def set_languages(book_root: str, languages: list[str]) -> str:
+    """Record the source languages a book analyses in ``[sources].languages``."""
+    rel = rel_paths(book_root)
+    path = os.path.join(book_root, rel["book"], "book.toml")
+    value = json.dumps([str(language) for language in languages], ensure_ascii=False)
+    text = _fsutil.read_text(path)
+    _fsutil.write_text(path, _with_source_line(text, "languages", f"languages = {value}"))
+    return value
+
+
+def set_package_prefix(book_root: str, prefix: str) -> str:
+    """Record the package prefix the analysed tree declares in ``[sources]``."""
+    rel = rel_paths(book_root)
+    path = os.path.join(book_root, rel["book"], "book.toml")
+    value = json.dumps(str(prefix or "").strip(), ensure_ascii=False)
+    text = _fsutil.read_text(path)
+    _fsutil.write_text(path, _with_source_line(text, "package_prefix", f"package_prefix = {value}"))
     return value
 
 

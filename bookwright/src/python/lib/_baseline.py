@@ -73,7 +73,12 @@ def load_at(path: str) -> dict:
         payload = json.loads(_fsutil.read_text(path))
     except (OSError, ValueError):
         return {}  # a broken baseline must not crash the gate it protects
-    return payload if isinstance(payload, dict) else {}
+    if not isinstance(payload, dict):
+        return {}
+    # A scaffold seed carries the envelope and the `seeded` marker with no
+    # measurement yet; gates must read it exactly like an absent file, not as a
+    # recorded floor of zero.
+    return {} if payload.get("seeded") else payload
 
 
 def load_raw(name: str) -> dict:
