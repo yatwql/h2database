@@ -2,16 +2,36 @@
 
 map_intro = "第{num}章覆盖 {pkgs} 个包（{sig}）、{lines} 行实现；规模第一的是 `{top}`（{toplines} 行）。"
 
-types_intro = "在 `{top}` 之外，本章还有 {others} 个包；下表每包取前 {take} 个类型，按规模降序。"
+types_intro = "在 `{top}` 之外，本章还有 {others} 个包；下表每包取前 {take} 个类型，按规模降序（第{num}章）。"
 
-api_intro = "把 {pkgcount} 个包的关键入口与源码位置对应起来，共 {rows} 条坐标，行号由脚本核验。"
+types_intro_single = "下表列出 `{top}` 的前 {take} 个类型，按规模降序（第{num}章）。"
 
-path_intro = "读 `{top}` 的 {files} 个文件时，先看骨架类，再沿 `{dep}` 方向下钻。"
+api_intro = "把 {pkgcount} 个包的关键入口与源码位置对应起来，共 {rows} 条坐标，行号由脚本核验（第{num}章）。"
+
+path_intro = "读 `{top}` 的 {files} 个文件时，先看骨架类，再沿 `{dep}` 方向下钻（第{num}章）。"
+
+architecture_intro = "如图 {figure} 所示，本章 {pkgs} 个源码包按入口、核心与基础分层，箭头标注包依赖方向。"
+
+flow_intro = "如图 {figure} 所示，{paths} 条关键入口的调用路径按起止顺序列出，箭头标注跳数与源码坐标。"
+
+data_model_intro = "如图 {figure} 所示，{units} 个核心类型按调用协作关系排列，标注规模与公开入口数。"
+
+overview_intro = "全书共 {pkgs} 个包、{files} 个文件、{lines} 行实现；下表按重要性列出各包职责与分层角色。"
+
+overview_architecture_intro = "如图 {figure} 所示，全书的 {pkgs} 个源码包按入口、核心与基础分层，箭头标注包依赖方向。"
+
+overview_data_model_intro = "如图 {figure} 所示，全书 {units} 个核心类型按调用协作关系排列，标注规模与公开入口数。"
+
+overview_flow_intro = "如图 {figure} 所示，全书 {paths} 条代表性生产调用路径按起止顺序列出，箭头标注跳数与源码坐标。"
+
+flows_intro = "本节沿 {paths} 条代表性生产调用路径梳理组件协作，并标注不变量与失败点所在的源码坐标。"
+
+tradeoffs_intro = "本节围绕 {units} 个核心单元与 {deps} 条依赖关系，归纳经典设计选择、约束与权衡。"
 
 deep_dive = [
-    "规模信号：`{top}` 占本章 {share}% 的实现行数，改动风险最高。",
-    "耦合信号：`{top}` 依赖 {deps} 个 `{prefix}` 包，其中 `{dep}` 出现最频繁。",
-    "入口信号：`{big}` 的公开方法 {methods} 个，读它等于读本章的主干。",
+    "第{num}章规模信号：`{top}` 占本章 {share}% 的实现行数，改动风险最高。",
+    "第{num}章耦合信号：`{top}` 依赖 {deps} 个{scope}包，其中 `{dep}` 出现最频繁。",
+    "第{num}章入口信号：`{big}` 的公开方法 {methods} 个，读它等于读本章的主干。",
 ]
 
 # 章首条目的文案：学习目标、源码围栏导语、术语对照行（占位符是事实，改文案不改占位符）
