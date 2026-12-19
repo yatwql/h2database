@@ -4,14 +4,14 @@
 > 版本：v0.10-dev
 > 定位：在办事项的**时机档与逐项验收**——每项现状 / 动作 / 验收 / 事实位只在这里；
 > 不记设计细节（看 `technical.md`），也不存问题台账（看 `review-findings.md`）。
-> **编号源**：`plan-next = 119`（新增计划项取此编号，写入后更新为 +1；已用最大 plan-118，
+> **编号源**：`plan-next = 125`（新增计划项取此编号，写入后更新为 +1；已用最大 plan-124，
 > 递增保证唯一，归档不回收。编号与 `review-findings.md` 的 `rf-*` 是两套，互不占用）
 
 ---
 
 ## 概述
 
-在办 18 项：P1 9 项（**plan-96**、**plan-97**、**plan-98**、**plan-99**、**plan-100**、**plan-101**、**plan-102** 进行中、**plan-12** 进行中、**plan-118** 进行中）、P2 2 项（**plan-91** 待办、**plan-94** 进行中）、P3 2 项（**plan-92**、**plan-93**）、P4 5 项（**plan-4**、**plan-6**、**plan-88** Kotlin、**plan-43**、**plan-50** 先决门槛是「`diagram_form` 是否切 `image`」的决定，已决定保持 `ascii`：当前生图丢细节、ascii 保留的信息更全，故两项不排期）
+在办 24 项：P1 15 项（**plan-96**、**plan-97**、**plan-98**、**plan-99**、**plan-100**、**plan-101**、**plan-102** 进行中、**plan-12** 进行中、**plan-118** 进行中、**plan-119** 待办、**plan-120** 待办、**plan-121** 待办、**plan-122** 待办、**plan-123** 待办、**plan-124** 待办）、P2 2 项（**plan-91** 待办、**plan-94** 进行中）、P3 2 项（**plan-92**、**plan-93**）、P4 5 项（**plan-4**、**plan-6**、**plan-88** Kotlin、**plan-43**、**plan-50** 先决门槛是「`diagram_form` 是否切 `image`」的决定，已决定保持 `ascii`：当前生图丢细节、ascii 保留的信息更全，故两项不排期）
 单项的范围、验收与事实位只在本文维护；系统怎么搭见 `technical.md`，怎么验证见
 `testplan.md`。
 
@@ -149,6 +149,84 @@
 **前置**：本地 C 验证树 `data/tmp/c`（不入库）；C 语言包已具备。
 
 **事实位**：`docs/plan/c-language/`；分析器契约 `ingest/languages/_base.py`，注册与探测 `ingest/languages/__init__.py`，后缀表 `data/config/base.json [sources]`，坐标核验 `audit/source_refs.py`。
+
+#### `plan-119` 人工双盲评分与 LLM 稳定性验收
+**状态**：待办。
+
+**现状**：缺少独立双盲人工评分（内部自评 78/100 低于 80 阈值）与第二次同代码完整 LLM 复跑稳定性对照；可读性读数（平均句长、超长行、术语 0）未纳入最终验收。
+
+**动作**：按 benchmark-rubric 组织两名独立盲评者对当前 boltdb LLM 生成书评分并记录；用当前工具链再跑一次完整 --generate llm 复跑对比分数/费用/时长/门禁与长文接受率；补记读数与失败项。
+
+**验收**：两次同代码 LLM 复跑总分波动 ≤5、无新硬门禁失败、自动长文无需兜底、两位盲评者总分 ≥80 且无维度 <2、架构/覆盖 ≥3；记录报告路径与证据。
+
+**前置**：无
+
+**事实位**：`docs/plan/quality-validation/`。
+
+#### `plan-120` SkyWalking 大型 Java 语料复验
+**状态**：待办。
+
+**现状**：data/tmp/skywalking 已登记 plan-118 压力语料与探测读数，但探测报告来自 source_refs 成员声明修复前版本，9/10 门禁且有崩溃记录；未完成修复后完整复跑与质量复核。
+
+**动作**：修复后按确定性协议对 SkyWalking 跑两次独立基准，确认 source_refs/其他门禁、覆盖率、得分、耗时/内存、64 章内容体积与质量读数；记录报告与缺口。
+
+**验收**：两次 metrics 一致、门禁全过、无超时/崩溃、覆盖 100%、source_refs 引用零缺失/偏移/歧义（或说明合法基线）、报告与缺口写入 quality-benchmark plan。
+
+**前置**：无
+
+**事实位**：`docs/plan/skywalking-validation/`。
+
+#### `plan-121` 工具链自身语料自审缺陷整改
+**状态**：待办。
+
+**现状**：以 bookwright src/python 为语料时暴露：全包经 lib/root 连通塌缩为单章导致 crossrefs 失败；check_architecture 源名取 src 误报 src_*；test_report.py/audit/test_redundancy.py 被文件名误判测试；Unit api 24 条截断；__future__/root 外部依赖；Python 符号引用未校验。
+
+**动作**：修复连通分量按章节预算/子聚类拆分并补多包>=2章保障；修正 source_names/自引用豁免；单元测试过滤以路径段为准；解除/提高 API 截断并校验数量；过滤 __future__、修正 root 包依赖与标签；补 Python 类/成员引用索引；补测试与基准复跑。
+
+**验收**：工具链自身语料两次确定性基准 metrics 一致、≥2 章且 crossrefs/structure 通过、覆盖/得分/质量缺口记录；check_architecture 在自书下不误报；相关单测与门禁绿。
+
+**前置**：无
+
+**事实位**：`docs/plan/self-corpus-fixes/`。
+
+#### `plan-122` source_refs 严格判据兼容重实现
+**状态**：待办。
+
+**现状**：为保 H2 存量书 p1 通过，source_refs 的根相对路径精确匹配、歧义/成员声明严格判据及新测试被回退；当前提交仍是旧语义，无法稳定报告/阻止新缺陷。
+
+**动作**：在兼容存量书的方案下重实现根相对路径精确解析、mod.rs/重复基名处理、MemberClaim/SymbolClaim 校验、--json ambiguous/missing 字段与可配置失败级别；为 H2 建合法基线或修复过期引用，补新旧测试与基准。
+
+**验收**：新判据单测通过；caddy 重复基名/H2 存量书 gate 行为明确且 p1 绿；SkyWalking/所有语料 source_refs 有效引用无未解释歧义或偏移；报告字段稳定。
+
+**前置**：无
+
+**事实位**：`docs/plan/source-refs-compat/`。
+
+#### `plan-123` 生成书可读性与超大章质量打磨
+**状态**：待办。
+
+**现状**：benchmark quality 读数显示各语料平均句长普遍 >45、超长行多、术语表为空骨架（terms 0）、部分章长超区间；Django/Prometheus/SkyWalking 64 章大书内容体积/密度未经人工复核；长文审稿 repair_calls=0 只报告未改写。
+
+**动作**：改进确定性/LLM 文案句长与段落切分、生成术语表条目、按规模调章预算与合并策略；让长文审稿在证据校验后安全应用修复（备份/门禁）；以 boltdb/中等/大型本复核问题与读者体验。
+
+**验收**：上述 quality 问题明显下降或阈值可解释；64 章大书通过体积/章长/内容复核或调整预算；长文修复有应用测试且不破坏引用/门禁；基准与文档记录前后读数。
+
+**前置**：无
+
+**事实位**：`docs/plan/book-readability/`。
+
+#### `plan-124` 多语言适配器边界补齐
+**状态**：待办。
+
+**现状**：Rust 调用提取仅覆盖 Type::function(、空包/再导出包边界、Java 嵌套/抽象方法/Builder 与预处理、C 调用边与单文件分章/空文件包私有类型展示、Python 嵌套/条件导入与包前缀等仍在各语言审计中留有缺口。
+
+**动作**：按语言适配器逐项补调用边、声明解析、包/模块归属、可见性与边界测试，更新黄金夹具与真实语料基准；保持语言无关公共模型。
+
+**验收**：各语言真实语料基准覆盖率/门禁/质量稳定，适配器边界测试与 golden 更新；已知缺口清单逐项关闭或记录为明确产品限制。
+
+**前置**：无
+
+**事实位**：`docs/plan/adapter-boundaries/`。
 
 ### P2 — 下一阶段就绪（条件满足即开工）
 
