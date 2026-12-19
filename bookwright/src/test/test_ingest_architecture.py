@@ -205,7 +205,7 @@ class EmptyAndTinyTest(unittest.TestCase):
     def test_empty_packages_return_safe_figures(self):
         for fn, expected in (
             (architecture.architecture_figure, "没有可分析的源码包"),
-            (architecture.call_flow_figure, "未记录到生产调用路径"),
+            (architecture.call_flow_figure, "未记录到可解析的生产调用路径"),
             (architecture.data_model_figure, "未记录到类型单元"),
         ):
             fig = fn({}, width=80)

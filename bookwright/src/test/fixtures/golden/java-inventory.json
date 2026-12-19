@@ -52,6 +52,11 @@
    ],
    "depends_on": {},
    "failures": [],
+   "file_lines": {
+    "org/example/Policy.java": 20,
+    "org/example/Widget.java": 21,
+    "org/example/package-info.java": 5
+   },
    "files": 3,
    "invariants": [],
    "lines": 46,
@@ -89,6 +94,10 @@
     "org.example": 1
    },
    "failures": [],
+   "file_lines": {
+    "org/example/core/Engine.java": 17,
+    "org/example/core/package-info.java": 5
+   },
    "files": 2,
    "invariants": [],
    "lines": 22,
@@ -99,6 +108,10 @@
    ],
    "summary": "Core engine of the example project."
   }
+ },
+ "test_totals": {
+  "files": 0,
+  "lines": 0
  },
  "totals": {
   "files": 5,

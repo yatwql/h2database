@@ -1,0 +1,353 @@
+#!/usr/bin/env python3
+"""Multi-hop mechanism paths, domain chapter grouping and generated-text integrity."""
+
+from __future__ import annotations
+
+import importlib
+import os
+import tempfile
+import unittest
+from unittest import mock
+
+import _fixture
+
+TAGS = ("layer:ingest", "tier:fast")
+
+_fixture.ensure_tools_path()
+
+languages = importlib.import_module("ingest.languages")
+chapter_plan = importlib.import_module("ingest.chapter_plan")
+architecture = importlib.import_module("ingest.architecture")
+design_fallbacks = importlib.import_module("ingest.design_fallbacks")
+api_sections = importlib.import_module("ingest.api_sections")
+outline = importlib.import_module("ingest.outline")
+source_model = importlib.import_module("ingest.source_model")
+source_coverage = importlib.import_module("audit.source_coverage")
+book_benchmark = importlib.import_module("core.book_benchmark")
+contract = importlib.import_module("lib._llm_contract")
+
+
+def _write(root: str, rel: str, body: str) -> None:
+    path = os.path.join(root, rel)
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(path, "w", encoding="utf-8") as fh:
+        fh.write(body)
+
+
+def _bolt_shaped_tree(root: str) -> None:
+    """A small multi-file Go package shaped like a storage engine, plus cmd and tests."""
+    _write(
+        root,
+        "db.go",
+        'package bolt\n\nimport (\n\t"bytes"\n\t"errors"\n\t"fmt"\n\t"io"\n\t"log"\n\t"os"\n\t"runtime"\n\t"sort"\n\t"strings"\n\t"sync"\n\t"syscall"\n\t"time"\n\t"unsafe"\n)\n\n'
+        "type DB struct {\n\tfreelist *freelist\n\tpath string\n}\n\n"
+        "type meta struct{ txid int }\n\n"
+        "type Stats struct{ PageCount int }\n\n"
+        "func Open(path string) *DB { db := &DB{}; db.meta(); return db }\n\n"
+        "func (db *DB) meta() *meta { return &meta{} }\n\n"
+        "func (db *DB) page(id int) *page { return &page{} }\n",
+    )
+    _write(
+        root,
+        "freelist.go",
+        "package bolt\n\n"
+        "type freelist struct{ ids []int }\n\n"
+        "func (f *freelist) allocate() int { f.reindex(); return 1 }\n\n"
+        "func (f *freelist) reindex() {}\n\n"
+        "func (f *freelist) free() { f.allocate() }\n",
+    )
+    _write(
+        root,
+        "page.go",
+        "package bolt\n\n"
+        "type page struct{ id int }\n\n"
+        "type leafPageElement struct{ pos int }\n\n"
+        "func (p *page) node() *node { return &node{} }\n",
+    )
+    _write(
+        root,
+        "node.go",
+        "package bolt\n\n"
+        "type node struct{ bucket *Bucket }\n\n"
+        "func (n *node) spill() error { n.split(); return nil }\n\n"
+        "func (n *node) split() { n.splitTwo() }\n\n"
+        "func (n *node) splitTwo() {}\n\n"
+        "func (n *node) rebalance() { n.split() }\n",
+    )
+    _write(
+        root,
+        "bucket.go",
+        "package bolt\n\n"
+        "type Bucket struct{ tx *Tx }\n\n"
+        "type BucketStats struct{ KeyN int }\n\n"
+        "func (b *Bucket) spill() error { n := &node{bucket: b}; return n.spill() }\n\n"
+        "func (b *Bucket) rebalance() { n := &node{}; n.rebalance() }\n\n"
+        "func (s *BucketStats) Add(other BucketStats) {}\n",
+    )
+    _write(
+        root,
+        "tx.go",
+        "package bolt\n\n"
+        "type Tx struct {\n\tdb *DB\n\troot *Bucket\n\tstats TxStats\n}\n\n"
+        "type TxStats struct{ SpillTime int }\n\n"
+        "func (tx *Tx) Commit() error {\n\ttx.write()\n\ttx.root.spill()\n\ttx.root.rebalance()\n\treturn nil\n}\n\n"
+        "func (tx *Tx) write() error {\n\ttx.root.spill()\n\ttx.db.freelist.free()\n\ttx.db.freelist.allocate()\n\treturn nil\n}\n",
+    )
+    _write(
+        root,
+        "cursor.go",
+        "package bolt\n\n"
+        "type Cursor struct{ tx *Tx }\n\n"
+        "func (c *Cursor) seek() { c.keyValue() }\n\n"
+        "func (c *Cursor) keyValue() {}\n",
+    )
+    _write(
+        root,
+        "db_test.go",
+        'package bolt\n\nimport "testing"\n\nfunc TestOpen(t *testing.T) { Open("x") }\n',
+    )
+    _write(
+        root,
+        "cmd/bolt/main.go",
+        'package main\n\nimport (\n\t"fmt"\n\t"os"\n\t"flag"\n\t"io"\n\t"strings"\n\t"strconv"\n\t"time"\n\t"bytes"\n\t"errors"\n\t"encoding/binary"\n\t"github.com/acme/bolt"\n)\n\n'
+        "type PageCommand struct{}\n\n"
+        "func (c *PageCommand) Run() { fmt.Println(os.Args) }\n",
+    )
+    _write(
+        root,
+        "cmd/bolt/main_test.go",
+        'package main\n\nimport "testing"\n\nfunc TestRun(t *testing.T) {}\n',
+    )
+
+
+class MultiHopMechanismTest(unittest.TestCase):
+    def setUp(self) -> None:
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        _bolt_shaped_tree(self.tmp.name)
+        self.analyzer = languages.get("go")
+        self.inventory = self.analyzer.analyze(self.tmp.name)
+
+    def test_full_external_dependency_map_and_test_totals_are_consistent(self) -> None:
+        bolt = self.inventory["packages"]["bolt"]
+        self.assertGreater(len(bolt["depends_on"]), 8)
+        self.assertIn("unsafe", bolt["depends_on"])
+        self.assertNotIn("testing", bolt["depends_on"])
+        self.assertEqual(self.inventory["test_totals"]["files"], 2)
+        self.assertGreater(self.inventory["test_totals"]["lines"], 0)
+        stats = source_model.inventory_stats(self.inventory)
+        self.assertEqual((stats["packages"], stats["files"]), (2, 8))
+        self.assertEqual(stats["test_files"], 2)
+
+    def test_private_methods_and_cross_file_fields_resolve_multi_hop_paths(self) -> None:
+        bolt = self.inventory["packages"]["bolt"]
+        rows = bolt["paths"]
+        self.assertTrue(rows)
+        self.assertEqual([row for row in rows if row["broken_at"]], [])
+        commit = [row for row in rows if row["entry"] == "Commit"]
+        self.assertTrue(any(row["hops"] >= 2 for row in commit), commit)
+        names = {row["entry"] for row in rows} | {row["sink"].split(".")[-1] for row in rows}
+        for mechanism in ("Commit", "spill", "rebalance", "split", "allocate", "free", "seek"):
+            self.assertIn(mechanism, names)
+        self.assertIn("node.split", {row["sink"] for row in rows})
+        seek = [row for row in rows if row["entry"] == "seek"]
+        self.assertTrue(seek)
+        self.assertTrue(all(row["hops"] >= 1 for row in seek))
+        mechanism = source_coverage._mechanism_summary(self.inventory)
+        self.assertEqual(mechanism["broken"], 0)
+        self.assertGreater(mechanism["multi_hop"], 0)
+        self.assertEqual(mechanism["resolved_ratio"], 1.0)
+        summary = book_benchmark._coverage_summary(
+            {"status": "ok", "summary": {}, "counts": {}, "mechanism": mechanism}
+        )
+        self.assertEqual(summary["mechanism"]["paths"], mechanism["paths"])
+
+    def test_domain_chapters_group_mechanisms_not_type_sizes(self) -> None:
+        packages = {
+            "bolt": self.inventory["packages"]["bolt"],
+            "cmd/bolt": self.inventory["packages"]["cmd/bolt"],
+        }
+        plan = chapter_plan._deterministic_plan(packages)
+        groups = [{selector.split("@", 1)[-1] for selector in item["packages"]} for item in plan]
+        node_chapter = next(group for group in groups if "node" in group)
+        self.assertIn("page", node_chapter)
+        tx_chapter = next(group for group in groups if "Tx" in group)
+        self.assertIn("TxStats", tx_chapter)
+        db_chapter = next(group for group in groups if "DB" in group)
+        self.assertIn("freelist", db_chapter)
+        for item in plan:
+            self.assertNotIn("类型群", item["title"])
+            self.assertNotIn("主导的类型群", item["title"])
+        self.assertTrue(
+            any("机制" in item["title"] for item in plan if item["packages"][0].startswith("bolt@"))
+        )
+
+    def test_split_package_ownership_lists_every_owning_chapter(self) -> None:
+        mapping = {
+            "ch-1-bolt-db.md": ["bolt@DB", "bolt@Open"],
+            "ch-2-bolt-tx.md": ["bolt@Tx", "bolt@TxStats"],
+            "ch-3-bolt-node.md": ["bolt@node", "bolt@page"],
+        }
+        numbering = {
+            "ch-1-bolt-db.md": [1],
+            "ch-2-bolt-tx.md": [2],
+            "ch-3-bolt-node.md": [3],
+        }
+        owners = outline._chapter_owners(mapping, numbering, self.inventory["packages"])
+        self.assertEqual(owners[("bolt", "DB")], [1])
+        overview = {
+            "units": [
+                {"package": "bolt", "name": "Tx"},
+            ],
+            "paths": [
+                {"package": "bolt", "entry": "Tx.Commit", "sink": "DB.Open"},
+            ],
+        }
+        outline._annotate_overview(overview, owners)
+        self.assertEqual(overview["units"][0]["chapters"], [2])
+        from ingest import chapter_sections
+
+        with (
+            mock.patch.object(chapter_sections._config, "chapter_packages", return_value=mapping),
+            mock.patch.object(
+                chapter_sections._config,
+                "chapter_titles",
+                return_value={name: [f"章{index}"] for index, name in enumerate(mapping, 1)},
+            ),
+            mock.patch.object(
+                chapter_sections._config, "chapter_numbering", return_value=numbering
+            ),
+        ):
+            block = "\n".join(chapter_sections.cross_index_block(1, ["bolt"], 9))
+        self.assertIn("第2章", block)
+        self.assertIn("第3章", block)
+
+
+class GeneratedTextIntegrityTest(unittest.TestCase):
+    def test_llm_contract_rejects_boilerplate_absolute_claims_and_fragments(self) -> None:
+        facts = {"symbols": "Engine.start", "anchors": "Engine.go:8", "excerpts": "func start() {}"}
+        boiler = "本章的组件共同构成职责边界，Engine.start 与 Engine.go:8 说明协作。"
+        self.assertTrue(
+            any("boilerplate" in p for p in contract.check("architecture", boiler, facts))
+        )
+        absolute = "Engine.start 是唯一公开入口，见 Engine.go:8 与全局入口说明。"
+        self.assertTrue(
+            any("absolute/ranking" in p for p in contract.check("architecture", absolute, facts))
+        )
+        invented_dotted = "Engine.start 调用 Stats.Sub，坐标 Engine.go:8，说明撤销统计。"
+        self.assertTrue(
+            any("Stats.Sub" in p for p in contract.check("architecture", invented_dotted, facts))
+        )
+        fragment = "Engine.start 说明在这里：为什么："
+        self.assertTrue(
+            any("half-written" in p for p in contract.check("architecture", fragment, facts))
+        )
+
+    def test_fallbacks_have_no_generic_fillers_or_truncation_marks(self) -> None:
+        evidence = {
+            "packages": [
+                {
+                    "name": "bolt",
+                    "role_label": "基础层",
+                    "fan_in": 1,
+                    "internal_dependencies": 0,
+                    "external_dependencies": 16,
+                    "lines": 400,
+                    "files": 4,
+                }
+            ],
+            "units": [
+                {
+                    "name": "Tx",
+                    "package": "bolt",
+                    "kind": "type",
+                    "lines": 200,
+                    "public_api": 19,
+                    "call_degree": 4,
+                    "symbol": "Tx.Commit",
+                    "anchor": "tx.go:20",
+                    "declaration_anchor": "tx.go:10",
+                    "anchors": ["tx.go:20"],
+                    "summary": "Tx represents a transaction on the database.",
+                    "api": ["Commit", "Rollback"],
+                }
+            ],
+            "paths": [
+                {
+                    "entry": "Commit",
+                    "entry_anchor": "tx.go:10",
+                    "sink": "freelist.allocate",
+                    "sink_anchor": "freelist.go:8",
+                    "hops": 3,
+                }
+            ],
+            "path_count": 12,
+            "dependencies": [],
+            "dependency_counts": {"internal": 0, "external": 16, "total": 16},
+            "invariants": [],
+            "failures": [],
+        }
+        texts = [
+            design_fallbacks.synthesis_fallback(evidence),
+            design_fallbacks.flows_fallback(evidence),
+            design_fallbacks.tradeoffs_fallback(evidence),
+        ]
+        for text in texts:
+            self.assertNotIn("…", text)
+            for phrase in (
+                "共同构成",
+                "职责摘要与接口是理解",
+                "设计取舍与风险集中在",
+                "流程约束与失败点落在",
+                "权衡集中在约束与失败处理",
+            ):
+                self.assertNotIn(phrase, text)
+        self.assertIn("freelist.allocate", texts[1])
+
+    def test_figures_and_api_sections_remove_truncation_placeholders(self) -> None:
+        packages = {
+            "bolt": {
+                "lines": 400,
+                "files": 2,
+                "depends_on": {f"pkg{i}": i for i in range(1, 9)},
+                "key_classes": [
+                    {
+                        "name": f"VeryLongTypeName{i}",
+                        "kind": "type",
+                        "lines": 100 - i,
+                        "public_methods": 1,
+                        "rel": f"pkg{i}go.go",
+                        "file": f"pkg{i}go.go",
+                        "api": ["Run"],
+                        "api_lines": {"Run": 1},
+                    }
+                    for i in range(1, 5)
+                ],
+                "paths": [],
+            }
+        }
+        for fig in architecture.figures(packages, width=60).values():
+            joined = "\n".join(fig.ascii)
+            self.assertNotIn("…", joined)
+            self.assertNotIn("其余", joined)
+        api_text = "\n".join(
+            api_sections.api_section(
+                2,
+                {
+                    "facts": {"take": 4},
+                    "pkgs_sorted": list(packages.items()),
+                },
+                tpl=lambda _k, fallback, **kw: fallback.format(**kw),
+                table=lambda headers, rows: [",".join(headers)],
+                mark=lambda _name, lines: lines,
+                dep_count=lambda _info: 0,
+                max_rows=20,
+            )
+        )
+        self.assertNotIn("§2 的候选单元表", api_text)
+        self.assertIn("§2.2 的候选单元表", api_text)
+        self.assertIn("§2.3.3", api_text)
+
+
+if __name__ == "__main__":
+    unittest.main()

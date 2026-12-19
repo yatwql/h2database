@@ -216,5 +216,82 @@ class ProseContractTest(FixtureCase):
             self.assertTrue(json.loads(fh.readline())["accepted"])
 
 
+class EvidenceFaithfulnessTest(FixtureCase):
+    """Replies must stay inside facts/excerpts and end as complete sentences."""
+
+    def test_unknown_identifiers_are_rejected(self):
+        contract = self.module("_llm_contract")
+        facts = {
+            "symbols": "Engine.Start",
+            "anchors": "src/Engine.java:8",
+            "excerpts": "public void start() { run(); }",
+        }
+        text = "Engine.Start 先调用 CompactCommand 并复用 BenchResults 完成调度。"
+        problems = contract.check("architecture", text, facts)
+        self.assertTrue(any("identifiers absent" in p for p in problems), problems)
+        self.assertIn("CompactCommand", " ".join(problems))
+
+    def test_an_unclosed_bracket_or_backtick_is_rejected(self):
+        contract = self.module("_llm_contract")
+        facts = {"symbols": "Engine.Start", "anchors": "src/Engine.java:8", "excerpts": "void start() {}"}
+        unbalanced = "Engine.Start 的处理（见 `src/Engine.java:8` 尚未闭合。"
+        problems = contract.check("architecture", unbalanced, facts)
+        self.assertTrue(any("unbalanced" in p for p in problems), problems)
+
+    def test_walkthrough_without_an_excerpt_uses_deterministic_facts(self):
+        design = self.module("design_sections")
+        packages = [
+            (
+                "pkg.core",
+                {
+                    "key_classes": [
+                        {
+                            "name": "Engine",
+                            "kind": "type",
+                            "lines": 90,
+                            "public_methods": 1,
+                            "api": ["start"],
+                            "api_lines": {"start": 8},
+                            "rel": "src/Engine.java",
+                            "line": 3,
+                            "summary": "核心引擎",
+                        }
+                    ]
+                },
+            )
+        ]
+        called: list[dict] = []
+
+        def fail_prose(*args, **kwargs):
+            called.append(kwargs)
+            raise AssertionError("LLM must not be called without an excerpt")
+
+        paragraphs = design.walkthrough_paragraphs(
+            1, packages, enabled=True, prose_fn=fail_prose, excerpt_fn=lambda _unit: "", limit=2
+        )
+        self.assertEqual(called, [])
+        self.assertTrue(paragraphs)
+        self.assertIn("Engine", paragraphs[0])
+        self.assertIn("src/Engine.java:3", paragraphs[0])
+
+    def test_truncation_keeps_only_complete_sentences_and_never_cuts_mid_clause(self):
+        contract = self.module("_llm_contract")
+        facts = {"symbols": "Engine.Start", "anchors": "src/Engine.java:8"}
+        sentence = "Engine.Start 打开入口并检查参数，" + "随后沿调用链推进" * 12 + "。"
+        raw = sentence * 30
+        cleaned = contract.clean_reply(raw, "section", facts)
+        self.assertLessEqual(len(cleaned), contract.contract("section")["max_chars"])
+        self.assertTrue(cleaned.endswith("。"))
+        self.assertTrue(contract.balanced_text(cleaned))
+        unbounded = "Engine.Start " + "没有句读的超长片段" * 400
+        self.assertEqual(contract.clean_reply(unbounded, "section", facts), "")
+
+    def test_a_closing_sentence_boundary_is_required(self):
+        contract = self.module("_llm_contract")
+        facts = {"symbols": "Engine.Start", "anchors": "src/Engine.java:8", "excerpts": "void start() {}"}
+        problems = contract.check("architecture", "Engine.Start 的说明停在半句，没有收尾", facts)
+        self.assertTrue(any("sentence boundary" in p for p in problems), problems)
+
+
 if __name__ == "__main__":
     unittest.main()

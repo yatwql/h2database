@@ -78,6 +78,9 @@
      "type": "IllegalStateException"
     }
    ],
+   "file_lines": {
+    "src/main/kotlin/com/example/Widget.kt": 26
+   },
    "files": 1,
    "invariants": [
     {
@@ -113,6 +116,10 @@
    ],
    "summary": "A widget that renders one row of the table."
   }
+ },
+ "test_totals": {
+  "files": 0,
+  "lines": 0
  },
  "totals": {
   "files": 1,

@@ -442,9 +442,10 @@ class RiskSectionTest(SectionsCase):
         self.assertIn("由 never / must 这组词匹配而来", text)
         self.assertIn("不是源码里全部的不变量", text)
 
-    def test_a_long_cell_says_that_it_was_cut(self):
+    def test_a_long_cell_does_not_claim_a_truncation_placeholder(self):
         text = self.text({"org.example": self.with_rows(package(80), failures=self.rows(1))})
-        self.assertIn("按词截断，以 `…` 结尾", text)
+        self.assertNotIn("…", text)
+        self.assertIn("下表全部列出", text)
 
     def test_the_skeleton_marks_both_blocks_under_their_own_headings(self):
         packages = {"org.example": self.with_rows(package(80), failures=self.rows(1))}

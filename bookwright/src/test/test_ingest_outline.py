@@ -160,8 +160,13 @@ class OutlineTest(unittest.TestCase):
         self.assertEqual(set(first["packages"]), {"bolt"})
         self.assertEqual([c["name"] for c in first["packages"]["bolt"]["key_classes"]], ["DB"])
         self.assertEqual([c["name"] for c in second["packages"]["bolt"]["key_classes"]], ["Tx"])
-        self.assertEqual(first["packages"]["bolt"]["lines"], 60)
-        self.assertEqual(second["packages"]["bolt"]["lines"], 40)
+        # A unit-split chapter keeps the package's real size; the selected span is
+        # recorded separately so chapters and the overview agree on 100 lines/1 file.
+        self.assertEqual(first["packages"]["bolt"]["lines"], 100)
+        self.assertEqual(second["packages"]["bolt"]["lines"], 100)
+        self.assertEqual(first["packages"]["bolt"]["files"], 1)
+        self.assertEqual(first["packages"]["bolt"]["selected_lines"], 60)
+        self.assertEqual(second["packages"]["bolt"]["selected_lines"], 40)
         self.assertEqual(len(first["packages"]["bolt"]["failures"]), 1)
         self.assertEqual(second["packages"]["bolt"]["failures"], [])
         self.assertEqual(outline["ownership_conflicts"], {})

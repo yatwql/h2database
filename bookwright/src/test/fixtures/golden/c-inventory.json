@@ -27,6 +27,9 @@
    ],
    "depends_on": {},
    "failures": [],
+   "file_lines": {
+    "include/common.h": 8
+   },
    "files": 1,
    "invariants": [],
    "lines": 8,
@@ -116,6 +119,10 @@
      "type": "abort"
     }
    ],
+   "file_lines": {
+    "src/widget.c": 21,
+    "src/widget.h": 23
+   },
    "files": 2,
    "invariants": [
     {
@@ -165,6 +172,9 @@
     "src": 1
    },
    "failures": [],
+   "file_lines": {
+    "tools/run.c": 8
+   },
    "files": 1,
    "invariants": [],
    "lines": 8,
@@ -175,6 +185,10 @@
    ],
    "summary": ""
   }
+ },
+ "test_totals": {
+  "files": 0,
+  "lines": 0
  },
  "totals": {
   "files": 4,

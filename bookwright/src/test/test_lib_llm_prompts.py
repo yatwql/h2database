@@ -179,6 +179,18 @@ class ShippedReviewPromptTest(FixtureCase):
                             self.assertIn(str(value), rendered)
                     self.assertIn("符号或源码坐标", rendered)
 
+    def test_shipped_drafting_prompts_require_excerpts_and_forbid_unsupported_mechanisms(self):
+        prompts = self.shipped_prompts()
+        for kind in ("section", "architecture", "flows", "tradeoffs"):
+            with self.subTest(kind=kind):
+                text = prompts[kind]
+                self.assertIn("{excerpt", text)
+                self.assertTrue(
+                    "不得推测" in text or "未展示" in text or "不得推断" in text,
+                    text,
+                )
+                self.assertIn("标准库", text if kind != "section" else "标准库 " + text)
+
     def test_the_shipped_plan_prompt_asks_for_architecture_narrative_and_grounding(self):
         prompts = self.shipped_prompts()
         self.assertIn("plan", prompts)

@@ -162,7 +162,7 @@ class TestAnalyzers(unittest.TestCase):
         app = inventory["packages"]["app"]
         self.assertIn("fmt", app["depends_on"])
         self.assertNotIn("testing", app["depends_on"])
-        self.assertEqual(app["files"], 2)
+        self.assertEqual(app["files"], 1)
 
     def test_go_internal_module_import_survives_the_dependency_cap(self):
         root = os.path.join(self.tmp.name, "modtree")
@@ -911,7 +911,7 @@ class JavaAnalyzerBranchesTest(unittest.TestCase):
         inventory = self.analyzer.analyze(root)
         packages = inventory["packages"]
         self.assertIn("org.example", packages)
-        self.assertIn("org.example.__test__", packages)
+        self.assertNotIn("org.example.__test__", packages)
         self.assertEqual(packages["org.example"]["files"], 1)
         self.assertNotIn(
             "WidgetTest", [unit["name"] for unit in packages["org.example"]["classes"]]

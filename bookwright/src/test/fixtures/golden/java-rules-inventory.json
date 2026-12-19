@@ -58,6 +58,10 @@
      "type": "IllegalStateException"
     }
    ],
+   "file_lines": {
+    "org/example/Helper.java": 12,
+    "org/example/Store.java": 20
+   },
    "files": 2,
    "invariants": [
     {
@@ -93,6 +97,10 @@
    ],
    "summary": ""
   }
+ },
+ "test_totals": {
+  "files": 0,
+  "lines": 0
  },
  "totals": {
   "files": 2,

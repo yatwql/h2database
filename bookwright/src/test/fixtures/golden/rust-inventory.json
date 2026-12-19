@@ -129,6 +129,10 @@
      "type": "panic"
     }
    ],
+   "file_lines": {
+    "src/core.rs": 27,
+    "src/lib.rs": 16
+   },
    "files": 2,
    "invariants": [
     {
@@ -175,6 +179,10 @@
    ],
    "summary": "Example crate used by the language-analyzer tests."
   }
+ },
+ "test_totals": {
+  "files": 0,
+  "lines": 0
  },
  "totals": {
   "files": 2,

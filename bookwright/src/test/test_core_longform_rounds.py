@@ -427,6 +427,119 @@ class LongformRoundsTest(unittest.TestCase):
         self.assertIn("model call failed", " ".join(last["problems"]))
         self.assertEqual(_fixture.digest(self.ch1), before)
 
+    def _write_marked_chapter(self, suffix: str = "") -> None:
+        text = (
+            "# 第1章 示例总览\n\n"
+            "人工撰写的导入段落。\n\n"
+            "## 1.5 经典设计与风险要点\n\n"
+            "<!-- longform:architecture -->\n"
+            "旧草稿正文，等待审稿后的新文本替换。\n"
+            "<!-- /longform:architecture -->\n\n"
+            "**核心类型与证据坐标**\n\n"
+            "- `Engine`。\n"
+            f"{suffix}"
+        )
+        with open(self.ch1, "w", encoding="utf-8") as fh:
+            fh.write(text)
+
+    def test_apply_is_off_by_default_and_reports_read_only(self):
+        self._write_marked_chapter()
+        before = _fixture.digest(self.ch1)
+        code, _out, _err, _calls = self.run_rounds(
+            "--chapter",
+            "ch1-test.md",
+            "--section",
+            "architecture",
+            "--rounds",
+            "1",
+            "--json",
+            replies=[_draft(), _reply([]), _reply([]), _reply([])],
+        )
+        self.assertEqual(code, 0)
+        report = self.read_report()
+        self.assertTrue(report["read_only"])
+        self.assertFalse(report["apply"]["requested"])
+        self.assertEqual(report["apply"]["applied"], [])
+        self.assertEqual(_fixture.digest(self.ch1), before)
+
+    def test_apply_writes_accepted_draft_into_marked_section_with_backup(self):
+        self._write_marked_chapter()
+        with mock.patch.object(self.mod, "_post_edit_gates", return_value=[]):
+            code, out, err, _calls = self.run_rounds(
+                "--chapter",
+                "ch1-test.md",
+                "--section",
+                "architecture",
+                "--rounds",
+                "1",
+                "--apply",
+                "--json",
+                replies=[_draft(), _reply([]), _reply([]), _reply([])],
+            )
+        self.assertEqual(code, 0, err or out[-300:])
+        report = self.read_report()
+        self.assertFalse(report["read_only"])
+        self.assertEqual(report["apply"]["status"], "applied")
+        self.assertEqual(len(report["apply"]["applied"]), 1)
+        applied = report["apply"]["applied"][0]
+        self.assertEqual(applied["file"], "ch1-test.md")
+        self.assertEqual(applied["section"], "经典设计与风险要点")
+        self.assertEqual(applied["method"], "marker")
+        backup = os.path.join(self.root, report["apply"]["backups"][0])
+        self.assertTrue(os.path.isfile(backup))
+        text = open(self.ch1, encoding="utf-8").read()
+        self.assertIn("人工撰写的导入段落", text)
+        self.assertIn("<!-- longform:architecture -->", text)
+        self.assertIn("<!-- /longform:architecture -->", text)
+        self.assertIn("Engine.java:8", text)
+        self.assertNotIn("旧草稿正文", text)
+        self.assertIn("旧草稿正文", open(backup, encoding="utf-8").read())
+
+    def test_apply_rejects_an_invalid_citation_and_leaves_manuscript_untouched(self):
+        self._write_marked_chapter()
+        before = _fixture.digest(self.ch1)
+        with mock.patch.object(self.mod, "_post_edit_gates", return_value=[]):
+            code, _out, _err, _calls = self.run_rounds(
+                "--chapter",
+                "ch1-test.md",
+                "--section",
+                "architecture",
+                "--rounds",
+                "1",
+                "--apply",
+                "--json",
+                replies=[_draft("org/example/core/Engine.java:999")],
+            )
+        self.assertEqual(code, 1)
+        report = self.read_report()
+        self.assertEqual(report["apply"]["applied"], [])
+        self.assertEqual(report["apply"]["backups"], [])
+        self.assertEqual(_fixture.digest(self.ch1), before)
+        self.assertIn("citations absent from the evidence", report["errors"][0]["reason"])
+
+    def test_apply_rolls_back_and_records_gate_failure(self):
+        self._write_marked_chapter()
+        before = _fixture.digest(self.ch1)
+        with mock.patch.object(self.mod, "_post_edit_gates", return_value=["source_refs: invalid"]):
+            code, out, _err, _calls = self.run_rounds(
+                "--chapter",
+                "ch1-test.md",
+                "--section",
+                "architecture",
+                "--rounds",
+                "1",
+                "--apply",
+                "--json",
+                replies=[_draft(), _reply([]), _reply([]), _reply([])],
+            )
+        self.assertEqual(code, 1, out[-300:])
+        report = self.read_report()
+        self.assertEqual(report["apply"]["status"], "rolled_back")
+        self.assertEqual(report["apply"]["applied"], [])
+        self.assertEqual(_fixture.digest(self.ch1), before)
+        self.assertTrue(os.path.isfile(os.path.join(self.root, report["apply"]["backups"][0])))
+        self.assertIn("post-edit gates failed", report["errors"][-1]["reason"])
+
     def test_an_unusable_review_reply_is_recorded_and_other_lenses_still_run(self):
         code, out, _err, calls = self.run_rounds(
             "--chapter",

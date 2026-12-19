@@ -71,12 +71,21 @@ class ProseSwitchTest(unittest.TestCase):
         text = self.drafted("- 第一条\n- 第二条\n", {"single_paragraph": False, "max_chars": 600})
         self.assertEqual(text.splitlines(), ["- 第一条", "- 第二条"])
 
-    def test_a_list_task_is_cut_at_its_own_budget_not_the_paragraph_limit(self):
+    def test_a_list_task_keeps_complete_items_within_its_own_budget(self):
         limit = self.body.PROSE_LIMIT + 100
+        first = "- " + "可" * 40
+        second = "- " + "长" * 400
         text = self.drafted(
-            "- " + "长" * 400 + "\n", {"single_paragraph": False, "max_chars": limit}
+            first + "\n" + second + "\n", {"single_paragraph": False, "max_chars": limit}
         )
-        self.assertEqual(len(text), limit)
+        self.assertEqual(text, first)
+        self.assertLessEqual(len(text), limit)
+        # An item larger than the budget is never cut mid-item; the deterministic fallback
+        # is used instead of a truncated fragment.
+        only_overlong = self.drafted(
+            second + "\n", {"single_paragraph": False, "max_chars": limit}
+        )
+        self.assertEqual(only_overlong, "确定性小结")
 
     def test_a_paragraph_task_flattens_the_items_it_gets(self):
         text = self.drafted("- 第一条\n- 第二条\n", {"single_paragraph": True, "max_chars": 600})

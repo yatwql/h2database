@@ -32,8 +32,8 @@ class GoCallsTest(unittest.TestCase):
 
     def test_provable_cross_type_call_records_a_row_and_resolves_a_path(self):
         path = self.write(
-            "demo/widget.go",
-            "package demo\n\n"
+            "widget/widget.go",
+            "package widget\n\n"
             "type Widget struct{}\n\n"
             "type Gadget struct{}\n\n"
             "func (g *Gadget) Work() {}\n\n"
@@ -52,7 +52,7 @@ class GoCallsTest(unittest.TestCase):
         self.assertEqual(os.path.basename(row["rel"]), "widget.go")
 
         inventory = self.analyzer.analyze(self.tmp.name)
-        paths = inventory["packages"]["demo"]["paths"]
+        paths = inventory["packages"]["widget"]["paths"]
         self.assertEqual(len(paths), 1)
         self.assertEqual(
             (
@@ -132,7 +132,7 @@ class GoCallsTest(unittest.TestCase):
         module = self.analyzer.parse(path)
         self.assertEqual(module.calls, [])
 
-    def test_same_type_calls_are_excluded(self):
+    def test_same_type_calls_are_recorded_but_direct_recursion_is_not(self):
         path = self.write(
             "demo/same.go",
             "package demo\n\n"
@@ -141,11 +141,15 @@ class GoCallsTest(unittest.TestCase):
             "\tw.Helper()\n"
             "\tother := &Widget{}\n"
             "\tother.Helper()\n"
+            "\tw.Run()\n"
             "}\n\n"
             "func (w *Widget) Helper() {}\n",
         )
         module = self.analyzer.parse(path)
-        self.assertEqual(module.calls, [])
+        self.assertEqual(
+            [(row["entry"], row["call"], row["line"]) for row in module.calls],
+            [("Run", "Widget.Helper", 6), ("Run", "Widget.Helper", 8)],
+        )
 
 
 if __name__ == "__main__":

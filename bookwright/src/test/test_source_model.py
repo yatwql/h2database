@@ -230,15 +230,18 @@ class SourceModelTest(unittest.TestCase):
         self.assertEqual(evidence["summary"], "Engine starts a session.")
         self.assertIn("core/engine.go:12", evidence["anchors"])
 
-    def test_evidence_anchor_prefers_the_type_declaration_line(self):
+    def test_evidence_anchor_pairs_method_symbols_with_their_own_lines(self):
         engine = copy.deepcopy(
             next(unit for unit in self.model.units.values() if unit["name"] == "Engine")
         )
         engine["line"] = 7
         evidence = source_model.evidence_for_unit(engine, package="core")
-        self.assertEqual(evidence["anchor"], "core/engine.go:7")
-        self.assertEqual(evidence["anchors"][0], "core/engine.go:7")
+        self.assertEqual(evidence["symbol"], "Engine.Open")
+        self.assertEqual(evidence["anchor"], "core/engine.go:12")
+        self.assertEqual(evidence["declaration_anchor"], "core/engine.go:7")
         self.assertIn("core/engine.go:12", evidence["anchors"])
+        self.assertIn("core/engine.go:7", evidence["anchors"])
+        self.assertEqual(evidence["api_anchors"]["Run"], "core/engine.go:30")
 
     def test_dependency_edges_resolve_full_module_paths_and_skip_test_packages(self):
         model = source_model.SourceModel(

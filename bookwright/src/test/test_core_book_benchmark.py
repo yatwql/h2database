@@ -23,6 +23,7 @@ GATE_NAMES = {
     "book_score",
     "source_coverage",
     "source_refs",
+    "book_consistency",
     "longform_rounds",
 }
 

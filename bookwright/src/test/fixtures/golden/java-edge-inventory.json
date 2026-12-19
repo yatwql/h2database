@@ -50,6 +50,10 @@
      "type": "IllegalStateException"
     }
    ],
+   "file_lines": {
+    "org/example/Edge.java": 32,
+    "org/example/package-info.java": 5
+   },
    "files": 2,
    "invariants": [
     {
@@ -85,6 +89,10 @@
    ],
    "summary": "Edge package docs that must speak for the package."
   }
+ },
+ "test_totals": {
+  "files": 0,
+  "lines": 0
  },
  "totals": {
   "files": 2,

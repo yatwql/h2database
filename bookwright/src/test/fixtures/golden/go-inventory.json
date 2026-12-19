@@ -72,6 +72,9 @@
      "type": "panic"
     }
    ],
+   "file_lines": {
+    "pkg/widget/widget.go": 22
+   },
    "files": 1,
    "invariants": [
     {
@@ -90,6 +93,10 @@
    ],
    "summary": "Package widget renders table rows."
   }
+ },
+ "test_totals": {
+  "files": 0,
+  "lines": 0
  },
  "totals": {
   "files": 1,

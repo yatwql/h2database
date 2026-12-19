@@ -50,6 +50,10 @@
     "pkg.core": 1
    },
    "failures": [],
+   "file_lines": {
+    "pkg/__init__.py": 2,
+    "pkg/widget.py": 22
+   },
    "files": 2,
    "invariants": [],
    "lines": 24,
@@ -144,6 +148,10 @@
      "type": "RuntimeError"
     }
    ],
+   "file_lines": {
+    "pkg/core/__init__.py": 2,
+    "pkg/core/engine.py": 28
+   },
    "files": 2,
    "invariants": [
     {
@@ -181,6 +189,10 @@
    ],
    "summary": "Core engine of the example package."
   }
+ },
+ "test_totals": {
+  "files": 0,
+  "lines": 0
  },
  "totals": {
   "files": 4,
