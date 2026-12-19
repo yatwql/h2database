@@ -84,7 +84,9 @@
   "min_figures_per_section": 2,
   "min_figure_coverage_pct": 95,
   "table_fixed_from_cols": 3,
-  "perf_history_runs": 200
+  "perf_history_runs": 200,
+  "narrative_ratio_min": 0,
+  "mechanism_sections_min": 0
  },
  "generation": {
   "max_packages_per_table": 12,
@@ -93,7 +95,8 @@
   "exercises_per_chapter": 4,
   "checklist_items": 5,
   "max_walkthrough_units": 6,
-  "max_flow_paths": 8
+  "max_flow_paths": 8,
+  "max_mechanism_overviews": 3
  },
  "thresholds": {
   "exercises_min_total": 50,

@@ -1,4 +1,4 @@
 {
-  "version": 6,
+  "version": 7,
   "note": "Version of the packaged default template/config package. A book records the version it last synced in book.toml [toolchain] template_version."
 }
