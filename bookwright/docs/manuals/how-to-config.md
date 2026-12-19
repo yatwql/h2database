@@ -292,7 +292,7 @@ python bookwright/src/python/audit/editorial.py --update-baseline  # 审过之�
 
 ```toml
 [toolchain]
-template_version = 5
+template_version = 6
 book_vocabulary = ["<类型名>", "<组件名>", "<书名>"]
 ```
 

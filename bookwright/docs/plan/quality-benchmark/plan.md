@@ -1,6 +1,6 @@
 # 陌生仓库成书质量基准与迭代打磨（plan-118）
 
-> **状态：进行中**（最新 r7 确定性复跑、SkyWalking 压力语料与工具链自身 `src/python` 语料记录在“打磨后确定性全语料复跑与压力语料”小节；最后一批通用修复后仍需一次全量确定性复跑确认）——基准协议、自动报告工具、语料放置口径、人工评分表、首次 boltdb 受控实验与打磨修复、Go/Java/Python 中/大型语料确定性基线与 boltdb LLM 受控实验（含长文审稿）已完成；跨仓库 P0/P1 缺陷已修复并复跑六个确定性语料（全部覆盖 100% / `book_score` 100 / 9-9 门禁），C 真实验证树（`data/tmp/c`，3 个 `.c` 文件 / 3,148 `wc -l` 行）已完成端到端确定性基准与适配器修复（报告两次复跑一致）；boltdb 真实 provider LLM 受控复跑与 rubric 内部自评已完成（生成草稿接受 54/54、自动长文已触发但 review/high thinking 仍失败、兜底长文 6 任务/24 调用/86 findings、内部自评 78/100）；近期打磨已修复 provider 会话头/默认路由、thinking 高预算降级与重试、错误包零费用记账、类型声明行锚点、Go 依赖图与生成散文去重，boltdb/fastapi/django 确定性复跑仍为覆盖 100% / `book_score` 100 / 门禁 9/9；最新补充 provider 配置默认路由（`deepseek-main`）与字面量清理、真实 provider boltdb 完整 LLM 复跑（自动长文 94 findings/0 errors、门禁 10/10、82 行/113,270 token/¥1.926663/240s）、确定性 r6 回归与 Python 真实树 `data/tmp/python`（retype）验收（产物目录修剪后 20 包/139 文件/20,009 行，覆盖 100%/门禁 9/9、`book_score` 96.2）、练习去重/占位符号/依赖自匹配修复与 `book_quality` 读数入基准报告；新增 Rust 真实树 `data/tmp/rust`（toydb）验收与适配器修复（两次确定基准一致：7 章/2,928 非空行/1,089 坐标/覆盖 100%/`book_score` 100/门禁 10/10），`source_refs` 增路径后缀消歧并纳入基准门禁；仍开双盲人工评分、LLM 两次完整复跑稳定性、超大章数/体积复核与 Python 2 章/污染误报/C 调用边等缺口。
+> **状态：进行中**（最新 r7 确定性复跑、SkyWalking 压力语料与工具链自身 `src/python` 语料记录在“打磨后确定性全语料复跑与压力语料”小节；最后一批通用修复后仍需一次全量确定性复跑确认）——基准协议、自动报告工具、语料放置口径、人工评分表、首次 boltdb 受控实验与打磨修复、Go/Java/Python 中/大型语料确定性基线与 boltdb LLM 受控实验（含长文审稿）已完成；跨仓库 P0/P1 缺陷已修复并复跑六个确定性语料（全部覆盖 100% / `book_score` 100 / 9-9 门禁），C 真实验证树（`data/tmp/c`，3 个 `.c` 文件 / 3,148 `wc -l` 行）已完成端到端确定性基准与适配器修复（报告两次复跑一致）；boltdb 真实 provider LLM 受控复跑与 rubric 内部自评已完成（生成草稿接受 54/54、自动长文已触发但 review/high thinking 仍失败、兜底长文 6 任务/24 调用/86 findings、内部自评 78/100）；近期打磨已修复 provider 会话头/默认路由、thinking 高预算降级与重试、错误包零费用记账、类型声明行锚点、Go 依赖图与生成散文去重，boltdb/fastapi/django 确定性复跑仍为覆盖 100% / `book_score` 100 / 门禁 9/9；最新补充 provider 配置默认路由（`deepseek-main`）与字面量清理、真实 provider boltdb 完整 LLM 复跑（自动长文 94 findings/0 errors、门禁 10/10、82 行/113,270 token/¥1.926663/240s）、确定性 r6 回归与 Python 真实树 `data/tmp/python`（retype）验收（产物目录修剪后 20 包/139 文件/20,009 行，覆盖 100%/门禁 9/9、`book_score` 96.2）、练习去重/占位符号/依赖自匹配修复与 `book_quality` 读数入基准报告；新增 Rust 真实树 `data/tmp/rust`（toydb）验收与适配器修复（两次确定基准一致：7 章/2,928 非空行/1,089 坐标/覆盖 100%/`book_score` 100/门禁 10/10），`source_refs` 增路径后缀消歧并纳入基准门禁；plan-119 双盲人工评分未通过（41.0/95 与 47/95），plan-125 整改后已完成确定性 r9 四语料复跑与两次完整 LLM 复跑（`plan125-llm-{a,b}.json`，A 10/11 门禁、B 11/11 门禁，详见文末小节）；仍开两名独立盲评者复评、A 长文契约误拒、残留摘要截断、超大章数/体积复核与 Python 2 章/污染误报/C 调用边等缺口。
 >
 > 软件：bookwright — 源码分析成书工具 v0.10-dev
 > 版本：v0.10-dev
@@ -292,11 +292,102 @@ C 适配器修复（`ingest/languages/c.py` + `ingest/api_sections.py`，黄金�
 - **工具链自身语料**（`toolchain-r7-{a,b}.json`，两份 `metrics` 一致）：`src/python` 258 个 `.py` / 85,452 行（不含 `src/test`、`books/`、`data/tmp/`、`docs/`）；清单 9 包/1,781 单元/1,862 API，覆盖 100.0%；1/1 章、4,334 非空行（叙述 3,950 / 代码 176）、34 小节、6 图、16 表、3,776 坐标；`book_score` 92.0（覆盖 40/40、跨章引用 12/20 因单章 0 引用、空壳图 15/15、污染 15/15、深度 10/10）；门禁 9/10（`crossrefs` 失败：`ch1(0)`）；耗时 3.30s/3.27s；`metrics.quality` 平均句长 1012.4（生成段超长句）、超长行 9、练习 4、章长 4,334、坐标 3,776、术语 0；`package_prefix` 未传为空。暴露缺口：全部生产包为一个连通分量时整库塌缩成单章（4,334 行）且单章无法满足跨章引用最小 2；Python 工具链自身层级包以 `lib`/`core` 等为顶层包名、未带 `src.python` 前缀（源根为 `src/python`），`package_prefix` 需显式传入或由基准通用推导。自审另行记录待修项（此处只登记未改）：`check_architecture.source_names` 取 `src_main` 首段 `src`，对 `src_*` 产生误报/自词汇；`source_model.is_test_unit` 按文件名把 `test_report.py`、`audit/test_redundancy.py` 当测试文件，应要求测试路径段；`Unit.as_dict` 的 `api`/`api_lines` 24 条上限截掉 `Config` 等大类方法；Python 依赖把 `__future__` 计为顶层外部依赖；`source_refs` 的 Python 类/成员声明未验证（只按文件基名索引）。
 - 上述通用修复（均带测试）：`lib/_sourceclass.py` 将 `testing` 段与 `_testing`/`-testing` 后缀列为非生产、Java `Test/Tests/IT/Spec.java` 文件名按原大小写识别为测试；Java `package_of(root, path)` 把 `src/test` 等非生产路径的源文件拆入 `<package>.__test__` 变体包，防止测试文件行数/导入污染生产包；`Analyzer.analyze` 一次性构建方法与调用者索引传给 `resolve_paths`，并把每包断点行限制为 16 条；`scaffold.set_package_prefix` 与 `book_benchmark --package-prefix` 记录绑定前缀；`book_benchmark` 门禁超时改为 `[toolchain] step_timeout_s`（可 `--gate-timeout` 覆盖）并在 `protocol.gate_timeout_s`/每门禁 `limit_s` 记录；`source_refs` 增加根相对路径精确匹配（修复 caddy 112 处同名基名歧义）并修复成员声明漂移报告（`MemberClaim.doc_line`/`method`）；`chapter_body` 阅读路径改为通用“包入口说明”；`_sourceclass` 产物目录补 `generated`/`out`。
 
+### r7 质量缺口收口（plan-123，2026-12-19）
+
+按确定性协议（`core/book_benchmark.py --scaffold --source … --generate deterministic`，临时书跑完清理）复跑 boltdb、C `data/tmp/c`、Rust toydb、Python retype、Prometheus、Django、SkyWalking；报告/读数落在 `data/tmp/benchmarks/`（前缀 `plan123-r8-`）。质量读数前后对照（前取上表 r7 报告）：
+
+| 语料 | 平均句长 | 超长行 | 术语最少（前→后） | 质量 `problems` | 章/章长（后） |
+| --- | --- | --- | --- | --- | --- |
+| boltdb | 69.4 → 32.9 | 17 → 0 | 0 → 6 | 2 → 0 | 5 章，344–470 |
+| C | 107.2 → 29.5 | 6 → 0 | 0 → 6 | 2 → 0 | 2 章，266–505 |
+| Rust toydb | 86.8 → 32.4 | 66 → 0 | 0 → 6 | 2 → 0 | 7 章，354–523 |
+| Python retype | 157.7 → 29.9 | 10 → 0 | 0 → 6 | 4 → 0 | 6 章，321–529（原 2 章 127–1028） |
+| Go Prometheus | 106.2 → 33.6 | 730 → 0 | 0 → 6 | 2 → 0 | 64 章，291–855（均 412；原 272–1548 均 379） |
+| Python Django | 144.1 → 33.8 | 845 → 0 | 0 → 6 | 2 → 0 | 64 章，314–1010（均 509；原 290–984 均 482） |
+| Java SkyWalking | 235.4 → 41.3 | 8846 → 6 | 0 → 6 | 2 → 0 | 64 章，384–892（均 605；原 332–835 均 553） |
+
+实现与决定：
+
+- **术语表**：`ingest/back_glossary.py` 从 outline 包/单元摘要与章节实际文本生成有界条目（每章目标 6 条、总量上限 480/按章数放宽至 1200），带源码摘要与真实章节引用，保留人工条目；`chapters.py` 章节生成后自动执行，脚手架骨架标注自动补全。
+- **可读性**：`lib/_prose_format.py` 分句/折行并保护表格、围栏、标题、图注、内联代码、坐标与 `第N章《…》` 标题；`_llm_contract.clean_reply` 与 `_prose_dedupe` 接入；确定性模板缩短句子、截断长摘要与长包清单；`lib/_sentences.py` 让每个列表项独立成句并跳过参考索引行，`_mdutil.reference_only`/`long_line_prose` 统一识别参考行与单个超预算源码路径行。
+- **章规划与 64 章复核**：`ingest/chapter_groups.py` 把超过 2 倍均衡份额的依赖分量拆为单包重排、将 ≥4 章书中的薄桶（<40 源行）并入相邻章；Prometheus 的 1548 行异常章收敛为 855 行，Django/SkyWalking 无空/薄章（最小 314/384 行），最大章 1010/892 行；retype 从 2 章（127/1028）变为 6 章（321–529）。决定保留 `PACKAGE_CHAPTER_CAP = 64`（三本 64 章书均无薄章、最大章远低于声明区间，过载根因在未拆依赖分量）；章长增加来自折行与长文标记，三本大书均未超新书声明区间 `[150, 8000]`。
+- **长文修复安全应用**：`core/longform_rounds.py --apply`（默认只读）经 `core/longform_apply.py` 只应用通过契约/引用复验的接受/修复文本，按原内容摘要备份到 `tmp/longform-backup/`，写后跑 `source_refs`/`crossrefs` 门禁，失败即回滚并写错误；默认报告仍确定性且 `counts` 形状不变。
+- **仍开缺口**：SkyWalking `source_refs` 仍为既有 `MemberClaim.method` 崩溃（r7 已知，非该改动引入；其余门禁 9/10，`book_score` 100、覆盖 100%）；LLM 真实 provider 的长文 `--apply` 端到端复跑未做，仅以 mocked LLM/临时手稿单测覆盖；双盲人工评分待补（两次 LLM 复跑与盲评包已由 plan-119 完成）。
+
+### plan-119 双盲验证与 LLM 两次复跑（2026-12-19）
+
+按 rubric §1.5 用当前工具链对 boltdb 源快照 `books/boltdb-source-code-analysis/srcref/boltdb__bolt`（commit `fd01fc79c553a8e99d512a07e8e0c63d4a3ccfc5`，只读）执行两次独立完整 `--generate llm` 受控构建（`core/book_benchmark.py --scaffold --source … --language go --generate llm`，两次均经默认路由 `deepseek-main`，无 fallback/请求补丁；临时脚手架书运行后清理）：
+
+| 运行 | 报告 | 章 | 非空行（叙述/代码） | 节/图/表 | 坐标 | 覆盖 | `book_score` | 门禁 | LLM 行/token/费用 | 耗时 | 长文（任务/调用/findings/errors） |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| A | `data/tmp/benchmarks/plan119-llm-a.json` | 5/5 | 2,213（1,390/483） | 134/18/37 | 663 | 100.0% | 100.0 | 11/11 | 79 / 87,953 / ¥1.65234 | 279.72s | 6/24/94/0 |
+| B | `data/tmp/benchmarks/plan119-llm-b.json` | 5/5 | 2,235（1,412/483） | 134/18/37 | 657 | 100.0% | 100.0 | 11/11 | 79 / 73,203 / ¥1.519308 | 262.972s | 6/24/79/0 |
+
+两次质量读数：平均句长 32.1/32.3、超长行 2/1、重复句 5 句（0.4%）/5 句（0.4%）、术语最少 6/6、练习 20/20、章长 398–517/409–511、坐标最少 97/92、`book_quality` problems 0/0；自动长文均 6/6 接受、0 rejected/0 repairs/0 errors；生成草稿接受 A/B 均为 71/78（`section` 22/29，7 次契约拒收回退确定性文案，两次一致；其余任务全接受）。报告与原始长文/用量/账本落 `data/tmp/benchmarks/plan119-llm-{a,b}{,-longform,-usage,-ledger}.*`，手稿副本落 `data/tmp/plan119-book-a|b/`。
+
+匿名盲评包已备好：`data/tmp/plan119-blind/`（`README.md`、`scores-template.md`、`packet-a/`、`packet-b/`，只含正文章节与术语表/索引，不含报告/门禁/历史评分/运行标签；A/B 对照只在包外 `data/tmp/plan119-blind-mapping.json`）。仍待两名独立评审者按 `docs/managements/benchmark-rubric.md` 逐维评分并由协调者合并成本维度；双盲阈值与最终判定见 `docs/plan/quality-validation/plan.md`，`plan-119` 保持进行中。
+
 ## 后续步骤
 
 - 已补齐：provider 会话头/默认路由、thinking 高预算降级与 thinking-only 自动重试、错误包零费用记账、类型声明行锚点、Go 测试导入过滤与内部依赖解析、生成散文去重；`review` 场景真实小调用已在不手动改请求的前提下返回正文。
-- 仍待：用修复后的工具链做一次完整 `--generate llm` 受控复跑确认自动长文无需任何兜底、记录 LLM 重复句/长段读数；补做双盲人工评分与 LLM 两次复跑稳定性对照，更新 `benchmark-rubric.md` 记录读数与失败项回填。
+- 已完成 plan-119 两次完整 `--generate llm` 受控复跑与盲评（未通过），并由 plan-125 整改后再次完成两次完整 LLM 复跑（`plan125-llm-{a,b}.json`，见文末小节）与新盲评包 `data/tmp/plan125-blind/`；仍待两名独立盲评者对 plan-125 匿名书稿复评，另修 A 长文契约误拒与残留摘要截断。
 - 复核 Django/Prometheus 大规模书的章长/内容体积与章数分布，按真实质量读数决定是否为超大仓调整章预算上限或密度；评估 Java/Kotlin/Rust/C/Python 适配器公开 API 可见性与包路径语义的剩余边界。
+
+
+### plan-125 整改后确定性回归 r9（2026-12-19 北京时间）
+
+按同一确定性协议（`core/book_benchmark.py --scaffold --source … --generate deterministic`，临时书跑完即删）复跑 boltdb、C、Rust、Python retype；报告 `data/tmp/benchmarks/plan125-r9-{boltdb,c,rust,retype}.json`。前后读数（前取 `plan123-r8-*`）：
+
+| 语料 | 报告 | 章 | 非空行（前→后） | 覆盖 / 门禁 | `book_score`（前→后） | 术语最少/总数（前→后） | 平均句长/超长行（后） | 质量 problems |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| boltdb | `plan125-r9-boltdb.json` | 5 | 1,918 → 1,962 | 100% · 10/10 | 100.0 → 100.0 | 6/40 → 25/193 | 37.9 / 0 | 0 |
+| C `data/tmp/c` | `plan125-r9-c.json` | 2 | 771 → 1,099 | 100% · 10/10 | 100.0 → 100.0 | 6/14 → 14/108 | 35.5 / 0 | 0 |
+| Rust toydb | `plan125-r9-rust.json` | 7 | 3,071 → 3,215 | 100% · 10/10 | 100.0 → 100.0 | 6/63 → 48/456 | 40.1 / 1 | 0 |
+| Python retype | `plan125-r9-retype.json` | 6 | 2,385 → 2,628 | 100% · 10/10 | 96.2 → 100.0 | 6/49 → 29/325 | 37.1 / 0 | 0 |
+
+说明：非空行与术语增长来自完整中文术语表、索引引用章节条目与章节专属证据文案；boltdb 同步重生成后 `structure` 51/51、`index` 163 主/92 子/43 参见、`index_xrefs` 0 issues、`source_refs` 586/586；Rust 残余 1 条超长行为源码长路径引用，阈值可解释。真实 provider 两次 LLM 构建已完成（见下节），盲评复评仍待执行。
+
+### plan-125 整改后 LLM 两次复跑与盲评缺陷复核（2026-12-19 北京时间）
+
+按 plan-119 同一命令对 boltdb 源快照执行两次独立完整 `--generate llm` 受控构建（`core/book_benchmark.py --scaffold --source books/boltdb-source-code-analysis/srcref/boltdb__bolt --slug plan125-llm-a|b --language go --generate llm --out data/tmp/benchmarks/plan125-llm-a|b.json`；临时脚手架运行后清理；均经默认路由 `deepseek-main`，0 失败行/无 fallback/无兜底长文）；报告 `data/tmp/benchmarks/plan125-llm-{a,b}.json`、原始 `-{longform.json,usage.jsonl,ledger.jsonl}`，手稿副本 `data/tmp/plan125-book-{a,b}/`，匿名盲评包 `data/tmp/plan125-blind/`（不在包内放映射/评分/报告，映射在 `data/tmp/plan125-blind-mapping.json`）。
+
+| 运行 | 报告 | 章 | 非空行（叙述/代码） | 节/图/表 | 坐标 | 覆盖 | `book_score` | 门禁 | LLM 行/token/费用 | 耗时 | 长文（任务/调用/findings/errors） |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| A | `plan125-llm-a.json` | 5/5 | 2,037（1,177/527） | 129/18/39 | 678 | 100.0%（2/26/90） | 100.0 | 10/11（`longform_rounds` 失败） | 72 / 78,002 / ¥1.108679 | 145.896s | 6/21/48/1（accepted 5、rejected 1） |
+| B | `plan125-llm-b.json` | 5/5 | 2,054（1,194/527） | 129/18/39 | 700 | 100.0%（2/26/90） | 100.0 | 11/11 | 75 / 51,206 / ¥0.982349 | 151.516s | 6/24/69/0（accepted 6） |
+
+与 plan-119 A/B（2,213/2,235 非空行、134 小节/18 图/37 表、663/657 坐标、术语最少/总 6/36、句长 32.1/32.3、重复句 0.4%、两次均 11/11 门禁）对照：`book_score` 100 与覆盖 100% 保持；小节由 134 降到 129，图表 39、坐标 678/700、术语最少/总 28/199 与 25/202 明显充实；平均句长 39.2/39.8、重复句 1.3%/1.1% 略升；`source_refs` 636/636 与 658/658 全有效。生成草稿接受 A 57/71（生成 42/56，section 16/25）、B 64/74（生成 46/56，section 17/25），高于 plan-119 的拒收次数来自新契约对真实标识符的误拒（见下）。
+
+盲评缺陷复核（A/B 均可见）：包/文件行数统一为 24 生产文件/6,305 行（`bolt` 23/4,564、`cmd/bolt` 1/1,741；旧错值 656/837/774/932/4,953 与 26 文件 0 处）；正文 0 处 `testing`/`_test.go`/`main_test`，`book_score` 污染项 15/15；依赖方向一致（`bolt` 基础层被 `cmd/bolt` 依赖 1 处，`cmd/bolt` 入口层依赖 `bolt`）；方法锚点可核（如 `DB.Begin` db.go:459、`DB.Update` db.go:581、`BenchResults.ReadOpDuration` main.go:1319、`PageCommand.Run` main.go:433）；`职责一句话` 0 处、占位门禁 0/0；索引 A/B 相同 160 主/92 子/41 参见且 `index_xrefs` 0 issues，术语表 134/131 条；公开入口 17+14+20+7+32=90 与覆盖 API 90 一致；质量 problems 0/0。
+
+仍存问题：① A 的 `longform_rounds` 因 ch-3 flows 草稿使用真实字段 `freelist.pending` 被契约判未知而失败（`errors=1`/`rejected_drafts=1`，门禁 10/11）；B 同任务通过（6/6 accepted、0 errors、11/11），两次门禁不一致；生成阶段也有 `Tx.Commit`/`Tx.Check`/`sort.Interface`/`flag.FlagSet`/`BenchCommand.Run`/`Bucket.Stats` 等真实标识符被拒。② 确定性摘要仍见 `databas…`/`alloca…`/`… been …。` 词中截断与 `：—` 职责占位（10 处）。③ 句长/重复比相对 plan-119 上升；A/B token（78,002 vs 51,206）与费用（¥1.108679 vs ¥0.982349）差异较大。④ 两名独立盲评者尚未复评，plan-119/125 均保持进行中。
+
+
+### plan-126 整改后确定性回归 r12（2026-12-19 北京时间）
+
+按同一确定性协议（`core/book_benchmark.py --scaffold --source … --generate deterministic`）复跑 boltdb、C、Rust、Python retype，新增 `book_consistency` 门禁与 `metrics.coverage.mechanism` 读数：
+
+| 语料 | 报告 | 章 | 总行（非空） | 覆盖 · 判定门禁 | `book_score` | 调用机制（可解析/总数 · 多跳 · 断链） | 失败 |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| boltdb | `plan126-r12-boltdb.json` | 6 | 3,566（2,590） | 100% · 11/11 | 100.0 | 268/268 · 121 · 0 | 0 |
+| C `data/tmp/c` | `plan126-r12-c.json` | 2 | 1,284（928） | 100% · 11/11 | 100.0 | 0/0 · 0 · 0 | 0 |
+| Rust toydb | `plan126-r12-rust.json` | 7 | 4,458（3,309） | 100% · 11/11 | 100.0 | 33/177 · 7 · 144（gaps 记录） | 0 |
+| Python retype | `plan126-r12-retype.json` | 6 | 3,723（2,803） | 100% · 11/11 | 100.0 | 0/12 · 0 · 12（gaps 记录） | 0 |
+
+说明：`longform_rounds` 在无 LLM 报告时只报「no longform report」，不计入 11 个判定门禁；Rust/Python 适配器的断链路径作为 mechanism gaps 显式保留，不折叠进覆盖率。
+
+### plan-126 整改后两次 LLM 复跑（2026-12-19 北京时间，待 blind re-score）
+
+按 plan-119 同一命令对 boltdb 源快照（commit `fd01fc79c553a8e99d512a07e8e0c63d4a3ccfc5`）执行两次独立完整 `--generate llm` 受控构建（默认路由 `deepseek-main`/`deepseek-v4-flash`，0 失败行、无 fallback/请求补丁/长文兜底；临时脚手架书清理）：报告 `data/tmp/benchmarks/plan126-llm-{a,b}.json` 与原始 `-longform.json`/`-usage.jsonl`/`-ledger.jsonl`；手稿副本 `data/tmp/plan126-book-{a,b}/`；匿名盲评包 `data/tmp/plan126-blind/`（映射只在包外 `data/tmp/plan126-blind-mapping.json`）。
+
+| 运行 | 章 | 非空行（叙述/代码） | 节/图/表 | 坐标 | 覆盖 · 机制 | `book_score` | 门禁（总/判定） | LLM 行/token/费用 | 耗时 | 长文（任务/调用/findings/errors） |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| A | 6/6 | 2,668（1,407/796） | 157/21/50 | 1,216 | 100% · 268/268（多跳 121） | 100.0 | 11/12（判定 11/11；`longform_rounds` 失败） | 79 / 96,120 / ¥1.402775 | 163.355s | 6/21/79/1（accepted 5、rejected 1） |
+| B | 6/6 | 2,710（1,449/796） | 157/21/50 | 1,228 | 100% · 268/268（多跳 121） | 100.0 | 11/12（判定 10/11；`book_consistency` 失败） | 82 / 54,624 / ¥1.056927 | 167.802s | 6/24/60/0（accepted 6） |
+
+与 plan-125 A/B（5 章、2,037/2,054 非空行、129 节、18 图、39 表、678/700 坐标，门禁 10/11 与 11/11）对照：plan-126 增章至 6（db/tx/bucket/cursor/node/cmd 职责域）、图表与坐标显著增加，覆盖/`book_score` 保持 100%且新增机制覆盖 268/268 与 r12 一致；两次各新增 1 个不同门禁失败：A `longform_rounds` 把真实方法 `DB.Begin` 判为 `identifiers absent from facts/excerpts`，B `book_consistency` 命中 LLM 长文通用模板句“共同构成”。
+
+质量与残留：句长 39.9/39.8、超长行 1/2、重复句 11（1.3%）/13（1.4%）、术语最少/总 22/211 与 22/216、练习 24/24、章长 352–604（均 444.7）/354–608（均 451.7）、`book_quality` problems 0/0；`book_consistency` A 0 矛盾、B 1 条；生成草稿拒收 A 18/78、B 9/81；长文模板退化 A 4/18、B 2/18 块；抽样表/引用仍在句中/词中截断（如 `50% bu`、`...on the。`、`sizes.The first node will。`）且 ch2–5“依赖协作关系”空标题；核心机制 `meta.write`/`Cursor.search` 仍未形成长文。两次均 `book_score` 100、覆盖 100%，自动稳定性未全部满足；两名独立盲评者尚未复评（待 blind re-score）。
 
 ## 验收
 

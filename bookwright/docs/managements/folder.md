@@ -140,6 +140,7 @@ bookwright/docs/managements/        # 管理文档；总索引在 bookwright/REA
 | `smart.py` | Smart audit: count diagrams per ### sub-chapter, aggregating from #### children. |
 | `source_refs.py` | Source freshness check — detect stale `ClassName.java:lineno` references; exact root-relative paths and path suffixes disambiguate duplicate stems, and ambiguous/missing/offset issues fail the gate. |
 | `source_coverage.py` | Coverage matrix: public packages, substantive units and key APIs against chapters and prose. |
+| `book_consistency.py` | Cross-section consistency gate: stats, dependency split, public counts, ownership, § refs, glossary and index. |
 | `book_score.py` | Deterministic 0-100 book quality score from coverage, crossrefs, placeholders, test contamination and chapter depth. |
 | `stability.py` | Artifact stability: did any output move without the content explaining it? |
 | `structure.py` | Comprehensive final delivery check for the manuscript in this book. |
@@ -176,7 +177,8 @@ bookwright/docs/managements/        # 管理文档；总索引在 bookwright/REA
 | `review_merge.py` | Put the model's findings next to the gates' findings for one chapter. |
 | `review_paragraph.py` | Cross-review one written section with the model, and keep only findings it can prove. |
 | `review_rounds.py` | Multi-round manuscript review over technical, structural and reader lenses. |
-| `longform_rounds.py` | Longform draft→review→repair orchestration: evidence contexts via `ingest/longform_evidence.py`, contract-checked drafts, three review lenses, bounded repair with findings, deduped read-only report; bounded post-generation pass capped by chapters/tasks/rounds. |
+| `longform_rounds.py` | Longform draft→review→repair orchestration: evidence contexts via `ingest/longform_evidence.py`, contract-checked drafts, three review lenses, bounded repair with findings, deduped report; bounded post-generation pass capped by chapters/tasks/rounds; `--apply` delegates to `longform_apply.py`. |
+| `longform_apply.py` | Safe `--apply` for accepted longform drafts: re-validates contract/citations, locates the marked or headed section, backs up originals deterministically, runs citation/crossref gates and rolls back on failure. |
 | `book_benchmark.py` | 陌生仓库成书质量基准：可选脚手架/重建/模板同步/确定性或 LLM 分析，串联现有门禁并采集手稿结构、覆盖、评分、`book_quality` 分项读数与 problems、LLM 用量、长文报告与耗时，输出 `data/tmp/benchmarks/` JSON 报告。 |
 | `ingest_report.py` | Post-ingest report lines: volume verdict and the bounded longform review pass appended after LLM generation (refreshes config after chapter_plan rewrites book.toml, config toggle/rounds, non-fatal failures, standalone `longform-review` action). |
 | `llm_session.py` | Channel-facing facade over `lib._llm` session usage helpers (`session_start/track`, `log_session_usage`, `session_compact/summary/totals`) so `app/` keeps the `app -> core -> lib` edge. |
@@ -192,11 +194,16 @@ bookwright/docs/managements/        # 管理文档；总索引在 bookwright/REA
 | 文件 | 作用 |
 | --- | --- |
 | `api_sections.py` | §3 of a chapter body: the API table, the type list, the per-class guide, the complete public-API coordinate index from `api_surface` and the complete public substantive unit index from `unit_surface`. |
+| `back_glossary.py` | Deterministic bounded glossary generation from outline package/unit/API evidence and chapter text: Chinese factual definitions (kind/declaration/span/public entries/summary), `Type.method` terms, per-chapter floor satisfied from `glossary_min_entries`, merging without clobbering user-authored entries. |
+| `back_index.py` | Deterministic hierarchical `back/index.md` generation from chapter headings and outline packages/units/APIs: letter-grouped main entries, API sub-entries, resolving `参见：` links, idempotent marker block preserving user-authored entries. |
 | `appendix.py` | Appendix rendering: verified source coordinates plus exercises. |
 | `architecture.py` | Deterministic architecture figures from chapter/book facts: layered package/module diagram (or unit groups plus external dependencies for one package), key call-flow paths, core-type collaboration, whole-book overview figures and architecture highlights. |
+| `chapter_sections.py` | Chapter prose sections split from `chapter_body.py`: dependency split helpers, trade-off/misreading prose, chapter angle, reading checklist, exercise block and cross-chapter navigation, all evidence-derived. |
 | `chapter_body.py` | The chapter body itself: every section, the exercise and glossary blocks, `render_chapter`; evidence-grounded module/type narrative and condensed prose-first section assembly. |
+| `chapter_groups.py` | Dependency-component clustering, balanced packing and thin/non-substantive bucket merging for chapter planning. |
 | `chapter_plan.py` | Plan a fresh book's chapters from its source inventory (LLM or deterministic), writing the `[chapters]` tables: path-aware production package filtering, scale-bounded chapter budgets, dominant-package/unit titles, bounded architecture evidence (roles, public APIs, unit summaries/anchors, call paths, dependency roles, fact counts) and selector-covering LLM validation. |
 | `chapters.py` | Decide what to build: which chapter, when to rewrite, what to report (stage 1 -> manuscript). |
+| `design_fallbacks.py` | Deterministic fallback prose and prompt-fact formatting for design sections: synthesis/flows/trade-offs fallbacks, bullets, risk points and `_prompt_facts`. |
 | `design_sections.py` | Evidence context (top units with API/anchors/excerpts, call paths, dependency edges/roles, invariants/failures) and the `经典设计与风险要点`, `关键流程与协作机制`, `经典设计与权衡` sections: `architecture`/`flows`/`tradeoffs` LLM prompts with deterministic evidence and fallbacks. |
 | `digest.py` | Digest a source tree into a machine-readable inventory. |
 | `factblocks.py` | Marked fact blocks: the parts of a chapter that are re-derived from source. |
@@ -270,6 +277,10 @@ bookwright/docs/managements/        # 管理文档；总索引在 bookwright/REA
 | `_config_schema.py` | The configuration registry: which key belongs to which file, and who reads it. |
 | `_books.py` | 书根判据（标准/铺平/容器三种布局）、容器里的书目发现与「唯一一本书」的选取。 |
 | `_coverage.py` | The coverage gate: measure the fast suite, then ratchet every file's own number. |
+| `_asciilayout.py` | Width-bounded ASCII text layout for generated figures: wrap, boxes, cards. |
+| `_benchcoverage.py` | Normalise a source-coverage payload into the benchmark's coverage metric. |
+| `_clip.py` | Clip text to a complete clause/sentence boundary without unclosed brackets. |
+| `_deps.py` | Generic dependency-target resolution shared by ingest and audit layers. |
 | `_docfiles.py` | The document set the document gates judge, read from the book in force at call time. |
 | `_docs_meta.py` | The shapes a management document and its archive share. |
 | `_editorial.py` | Editorial profile: which elements a book must carry, and how densely. |
@@ -288,6 +299,7 @@ bookwright/docs/managements/        # 管理文档；总索引在 bookwright/REA
 | `_llm_contract.py` | The contract a drafted paragraph must satisfy, and the ledger that makes runs auditable. |
 | `_llm_prompts.py` | The prompt a drafting task uses: the book's, else its language's, else built in. |
 | `_prose_dedupe.py` | Deterministic sentence-level dedupe for generated prose paragraphs and markdown lines; keeps the first copy and leaves headings, tables, fences, captions and structural blockquotes untouched. |
+| `_prose_format.py` | Deterministic prose sentence splitting and paragraph wrapping for generated text; protects tables, fences, headings, captions, inline spans, citations and chapter cross-reference titles, and shares the reference-row/long-line predicates with `_mdutil`. |
 | `_log.py` | Logging setup for the books toolchain. |
 | `_mdutil.py` | Markdown helpers shared by the HTML generator and the link audit. |
 | `_num.py` | Coercions with a documented default. |
@@ -387,7 +399,7 @@ bookwright/docs/managements/        # 管理文档；总索引在 bookwright/REA
 
 夹具与工具以 `_` 开头，其余是测试模块；目的取模块 docstring 首行。
 
-共 327 个测试模块、8 个夹具/工具模块。
+共 336 个测试模块、8 个夹具/工具模块。
 
 ### 夹具与工具
 
@@ -511,6 +523,7 @@ bookwright/docs/managements/        # 管理文档；总索引在 bookwright/REA
 | `test_audit_source_refs_helpers.py` | Unit tests for the helper functions behind the audits. |
 | `test_audit_source_refs_report.py` | Source refs: the report body for every verification status. |
 | `test_audit_source_coverage.py` | Source coverage matrix: packages, substantive units and APIs against mappings and prose. |
+| `test_audit_book_consistency.py` | Cross-section consistency gate: stats, boundaries, ownership, glossary and index. |
 | `test_audit_book_score.py` | Book quality score: high/low synthetic manuscripts, determinism, graceful empty inputs and small/large repo shapes. |
 | `test_audit_stability.py` | Artifact stability: a metric that leaves its band is reported, a small move is not. |
 | `test_audit_structure_gate_paths.py` | structure.py: the report paths of the advisory sub-checks. |
@@ -570,6 +583,8 @@ bookwright/docs/managements/        # 管理文档；总索引在 bookwright/REA
 | `test_ingest_chapters_helpers.py` | Chapter-rendering helpers: the small rules that decide what a rendered page says. |
 | `test_ingest_chapters_prose.py` | Chapter prose: deterministic by default, LLM-drafted only on request; flows/tradeoffs task scenarios and prompt citations. |
 | `test_ingest_chapters_refresh.py` | Fact-block refresh: only the marked blocks move, prose stays byte-identical. |
+| `test_ingest_chapter_consistency.py` | Chapter consistency: separate type/function/constant tables, no placeholder wording, chapter-specific misreading text, global dependency roles/reverse deps in evidence and generated chapters. |
+| `test_ingest_go_scale.py` | Go inventory scale: `*_test.go` exclusion into `test_totals`, real `file_lines` in figures, method vs declaration anchors, and global dependency roles/reverse edges. |
 | `test_ingest_chapters_sections.py` | Section rendering above the single-package case: truncated maps, empty type |
 | `test_ingest_longform_sections.py` | Longform evidence sections: deterministic flows/collaboration and classic-design/trade-off sections, generated blocks, citation facts and empty-chapter fallbacks. |
 | `test_ingest_digest_and_archive_cli.py` | The inventory merge and the docs-archive CLI: the two paths nothing drove. |
@@ -578,8 +593,12 @@ bookwright/docs/managements/        # 管理文档；总索引在 bookwright/REA
 | `test_ingest_figureblocks.py` | Placing a generated diagram: one block, refreshed in place, nothing else touched. |
 | `test_ingest_go_calls.py` | Go analyzer: conservative cross-type call rows from proved receiver types. |
 | `test_ingest_language_python.py` | Python analyzer: modules from directories, units from the AST. |
+| `test_ingest_back_glossary.py` | Deterministic glossary generation: grounded bounded entries, per-chapter term coverage, Chinese factual definitions, public entry terms, idempotent regeneration and preservation of user-authored entries. |
+| `test_ingest_back_index.py` | Deterministic hierarchical index generation: main/sub/see-also entries, chapter refs, xref parsing, idempotence and user-entry preservation. |
 | `test_ingest_chapter_plan.py` | Fresh-book chapter planning: deterministic grouping and explanatory titles/blurbs, bounded architecture evidence in the LLM prompt, plan validation and TOML write. |
+| `test_ingest_chapter_plan_scale.py` | Scale-aware chapter planning: heavy dependency components split for balanced chapters, thin buckets merged in multi-chapter books, connected books split into readable chapters. |
 | `test_ingest_outline.py` | Outline: inventory -> chapter plan, conflicts, missing packages, whole-book overview projection and CLI. |
+| `test_ingest_mechanism_integrity.py` | Multi-hop mechanism paths, domain chapter grouping and generated-text integrity. |
 | `test_source_model.py` | The language-agnostic source model: nodes, edges, ranking, tests and evidence. |
 | `test_ingest_realtree.py` | Real-tree digest snapshot replay: normalization, hash and field-level diff. |
 | `test_isolation.py` | The suite runs offline and never touches the checked-out book. |
@@ -607,10 +626,12 @@ bookwright/docs/managements/        # 管理文档；总索引在 bookwright/REA
 | `test_lib_fonts_policy.py` | The font policy: built-in defaults, host scan, configuration, and the print rule. |
 | `test_lib_frontmatter.py` | The cover/body split is shared, so the renderer and the outline check agree. |
 | `test_lib_layout.py` | The layout object is the single place density numbers are read and checked. |
-| `test_lib_llm_contract.py` | Tests for the drafting contract and the call ledger. |
+| `test_lib_excerpt_complete.py` | Complete source excerpts: full brace/indentation spans, fenced blocks, and no fragment for unclosed braces or missing files. |
+| `test_lib_llm_contract.py` | Tests for the drafting contract and the call ledger, including unknown-identifier, unbalanced-bracket, sentence-boundary, missing-excerpt and complete-sentence truncation checks. |
 | `test_lib_llm_guards.py` | lib._llm: the configurations and provider answers that must not be trusted. |
 | `test_lib_llm_prompts.py` | Prompt resolution: the book's prompt, else its language's, else the built-in default. |
 | `test_lib_prose_dedupe.py` | Generated prose dedupe: adjacent sections, cross-chapter seen sets, protected cross-references/coordinates, structural lines, list items and `clean_reply`. |
+| `test_lib_prose_format.py` | Generated prose formatting: clause-based sentence splitting, Latin/CJK punctuation, protected spans and cross-references, line wrapping, reference-list sentences and clean-reply anchors. |
 | `test_lib_mdutil.py` | Markdown/HTML helpers: heading parsing and plain-text extraction. |
 | `test_lib_punctuation.py` | 四份中文标点集合归语言包：句末／子句／行末三类都从 `punctuation` 段读，换一份语言包取值跟着变；站点与判据读同一个来源。 |
 | `test_lib_metrics.py` | Measurements that a quality comparison quotes: one manuscript, one artifact. |
@@ -779,6 +800,8 @@ bookwright/docs/managements/        # 管理文档；总索引在 bookwright/REA
 | 文件 | 说明 |
 | --- | --- |
 | `adapter-matrix/plan.md` | 多语言适配器能力矩阵与注册表治理（待办） |
+| `blind-review-fixes/plan.md` | 盲评暴露的生成事实一致性与版面质量整改（进行中，待盲评复评） |
+| `blind-review-fixes-2/plan.md` | 二次盲评暴露的数据口径、正文模板与流程覆盖整改（进行中，LLM 复跑完成待盲评复评） |
 | `c-language/plan.md` | C 语言分析器与真实树验收（阶段 5 已验证，剩余缺口见计划） |
 | `call-model/plan.md` | 语言无关调用边与符号解析模型（待办） |
 | `chapter-plan/plan.md` | 多章规划 |
@@ -806,6 +829,7 @@ bookwright/docs/managements/        # 管理文档；总索引在 bookwright/REA
 | `new-book-layout/plan.md` | 新建书籍标准结构与源路径 |
 | `python-language/plan.md` | Python 语言真实源码树验收 |
 | `quality-benchmark/plan.md` | 陌生仓库成书质量基准与迭代打磨 |
+| `quality-validation/plan.md` | 人工双盲评分与 LLM 稳定性验收（进行中） |
 | `real-tree-replay/plan.md` | 真实树 digest 快照复跑脚本 |
 | `rebuild-book/plan.md` | 当前书籍按打包默认重建 |
 | `rust-language/plan.md` | Rust 语言真实源码树验收 |
