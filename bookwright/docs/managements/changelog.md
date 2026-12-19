@@ -9,6 +9,8 @@
 
 ## [0.10-dev]
 
+- **plan-128 两次完整 LLM 复跑（boltdb，真实 provider）**：A/B 各 6 章、3,905/3,911 非空行、`book_score` 100、门禁 12/12（含 `longform_rounds`）、覆盖 100%、机制小节 25.0/章、二级节 12.17/章、围栏 10.33/章、平均句长 36.0/35.7、重复句比 0.4%；长文 6 任务/24 调用/0 errors/0 rejected（findings 90/78），草稿台账接受 79/80；用量 81 行、¥2.007497/¥2.507038；匿名盲评包 `data/tmp/plan128-blind/` 已备，待两名独立评审复评。
+- **基准脚手架默认临时书移出生产书目目录（rf-411）**：`core/book_benchmark.py --scaffold` 的默认 work-root 由 `books/` 改为 `data/tmp/bench-books/`，测量/验证不再向生产 `books/` 留下临时书。
 - **长句分段收紧与旧模板引用迁移（plan-128）**：`lib/_prose_format.py` 句子上限 48→36、长句分句切点补入顿号 `、`（仅超限句按保护段外切分），`chapter_sections.py` 误区句带章号；`core/template_sync.py` 对模板版本 <7 的 `deep_dive` 旧固定引用 `§{num}.3` 迁移为角色引用 `{api_ref}`。H2 脚手架确定性基准平均句长 48.0→43.4（≤45）、33 章/818.9 非空行/二级节 12.03、三级节 25.76、围栏 13.09、`book_score` 100、门禁 11/11；boltdb 平均句长 35.6、重复句比 1.0%、其余形态不变、`book_score` 100、门禁 11/11。
 - **测试夹具不再读生产活动书（rf-410）**：`src/test/_fixture.py` 的 `_book_root()` 改为取 git 索引登记的检查图书（`BOOK_ROOT` 仍优先）；测试隔离把 checkout 容器的 `.active` 读写覆写到会话私有文件（`lib/_books.py` 的 `BOOK_ACTIVE_FILE` 仅对 `BOOK_TEST_GUARD` 树生效，临时容器仍用自己的标记），生产 `books/.active` 不再影响测试结果。
 - **重复句去重按句级保护与模板参数化（plan-128）**：`lib/_prose_dedupe.py` 不再因整行含引用/坐标就跳过整行去重，改为逐句保护（受保护句保留且不进共享 key）；本章术语参考行改用 `glossary_ref_chapter` 模板并带章号（`第{num}章`）；包级依赖复用句带本章号。boltdb 确定性基准重复句比 2.1%→0.9%（目标 ≤1%）、平均句长 38.2，二级节 12.17/章、三级节 25.0/章、围栏 10.33/章、表行 52.33，`book_score` 100、门禁 11/11。
