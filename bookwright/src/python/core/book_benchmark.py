@@ -434,6 +434,8 @@ def _manuscript_metrics(cfg) -> dict:
                 "prose_lines": _int(measured.get("prose_lines")),
                 "code_lines": _int(measured.get("code_lines")),
                 "sections": sections,
+                "level2": _int(headings.get("h2")), "level3": _int(headings.get("h3")),
+                "fences": _int(measured.get("fences")),
                 "figures": _int(measured.get("figures")),
                 "diagram_blocks": _int(measured.get("diagram_blocks")),
                 "image_figures": _int(measured.get("image_figures")),
@@ -453,6 +455,7 @@ def _manuscript_metrics(cfg) -> dict:
             "prose_lines",
             "code_lines",
             "sections",
+            "level2", "level3", "fences",
             "figures",
             "diagram_blocks",
             "image_figures",
@@ -481,6 +484,9 @@ def _manuscript_metrics(cfg) -> dict:
         "counts": {
             "chapters": len(rows),
             "sections": totals["sections"],
+            "level2": totals["level2"],
+            "level3": totals["level3"],
+            "fences": totals["fences"],
             "figures": totals["figures"],
             "diagram_blocks": totals["diagram_blocks"],
             "image_figures": totals["image_figures"],
@@ -488,6 +494,13 @@ def _manuscript_metrics(cfg) -> dict:
             "table_rows": totals["table_rows"],
             "coords": totals["coords"],
             "symbols": totals["symbols"],
+        },
+        "shape": {
+            "chapters": len(rows),
+            **{
+                f"{key.replace('_lines', '')}_per_chapter": round(sum(_int(r.get(key)) for r in rows) / max(1, len(rows)), 2)
+                for key in ("nonblank_lines", "level2", "level3", "fences", "table_rows")
+            },
         },
     }
 
