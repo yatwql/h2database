@@ -117,6 +117,18 @@ class BookBenchmarkTest(unittest.TestCase):
         self.assertEqual(len(metrics["chapters"]["rows"]), 2)
         self.assertEqual(metrics["counts"]["chapters"], 2)
         self.assertEqual(metrics["counts"]["sections"], 8)
+        self.assertIn("level2", metrics["counts"])
+        self.assertIn("level3", metrics["counts"])
+        self.assertIn("fences", metrics["counts"])
+        shape = metrics["shape"]
+        self.assertEqual(shape["chapters"], 2)
+        self.assertGreater(shape["nonblank_per_chapter"], 0)
+        self.assertEqual(
+            shape["level2_per_chapter"], round(metrics["counts"]["level2"] / 2, 2)
+        )
+        self.assertIn("fences_per_chapter", shape)
+        self.assertIn("level3_per_chapter", shape)
+        self.assertIn("table_rows_per_chapter", shape)
         self.assertEqual(metrics["counts"]["figures"], 2)
         self.assertEqual(metrics["counts"]["tables"], 0)
         self.assertGreater(metrics["lines"]["nonblank"], 0)
