@@ -245,7 +245,7 @@ def _failure_block(
     )
     rows = [list(row[1:]) for row in _shown(failures, cap)]
     return [
-        f"## {cn}.{parent}.4 失败路径",
+        f"### {cn}.{parent}.4 失败路径",
         "",
         *mark(
             "failure", _block(intro, ["类型", "抛出方式", "触发点", "源码坐标"], rows, cap, table)
@@ -267,7 +267,7 @@ def _path_block(
         "每一跳都在源码里，断链处标为静态解析中断，不猜目标。"
     )
     lines = [
-        f"## {cn}.{parent}.5 调用路径",
+        f"### {cn}.{parent}.5 调用路径",
         "",
         *mark(
             "paths",
@@ -295,7 +295,7 @@ def _invariant_block(
     )
     rows = [list(row[1:]) for row in _shown(invariants, cap)]
     return [
-        f"## {cn}.{parent}.{number} 不变量",
+        f"### {cn}.{parent}.{number} 不变量",
         "",
         *mark("invariants", _block(intro, ["类型", "内容", "源码坐标"], rows, cap, table)),
     ]

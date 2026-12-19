@@ -267,7 +267,7 @@ def api_section(
         take = 0
     class_rows = _classification_rows(pkgs_sorted, limit=take)
     if class_rows:
-        L += [f"## {cn}.{number}.1 公开单元分类", ""]
+        L += [f"### {cn}.{number}.1 公开单元分类", ""]
         L += mark(
             "type-list",
             [
@@ -286,7 +286,7 @@ def api_section(
     guide = _guide_entries(pkgs_sorted)
     if guide:
         L += [
-            f"## {cn}.{number}.2 逐类导读",
+            f"### {cn}.{number}.2 逐类导读",
             "",
             ('按本章主责包的类型规模顺序，给出每类"职责—规模—入口"三件事，便于按需下钻。'),
             "",
@@ -328,7 +328,7 @@ def api_section(
         L.append("")
 
     if surface_rows:
-        L += [f"## {cn}.{number}.3 源码坐标明细", ""]
+        L += [f"### {cn}.{number}.3 源码坐标明细", ""]
         L += mark(
             "coords",
             [
@@ -343,7 +343,7 @@ def api_section(
     else:
         coord_rows = _coord_rows(pkgs_sorted)
         if coord_rows:
-            L += [f"## {cn}.{number}.3 源码坐标明细", ""]
+            L += [f"### {cn}.{number}.3 源码坐标明细", ""]
             L += mark(
                 "coords",
                 [
@@ -357,7 +357,7 @@ def api_section(
             )
     unit_rows = _unit_surface_rows(pkgs_sorted)
     if unit_rows:
-        L += [f"## {cn}.{number}.3.1 实质单元索引", ""]
+        L += [f"#### {cn}.{number}.3.1 实质单元索引", ""]
         L += mark(
             "units",
             [
