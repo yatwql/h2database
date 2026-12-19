@@ -242,6 +242,44 @@ class MechanismFirstChapterTest(unittest.TestCase):
             text = self.render()
         self.assertIn("## 1.1 机制总览", text)
 
+    def test_mechanism_flow_uses_chains_and_keeps_quoted_source_text_intact(self):
+        text = self.render()
+        flows = text[text.index("关键流程与协作机制") : text.index("经典设计与权衡")]
+        self.assertIn("调用链为 `Command.run`", flows)
+        self.assertIn("调用链为 `Engine.start`", flows)
+        self.assertIn("「count > 0」", flows)
+        self.assertEqual(text.count("「"), text.count("」"))
+        for placeholder in ("源码未提供职责摘要", "源码未给出职责注释", "源码没有给出职责注释"):
+            self.assertNotIn(placeholder, text)
+
+    def test_uncommented_unit_gets_grounded_declaration_facts_not_a_placeholder(self):
+        packages = _packages()
+        packages["org.example.core"]["key_classes"][0]["summary"] = ""
+        packages["org.example.core"]["key_classes"][0].pop("api", None)
+        text = self.chapters.render_chapter(
+            {"file": "ch1-test.md", "source_lines": 360, "packages": packages}
+        )
+        self.assertIn("源码未附注释，按声明为", text)
+        self.assertIn("Engine", text)
+
+    def test_deterministic_chapter_quality_readings_pass_mechanism_floor(self):
+        text = self.render()
+        quality = _fixture.load_module(self.root, "book_quality")
+        metrics = quality.narrative_metrics(text)
+        self.assertGreaterEqual(metrics["narrative_ratio"], 0.45)
+        self.assertGreaterEqual(quality._mechanism_section_count(text), 4)
+        self.assertNotIn("…", text)
+        self.assertNotRegex(text, r"\{\w+\}")
+        sentences = quality._measured_sentences(text)
+        keys = quality._duplicate_keys(sentences)
+        repeated = sorted(key for key in set(keys) if keys.count(key) > 1)
+        for key in repeated:
+            self.assertLessEqual(
+                keys.count(key),
+                2,
+                f"template sentence repeated more than twice: {key}",
+            )
+
     def test_plan_evidence_exposes_the_reference_brief(self):
         plan = _fixture.load_module(self.root, "chapter_plan")
         evidence = plan._plan_evidence(_packages(), plan.source_model.SourceModel(_packages()))

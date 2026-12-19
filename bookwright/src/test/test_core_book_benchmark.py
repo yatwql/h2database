@@ -325,6 +325,18 @@ class BookBenchmarkTest(unittest.TestCase):
         self.assertEqual(payload["gates"]["book_score"]["limit_s"], 30.0)
         self.assertEqual(payload["metrics"]["chapters"]["present"], 1)
         self.assertGreater(payload["metrics"]["lines"]["nonblank"], 0)
+        quality = payload["metrics"]["quality"]
+        self.assertGreaterEqual(quality["totals"]["narrative_ratio"], 0.45)
+        self.assertGreaterEqual(quality["totals"]["mechanism_sections"], 4)
+        self.assertLessEqual(quality["totals"]["duplicate_ratio"], 5.0)
+        self.assertTrue(
+            all(
+                "duplicate" not in problem and "avg_sentence" not in problem
+                for problem in quality.get("problems", [])
+            )
+        )
+        self.assertTrue(payload["gates"]["book_consistency"]["ok"])
+        self.assertTrue(payload["gates"]["source_refs"]["ok"])
         self.assertEqual(payload["book"]["languages"], ["java"])
         self.assertEqual(
             book_before, _fixture.digest(os.path.join(self.root, "data", "book", "book.toml"))

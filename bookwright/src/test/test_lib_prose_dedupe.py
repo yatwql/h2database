@@ -111,6 +111,32 @@ class ProseDedupeTest(unittest.TestCase):
         self.assertIn(first, out_first)
         self.assertIn(second, out_second)
 
+    def test_split_clause_tail_of_a_template_line_is_deduped_across_chapters(self):
+        first = (
+            "如图 1-2 所示，3 个核心类型按调用协作关系排列，"
+            "标注规模与公开入口数，作为数据结构说明的支撑图。"
+        )
+        second = (
+            "如图 2-2 所示，2 个核心类型按调用协作关系排列，"
+            "标注规模与公开入口数，作为数据结构说明的支撑图。"
+        )
+        seen: set[str] = set()
+        out_first = "\n".join(_prose_dedupe.dedupe_markdown_lines([first], seen=seen))
+        out_second = "\n".join(_prose_dedupe.dedupe_markdown_lines([second], seen=seen))
+        self.assertIn("作为数据结构说明的支撑图", out_first)
+        self.assertIn("如图 2-2 所示", out_second)
+        self.assertNotIn("作为数据结构说明的支撑图", out_second)
+
+    def test_quoted_source_sentence_is_not_split_or_truncated(self):
+        line = (
+            "不变量 `node.go:358` 约束了「Split nodes into appropriate sizes. "
+            "The first node will always be n.」并提供对照。"
+        )
+        out = "\n".join(_prose_dedupe.dedupe_markdown_lines([line]))
+        self.assertEqual(out.count("「"), 1)
+        self.assertEqual(out.count("」"), 1)
+        self.assertIn("Split nodes into appropriate sizes. The first node will always be n.", out)
+
     def test_clean_reply_dedupes_before_the_contract_and_keeps_the_reference(self):
         facts = {"symbols": ["DB.Open"], "anchors": ["db.go:10"], "lines": "10"}
         raw = (

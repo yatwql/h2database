@@ -227,6 +227,21 @@ class BookConsistencyTest(Base):
         self.assertIn("empty-item", codes)
         self.assertIn("half-explanation", codes)
 
+    def test_quoted_source_section_refs_do_not_fail_section_ref(self) -> None:
+        self.setup_clean()
+        text = _chapter_1().replace(
+            "## 1.4 本章小结",
+            "## 1.4 本章小结\n\n"
+            "默认档见 `batch.py:37` 的注释「并发档位：默认档由实测决定（见 technical §9）」。\n\n"
+            "| 类型 | 内容 | 源码坐标 |\n"
+            "| --- | --- | --- |\n"
+            "| 注释 | `并发档位：默认档由实测决定（见 technical §9）` | `batch.py:37` |",
+        )
+        self.put("data/manuscript/ch1-test.md", text)
+        code, report = self.report()
+        self.assertEqual(code, 0, report["violations"])
+        self.assertNotIn("section-ref", {item["code"] for item in report["violations"]})
+
     def test_normal_common_phrase_is_not_boilerplate_but_empty_label_and_placeholder_fail(
         self,
     ) -> None:
@@ -255,12 +270,16 @@ class BookConsistencyTest(Base):
 
     def test_unsorted_unit_table_and_largest_type_claim_fail(self) -> None:
         self.setup_clean()
-        text = _chapter_1().replace(
-            "| `DB` | 60 | 2 | db |\n| `Node` | 40 | 2 | node |",
-            "| `Node` | 40 | 2 | node |\n| `DB` | 60 | 2 | db |",
-        ).replace(
-            "项目内依赖 0 个",
-            "最大类型 `Node`；项目内依赖 0 个",
+        text = (
+            _chapter_1()
+            .replace(
+                "| `DB` | 60 | 2 | db |\n| `Node` | 40 | 2 | node |",
+                "| `Node` | 40 | 2 | node |\n| `DB` | 60 | 2 | db |",
+            )
+            .replace(
+                "项目内依赖 0 个",
+                "最大类型 `Node`；项目内依赖 0 个",
+            )
         )
         self.put("data/manuscript/ch1-test.md", text)
         code, report = self.report()
