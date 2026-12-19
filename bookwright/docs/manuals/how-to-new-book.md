@@ -3,7 +3,7 @@
 > 维度：**换项目——用同一套工具做另一本书或另一个语言版本**
 > 软件：bookwright — 源码分析成书工具 v0.10-dev
 
-一条命令搭好骨架，再按四份文件的职责分别填内容。
+一条命令搭好骨架，再按五份文件的职责分别填内容。
 
 ```bash
 bookwright/scripts/bookctl new ../my-book --title "我的书"
@@ -16,7 +16,7 @@ bookwright/scripts/bookctl new ../copy --title "副本" --from-manuscript   # �
 | 文件 | 回答的问题 | 内容 | 新建/翻译时怎么改 |
 | ------ | ----------- | ------ | ------------------ |
 | `book.toml` | 这本书**是什么、怎么组织** | 书名/版本/产物名、展示文案、分析口径（源码树、`languages`、`package_prefix`）、禁用词表、目录、章节清单与顺序、每条 H1 标题、H1 编号、覆盖归属、包→章节映射 | 保留结构，把 `titles`、`[project]` 换成新语言；`version` 从 0.1 起 |
-| `templates.toml` | 这本书**怎么表述** | 章节文案模板：版图/类型/入口/路径引言、深读要点、章首「学习目标」条目、源码围栏导语、术语对照行；`[tokens]` 表另放整段通稿（致谢工具署名、文末免责声明） | 逐条翻译；**占位符（`{num} {pkgs} {top} {dep} {share} {pkg} {files} {cls} {term}` 等）必须原样保留** |
+| `templates.toml` | 这本书**怎么表述** | 章节文案模板：版图/类型/入口/路径引言、架构/调用路径/类型协作三张生成图的导语（`architecture_intro`/`flow_intro`/`data_model_intro`）、深读要点、章首「学习目标」条目、源码围栏导语、术语对照行；`types_intro_single` 用于单包章、`types_intro` 用于多包章，`deep_dive` 的包前缀由 `{scope}` 填入；`[tokens]` 表另放整段通稿（致谢工具署名、文末免责声明） | 逐条翻译；**占位符（`{num} {pkgs} {top} {dep} {share} {pkg} {files} {cls} {term} {scope} {figure} {paths} {units}` 等）必须原样保留** |
 | `language/<code>.json` | 章节与练习的**名词与提示语** | 本章导读/小结/延伸思考/延展阅读的名字、`提示`/`回顾` 前缀、术语行 | 翻译成目标语言；用 `BOOK_LANGUAGE=en` 选中 |
 | `config/style.json` | **判定规则与阈值** | 图注词表与预设、图示标记、质量/文风阈值、禁用语、篇幅预算、生成数量上限 | 一般整份复用；目标语言不同时只调整词表与阈值 |
 | `config/base.json` | **工具链按什么口径跑** | 语言后缀表（`suffixes`）、基线路径、门禁阈值与预算、版式与字体、并发与超时、日志保留期 | 整份复用；换语言体系时改 `suffixes`，换源码树或换语言时**不改这里**（那些是 `book.toml [sources]`） |
@@ -51,10 +51,16 @@ books/<目录名>/
   manuscript/front/.keep
   manuscript/back/glossary.md    # 术语表骨架
   manuscript/back/index.md       # 索引骨架
-  baselines/ state/ tmp/ cache/ dist/ srcref/   # 书内目录（默认空目录，路径已写入 book.toml）
+  baselines/                   # 打包默认基线种子（空账本，可通过 baselines.py --check）
+  state/ tmp/ cache/ dist/ srcref/   # 书内目录（默认空目录，路径已写入 book.toml）
 ```
 
 `book.toml [paths]` 指向这些目录；`docs`、`templates`、`data/config`、`data/language` 留在树根由多本书共享。
+新书的 `book.toml [toolchain]` 写入当前打包模板包版本 `template_version`（取自
+`lib/_defaults/template-version.json`）；打包默认后续更新时用 `bookctl sync-templates` 补齐缺失项并更新该版本。
+要把一本已有的书恢复成打包默认的占位状态，用 `bookctl rebuild-book --book <书标识> --force`（或 TUI 书籍管理屏
+第 5 项）：只保留书名、目录名、`[sources]` 的源码仓库/路径与语言以及 `srcref/` 克隆，版本回到 0.1，
+之后用 `analyze-llm`（TUI `1-1`）重新生成。
 
 ## 脚手架之后
 
@@ -71,6 +77,8 @@ books/<目录名>/
 
 ## 新书默认带什么
 
+- **默认包**：`base.json`／`style.json` 来自打包默认，`templates.toml`、语言包与 `baselines/` 种子同源；
+  配置键、风格与基线检查在脚手架阶段即成立。
 - **封面**：`books/<书标识>/manuscript/cover.md` 自带 `## 源代码信息` 表，行名由 `book.toml [cover]` 声明；
   表里先写「配置 `[sources]` 后由 cover_stats 写入」的占位值，配好源树后每次构建由 `cover.py`
   从源清单与源码/测试两棵树写回版本、文件数、行数、测试规模。**不要手抄这些数字**。
@@ -82,6 +90,7 @@ books/<目录名>/
 - **字体**：不写任何字体配置就能跑——候选顺序是「内置缺省 → 生成机实际扫描 → `[toolchain] font_stack_*` 覆盖」，
   印刷侧只命名单面 TrueType 族（`make.py doctor` 会打印实际生效的三个栈）。
 
+- **架构图示**：`bookctl analyze` 生成的章节在模块版图、核心类型与阅读路径小节自带三张确定性 ASCII 图（多包分层依赖或单包单元分组+外部依赖、核心类型协作、关键调用路径），带 `**图 X-Y: …**` 图注、`如图 X-Y 所示` 引用与 `示意：` 来源行，随 `--refresh-facts` 刷新；图宽不超过 `[toolchain] ascii_max_cols`，中文按两列计。
 - **章首三块**：新生成的一章自带「学习目标」条目块、一条按清单坐标从源码树取真实行的源码围栏、
   术语表别名支撑的 `中文（English）` 对照。三样都只写清单里已有的事实，所以教程档的三项下限
   （学习目标、代码清单、术语对照）从第一章起就成立；`glossary.toml` 补 `[aliases]` 能让对照更完整。

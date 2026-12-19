@@ -267,10 +267,14 @@ python bookwright/src/python/audit/editorial.py --update-baseline  # 审过之�
 
 | 键 | 决定什么 | 缺省 |
 | --- | --- | --- |
-| `[llm].ingest_prose` | ingest 是否让 LLM 起草**导读**与**小结**两段散文 | `false`（命令行的 `--llm` 只影响本次运行） |
-| `[llm.prompts]` | 书级提示语，`lead` / `summary` 两项，占位符 `{pkgs}` `{lines}` `{title}` `{top}` | 语言包的 `prompts` → 内置英文兜底 |
+| `[llm].ingest_prose` | ingest 是否让 LLM 起草**导读**、**小结**、深读要点下的源码精读（`section`）、经典设计综述（`architecture`）、关键流程与协作（`flows`）与经典设计权衡（`tradeoffs`）等叙述文字 | `false`（命令行的 `--llm` 只影响本次运行） |
+| `[llm].longform_review` | LLM 模式（`analyze-llm` 与 `replan-chapters`）生成/重写章节后是否自动做一轮有界长文审稿与修复（只读报告 `state/longform-report.json`，不改手稿）；独立 `longform-review` 动作不受此开关限制 | `true`（缺键旧书按 `true`） |
+| `[llm].longform_rounds` | 自动长文审稿的起草/审稿/修复轮数，取值钳到 `1..3`；每轮调用数随轮数增加 | `1`（缺键旧书按 `1`） |
+| `[llm.prompts]` | 书级提示语，按任务名覆盖：`lead` / `summary` / `section` / `architecture` / `flows` / `tradeoffs` / `plan` / `review` / `review_technical` / `review_structure`，占位符见 `lib/_llm_prompts.py` 的内置兜底 | 语言包的 `prompts` → 内置英文兜底 |
 | `[llm_tasks.default]` | 起草契约的默认档：`min_chars` / `max_chars` / `single_paragraph` / `allow_unknown_digits` | 代码内置值 |
-| `[llm_tasks.tasks.<名>]` | 按任务的契约覆盖，判据在 `lib/_llm_contract.py` | 继承 `default` |
+| `[llm_tasks.tasks.<名>]` | 按任务的契约覆盖，判据在 `lib/_llm_contract.py`；`flows`/`tradeoffs` 默认 400–1600 字，可由书覆盖 | 继承 `default` |
+
+生成后置长文审稿随 `[llm].longform_review` 开启，只审前 3 章、每章最多 3 个长文任务、总计 6 个任务（默认 1 轮），失败只追加一行 `LLM 长文审稿：未完成…`，不改变生成动作退出码、不写手稿与基线。
 
 事实、源码坐标、表格、练习、交叉索引**永远确定性**，开关只影响那两段叙述文字；provider 不可用时
 自动回退到确定性文本并在 stderr 打一行警告，不会中断 ingest。provider 与路由见 §5。
@@ -284,10 +288,11 @@ python bookwright/src/python/audit/editorial.py --update-baseline  # 审过之�
 
 `[headers.<scenario>]` 可以只给部分键；缺的键回落到语言包。
 
-### 1.13 `[toolchain]` 本书的禁用词表
+### 1.13 `[toolchain]` 本书的禁用词表与模板版本
 
 ```toml
 [toolchain]
+template_version = 5
 book_vocabulary = ["<类型名>", "<组件名>", "<书名>"]
 ```
 
@@ -295,7 +300,19 @@ book_vocabulary = ["<类型名>", "<组件名>", "<书名>"]
 `audit/check_architecture.py` 按这张表判。词表是书的事实：一首清单一个文件，两本书各写各的；整份
 覆盖 `base.json [toolchain]` 的同名列表（列表不合并），不写的书才用树级缺省。
 
+`template_version` 是本书已同步到的打包默认模板包版本（正整数）：新书脚手架自动写入当前版本，
+缺失该键的既有书按版本 0 处理。`bookctl sync-templates`（或直接运行 `core/template_sync.py`）
+会补齐 `base.json`/`style.json` 缺失键、`templates.toml` 与语言包缺失键、缺失基线种子，并只改写这一项；
+`bookctl sync-templates --force` 另用打包默认覆盖 `templates.toml` 与语言包中默认管理的键，
+始终保留书自己的配置值、章节、sources 与已有基线。预览用 `template_sync.py --check` 或 `--dry-run`。
+需要彻底按打包默认重建当前书时用 `bookctl rebuild-book --force`（TUI 书籍管理屏 `5`，Web 同名按钮）：
+只保留书名、目录名、`[sources]` 的 `repo`/`src_main`/`languages` 与 `srcref/` 克隆，其余配置、模板、语言包、
+基线、状态、缓存、产物与占位手稿重新生成，版本回到 0.1，随后按 TUI `1-1` 用 LLM 生成新书。
+
 ## 2. 基础配置（`data/config/base.json`）
+
+容器书可在本书 `meta/config/{base,style}.json` 与 `meta/templates/templates.toml` 保留自己的副本，
+存在时优先于树级 `data/config` 与 `data/templates`，未保留时回退树级文件；`llm_*.json` 始终读树级配置。
 
 这一份是**工具链口径**：同一份配置可以服务不同的书（`[sources]` 里的后缀表、阈值、版式、并发、
 保留期都在这里）。本书的 `[toolchain]` 只写与打包默认值不同的键。
@@ -374,7 +391,7 @@ book_vocabulary = ["<类型名>", "<组件名>", "<书名>"]
 | `pdf_split_by_chapter` | `true` | 按章分卷渲染（章前分页的前提） | 关掉会改变分页与分卷字体程序的数量 |
 | `pdf_page_width` / `pdf_page_height` / `pdf_page_tolerance` | `595` / `842` / `2` | A4 判定（单位：PDF point） | 换纸张尺寸改这里，`verify_pdf` 的 `PAGE` 项按它判 |
 | `pdf_text_layer_min_hits` | `100` | 文本层至少要能读出多少条（低于即失败） | 防止「PDF 只有图没有文字」 |
-| `pdf_leading_ratio_min` / `_max` | `1.15` / `1.75` | 正文行距 ÷ 字号的区间（`DENSITY`） | 版式调完先看这项 |
+| `pdf_leading_ratio_min` / `_max` | `1.15` / `1.75` | 折行正文行距 ÷ 字号的区间（`DENSITY`，只量同一段折行正文的基线间距，表格/块间距不计） | 版式调完先看这项 |
 | `content_floor_ratio` | `0.95` | 正文内容量相对基线的下限 | 与 `[baselines].content_volume` 配套 |
 | `content_profile` | `baseline` | 内容量以哪一档口径比对 | 换档等于换一把尺子，先重记基线 |
 | `pdf_page_ratio` / `epub_size_ratio` | `0.9` / `0.85` | 页数与体积相对基线的比例下限 | 只报不判还是判红，看各门禁的级别 |
@@ -431,17 +448,17 @@ book_vocabulary = ["<类型名>", "<组件名>", "<书名>"]
 | `layout_print_fit_blocks` | 超宽块按印刷列自缩（打包默认 `false`）：渲染器为每个清单与每张带 colgroup 的表算出「块宽 × 字号 + 固定盒 ≤ 印刷栏宽」的字号，以内联 `--print-fit` 交给`@media print`，屏幕侧的字号与横向滚动不变；只缩超宽的那一块，散文与整章保持原字号，不折行、不断词，到 `layout_print_code_min_px` 就封底（封底后仍超宽的那一块记在构建日志里，不静默）。清单按**字形**量（`lib/_mdutil.py` 的 `print_width_counts`：框线、箭头、CJK 一个 `em`，ASCII 一个等宽步距），不按 `display_width` 的列数——等宽字体没有这些字形，回退字体把它们画成一个 `em` 宽，按列数量会把一张 97 格的图算成 582px 而纸上有 970px。表在字形之外还要交出**每列的单元格左右内边距与边框**（`th, td` 的 `padding: 8px 12px` 加 1px 边框，共 26px，取值来自 `render/html_shell.py` 的 `TABLE_CELL_*` 常量并按该列所占份额换算到整表宽度）——不交这笔，文字刚好填满栏宽的表仍会被自己的内边距顶出纸面。本书写 `1`：主 PDF 856 页、265 个清单与 2 张表带 `--print-fit`（6.32–11.16px）、词中断行 2 处；印刷版 817 页、2 个 part 被缩（这些读数取自单元格盒宽计入算式之前，重建后需重记） |
 | `layout_print_wrap` | 超宽块换行（默认 `0` 关）：开启后清单按印刷列折行（`pre-wrap`），`#content` 上的 `overflow-wrap: anywhere` 让散文里的不可断行、表格单元格与内联名也向内断。本书写 `0`：实测换行把分片缩放从 7 个 part 压到 0，代价是 951 页里 105 页字形断在词中间（`Embedde|d`、`DECIMA|L`），而字形不该为版式让步；按块自缩（`layout_print_fit_blocks`）拿得到宽清单与带 colgroup 的表，拿不到的只剩 auto 布局的表与散文里的长串，本键仍留作清单宽到缩不下去时的退路 |
 | `layout_code_px` / `layout_code_line_height` | 代码块字号与行距；行距写 `0` 表示「与正文一致」 |
-| `layout_prose_line_height` | 正文行距系数（默认 1.6）；`DENSITY` 判的就是它 |
+| `layout_prose_line_height` | 正文行距系数（默认 1.6）；`DENSITY` 判的就是它，取数只用折行正文（`prose_pitch_ratio`） |
 | `layout_lead_ratio` | 代码清单行距增量（`1 + ratio`，默认 0.23）；`CODE_LEAD` 只要求 ≥ 1.0 |
 | `layout_print_chars_per_line` | 纸面阅读度量（默认 22），单位是**正文每行字符数**（中文算 1 个，实测约 18–19）；合理区间 10–40，越界时保留默认并记为配置问题 |
-
-本书选定的印刷档：`layout_print_lead_target = 0.34`、`layout_print_chars_per_line = 18`，两个键都写在 `base.json [toolchain]` 里覆盖档位默认值。另一档是 `0.40 / 22`（更松的版式）；两档都在 `DENSITY` 的 1.15–1.75 区间内，选紧的一档是把纸张成本压下来而不牺牲可读性判据。页数与字节随内容变化，当前值看 `books/<书标识>/baselines/stability.json`（`verify_pdf --print` 的读数写在那里）。
 | `layout_print_adaptive` | 印刷版是否默认开自适应（打包默认 `false`）：按 `layout_print_chars_per_line` 解算纸面字号；`print_pdf.py --adaptive` / `--no-adaptive` 可临时覆盖 |
 | `layout_print_lead_target` / `layout_print_code_lead_target` | 纸面正文与代码清单的行距增量（`1 + target`）；正文默认 0.4，代码默认跟随正文。两者分开是因为清单占页面大部分，`DENSITY` 与 `CODE_LEAD` 分别判它们 |
 | `layout_epub_code_em` / `layout_epub_line_height` | 重排版面的相对字号与行高（`em`，读者可缩放） |
 | `layout_spacing_scale` | 全部纵向间距的统一倍数（默认 1.0）：下面五个键写的是基准值，实际值 = 基准 × 倍数 |
 | `layout_para_gap_em` / `layout_heading_gap_before_em` / `layout_heading_gap_after_em` / `layout_list_gap_em` / `layout_table_gap_em` | 段距、标题上距、标题下距、列表距、表距的基准值（`em`）；标题的上下距是两个键，因为章首标题与节间标题的留白本来不同 |
 | `font_stack_sans` / `font_stack_mono` | 候选字体族（逗号分隔的字符串或数组）。字体来源三层：内置缺省 → 生成机实际扫描 → 这里的书级覆盖；覆盖里的族必须生成机真的装了，否则自动跳过。屏幕侧按候选顺序全开；**印刷侧只接受能嵌入的族**（Chromium 只能嵌入单面 TrueType，CFF/`.ttc` 会被描成 Type3），同一份列表自动过滤，不需要另配一份 |
+
+本书选定的印刷档：`layout_print_lead_target = 0.34`、`layout_print_chars_per_line = 18`，两个键都写在 `base.json [toolchain]` 里覆盖档位默认值。另一档是 `0.40 / 22`（更松的版式）；两档都在 `DENSITY` 的 1.15–1.75 区间内，选紧的一档是把纸张成本压下来而不牺牲可读性判据。页数与字节随内容变化，当前值看 `books/<书标识>/baselines/stability.json`（`verify_pdf --print` 的读数写在那里）。`DENSITY` 的正文行距按 `prose_pitch_ratio` 取数：只量同一段折行正文的基线间距（连续行、同 x、同字号、非多栏、上一行不以句末标点收尾），表格行、块间距与段末行不计入。
 
 ```json
 {"toolchain": {
@@ -505,7 +522,7 @@ python bookwright/src/python/render/verify_pdf.py      # 交付后看 FONTS：�
 | `captions` | `leading_verbs`、`vague_trailing`、`presets`、`topic_min_overlap`、`topic_margin`、`topic_section_min` | 图注动宾词表、含糊尾词、三档预设（`strict`/`normal`/`loose`，各含 `min_chars` < `max_chars`、`fail_at`）；`topic_min_overlap` 是图注与自身图体必须重合的词语比例（默认 0.3，低者判 `TOPIC`），`topic_margin` 是与相邻图体重合的领先量（默认 0.15，超过即说明图注写给了别的图），`topic_section_min` 是图注与它所在 `###` 小节标题必须重合的词语比例（默认 0.2）——它是标题那一票的阈值，只作旁证：本书的图注点标识符、标题点小节主题，两者本就不重合时这一票休眠，判据仍是「邻图为否 + 体或标题至少一方为否」 |
 | `clusters` | `min_figures`、`window_lines` | 图簇的张数下限与判定行距（`figure_clusters.py` 与 `structure.py` 共用） |
 | `quality` | `max_avg_sentence`、`max_long_lines`、`min_coords_per_chapter`、`min_chapter_lines`、`max_chapter_lines`、`max_chapter_growth_pct`、`max_table_rows`、`min_terms_per_chapter`、`min_figures_per_section`、`min_figure_coverage_pct`、`perf_history_runs`、`table_col_min_pct`、`table_col_max_pct`、`table_fixed_from_cols` | 质量门禁阈值（重复句比的上限只有一处：`prose.dup_bad`）；`min/max_chapter_lines` 是书未声明 `[quality] chapter_lines` 时用的默认章长区间（按文件的非空行计）、`max_chapter_growth_pct` 是章长相对 `baselines/chapter-lines.json` 记录值的允许涨幅；`perf_history_runs` 是耗时读数保留的窗口次数；`table_*` 三项是表格列宽策略（见下） |
-| `generation` | `max_packages_per_table`、`max_classes_per_package`、`max_api_rows`、`exercises_per_chapter`、`checklist_items` | 生成器的容量上限（文案见 `templates.toml`） |
+| `generation` | `max_packages_per_table`、`max_classes_per_package`、`max_api_rows`、`exercises_per_chapter`、`checklist_items`、`max_walkthrough_units`、`max_flow_paths` | 生成器的容量上限（文案见 `templates.toml`）；`max_walkthrough_units` 是每章 LLM 源码精读段与证据上下文的数量上限（默认 6），`max_flow_paths` 是每章「关键流程与协作机制」证据上下文保留的代表性调用路径数上限（默认 8） |
 | `thresholds` | `exercises_min_total`、`index_total_min`、`index_per_chapter_min`、`index_main_min`、`index_sub_min`、`index_see_also_min`、`chapters_min_cross_refs`、`glossary_min_entries`、`exercises_min_per_chapter`、`ledger_growth` | 内容完整性下限（练习题量的唯一下限：`exercises.py` 与 `book_quality.py` 读同一个键，生成器的 `generation.exercises_per_chapter` 不得低于它）；`index_*` 是索引各层条目数下限；`chapters_min_cross_refs` 是每章「详见第X章《…》」引用数下限；`index_*` 一族是棘轮：登记在实测值之下约一成，只许升不许降；`ledger_growth` 是文件长度台账允许增长的行数 |
 | `prose` | `avg_sentence_good`/`avg_sentence_bad`、`long_ratio_good`/`long_ratio_bad`、（逐章长句比由 `baselines/prose_chapters.json` 的逐章记录只许降守住，没有第二个全局上限）、`paragraph_good_min`/`paragraph_good_max`、`bullet_good`/`bullet_bad`、`coords_good`/`coords_bad`、`h3_good`/`h3_bad`、`dup_good`/`dup_bad`、`table_good`/`table_bad`、`min_composite`、`forbid_phrases`、`sections` | 文风评分的好/坏锚点（`good` 应不劣于 `bad`）、禁用语、分节覆盖（`sections.body`/`exercise`；图注长度只在 `captions.presets` 一处） |
 | `comprehension` | `first_sentence_rate`、`excerpt_explained_rate`、`figure_referenced_rate`、`summary_sentence_chars` | 读者侧三项下限（百分比）；`0` 表示只报数，正数表示低于即失败；`summary_sentence_chars` 是「首句算结论」的资格线（默认 40，引用出处与符号不计入）：不超过它才计入「首句结论率」；它比 `[toolchain] long_sentence_chars`（60，超过按长句计）宽 10 字是有意的——结论句可以略微长一点，但仍然计入长句比 |
@@ -561,15 +578,18 @@ python bookwright/src/python/render/verify_pdf.py      # 交付后看 FONTS：�
 ```json
 {"code": "zh",
  "sections": {"guide": "本章导读", "summary": "本章小结",
-              "exercises": "延伸思考", "further": "延展阅读"},
+              "exercises": "延伸思考", "further": "延展阅读", "goals": "学习目标", "pitfalls": "常见误区"},
  "exercise": {"hint_prefix": "提示", "review_prefix": "回顾"},
  "terms": {"reference_line": "术语参考", "glossary_title": "术语表",
-           "glossary_link": "back/glossary.md"},
- "figures": {"label": "图", "caption_separator": ":：", "reference_label": "图"}}
+           "glossary_link": "back/glossary.md", "see_also_label": "参见"},
+ "figures": {"label": "图", "caption_separator": ":：", "reference_label": "图"},
+ "prompts": {"lead": "…", "summary": "…", "section": "…", "architecture": "…",
+             "flows": "…", "tradeoffs": "…", "plan": "…", "review": "…",
+             "review_technical": "…", "review_structure": "…"}}
 ```
 
 换语言 = 换一份 JSON；审计脚本按包里写的名字匹配手稿。`figures` 决定图号与图注的形状：`label` 是图注/引用里的标签（英文书写 `Figure`），`caption_separator` 是图号与标题之间可接受的分隔符（多字符按字符集解释），`reference_label` 留给「图注与引用写法不同」的语言；图号本身的形状（`X-Y`、附录字母）不进语言包，它是结构不是措辞。`book.toml [sections].per_chapter`
-写的是这里的**键**，不是名字（见 §1.6）。语种由 `--lang` / `BOOK_LANGUAGE` 选，缺字段回退可见。
+写的是这里的**键**，不是名字（见 §1.6）。`prompts` 按任务名给出语言缺省：`lead`/`summary`/`section`/`architecture`/`flows`/`tradeoffs` 用于正文散文、流程协作与经典设计综述，`plan` 用于章节规划（按架构叙事分组并要求引用证据），`review`（读者视角）、`review_technical`（技术正确性）、`review_structure`（架构连贯性）用于评审；书级 `[llm.prompts]` 按同名键覆盖。语言包还带本语言的标点集合（`punctuation`）、断言假阳性词（`claims.false_positives`）、代码语言标记（`code`）、句末/样式提示（`style`）与字宽标定样本（`calibration_sample`）。语种由 `--lang` / `BOOK_LANGUAGE` 选，缺字段回退可见。
 
 ## 5. LLM 配置（`data/config/llm_*.json`）
 
@@ -598,7 +618,9 @@ provider、路由、生成参数都在基础配置里：
 
 `kind` 决定协议：`anthropic` 走 Messages 接口（`POST /v1/messages`、`x-api-key` 鉴权），
 `openai-compatible` 走 `chat/completions`（`Authorization: Bearer`）。仓库默认只配置真实 provider：
-`opencode-go`（`default_provider`，各场景路由）与 `deepseek-main`（`priority` 20 的备用）；`mock` 仍由代码支持，
+`deepseek-main`（`default_provider`，各场景路由）与 `opencode-go`（备用；该端点要求
+`x-opencode-session` 头，配置用 `headers` 里的 `{session_id}` 占位符在请求时填入进程级会话 id）；
+provider 条目可声明 `supports_thinking: false`，表示该模型不接收显式 thinking 预算；`mock` 仍由代码支持，
 需要完全离线时临时加一个 `{"kind": "mock"}` 条目即可。
 
 密钥不写进仓库：环境变量（`api_key_env`）优先，其次 `data/config/llm_key.json` 的
@@ -615,7 +637,7 @@ provider、路由、生成参数都在基础配置里：
 {"routing": {"scenario": {
    "chapter-draft": {"provider": "deepseek-main", "thinking": "medium"},
    "chapter-polish": {"provider": "deepseek-main", "thinking": "high"},
-   "review": {"provider": "opencode-go", "thinking": "high"}}},
+   "review": {"provider": "deepseek-main", "thinking": "high"}}},
  "thinking_levels": ["off", "low", "medium", "high"]}
 ```
 
@@ -623,11 +645,22 @@ provider、路由、生成参数都在基础配置里：
 → 场景或 `defaults.thinking`（默认 `low`）；两处都写时以路由项为准，不要在两边重复声明。
 越界值直接报错。强度会作为 `reasoning_effort` 传给
 openai-compatible provider；`mock` 条目会把它回显出来便于测试。
+provider 声明 `supports_thinking: false` 时，Anthropic 请求直接以 `thinking: {"type": "disabled"}` 发出；
+若真实响应把 `max_tokens` 全耗在 thinking 块上且没有正文（`stop_reason=max_tokens`），客户端会记下该次
+响应并按同一模型/路由记住该限制，自动以禁用 thinking 重试一次，后续调用不再烧思考 token。
 
 ### 5.2 LLM 的计价、用量与上限
 
 每次调用都记账：token 与费用写在结果的最后一行，明细逐行追加到
-`bookwright/logs/llm-usage.jsonl`（不入库，可按天/按场景统计）。
+`bookwright/logs/llm-usage.jsonl`（不入库，可按天/按场景统计）。provider 返回错误包（没有 `usage` 块，
+例如缺 header 或缺额度的错误 JSON）时只写一条 `ok:false`、`billed:false`、零 token/零费用的记录，
+不计入 token、费用与今日上限；真实响应带 `usage` 的失败（如 thinking-only 截断）仍按 provider 报告值记账。
+LLM 动作（含 `plan-chapters`，
+以及实际调用了 `ingest_prose` 的 `analyze`）在输出末尾追加本次的 token（入/出）与估算费用；
+应用启动后累计的调用次数、token 与费用显示在 TUI 头部「本次启动」与 Web 页首，Web 另有
+`GET /api/usage`（返回 `compact`/`full`/`totals`）；TUI/Web/CLI 选书后各记自己的账本游标（切书或
+按请求选书会登记新账本，含子进程调用），退出时在日志末行追加
+`LLM 本次应用启动到结束：…`（0 次调用也写 0 token 与费用）。
 
 单价放在 `data/config/llm_pricing.json`，按**百万 token** 计、用 provider 自己的货币：
 

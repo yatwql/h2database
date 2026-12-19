@@ -4,14 +4,14 @@
 > 版本：v0.10-dev
 > 定位：在办事项的**时机档与逐项验收**——每项现状 / 动作 / 验收 / 事实位只在这里；
 > 不记设计细节（看 `technical.md`），也不存问题台账（看 `review-findings.md`）。
-> **编号源**：`plan-next = 110`（新增计划项取此编号，写入后更新为 +1；已用最大 plan-109，
+> **编号源**：`plan-next = 119`（新增计划项取此编号，写入后更新为 +1；已用最大 plan-118，
 > 递增保证唯一，归档不回收。编号与 `review-findings.md` 的 `rf-*` 是两套，互不占用）
 
 ---
 
 ## 概述
 
-在办 19 项：P1 7 项（**plan-96**、**plan-97**、**plan-98**、**plan-99**、**plan-100**、**plan-101**、**plan-102** 进行中）、P2 2 项（**plan-91** 待办、**plan-94** 进行中）、P3 2 项（**plan-92**、**plan-93**）、P4 8 项（**plan-4**、**plan-6**、**plan-12**、**plan-88**、**plan-89**、**plan-90** 先决门槛不在本仓；**plan-43**、**plan-50** 先决门槛是「`diagram_form` 是否切 `image`」的决定，已决定保持 `ascii`：当前生图丢细节、ascii 保留的信息更全，故两项不排期）
+在办 18 项：P1 9 项（**plan-96**、**plan-97**、**plan-98**、**plan-99**、**plan-100**、**plan-101**、**plan-102** 进行中、**plan-12** 进行中、**plan-118** 进行中）、P2 2 项（**plan-91** 待办、**plan-94** 进行中）、P3 2 项（**plan-92**、**plan-93**）、P4 5 项（**plan-4**、**plan-6**、**plan-88** Kotlin、**plan-43**、**plan-50** 先决门槛是「`diagram_form` 是否切 `image`」的决定，已决定保持 `ascii`：当前生图丢细节、ascii 保留的信息更全，故两项不排期）
 单项的范围、验收与事实位只在本文维护；系统怎么搭见 `technical.md`，怎么验证见
 `testplan.md`。
 
@@ -124,6 +124,32 @@
 
 **事实位**：`docs/plan/doc-architecture/`。
 
+#### `plan-118` 陌生仓库成书质量基准与迭代打磨
+**状态**：进行中（基准协议/工具、六语料确定性基线、C 真实验证树基准与适配器修复、P0/P1 修复复跑已完成：路径感知生产包剔除、规模受限章预算、`unit_surface` 单元索引、Java 接口/Python 函数自 API 对齐、证据索引性能、LLM 契约截断/引用与 thinking/失败记账/Config 刷新、`llm_policy` 与 `versions` 门禁修复、C 单元声明跨度与导出函数/首部注释/索引过滤；2026-12-19 完成 boltdb 真实 provider LLM 受控复跑：草稿接受 54/54（architecture 6/6、flows 5/5、tradeoffs 5/5，修复前 0/5）、Config 刷新后自动长文已触发、门禁 10/10、覆盖 100%、`book_score` 100，请求级禁用 thinking 兜底长文 6 任务/24 调用/86 findings，rubric 内部自评 78/100；近期打磨已修复 provider 会话头与默认路由、thinking 高预算降级/thinking-only 重试、错误包零费用记账、类型声明行锚点、Go `testing`/`cmd/bolt → bolt` 依赖图与生成散文去重，boltdb/fastapi/django 确定性复跑仍覆盖 100%/`book_score` 100/9-9 门禁，真实 `review` 场景小调用已无需手动请求补丁返回正文；最新补充：`data/config/llm_provider.json` 默认与各场景路由改为 `deepseek-main`（`opencode-go` 保留备用并以 headers 注入会话头），真实 provider boltdb LLM 受控复跑 `boltdb-llm-r4` 自动长文无需兜底完成（82 行 / 113,270 token / ¥1.926663 / 240.081s，门禁 10/10，长文 6 任务/24 调用/94 findings/0 errors，生成草稿 architecture 8/8、flows 8/8、tradeoffs 5/5、section 27/32、lead 5/5、summary 5/5）；确定性回归 `boltdb/c/fastapi/django/caddy/python-retype` 全部覆盖 100%/门禁 9/9、前五个 `book_score` 100、Python 新真实树 96.2；共享源码发现修剪 `.venv/build/vendor/node_modules/egg-info` 等产物目录、Python 相对/绝对导入与调用接收者修复、练习去重与占位符号清理、依赖自匹配修正、`book_quality` 读数入基准报告；最新 r7 全语料确定性成对复跑（boltdb/C/Python retype/Rust/gson/commons-lang/caddy/fastapi/prometheus/django，报告在 `data/tmp/benchmarks/*-r7-{a,b}.json`）均 `metrics` 逐项一致、门禁 10/10、覆盖 100%；`metrics.quality` 已输出 readability/terms/exercises/chapter_length/coords 与 problems 并写入 `gaps`；空包并入相关章、`source_refs` 根相对路径精确匹配、Java 测试包拆分、`testing` 分类、`package_prefix` 与可配置门禁超时、`resolve_paths` 索引/断点上限已落地并带测试；新增 SkyWalking 压力语料探测（64 章/35,400 非空行/覆盖 100%/`book_score` 100/49.79s，`source_refs` 成员声明崩溃bug 已修待重跑）与工具链自身 `src/python` 语料（1 章/4,334 行/92.0/门禁 9/10 暴露单连通分量单章缺口）；最后一批通用修复后的全量确定性复跑尚未重跑（r7 报告生成于部分最后修复之前）。仍开双盲人工评分、LLM 两次完整复跑稳定性、超大章数/体积与工具链自身单章复核、Python 2 章/污染误报/C 调用边等缺口）。
+
+**现状**：已落地通用基准工具 `core/book_benchmark.py`（脚手架/重建/模板同步/确定性或 LLM 分析、现有门禁与 `book_score`/`source_coverage`/LLM 用量/长文报告采集、退出码与优雅降级）、语料放置口径与人工评分表 `docs/managements/benchmark-rubric.md`，并完成首次 boltdb 受控实验与打磨修复（干净性：`analyze` 确定性入口显式 `--no-llm`、零模型调用；Go `api`/`public_methods` 只计导出方法；`outline` 与 `api_sections` 输出完整公开入口索引，覆盖 100%；确定性标题/简介改为架构主题且无模板式套话；章节改为要点/段落为主，叙述占比 53.8%、表格 82→37、小节 163→124；`placeholders --json` 基线为空也输出合法 JSON；复跑两次指标一致，`book_score` 100.0、门禁 9/9）。在 `data/tmp/bench-corpora/` 下已准备 Go（caddy/prometheus）、Java（gson/commons-lang）、Python（fastapi/django）中/大型只读快照并完成确定性基准（5 个完成、Django 因 `book_score`/`source_coverage` 120s 门禁超时失败）；完成 boltdb `--generate llm` 受控实验（55 行 / 122,460 token / ¥2.5877；长文审稿独立复跑 6 任务 / 24 调用 / 120 findings / 0 errors，合并报告 10/10 门禁）并修复 Python 摘录注释头 `//`→`#`（`lib/_excerpt.py` + `test_manuscript_excerpt.py`）；跨仓库失败项/缺口与优先级见 `docs/plan/quality-benchmark/plan.md`。P0/P1 修复复跑（报告均落 `data/tmp/benchmarks/`）：新增 `lib/_sourceclass.py` 路径感知辅助包判定并接入 source_model/chapter_plan/outline/source_coverage，FastAPI/Gson/Django/commons-lang 生产包包数收敛为 7/13/198/18；`chapter_plan` 多包预算上限升至 64 并按包数/实质单元数缩放、主导包取标题/简介单元，修复章名与标题错配；`outline` 增 `unit_surface`、`api_sections` 增 §3.3.1 实质单元索引，Java 接口隐式公开方法与 Python 函数自 API 纳入矩阵；`source_coverage` 坐标/Token 索引与 `book_score` 复用使 Django 254.30s→21.99s、Prometheus 125.88s→33.11s，六个确定性快照全部覆盖 100%、`book_score` 100.0、门禁 9/9；`_llm_contract` 拆分并保留引用、`ingest_report` 在 chapter_plan 后刷新配置、`_complete_anthropic` 透传 thinking 并把失败响应计入 `llm-usage.jsonl`；`core/llm_session.py` 收口渠道对 `lib._llm` 的导入，`benchmark-rubric.md` 补齐软件/版本头，活动 boltdb 书无 `test_root` 封面事实按零测量并重建合并稿。C 真实验证树（`data/tmp/c`，git `b128c0faaf1a657d09238b7cda1c2a80ad599909` 脏工作区，3 个 `.c`、0 `.h`，`wc -l` 3,148 行，未入库）完成确定性基准：修复前 `c-det-20261219-053827.json` 仅 18 坐标、覆盖 0 单元/0 API；修复 `ingest/languages/c.py`（声明跨度行数、`.c` 顶层函数按 `static`/外部链接区分、头文件原型独占、首部注释摘要）与 `ingest/api_sections.py`（私有单元不回退进公开索引）并重记 `c-inventory.json` 后，`c-det2/det3-20261219-054130.json` 两次复跑指标一致（3/3 章、878 非空行、273 坐标、`source_refs` 269/269、覆盖 3 包/98 单元/98 API、`book_score` 100、门禁 9/9、`structure.py --gate-level p0` 32/32）；FastAPI 回归 `fastapi-cfix.json` 与 `fastapi-r2` 逐项一致。2026-12-19 真实 provider boltdb LLM 受控复跑（`data/tmp/benchmarks/boltdb-llm-r2-20261219-055439.json`、合并 `boltdb-llm-r2-combined.json`、长文 `boltdb-llm-r2-longform-report.json`、确定性 `boltdb-det-r2.json`）确认草稿拒收（architecture/flows/tradeoffs 0/5→6/6、5/5、5/5）与 Config 刷新已修复，生成 5/5 章/1,868 非空行/617 坐标/门禁 10/10/覆盖 100%/`book_score` 100；review/high thinking 仍耗尽 8,000 `max_tokens` 无 text，默认 `opencode-go` 缺 session header 必失败且错误包按估算 token 记账虚高用量，内部 rubric 自评 78/100（低于 80，可读性与依赖图/类型锚点待打磨）。近期打磨已补齐 provider 会话头/默认路由（`deepseek-main` 默认，`opencode-go` 用 `headers` 填 `x-opencode-session`）、`supports_thinking: false` 与 thinking-only 自动重试、错误包零费用 `billed:false` 记账、全部适配器声明行 `line` 锚点、Go 测试文件导入过滤与内部依赖解析（`cmd/bolt → bolt`）、`lib/_prose_dedupe` 生成散文去重与提示词/模板反重复约束，确定性复跑 `boltdb-r3`/`fastapi-r3`/`django-r3` 全部门禁 9/9、覆盖 100%、`book_score` 100，boltdb 确定性重复句比 11.9%→1.9%；后续复跑与真实树验证：`boltdb-llm-r4-20261219-084756.json`（生成 5 章/1,846 非空行/701 坐标，LLM 82 行/113,270 token/¥1.926663，长文 6 任务/24 调用/94 findings/0 errors，门禁 10/10，`book_score` 100，覆盖 100%；重复句比 0.7%）、`boltdb-r6`/`c-r6`/`fastapi-r6`/`django-r6`/`caddy-r6`/`python-retype-r6`（全部覆盖 100%、门禁 9/9；前五个 `book_score` 100、Python 96.2；重复句比 1.9%/2.6%/0.9%/1.0%/1.0%/0.5%；基准报告新增 `metrics.quality`）、provider 真实 probe（`deepseek-main` 返回正文；`opencode-go` 为外部月额度 429 错误包且零 token/零费用）；Python 真实树 `data/tmp/python` digest 自 329 包/3,311 文件/1,268,556 行收敛到 20 包/139 文件/20,009 行、无 `unparsed` 包。仍开放：双盲人工评分与 LLM 两次完整复跑稳定性、超大仓章数/体积人工复核、C/Rust 调用边（plan-91）与单文件分章/空文件包/私有类型展示；Python 真实树仍有 2 章（连通分量整包成章、无单元 `src` 单章）、`src.test` 摘要提及误报测试污染（`book_score` 96.2）与 `tools` 生产面边界待人工复核；Rust 真实树 `data/tmp/rust`（toydb，49 `.rs`/15,501 `wc -l`）两次确定性基准一致（7 章/2,928 非空行/1,089 坐标/覆盖 100%/`book_score` 100/门禁 10/10，`source_refs` 1,033/1,033）。
+
+**动作**：建立陌生仓库成书质量评测协议（`rebuild` → `analyze-llm` 1-1 / `replan-chapters` 1-3 → 长文审稿 → 质量门禁 → `book_score`/`source_coverage` 自动读数 → 人工评分表），支持重复实验与问题回填；在 `data/tmp/` 下准备 Go/Java/Python 中型与大型仓库快照语料（不入库），自动采集各阶段指标、调用成本与耗时并汇总报告；以 boltdb 为受控实验对象、H2 为参照做对照与回归，按结果迭代修正工具链生成/规划/证据/审稿/门禁缺陷直至质量稳定。
+
+**验收**：评测协议与评分表可复跑，快照语料只落 `data/tmp/`；多语言中/大型仓各轮实验自动产出 `book_score`/覆盖/门禁/成本报告并可对比；boltdb 与 H2 对照实验有前后读数、失败项清单与工具链修复记录；重复实验质量读数稳定且回归测试绿。
+
+**前置**：无。
+
+**事实位**：`docs/plan/quality-benchmark/`。
+
+#### `plan-12` C 语言源码解析（源码树 → 书）
+**状态**：进行中（已落地：`ingest/languages/c.py` 按目录切包、引号 `#include` 依赖、头文件声明与非 `static` `.c` 顶层函数导出面、声明跨度单元行数、首部注释摘要、`static` 私有函数与黄金锁/夹具；已在真实 C 验证树 `data/tmp/c`（`b128c0f`，3 个 `.c`、0 `.h`、`wc -l` 3,148 行）跑通确定性成书基准两次复跑，最新复跑 `c-r7-a.json`/`c-r7-b.json` 两次独立脚手架 `metrics` 逐项一致：2/2 章（0 字节文件产生的 0 单元空包并入相关 `source` 章，不再单独占章）、745 非空行、277 坐标（`source_refs` 273/273）、平均句长 107.2、练习 4/章、术语 0（生成书 `glossary.md` 为空骨架）、`book_quality` problems 写入 `gaps`、覆盖 3 包/98 单元/98 API、`book_score` 100、门禁 10/10（含 `source_refs`）；`structure.py --gate-level p0` 32/32；仍开：C `calls` 抽取（归 plan-91）、单文件内单元跨章分章、私有类型正文展示、空包 `—` 占位行与预处理/宏边界）。
+
+**现状**：分析器与登记已具备（`ingest/languages/c.py` 按目录切包、头文件声明与非 `static` `.c` 顶层函数定义即 public、`static` 函数私有、引号 `#include` 解析、单元行数为声明跨度、文件摘要只取首部注释；清单/大纲与 failures/invariants 可用，calls 留空）；阶段 5 已在 `data/tmp/c` 真实 C 树完成验证，修复单元行数重复整文件、函数定义不进清单、体内注释误作包摘要、私有单元回退进公开索引四项缺陷并重记黄金锁。
+
+**动作**：在真实 C 树上继续补齐剩余缺口：扩展头文件原型与 `.c` 定义覆盖边界；推进调用边模型（plan-91）；评估单文件内单元分章与空文件包过滤对通用章节规划的影响；补齐预处理/宏边界夹具后更新黄金锁。
+
+**验收**：`digest.py` 产出的 inventory 行数与 `cloc` 同档、包数与目录结构一致；`outline.py` 无异常且每个包有章归属；`structure.py` 与 `source_refs.py` 绿，手稿里至少 20 处 `.c:` 坐标通过核验。
+
+**前置**：本地 C 验证树 `data/tmp/c`（不入库）；C 语言包已具备。
+
+**事实位**：`docs/plan/c-language/`；分析器契约 `ingest/languages/_base.py`，注册与探测 `ingest/languages/__init__.py`，后缀表 `data/config/base.json [sources]`，坐标核验 `audit/source_refs.py`。
+
 ### P2 — 下一阶段就绪（条件满足即开工）
 
 入选标准：价值明确、成本可控，前置条件可判定。
@@ -212,19 +238,6 @@
 
 **事实位**：`docs/plan/diagram-upgrade/`；图注体例与图号规则在 `../manuals/how-to-write.md` §14，图号唯一与连续由 `audit/structure.py` 判定、图注词表与长度由 `audit/captions.py` 判定。
 
-#### `plan-12` C 语言源码解析（源码树 → 书）
-**状态**：待办。
-
-**现状**：分析器与登记已具备（`ingest/languages/c.py` 按目录切包、头文件声明即 public、引号 `#include` 解析、清单与大纲可用，并已由适配器提取 failures/invariants，calls 留空）；阶段 5 未做，门槛不在代码：本仓库只带被分析的那棵 Java 树，没有真实 C 树可跑，`digest.py` 换树要先有 `[sources].src_main` 指向的 C 工程。
-
-**动作**：按 `docs/plan/c-language/` 跑阶段 5：用一棵真实 C 树跑 `digest.py → outline.py → chapters.py`，填好 `book.toml [chapters.packages]` 后跑 `make.py check`。
-
-**验收**：`digest.py` 产出的 inventory 行数与 `cloc` 同档、包数与目录结构一致；`outline.py` 无异常且每包有章归属；`structure.py` 与 `source_refs.py` 绿，手稿里至少 20 处 `.c:` 坐标通过核验。
-
-**前置**：C 源码树接入与语言包
-
-**事实位**：`docs/plan/c-language/`；分析器契约 `ingest/languages/_base.py`，注册与探测 `ingest/languages/__init__.py`，后缀表 `data/config/base.json [sources]`，坐标核验 `audit/source_refs.py`。
-
 #### `plan-88` Kotlin 语言真实源码树验收
 **状态**：待办。
 
@@ -237,32 +250,6 @@
 **前置**：Kotlin 源码树接入
 
 **事实位**：`docs/plan/kotlin-language/`；分析器 `ingest/languages/kotlin.py`，夹具 `src/test/fixtures/mini-kotlin`，后缀表 `data/config/base.json [sources]`，坐标核验 `audit/source_refs.py`。
-
-#### `plan-89` Python 语言真实源码树验收
-**状态**：待办。
-
-**现状**：分析器与登记已具备（`ingest/languages/python.py`，后缀 `.py`，AST 提取 raise failures、assert/注释 invariants 与跨类 calls），但只有 `src/test/fixtures/mini-python` 夹具与黄金锁，未在真实 Python 项目树上跑过 `digest.py → outline.py → chapters.py`；本仓库只带被分析的 Java 树。
-
-**动作**：取一棵结构清晰的 Python 工程，把 `base.json [sources]` 指向它，跑 `digest.py → outline.py → chapters.py`，填好 `book.toml [chapters.packages]` 后跑 `make.py check`。
-
-**验收**：`digest.py` 产出的 inventory 行数与 `cloc` 同档、包数与目录结构一致；`outline.py` 无异常且每包有章归属；手稿里至少 20 处 `.py:` 坐标通过核验。
-
-**前置**：Python 源码树接入
-
-**事实位**：`docs/plan/python-language/`；分析器 `ingest/languages/python.py`，夹具 `src/test/fixtures/mini-python`，后缀表 `data/config/base.json [sources]`，坐标核验 `audit/source_refs.py`。
-
-#### `plan-90` Rust 语言真实源码树验收
-**状态**：待办。
-
-**现状**：分析器与登记已具备（`ingest/languages/rust.py`，后缀 `.rs`，已提取 panic failures、assert/注释 invariants 与跨类型 calls），但只有 `src/test/fixtures/mini-rust` 夹具与黄金锁，未在真实 Rust 项目树上跑过 `digest.py → outline.py → chapters.py`；本仓库只带被分析的 Java 树。
-
-**动作**：取一棵结构清晰的 Rust 工程，把 `base.json [sources]` 指向它，跑 `digest.py → outline.py → chapters.py`，填好 `book.toml [chapters.packages]` 后跑 `make.py check`。
-
-**验收**：`digest.py` 产出的 inventory 行数与 `cloc` 同档、包数与目录结构一致；`outline.py` 无异常且每包有章归属；手稿里至少 20 处 `.rs:` 坐标通过核验。
-
-**前置**：Rust 源码树接入
-
-**事实位**：`docs/plan/rust-language/`；分析器 `ingest/languages/rust.py`，夹具 `src/test/fixtures/mini-rust`，后缀表 `data/config/base.json [sources]`，坐标核验 `audit/source_refs.py`。
 
 #### `plan-43` 图的版式、线条与字体：按印刷技术书重做
 **算力**：中——只改 `lib/svgfigures.py` 的排版（字体栈、按字数换行、框宽自适应、字重），不动手稿；代价是逐张位图目视核对。
@@ -305,6 +292,16 @@
 | plan-107 | 章节规划预览与确认 | 已完成 · `chapter_plan --dry-run` 只打印方案；新增 `plan-chapters` 动作（CLI/Web/TUI 预览）；TUI/Web 重规划前确认。主题文档：`docs/plan/chapter-plan-preview/` |
 | plan-108 | 章节规划语义聚类 | 已完成 · 单元按调用路径与同文件聚类、包按 `depends_on` 聚类后再均衡打包。主题文档：`docs/plan/chapter-plan-clustering/` |
 | plan-109 | 章单元模型与文件/函数/常量均衡 | 已完成 · 单包拆分将同文件/关联单元聚类，常量等小单元不单独成章；支持全部单元 selectors。主题文档：`docs/plan/chapter-unit-model/` |
+| plan-110 | LLM 用量与费用：调用汇总、会话累计与退出日志 | 已完成 · LLM 动作统一在 `actions.run` 末尾汇报本次 token（入/出）与估算费用（`plan-chapters` 等不再漏报，已有汇总行不重复）；`lib/_llm.py` 基于每本触达书的用量日志游标提供本次启动累计（切书/按请求选书自动登记新账本，含子进程调用）的紧凑/完整文本与安全降级；TUI 头部、Web 页与 `GET /api/usage` 展示启动以来累计；TUI/Web/CLI 启动取游标、退出时 `log_session_usage()` 追加 `LLM 本次应用启动到结束：…` 日志行（含 0 次调用）。主题文档：`docs/plan/llm-usage-reporting/` |
+| plan-111 | 通用成书流水线与默认模板包 | 已完成 · 语言无关 `ingest/source_model.py`（包/单元/调用/依赖/失败/不变量/测试分类与重要性排序）+ 可选 Git 活跃度信号；`chapter_plan`/`outline`/`chapter_body` 接入实质单元排序与证据坐标，测试文件行与测试单元过滤，跨章引用按全书章节表解析、小节编号连续；`lib/_defaults/` 统一默认包（`book.toml.tmpl` 与完整基线种子，脚手架生成并通过 `config_schema`/`style_schema`/`baselines.py --check` 测试）；新增 `audit/source_coverage.py` 覆盖矩阵与 `core/review_rounds.py` 三视角审稿去重流水线；新增 `audit/book_score.py` 0–100 评分（合成高/低分与小/大形态回归；真实三仓基线 boltdb 92.5、bookwright src/python 87.1、h2 Java 主源码树 73.6）；活动 boltdb 书重生成并通过跨章引用/基线检查。主题文档：`docs/plan/generic-book-pipeline/` |
+| plan-112 | 既有书的版本化模板同步 | 已完成 · `lib/_defaults/template-version.json` 声明模板包版本，`_config.template_version()` 读取，脚手架把当前版本写入新书 `book.toml [toolchain] template_version`；新增 `core/template_sync.py`（`--check`/`--dry-run`/`--force`/`--json` 与 importable `sync_book`/`render_summary`），`base.json`/`style.json` 仅补缺失键并保留书的 sources/paths/logging/budgets/阈值/术语/limits/自定义值，`templates.toml` 文本插入补缺失键并报告覆盖值，`language/<code>.json` 补缺失键，`baselines/` 只补缺失种子且不覆盖已有，`book.toml` 仅改 `template_version` 保留注释与章节；接入 `sync-templates` 动作（CLI `--force`、TUI 配置屏第 6 项、Web 按钮与 force 转发），登记 `config_schema` 与独立入口；`test_core_template_sync` 覆盖保守合并/幂等/dry-run/force/缺失与损坏配置/新书四门禁与动作分发，新书 `config_schema`/`style_schema`/`baselines`/`crossrefs` 全绿。主题文档：`docs/plan/template-sync/` |
+| plan-113 | 当前书籍按打包默认重建 | 已完成 · 新增 `core/rebuild_book.py`（`rebuild_book`/`rebuild_current_book`/`render_summary`/`action` 与独立 CLI），拒绝未带 `force` 或非当前活动书；只保留书名、目录名、`[sources]` 的 `repo`/`src_main`/`languages` 与 `srcref/` 克隆，删除其余配置/模板/语言包/基线/手稿/state/tmp/cache/dist 后经 `core/scaffold.py` 重新生成占位书（版本 0.1、当前 `template_version`、无状态清单），失败时回滚原书与克隆，不写 `.github` 工作流也不改 `books/.active`；接入 `rebuild-book` 动作（CLI `--book … --force`、TUI 书籍管理屏第 5 项 `5/B` 带破坏性确认默认否并强制 `force`、Web 确认后转发 `force`），`test_core_rebuild_book` 覆盖保留字段/克隆/本地源路径/刷新/占位识别/拒绝/失败回滚/重复重建与容器布局，渠道与动作分发测试同步补齐；文档见 `technical.md`、`testplan.md`、`DESIGN-TUI.md`、`DESIGN-WEB.md` 与 CLI/TUI/Web/新书/配置手册。主题文档：`docs/plan/rebuild-book/` |
+| plan-114 | 架构叙事与图示自动生成、默认深度提升 | 已完成 · 章内图示：新增 `ingest/architecture.py`，从章内包/单元/调用路径生成确定性的模块分层（或单包单元分组与外部依赖）图、关键调用路径图与核心类型协作图，显示列宽裁剪 CJK，输出含标题、ASCII 体、图注与 `示意：` 来源行；`chapter_body` 在模块版图/核心类型/阅读路径小节写入 `architecture-map`/`data-model`/`call-flow` 生成块，随 `--refresh-facts` 刷新并进入 marker 规划/白名单。全书总览：`outline.py` 新增 `overview`（非测试包摘要/依赖/行数/文件数与分层角色、全局排序实质单元、跨包代表性生产调用路径、不变量/失败计数与主题示例、单元/路径归属章），`ingest/overview_sections.py` 在首章生成 `全书架构总览` 小节与 `overview-packages`/`overview-architecture-map`/`overview-data-model`/`overview-call-flow`/`overview-highlights` 生成块，单包/单章/空清单安全，跨章类型按归属章指路。章节证据与经典设计：`ingest/design_sections.py` 构建证据上下文（实质单元摘要/API/坐标/源码摘录、代表性路径、不变量/失败、依赖角色），新增 `经典设计与风险要点` 小节与 `design-risks` 块，`architecture` 提示词（语言包+打包默认）要求符号/`file:line` 引用并走契约，关闭或失败时输出确定性综述、类型/路径表、风险要点与源码摘录。默认与模板：新模板 `overview_intro`/`overview_architecture_intro`/`overview_data_model_intro`/`overview_flow_intro`，`max_classes_per_package=6`、`max_walkthrough_units=6`，`section` 契约上限 1200、新增 `architecture` 契约（120–1200）与 `book.toml.tmpl [llm_tasks.tasks.architecture]`，语言包 `section` 扩到 300–1200 字并新增 `architecture` 提示词，模板包版本升至 3；`style_schema` 接受新键且兼容旧书缺键。活动 boltdb 书已同步模板包并以临时关闭 `ingest_prose` 的确定性模式重生成 5 章（首章 6 图/20 生成块，恢复 `ingest_prose=true`），图源/图示/空壳/跨章引用/基线门禁通过；完整 LLM 叙述可由用户 TUI `1-1` 重刷。测试覆盖全书 overview/图示/章节总览/经典设计/证据摘录/默认深度/提示词契约/脚手架与模板同步；更新 folder/technical/how-to-config/changelog；主题文档：`docs/plan/book-architecture/` |
+| plan-116 | 规模感知章节规划与长文审稿修复编排 | 已完成 · 章节规划按规模缩放：`ingest/chapter_plan.py` 取消单包 4 章/多包 6 章硬上限，改为 `package_chapter_budget`（`max(4, min(12, ceil(substantive_units/6)))`，无单元以包数为底）与 `unit_chapter_budget`（`max(4, min(8, ceil(substantive_units/8)))`，均受 `MIN_CHAPTER_LINES=40` 行下限约束避免空壳章），其余包按同预算打包；多包章标题/简介汇总组内前两个实质单元摘要与角色并保证截断后唯一；`plan` 提示词与语言包按源码规模决定章数而非写死 2–6 章；64 单元单包→8 章、58 包×6 单元→12 章合成回归通过。长文编排：新增 `ingest/longform_evidence.py`（基于 outline/`design_sections`/`source_model` 输出 `architecture`/`flows`/`tradeoffs`/`section` 任务提示词事实、确定性回退与符号/坐标）与 `core/longform_rounds.py`（`--chapter`/`--section`/`--rounds`/`--dry-run`/`--json`，起草过 `_llm_contract` 与证据坐标白名单、证据外坐标拒收并回退、三视角逐字引用审校、带 findings 有界修复重试、跨视角/各轮去重、确定性只读报告写 `state/longform-report.json`，模型调用入账，不写手稿/基线/门禁结论），新增 `test_core_longform_rounds.py` 8 项与章节规划 3 项规模/下限/标题测试；活动 boltdb 书保持 5 章现状未重生成。主题文档：`docs/plan/longform-orchestration/` |
+| plan-115 | 语义章节规划与长文证据叙事 | 已完成 · 章节规划证据与提示词：`ingest/chapter_plan.py` 的包/拆分单元证据新增角色、公开 API 数量与 API 名、单元摘要/坐标/调用关联、代表性调用路径（含坐标）、依赖目标角色、不变量/失败计数与示例（有界截断）；`plan` 提示词（语言包与打包默认）改为按架构叙事分组（全书总览/架构开篇、核心组件、数据模型、关键流程与算法、经典设计与权衡），要求叙事中文标题与引用证据的简介，仍输出四字段 JSON 并保持选择器唯一覆盖校验与确定性回退；确定性标题/简介使用前两个实质单元、摘要与角色，slug 与选择器不变。长文证据叙事：`ingest/design_sections.py` 证据上下文新增依赖边与单元 `call_degree`，单元拆分章按所选单元文件收窄路径；新增「关键流程与协作机制」与「经典设计与权衡」小节及独立 `flows`/`tradeoffs` LLM 任务（契约默认 400–1600 字，可由 `[llm_tasks.tasks.*]` 覆盖；提示词要求符号/`file:line` 引用），无 LLM 或失败时输出确定性流程/权衡叙述、调用路径表、依赖协作表、核心设计证据表与约束/权衡要点；`chapter_body` 写入 `flows-evidence`/`tradeoffs-evidence` 生成块并保持小节编号连续。默认与模板：语言包新增 `flows`/`tradeoffs` 提示词并更新 `plan`；模板新增 `flows_intro`/`tradeoffs_intro`；`style.json` 新增 `generation.max_flow_paths=8` 并登记 `config-schema`；`book.toml.tmpl` 新增 `flows`/`tradeoffs` 任务；打包模板包版本升至 4；活动 boltdb 书同步模板并确定性重生成 5 章（标题/简介更新、新增两节与生成块，恢复 `ingest_prose=true`），图源/图示/空壳/跨章引用/基线/坐标/断言依据门禁通过；新增/更新章节规划、章节小节/散文、提示词、契约、风格模板、脚手架与模板同步测试。主题文档：`docs/plan/semantic-longform/` |
+| plan-117 | 长文审稿修复接入 LLM 生成后置流程与三渠道入口 | 已完成 · `core/actions.py` 在 `analyze(use_llm=True)`（占位首建与旧书确认重写）与 `replan_chapters()` 成功写章后，经新增 `core/ingest_report.py` 与 `core/longform_rounds.py` 有界审稿 API 自动跑长文起草—三视角审稿—有界修复（前 3 章、每章最多 3 个 longform 任务、总计 6 个任务，默认 1 轮，最多 3 轮），追加 `LLM 长文审稿：N 章，X 发现，修复 Y，Z 次调用（只读报告，不改手稿）` 与报告路径，异常非致命不改生成动作退出码；`book.toml [llm]` 新增 `longform_review`（默认 true）与 `longform_rounds`（默认 1）并登记配置表/写入新书模板，缺键旧书走默认，模板包版本升至 5；确定性 `analyze`/`analyze-refresh`/`analyze-markers` 不触发；新增独立 `longform-review` 动作贯穿 CLI/TUI 源屏第 5 行/Web 按钮（`LLM_ACTIONS`，计入用量）并写只读报告；扩展 actions/longform/config-schema/scaffold/template-sync/CLI/TUI/Web/menu 测试，同步技术说明、测试计划、文件夹地图、变更日志与配置/CLI/TUI/Web/脚本手册；活动 boltdb 书未重生成。主题文档：`docs/plan/longform-integration/` |
+| plan-89 | Python 语言真实源码树验收 | 已完成 · 真实树 `data/tmp/python`（retype，`1dee748b`，MIT，本地只读快照未入库）完成 `digest → outline → chapters → check` 与 `book_benchmark --scaffold --generate deterministic`：共享发现先修剪 `.venv`/`build`/`vendor`/`node_modules`/egg-info 等产物目录，清单由 329 包/3,311 文件/1,268,556 行收敛为 20 包/139 文件/20,009 行（对应 `src/` 139 文件 `wc -l` 19,870 + 换行计数，无 `unparsed` 包）；Python 适配器补齐相对/绝对导入到项目包映射（含 `src.python.*` 包级依赖、去自依赖）、PascalCase 调用接收者（忽略全大写常量）、声明行锚点与黄金锁重记；基准 `python-retype-r6` 为 7 生产包/231 单元/249 API 覆盖 100%、`book_score` 96.2（唯一扣分为 `src` 包摘要提到 `src.test` 的测试污染误报）、门禁 9/9、`source_refs` 561/561、563 坐标，2 章/1,155 非空行/重复句比 0.5%。最新 `python-retype-r7-{a,b}.json` 两次独立脚手架一致（2 章/1,155 非空行/563 坐标/覆盖 100%/`book_score` 96.2/门禁 10/10）；并新增工具链自身 `src/python` 语料 `toolchain-r7-{a,b}.json`（258 `.py`/85,452 行，9 包/1,781 单元/1,862 API 覆盖 100%，1 章/4,334 非空行/3,776 坐标，`book_score` 92.0、门禁 9/10 `crossrefs` 单章失败），缺口与待修项记 `quality-benchmark/plan.md`。Kotlin 真实源码树验收项不在本项内、未提升其状态；Python 真实源码树验收对应本项。主题文档：`docs/plan/python-language/` |
+| plan-90 | Rust 语言真实源码树验收 | 已完成 · 真实树 `data/tmp/rust`（toydb，提交 `386153f5c00cb1a88b1ac8489ae132674d96f68a`，Apache-2.0，工作区脏，本地只读不入库；排除 `target/` 后 49 个 `.rs` 文件、`wc -l` 15,501 行，分析器按换行+1 计 49 文件 / 15,550 行，12 个目录包/170 单元）完成 `digest → outline → chapters` 与 `book_benchmark --scaffold --generate deterministic` 两次独立复跑（`data/tmp/benchmarks/rust-toydb-det1.json`、`rust-toydb-det2.json`，`metrics` 逐项一致）：7/7 章（11 个生产包全部有章归属，`tests` 测试包不占章）、2,928 非空行（叙述 1,617/代码 653）、179 小节、22 图、51 表（476 表行）、1,089 坐标（散文 1,033 处 `.rs:` 引用、去重 464 处）、`source_refs` 1,033/1,033 有效（0 ambiguous/missing/offset）、覆盖 100.0%（11 包/122 公开单元/191 API）、`book_score` 100.0、门禁 10/10（含新增 `source_refs`）、重复句比 0.4%、耗时约 2.0s、LLM 0；Rust 适配器修复顶层 `fn` 单元与逐项声明跨度/API 归属、深度 0 项锚点与种类分类、`#[cfg(test)]` 屏蔽、`use`/`pub use` 完整模块路径依赖解析（去自依赖、忽略宏/类型/外部/测试导入）、包摘要 `mod.rs`/`lib.rs`/`#![doc]` 优先级与嵌套块注释/字符字面量边界，重记 `rust-inventory.json`；`audit/source_refs.py` 按路径后缀消歧重复基名并把 `ambiguous` 与 `missing`/`offset`/符号漂移纳入 JSON 与退出码，`core/book_benchmark.py` 纳入 `source_refs` 门禁；`data/tmp/rust` 来源/读数登记入 `benchmark-rubric.md`、`quality-benchmark/plan.md`（质量基准语料）、`testplan.md` 与 `rust-language/plan.md`；最新 `rust-toydb-r7-{a,b}.json` 两次独立脚手架一致（7 章/2,927 非空行/1,089 坐标/覆盖 100%/`book_score` 100/门禁 10/10，平均句长 86.8、练习 4/章、章长 341–503、术语 0）。主题文档：`docs/plan/rust-language/` |
 
 ## 归档
 - [`archived_plan.0.1.md`](../archive/v0.1/archived_plan.0.1.md) — 0.1
@@ -315,5 +312,4 @@
 - [`archived_plan.0.6.md`](../archive/v0.6/archived_plan.0.6.md) — 0.6
 - [`archived_plan.0.7.md`](../archive/v0.7/archived_plan.0.7.md) — 0.7
 - [`archived_plan.0.8.md`](../archive/v0.8/archived_plan.0.8.md) — 0.8
-- [`archived_plan.0.9.md`](../archive/v0.9/archived_plan.0.9.md) — 0.9
 - [`archived_plan.0.9.md`](../archive/v0.9/archived_plan.0.9.md) — 0.9

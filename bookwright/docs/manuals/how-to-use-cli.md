@@ -10,7 +10,8 @@
 ```bash
 bookwright/scripts/bookctl status              # 书籍 + 配置 + LLM 状态
 bookwright/scripts/bookctl analyze             # 源码 → 手稿：缺文件的章写整章骨架，已有文件的标记块就地重算，正文不动
-bookwright/scripts/bookctl analyze-llm         # 同上，并给新写/重写的章节用 LLM 起草导读/小结
+bookwright/scripts/bookctl analyze-llm         # 同上，并给新写/重写的章节用 LLM 起草导读/小结，末尾自动跑有界长文审稿
+bookwright/scripts/bookctl longform-review     # 独立长文审稿：当前章节起草/三视角审稿/有界修复，写只读报告
 bookwright/scripts/bookctl analyze --refresh-facts   # 只重算标记块：缺文件的章跳过并报告（不写新骨架）
 bookwright/scripts/bookctl analyze --force     # 整篇重写（旧正文会先备份，见《怎么用》§2）
 bookwright/scripts/bookctl build               # 手稿 → 合并 Markdown + HTML
@@ -23,14 +24,18 @@ bookwright/scripts/bookctl content-report     # 全维度分析报告：产物�
 bookwright/scripts/bookctl content-report --json  # 同一份报告的结构化 JSON（Web 与 Agent 读它；读数与快照比对同源）
 bookwright/scripts/bookctl make cover --judge-only  # 只判已有 .coverage（配合合并量测）
 bookwright/scripts/bookctl check               # 全部质量门禁
-bookwright/scripts/bookctl test --full         # 含 chromium/pandoc 的完整测试
+bookwright/scripts/bookctl make test --full   # 含 chromium/pandoc 的完整测试（透传 make.py）
 bookwright/scripts/bookctl deliver             # PDF + EPUB
+bookwright/scripts/bookctl print               # 印刷版 PDF（按需单独生成与校验）
 bookwright/scripts/bookctl make deliver --preview --no-font-merge   # 预览：写 dist/preview/、跳过字体焊接（约 1.5 分钟）
 bookwright/scripts/bookctl llm-ask "解释 MVCC"  # 用配置的 provider 回答
 bookwright/scripts/bookctl make check --timings  # make.py 原样透传
 bookwright/scripts/bookctl doctor              # 依赖与环境
 bookwright/scripts/bookctl settings            # 列出可写配置项
 bookwright/scripts/bookctl settings set dist out   # 改配置（写回配置文件并重载）
+bookwright/scripts/bookctl sync-templates      # 补齐缺失默认项/模板/语言包/基线种子并记录模板版本
+bookwright/scripts/bookctl sync-templates --force  # 另用打包默认覆盖模板与语言包的默认管理键（保留书独有项）
+bookwright/scripts/bookctl rebuild-book --book <书标识> --force  # 按打包默认重建当前书：只保留书名/目录/源码与 srcref 克隆，未带 --force 拒绝
 ```
 
 等价的直接调用（CI/调试）：
@@ -53,6 +58,13 @@ bookwright/scripts/launch.sh cli llm-ask "解释 MVCC" --scenario summary
 ```bash
 python bookwright/src/python/app/cli.py build
 python bookwright/src/python/make.py check --timings
+python bookwright/src/python/core/template_sync.py --check    # 只报是否过期（不写盘，过期退出 1）
+python bookwright/src/python/core/template_sync.py --dry-run  # 预览将补齐项（不写盘）
+python bookwright/src/python/core/template_sync.py --json     # 结构化摘要
+python bookwright/src/python/core/rebuild_book.py --force     # 重建当前活动书（先确认保留项与刷新范围）
+python bookwright/src/python/core/longform_rounds.py --chapter <章节文件> --section flows --rounds 2 --dry-run  # 长文起草/审稿/修复预览（只读报告）
+python bookwright/src/python/app/cli.py longform-review  # 与 TUI 源屏第 5 行/Web 按钮同一条有界只读审稿
+
 ```
 
 ## 选择书籍与版本
@@ -61,10 +73,10 @@ python bookwright/src/python/make.py check --timings
 
 | 来源 | 写法 | 说明 |
 | --- | --- | --- |
-| 命令行 | `--book <书目录>` | 显式指定，缺 `book.toml` 时退出码 2 并给出试过的路径 |
+| 命令行 | `--book <书目录或书库内目录名>` | 显式指定，缺 `book.toml` 时退出码 2 并给出试过的路径 |
 | 环境变量 | `BOOK_ROOT=<书目录>` | 子进程与脚本继承，`bookctl make …` 也用它 |
-| 容器记录 | `books/.active` | 上次在 TUI 选书屏/切换书籍选中的书；前两项都没有时作为默认；gitignored，不影响各书配置 |
-| 向上查找 | 无 | 从当前目录向上找第一本带 `book.toml` 的书 |
+| 容器记录 | `books/.active` | 从当前目录向上找到书或容器后，容器内优先用它记录的书；gitignored，不影响各书配置 |
+| 向上查找 | 无 | 从当前目录向上找最近的书或容器目录；容器里只有一本书时直接用它，多本且无选择时报错并列书目 |
 
 ```bash
 bookwright/scripts/bookctl status --book ../other-book     # 看另一本书
@@ -121,6 +133,10 @@ python bookwright/src/python/audit/content_volume.py --update-baseline --reviewe
 | 0 | 成功 |
 | 1 | 门禁失败（输出里会说明哪一道） |
 | 2 | 用法/配置/环境错误（缺配置、缺依赖、provider 不可用） |
+
+CLI 每次启动把选中的书登记到本次会话账本（子进程调用一并累计），退出时在日志末行写下
+`LLM 本次应用启动到结束：…`（含 0 次调用也写 0 token 与费用）；TUI/Web 的同一份累计见
+`how-to-use-tui.md`、`how-to-use-web.md`。
 
 ## 常用组合
 

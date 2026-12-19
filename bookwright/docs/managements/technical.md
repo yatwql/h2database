@@ -79,7 +79,7 @@
 | 层 | 职责 | 可写 | 可导入 |
 | --- | --- | --- | --- |
 | `lib/` | 配置读取、文件读写原语、日志、版本、LLM 客户端、基线存储、字体解析（`fonts`）、版式参数（`layout`）、封面与正文切分（`frontmatter`） | 由调用方决定 | 仅标准库 |
-| `core/` | 领域动作：`actions`、可改配置 `settings`、菜单模型 `menu`、新书脚手架 `scaffold` | 经由 `actions` | `lib` |
+| `core/` | 领域动作：`actions`、可改配置 `settings`、菜单模型 `menu`、新书脚手架 `scaffold`、模板同步 `template_sync`、当前书重建 `rebuild_book` | 经由 `actions` | `lib` |
 | `ingest/` | 源码 → 手稿：扫描源码树、切分章节、语言适配 | `books/<书标识>/state`、手稿 | `lib` |
 | `manuscript/` | 手稿维护：封面统计、术语、索引、案例、快照 | 手稿、`books/<书标识>/state`、`data/snapshots` | `lib` |
 | `audit/` | 质量门禁：判定、统计、报告、复核包、快照校验（基线除外不写文件） | `books/<书标识>/baselines` | `lib` |
@@ -120,7 +120,7 @@
 | --- | --- | --- |
 | 不依赖具体书籍 | 书名、章节名、术语、案例、图注词表、提示词表一律只存在于 `books/<书标识>/meta/`、`data/config/`、`data/language/`；代码里出现本书专有词即为违规。**测试不是代码**：`src/test` 里的用例可以写本书专名，它们是夹具 | `check_architecture.py` 的 `book_vocabulary` 检查：词表由书在 `base.json [toolchain]` 声明，命中即报 |
 | 不依赖具体源码仓库 | 仓库路径、包前缀、语言与后缀只从该书 `[sources]` 读；代码不出现仓库名、目录名或包前缀字面量；换树只改书配置 | 路径字面量检查 + 依赖矩阵 + `source_names()` 从配置推导（克隆源的 `srcref` 目录不进入项目名）+ 坐标形状单一实现（`lib/_mdutil.source_ref_re`） |
-| 书与源码编程语言松耦合 | 书籍只声明 `[sources].languages`、`package_prefix` 与树级 `suffixes`；语言实现只在 `ingest/languages/<lang>.py` + 注册表一行；章节组织、门禁、渲染与语言无关 | 两张后缀表（`lib/_defaults/base.json`、`core/scaffold.py`）与适配器注册表一致性测试（`test_source_suffix_registry.py`，注册新适配器即红）+ 黄金锁/契约测试 |
+| 书与源码编程语言松耦合 | 书籍只声明 `[sources].languages`、`package_prefix` 与树级 `suffixes`；语言实现只在 `ingest/languages/<lang>.py` + 注册表一行；章节组织、门禁、渲染与语言无关 | 打包默认后缀表（`lib/_defaults/base.json`，脚手架从它派生新书）与适配器注册表一致性测试（`test_source_suffix_registry.py`，注册新适配器即红）+ 黄金锁/契约测试 |
 | 多书松耦合与渠道一致 | 书与书只共享树级 `data/config`、`data/language`、`data/templates` 与文档树；每本书的配置、手稿、state/baselines/cache/tmp/dist/srcref 独立；选书由 `core/book_choice.py` 统一，CLI/TUI/Web 只做呈现 | `lib/_books.py` 与 `_config` 的容器目录判定 + 两书路径/词表隔离测试 + `test_app_cli_flags`/`test_app_tui_interaction`/`test_app_web` 三渠道回归 |
 
 ```text
@@ -203,8 +203,9 @@ data/config/ data/language/ data/templates/     树级共享策略、语言包�
 
 | 阶段 | 环节 | 输入 → 输出 |
 | --- | --- | --- |
-| 1 | `ingest/digest.py` | 源码树 → `books/<书标识>/state/source-inventory.json` |
-| 1 | `ingest/outline.py` | 清单 + 章节映射 → `books/<书标识>/state/outline.json`（含覆盖矩阵与归属冲突） |
+| 1 | `ingest/digest.py` | 源码树（含可选 Git 最近提交活跃度）→ `books/<书标识>/state/source-inventory.json` |
+| 1 | `ingest/chapter_plan.py` | 清单 → `book.toml` 章节映射（首次分析的确定性或 LLM 规划；`--dry-run` 只预览） |
+| 1 | `ingest/outline.py` | 清单 + 章节映射 → `books/<书标识>/state/outline.json`（含覆盖矩阵、归属冲突与全书 `overview`） |
 | 1 | `ingest/chapters.py` | 大纲 + 模板 → `books/<书标识>/manuscript/*.md` |
 | 2 | `render/*` | 手稿 → 合并 Markdown / HTML / PDF / EPUB |
 | 全程 | `audit/*` | 质量判定与事实核验（只读） |
@@ -271,7 +272,7 @@ data/config/ data/language/ data/templates/     树级共享策略、语言包�
 - 篇幅预算：`style.json [limits]` 的 `sources`/`tests`/`docs`/`manuscript` 四档；`file_length` 要求四档都显式声明，不靠默认值。函数长度不在这四档里：`base.json [toolchain] function_length_warn` 仍是提醒线，判的是每文件达到或超过它的函数个数相对 `books/<书标识>/baselines/function-length.json` 的记录值只许降（`file_length.py --update-baseline` 重记，属评审动作）。
 - 图表与图簇：`style.json [quality]` 的 `min_figures_per_section`、`min_figure_coverage_pct`，`[clusters]` 的 `min_figures`、`window_lines`——`smart.py`、`figure_clusters.py`、`structure.py` 共用这一处，不再各自内联。
 - 页面几何：`base.json [toolchain]` 的 `pdf_page_width`、`pdf_page_height`、`pdf_page_tolerance`（`verify_pdf.py` 按此判定 A4）。
-- PDF 判据的四个读数：`base.json [toolchain]` 的 `pdf_leading_ratio_min`／`pdf_leading_ratio_max`（正文行距 ÷ 字号的区间，`DENSITY` 用）、`pdf_type3_max`（`FONTS` 的 Type3 上限）、`pdf_shrink`（结构压缩开关）。四个键原先只在代码里有回退值：配置里无值，`config_schema` 因此看不见它们；现在书里写明值、登记表有行，值也在打包默认（`lib/_defaults/base.json`）里各有一份，代码里则只留一处回退，给没写这四个键的书用。
+- PDF 判据的四个读数：`base.json [toolchain]` 的 `pdf_leading_ratio_min`／`pdf_leading_ratio_max`（折行正文行距 ÷ 字号的区间，`DENSITY` 用）、`pdf_type3_max`（`FONTS` 的 Type3 上限）、`pdf_shrink`（结构压缩开关）。四个键原先只在代码里有回退值：配置里无值，`config_schema` 因此看不见它们；现在书里写明值、登记表有行，值也在打包默认（`lib/_defaults/base.json`）里各有一份，代码里则只留一处回退，给没写这四个键的书用。
 - 生成块白名单：`book.toml [chapters].generated_blocks`（章文件 → 块名列表）。空列表＝该章不插任何生成块，未声明＝按骨架全量插入；声明了骨架没有的块名即退出 2。读者是 `Config.chapter_generated_blocks()`，消费点只有 `ingest/chapters.py` → `factblocks.marker_mode(declared_blocks=…)`。
 - 文风棘轮容差：`base.json [toolchain] prose_ratio_tolerance`（默认 0.5 个百分点）。逐章长句比只许降，但允许在容差带内抖动——0.1 个百分点的句子级变化不该拦提交；超带才判红，报文里写明容差。
 - 章节骨架与必备段落：只在 `book.toml [sections]`（`style.json` 不再接受 `sections`，重复声明会被 `style_schema` 判为未知键）。`per_chapter` 写语言包 `sections` 的**键**，显示名由语言包给（`_config.required_sections()` 解析；键未知即配置错误）。
@@ -307,11 +308,22 @@ data/config/ data/language/ data/templates/     树级共享策略、语言包�
 
 ### 3.3 语言与模板
 
-`data/language/zh.json` 提供章节骨架名、练习提示语与**图号标签**（`figures`：图注/引用里的`图`、可接受的分隔符、引用标签），`_config.language()` 负责读取；语种由 `BOOK_LANGUAGE` 环境变量或配置决定。`lib/_mdutil.figure_patterns()` 由这份声明拼出图注/前缀/引用的正则，纯函数、可单测；模块级常量在导入时按当时的书解析一次，换语种需要重载该模块（夹具与命令行都是这样做的）。模板（章节引言、深读要点）放在
-`data/templates/templates.toml`，占位符由渲染层填充，模板本身不含判定逻辑。其中的 `[tokens]` 表放
+`data/language/zh.json` 提供章节骨架名、练习提示语与**图号标签**（`figures`：图注/引用里的`图`、可接受的分隔符、引用标签），`_config.language()` 负责读取；语种由 `BOOK_LANGUAGE` 环境变量或配置决定。`lib/_mdutil.figure_patterns()` 由这份声明拼出图注/前缀/引用的正则，纯函数、可单测；模块级常量在导入时按当时的书解析一次，换语种需要重载该模块（夹具与命令行都是这样做的）。模板（章节引言、深读要点、架构/调用路径/类型协作图示导语）放在
+`data/templates/templates.toml`，占位符由渲染层填充，模板本身不含判定逻辑；旧书缺少新模板键时 `chapter_body` 用内置兜底、`style_schema` 只校验其取值（不拒绝缺键）。其中的 `[tokens]` 表放
 **整段通稿**（致谢的工具署名、文末免责声明）：手稿只留 `{{ack_toolchain}}` 这类令牌，
 `lib/_facts.template_facts()` 在合并时把文字填回去，段内的 `{tool}`／`{tool_zh}` 取自 `lib/_version.py`——
 书里因此不出现工具名，换语言或换工具只改模板。
+
+打包默认包 `lib/_defaults/` 是统一默认源：`book.toml.tmpl`、配置/风格/布局、模板、语言包与
+`baselines/manifest.json` 基线种子清单都在这里，脚手架只从它生成新书；模板包本身有显式版本：`lib/_defaults/template-version.json` 的 `version` 由
+`_config.template_version()` 读取；新书脚手架把它写入 `book.toml [toolchain] template_version`，
+缺失该键的既有书按版本 0 处理。`core/template_sync.py` 是既有书的同步入口（`bookctl sync-templates`、
+TUI 配置屏、Web 按钮共用）：路径经 `_config.Config` 解析（容器书落 `meta/config` 与
+`meta/templates`，树布局落树级配置目录），`base.json`/`style.json` 只补缺失键并保留书的
+sources、paths、logging、budgets、阈值、术语、limits 与自定义值（`book.toml` 已声明的键不复制入 JSON），
+`templates.toml` 与 `language/<code>.json` 补缺失键并报告书的覆盖值，`baselines/` 只补缺失种子且不覆盖已有账本，
+`book.toml` 只增改 `[toolchain] template_version`。`--check`/`--dry-run` 不写盘，`--force` 只覆盖
+`templates.toml` 与语言包中由打包默认管理的键（保留书独有键、配置、章节与已有基线），二次运行无变更。
 
 ### 3.4 环境变量
 
@@ -370,12 +382,15 @@ data/config/ data/language/ data/templates/     树级共享策略、语言包�
 | `_mdutil` | Markdown 结构解析：标题、围栏、图注、坐标形状；摘录行与范围的比对规则 | 围栏内的内容不参与结构判定，`fence_mask()` 是「这一行是代码还是正文」的唯一答案；摘录规则只有这一份，`content_depth` 与 `excerpt.py` 都调它 |
 | `_sentences` | 句子怎么切：句末边界（按语言包）、散文归约、段内折行先接回去；四个量句子的地方（`audit/prose_quality`、`audit/book_quality`、`manuscript/compare_prose`、`lib/metrics`）读同一份 | 折行是排版不是正文，`prose_sentences()` 因此先把一段的行接成一句再切，同一段折与不折给同一个读数 |
 | `core/docs_archive.py` | 把已完成的内容移进 `docs/archive/`：只给 `--topic` 时只迁迭代目录，`--version` 整版归档 | 纯文本变换 + 目录搬迁；幂等，`--dry-run` 只打印动作 |
+| `core/rebuild_book.py` | 当前书籍按打包默认重建：保留书名、目录名、`[sources]` 的 `repo`/`src_main`/`languages` 与 `srcref/` 克隆，其余内容经 `core/scaffold.py` 重新生成 | 需 `force` 且仅当前活动书；失败先把旧书与克隆放回原位；不写 `.github` 工作流、不碰 `books/.active` |
 | `audit/doc_archive.py` | 归档布局门禁 | 版本目录名、三份台账与头行、索引可打开、已归档版本不得留在主文档 |
 | `audit/plan_coverage.py` | 计划覆盖门禁 | 每个 `docs/plan/<主题>/` 恰好一个所有者；计划项四段齐备；编号与概述一致；已完成／已修复表相对 `HEAD` 只许移除或尾追加 |
 | `manuscript/renumber.py` | 版本重编号与引用改写 | 由书级/版本 `[chapters.numbering]` 之差算映射，写 `state/<edition>/renumber.json` |
 | `_docfiles` | 文档门禁判的那一组文件：`docs/` 下的活文档 + 仓库根的 `README.md`／`CLAUDE.md`，`docs/archive/` 除外 | `audit/doc_drift.py` 与 `audit/traces.py` 判的是同一组，两个兄弟层互不导入，所以实现只有这一份（各持一个 `doc_files` 引用） |
 | `_version` | 工具链语义化版本（唯一定义处） | 与书籍版本（`book.toml`）、被分析源码版本三向分离 |
-| `_llm` | LLM 客户端：provider 路由、密钥只读环境变量 | 只有 `app` 与 ingest 散文场景可导入 |
+| `_llm` | LLM 客户端：provider 路由、密钥只读环境变量、按每本触达书的用量日志游标累计本次应用启动用量（含子进程调用与分币种保留）；provider 可用 `headers` 模板（`{session_id}`/`{provider}`）注入会话头，`supports_thinking: false` 或 thinking-only `max_tokens` 响应会降级为禁用 thinking 并记住，错误包（无 `usage`）以 `ok:false`/`billed:false` 零 token/零费用记账 | 只有 `app` 与 ingest 散文场景可导入；错误包不计入 token/费用/今日上限，真实响应带 `usage` 的失败仍按报告值记账 |
+| `_prose_dedupe` | 生成散文的确定性去重：段内重复句、相邻小节与共享 `seen` 的跨章重复句只保留首次出现 | 标题/表格/围栏/图注/结构引用块不动；跨章引用与源码坐标句默认保护，避免删掉章节唯一导航或证据 |
+| `pdf_layout` | 从 PDF 量版式：正文字号、行距、栏宽、运行正文行距 `prose_pitch_ratio` 与清单行距 `code_pitch_ratio`；`prose_pitch_ratio` 只取同一段折行正文的基线间距（连续行、同 x、同字号、非多栏、上一行不以句末标点收尾），表格行与块间距不计 | `DENSITY` 判 `prose_pitch_ratio`，`CODE_LEAD` 判 `code_pitch_ratio`；`audit/compare.py` 与 `render/pdf_metrics.py` 共用 |
 | `_baseline` | 已评审问题清单的读写与差集；统一信封（`schema/gate/kind/keyed_by`）只在 `save_at` 拼一次 | 键由调用方定义；新增即失败，消失即提示收缩；文件按门禁命名，由 `base.json [baselines]` 声明；`render/verify_pdf.py` 的 CJK 空格比与字体记录也走它（读旧体 → 写自己的 `editions` 键 → `load_at`/`save_at`），信封不再有第二份 |
 | `figurekit` | 图形排版：依赖图（`depends_on` 边 + 计数）、调用链（带出处）、块封装 | 纯函数、排序固定 → 字节一致；宽度用 `_mdutil.display_width`，与检查侧同一把尺 |
 | `metrics` | 度量：手稿结构/引用/密度/图注长度带与前置动词/图片形态，产物（PDF/EPUB/HTML/MD）的页数、字体、版式、文本层、图片、链接、表格 | 两侧同一套计数，形状取自 `_mdutil` 与 `[sources].suffixes`，不含任何书名；`audit/compare.py` 只差值与排版，`audit/content_report.py` 只聚合与呈现，Agent 用 `--json` 读同一结构 |
@@ -401,9 +416,18 @@ data/config/ data/language/ data/templates/     树级共享策略、语言包�
 3. 语言适配器（`ingest/languages/`）提供按语言解析符号的能力：现支持 java / python / rust /
    kotlin / go / c，新增一门语言＝加一个模块 + 注册表一行，`detect()` 的后缀映射从注册表推导。
    C 没有包声明，包按目录切（头文件与同名 `.c` 同包），只有引号形式 `#include` 成为包级依赖，
-   头文件声明过的类型与原型才算 public。
+   头文件声明过的类型/原型及 `.c` 中非 `static` 的顶层函数定义（外部链接）算 public，`static` 函数与
+   `.c` 专有类型算私有；类型/typedef/原型/函数单元的 `lines` 取声明跨度，文件摘要只取首个代码前的
+   首部注释。Go 适配器按声明体实际跨度（含跨行签名）计量单元行数，
+   并忽略 `DO NOT EDIT`/`Copied from` 样板注释；测试包、测试文件与测试单元由 `source_model.py` 统一分类并从实质单元中排除。
 
 该层只写 `books/<书标识>/state` 与手稿骨架，不参与质量判定：判定属于 `audit/`。
+
+语言无关的 `ingest/source_model.py` 把清单收成包/单元节点、调用与依赖边、失败/不变量计数与测试分类，并按规模、公开 API、调用度、依赖扇入与文档覆盖计算确定性重要性分数；依赖解析按包名与声明路径做路径段前后缀匹配（完整模块路径如 `github.com/…/bolt` 能落到相对键 `bolt` 或 `cmd/bolt`），测试包不作为依赖源、测试文件导入不进入生产依赖；语言适配器的单元带声明行 `line`，`evidence_for_unit` 与架构要点优先把类型锚点指向声明行而不是首个 API 行，`digest.py` 在分析根是 Git 工作树时为包节点补可选的最近提交数与最后变更日期（命令缺失或非仓库时静默省略）。`chapter_plan.py`、`outline.py` 与 `chapter_body.py` 经它选择实质单元、排除测试单元，并生成标题/简介与精读证据坐标。章节规划（`chapter_plan.py`）给 LLM 的证据含角色、公开 API 数量与 API 名、单元摘要/坐标/调用关联、代表性调用路径、依赖目标角色与不变量/失败计数；`plan` 提示词按架构叙事分组（总览/核心组件/数据模型/关键流程/权衡）并要求标题与简介引用证据，确定性回退用前两个实质单元、摘要与角色生成解释性标题/简介。拆分与分章预算按规模缩放而不是固定上限：多包规划目标章数为 `max(4, min(12, ceil(substantive_units / 6)))`（`substantive_units` 为跨包实质单元总数，无单元时以包数为底），单包/主导包拆分为 `max(4, min(8, ceil(substantive_units / 8)))`，两者再受 `ceil(总行数 / 40)` 约束（`MIN_CHAPTER_LINES=40`）以免极小包或极短单元产生空壳章；常量与除数即代码中的预算配置（`package_chapter_budget`/`unit_chapter_budget`），小仓库维持旧下限，大仓库按规模增加架构/领域章。多包章标题与简介汇总组内前两个实质单元及其摘要与角色，并在截断后仍保证标题唯一。
+
+长文起草的审稿修复编排在 `core/longform_rounds.py`（核心层不导入 ingest，经 `ingest/longform_evidence.py` 子进程缝取得与 `chapter_body`/`design_sections` 同源的证据上下文：`architecture`/`flows`/`tradeoffs` 与顶部 `section` 任务的提示词事实、确定性回退与允许的符号/坐标）。它对每个任务先用配置语言包提示词起草并过 `_llm_contract` 契约（长度/段落/未知数字/至少一个事实引用）与坐标白名单校验（证据外的 `file:line` 拒收并回退确定性文本），再以 `review_technical`/`review_structure`/`review` 三视角审校草稿（逐字引用校验），按 `(file, chapter, section, quote, reason)` 跨视角与各轮去重，发现未清时带 findings 做有界修复重试（最多 `--rounds - 1` 次，修复稿重过同一契约并再审），最后把确定性报告写到 `state/longform-report.json`。`--dry-run` 只打印任务与调用上界；默认只读，不写手稿、基线与门禁结论。
+
+生成后的自动接入在 `core/ingest_report.py`（由 `core/actions.py` 的 `analyze(use_llm=True)` 与 `replan_chapters()` 在 `ingest/chapters.py` 报出已写入章节后调用）：开关 `book.toml [llm].longform_review`（缺键默认 `true`）与轮数 `[llm].longform_rounds`（缺键默认 `1`，钳到 `1..MAX_ROUNDS=3`）控制；`longform_rounds.post_generation_files()` 取前 `POST_CHAPTER_LIMIT=3` 个现有章节，`bounded_review()` 调 `run_rounds(..., max_tasks=POST_TASK_LIMIT=6, max_per_chapter=POST_TASKS_PER_CHAPTER=3)`，按章轮转只保留 `architecture`/`flows`/`tradeoffs` 任务（默认 1 轮时最多 6×4=24 次模型调用）。输出追加 `LLM 长文审稿：N 章，X 发现，修复 Y，Z 次调用（只读报告，不改手稿）` 与报告路径；无章节、关闭开关、provider/证据失败都只追加一行说明，不改变生成动作返回码，且不写手稿、基线或门禁结论。确定性 `analyze`、`analyze-refresh`、`analyze-markers` 不触发；独立动作 `longform-review` 在 CLI/TUI 源屏第 5 行/Web 按钮共用同一有界只读审稿。
 
 两条硬规则：**骨架可重建，正文不可重建**——`chapters.py` 对已有章节默认**只刷新事实块**
 （标记块之外一字不动），无标记块时跳过并报出行数；只有显式 `--force` 才整篇重写（重写前先把旧文件
@@ -425,10 +449,16 @@ data/config/ data/language/ data/templates/     树级共享策略、语言包�
 `chapters.py` 只负责章节骨架；附录的坐标表与练习由 `ingest/appendix.py` 渲染，
 表格排版共用 `lib/_mdutil.table()`。
 
-章节体的装配在 `ingest/chapter_body.py`：九组小节按顺序拼成正文，`render_chapter` 是唯一入口。
+章节体的装配在 `ingest/chapter_body.py`：九组小节按顺序拼成正文，`render_chapter` 是唯一入口；单包章节的类型表文案取模板 `types_intro_single`，多包章节取 `types_intro`。渲染结果经 `lib/_prose_dedupe` 去掉相邻小节及共享 `seen` 下的跨章重复句（标题、表格、围栏、图注与块引用保持原样；含 `第N章`/`详见` 或源码坐标的导航与证据句受保护）。
 其中三组小节各有自己的模块，装配只调用它们：`ingest/api_sections.py`（§3 关键 API 与坐标）、
 `ingest/risk_sections.py`（§3.4 失败路径、§3.5 不变量、§3.6 调用路径）、`ingest/lead_sections.py`
 （章首三形态与术语对照）。拆开的理由与门禁一致：这些小节全是「按清单拼表」，不读正文。
+
+架构图由 `ingest/architecture.py` 从章内包、单元与调用路径生成：多包画分层框与依赖箭头，单包画内部单元分组与外部依赖框，另出关键调用路径图与核心类型协作图；所有行按显示列宽裁剪（CJK 记两列），含读图说明与 `<!-- 示意：… -->` 来源行（跨包/跨文件不渲染单一源码区间，按图源门禁约定写作示意而非虚假的 `源：` 区间）。`chapter_body` 把它们写进 `architecture-map`/`data-model`/`call-flow` 生成块，导语取 `architecture_intro`/`data_model_intro`/`flow_intro` 模板，图号按章 `1…N` 递增并带 `如图 X-Y 所示` 引用；生成块随 `--refresh-facts` 刷新。
+
+全书面貌走同一条清单投影：`outline.py` 在 `outline.json` 里附 `overview`（非测试包的汇总/依赖与分层角色、全局排序的实质单元、跨包代表性生产调用路径、不变量/失败计数与主题示例，并标注单元/路径的归属章）；`ingest/overview_sections.py` 在首章生成 `全书架构总览` 小节，依次写入 `overview-packages` 模块责任表、`overview-architecture-map`/`overview-data-model`/`overview-call-flow` 三张全书级图示（按既有图号/示意图/围栏约定）与 `overview-highlights` 架构要点（核心包、核心类型、调用主线、风险主题）；跨章类型按归属章写「第 N 章」指路。单包、单章与空清单分别退化为内部单元分组+外部依赖框、首章单节与一句安全说明。
+
+章节级设计叙事由 `ingest/design_sections.py` 从同一章的证据上下文（前若干实质单元的摘要/API/坐标与源码摘录、代表性调用路径、依赖边与目标角色、不变量/失败行、包依赖角色；单元拆分章按所选单元文件收窄路径）生成三节：`经典设计与风险要点`（`architecture` 任务）、`关键流程与协作机制`（`flows` 任务）与 `经典设计与权衡`（`tradeoffs` 任务）。LLM 打开时各任务以语言包提示词起草（契约确认至少引用给定符号或 `file:line`，默认 `section` 300–1200 字、`architecture` 120–1200 字、`flows`/`tradeoffs` 400–1600 字，可由书 `[llm_tasks.tasks.*]` 覆盖），关闭或失败时用确定性综述/流程/权衡叙述、证据表、路径/依赖表、约束与风险要点及源码摘录；`chapter_body` 保留 `design-risks`、`flows-evidence`、`tradeoffs-evidence` 生成块，默认 `generation.max_walkthrough_units=6`、`generation.max_flow_paths=8`，模板提供 `flows_intro`/`tradeoffs_intro`。
 
 新生成的一章自带编辑要素档要求的三样东西，否则新书一开始就低于教程档下限：章首「学习目标」
 条目块（标签取语言包 `sections.goals`，一条一个包，包不够时用类型补到 3 条）、一条由
@@ -601,6 +631,9 @@ gs 的临时文件是同目录的隐藏名（`.＜pdf＞.gs.tmp`），中断不�
 | 起草 | `core/draft_paragraph.py` | 按读者侧读数挑章，把事实交给模型，回稿过契约后写成提案（不写手稿） |
 | 落稿 | `core/apply_proposal.py` | LLM 起草的提案经三道闸（契约、事实位、读者侧复测）后才写手稿；替换粒度是**一段**，不整节 |
 | 评审 | `core/review_paragraph.py` | 只读：把一节正文与该章读者侧读数交给模型；提示语要求只报语义 findings（论证跳跃、无据断言、例子不达意、术语裸奔、衔接断裂），取舍只看引用——逐字在正文里就保留，引用不到即丢弃；结论写 `books/<书标识>/tmp/llm/review/`，不碰手稿与判据 |
+| 多轮评审 | `core/review_rounds.py` | 只读：按 technical/structure/reader 三个视角对章节与各轮调用模型，提示词取语言包 `review_technical`/`review_structure`/`review`；每条 finding 须逐字引用正文，按 `(file/chapter/section/quote/reason)` 跨视角与各轮去重，结论写 `state/review-report.json`，不碰手稿与基线 |
+| 覆盖矩阵 | `audit/source_coverage.py` | 只读：从 `state/source-inventory.json`、章节映射（`book.toml` 或 `state/outline.json`）与手稿构建公开包、实质单元与关键 API 的确定性矩阵，逐项报章节映射与正文证据（选择器/名称/API/坐标）；`--report-only` 只报不判，无源码清单时写明 `no-inventory` 退出 0 |
+| 评分 | `audit/book_score.py` | 只读：汇总覆盖矩阵、跨章引用、空壳图、测试污染与章节深度为确定性 0–100 分，输出 JSON/文本；无清单/无手稿时降级，不改退出码 |
 | 合并 | `core/review_merge.py` | 只读：把评审 findings 与按行定位的判据（`claims.py`、`content_depth.py`）并排，两边都点名的节是交集（必修），只有一边的是差集（只作建议）；判据以子进程 `--json` 接入，`core` 不 import `audit` |
 | 复核 | `review_packet.py`、`scorecard.py`、`prose_quality.py`、`failure_extract.py` | 只输出失败集合与上下文；六维评分与文风度量作为整改视图；失败日志收敛 |
 
@@ -723,7 +756,7 @@ lint 的规则集只在书的 `pyproject.toml` 声明（`line-length`、`select`
 
 
 三个渠道共用 `core/actions.py`（动作执行）、`core/menu.py`（菜单模型与回报）、
-`core/settings.py`（可改配置与校验）。参数也只在一处定义：会改写手稿的 `analyze` 类动作
+`core/settings.py`（可改配置与校验）、`core/template_sync.py`（`sync-templates` 补齐默认项）与 `core/rebuild_book.py`（`rebuild-book` 重建当前书；CLI 需 `--force`，TUI/Web 先确认再转发 `force`）。参数也只在一处定义：会改写手稿的 `analyze` 类动作
 接受 `refresh` / `force`，CLI 用 `--refresh-facts` / `--force`，TUI 用配置屏的
 「刷新事实块」项，Web 用 `{"action":"analyze","refresh":true}`，三者都落到
 `actions.run()` 的同一分支。终端交互的细节契约（键位、反馈、确认、光标）
@@ -744,12 +777,12 @@ lint 的规则集只在书的 `pyproject.toml` 声明（`line-length`、`select`
 | C-06 | 只有项目虚拟环境可执行交付 | 依赖漂移会让同一命令在不同机器上产生不同结果 | `make.enforce_venv`（入口拒绝） |
 | C-07 | 依据预算限制源文件与文档长度 | 单文件过长即失去可审阅性 | `file_length` |
 | C-08 | 代码不得派生自被分析源码树的名字：`{name}_xxx`／`{name}Xxx` 这类标识符即违规（名字由 `[sources]` 的根目录推导） | 一个标识符带上一棵树的名字，工具链就只对那棵树成立；词表只能列举已知写法，派生名列不完 | `check_architecture` 的 `derived_identifier_problems`（裸名不算：`H2_RE` 也是标题级别的写法） |
-| C-08 | 模块名不得遮蔽标准库；入口不得以下划线开头 | 导入解析与调用可预期 | `check_architecture` 的命名检查 |
 | C-09 | 报告类脚本支持 `--json`，退出码语义固定 | 机器消费与人工阅读都需要稳定契约 | `script_contract`、`check_architecture` |
 | C-10 | 文档、注释、脚本、钩子、配置备注不得叙述项目过程 | 过程记录会陈旧并与事实冲突 | `traces`（docs/code 两个范围；判过程标签与过程叙事：尝试与草稿、带历史标记的回退、改了前后成对的读数、台账证据栏里的连接词承接；单次读数与行为分支式的回退不判） |
 | C-11 | 文档引用的路径、脚本、版本必须与仓库一致 | 文档漂移比缺文档更有害 | `doc_drift`、`version_consistency` |
 | C-12 | 编排层每个判定步骤（`verify` 组）都要在质量清单登记；清单点名的脚本必须在编排层接线 | 未登记的判据等于不存在；build/deliver/report 组是流水线位置，不占质量表 | `gate_trace` |
 | C-13 | 注释与 docstring 不得点出被分析源码树的文件名（后缀取自 `[sources]`，只算书声明的语种） | 一句话只对一棵树成立，换一本书就是错的；注释既不进标识符检查也不进词表检查 | `check_architecture` 的 `source_file_problems`（`ingest/languages/` 的适配器除外；仓库自己持有的同名文件不算） |
+| C-14 | 模块名不得遮蔽标准库；入口不得以下划线开头 | 导入解析与调用可预期 | `check_architecture` 的命名检查 |
 
 ## 6. 关键设计决策
 
@@ -772,6 +805,7 @@ lint 的规则集只在书的 `pyproject.toml` 声明（`line-length`、`select`
 | --- | --- | --- |
 | `books/<书标识>/state/source-inventory.json` | 被分析源码的快照事实（文件、包、规模） | 每次 ingest 重建 |
 | `books/<书标识>/state/outline.json` | 章节与主题的派生大纲 | 每次 ingest 重建 |
+| `books/<书标识>/state/review-report.json` | 多轮审稿的确定性报告（三视角按章与各轮，逐字引用过滤后去重） | `core/review_rounds.py` 每次运行写入，不写手稿或基线 |
 | `books/<书标识>/baselines/*.json` | 已评审问题清单：`accepted` 数组、生成方式、备注 | 只在评审后重设，收缩优先 |
 | `books/<书标识>/baselines/content-volume.json` | 逐章字节/行数、手稿总量、交付页数与体积；`reviewed` 记评审人 / 提交 / 时间 / 理由，`source.snapshot` 记它取自哪份历史快照，`accepted_shrinks` 记每次经批准的收缩 | 定稿评审后重设；要求稿子已提交、有人具名、不降低下限 |
 | `data/snapshots/<书 slug>/<日期>-<标签>/` | `manifest.json`（身份段：书/源树/工具/语种 + 逐文件字节/行数/哈希 + `companions` 与 `batch`）+ 只读正文；`batch` 记手稿摘要与合并稿摘要，两半靠它证明出自同一次构建，`verify` 会重算并拒绝指向另一批的伙伴；体积事实直接从它读，不再另存账本 | 只读；`snapshot.py verify` 校验（含 `companions` 的双向记录），`diff` 跨书默认拒绝 |

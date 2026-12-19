@@ -17,9 +17,10 @@ bookwright/scripts/launch.sh web --host 0.0.0.0  # 仅在你明确需要外部�
 
 | 方法 | 路径 | 说明 |
 | ------ | ------ | ------ |
-| GET | `/` | 单页控制台（按钮对应 action） |
+| GET | `/`、`/index.html` | 单页控制台（按钮对应 action） |
 | GET | `/api/status` | `{"code":0,"output":"书籍/配置/LLM 状态"}` |
-| POST | `/api/run` | 请求 `{"action":"check"}`；`llm-ask` 可带 `{"prompt":"…"}`，`analyze` 可带 `{"refresh":true}` / `{"force":true}` |
+| GET | `/api/usage` | 本次启动的 LLM 用量（`compact` / `full` / `totals`） |
+| POST | `/api/run` | 请求 `{"action":"check"}`；`llm-ask` 可带 `{"prompt":"…"}`，`analyze` 可带 `{"refresh":true}` / `{"force":true}`，`sync-templates` / `rebuild-book` 可带 `{"force":true}` |
 | POST | `/api/reports/content` | 生成产物与手稿全维度分析报告（体可带 `book`/`edition`），返回完整 Markdown |
 | GET | `/api/books` | 可切换的书，页面顶部下拉框的数据源 |
 | GET · POST | `/api/snapshots` | 列当前书的快照 / 建一份（体：`kind`、`label`、`force`、`suffix`；同名返回 409） |
@@ -30,7 +31,7 @@ bookwright/scripts/launch.sh web --host 0.0.0.0  # 仅在你明确需要外部�
 | GET | `/api/archives/trash` | 归档回收站 |
 | POST | `/api/archives/delete` · `/restore` · `/empty-trash` | 把一份日期归档移进回收站 / 按原日期放回 / 清空回收站 |
 
-路径与方法以本表为准；`make.py check` 的 `web_routes` 一步保证这里的每一条都真的在服务端存在，实现里新增的路由也必须补到本表。 |
+路径与方法以本表为准；`make.py check` 的 `web_routes` 一步保证这里的每一条都真的在服务端存在，实现里新增的路由也必须补到本表。
 
 ```bash
 curl -s localhost:8080/api/status | python -m json.tool
@@ -53,7 +54,9 @@ curl -s -X POST localhost:8080/api/run \
 
 | 区域 | 能做什么 |
 | --- | --- |
-| 动作按钮 | 对应 CLI 的同一份动作表；耗时动作有进度行，结果原样显示 |
+| 启动提示与用量 | 页首给出启动清理结果（无则空）与「本次启动 LLM：…」：本次应用启动以来的调用次数、token 与估算费用；每个动作完成后刷新 `/api/usage` |
+| 书籍与版本 | 顶部两个下拉框选择本书与版本，随动作请求发送 |
+| 动作按钮 | 对应 CLI 的同一份动作表（含 `sync-templates` 与 `longform-review`）；耗时动作有进度行，结果原样显示；`analyze-llm` 与 `replan-chapters` 写完章节后自动追加有界长文审稿摘要（与 CLI/TUI 同源）；`longform-review` 按钮跑独立只读长文审稿；`replan-chapters` 点击后先确认（重写章节映射并备份旧章节）；`rebuild-book` 点击后先确认（保留书名/目录/源码与 srcref，其余按打包默认重建）再带 `force` 执行 |
 | 内容报告 | 点击「生成内容报告」：调用 `/api/reports/content` 生成产物与手稿全维度分析报告（产物字体/版式/文本层/图片/链接/表格、手稿句长/图注/坐标/密度，与快照比对同一维度层），完整正文显示在独立可滚动区域 |
 | 快照 | 列当前书的快照（成对／单边、是否同批、文件与字节），建手稿／产物／成对三种，删进回收站 |
 | 与快照比对 | 点某一份快照的「比对」：手稿快照只比手稿、产物快照只比产物、成对的两侧都比；报告正文显示在页面上，并给出落盘路径 |

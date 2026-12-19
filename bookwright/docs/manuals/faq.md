@@ -111,8 +111,9 @@ PDF 是旧稿。重新 `make.py build` 后再 `to_pdf`（或 `make.py deliver`�
 缺哪些字符；改 `font_stack_sans` / `font_stack_mono` 即可，不需要改代码。
 
 **Q：`DENSITY` 失败，或换机器后页数明显变了？**
-判据比的是「行距÷字号」和「文字占可印高度」，与具体页数无关。想调松紧改
-`layout_lead_ratio`（正文与代码行距）或 `layout_spacing_scale`（段距/标题距），
+判据比的是折行正文的行距÷字号（`prose_pitch_ratio`，只取同一段折行正文的基线间距，
+表格行与块间距不计），与具体页数无关。想调松紧改 `layout_prose_line_height`（正文行高）、
+`layout_lead_ratio`（代码清单行距增量）或 `layout_spacing_scale`（段距/标题距），
 再用 `render/pdf_metrics.py --compare` 与参照版比对确认。字号可写 `layout_body_px: 0`
 让它按「栏宽 ÷ 每行字数」推导，这样换纸张或换字体不会把版面撑开。
 
@@ -145,7 +146,7 @@ WARNING 以上，避免刷屏。
 
 能。每本书是一个**书根**（目录里有 `book.toml`），互不共享 `dist/`、`books/<书标识>/manuscript/`、
 `books/<书标识>/state/` 与体量基线。切换方式：`--book <书标识>`（或书目录）、`BOOK_ROOT`，或在 TUI 主菜单按
-`6`、在 Web 顶部下拉框选择（候选来自 `book.toml [paths].library` 指定的目录）。
+`5` 进入「书籍管理」再按 `1`（或 `S`）、在 Web 顶部下拉框选择（候选来自 `book.toml [paths].library` 指定的目录）。
 
 ## `books/<书标识>/meta/` 下有两个 toml，哪个才算「这本书」？
 

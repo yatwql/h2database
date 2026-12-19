@@ -196,7 +196,7 @@ python bookwright/src/python/audit/structure.py --gate-level p0  # 仅 p0
 | HTML 目录与渲染钩子 | TOC 与内容标题 1:1、零断链；标题锚点与侧边栏/印刷目录齐备；样式与锚点钩子齐备（清单见 `technical.md` §4.4） | `structure.py`（HTML TOC / style hooks）、`render/to_html.py` | P0 |
 | 编码 | 合并稿与 HTML 均为有效 UTF-8 | `structure.py`（UTF-8 encoding） | P0 |
 | 链接与锚点 | 所有相对链接指向存在的文件；`#anchor` 命中真实标题；代码围栏内不检查 | `links.py` | P0 |
-| 配置结构 | `book.toml` 各章节键都在阅读顺序里、列出的章节都存在且无重复；`style.json` 只含已知顶层键、阈值区间合理；每个键在登记表（`lib/_defaults/config-schema.json`）里都有读者，且不在两个文件里重复声明；`THRESHOLDS.get(键, 数字)` 的兜底值等于 `lib/_defaults/` 的打包默认 | `config_schema.py`、`doc_drift.py`（CONFIG）、`style_schema.py`、`test_config` 用例 | P0 |
+| 配置结构 | `book.toml` 各章节键都在阅读顺序里、列出的章节都存在且无重复；`style.json` 只含已知顶层键、阈值区间合理；每个键在登记表（`lib/_defaults/config-schema.json`）里都有读者，且不在两个文件里重复声明；`THRESHOLDS.get(键, 数字)` 的兜底值等于 `lib/_defaults/` 的打包默认；`book.toml [toolchain] template_version` 记录已同步的打包模板包版本（新书脚手架与 `rebuild-book` 重建写当前值，缺失按 0 供模板同步补齐） | `config_schema.py`、`doc_drift.py`（CONFIG）、`style_schema.py`、`test_config` 用例 | P0 |
 | 构建幂等 | 连续两次 `make.py build` 的 HTML 哈希一致 | `.github/workflows/bookwright.yml` | P0 |
 | 索引完整性 | 索引条目总数、每章条数、主条目/子条目/see-also 各自有下限（取值见配置）；条目与 see-also 全部可解析；子条目章节 ∈ 1-12 | `structure.py`、`index_xrefs.py` | P1 |
 | 术语完整性 | 术语条数达下限（取值见配置）；每条有对应章节引用；引用章节号 ∈ 1-12 | `structure.py`（glossary content） | P1 |
@@ -225,9 +225,9 @@ python bookwright/src/python/audit/structure.py --gate-level p0  # 仅 p0
 > 本书的图号是多少是内容的事。
 | 计划覆盖 | 每个 `docs/plan/<主题>/` 恰好被一个计划项或待归档行认领；计划项齐备现状/动作/验收/事实位；`plan-N` 唯一且 `plan-next` 递增；概述的在办项数与分档数字与实际一致；`review-findings.md` 里「待处理」的行不得自称已修复、「已修复」的行必须写明证据；已完成／已修复表的行序相对 `HEAD` 只许移除或尾部追加（重排与中间插行判红） | `plan_coverage.py` | P1 |
 | 版本归档 | 已发布版本的台账与完成的迭代设计只在版本目录里：三份归档文件与头行齐备、主文档索引可打开、已归档版本不再留在主文档；迭代目录名不含追踪编号 | `doc_archive.py` | P1 |
-| 源码坐标 | `Class.java:行号` 可解析、行号在文件长度内、方法存在；摘录头有两种写法，都核对：按 `文件:起-止` 时逐行核（有 `// ...` 时按顺序子序列核，跳过行未标注即漂移），按 `文件.后缀:方法名` 时先把方法体从树里解出来，第一段须落在该方法体内、`// ...` 之后的每一段按源序往后接（头点的方法不存在即判红）；已知漂移进基线，仅"新增漂移"阻塞 | `source_refs.py`、`content_depth.py`、`bookwright/books/<书标识>/baselines/source-symbols.json` | P1 |
+| 源码坐标 | `Class.java:行号` 或 `path/Class.java:行号` 可解析（先按源码根相对路径精确匹配，重复基名再按路径后缀消歧，`mod.rs` 等同名文件不再一律算歧义）、行号在文件长度内、方法存在；`ambiguous` 与 `missing`/`offset`/新增符号漂移都进 JSON 并阻塞退出；摘录头有两种写法，都核对：按 `文件:起-止` 时逐行核（有 `// ...` 时按顺序子序列核，跳过行未标注即漂移），按 `文件.后缀:方法名` 时先把方法体从树里解出来，第一段须落在该方法体内、`// ...` 之后的每一段按源序往后接（头点的方法不存在即判红）；已知漂移进基线，仅"新增漂移"阻塞 | `source_refs.py`、`content_depth.py`、`bookwright/books/<书标识>/baselines/source-symbols.json` | P1 |
 | PDF 渲染与 TOC 链接注入 | HTML → PDF 成功、页面数据可读；每个印刷 TOC 条目在对应页上加一条 link annotation，目标页按 outline 位置映射（链接由 `to_pdf` 在渲染末尾调用，不单独成步） | `render/to_pdf.py` | P1 |
-| PDF 交付 | PDF 重新生成自当前 HTML；页面为 A4（尺寸与容差取配置）、无旋转；字体全部嵌入且 Type3 不超过 `pdf_type3_max`（`FONTS`）、字体集与 `books/<书标识>/baselines/pdf-fonts.json` 的记录逐族一致（`FONT_SWAP`，只提醒不判红：字体变了就要重测 gs 安全性）；outline 与 HTML 标题逐一对应；印刷 TOC 链接按序且在页内；体积不超过配置的 PDF 预算（随页数增长）；正文行距÷字号落在配置区间（`DENSITY`，只判运行正文，判定用按字体分开的测量 `prose_pitch_ratio`）、清单行距不低于 1.0（`CODE_LEAD`，清单字号由栏宽决定，故不套用正文区间）、文字占可印高度达标；文本层读出的相邻汉字间空格比不超过配置的上限（`CJK_SPACING`：复制正文不能夹空格；上限取「配置上限」与「本版已接受值」中更紧的一条，已接受值按版各一条、记在 `books/<书标识>/baselines/cjk-spacing.json`，`--record-cjk` 重记且拒绝记录高于配置上限的值——棘轮只许收紧，放宽要先评审改配置；记录值之上留一条噪声带，分页重排造成的漂移在带内只标注不判红；配置上限两版共用，所以印刷版由它自己更紧的那条记录判）；文字层里不残留构建用的标题标记（`MARKER`：`__hdr_N__`／`__CONTENT__` 只是把标题所在页读回来的手段，3px 白字在纸上看不见，复制、搜索与朗读读得到，任一页命中即判红并报命中页数） | `render/verify_pdf.py`（`--require-toc-links`） | P1 |
+| PDF 交付 | PDF 重新生成自当前 HTML；页面为 A4（尺寸与容差取配置）、无旋转；字体全部嵌入且 Type3 不超过 `pdf_type3_max`（`FONTS`）、字体集与 `books/<书标识>/baselines/pdf-fonts.json` 的记录逐族一致（`FONT_SWAP`，只提醒不判红：字体变了就要重测 gs 安全性）；outline 与 HTML 标题逐一对应；印刷 TOC 链接按序且在页内；体积不超过配置的 PDF 预算（随页数增长）；正文行距÷字号落在配置区间（`DENSITY`，只判同一段折行正文的基线间距，表格/块间距不计，判定用按字体分开的测量 `prose_pitch_ratio`）、清单行距不低于 1.0（`CODE_LEAD`，清单字号由栏宽决定，故不套用正文区间）；页面文字填充不足时只报「样本不足」并跳过、不当作通过；文本层读出的相邻汉字间空格比不超过配置的上限（`CJK_SPACING`：复制正文不能夹空格；上限取「配置上限」与「本版已接受值」中更紧的一条，已接受值按版各一条、记在 `books/<书标识>/baselines/cjk-spacing.json`，`--record-cjk` 重记且拒绝记录高于配置上限的值——棘轮只许收紧，放宽要先评审改配置；记录值之上留一条噪声带，分页重排造成的漂移在带内只标注不判红；配置上限两版共用，所以印刷版由它自己更紧的那条记录判）；文字层里不残留构建用的标题标记（`MARKER`：`__hdr_N__`／`__CONTENT__` 只是把标题所在页读回来的手段，3px 白字在纸上看不见，复制、搜索与朗读读得到，任一页命中即判红并报命中页数） | `render/verify_pdf.py`（`--require-toc-links`） | P1 |
 | PDF 分片缩放 | 交付的每一版 PDF 里，每个 chapter part 的缩放（渲染时由 `pdf_split` 从页面变换量出，记在 `books/<书标识>/state/pdf-part-scale.json`）不低于 `base.json [toolchain] pdf_part_scale_min`；低于下限的 part 按 `books/<书标识>/baselines/pdf-part-scale.json` 的每手稿文件 `worst` 棘轮——记过的深度通过，未记过或比记过的更深的判红；`--update-baseline` 只许收紧（更深的读数整份拒绝写入），不再缩的文件从基线里删掉，好转的读数当场提示收紧；没有 state 文件时跳过并说明（只报「没有交付读数」，不声称本书没交付过）；前置件（封面与印刷目录）不是章节正文，只报读数不判；读数只对写它的那一版有效——state 里该版的 `size`/`mtime_ns` 与 `dist/` 里当前 PDF 不符时整条不判（`_stages._describes`），跳过行说明「本门禁没判」而不声称健康；每版另报「记了 N 页 / 全 M 页 · 未归属 K 页」，K=PDF 页数−读数页数之和（1:1 印或变换读不出的页，不判）；首行标题被两份手稿同时声明时该读数只报不判并点名两个文件；`--update-baseline` 在一条也没量到时拒绝写入空棘轮 | `audit/pdf_part_scale.py` | 内容 |
 | EPUB 结构 | mimetype 首条且未压缩；container/OPF/manifest/spine/nav 全部可解析、导航链接全部命中；元数据齐备；每个正文文件恰好一个 `h1`（`CHAPTERS`，图注被当成标题时当场报警）；体积不超过配置的 EPUB 预算 | `render/verify_epub.py` | P1 |
 | EPUB 生成 | pandoc 可用时由 `to_epub.py` 生成 EPUB（在 `deliver` 组内，生成后由 `verify_epub.py` 校验） | `render/to_epub.py` | P1 |
@@ -289,7 +289,7 @@ python bookwright/src/python/audit/structure.py --gate-level p0  # 仅 p0
 | `web_routes.py` | `DESIGN-WEB.md` 的路由表与 `app/web.py` 的路由集合同名同数 | 只管「表与实现一致」，不判响应体形状（那由 web 的用例逐条断言） |
 | `index_xrefs.py` | 索引条目/see-also 是否指回真实位置 | 只针对索引文件 |
 | `captions.py` | 图注句式（动词开头、长度、含糊后缀）与图注/图体/所在小节标题是否同指一张图 | 图注文字与围栏图体、`###` 小节标题的对应关系 |
-| `placeholders.py` | 围着图体的框里有没有这张图自己的内容（空壳模板） | 只看图体有没有内容；内容对不对、成员在不在归 `figure_facts` / `figure_members` |
+| `placeholders.py` | 围着图体的框里有没有这张图自己的内容（空壳模板）；`--json` 在白纸（空基线种子）下也输出合法机器读数 | 只看图体有没有内容；内容对不对、成员在不在归 `figure_facts` / `figure_members` |
 | `figures.py` | 图号格式与正文引用是否配对 | 只管编号与引用计数；总数按三类（章内序列 / 字母变体 / 附录）分开打印，第一个数就是 `content_contract` 报的那个序列数 |
 | `figure_clusters.py` | 图簇是否需要桥接句 | 只管多图成组的可读性 |
 | `diagrams.py` | ASCII 图宽度与边框闭合 | 只管 ```text 图块 |
@@ -301,7 +301,7 @@ python bookwright/src/python/audit/structure.py --gate-level p0  # 仅 p0
 | `style_schema.py` | `style.json` 结构是否合法、文档/配置是否混放、读方的兜底值是否等于打包默认 | 只验配置形状 |
 | `config_schema.py` | 每个配置键都有登记与读者；同一键不得在两个配置文件里各写一遍 | 只管登记，不评判取值 |
 | `content_depth.py` | 内容深度（前向引用、术语覆盖、摘录新鲜度、练习指向） | 只管"读者能不能跟上" |
-| `source_refs.py` | 源码坐标与符号是否仍然有效 | 只验坐标，不验内容 |
+| `source_refs.py` | 源码坐标与符号是否仍然有效（路径后缀消歧，歧义/缺失/越界/符号漂移均阻塞） | 只验坐标，不验内容 |
 | `version_consistency.py` | 工具/源码/文档三版本一致 | 只管版本号 |
 | `check_architecture.py` | 分层、依赖矩阵、渠道纯净、命名、docstring | 只管结构约束 |
 | `script_contract.py` | 每个脚本的入口契约（docstring/main/退出码/`--json`） | 只管脚本外形 |
@@ -328,7 +328,14 @@ compare`（两个状态的手稿与产物全维度比对，报告写到 `[report
 每条引用必须逐字落在正文里否则丢弃，结论写临时目录，不改手稿、不改任何门禁的退出码），
 以及把该评审与按行判红的判据并排的合并视图（`core/review_merge.py`：交集是必修，
 只有一边的差集只作建议；计分卡把已合并的章数与交集/差集计数作为「语义评审」一并印出，
-不计分、不改变退出码）。
+不计分、不改变退出码），以及多轮审稿编排（`core/review_rounds.py`：technical/structure/reader
+三视角按各轮调用，逐字引用校验后跨视角与各轮去重，报告写 `state/review-report.json`，
+不碰手稿与基线），以及长文起草—审稿—修复编排（`core/longform_rounds.py`：经证据上下文缝取章节证据上下文，按 `architecture`/`flows`/`tradeoffs`/`section` 提示词与契约起草，拒收证据外坐标并回退确定性文本，
+三视角逐字引用审校后带 findings 有界修复重试，去重后报告写 `state/longform-report.json`，只读不碰手稿与基线；LLM 模式 `analyze-llm`/`replan-chapters` 写章后经 `core/ingest_report.py` 自动跑有界后置审稿，开关/轮数读 `book.toml [llm].longform_review` 与 `longform_rounds`，失败不改生成动作退出码，确定性模式不触发；`longform-review` 动作在 CLI/TUI/Web 共用同一只读审稿），以及覆盖矩阵（`audit/source_coverage.py`：公开包、实质单元与关键 API
+逐项报是否有章节映射与正文证据，默认严格退出，`--report-only` 只报不判；无源码清单时
+写明 `no-inventory` 并退出 0），以及通用书籍评分报告（`audit/book_score.py`：从覆盖矩阵、
+跨章引用、空壳图、测试污染与章节深度汇总确定性 0–100 分，支持 `--json`，无清单/无手稿时优雅降级），
+以及陌生仓库成书质量基准报告（`core/book_benchmark.py`：可选脚手架/重建/模板同步/确定性或 LLM 分析后串联上述门禁与评分/覆盖/LLM 用量/长文报告，输出 `data/tmp/benchmarks/<slug>-<timestamp>.json`；人工评分口径见 `benchmark-rubric.md`；C 真实验证树、Python 真实树 `data/tmp/python`（retype）与 Rust 真实验证树 `data/tmp/rust`（toydb，提交 `386153f5c00cb1a88b1ac8489ae132674d96f68a`，Apache-2.0，排除 `target/` 后 49 个 `.rs` / `wc -l` 15,501 行，本地只读不入库）基准与适配器修复读数记入 `docs/plan/quality-benchmark/plan.md`；基准报告同时采集 `metrics.quality`（`audit/book_quality` 的 `totals`/`readings`：可读性平均句长、重复句比、超长行、术语/练习/章长/坐标逐章读数与 `problems`；`problems` 同时写入报告 `gaps`，不作门禁）；大型 Java 压力语料 `data/tmp/skywalking`（Apache SkyWalking，Apache-2.0，排除 `target`/`build`/`generated` 后 2,608 `.java` / 290,832 行）登记在 `benchmark-rubric.md` §1.1；共享源码发现按隐藏目录与 `venv/node_modules/vendor/build/dist/target/generated/out/__pycache__/site-packages/egg-info` 修剪产物目录，Python 适配器按全局项目包映射解析相对/绝对导入并只把 PascalCase 接收者计作类型调用；provider 默认路由指向 `deepseek-main`、错误包零费用记账由 LLM 离线回归测试锁定）。基准相关口径补充：覆盖矩阵与章节规划按包名和声明路径段（tests/test/examples/docs_src/docs/benchmarks/spec/fixtures/demo/samples/scripts 等）排除测试/示例/脚手架包，章节预算按包数与实质单元数有界缩放并让多包章标题与主导包单元一致；`outline` 的 `unit_surface` 与章节 §3.3.1 索引覆盖全部公开实质单元，覆盖矩阵包含函数自 API 与 Java 接口隐式公开方法；证据匹配使用坐标/Token 缓存索引，大仓门禁需在超时预算内完成；LLM 契约按单条符号/坐标核对并在截断时保留引用，长文审稿后置检查在 `book.toml` 重写后先刷新配置，Anthropic thinking 开关/预算透传且失败响应计入用量账本；渠道层经 `core/llm_session.py` 访问会话用量以守住 `llm_policy` 分层边界。
 
 ### 2.4 需求判据对照
 
@@ -371,7 +378,7 @@ compare`（两个状态的手稿与产物全维度比对，报告写到 `[report
 | IR-11 | 源随书绑定：换源不会被静默忽略，基线指纹不符时要求复核 | `src/python/audit/content_volume.py` |
 | IR-12 | 已发布版本只在归档里：版本目录含三份台账、索引可打开、主文档不再留有已归档版本 | `src/python/audit/doc_archive.py` |
 | IR-13 | 多份手稿互不覆盖：状态、基线与产物名按版本分开，单版本行为不变 | `src/python/lib/_config.py` |
-| IR-14 | 分析语言由配置声明：新增语言＝适配器 + 注册表一行，后缀与坐标匹配取 `sources.suffixes` | `src/python/ingest/languages/__init__.py`、`src/test/test_languages.py` |
+| IR-14 | 分析语言由配置声明：新增语言＝适配器 + 注册表一行，后缀与坐标匹配取 `sources.suffixes`；C 按目录切包，头文件声明与非 `static` `.c` 顶层函数定义构成公开面 | `src/python/ingest/languages/__init__.py`、`src/test/test_languages.py` |
 | IR-15 | 工具链不依赖具体书籍：书级身份/章节/术语只在书配置，代码出现本书专名即红 | `src/python/audit/check_architecture.py`、`src/test/test_audit_check_architecture.py` |
 | IR-16 | 工具链不依赖具体源码仓库：路径/包前缀/版本只从 `[sources]` 读，项目名从配置推导 | `src/python/audit/check_architecture.py`、`src/test/test_source_suffix_registry.py` |
 | IR-17 | 书籍与编程语言松耦合：语言实现只在适配器与注册表，书与章节/门禁/渲染不绑定语言 | `src/python/ingest/languages/__init__.py`、`src/test/test_language_inventory_golden.py` |

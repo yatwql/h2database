@@ -23,7 +23,7 @@ bookwright/                      # 工具链树：通用代码 + 树共享配置
   data/                          # 树共享输入（多本书共用，不属于某一本书）
     config/                      # 工具链策略：base.json、style.json、llm_provider.json、llm_settings.json、llm_pricing.json、llm_key.example.json（llm_key.json 不入库）
     language/zh.json             # 语言包：骨架名、提示语、图注/引用句式、术语行
-    templates/templates.toml     # 章节文案模板（引言、深读要点、章首三形态、术语对照）
+    templates/templates.toml     # 章节文案模板（引言、图示导语、深读要点、章首三形态、术语对照）
     releases/                    # 发布清单 release-<工具链版本>.json（证据，入库）
     snapshots/                   # 只读历史快照（入库）：<书 slug>/<日期>-<标签>/{manifest.json,manuscript/}
     archive/                     # 手稿与 dist 产物的滚动副本（自动、保留窗口取配置、gitignored）
@@ -49,6 +49,7 @@ bookwright/docs/managements/        # 管理文档；总索引在 bookwright/REA
   review-findings.md         # 问题记录（rf-N，待处理 / 已修摘要 / 文件膨胀登记）
   testplan.md                # 质量门禁与验证命令（验证的唯一权威；门禁级别只在 §2.1/§2.2 声明）
   test-coverage.md           # 测试覆盖率的读数与分解（由 `make.py cover` 生成；发布档必跑）
+  benchmark-rubric.md        # 陌生仓库成书质量基准：盲测协议、人工评分维度、通过阈值与记录模板
   content-quality-policy.md  # 内容质量方针（判定分工、三种起点、基线生命周期、成本）
   changelog.md               # 版本历史
   configuration.md           # 配置键登记表与三条判据（哪个键属于哪个文件、谁读它）
@@ -127,7 +128,7 @@ bookwright/docs/managements/        # 管理文档；总索引在 bookwright/REA
 | `pdf_part_scale.py` | 印刷时这一章被压到 1:1 以下多少才装得下：逐章读数，按记录值棘轮。 |
 | `perf_baseline.py` | Delivery-speed baseline: keep step timings and flag regressions. |
 | `plan_coverage.py` | Plan coverage gate: no design directory without an owner, no item without a design. |
-| `placeholders.py` | 图体空壳：`text` 围栏画的是图，还是一个没填内容的模板框。 |
+| `placeholders.py` | 图体空壳：`text` 围栏画的是图，还是一个没填内容的模板框；`--json` 在空基线种子下也返回合法机器读数。 |
 | `portability.py` | Portability probes: the toolchain must survive a non-UTF-8 environment. |
 | `prose_quality.py` | Prose-level quality scoring for a technical book. |
 | `readability.py` | Readability checks for the manuscript; box closure is a gate, row-level wall columns are a reading. |
@@ -137,7 +138,9 @@ bookwright/docs/managements/        # 管理文档；总索引在 bookwright/REA
 | `content_report.py` | 产物与手稿全维度分析报告：读数全部来自 `lib/metrics.py`（与快照比对同一套维度），只做聚合与呈现——总览、产物总览/逐产物详情、逐章手稿质量、图注与图例状态、日志与发现；Markdown/JSON 两形（CLI/Web/TUI/Agent 共用）。 |
 | `script_contract.py` | Verify every tool script honours the shared CLI contract. |
 | `smart.py` | Smart audit: count diagrams per ### sub-chapter, aggregating from #### children. |
-| `source_refs.py` | Source freshness check — detect stale ClassName.java:lineno references in documentation. |
+| `source_refs.py` | Source freshness check — detect stale `ClassName.java:lineno` references; exact root-relative paths and path suffixes disambiguate duplicate stems, and ambiguous/missing/offset issues fail the gate. |
+| `source_coverage.py` | Coverage matrix: public packages, substantive units and key APIs against chapters and prose. |
+| `book_score.py` | Deterministic 0-100 book quality score from coverage, crossrefs, placeholders, test contamination and chapter depth. |
 | `stability.py` | Artifact stability: did any output move without the content explaining it? |
 | `structure.py` | Comprehensive final delivery check for the manuscript in this book. |
 | `style.py` | Writing style checker for the manuscript in this book. |
@@ -155,7 +158,7 @@ bookwright/docs/managements/        # 管理文档；总索引在 bookwright/REA
 | 文件 | 作用 |
 | --- | --- |
 | `__init__.py` |  |
-| `actions.py` | Shared actions for the CLI, TUI and Web entry points. |
+| `actions.py` | Shared actions for the CLI, TUI and Web entry points; LLM ingest modes end with the bounded longform review pass and expose `longform-review`. |
 | `book_choice.py` | 多书发现/选择核心：列出书库条目、解析名称/路径、记忆 `.active` 与判定是否需要选择。 |
 | `bootstrap.py` | Create `.venv`, install pinned requirements, optionally fetch epubcheck — standard library only, run before the venv exists; `scripts/bootstrap.*` are thin wrappers. |
 | `check_book.py` | One book's content gates: build unless `--no-build`, then the content category, streaming through `actions._make`; `scripts/check-book.*` are thin wrappers. |
@@ -172,7 +175,14 @@ bookwright/docs/managements/        # 管理文档；总索引在 bookwright/REA
 | `menu.py` | Menu model and run reporting for the interactive channels. |
 | `review_merge.py` | Put the model's findings next to the gates' findings for one chapter. |
 | `review_paragraph.py` | Cross-review one written section with the model, and keep only findings it can prove. |
+| `review_rounds.py` | Multi-round manuscript review over technical, structural and reader lenses. |
+| `longform_rounds.py` | Longform draft→review→repair orchestration: evidence contexts via `ingest/longform_evidence.py`, contract-checked drafts, three review lenses, bounded repair with findings, deduped read-only report; bounded post-generation pass capped by chapters/tasks/rounds. |
+| `book_benchmark.py` | 陌生仓库成书质量基准：可选脚手架/重建/模板同步/确定性或 LLM 分析，串联现有门禁并采集手稿结构、覆盖、评分、`book_quality` 分项读数与 problems、LLM 用量、长文报告与耗时，输出 `data/tmp/benchmarks/` JSON 报告。 |
+| `ingest_report.py` | Post-ingest report lines: volume verdict and the bounded longform review pass appended after LLM generation (refreshes config after chapter_plan rewrites book.toml, config toggle/rounds, non-fatal failures, standalone `longform-review` action). |
+| `llm_session.py` | Channel-facing facade over `lib._llm` session usage helpers (`session_start/track`, `log_session_usage`, `session_compact/summary/totals`) so `app/` keeps the `app -> core -> lib` edge. |
 | `scaffold.py` | Scaffold a new book (or a translation) from the current one's structure. |
+| `template_sync.py` | Versioned template sync for existing books: conservative missing-key merge for base/style/templates/language, missing baseline seeds, `book.toml [toolchain] template_version` update; `--check`/`--dry-run`/`--force`/`--json` and importable `sync_book`/`render_summary`. |
+| `rebuild_book.py` | 当前书按打包默认重建：只保留书名、目录名、`[sources]` 的 repo/src_main/languages 与 `srcref/` 克隆，其余配置/模板/语言包/基线/手稿/state/tmp/cache/dist 经脚手架重新生成（版本 0.1、当前模板版本、占位稿）；需 `force`，失败回滚原书。 |
 | `settings.py` | Safe, validated edits of the handful of settings users change often. |
 | `snapshots.py` | Snapshot service for the current book: list, create (three kinds), delete into the trash, list the trash, restore from it, empty it. Every surface calls these; none of them decides a path or a name. |
 | `snapshot_compare.py` | Compare the current book with one snapshot, on the side that snapshot carries: a manuscript snapshot on its manuscript, an artifacts one on its artifacts, a pair on both. |
@@ -181,18 +191,23 @@ bookwright/docs/managements/        # 管理文档；总索引在 bookwright/REA
 
 | 文件 | 作用 |
 | --- | --- |
-| `api_sections.py` | §3 of a chapter body: the API table, the type list, the per-class guide. |
+| `api_sections.py` | §3 of a chapter body: the API table, the type list, the per-class guide, the complete public-API coordinate index from `api_surface` and the complete public substantive unit index from `unit_surface`. |
 | `appendix.py` | Appendix rendering: verified source coordinates plus exercises. |
-| `chapter_body.py` | The chapter body itself: every section, the exercise and glossary blocks, `render_chapter`. |
-| `chapter_plan.py` | Plan a fresh book's chapters from its source inventory (LLM or deterministic), writing the `[chapters]` tables. |
+| `architecture.py` | Deterministic architecture figures from chapter/book facts: layered package/module diagram (or unit groups plus external dependencies for one package), key call-flow paths, core-type collaboration, whole-book overview figures and architecture highlights. |
+| `chapter_body.py` | The chapter body itself: every section, the exercise and glossary blocks, `render_chapter`; evidence-grounded module/type narrative and condensed prose-first section assembly. |
+| `chapter_plan.py` | Plan a fresh book's chapters from its source inventory (LLM or deterministic), writing the `[chapters]` tables: path-aware production package filtering, scale-bounded chapter budgets, dominant-package/unit titles, bounded architecture evidence (roles, public APIs, unit summaries/anchors, call paths, dependency roles, fact counts) and selector-covering LLM validation. |
 | `chapters.py` | Decide what to build: which chapter, when to rewrite, what to report (stage 1 -> manuscript). |
+| `design_sections.py` | Evidence context (top units with API/anchors/excerpts, call paths, dependency edges/roles, invariants/failures) and the `经典设计与风险要点`, `关键流程与协作机制`, `经典设计与权衡` sections: `architecture`/`flows`/`tradeoffs` LLM prompts with deterministic evidence and fallbacks. |
 | `digest.py` | Digest a source tree into a machine-readable inventory. |
 | `factblocks.py` | Marked fact blocks: the parts of a chapter that are re-derived from source. |
 | `figureblocks.py` | Write a generated diagram into a chapter, or print it. |
-| `lead_sections.py` | What a chapter's lead owes the reader before the first section: goals, one listing, terms. |
-| `outline.py` | Plan the manuscript outline from the source inventory (stage 1). |
+| `lead_sections.py` | What a chapter's lead owes the reader before the first section (goals, one listing, terms), plus the grounded module/type narrative paragraphs. |
+| `longform_evidence.py` | Evidence context seam for `core/longform_rounds.py`: chapter outline → `design_sections` facts, deterministic fallbacks, symbols/anchors and draft tasks as JSON. |
+| `outline.py` | Plan the manuscript outline from the source inventory (stage 1), including the whole-book `overview` projection (packages, ranked units, representative paths, fact counts, chapter ownership) and each package/unit selection's `unit_surface` (all public substantive production units) and `api_surface` (public production APIs only). |
+| `overview_sections.py` | Render the first chapter's `全书架构总览` section: module responsibility table, whole-book architecture/data-model/call-flow figures and architecture highlights. |
 | `realtree.py` | Snapshot and diff a real source tree's normalized digest. |
 | `risk_sections.py` | §3.4 and §3.5 of a chapter body: what the packages raise, and what must hold. |
+| `source_model.py` | Language-agnostic source model: package/unit nodes, call and dependency edges, path-aware test/example/scaffold package and unit classification, and deterministic importance ranking. |
 
 ### `src/python/ingest/languages` 
 
@@ -202,11 +217,11 @@ bookwright/docs/managements/        # 管理文档；总索引在 bookwright/REA
 | `_base.py` | Language-agnostic contract for source digests. |
 | `_syntax.py` | Shared lexical building blocks for the language analyzers. |
 | `c.py` | C analyzer: packages from directories, units from headers, quoted includes. |
-| `go.py` | Go analyzer: packages from `package` clauses, exported types, `import` deps. |
+| `go.py` | Go analyzer: packages from `package` clauses, exported types, `import` deps; type API surface lists exported methods only (unexported helpers still count toward type size). |
 | `java.py` | Java analyzer: package structure, Javadoc summaries, public API surface. |
 | `kotlin.py` | Kotlin analyzer: packages from `package` lines, public types, `import` deps. |
 | `python.py` | Python analyzer: AST-based modules, classes/functions, docstrings, imports. |
-| `rust.py` | Rust analyzer: modules from files, `pub` items, `use crate::…` dependencies. |
+| `rust.py` | Rust analyzer: depth-0 items with declaration spans and per-item API, `#[cfg(test)]` masking, module-path `use` dependency resolution and module-doc summary preference. |
 
 ### `src/python/lib` 
 
@@ -233,11 +248,15 @@ bookwright/docs/managements/        # 管理文档；总索引在 bookwright/REA
 | `core/archives.py` | 归档副本的两个动词：`list_archives()`（日期、含手稿还是产物、文件、字节、保留天数）与 `delete(date)`（移进 `.trash`，日期不存在就报错）。三个入口都调它，谁都不自己拼路径。 |
 | `_baseline.py` | Reviewed acceptances for a gate's known findings. |
 | `_bookdecl.py` | 一本书声明的三样东西（章节名、模板句、图号）及各自的配置读法；架构门禁与改写工具经它判，不各写一份。 |
+| `_sourceclass.py` | 跨层的生产/辅助路径判定：按包名或声明路径里的 test/tests/examples/docs_src/docs/benchmarks/spec/fixtures/demo/samples/scripts 段排除测试与脚手架包，并跳过 target/build/generated/out/venv/node_modules 等产物目录；ingest 与 audit 共用这一份。 |
 | `_book_versions.py` | The book's versions and the dates its parts last changed. |
 | `_mdtable.py` | Table column widths: shares weighted by the widest cell in each column, clamped to the band `style.json [quality]` declares, emitted as `<colgroup>` (off by default; `to_html` calls it). |
 | `manuscript/wrap_lines.py` | 正文长行折行：只在「，」「、」之后断，断点避开行内代码、粗体/斜体、链接、列表项与图注；`--check` 报告，`--write` 写盘，写完按「去掉换行后与原文逐字相同」复核，不同就拒绝写入。 |
 | `manuscript/split_long.py` | 拆长句：把一个段落按判据的接法合起来，在子句边界处把「，」「、」「；」改成句号，每句只改一个字；冒号不切（`comprehension` 认它是定义标记），术语首现句不切，列表项／图注／围栏不动。 |
 | `lib/_defaults/content-process.md` | 新书的**内容整改流程**模板：`bookctl new` 把它写成 `<书>/meta/content-process.md`，那份文件归书自己改（先跑哪几步、跑哪些门禁），工具链文档不再替某本书规定顺序。 |
+| `lib/_defaults/book.toml.tmpl` | 新书的 `book.toml` 模板：`core/scaffold.py` 从默认包读取并填入书名、路径、语言与当前 `template_version`，不再在代码里嵌入大段字符串。 |
+| `lib/_defaults/template-version.json` | 模板包版本声明（`version` 正整数）：`_config.template_version()` 读取，脚手架写入新书，`core/template_sync.py` 据此判断书是否过期。 |
+| `lib/_defaults/baselines/manifest.json` | 默认基线种子清单：schema、gate、kind、keyed_by 与空数据，脚手架与模板同步据此生成新书的基线模板文件，不继承任何具体书。 |
 | `audit/judgement_map.py` | 判据读物表：每条判手稿正文的门禁在模块顶部声明 `READS`（读的单位、认作标记的字符、记录值基线、重记写入器），本模块汇成 `technical.md` §4.5 的表；缺声明或表与代码不一致即红。 |
 | `_docvalues.py` | 手册里写出的配置数值：从 `docs/manuals/` 的表格单元格与「（默认 N）」括号里读出键与值，键的规范名与跳过规则也在这里；`doc_drift` 的 `check_manual_values` 用它逐键比对。 |
 | `_source_digest.py` | 被分析源码树的内容身份：逐文件 `<相对路径>:<字节数>:<sha256>` 排序后再取哈希，声明版本相同不等于字节相同，读数靠它认。 |
@@ -264,9 +283,11 @@ bookwright/docs/managements/        # 管理文档；总索引在 bookwright/REA
 | `_glossary.py` | The book's term aliases: `中文 -> English`, from `books/<书标识>/meta/glossary.toml [aliases]`. |
 | `_layers.py` | The toolchain's own layering, named once. |
 | `_lazy.py` | The one lazy `lib._config` binding: attribute access reads the book in force now. |
-| `_llm.py` | LLM access layer: configuration, provider routing and a thin client. |
+| `_llm.py` | LLM access layer: configuration, provider routing (provider headers/session placeholders, `supports_thinking` and thinking-only retry), thin client and zero-cost recording of error envelopes. |
+| `_llm_wire.py` | Pure provider wire helpers: session/header expansion, thinking switch, response usage/error/text parsing and safe numeric coercions. |
 | `_llm_contract.py` | The contract a drafted paragraph must satisfy, and the ledger that makes runs auditable. |
 | `_llm_prompts.py` | The prompt a drafting task uses: the book's, else its language's, else built in. |
+| `_prose_dedupe.py` | Deterministic sentence-level dedupe for generated prose paragraphs and markdown lines; keeps the first copy and leaves headings, tables, fences, captions and structural blockquotes untouched. |
 | `_log.py` | Logging setup for the books toolchain. |
 | `_mdutil.py` | Markdown helpers shared by the HTML generator and the link audit. |
 | `_num.py` | Coercions with a documented default. |
@@ -366,7 +387,7 @@ bookwright/docs/managements/        # 管理文档；总索引在 bookwright/REA
 
 夹具与工具以 `_` 开头，其余是测试模块；目的取模块 docstring 首行。
 
-共 315 个测试模块、8 个夹具/工具模块。
+共 327 个测试模块、8 个夹具/工具模块。
 
 ### 夹具与工具
 
@@ -489,6 +510,8 @@ bookwright/docs/managements/        # 管理文档；总索引在 bookwright/REA
 | `test_audit_source_refs_branches.py` | Branch coverage for the audit/report paths. |
 | `test_audit_source_refs_helpers.py` | Unit tests for the helper functions behind the audits. |
 | `test_audit_source_refs_report.py` | Source refs: the report body for every verification status. |
+| `test_audit_source_coverage.py` | Source coverage matrix: packages, substantive units and APIs against mappings and prose. |
+| `test_audit_book_score.py` | Book quality score: high/low synthetic manuscripts, determinism, graceful empty inputs and small/large repo shapes. |
 | `test_audit_stability.py` | Artifact stability: a metric that leaves its band is reported, a small move is not. |
 | `test_audit_structure_gate_paths.py` | structure.py: the report paths of the advisory sub-checks. |
 | `test_audit_structure_levels.py` | Structure gate: gate levels, appendix-free branches and degraded inputs. |
@@ -509,7 +532,7 @@ bookwright/docs/managements/        # 管理文档；总索引在 bookwright/REA
 | `test_check_runner_units.py` | Tier runner: step selection, timeouts, machine info and report files. |
 | `test_config.py` | Tests for the book's single source of truth (bookwright/book.toml + _config). |
 | `test_content_depth.py` | Tests for the content-depth checks (prereq / glossary / excerpt / exercise). |
-| `test_core_actions_dispatch.py` | Core actions: dispatch, unknown actions, settings and the LLM bridge. |
+| `test_core_actions_dispatch.py` | Core actions: dispatch, unknown actions, settings, the LLM bridge and the LLM-mode longform post-pass (toggle/rounds, non-fatal failures, standalone action). |
 | `test_core_content_report_action.py` | `content-report` 动作与 CLI `--json` 接线、分发和失败码透传。 |
 | `test_core_archives.py` | 归档副本：清单的内容与大小、`.trash` 不算日期目录、删除移而不删、日期不存在报错而不是静默。 |
 | `test_core_apply_proposal.py` | The proposal valve: contract, fact anchor and re-measurement decide what gets written. |
@@ -521,9 +544,15 @@ bookwright/docs/managements/        # 管理文档；总索引在 bookwright/REA
 | `test_core_menu.py` | The menu model decides keys, screens and estimates; none of that needs a terminal. |
 | `test_core_review_merge.py` | Merging a review with the gates: what both sides flag is the must-fix list. |
 | `test_core_review_paragraph.py` | Reviewing a section: findings need a quote from the text, and the manuscript stays put. |
+| `test_core_review_rounds.py` | Multi-round review: lenses, verbatim quotes, cross-lens dedupe and the report contract. |
+| `test_core_longform_rounds.py` | Longform orchestration: citation/contract rejection, bounded repair retry, review-lens aggregation/dedupe, bounded post-generation caps, dry-run, deterministic report and clean error paths. |
+| `test_core_book_benchmark.py` | Unfamiliar-repository benchmark protocol: metrics, gates, LLM usage, longform report, exit codes, missing artifacts, no-source graceful behavior and scaffold/deterministic generation. |
+| `test_core_longform_integration.py` | LLM ingest post-pass integration: 1-1 placeholder/confirm and 1-3 paths, deterministic modes unaffected, toggle/rounds, non-fatal failures, standalone `longform-review` action. |
 | `test_core_wrappers.py` | The core modules behind the thin wrappers: bootstrap plan/install/epubcheck, long-run start/status/stop, content-edit and check-book gates, hook installer, detached-process helpers. |
 | `test_core_scaffold.py` | Core scaffold generator: generated files, derived style, sources block and CLI output. |
 | `test_core_scaffold_branches.py` | Scaffolding a new book: refusals, source line, document-side files and created book. |
+| `test_core_template_sync.py` | Versioned template sync: conservative missing-key merge, preserved book values and chapters, idempotent second run, dry-run/check/force, missing and malformed config, scaffold version and gates, action dispatch. |
+| `test_core_rebuild_book.py` | Rebuild the current book from packaged defaults: preserved title/dir/repo/src_main/languages/srcref clone, refreshed config/templates/language/baselines/placeholder, fresh placeholder flag, local source path, refusal without force or for another book, failure rollback, repeated rebuild and container layout. |
 | `test_core_snapshot_compare.py` | Comparing with a snapshot: the side it carries, the arguments, the report file and the refusal. |
 | `test_core_snapshots.py` | Snapshot service: list, the three kinds of creation, the name rules, delete into the trash, and trash list/restore/empty. |
 | `test_docs_root_contract.py` | Every document gate reads its tree from `book.toml [paths] docs`, not from a spelled-out `docs/`. |
@@ -535,20 +564,23 @@ bookwright/docs/managements/        # 管理文档；总索引在 bookwright/REA
 | `test_gate_error_branches.py` | Error and edge branches of the volume, settings and version gates. |
 | `test_gate_structural_branches.py` | Branches of the structure and source-reference gates that a healthy book skips. |
 | `test_generic_source.py` | Genericity regression: stage 1 must work on a source tree the book does not name. |
+| `test_ingest_architecture.py` | Architecture figures: multi/single/empty/tiny inputs, call paths, type collaboration, whole-book overview figures/highlights, determinism, display-width bound, gate-shaped block and generic vocabulary. |
 | `test_ingest_chapters_appendix.py` | Appendix rendering: coordinates table, exercises and summary from the inventory. |
 | `test_ingest_chapters_cli.py` | The ingest run as the operator drives it: dry runs over marked files, the |
 | `test_ingest_chapters_helpers.py` | Chapter-rendering helpers: the small rules that decide what a rendered page says. |
-| `test_ingest_chapters_prose.py` | Chapter prose: deterministic by default, LLM-drafted only on request. |
+| `test_ingest_chapters_prose.py` | Chapter prose: deterministic by default, LLM-drafted only on request; flows/tradeoffs task scenarios and prompt citations. |
 | `test_ingest_chapters_refresh.py` | Fact-block refresh: only the marked blocks move, prose stays byte-identical. |
 | `test_ingest_chapters_sections.py` | Section rendering above the single-package case: truncated maps, empty type |
+| `test_ingest_longform_sections.py` | Longform evidence sections: deterministic flows/collaboration and classic-design/trade-off sections, generated blocks, citation facts and empty-chapter fallbacks. |
 | `test_ingest_digest_and_archive_cli.py` | The inventory merge and the docs-archive CLI: the two paths nothing drove. |
 | `test_ingest_factblocks_markers.py` | Marker planning: put generated blocks into a chapter that was written first. |
 | `test_ingest_factblocks_whitelist.py` | Per-chapter whitelist of generated blocks: only the blocks a chapter declares reach it. |
 | `test_ingest_figureblocks.py` | Placing a generated diagram: one block, refreshed in place, nothing else touched. |
 | `test_ingest_go_calls.py` | Go analyzer: conservative cross-type call rows from proved receiver types. |
 | `test_ingest_language_python.py` | Python analyzer: modules from directories, units from the AST. |
-| `test_ingest_chapter_plan.py` | Fresh-book chapter planning: deterministic grouping, LLM plan validation, TOML write. |
-| `test_ingest_outline.py` | Outline: inventory -> chapter plan, conflicts, missing packages and CLI. |
+| `test_ingest_chapter_plan.py` | Fresh-book chapter planning: deterministic grouping and explanatory titles/blurbs, bounded architecture evidence in the LLM prompt, plan validation and TOML write. |
+| `test_ingest_outline.py` | Outline: inventory -> chapter plan, conflicts, missing packages, whole-book overview projection and CLI. |
+| `test_source_model.py` | The language-agnostic source model: nodes, edges, ranking, tests and evidence. |
 | `test_ingest_realtree.py` | Real-tree digest snapshot replay: normalization, hash and field-level diff. |
 | `test_isolation.py` | The suite runs offline and never touches the checked-out book. |
 | `test_language_base_extra.py` | Edge cases for the shared language base and its lexical helpers. |
@@ -578,6 +610,7 @@ bookwright/docs/managements/        # 管理文档；总索引在 bookwright/REA
 | `test_lib_llm_contract.py` | Tests for the drafting contract and the call ledger. |
 | `test_lib_llm_guards.py` | lib._llm: the configurations and provider answers that must not be trusted. |
 | `test_lib_llm_prompts.py` | Prompt resolution: the book's prompt, else its language's, else the built-in default. |
+| `test_lib_prose_dedupe.py` | Generated prose dedupe: adjacent sections, cross-chapter seen sets, protected cross-references/coordinates, structural lines, list items and `clean_reply`. |
 | `test_lib_mdutil.py` | Markdown/HTML helpers: heading parsing and plain-text extraction. |
 | `test_lib_punctuation.py` | 四份中文标点集合归语言包：句末／子句／行末三类都从 `punctuation` 段读，换一份语言包取值跟着变；站点与判据读同一个来源。 |
 | `test_lib_metrics.py` | Measurements that a quality comparison quotes: one manuscript, one artifact. |
@@ -713,6 +746,7 @@ bookwright/docs/managements/        # 管理文档；总索引在 bookwright/REA
 | --- | --- |
 | `DESIGN-TUI.md` | **终端界面的唯一判据**，作用于 `app/tui.py` 与其键位层 `app/keys.py`。 |
 | `DESIGN-WEB.md` | **网页控制台（`app/web.py`）的唯一判据**。共有规则见 `DESIGN.md`；本文规定 |
+| `benchmark-rubric.md` | 陌生仓库成书质量基准的人工评分维度、盲测协议、通过阈值与记录模板；不定义门禁判据。 |
 | `DESIGN.md` | **呈现面的共同契约**。它规定三处呈现面共享的视觉与语义规则，以及各自的 |
 | `changelog.md` | 写“变了什么”；问题编号与修复细节见 |
 | `configuration.md` | 哪个键属于哪个文件、谁读它、哪些键可以自由命名。 |
@@ -744,105 +778,53 @@ bookwright/docs/managements/        # 管理文档；总索引在 bookwright/REA
 
 | 文件 | 说明 |
 | --- | --- |
-| `caption-topic/README.md` | 图注与图体的同指口径：为什么词语重合能当判据、存量为什么进基线。 |
-| `caption-topic/plan.md` | 检查侧已落地、生成侧待办的动作与验收。 |
-| `book-layout/design.md` | 书身份与 `[paths]` 基准是不是该按书分子目录、三条候选各付什么代价。 |
-| `book-layout/plan.md` | 先定布局契约再动代码，各阶段改哪里、每阶段的通过条件。 |
-| `c-language/design.md` | C 没有包声明时"包"按什么切、头文件与实现文件的取舍、现状与风险回退。 |
-| `c-language/plan.md` | 阶段 1–4 已落地、阶段 5（真实 C 树验收）待执行的顺序与通过条件。 |
-| `diagram-upgrade/design.md` | 为什么升级、升级到什么形态、四种交付格式各自怎么处理、判据与确定性要求。 |
-| `diagram-upgrade/plan.md` | 分几个阶段做、每阶段的产物与通过条件、成本与回退。 |
-| `font-subsets/design.md` | 为什么按章分卷会切出上百份字体程序、合并它们要动哪里、采纳条件与不扰动项。 |
-| `font-subsets/plan.md` | 已落地的落地顺序（采集 → 整链关闭 → 双版打开）与回滚边界。 |
-| `language-pack/design.md` | 现状里哪些东西是"中文写死的"、语言包应该装什么、哪些判据必须语言中性。 |
-| `language-pack/plan.md` | 分几个阶段做、每阶段的产物与通过条件、命令与回退。 |
-| `layout-base/plan.md` | 已落地的版式基座：现状、换档复核口径与回退。 |
-| `rename-books-dir/plan.md` | 已落地的目录更名：现状与换名时的复核口径。 |
-| `evidence-density/design.md` | 逐章证据密度的现状读数、下限为什么是棘轮、判据怎么设。 |
-| `print-density/design.md` | 印刷版页数与正文密度的取舍：哪两个旋钮、判据是什么。 |
-| `print-density/plan.md` | 印刷版密度：分档取数与选档写回的通过条件与回退。 |
-| `table-volume/design.md` | 表格总量为什么值得一条计划、减表与列宽两条路各自的取舍。 |
-| `table-volume/plan.md` | 逐章减表的顺序、验收与回退。 |
-| `template-tokens/design.md` | 整段通稿进模板的现状、设计与边界。 |
-| `template-tokens/plan.md` | 通稿令牌的落地清单、下一批候选与验收。 |
+| `adapter-matrix/plan.md` | 多语言适配器能力矩阵与注册表治理（待办） |
+| `c-language/plan.md` | C 语言分析器与真实树验收（阶段 5 已验证，剩余缺口见计划） |
+| `call-model/plan.md` | 语言无关调用边与符号解析模型（待办） |
+| `chapter-plan/plan.md` | 多章规划 |
+| `chapter-plan-clustering/plan.md` | 章节规划语义聚类 |
+| `chapter-plan-preview/plan.md` | 章节规划预览与确认 |
+| `chapter-replan-backup/plan.md` | 重规划章节映射备份 |
+| `chapter-unit-model/plan.md` | 章单元模型与文件/函数/常量均衡 |
+| `diagram-upgrade/plan.md` | 图示升级：ASCII → 结构化图 |
+| `doc-architecture/plan.md` | 工具链文档的松耦合约束与架构说明 |
+| `fact-contract/plan.md` | 通用文档块与事实语义契约（待办） |
+| `figure-design/plan.md` | 图的版式与字体 |
+| `generic-book-pipeline/plan.md` | 通用成书流水线与默认模板包 |
+| `go-language/plan.md` | Go 语言真实源码树验收 |
+| `hidden-image-refs/plan.md` | 移出隐藏图片引用 |
+| `java-foundation/plan.md` | Java 解析保障与共享词法基座 |
+| `kotlin-language/plan.md` | Kotlin 语言真实源码树验收 |
+| `language-pack/plan.md` | 第二语种与判据解耦（待决策） |
+| `launcher-compat/plan.md` | 启动器与渠道使用习惯兼容 |
+| `lexical-edges/plan.md` | 语言适配器词法边界补齐 |
+| `llm-usage-reporting/plan.md` | LLM 用量与费用：调用汇总、会话累计与退出日志 |
+| `longform-integration/plan.md` | 长文审稿修复接入 LLM 生成后置流程与三渠道入口 |
+| `longform-orchestration/plan.md` | 规模感知章节规划与长文审稿修复编排 |
+| `multi-book-core/plan.md` | 多书核心选择与渠道接入 |
+| `multi-book-isolation/plan.md` | 多书隔离与回归加固 |
+| `new-book-layout/plan.md` | 新建书籍标准结构与源路径 |
+| `python-language/plan.md` | Python 语言真实源码树验收 |
+| `quality-benchmark/plan.md` | 陌生仓库成书质量基准与迭代打磨 |
+| `real-tree-replay/plan.md` | 真实树 digest 快照复跑脚本 |
+| `rebuild-book/plan.md` | 当前书籍按打包默认重建 |
+| `rust-language/plan.md` | Rust 语言真实源码树验收 |
+| `template-sync/plan.md` | 版本化模板同步 |
+| `toolchain-baseline/plan.md` | 工具链基础门禁与 CI 稳定性修复 |
+
+部分主题目录另含 `design.md`（如 `c-language/`、`diagram-upgrade/`、`figure-design/`、`hidden-image-refs/`、`language-pack/`），命名与允许文件由 `doc_drift.py` 的 `PLANNAME` 检查把守。
 
 ### `docs/archive/`
 
+已发布版本的历史台账快照与已完成迭代目录，一版一个 `v<major>.<minor>/` 目录（`v0.1` … `v0.9`）：
+
 | 文件 | 说明 |
 | --- | --- |
-| `README.md` |  |
-| `v0.6/archived_changelog.0.6.md` | 0.6 提前归档的变更段。 |
-| `v0.6/archived_plan.0.6.md` | 0.6 已完成迭代的快照。 |
-| `v0.6/archived_review-findings.0.6.md` | 0.6 已修复的问题行。 |
-| `v0.6/evidence-density/design.md` | 逐章证据密度：现状读数、下限为什么是棘轮。 |
-| `v0.6/font-subsets/design.md` | 为什么按章分卷会切出上百份字体程序、合并要动哪里。 |
-| `v0.6/font-subsets/plan.md` | 已落地的落地顺序与回滚边界。 |
-| `v0.6/layout-base/plan.md` | 已落地的版式基座：现状、换档复核口径与回退。 |
-| `v0.6/rename-books-dir/plan.md` | 已落地的目录更名：现状与换名时的复核口径。 |
-| `v0.1/archived_changelog.0.1.md` |  |
-| `v0.1/archived_plan.0.1.md` |  |
-| `v0.1/archived_review-findings.0.1.md` |  |
-| `v0.1/chapter-scope-disjoint.md` |  |
-| `v0.1/figure-chapter-plumbing/design.md` | 图注解析为什么必须只有一份、章节范围为什么不能写死、改哪里、 |
-| `v0.1/figure-chapter-plumbing/plan.md` | 改哪些文件、怎么证明结论不变、怎么回退。 |
-| `v0.1/industrial-book-quality-plan.md` |  |
-| `v0.1/manuscript-regeneration.md` |  |
-| `v0.1/multi-book/design.md` | 让同一套工具链服务于**多本书、每本书的多份手稿**，并说明哪些东西必须按书隔离、 |
-| `v0.1/multi-book/plan.md` | `design.md` 的落地顺序。每步独立可交付、可回滚，且以「默认单书行为不变」为 |
-| `v0.1/phase3-audit.md` |  |
-| `v0.1/quality-enhance-plan.md` |  |
-| `v0.1/toolchain-design.md` |  |
-| `v0.1/toolchain-generality.md` |  |
-| `v0.1/writing-style-enhance-plan.md` | Created: 2026-06-11 |
-| `v0.2/archived_changelog.0.2.md` |  |
-| `v0.2/archived_plan.0.2.md` | 每项现状 / 动作 / 验收 / 事实位只在这里； |
-| `v0.2/archived_review-findings.0.2.md` |  |
-| `v0.2/baselines-unify/design.md` | **让 `books/<书标识>/baselines/` 的每个文件自证「哪道门禁、什么形态、按什么键记账、哪天记的」**。 |
-| `v0.2/baselines-unify/plan.md` |  |
-| `v0.2/book-quality-closeout/design.md` | 章节均衡、印刷版密度、图示闭合、索引与交叉引用密度。 |
-| `v0.2/book-quality-closeout/plan.md` | 四项分别独立提交、独立验收。设计看同目录 `design.md`。 |
-| `v0.3/archived_changelog.0.3.md` |  |
-| `v0.3/archived_plan.0.3.md` |  |
-| `v0.3/archived_review-findings.0.3.md` |  |
-| `v0.3/chapter-weak-spots/design.md` | 全书读者侧读数整体抬升，但 ch4-5、ch6-3、ch8、ch11-12 四章仍低于其余章节。 |
-| `v0.3/chapter-weak-spots/plan.md` |  |
-| `v0.3/coordinate-density/design.md` | 按章计坐标与符号，先量后补。 |
-| `v0.3/coordinate-density/plan.md` |  |
-| `v0.3/editorial-backfeed/design.md` | 骨架写什么、起草契约要求什么。 |
-| `v0.3/editorial-backfeed/plan.md` | 先把形态写进骨架，再把同一套形态写进起草契约。设计看同目录 `design.md`。 |
-| `v0.3/editorial-profile/design.md` | 哪些要素必须有、叫什么、下限多少。 |
-| `v0.3/editorial-profile/plan.md` | 先量化、再补内容、最后调下限。设计看同目录 `design.md`。 |
-| `v0.3/evidence-and-claims/design.md` | claims 判据与三类新事实块。 |
-| `v0.3/evidence-and-claims/plan.md` | 先上 claims 判据立规矩，再补三类事实块。设计看同目录 `design.md`。 |
-| `v0.3/excerpts/design.md` | 每段实现论述都先给可核验的摘录，而不是手绘图与复述。 |
-| `v0.3/excerpts/plan.md` |  |
-| `v0.3/expression-checks/design.md` | **目标**：把「首句有结论、摘录有解释、图被引用」三项从报告变成门禁，带棘轮基线。 |
-| `v0.3/expression-checks/plan.md` | 1. 在 `audit/comprehension.py` 增加判定模式（默认只报数），阈值读 `[comprehension]`。 |
-| `v0.3/figure-generator/design.md` | **目标**：确定性生成结构图/调用链/对比表；LLM 只选形式、写图注。 |
-| `v0.3/figure-generator/plan.md` | 1. 复用 `ingest/factblocks.py` 的确定性输出与人话模板，新增 `structure-graph`、`call-chain`、`comp |
-| `v0.3/html-inline-styles/design.md` | `inline_styles` 1236 → 1975（+60%），而 `css_bytes` 只涨了 7%。 |
-| `v0.3/html-inline-styles/plan.md` |  |
-| `v0.3/isolation-gate/design.md` | 把「测试不得写生产」从**约定 + 守卫**升级为**每次运行都被丈量**的判据。 |
-| `v0.3/isolation-gate/plan.md` |  |
-| `v0.3/llm-contract-drafting/design.md` | 输入是事实与依据，输出必须过判据。 |
-| `v0.3/llm-contract-drafting/plan.md` | 先立台账与契约，再逐个任务放开。设计看同目录 `design.md`。 |
-| `v0.3/llm-drafter/design.md` | **目标**：让 LLM 只改判红段落，产物是提案；脚本复核后才落稿。 |
-| `v0.3/llm-drafter/plan.md` | 1. `core/apply_proposal.py`：读补丁 → 校验三道闸 → 写盘或拒绝（拒绝要给出哪一闸没过）。 |
-| `v0.3/llm-review/design.md` | **目标**：脚本判「有没有」，LLM 判「说不说得通」，只在整改视图里汇合。 |
-| `v0.3/llm-review/plan.md` | 1. 场景沿用 `routing.scenario.review`；输入为单章 Markdown + 该章门禁判红项。 |
-| `v0.3/pdf-links-inline/design.md` | 后者是对已生成 PDF 的二次写入。 |
-| `v0.3/pdf-links-inline/plan.md` |  |
-| `v0.3/reader-obstacles/design.md` | **目标**：把「读者读不懂」变成可点的清单：每章 top-3 障碍，先量后治。 |
-| `v0.3/reader-obstacles/plan.md` | 1. `audit/comprehension.py`：六项指标 + 每章 top-3；`--json`、`--target`；只读，不进 `make.py c |
-| `v0.3/snapshot-identity/design.md` | 换书或换源码树之后仍可安全比对。 |
-| `v0.3/snapshot-identity/plan.md` | 先让新快照带身份，再补旧快照与跨源报告。设计看同目录 `design.md`。 |
-| `v0.3/status-dedup/design.md` | 面板刷新不该启动检查。 |
-| `v0.3/status-dedup/plan.md` |  |
-| `v0.3/tabular-comparisons/design.md` | 并列比较用散文写为什么读不快、判据怎么定、哪些门禁 |
-| `v0.3/tabular-comparisons/plan.md` | 先选点、再试点、再铺开，每步带能红的判据。设计理由看同目录 |
-| `v0.4/archived_changelog.0.4.md` |  |
-| `v0.4/archived_plan.0.4.md` | 每项现状 / 动作 / 验收 / 事实位只在这里； |
-| `v0.4/archived_review-findings.0.4.md` |  |
+| `README.md` | 归档口径：什么迁进来、何时迁、`core/docs_archive.py` 的用法 |
+| `v<版本>/archived_changelog.<版本>.md` | 该版本已归档的变更段（发布时从各版本汇编） |
+| `v<版本>/archived_plan.<版本>.md` | 该版本已完成的计划项快照 |
+| `v<版本>/archived_review-findings.<版本>.md` | 该版本已修复的问题清单 |
+| `v<版本>/<主题>/{design.md,plan.md,README.md}` | 该版本结项的迭代设计与计划（主题名用小写连字符语义名） |
 
 ## 3. 归属规则
 

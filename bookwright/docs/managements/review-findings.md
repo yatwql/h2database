@@ -52,22 +52,20 @@
 
 | 文件 | 现状与拆分方向 |
 | --- | --- |
-| `src/python/manuscript/diagram_assets.py` 893 行 | 占比 80%，三类动作挤在一处：围栏定位与锚回（`owned_fence`/`gaps`/`normalise`）、SVG 与 ascii 两种写法的装配（`write_asset`/`render_*`）、CLI 与批处理编排。拆分方向：把「动作分发与批处理」留在原文件，把「写 asset 的两种形态」拆出去；`DRAWN_ELEMENTS` 的空图判据与两种形态一起走 |
-| `src/python/ingest/chapter_body.py` 846 行 | 占比 78%，正文的九组小节、习题与术语块、`render_chapter` 都在这里；驱动那半（生成哪些章、何时重写、报告什么）留在 `ingest/chapters.py`。拆分方向是「表格式小节」与「散文式小节（导读、小结、视角）」两段——后者只经 `prose()` 取词，前者纯表格装配。`_chapter_context` 仍是每章唯一的事实计算处 |
+| `src/python/manuscript/diagram_assets.py` 893 行 | 占比 89%，三类动作挤在一处：围栏定位与锚回（`owned_fence`/`gaps`/`normalise`）、SVG 与 ascii 两种写法的装配（`write_asset`/`render_*`）、CLI 与批处理编排。拆分方向：把「动作分发与批处理」留在原文件，把「写 asset 的两种形态」拆出去；`DRAWN_ELEMENTS` 的空图判据与两种形态一起走 |
+| `src/python/ingest/chapter_body.py` 997 行 | 占比 100%，正文的九组小节、习题与术语块、`render_chapter` 都在这里；驱动那半（生成哪些章、何时重写、报告什么）留在 `ingest/chapters.py`。拆分方向是「表格式小节」与「散文式小节（导读、小结、视角）」两段——后者只经 `prose()` 取词，前者纯表格装配。`_chapter_context` 仍是每章唯一的事实计算处 |
 | `src/python/audit/style.py` 609 行 | 占比 61%，已低于 65% 的登记线；句式规则按规则族拆开（单调／重复／段落各自成函数），行扫描与围栏判定在 `lib/_mdutil`（`fence_mask()`）。剩余方向是句切分 |
-| `src/python/lib/_config.py` 906 行 | 占比 89%；已把书目发现与策略加载拆到 `lib/_config_load.py`，余下为 `Config` 本体、活动书门面与转发 |
+| `src/python/lib/_config.py` 920 行 | 占比 91%；已把书目发现与策略加载拆到 `lib/_config_load.py`，余下为 `Config` 本体、活动书门面与转发 |
 
 ## 已修复
 
 | # | 问题 | 修复方向 | 依据 | 状态 |
 | --- | --- | --- | --- | --- |
 | rf-396 | **新建书籍被建在当前书的 `meta/` 下，且 TUI 未询问目录名与编程语言**：`create_book` 默认 base 取 `book_dir()` 而非书库 `library_dir()`，容器布局 `rel_paths` 仍写 `book/`；TUI 只问书名与源码，编程语言无从选择，失败时还会在原书 `meta/` 留下嵌套目录 | 默认落在书库同级 `books/<目录名>/meta/book.toml`；目录名默认由书名派生并可覆盖；编程语言按注册表列表必填选择（编号或名称）并写入 `[sources].languages`；更新容器布局与文档 | `src/python/core/scaffold.py`、`src/python/app/tui.py`、`docs/managements/DESIGN-TUI.md` 与相关回归测试 | 已修复 · `create_book`/`rel_paths`/`new_book` 已改；失败输入给出中文可读提示并清理目标目录；新书 `[paths]` 补齐 srcref、state、tmp、cache、baselines 且克隆落在书根 `srcref`；180 项相关测试与门禁通过（`b4`、`110a95df40` 推送） |
-
 | rf-397 | **新书首次 `analyze-refresh` 无包可归、占位章节无标记被跳过；封面模板写死占位文案**：`outline` 映射为空时章节 0 包，`chapters --refresh-facts` 无标记跳过，封面未用占位符导致 `versions` 判未就绪 | 首次 ingest 把发现包归到首章并生成带标记骨架，封面模板改 `{{source_version}}` 等占位符并在首次分析刷新 | `ingest/outline.py`、`core/actions.py`、`core/scaffold.py` 与 `test_ingest_outline`/`test_core_scaffold_branches` | 已修复／已核销 · Boltdb `ch1-overview.md` 428 行 12 标记、`--refresh-facts` 0 跳过（`f166646bf8`、`1b661e07fe`） |
 | rf-398 | **克隆 Git 源树版本显示 `unknown`**：`source_version` 只查 Maven/PyPI/Cargo 清单，Go 等仓库无版本可读 | 清单都无匹配时用 `git describe --tags --always` 回退（沿父目录找 `.git`） | `lib/_book_versions.py` | 已修复／已核销 · Boltdb 显示 `fd01fc7`、更新 `2026-12-17`（`f166646bf8`） |
 | rf-399 | **多书容器 `file_length` 把邻书手稿按 `docs` 1200 行预算判红**：全局扫描 `**/*.md` 未排除其他书根 | 扫描时跳过容器内除活动书外的其他书根 | `audit/file_length.py` | 已修复／已核销 · 活动 Boltdb 时文件长度预算通过（`1b661e07fe`） |
 | rf-400 | **架构检查把克隆源名 `srcref` 与通用占位章节名当成本书硬编码**：`source_names` 取路径首段 `srcref`，`ch1-overview.md` 例子被活动书章节名命中 | 源名跳过书内克隆目录首段；占位示例统一为 `ch1-topic.md` | `audit/check_architecture.py`、`ingest/figureblocks.py`、`audit/source_refs.py` | 已修复／已核销 · 活动 Boltdb 下架构约束通过（`d64ad184ad`） |
-
 | rf-401 | **`source_refs.py` 把源版本读取绑定 `pom.xml`，报告里的坐标后缀写死 `.java`**：非 Java 书缺 `pom_root` 时 `get_project_version()` 抛 `ConfigError`（plan-87 用 Boltdb Go 树暴露），失败/缺失引用提示会显示 `.java:` | 版本读取改走书的 `source_version()`（清单或 Git 回退）；报告标签用本书声明后缀 | `audit/source_refs.py`、`test_audit_source_refs_helpers.py` | 已修复／已核销 · Boltdb 树 `source_refs` 74/74 通过；测试 54 项通过 |
 | rf-402 | **多语言分析器的声明级文档归属缺失，Go 类型/字面量识别不完整**：Go/Kotlin/Rust/C 把文件首段注释挂给所有单元（Boltdb `bolt` 包摘要误成 `maxMapSize…`），Rust 模块摘要取首个 `///` 而非 `//!`；Go 漏 `type X uint64`/别名/函数类型，`GO_SPEC` 不识别 rune 字面量致 `'"'` 后 `panic` 被吞、panic 原因取首个双引号内容；缩进正则的 `\s*` 跨行导致声明行号偏移 | 新增共享 `doc_before`/`comment_lines` 与块注释 `*` 清理；Go 按 `package`/声明行取文档、收全 `type` 声明、识别 rune 与 panic 消息；Rust 用 `//!` 作模块摘要；Kotlin/C 按声明行取文档；声明行正则改 `[ \t]*` | `ingest/languages/_syntax.py`、`go.py`、`rust.py`、`kotlin.py`、`c.py` 与 `test_language_syntax`/`test_languages`/golden | 已修复／已核销 · 语言与黄金测试 126 项通过；Boltdb `bolt` 包摘要为真实包文档、49 个单元带各自文档 |
 | rf-403 | **Go 分组声明与导出常量/变量被漏读，Rust 漏读 `const`/`static`/`type` 项；跨平台同名单元可重复**：Boltdb `bolt` 包只收录 49 个类型/函数，errors.go 的 `Err*` 与导出常量不在 API 面；多文件同名声明会让 inventory 单元名重复 | Go 按括号深度解析 `type`/`const`/`var` 分组与单行声明，导出 `const`/`var` 入单元并带声明文档；Rust 项匹配扩到 `const`/`static`/`type` 并排除 `const fn`；共享 `analyze` 同包单元按名去重，保留首个 | `ingest/languages/go.py`、`rust.py`、`_base.py` 与 `test_languages.py` | 已修复／已核销 · Boltdb `bolt` 包 73 个单元（28 类型/21 函数/7 常量/17 变量）；语言与黄金测试 132 项通过 |

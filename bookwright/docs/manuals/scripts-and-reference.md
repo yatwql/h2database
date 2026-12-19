@@ -34,7 +34,7 @@
 | `scripts/python` | 封装 | 一次性的项目解释器命令，避免落到系统 `python3` |
 | `scripts/check.sh` / `.ps1` | 封装 | 唯一档位入口：`p0/p1/p2`（或 `fast/full/release`）与 `docs`、`manuscript`、`config`、`tests`、`code`、`quick`，其余参数透传给 `check_runner`（`--json` 机读） |
 | `scripts/_python.sh` | 封装 | 解释器解析（`.venv` 优先，`$PYTHON` 可覆盖），被上述脚本引用 |
-| `scripts/new-book.sh` | 封装 | 脚手架：新书或翻译版的四份配置 + 派生 `style.json` |
+| `scripts/new-book.sh` | 封装 | 脚手架：新书或翻译版的五份文档侧配置 + 派生 `style.json` 与基线种子 |
 | `scripts/check-book.sh` / `.ps1` | 封装 | 一本书的内容门禁：先 `build`，再 `make.py check --category content`；`--no-build` 复用现有合并稿。每本书的 CI 作业跑的就是它 |
 | `scripts/check-content-edit.sh` / `.ps1` | 封装 | 改手稿后、提交前跑的四问：`compare_prose`（事实没丢）、`comprehension`（术语定义没被拆走）、`content_contract`、`claims`；任一红则非零退出 |
 | `scripts/check-churn.sh` | 封装 | 列出格式 churn（空白差异，或 `.py` 语法树相等）的文件，提交前复原 |
@@ -54,6 +54,7 @@
 | `src/python/core/menu.py` | 领域 | 菜单模型、确认策略、运行回报 |
 | `src/python/core/settings.py` | 领域 | 可改配置项的读写与校验 |
 | `src/python/core/scaffold.py` | 领域 | 新书脚手架（`new-book.sh` 的实现） |
+| `src/python/core/book_benchmark.py` | 领域 | 陌生仓库成书质量基准：可选脚手架/重建/模板同步/确定性或 LLM 分析，跑现有门禁并写 `data/tmp/benchmarks/` JSON 报告与摘要 |
 | `src/python/core/draft_paragraph.py` | 领域 | 按读者侧读数挑最弱章节，起草一段并写成提案 |
 | `src/python/core/apply_proposal.py` | 领域 | 提案落稿闸门（契约 + 事实位 + 读者侧不降） |
 | `src/python/ingest/digest.py` | 生成 | 源码树 → `state/source-inventory.json` |
@@ -69,7 +70,7 @@
 | `src/python/core/archives.py` | 领域 | 归档副本：列、移进 `.trash`、回收站列表／按原日期恢复／清空 |
 | `src/python/app/tui_archives.py` | 入口 | 归档屏与归档回收站屏的行（一日期一行，`x` 删、`Enter` 恢复） |
 | `src/python/manuscript/baselines.py` | 手稿 | 基线账本：列出形态与归属门禁 |
-| `src/python/audit/*.py` | 门禁 | 四十个门禁与报告脚本，逐条见 §8 |
+| `src/python/audit/*.py` | 门禁 | 全部门禁与报告脚本（含覆盖矩阵 `source_coverage.py` 与评分 `book_score.py`），逐条见 §8 |
 | `src/python/render/merge.py` | 交付 | 章节 → 合并 Markdown |
 | `src/python/render/to_html.py` | 交付 | 合并 Markdown → HTML |
 | `src/python/render/to_pdf.py` | 交付 | HTML → 标准 PDF（大纲、TOC 页码、文本层） |
@@ -105,7 +106,7 @@
 | `bootstrap.sh` / `bootstrap.ps1` | 建 `.venv`、装 `requirements*.txt`（首次使用由 `launch` 自动调用，也可手动跑一次）；`--with-epubcheck`（或 `BOOK_EPUBCHECK=1`）另把 `epubcheck` 下到书的 `books/<书标识>/tmp/epubcheck/`，EPUB 的阅读侧校验才有读数 |
 | `python` | 临时命令用项目解释器：`bookwright/scripts/python - <<'PY'`。解析规则同 `_python.sh`（`.venv` 优先、缺失即报错），免得一次性片段跑到系统的 `python3` 上——两者的依赖版本不同，同一个脚本会给出不同答案而输出里看不出来 |
 | `_python.sh` / `_python.ps1` | 解释器解析（被上列 `.sh` 引用）：`.venv/bin/python` 优先，可用 `$PYTHON` 显式覆盖；`.venv` 缺失就报错并提示 `bootstrap.sh`。与 `make.py` 共用一个放行开关 `BOOK_ALLOW_SYSTEM_PYTHON=1`（它是给 CI 调试用的，交付流程不用） |
-| `new-book.sh` / `.ps1` | 脚手架：生成新书（或翻译版）的四份文档侧配置 + 按目标语言派生的 `style.json` |
+| `new-book.sh` / `.ps1` | 脚手架：生成新书（或翻译版）的五份文档侧配置 + 按目标语言派生的 `style.json` 与打包默认基线种子 |
 | `check-churn.sh` / `.ps1` | 列出被格式化器改过、没有人做过决定的文件，用于提交前复原：空白差异，以及 `.py` 两版语法树逐字相等（引号归一化也算） |
 | `check-content-edit.sh` / `.ps1` | 改手稿后提交前的四问：事实没丢、术语定义没被拆走、图与引用一致、没有新增无据断言 |
 | `src/python/manuscript/wrap_lines.py` | 正文长行折行：只在「，」「、」之后断，避开行内代码／粗体／链接／列表项／图注，写完逐字复核；`--write` 落盘 |
@@ -131,7 +132,7 @@
 | `src/python/manuscript/archive.py` | 把手稿与 `dist/` 产物按日期归档到 `data/archive/<书>/<日期>/`，并按 `base.json [archive]` 的 `retention_days` 清理过期副本 |
 | `bookctl archive-list` / `archive-delete --archive-date` | 列出归档副本（日期、含手稿还是产物、文件数、占用、保留天数）／把一份移进 `<archive>/.trash/`（可恢复） |
 | `bookctl archive-trash-list` / `archive-restore --archive-date` / `archive-empty-trash` | 归档回收站：列出、按原日期放回（日期被占用即拒绝）、彻底删除 |
-| TUI「书籍管理 › 书籍归档文件管理」（`5 › 4`）／Web「归档副本」表 | 同一批动作的三个入口；`x` 移进回收站，`t` 进回收站屏 | retention_days` 清理过期归档 |
+| TUI「书籍管理 › 书籍归档文件管理」（`5` → `4`）／Web「归档副本」表 | 同一批动作的三个入口；`x` 移进回收站，`t` 进回收站屏 |
 
 ### 档位编排器 `src/python/check_runner.py`
 
@@ -206,6 +207,10 @@ bookwright/scripts/install-hooks.sh     # core.hooksPath=.githooks
 | `cover` | 覆盖率 + 棘轮；跑完再生成覆盖率报告（`--full` 连慢档一起量，按校验运行器的每步上限计时） |
 | `report` | 六维评分（功能/稳定/交互/代码/文档风格/文档质量），`--json` 出机读 |
 | `deliver` | 交付组；成员见 `make.py` 的 `GROUPS`、次序见 `STEPS` |
+| `print` | 印刷版 PDF 的渲染与校验两步 |
+| `compare` / `draft` | 两状态全维度比对 / 按读者侧读数起草提案 |
+| `ledger` / `snapshot` | 写回文件长度台账 / 冻结当前手稿与产物为成对快照 |
+| `mutation` | 变异抽查（评审用，`--mutation-limit`、`--mutation-strict`） |
 | `doctor` | 可选依赖与环境自检 |
 
 参数：`--only NAME[,NAME]`、`--skip NAME[,NAME]`、`--timings`、`--keep-going`、
@@ -217,7 +222,7 @@ bookwright/scripts/install-hooks.sh     # core.hooksPath=.githooks
 | --- | --- |
 | `app/cli.py <action>` | 单次执行动作；`llm-ask` 支持 `--scenario` |
 | `app/tui.py` | 交互菜单（方向键 + 单键）；`--once <action>` 脚本化 |
-| `app/web.py --port N` | 本机 Web 控制台；`GET /`、`GET /api/status`、`POST /api/run` |
+| `app/web.py --port N` | 本机 Web 控制台；`GET /`、`/index.html`、`/api/{status,usage,books,snapshots,archives}` 与 `POST /api/run`、`/api/reports/content`、`/api/snapshots*`、`/api/archives*`（完整表见 `how-to-use-web.md`） |
 | `app/keys.py` | 键位层（库模块，不是入口） |
 
 三个渠道共用 `core/actions.py`，行为一致。
@@ -229,7 +234,12 @@ bookwright/scripts/install-hooks.sh     # core.hooksPath=.githooks
 | `core/actions.py` | 动作执行（库）；`analyze(use_llm=…)` 等 |
 | `core/menu.py` | 菜单模型、确认策略、运行回报（库） |
 | `core/settings.py` | 可改配置项的读写与校验（库） |
-| `core/scaffold.py <目标目录>` | 新书脚手架：四份文档侧配置 + 派生 `style.json`；`--lang`、`--title`、`--from-manuscript` |
+| `core/scaffold.py <目标目录>` | 新书脚手架：五份文档侧配置 + 派生 `style.json` 与打包默认基线种子；`--lang`、`--title`、`--from-manuscript` |
+| `core/review_rounds.py [--chapter <文件>] [--lens technical,structure,reader] [--rounds N] [--dry-run] [--json]` | 多轮审稿：按三视角与各轮调用模型，逐字引用过滤后跨视角/各轮去重，报告写 `state/review-report.json`，不写手稿或基线 |
+| `core/longform_rounds.py [--chapter <文件>] [--section <种类或标题>] [--rounds N] [--dry-run] [--json]` | 长文起草—审稿—修复编排：经 `ingest/longform_evidence.py` 取章节证据上下文，用 `architecture`/`flows`/`tradeoffs`/`section` 提示词与契约起草（证据外坐标拒收并回退确定性文本），三视角逐字引用审校后带 findings 有界修复重试并按指定键去重，报告写 `state/longform-report.json`；默认只读不写手稿、基线与门禁结论；`bounded_review`/`post_generation_files` 供生成后置审稿使用（前 3 章、每章最多 3 个长文任务、总计 6 个任务） |
+| `core/ingest_report.py` | 生成后报告与长文后置审稿：体量判定行、`LLM 长文审稿：…` 摘要与报告路径、`book.toml [llm]` 开关/轮数读取、异常非致命；`longform-review` 独立动作也走它（库模块） |
+| `core/template_sync.py [--check\|--dry-run] [--force] [--json]` | 版本化模板同步：补齐 config/templates/language/基线种子并更新 `book.toml [toolchain] template_version`，保留书的配置值与章节 |
+| `core/rebuild_book.py --force [--json]` | 当前活动书按打包默认重建为占位书（保留书名/目录/源码与 `srcref` 克隆，失败回滚） |
 | `core/draft_paragraph.py --weakest \| --chapter <文件> [--section <标题>] [--task lead\|summary]` | 按读者侧读数挑最弱的一章（或指定章/小节），把事实交给模型起草一段，回稿过 `[llm_tasks]` 契约后写成提案，不碰手稿；下一步用 `apply_proposal.py` 过闸 |
 | `core/apply_proposal.py <提案.json> [--dry-run] [--json]` | LLM 起草的落稿闸门：`[llm_tasks]` 契约、事实位（坐标或符号）、读者侧读数不降，三闸都过才写手稿（只替换一段），并备份到 `books/<书标识>/tmp/proposal-backup/`；`--dry-run` 只打印替换 |
 | `fetch_source.py` | 按 `[sources] repo` 克隆/更新被分析仓库（`--update`、`--all`、`--branch`、`--ref`、`--depth`、`--ff-only`、`--prune`、`--tags`、`--dir`、`--dry-run`、`--json`） |
@@ -240,8 +250,11 @@ bookwright/scripts/install-hooks.sh     # core.hooksPath=.githooks
 | --- | --- |
 | `ingest/digest.py` | 源码树 → `books/<书标识>/state/source-inventory.json`（`--json`） |
 | `ingest/outline.py` | 清单 → 章节大纲 `books/<书标识>/state/outline.json`（`--json`） |
-| `ingest/chapters.py` | 大纲 → 手稿；`--only FILE`、`--dry-run`、`--llm`（导读/小结交给 LLM）、`--force`（覆盖已有正文；默认跳过）。正文的装配在 `ingest/chapter_body.py`（库，不单独运行） |
-| `ingest/languages/{java,python,rust}.py` | 语言分析器（库），由 digest 按 `[sources]` 选择 |
+| `ingest/chapter_plan.py` | 首次分析规划 `book.toml` 章节映射（确定性或 `--llm`），按包/单元规模缩放章数、小仓库保持下限，`--dry-run` 只预览 |
+| `ingest/longform_evidence.py --chapter <文件> [--json]` | 长文编排的证据上下文缝：读 outline（或由清单只读构建）并经 `design_sections` 输出任务提示词事实、确定性回退、符号/坐标与草稿任务 |
+| `ingest/chapters.py` | 大纲 → 手稿；`--only FILE`、`--dry-run`、`--llm`（导读/小结/源码精读交给 LLM）、`--force`（覆盖已有正文；默认跳过）。正文的装配在 `ingest/chapter_body.py`（库，不单独运行） |
+| `ingest/source_model.py` | 语言无关 Source Model（库）：包/单元节点、调用与依赖边、测试分类与确定性重要性排序 |
+| `ingest/languages/{java,python,rust,kotlin,go,c}.py` | 语言分析器（库），由 digest 按 `[sources]` 选择 |
 | `figureblocks.py --chapter <文件> [--kind deps\|chain] [--section <标题>] [--write] [--json]` | `deps`：由 `depends_on` 与 `[chapters.packages]` 归属画依赖图；`chain`：把带出处的摘录里本项目的 `Class.method(` 串成调用链（无出处、非本项目类不入链）。写进 `<!-- generated:figure:<kind> -->` 块，`--write` 才落盘，重复运行字节一致 |
 
 ## 7. 手稿维护 `src/python/manuscript/`
@@ -272,7 +285,7 @@ bookwright/scripts/install-hooks.sh     # core.hooksPath=.githooks
 | `diagrams.py` | ```text 围栏内 ASCII 图的宽度与闭合 | ● |
 | `readability.py` | 可读性：围栏、宽度、图块闭合 | ● |
 | `smart.py` | 图表覆盖与子章节密度 | ● |
-| `captions.py` | 图注动词开头、长度、含糊后缀；`TOPIC` 判图注与自己图体的词语重合，与相邻图体重合更高即判红（`--threshold`、`--target`、`--diff`、`--update-baseline`） | ● |
+| `captions.py` | 图注动词开头、长度、含糊后缀；`TOPIC` 比较图注与自身/相邻图体（邻图证据），`BODY` 要求图注与图体至少共有一个实词（`--threshold`、`--target`、`--diff`、`--update-baseline`） | ● |
 | `figures.py` | 图号格式与正文引用（`--strict`） | ● |
 | `figure_clusters.py` | 图簇与桥接句（`--min`/`--window` 默认取 `style.json [clusters]`） | ● |
 | `pdf_part_scale.py` | 交付 PDF 里每个 chapter part 的实测缩放不低于 `[toolchain] pdf_part_scale_min`（`--update-baseline`） | ● |
@@ -316,6 +329,14 @@ bookwright/scripts/install-hooks.sh     # core.hooksPath=.githooks
 | `test_redundancy.py` | 测试卫生：重复用例体 / 整份被子集覆盖的套件 / 无断言 / 非 TestCase 的 test_* / 同名遮蔽 | ● |
 | `perf_baseline.py` | 交付速度：每步耗时对比评审基线，超阈值提示；`--update-baseline --reviewed-by --reason` 固化基线，`--strict` 变成失败 | ● |
 | `order_dependence.py` | 顺序依赖：正序/逆序两跑对比（P2 档自动执行，也可直接跑 `audit/order_dependence.py`） | ● |
+| `placeholders.py` | 图体空壳：按声明的模板句与结构指纹判画出来的框有没有内容（`--update-baseline`） | ● |
+| `unfenced_samples.py` | 围栏外的键值/表格样例块（`--update-baseline`） | ● |
+| `asset_orphans.py` | 孤儿图片资产：图片行无人认领的文件（`--update-baseline`） | ● |
+| `book_layout.py` | 书目录顶层条目都在书的 `[paths]` 里 | ● |
+| `web_routes.py` | `DESIGN-WEB.md` 路由表与 `app/web.py` 路由集合逐条对账 | ● |
+| `coverage_report.py` | 把已量测的覆盖率数据渲染成树级覆盖率报告（`test-coverage.md`） | ● |
+| `chapter_kpi.py` | 逐章 KPI 台账（密度、练习、术语定义率、均句） | ● |
+| `judgement_map.py` | 判据读物表：各门禁 `READS` 声明汇成 `technical.md` §4.5 的表 | ● |
 
 报告类不是门禁，不进 `make.py check`：`scorecard.py`（六维评分汇总）、
 `prose_quality.py`（文风度量）、`book_quality.py`（质量度量）、`content_report.py`
@@ -323,7 +344,9 @@ bookwright/scripts/install-hooks.sh     # core.hooksPath=.githooks
 共用 Markdown——TUI 传终端列数走 `--width N` 的竖排折行模式，Agent 与 Web 用 `--json`）、`review_packet.py`
 （失败集合）、`failure_extract.py`（从日志提取失败项）、`compare.py`（两版对比）、
 `pdf_invariants.py`（PDF 不变式读数）、`epub_diff.py`（EPUB 对比）、
-`font_coverage.py`（候选字体覆盖）、`pdf_metrics.py`（版式度量）。
+`font_coverage.py`（候选字体覆盖）、`pdf_metrics.py`（版式度量）。只读判定工具另含：
+`source_coverage.py`（覆盖矩阵：公开包/实质单元/关键 API 对章节映射与正文证据；`--report-only` 只报不判，无源码清单写明 `no-inventory` 退出 0）与 `book_score.py`
+（确定性 0–100 分：覆盖/跨章引用/空壳图/测试污染/章节深度，`--json`）。
 
 ## 9. 交付渲染 `src/python/render/`
 
@@ -339,7 +362,7 @@ bookwright/scripts/install-hooks.sh     # core.hooksPath=.githooks
 | `pdf_from_html.py` | 不重建 HTML，直接出 PDF；`--html`、`--pdf` |
 | `to_epub.py` | HTML → EPUB（pandoc） |
 | `pdf_metrics.py` | 版式测量与比对：`--compare 参照.pdf 构建.pdf` 逐项列差异；`--target pages=<目标页数>,chars_per_page=<目标字符数>` 与数字比；`--write-back knob=value` 把标定结果写回 `base.json` |
-| `verify_pdf.py` | PDF 交付校验：页数、大纲、目录链接、A4、旋转、字体嵌入（`FONTS`，Type3 上限）、字体集变化提醒（`FONT_SWAP`：与 `books/<书标识>/baselines/pdf-fonts.json` 比族名，变了就提示重测 gs 安全性，永不判红）、密度（`DENSITY`：行距÷字号、文字占可印高度）、文本层（`TEXT_LAYER`：与合并稿比字符集，缺字或混入源文没有的字判红，门槛 `pdf_text_layer_min_hits`）；`render/pdf_text_layer.py` 在比对到明确证据时改写 `/ToUnicode`；`--record-fonts` 记录当前字体集（`--json`） |
+| `verify_pdf.py` | PDF 交付校验：页数、大纲、目录链接、A4、旋转、字体嵌入（`FONTS`，Type3 上限）、字体集变化提醒（`FONT_SWAP`：与 `books/<书标识>/baselines/pdf-fonts.json` 比族名，变了就提示重测 gs 安全性，永不判红）、密度（`DENSITY`：折行正文行距÷字号 `prose_pitch_ratio`，只量同一段折行正文，表格/块间距不计；清单行距另判 `CODE_LEAD`）、文本层（`TEXT_LAYER`：与合并稿比字符集，缺字或混入源文没有的字判红，门槛 `pdf_text_layer_min_hits`）；`render/pdf_text_layer.py` 在比对到明确证据时改写 `/ToUnicode`；`--record-fonts` 记录当前字体集（`--json`） |
 | `verify_epub.py` | EPUB 结构校验，含 `CHAPTERS`（每个正文文件恰好一个 `h1`）（`--json`） |
 | `epubcheck.py` | EPUB 的阅读侧校验：`--record` 在交付后跑 `epubcheck` 并把摘要写进 `dist/epubcheck.json`（总数、按严重度计数、前若干条）；不带参数时读这份摘要，只对 `error`／`fatal` 判红；摘要里记着它所描述那份 EPUB 的 mtime+size，与当前文件不符（或是一份遗留的摘要、没有对应的读数）即按「没有读数」跳过并说明；`EPUBCHECK_JAR` 指 jar（用 `java` 跑），否则用 PATH 上的 `epubcheck`，两者都没有即跳过。`make.py deliver` 的一步（跑在 `to_epub` 之后） |
 
@@ -363,6 +386,13 @@ LLM 客户端、版式与字体、基线与快照的存储。脚本一律经 `_c
 | 只重建文档 | `bookctl build` |
 | 单独查某个问题 | `make.py check --only <step>`，或直接跑对应 `audit/*.py --json` |
 | 新建一本书 / 翻译版 | `bookwright/scripts/new-book.sh ../new-book --title "…"`（翻译加 `--lang en`） |
+| 补齐既有书的默认项/模板/基线种子 | `bookctl sync-templates`（预览用 `--check`/`--dry-run`；`--force` 覆盖默认管理的模板与语言包键） |
+| 把当前活动书按打包默认重建 | `bookctl rebuild-book --book <书标识> --force` |
+| 看公开包/单元/API 的章节覆盖与正文证据 | `bookctl make report` 之外单跑 `audit/source_coverage.py`（`--report-only` 只报不判） |
+| 给整本书打质量分 | `audit/book_score.py [--json]` |
+| 跑陌生仓库成书质量基准并出报告 | `src/python/core/book_benchmark.py --book books/<书标识> --out data/tmp/benchmarks/<名>.json`；从源码树新建临时书并确定性生成用 `--scaffold --source <源码树> --slug <名> --generate deterministic`；人工评分按基准评分表逐维记录 |
+| 三视角多轮审稿 | `core/review_rounds.py [--chapter <文件>] [--lens technical,structure,reader] [--rounds N]` |
+| 长文起草、审稿与有界修复 | `bookctl longform-review`（CLI/TUI 源屏 `5`/Web 按钮同源），或 `core/longform_rounds.py [--chapter <文件>] [--section <种类或标题>] [--rounds N] [--dry-run] [--json]`（只读报告） |
 
 ## 按需执行的工具脚本
 
@@ -371,7 +401,7 @@ LLM 客户端、版式与字体、基线与快照的存储。脚本一律经 `_c
 | 脚本 | 何时用 |
 | --- | --- |
 | `core/docs_archive.py --topic <迭代目录>… [--item plan-N/rf-N] [--dry-run]` | 开发中归档：迭代目录、台账行与点名的变更条目一起迁进 `docs/archive/<版本>/`（`--no-ledger` 只迁目录） |
-| `core/docs_archive.py --version X.Y [--topic …] [--dry-run]` | 发版归档：把还留在主文档的整段（变更段、已修复表、已完成表快照）收口进归档，再打标签 |rchive/` 下以版本命名的目录：只给 `--topic` 时迁迭代目录、不动台账（开发中日常）；给 `--version` 时是整版归档，该版本台账一并迁出；`--dry-run` 先看动作，重复执行无副作用 |
+| `core/docs_archive.py --version X.Y [--topic …] [--dry-run]` | 发版归档：把还留在主文档的整段（变更段、已修复表、已完成表快照）收口进 `docs/archive/` 下以版本命名的目录，再打标签；`--dry-run` 先看动作，重复执行无副作用 |
 | `manuscript/snapshot.py import <zip或目录> <标签> --date YYYY-MM-DD` | 把历史手稿冻结为只读快照，供体量基线与对照使用 |
 | `manuscript/snapshot.py link <标签> <标签>…` | 把同一次定稿的手稿快照与产物快照记成互助关联（两边的 `manifest.json` 各写一份），`verify` 会校验它是否双向、是否存在 |
 | `manuscript/snapshot.py import-artifacts <目录> <标签> --date YYYY-MM-DD` | 手稿已丢失时冻结**成品**（HTML/Markdown/EPUB/PDF）；只按哈希校验，不解码二进制 |
@@ -387,4 +417,3 @@ LLM 客户端、版式与字体、基线与快照的存储。脚本一律经 `_c
 | `audit/pdf_invariants.py <PDF> [--merged <合并稿>] [--json]` | 不依赖参照版本的 PDF 不变量：文字越界、Type3 超限、大纲条目与前 N 级标题数是否相等 |
 | `audit/epub_diff.py --compare 旧.epub 新.epub` / `--check 新.epub --merged 合并稿` | EPUB 比对与自检：体积、章节文件数、字符数、位图、字体栈/字号/行高；只比「首位字体族」，回退候选增加不算漂移 |
 | `audit/font_coverage.py` | 候选字体是否覆盖本书字符（缺哪些字），换字体前先问它 |
-

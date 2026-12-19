@@ -39,10 +39,10 @@ bookwright/scripts/bookctl status        # 现在是什么状态
 bookwright/scripts/bookctl check         # 全部门禁（只读）
 bookwright/scripts/bookctl build         # 手稿 → 合并 Markdown + HTML
 bookwright/scripts/bookctl deliver       # 按需：PDF + EPUB + 校验
-bookwright/scripts/bookctl test          # 测试（--full 含 chromium/pandoc 档）
+bookwright/scripts/bookctl make test --full  # 测试（含 chromium/pandoc 慢档）
 bookwright/scripts/bookctl doctor        # 依赖与环境
 
-bookwright/scripts/launch.sh             # TUI：1 源码→手稿 · 2 MD+HTML · 3 EPUB+PDF · 4 一次出全部
+bookwright/scripts/launch.sh             # TUI：1 源码→手稿 · 2 MD+HTML · 3 EPUB+PDF · 4 一次出全部 · 5 书籍管理 · 6 配置 · 7 质量
 bookwright/scripts/launch.sh web         # Web 控制台
 ```
 
@@ -72,12 +72,13 @@ python bookwright/src/python/make.py deliver   # 交付：PDF + EPUB + 校验
 | 要求 | [content-standard.md](docs/managements/content-standard.md) | 内容标准（跨项目复用）：信息阶梯、事实要求、章节骨架、图示与练习 |
 | 判定 | [testplan.md](docs/managements/testplan.md) | 判据与级别：每道门禁判什么、几级、怎么跑（验证的唯一权威） |
 | 判定 | [content-quality-policy.md](docs/managements/content-quality-policy.md) | 内容质量方针：谁判、什么时候判、基线怎么记、代价多少 |
+| 判定 | [benchmark-rubric.md](docs/managements/benchmark-rubric.md) | 陌生仓库成书质量基准：盲测协议、人工评分维度、通过阈值与记录模板 |
 | 判定 | [configuration.md](docs/managements/configuration.md) | 配置登记表：每个键属于哪个文件、谁读它、三条判据 |
 | 做法 | [technical.md](docs/managements/technical.md) | 技术设计：分层、依赖矩阵、配置合并、关键决策、扩展点 |
 | 做法 | [folder.md](docs/managements/folder.md) | 目录与文件归属（结构只有这一处权威） |
 | 做法 | [DESIGN.md](docs/managements/DESIGN.md) · [DESIGN-TUI.md](docs/managements/DESIGN-TUI.md) · [DESIGN-WEB.md](docs/managements/DESIGN-WEB.md) | 三个界面的呈现契约与键位 |
 | 做法 | [how-to-use.md](docs/manuals/how-to-use.md) | 日常怎么干：改正文、加章节、交付一版、提交前的顺序 |
-| 做法 | [how-to-new-book.md](docs/manuals/how-to-new-book.md) | 换项目：新建或翻译一本书，四份配置的职责 |
+| 做法 | [how-to-new-book.md](docs/manuals/how-to-new-book.md) | 换项目：新建或翻译一本书，五份配置的职责 |
 | 做法 | [how-to-config.md](docs/manuals/how-to-config.md) | 配置：改哪个文件、每个键是什么意思、改错会怎样 |
 | 做法 | [how-to-write.md](docs/manuals/how-to-write.md) | 写作手法：句式、段落、图注、题目、引用、标点 |
 | 做法 | [how-to-use-cli.md](docs/manuals/how-to-use-cli.md) · [how-to-use-tui.md](docs/manuals/how-to-use-tui.md) · [how-to-use-web.md](docs/manuals/how-to-use-web.md) | 三个入口怎么用、退出码、键位、JSON 接口 |
