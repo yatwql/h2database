@@ -49,6 +49,19 @@
 - **预算**：模型预算只在上述第 ④ 步之后花，两次复跑合计上限在开跑前写进实验记录；确定性阶段只用本地算力。重建/重排版类缺陷先用确定性改动修，确定性读数达标前不花模型钱。
 - **边界**：结构改造只走生成路径，旧书模板迁移另开条目；参照书只读，不写入工具链代码、配置或本书手稿；`src/python/` 不出现参照书/仓库/章节名。
 
+## 参照读数与形态区间
+
+参照书基准（只读，不参与门禁结论）：`core/book_benchmark.py --book books/h2-source-code-analysis --out data/tmp/benchmarks/plan128-h2-reference.json`——13/13 章、36,640 非空行、564 节、595 图、185 表；现有门禁 11/11 通过；`book_score` 45.0 因无 `source-inventory.json`（覆盖分量不可用）；质量读数：平均句长 39.6、重复句比 0.4%、长行 33、平均章长 2,818.5（99–4,487）、术语最少 28/总 769、叙述/结构比 0.164（各章 0.078–0.331）、`mechanism_sections` 0（按标题标签读，参照书用不同标题族，不是质量结论）。
+
+形态剖面（按章节文件均值，`data/tmp/benchmarks/plan128-shape-profile.json`）：
+
+| 对象 | 文件 | 非空行/章 | 二级节/章 | 三级节/章 | 代码围栏/章 | 表行/章 | 叙述/结构比 |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| 参照书 H2 | 11 章文件（另 2 附录） | 3,179 | 12.45 | 34.0 | 89.09 | 129.73 | 0.16 |
+| 生成书 boltdb（当前确定性） | 6 | 460.8 | 24.17 | 2.0 | 5.17 | 52.5 | 0.55 |
+
+**形态区间（生成稿目标，按参照方向，不追总行数）**：二级节 6–14/章；三级节 ≥10/章（参照 34）；代码/图示围栏 ≥10/章（参照 89）；表行 ≤130/章；平均句长 35–45；重复句比 ≤1%；章均无 <150 非空行薄章。**不采纳为参照区间**：`narrative_ratio` 与 `mechanism_sections`——参照书为图/代码密集（0.164）、标题族不同（0），现有量具对人工参照书失真，只保留为生成稿内部基线；评审就绪度改用上述结构形状读数（或校准量表后重定）。评分量表校准待两名独立评审者对参照样评分；未评分前不启动 LLM 复跑与盲评（零模型成本）。
+
 ## 当前确定性读数
 
 命令：`core/book_benchmark.py --scaffold --source <树> --slug plan129-after-<语料> --language <lang> --generate deterministic --out data/tmp/benchmarks/plan129-after-<语料>.json`（H2 脚手架加 `--package-prefix org.h2`）。
@@ -77,4 +90,4 @@
 
 ## 事实位
 
-`docs/plan/reference-method/`；确定性报告 `data/tmp/benchmarks/plan128-{before,after}-{boltdb,c,rust,h2}.json` 与 `data/tmp/benchmarks/plan129-{before,after}-{boltdb,c,rust,retype,h2}.json`；参照实现 `src/python/ingest/reference_brief.py`、`ingest/mechanism_dossier.py`、`ingest/chapter_body.py`、`ingest/design_fallbacks.py`；质量读数 `audit/book_quality.py`、`core/book_benchmark.py`；测试 `src/test/test_ingest_reference_method.py`、`test_lib_prose_dedupe.py`、`test_audit_book_consistency.py`、`test_core_book_benchmark.py`。
+`docs/plan/reference-method/`；参照书基准 `data/tmp/benchmarks/plan128-h2-reference.json` 与形态剖面 `data/tmp/benchmarks/plan128-shape-profile.json`；确定性报告 `data/tmp/benchmarks/plan128-{before,after}-{boltdb,c,rust,h2}.json` 与 `data/tmp/benchmarks/plan129-{before,after}-{boltdb,c,rust,retype,h2}.json`；参照实现 `src/python/ingest/reference_brief.py`、`ingest/mechanism_dossier.py`、`ingest/chapter_body.py`、`ingest/design_fallbacks.py`；质量读数 `audit/book_quality.py`、`core/book_benchmark.py`；测试 `src/test/test_ingest_reference_method.py`、`test_lib_prose_dedupe.py`、`test_audit_book_consistency.py`、`test_core_book_benchmark.py`。

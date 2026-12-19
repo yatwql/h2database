@@ -271,7 +271,7 @@
 #### `plan-128` 参照标定的机制优先成书方法重置
 **状态**：进行中（已落地：通用参照目标模块 `ingest/reference_brief.py`（机制档案/数据结构/关键流程/经典设计/风险优先级 + `expected_sections`/`diagram_types`）；章节骨架改为机制叙事在前、表图作为支撑附录（首节 `机制总览` 由参照 brief 生成，`chapter_plan` 规划证据附带 `reference_brief`）；`design_fallbacks` 流程叙事改为机制档案先行；语言包/模板/配置 schema/用户手册同步（模板版本 7，新增 `generation.max_mechanism_overviews`、`quality.narrative_ratio_min`、`quality.mechanism_sections_min`）；`book_quality`/基准报告新增叙述/结构比与 `reviewer_readiness` 读数及窄测试；确定性五语料基准均 `book_score` 100、门禁 11/11；模板尾句按归一化句界去重、`「…」` 引文保护、机制多链与按 owner 汇总落点、未注释单元声明事实化；仍开：按参照剖面收敛结构与形态读数、LLM 两次复跑与独立盲评复评 ≥80、长文与生成契约残余误拒、旧书 `deep_dive` 模板迁移、H2 长句评估。）
 
-**现状**：参照标定（外部参照书只作标定样例，不进入运行时）的机制优先成书与「快层断言 + 节点盲评」两层验证已落地；确定性叙事以真实符号与 `文件:行号` 展开，章首输出机制总览且包表/类型表/API 坐标/图示/依赖表移为支撑附录；`book_quality` 输出 `narrative_ratio`、`mechanism_sections`、`reviewer_readiness`。与 H2 参照书的剖面差距（章按机制域组织、三级节深度、代码片段与解释性图表、模板重复率）与分阶段方案见 `docs/plan/reference-method/plan.md`。
+**现状**：参照标定（外部参照书只作标定样例，不进入运行时）的机制优先成书与「快层断言 + 节点盲评」两层验证已落地；确定性叙事以真实符号与 `文件:行号` 展开，章首输出机制总览且包表/类型表/API 坐标/图示/依赖表移为支撑附录；`book_quality` 输出 `narrative_ratio`、`mechanism_sections`、`reviewer_readiness`。参照书基准与形态剖面已落档（`data/tmp/benchmarks/plan128-h2-reference.json`、`plan128-shape-profile.json`）：参照书 13 章/36,640 非空行、三级节 34.0/章、代码围栏 89.09/章，当前生成 boltdb 6 章/460.8 非空行、三级节 2.0/章、围栏 5.17/章；生成形态区间与推进顺序见 `docs/plan/reference-method/plan.md`。
 
 **动作**：按 `docs/plan/reference-method/plan.md` 的阶段方案推进（先量参照书读数与校准评分量表，再改结构/形态并过快层，最后才进入 LLM 复跑与盲评）；同步旧书模板版本并处理 `deep_dive` 旧占位引用；复核生成契约对真实符号/断言的少量误拒；评估长章句长与机制总览/长文内容重叠。
 
@@ -279,7 +279,7 @@
 
 **前置**：无（与 plan-127 为并行轨道，共享树合入前先跑快层门禁）。
 
-**事实位**：`docs/plan/reference-method/`；确定性报告 `data/tmp/benchmarks/plan128-{before,after}-{boltdb,c,rust,h2}.json` 与 `data/tmp/benchmarks/plan129-{before,after}-{boltdb,c,rust,retype,h2}.json`。
+**事实位**：`docs/plan/reference-method/`；参照书基准 `data/tmp/benchmarks/plan128-h2-reference.json` 与形态剖面 `data/tmp/benchmarks/plan128-shape-profile.json`；确定性报告 `data/tmp/benchmarks/plan128-{before,after}-{boltdb,c,rust,h2}.json` 与 `data/tmp/benchmarks/plan129-{before,after}-{boltdb,c,rust,retype,h2}.json`。
 
 ### P2 — 下一阶段就绪（条件满足即开工）
 
