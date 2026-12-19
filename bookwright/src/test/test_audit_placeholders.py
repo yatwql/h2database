@@ -215,6 +215,19 @@ class TestDeclaredTemplate(_PlaceholderCase):
         self.assertEqual(code, 0)
         self.assertIn("尚无基线", out)
 
+    def test_json_before_any_baseline_is_still_machine_readable(self):
+        self.write(SHELL)
+        buffer = io.StringIO()
+        with redirect_stdout(buffer):
+            code = self.mod.main(["--json"])
+        payload = json.loads(buffer.getvalue())
+        self.assertEqual(code, 0)
+        self.assertIsNone(payload["recorded"])
+        self.assertFalse(payload["baseline_recorded"])
+        self.assertEqual(payload["count"], 1)
+        self.assertEqual(payload["over"], [])
+        self.assertEqual(payload["findings"][0]["file"], "ch1-test.md")
+
     def test_json_lists_the_findings_and_the_recorded_stock(self):
         self.write(SHELL)
         self.mod.main(["--update-baseline"])

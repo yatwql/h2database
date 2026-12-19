@@ -3,9 +3,12 @@
 
 from __future__ import annotations
 
+import datetime
 import io
 import json
 import os
+import shutil
+import subprocess
 import tempfile
 import unittest
 import unittest.mock
@@ -256,6 +259,17 @@ class SourceDigestTest(unittest.TestCase):
             module.tree_digest(self.tree, list(reversed(paths))),
         )
 
+    def test_a_plain_tree_carries_no_activity(self):
+        inventory = self.digest.digest(self.tree)
+        self.assertNotIn("activity", inventory["packages"]["org.example"])
+
+    def test_digest_attaches_activity_only_when_collected(self):
+        activity = {"org.example": {"commits": 3, "last_change": "2026-01-01"}}
+        with unittest.mock.patch.object(self.digest, "collect_activity", return_value=activity):
+            inventory = self.digest.digest(self.tree)
+        self.assertEqual(inventory["packages"]["org.example"]["activity"], activity["org.example"])
+        self.assertNotIn("activity", inventory["packages"]["org.example.core"])
+
     def test_a_tree_with_nothing_read_is_not_given_an_identity(self):
         module = _fixture.load_module(self.root, "_source_digest")
         self.assertEqual(module.tree_digest(self.tree, []), "")
@@ -288,6 +302,96 @@ class SourceDigestTest(unittest.TestCase):
         self.assertTrue(changed)
         self.assertIn(before["source_digest"], line)
         self.assertIn(after["source_digest"], line)
+
+
+class ActivityTest(unittest.TestCase):
+    """Git activity parsing: longest package prefix, bounded history, safe fallback."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.root = _fixture.build_book(os.path.join(self.tmp.name, "book"))
+        self.digest = _fixture.load_module(self.root, "digest")
+
+    def test_injected_log_maps_changed_files_to_longest_package_prefix(self):
+        packages = {
+            "root": {"path": "."},
+            "root_test": {"path": "."},
+            "cmd/tool": {"path": "cmd/tool"},
+        }
+        calls: list[list[str]] = []
+
+        def runner(args: list[str]) -> str:
+            calls.append(args)
+            return "\x1f1700000000\nroot.go\ncmd/tool/main.go\n\x1f1700086400\nroot.go\n"
+
+        tree = os.path.join(self.tmp.name, "tree")
+        activity = self.digest.collect_activity(tree, packages, runner=runner)
+        self.assertEqual(list(activity), ["cmd/tool", "root", "root_test"])
+        self.assertEqual(activity["cmd/tool"]["commits"], 1)
+        self.assertEqual(activity["root"]["commits"], 2)
+        self.assertEqual(activity["root_test"]["commits"], 2)
+        expected = datetime.datetime.fromtimestamp(1700086400, datetime.UTC).date().isoformat()
+        self.assertEqual(activity["root"]["last_change"], expected)
+        self.assertIn("git", calls[0])
+        self.assertIn(os.path.abspath(tree), calls[0])
+
+    def test_a_directory_outside_any_repository_has_no_activity(self):
+        plain = os.path.join(self.tmp.name, "plain")
+        os.makedirs(plain)
+        self.assertEqual(
+            self.digest.collect_activity(plain, {"pkg": {"path": "."}}),
+            {},
+        )
+
+    @unittest.skipUnless(shutil.which("git"), "git executable not available")
+    def test_a_temporary_git_repository_yields_counts_and_last_change(self):
+        repo = os.path.join(self.tmp.name, "repo")
+        os.makedirs(os.path.join(repo, "pkg"))
+        os.makedirs(os.path.join(repo, "other"))
+        for rel in ("pkg/a.txt", "other/b.txt"):
+            with open(os.path.join(repo, rel), "w", encoding="utf-8") as fh:
+                fh.write("first\n")
+
+        def git(*args: str, date: str) -> None:
+            env = {
+                **os.environ,
+                "GIT_AUTHOR_DATE": date,
+                "GIT_COMMITTER_DATE": date,
+            }
+            subprocess.run(
+                [
+                    "git",
+                    "-c",
+                    "user.name=Test",
+                    "-c",
+                    "user.email=test@example.com",
+                    "-C",
+                    repo,
+                    *args,
+                ],
+                check=True,
+                capture_output=True,
+                env=env,
+            )
+
+        git("init", "-q", date="2024-01-02T03:04:05+00:00")
+        git("add", "-A", date="2024-01-02T03:04:05+00:00")
+        git("commit", "-q", "-m", "first", date="2024-01-02T03:04:05+00:00")
+        with open(os.path.join(repo, "pkg", "a.txt"), "w", encoding="utf-8") as fh:
+            fh.write("second\n")
+        git("add", "-A", date="2024-02-03T04:05:06+00:00")
+        git("commit", "-q", "-m", "second", date="2024-02-03T04:05:06+00:00")
+
+        packages = {"pkg": {"path": "pkg"}, "other": {"path": "other"}}
+        activity = self.digest.collect_activity(repo, packages)
+        self.assertEqual(
+            activity,
+            {
+                "other": {"commits": 1, "last_change": "2024-01-02"},
+                "pkg": {"commits": 2, "last_change": "2024-02-03"},
+            },
+        )
 
 
 class WordUnionTest(unittest.TestCase):

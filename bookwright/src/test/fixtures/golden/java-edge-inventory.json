@@ -24,6 +24,7 @@
      },
      "file": "Edge.java",
      "kind": "type",
+     "line": 6,
      "lines": 32,
      "name": "Edge",
      "public": true,

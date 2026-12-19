@@ -45,6 +45,14 @@ class ActionDispatchTest(unittest.TestCase):
         self.assertEqual((code, text), (0, "ok"))
         handler.assert_called_once()
 
+    def test_rebuild_book_forwards_force_to_its_action(self):
+        with mock.patch.object(
+            self.actions.rebuild_book, "action", return_value=(0, "rebuilt")
+        ) as handler:
+            code, text = self.actions.run("rebuild-book", force=True)
+        self.assertEqual((code, text), (0, "rebuilt"))
+        self.assertTrue(handler.call_args.kwargs.get("force"))
+
     def test_a_duration_is_spelled_with_units(self):
         """The log and the screen share one spelling: 42 秒, 1 分 40 秒."""
         actions = self.actions
@@ -92,6 +100,27 @@ class ActionDispatchTest(unittest.TestCase):
         self.assertIn("无法估价（未定价）", text)
         self.assertIn("回答", text)
 
+    def test_analyze_reports_llm_usage_without_duplicating_an_existing_line(self):
+        self.assertIn("analyze", self.actions.LLM_USAGE_ACTIONS)
+        self.assertNotIn("analyze", self.actions.LLM_ACTIONS)
+        rows = [{"prompt_tokens": 10, "completion_tokens": 5, "cost": 0.01}]
+        with (
+            mock.patch.object(self.actions, "_dispatch", return_value=(0, "done")),
+            mock.patch.object(self.actions._llm, "usage_cursor", return_value=("ledger", 0)),
+            mock.patch.object(self.actions._llm, "usage_since", return_value=rows),
+        ):
+            code, text = self.actions.run("analyze")
+        self.assertEqual(code, 0)
+        self.assertIn("LLM：本次 1 次调用", text)
+        existing = "LLM：本次 1 次调用，15 token\n"
+        with (
+            mock.patch.object(self.actions, "_dispatch", return_value=(0, existing)),
+            mock.patch.object(self.actions._llm, "usage_cursor", return_value=("ledger", 0)),
+            mock.patch.object(self.actions._llm, "usage_since", return_value=[]),
+        ):
+            _code, text = self.actions.run("analyze")
+        self.assertEqual(text.count("LLM："), 1)
+
     def test_the_child_environment_carries_the_selection(self):
         with mock.patch.dict(self.actions._SELECTION, {"book": "/b", "edition": "abridged"}):
             env = self.actions.child_env()
@@ -131,6 +160,13 @@ class ActionDispatchTest(unittest.TestCase):
             self.actions._llm.LLMError = Boom
             line = self.actions._llm_lines()
         self.assertIn("用量记账不可用", line)
+
+    def test_the_run_summary_names_a_broken_ledger_tool_error(self):
+        broken = self.actions._errors.ToolError("ledger is gone")
+        with mock.patch.object(self.actions._llm, "usage_since", side_effect=broken):
+            line = self.actions._llm_summary("done", ("usage", 0))
+        self.assertIn("用量记账不可用", line)
+        self.assertIn("ledger is gone", line)
 
     def test_status_survives_an_llm_layer_that_cannot_answer(self):
         with mock.patch.object(self.actions._llm, "status", side_effect=Boom("无配置")):
@@ -269,6 +305,17 @@ class ActionDispatchTest(unittest.TestCase):
         self.assertEqual((code, text), (0, "章节规划预览"))
         run.assert_called_once_with("ingest/chapter_plan.py", "--llm", "--dry-run")
 
+    def test_analyze_passes_no_llm_when_deterministic(self):
+        calls = []
+
+        def fake_run(script, *args):
+            calls.append((os.path.basename(script), args))
+            return 0, ""
+
+        with mock.patch.object(self.actions, "_run", side_effect=fake_run):
+            self.actions.analyze()
+        self.assertEqual(calls[2], ("chapters.py", ("--no-llm",)))
+
     def test_analyze_passes_force_only_when_asked(self):
         calls = []
 
@@ -278,7 +325,7 @@ class ActionDispatchTest(unittest.TestCase):
 
         with mock.patch.object(self.actions, "_run", side_effect=fake_run):
             self.actions.analyze(force=True)
-        self.assertEqual(calls[2], ("chapters.py", ("--force",)))
+        self.assertEqual(calls[2], ("chapters.py", ("--no-llm", "--force")))
 
     def test_analyze_passes_refresh_only_when_asked(self):
         calls = []
@@ -289,7 +336,7 @@ class ActionDispatchTest(unittest.TestCase):
 
         with mock.patch.object(self.actions, "_run", side_effect=fake_run):
             self.actions.analyze(refresh=True)
-        self.assertEqual(calls[2], ("chapters.py", ("--refresh-facts",)))
+        self.assertEqual(calls[2], ("chapters.py", ("--no-llm", "--refresh-facts")))
 
     def test_dispatched_analyze_forwards_the_switches(self):
         seen = {}
@@ -302,7 +349,7 @@ class ActionDispatchTest(unittest.TestCase):
         with mock.patch.object(self.actions, "_run", side_effect=fake_run):
             code, _text = self.actions.run("analyze", refresh=True)
         self.assertEqual(code, 0)
-        self.assertEqual(seen["args"], ("--refresh-facts",))
+        self.assertEqual(seen["args"], ("--no-llm", "--refresh-facts"))
 
     def test_the_refresh_action_is_advertised_and_dispatched(self):
         self.assertIn("analyze-refresh", self.actions.ACTIONS)
@@ -675,15 +722,15 @@ class LlmBridgeTest(unittest.TestCase):
 
     def test_status_names_the_default_provider_and_its_scenarios(self):
         status = {
-            "default_provider": "deepseek",
-            "providers": ["deepseek", "qwen"],
+            "default_provider": "primary",
+            "providers": ["primary", "secondary"],
             "scenarios": ["summary", "translate"],
         }
         with mock.patch.object(self.actions._llm, "status", return_value=status):
             code, text = self.actions.status()
         self.assertEqual(code, 0)
-        self.assertIn("default=deepseek", text)
-        self.assertIn("providers=deepseek, qwen", text)
+        self.assertIn("default=primary", text)
+        self.assertIn("providers=primary, secondary", text)
         self.assertIn("scenarios : summary, translate", text)
 
     def test_a_spend_tally_that_cannot_be_read_is_not_an_error(self):
@@ -711,6 +758,71 @@ class LlmBridgeTest(unittest.TestCase):
                         code, text = self.actions.analyze(use_llm=True)
         self.assertEqual(code, 0, text[-300:])
         self.assertNotIn("没有触发导读/小结润色", text)
+
+    def test_plan_chapters_run_ends_with_the_llm_summary(self):
+        rows = [
+            {
+                "prompt_tokens": 60,
+                "completion_tokens": 40,
+                "cost_display": 0.0123,
+                "display_currency": "CNY",
+            }
+        ]
+        with (
+            mock.patch.object(self.actions, "_run", return_value=(0, "章节规划预览")) as run,
+            mock.patch.object(self.actions._llm, "usage_cursor", return_value=("usage", 0)),
+            mock.patch.object(self.actions._llm, "usage_since", return_value=rows) as since,
+            mock.patch.object(self.actions._llm, "today_cost", return_value=0.0123),
+            mock.patch.object(self.actions._llm, "display_currency", return_value="CNY"),
+        ):
+            code, text = self.actions.run("plan-chapters")
+        self.assertEqual(code, 0)
+        run.assert_called_once_with("ingest/chapter_plan.py", "--llm", "--dry-run")
+        since.assert_called_once_with(("usage", 0))
+        lines = text.strip().splitlines()
+        self.assertEqual(lines[0], "章节规划预览")
+        self.assertIn("LLM：本次 1 次调用，100 token（入 60 / 出 40）", lines[-1])
+        self.assertIn("¥0.0123", lines[-1])
+
+    def test_an_existing_llm_summary_line_is_not_duplicated(self):
+        existing = "回答\nLLM：本次 1 次调用，10 token（入 6 / 出 4） ≈ ¥0.0100\n"
+        with (
+            mock.patch.object(self.actions, "_dispatch", return_value=(0, existing)),
+            mock.patch.object(self.actions._llm, "usage_cursor", return_value=("usage", 0)),
+            mock.patch.object(self.actions._llm, "usage_since") as since,
+        ):
+            code, text = self.actions.run("llm-ask", prompt="问")
+        self.assertEqual(code, 0)
+        self.assertEqual(text.count("LLM："), 1)
+        since.assert_not_called()
+
+    def test_an_llm_action_tracks_the_selected_book_before_dispatch(self):
+        events = []
+
+        def track():
+            events.append("track")
+            return ("usage", 0)
+
+        def dispatch(*_args, **_kwargs):
+            events.append("run")
+            return (0, "")
+
+        with (
+            mock.patch.object(self.actions._llm, "session_track", side_effect=track),
+            mock.patch.object(self.actions, "_dispatch", side_effect=dispatch),
+            mock.patch.object(self.actions._llm, "usage_since", return_value=[]),
+        ):
+            self.actions.run("analyze")
+        self.assertEqual(events, ["track", "run"])
+
+    def test_a_non_llm_action_does_not_touch_the_usage_cursor(self):
+        with (
+            mock.patch.object(self.actions, "_dispatch", return_value=(0, "plain\n")),
+            mock.patch.object(self.actions._llm, "usage_cursor") as cursor,
+        ):
+            code, text = self.actions.run("status")
+        self.assertEqual((code, text), (0, "plain\n"))
+        cursor.assert_not_called()
 
     def test_the_thin_action_wrappers_forward_their_step(self):
         with mock.patch.object(self.actions, "_make", return_value=(0, "ran")) as make:

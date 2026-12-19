@@ -70,6 +70,9 @@ class WebConsoleTest(unittest.TestCase):
         self.assertEqual(status, 200)
         self.assertIn("bookwright", html)
         self.assertIn("status", html)
+        self.assertIn("sync-templates", html)
+        self.assertIn("rebuild-book", html)
+        self.assertIn("longform-review", html)
 
     def test_index_alias_serves_same_page(self):
         status, _payload = self.get("/index.html")
@@ -80,6 +83,40 @@ class WebConsoleTest(unittest.TestCase):
         payload = json.loads(raw)
         self.assertIn("code", payload)
         self.assertIn("output", payload)
+
+    def test_the_page_shows_the_session_usage_line(self):
+        status, raw = self.get("/")
+        self.assertEqual(status, 200)
+        self.assertIn("本次启动 LLM", raw.decode("utf-8"))
+
+    def test_usage_endpoint_returns_session_text_and_totals(self):
+        totals = {
+            "calls": 2,
+            "prompt_tokens": 20,
+            "completion_tokens": 10,
+            "tokens": 30,
+            "cost": 0.1,
+            "currency": "CNY",
+        }
+        with (
+            mock.patch.object(
+                self.web._llm,
+                "session_compact",
+                return_value="本次启动：2 次调用 · 30 token · ≈ ¥0.1000",
+            ),
+            mock.patch.object(
+                self.web._llm,
+                "session_summary",
+                return_value="本次启动：2 次调用，30 token（入 20 / 出 10） ≈ ¥0.1000",
+            ),
+            mock.patch.object(self.web._llm, "session_totals", return_value=totals),
+        ):
+            status, raw = self.get("/api/usage")
+        payload = json.loads(raw)
+        self.assertEqual(status, 200)
+        self.assertIn("2 次调用", payload["compact"])
+        self.assertIn("入 20 / 出 10", payload["full"])
+        self.assertEqual(payload["totals"], totals)
 
     def test_unknown_get_is_404(self):
         status, _payload = self.get("/nope")
@@ -176,6 +213,15 @@ class WebConsoleTest(unittest.TestCase):
         payload = json.loads(raw)
         self.assertIn(payload["code"], (0, 1, 2))
 
+    def test_post_longform_review_reaches_the_shared_action(self):
+        with mock.patch.object(
+            self.web.actions, "run", return_value=(0, "LLM 长文审稿：1 章，0 发现，修复 0")
+        ) as run:
+            _status, raw = self.post("/api/run", json.dumps({"action": "longform-review"}).encode())
+        payload = json.loads(raw)
+        self.assertIn("LLM 长文审稿", payload["output"])
+        self.assertEqual(run.call_args.args[0], "longform-review")
+
     def test_post_analyze_forwards_the_refresh_switch(self):
         with mock.patch.object(
             self.web.actions, "run", return_value=(0, "刷新 1 章 / 跳过 0 章（无标记块）")
@@ -186,6 +232,24 @@ class WebConsoleTest(unittest.TestCase):
         self.assertIn("刷新", json.loads(raw)["output"])
         self.assertTrue(run.call_args.kwargs["refresh"])
         self.assertFalse(run.call_args.kwargs["force"])
+
+    def test_post_sync_templates_forwards_the_force_switch(self):
+        with mock.patch.object(self.web.actions, "run", return_value=(0, "synced")) as run:
+            _status, raw = self.post(
+                "/api/run",
+                json.dumps({"action": "sync-templates", "force": True}).encode(),
+            )
+        self.assertIn("synced", json.loads(raw)["output"])
+        self.assertTrue(run.call_args.kwargs["force"])
+
+    def test_post_rebuild_book_forwards_the_force_switch(self):
+        with mock.patch.object(self.web.actions, "run", return_value=(0, "rebuilt")) as run:
+            _status, raw = self.post(
+                "/api/run",
+                json.dumps({"action": "rebuild-book", "force": True}).encode(),
+            )
+        self.assertIn("rebuilt", json.loads(raw)["output"])
+        self.assertTrue(run.call_args.kwargs["force"])
 
     def test_an_action_that_raises_answers_with_a_code(self):
         def boom(*_args, **_kwargs):
@@ -231,6 +295,32 @@ class WebConsoleTest(unittest.TestCase):
         self.assertEqual(calls[0], ("127.0.0.1", 9999))
         self.assertIn("bye", buffer.getvalue())
 
+    def test_main_starts_and_logs_the_llm_session_on_shutdown(self):
+        class FakeServer:
+            def __init__(self, address, handler):
+                pass
+
+            def serve_forever(self):
+                raise KeyboardInterrupt
+
+            def server_close(self):
+                pass
+
+        original = self.web.server.ThreadingHTTPServer
+        self.web.server.ThreadingHTTPServer = FakeServer
+        try:
+            with (
+                redirect_stdout(io.StringIO()),
+                mock.patch.object(self.web._llm, "session_start") as start,
+                mock.patch.object(self.web._llm, "log_session_usage") as logged,
+            ):
+                code = self.web.main(["--port", "9999"])
+        finally:
+            self.web.server.ThreadingHTTPServer = original
+        self.assertEqual(code, 0)
+        start.assert_called_once()
+        logged.assert_called_once()
+
 
 class SnapshotRoutesTest(unittest.TestCase):
     """The snapshot routes only parse and answer; the service supplies every word.
@@ -270,16 +360,29 @@ class SnapshotRoutesTest(unittest.TestCase):
         return self.request("POST", path, json.dumps(payload).encode())
 
     def test_the_listing_is_what_the_service_says(self):
-        one = {"label": "2026-06-15-a", "kind": "pair", "companions": ["x"], "holds": "manuscript",
-               "batch_agrees": True, "files": 2, "bytes": 30}
+        one = {
+            "label": "2026-06-15-a",
+            "kind": "pair",
+            "companions": ["x"],
+            "holds": "manuscript",
+            "batch_agrees": True,
+            "files": 2,
+            "bytes": 30,
+        }
         with mock.patch.object(self.web.snapshots, "list_snapshots", return_value=[one]):
             status, raw = self.request("GET", "/api/snapshots")
         self.assertEqual(status, 200)
         self.assertEqual(json.loads(raw)["snapshots"], [one])
 
     def test_the_trash_listing_is_what_the_service_says(self):
-        one = {"entry": "a-20260101-010101", "name": "a", "label": "a",
-               "deleted_at": "2026-01-01T01:01:01", "files": 1, "bytes": 9}
+        one = {
+            "entry": "a-20260101-010101",
+            "name": "a",
+            "label": "a",
+            "deleted_at": "2026-01-01T01:01:01",
+            "files": 1,
+            "bytes": 9,
+        }
         with mock.patch.object(self.web.snapshots, "list_trash", return_value=[one]):
             status, raw = self.request("GET", "/api/snapshots/trash")
         self.assertEqual(status, 200)
@@ -329,8 +432,19 @@ class SnapshotRoutesTest(unittest.TestCase):
             self.assertEqual(run.call_args.args[0], action)
 
     def test_the_archive_listing_and_its_trash_are_what_the_service_says(self):
-        one = {"date": "2026-12-01", "kinds": ["dist"], "files": 2, "bytes": 20, "retention_days": 45}
-        gone = {"entry": "2026-12-01-20261202-101010", "date": "2026-12-01", "files": 2, "bytes": 20}
+        one = {
+            "date": "2026-12-01",
+            "kinds": ["dist"],
+            "files": 2,
+            "bytes": 20,
+            "retention_days": 45,
+        }
+        gone = {
+            "entry": "2026-12-01-20261202-101010",
+            "date": "2026-12-01",
+            "files": 2,
+            "bytes": 20,
+        }
         with mock.patch.object(self.web.archives, "list_archives", return_value=[one]):
             status, raw = self.request("GET", "/api/archives")
         self.assertEqual(status, 200)
@@ -357,7 +471,12 @@ class SnapshotRoutesTest(unittest.TestCase):
     def test_the_three_archive_verbs_reach_their_actions(self):
         for path, payload, action, key in (
             ("/api/archives/delete", {"date": "2026-12-01"}, "archive-delete", "date"),
-            ("/api/archives/restore", {"date": "2026-12-01-20261202-101010"}, "archive-restore", "date"),
+            (
+                "/api/archives/restore",
+                {"date": "2026-12-01-20261202-101010"},
+                "archive-restore",
+                "date",
+            ),
             ("/api/archives/empty-trash", {}, "archive-empty-trash", None),
         ):
             with mock.patch.object(self.web.actions, "run", return_value=(0, "好")) as run:
@@ -477,7 +596,6 @@ class UnreadableBookChoiceTest(unittest.TestCase):
             payload = self.web.book_choices()
         self.assertEqual([book["root"] for book in payload["books"]], ["/elsewhere/broken"])
         self.assertEqual(payload["books"][0]["title"], "")
-
 
     def test_web_remembers_the_chosen_book(self):
         with mock.patch("core.book_choice.remember") as remember:

@@ -414,6 +414,14 @@ class SpanResolutionTest(unittest.TestCase):
         self.assertEqual(block.splitlines()[0], "```java")
         self.assertIn("two", block)
 
+    def test_python_excerpt_uses_a_python_comment_for_its_citation(self):
+        path = os.path.join(self.tmp.name, "Thing.py")
+        with open(path, "w", encoding="utf-8") as fh:
+            fh.write("one = 1\ntwo = 2\n")
+        block = self.excerpt.build(path, 1, 2)
+        self.assertEqual(block.splitlines()[0], "```python")
+        self.assertEqual(block.splitlines()[1], "# Thing.py:1-2")
+
 
 if __name__ == "__main__":
     unittest.main()

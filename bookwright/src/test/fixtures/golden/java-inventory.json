@@ -22,23 +22,44 @@
      },
      "file": "Widget.java",
      "kind": "type",
+     "line": 6,
      "lines": 21,
      "name": "Widget",
      "public": true,
      "public_methods": 2,
      "rel": "org/example/Widget.java",
      "summary": "A tiny widget with a name."
+    },
+    {
+     "api": [
+      "accept",
+      "label"
+     ],
+     "api_lines": {
+      "accept": 8,
+      "label": 11
+     },
+     "file": "Policy.java",
+     "kind": "type",
+     "line": 6,
+     "lines": 20,
+     "name": "Policy",
+     "public": true,
+     "public_methods": 2,
+     "rel": "org/example/Policy.java",
+     "summary": "Policy for accepting widgets."
     }
    ],
    "depends_on": {},
    "failures": [],
-   "files": 2,
+   "files": 3,
    "invariants": [],
-   "lines": 26,
+   "lines": 46,
    "path": "org/example",
    "paths": [],
    "public_classes": [
-    "Widget"
+    "Widget",
+    "Policy"
    ],
    "summary": "Example widgets used by the generic toolchain test."
   },
@@ -55,6 +76,7 @@
      },
      "file": "Engine.java",
      "kind": "type",
+     "line": 8,
      "lines": 17,
      "name": "Engine",
      "public": true,
@@ -63,7 +85,9 @@
      "summary": "Drives widgets through a simple pipeline."
     }
    ],
-   "depends_on": {},
+   "depends_on": {
+    "org.example": 1
+   },
    "failures": [],
    "files": 2,
    "invariants": [],
@@ -77,8 +101,8 @@
   }
  },
  "totals": {
-  "files": 4,
-  "lines": 48,
+  "files": 5,
+  "lines": 68,
   "packages": 2
  }
 }

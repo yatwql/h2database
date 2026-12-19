@@ -133,6 +133,57 @@ class ProviderResponseTest(LlmCase):
                 self.llm._attempt("提示", "primary", spec, {}, None)
         self.assertIn("unexpected provider response", str(caught.exception))
 
+    def test_anthropic_thinking_is_switched_explicitly_and_kept_inside_the_budget(self):
+        spec = {
+            "kind": "anthropic",
+            "base_url": "https://a.invalid",
+            "api_key_env": "ANTHROPIC_KEY",
+        }
+        os.environ["ANTHROPIC_KEY"] = "k"
+        self.addCleanup(os.environ.pop, "ANTHROPIC_KEY", None)
+        seen: list[dict] = []
+
+        def post(_url, payload, *_args, **_kwargs):
+            seen.append(payload)
+            return {"content": [{"type": "text", "text": "ok"}], "usage": {}}
+
+        with mock.patch.object(self.llm, "_post_json", side_effect=post):
+            self.llm._complete_anthropic(
+                "提示", "primary", spec, {"thinking": "off", "max_tokens": 1000}, "m"
+            )
+            self.llm._complete_anthropic(
+                "提示", "primary", spec, {"thinking": "high", "max_tokens": 8000}, "m"
+            )
+        self.assertEqual(seen[0]["thinking"], {"type": "disabled"})
+        self.assertEqual(seen[1]["thinking"]["type"], "enabled")
+        self.assertLess(seen[1]["thinking"]["budget_tokens"], 8000)
+
+    def test_a_failed_anthropic_response_is_recorded_with_its_usage(self):
+        spec = {
+            "kind": "anthropic",
+            "base_url": "https://a.invalid",
+            "api_key_env": "ANTHROPIC_KEY",
+        }
+        os.environ["ANTHROPIC_KEY"] = "k"
+        self.addCleanup(os.environ.pop, "ANTHROPIC_KEY", None)
+        body = {
+            "content": [{"type": "thinking", "thinking": "..."}],
+            "stop_reason": "max_tokens",
+            "usage": {"input_tokens": 11, "output_tokens": 8000},
+        }
+        with mock.patch.object(self.llm, "_post_json", return_value=body):
+            with self.assertRaises(self.llm.LLMError) as caught:
+                self.llm._complete_anthropic(
+                    "提示", "primary", spec, {"thinking": "high", "max_tokens": 8000}, "m"
+                )
+        self.assertIn("no text", str(caught.exception))
+        with open(self.llm.usage_log(), encoding="utf-8") as fh:
+            rows = [json.loads(line) for line in fh if line.strip()]
+        self.assertEqual(rows[-1]["prompt_tokens"], 11)
+        self.assertEqual(rows[-1]["completion_tokens"], 8000)
+        self.assertFalse(rows[-1]["ok"])
+        self.assertIn("no text", rows[-1]["error"])
+
     def test_a_model_named_by_the_caller_wins_over_the_configuration(self):
         self.assertEqual(self.llm._model_for("primary", {"models": ["m1"]}, "m9"), "m9")
 

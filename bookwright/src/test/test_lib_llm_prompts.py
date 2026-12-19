@@ -43,6 +43,23 @@ class PromptResolutionTest(FixtureCase):
     def test_an_unknown_task_has_no_template(self):
         self.assertEqual(self.template_with({}, {}, kind="no-such-task"), "")
 
+    def test_the_architecture_task_has_a_built_in_fallback(self):
+        prompt = self.template_with({}, {}, kind="architecture")
+        self.assertIn("architecture", prompt.lower())
+        self.assertIn("{symbols}", prompt)
+        self.assertIn("{anchors}", prompt)
+
+    def test_flows_and_tradeoffs_have_built_in_fallbacks_with_citations(self):
+        for kind in ("flows", "tradeoffs"):
+            with self.subTest(kind=kind):
+                prompt = self.template_with({}, {}, kind=kind)
+                self.assertIn(kind[:4], prompt.lower())
+                self.assertIn("{symbols}", prompt)
+                self.assertIn("{anchors}", prompt)
+                self.assertIn("{dependencies}", prompt)
+        self.assertIn("plan", self.template_with({}, {}, kind="plan").lower())
+        self.assertIn("architectural narrative", self.template_with({}, {}, kind="plan"))
+
     def test_facts_are_filled_in_and_an_unknown_one_is_kept(self):
         module = self.module("_llm_prompts")
         book = types.SimpleNamespace(
@@ -83,8 +100,14 @@ class ShippedReviewPromptTest(FixtureCase):
             book_section=lambda name: {},
             language=lambda: {"prompts": prompts},
         )
-        facts = {"chapter": "第1章 示例", "section": "1.1 小节", "measured": "首句结论率 50.0%",
-                 "below": "无", "text": "正文一段。", "cut": ""}
+        facts = {
+            "chapter": "第1章 示例",
+            "section": "1.1 小节",
+            "measured": "首句结论率 50.0%",
+            "below": "无",
+            "text": "正文一段。",
+            "cut": "",
+        }
         with mock.patch("lib._config.current", return_value=book):
             rendered = module.render("review", facts)
         # A placeholder is what an unescaped or unfilled brace leaves behind; the literal
@@ -94,6 +117,75 @@ class ShippedReviewPromptTest(FixtureCase):
         for value in facts.values():
             if value:
                 self.assertIn(value, rendered)
+
+    def test_the_shipped_architecture_prompt_renders_every_placeholder(self):
+        module = self.module("_llm_prompts")
+        prompts = self.shipped_prompts()
+        self.assertIn("architecture", prompts)
+        book = types.SimpleNamespace(
+            book_section=lambda name: {},
+            language=lambda: {"prompts": prompts},
+        )
+        facts = {
+            "chapter": "第2章 核心模块",
+            "pkgs": 2,
+            "lines": "80",
+            "roles": "org.x.core=核心层",
+            "units": "org.x.core@Engine",
+            "paths": "Command.run → Engine.start",
+            "invariants": "assert @ org/x/Engine.java:22",
+            "failures": "panic @ org/x/Engine.java:20",
+            "symbols": "Engine.start",
+            "anchors": "org/x/Engine.java:8",
+            "excerpts": "class Engine {}",
+        }
+        with mock.patch("lib._config.current", return_value=book):
+            rendered = module.render("architecture", facts)
+        for key, value in facts.items():
+            self.assertNotIn("{" + key + "}", rendered)
+            if str(value):
+                self.assertIn(str(value), rendered)
+        self.assertIn("符号或源码坐标", rendered)
+
+    def test_the_shipped_flows_and_tradeoffs_prompts_render_every_placeholder(self):
+        module = self.module("_llm_prompts")
+        prompts = self.shipped_prompts()
+        book = types.SimpleNamespace(
+            book_section=lambda name: {},
+            language=lambda: {"prompts": prompts},
+        )
+        facts = {
+            "chapter": "第2章 核心模块",
+            "pkgs": 2,
+            "lines": "80",
+            "roles": "org.x.core=核心层",
+            "units": "org.x.core@Engine",
+            "paths": "Command.run → Engine.start",
+            "dependencies": "org.x.cli→org.x.core（核心层，3 次）",
+            "invariants": "assert @ org/x/Engine.java:22",
+            "failures": "panic @ org/x/Engine.java:20",
+            "symbols": "Engine.start",
+            "anchors": "org/x/Engine.java:8",
+            "excerpts": "class Engine {}",
+        }
+        with mock.patch("lib._config.current", return_value=book):
+            for kind in ("flows", "tradeoffs"):
+                with self.subTest(kind=kind):
+                    self.assertIn(kind, prompts)
+                    rendered = module.render(kind, facts)
+                    for key, value in facts.items():
+                        self.assertNotIn("{" + key + "}", rendered)
+                        if str(value):
+                            self.assertIn(str(value), rendered)
+                    self.assertIn("符号或源码坐标", rendered)
+
+    def test_the_shipped_plan_prompt_asks_for_architecture_narrative_and_grounding(self):
+        prompts = self.shipped_prompts()
+        self.assertIn("plan", prompts)
+        plan = prompts["plan"]
+        for phrase in ("架构叙事", "总览", "核心组件", "数据模型", "关键流程", "权衡", "selector"):
+            self.assertIn(phrase, plan)
+        self.assertIn('{"slug":"chap1"', plan)
 
 
 if __name__ == "__main__":

@@ -486,6 +486,8 @@ TEMPLATES_TOML = """# 文体模板：章节骨架的文案
 map_intro = "第{num}章覆盖 {pkgs} 个包（{sig}）、{lines} 行实现。"
 
 types_intro = "下表每包取前 {take} 个类型。"
+
+types_intro_single = "下表列出 `{top}` 的前 {take} 个类型。"
 """
 
 FILES = {

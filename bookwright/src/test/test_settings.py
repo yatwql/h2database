@@ -51,6 +51,11 @@ class HeaderGlanceTest(SettingsCase):
             summary["llm_spend"],
         )
 
+    def test_summary_carries_the_session_llm_usage(self):
+        summary = self.settings().summary()
+        self.assertIn("llm_session", summary)
+        self.assertIn("本次启动", summary["llm_session"])
+
     def test_a_book_without_a_baseline_says_dash(self):
         summary = self.settings().summary()
         self.assertEqual(summary["volume_margin"], "—")
@@ -181,6 +186,10 @@ class TestTuiSurface(SettingsCase):
         self.assertIn("手稿", text)
         self.assertIn("LLM", text)
 
+    def test_header_shows_session_llm_usage(self):
+        tui = _fixture.load_module(self.root, "tui")
+        self.assertIn("本次启动", tui.header())
+
     def test_the_source_line_names_the_day_the_tree_moved(self):
         """「这本书描述的是上周的树」要看得出来，所以源码行带更新日。"""
         tui = _fixture.load_module(self.root, "tui")
@@ -276,8 +285,6 @@ class TestCliSurface(SettingsCase):
         code, out = _fixture.run_inproc(self.root, "cli.py", "settings", "set", "nope", "x")
         self.assertEqual(code, 2)
         self.assertIn("error", out)
-
-
 
 
 class SettingsEdgeTest(unittest.TestCase):
@@ -411,9 +418,11 @@ class SettingsEdgeTest(unittest.TestCase):
     def test_the_first_provider_cannot_move_above_the_top(self):
         providers = os.path.join(self.root, "data", "config", "llm_provider.json")
         with open(providers, "w", encoding="utf-8") as handle:
-            json.dump({"providers": {"mock": {"priority": 10}, "qwen": {"priority": 20}}}, handle)
+            json.dump(
+                {"providers": {"mock": {"priority": 10}, "secondary": {"priority": 20}}}, handle
+            )
         order = [row["name"] for row in self.mod.provider_order()]
-        self.assertEqual(order, ["mock", "qwen"])
+        self.assertEqual(order, ["mock", "secondary"])
         self.assertEqual(self.mod.move_provider(order[0], -1)[: len(order[0])], order[0])
         self.assertEqual([row["name"] for row in self.mod.provider_order()], order)
 

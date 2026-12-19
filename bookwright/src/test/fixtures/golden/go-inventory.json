@@ -20,22 +20,11 @@
      },
      "file": "widget.go",
      "kind": "type",
-     "lines": 22,
+     "line": 9,
+     "lines": 4,
      "name": "Widget",
      "public": true,
      "public_methods": 1,
-     "rel": "pkg/widget/widget.go",
-     "summary": "Package widget renders table rows."
-    },
-    {
-     "api": [],
-     "api_lines": {},
-     "file": "widget.go",
-     "kind": "type",
-     "lines": 22,
-     "name": "hidden",
-     "public": false,
-     "public_methods": 0,
      "rel": "pkg/widget/widget.go",
      "summary": "Package widget renders table rows."
     },
@@ -48,12 +37,26 @@
      },
      "file": "widget.go",
      "kind": "function",
-     "lines": 22,
+     "line": 19,
+     "lines": 3,
      "name": "Fail",
      "public": true,
      "public_methods": 1,
      "rel": "pkg/widget/widget.go",
      "summary": "Widget must never be nil."
+    },
+    {
+     "api": [],
+     "api_lines": {},
+     "file": "widget.go",
+     "kind": "type",
+     "line": 13,
+     "lines": 1,
+     "name": "hidden",
+     "public": false,
+     "public_methods": 0,
+     "rel": "pkg/widget/widget.go",
+     "summary": "Package widget renders table rows."
     }
    ],
    "depends_on": {

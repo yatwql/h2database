@@ -251,5 +251,30 @@ class DeclaredThresholdTest(unittest.TestCase):
         self.assertEqual(sorted({f"toolchain.{key}" for key in self.KEYS} - rejected), [])
 
 
+class LongformConfigTest(unittest.TestCase):
+    """The post-generation longform toggles live in book.toml and are registered."""
+
+    REGISTRY = os.path.join(REPO, "src", "python", "lib", "_defaults", "config-schema.json")
+    TEMPLATE = os.path.join(REPO, "src", "python", "lib", "_defaults", "book.toml.tmpl")
+
+    def test_both_longform_keys_have_a_registry_row_and_a_template_default(self):
+        with open(self.REGISTRY, encoding="utf-8") as fh:
+            rows = json.load(fh)["entries"]["book.toml"]
+        self.assertEqual(rows.get("llm.longform_review"), "lib/_config.py")
+        self.assertEqual(rows.get("llm.longform_rounds"), "lib/_config.py")
+        with open(self.TEMPLATE, encoding="utf-8") as fh:
+            template = fh.read()
+        self.assertIn("longform_review = true", template)
+        self.assertIn("longform_rounds = 1", template)
+
+    def test_a_book_without_the_longform_keys_uses_the_config_defaults(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        root = _fixture.build_book(tmp.name)
+        config = _fixture.load_module(root, "_config")
+        self.assertTrue(config.current().llm_longform_review())
+        self.assertEqual(config.current().llm_longform_rounds(), 1)
+
+
 if __name__ == "__main__":
     unittest.main()

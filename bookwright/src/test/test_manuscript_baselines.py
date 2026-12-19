@@ -76,6 +76,13 @@ class BaselineInventoryTest(FixtureCase):
         for name in sorted(module.EMPTY_IS_CLEAN):
             self.assertFalse([line for line in found if line.startswith(name)], found)
 
+    def test_a_scaffold_seed_marked_seeded_is_not_reported_empty(self):
+        self.put("captions.json", {"kind": "accepted", "accepted": [], "seeded": True})
+        module = self.module("baselines")
+        rows = module.rows()
+        self.assertTrue(rows[0]["seeded"])
+        self.assertFalse(any(p.startswith("captions.json") for p in module.problems(rows)))
+
     def test_an_emptied_acceptance_list_is_still_reported(self):
         # the exemption is by file, not by shape: an empty acceptance list elsewhere is
         # a baseline nobody has filled in

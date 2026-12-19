@@ -151,6 +151,37 @@ class TestAnalyzers(unittest.TestCase):
         package = next(iter(inventory["packages"].values()))
         self.assertIn("fmt", package["depends_on"])
 
+    def test_go_test_file_imports_stay_out_of_production_dependencies(self):
+        root = os.path.join(self.tmp.name, "gotree")
+        os.makedirs(root)
+        with open(os.path.join(root, "app.go"), "w", encoding="utf-8") as fh:
+            fh.write('package app\n\nimport "fmt"\n\nvar _ = fmt.Sprint\n')
+        with open(os.path.join(root, "app_test.go"), "w", encoding="utf-8") as fh:
+            fh.write('package app\n\nimport "testing"\n\nfunc TestApp(t *testing.T) {}\n')
+        inventory = languages.get("go").analyze(root)
+        app = inventory["packages"]["app"]
+        self.assertIn("fmt", app["depends_on"])
+        self.assertNotIn("testing", app["depends_on"])
+        self.assertEqual(app["files"], 2)
+
+    def test_go_internal_module_import_survives_the_dependency_cap(self):
+        root = os.path.join(self.tmp.name, "modtree")
+        os.makedirs(os.path.join(root, "cmd", "tool"))
+        with open(os.path.join(root, "bolt.go"), "w", encoding="utf-8") as fh:
+            fh.write('package bolt\n\nimport "fmt"\n\nvar _ = fmt.Sprint\n')
+        imports = "\n".join(
+            f'\t"{name}"'
+            for name in ("bytes", "errors", "flag", "fmt", "io", "os", "strings", "time")
+        )
+        with open(os.path.join(root, "cmd", "tool", "main.go"), "w", encoding="utf-8") as fh:
+            fh.write(
+                "package main\n\nimport (\n"
+                f'{imports}\n\t"github.com/acme/bolt"\n)\n\nvar _ = bytes.MinRead\n'
+            )
+        inventory = languages.get("go").analyze(root)
+        deps = inventory["packages"]["cmd/tool"]["depends_on"]
+        self.assertIn("github.com/acme/bolt", deps)
+
     def test_c_packages_come_from_directories(self):
         inventory = self.analyze("c", "mini-c")
         self.assertEqual(sorted(inventory["packages"]), ["include", "src", "tools"])
@@ -214,6 +245,48 @@ class TestAnalyzers(unittest.TestCase):
         self.assertFalse(units["pgid"].public)
         self.assertIn("Handler", units)
 
+    def test_go_wrapped_signature_measures_its_whole_body(self):
+        path = os.path.join(self.tmp.name, "wrapped.go")
+        with open(path, "w", encoding="utf-8") as fh:
+            fh.write(
+                "package p\n\n"
+                "// Open returns a handle.\n"
+                "func Open(\n"
+                "\tname string,\n"
+                "\tflags int,\n"
+                ") (*DB, error) {\n"
+                "\tdb := &DB{}\n"
+                "\treturn db, nil\n"
+                "}\n"
+            )
+        units = {u.name: u for u in languages.get("go").parse(path).units}
+        self.assertEqual(units["Open"].lines, 7)
+
+    def test_go_wrapped_signature_with_inline_braces_still_measures_the_body(self):
+        path = os.path.join(self.tmp.name, "wrapped-struct.go")
+        with open(path, "w", encoding="utf-8") as fh:
+            fh.write(
+                "package p\n\nfunc Open(\n\topts struct{ depth int },\n) error {\n\treturn nil\n}\n"
+            )
+        units = {u.name: u for u in languages.get("go").parse(path).units}
+        self.assertEqual(units["Open"].lines, 5)
+
+    def test_go_grouped_entry_without_brace_stays_one_line(self):
+        path = os.path.join(self.tmp.name, "grouped-var.go")
+        with open(path, "w", encoding="utf-8") as fh:
+            fh.write("package p\n\nvar (\n\tA = 1\n\tB = Foo{\n\t\tX: 1,\n\t}\n)\n")
+        units = {u.name: u for u in languages.get("go").parse(path).units}
+        self.assertEqual(units["A"].lines, 1)
+        self.assertEqual(units["B"].lines, 3)
+
+    def test_go_named_type_without_braces_does_not_swallow_the_next_declaration(self):
+        path = os.path.join(self.tmp.name, "alias.go")
+        with open(path, "w", encoding="utf-8") as fh:
+            fh.write("package p\n\ntype pgid uint64\n\ntype DB struct {\n\tID int\n}\n")
+        units = {u.name: u for u in languages.get("go").parse(path).units}
+        self.assertEqual(units["pgid"].lines, 1)
+        self.assertEqual(units["DB"].lines, 3)
+
     def test_go_declaration_docs_become_unit_summaries(self):
         path = os.path.join(self.tmp.name, "doc.go")
         with open(path, "w", encoding="utf-8") as fh:
@@ -228,6 +301,30 @@ class TestAnalyzers(unittest.TestCase):
         self.assertEqual(units["DB"].summary, "DB is the handle.")
         self.assertEqual(units["Boost"].summary, "Boost opens a database.")
         self.assertEqual(units["Plain"].summary, "Package p stores rows.")
+
+    def test_go_boilerplate_copied_comment_is_not_a_unit_summary(self):
+        path = os.path.join(self.tmp.name, "copied.go")
+        with open(path, "w", encoding="utf-8") as fh:
+            fh.write(
+                'package p\n\n// DO NOT EDIT. Copied from the "bolt" package.\ntype page struct{}\n'
+            )
+        module = languages.get("go").parse(path)
+        self.assertNotIn("DO NOT EDIT", module.units[0].summary)
+
+    def test_go_type_api_surface_keeps_only_exported_methods(self):
+        path = os.path.join(self.tmp.name, "methods.go")
+        with open(path, "w", encoding="utf-8") as fh:
+            fh.write(
+                "package p\n\ntype DB struct{}\n\n"
+                "func (db *DB) Open() {}\n"
+                "func (db *DB) init() {}\n"
+                "func (db *DB) close() {}\n"
+            )
+        units = {u.name: u for u in languages.get("go").parse(path).units}
+        self.assertEqual(units["DB"].api, ["Open"])
+        self.assertEqual(units["DB"].api_lines, {"Open": 5})
+        self.assertEqual(units["DB"].as_dict()["public_methods"], 1)
+        self.assertGreater(units["DB"].lines, 1)
 
     def test_go_rune_literals_do_not_hide_a_panic(self):
         path = os.path.join(self.tmp.name, "rune.go")
@@ -310,7 +407,8 @@ class TestAnalyzers(unittest.TestCase):
         inventory = languages.get("c").analyze(root)
         package = next(iter(inventory["packages"].values()))
         self.assertEqual(package["depends_on"], {})
-        self.assertEqual(package["classes"], [])
+        self.assertEqual([unit["name"] for unit in package["classes"]], ["real"])
+        self.assertTrue(package["classes"][0]["public"])
 
 
 class JavaFailureAndInvariantTest(unittest.TestCase):
@@ -474,6 +572,79 @@ class JavaFailureAndInvariantTest(unittest.TestCase):
         self.assertEqual(package["invariants"], [])
 
 
+class PythonSourceTreeTest(unittest.TestCase):
+    """Real Python trees: artifact pruning, import resolution and call receivers."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.root = os.path.join(self.tmp.name, "project")
+        self.analyzer = languages.get("python")
+
+    def write(self, rel: str, text: str) -> str:
+        path = os.path.join(self.root, rel)
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path, "w", encoding="utf-8") as handle:
+            handle.write(text)
+        return path
+
+    def test_artifacts_are_not_read_as_project_source(self):
+        self.write("src/pkg/app.py", "def run():\n    return 1\n")
+        self.write(".venv/lib/python3.13/site-packages/third/__init__.py", "x = 1\n")
+        self.write("build/lib/src/pkg/app.py", "def copied():\n    return 1\n")
+        self.write("node_modules/mod/index.py", "x = 1\n")
+        self.write("vendor/dep.py", "x = 1\n")
+        self.write("pkg.egg-info/meta.py", "x = 1\n")
+        self.write("src/pkg/__pycache__/app.py", "x = 1\n")
+        self.write("generated/lib/src/pkg/app.py", "def generated():\n    return 1\n")
+        self.write("out/copy/app.py", "def copied_out():\n    return 1\n")
+        self.write("target/generated-sources/app.py", "def target_gen():\n    return 1\n")
+        inventory = self.analyzer.analyze(self.root)
+        self.assertEqual(inventory["totals"]["files"], 1)
+        self.assertEqual(list(inventory["packages"]), ["src.pkg"])
+        self.assertEqual(len(self.analyzer.discover(self.root)), 1)
+
+    def test_language_detection_ignores_artifact_directories(self):
+        self.write("src/app.py", "def run():\n    return 1\n")
+        for index in range(3):
+            self.write(f".venv/lib/site-packages/dep{index}.java", "class Dep {}\n")
+        self.assertEqual(languages.detect(self.root), "python")
+
+    def test_relative_and_absolute_imports_resolve_to_project_packages(self):
+        self.write("src/pkg/__init__.py", "")
+        self.write("src/pkg/util.py", "def helper():\n    return 1\n")
+        self.write("src/pkg/sub/__init__.py", "")
+        self.write(
+            "src/pkg/sub/mod.py",
+            "from ..util import helper\nfrom src.pkg import util\nimport external.lib\n",
+        )
+        inventory = self.analyzer.analyze(self.root)
+        deps = inventory["packages"]["src.pkg.sub"]["depends_on"]
+        self.assertEqual(deps.get("src.pkg"), 2)
+        self.assertEqual(deps.get("external"), 1)
+
+    def test_a_package_does_not_depend_on_itself(self):
+        self.write("src/pkg/__init__.py", "from .util import helper\nfrom . import util\n")
+        self.write("src/pkg/util.py", "def helper():\n    return 1\n")
+        inventory = self.analyzer.analyze(self.root)
+        self.assertEqual(inventory["packages"]["src.pkg"]["depends_on"], {})
+
+    def test_constant_receivers_are_not_read_as_class_calls(self):
+        path = self.write(
+            "src/pkg/models.py",
+            "class Engine:\n"
+            "    def run(self):\n"
+            "        return 1\n"
+            "CONFIG_MAP = {}\n"
+            "def go(engine):\n"
+            "    Engine.run(engine)\n"
+            "    CONFIG_MAP.get('x')\n",
+        )
+        calls = [row["call"] for row in self.analyzer.parse(path).calls]
+        self.assertIn("Engine.run", calls)
+        self.assertNotIn("CONFIG_MAP.get", calls)
+
+
 class AnalyzerBaseTest(unittest.TestCase):
     """The defaults a new language adapter inherits from the base class."""
 
@@ -543,6 +714,64 @@ class CSourceTreeTest(unittest.TestCase):
         )
         names = [unit["name"] for unit in self.package("dup")["classes"]]
         self.assertEqual(names, ["Thing"])
+
+    def test_unit_lines_measure_the_declaration_not_the_whole_file(self):
+        self.write(
+            "span/api.h",
+            "/* Api. */\n#include <stdio.h>\n\n"
+            "struct Thing {\n    int id;\n};\n\n"
+            "typedef unsigned int size_tcd;\n\n"
+            "int ping(struct Thing *thing);\n",
+        )
+        units = {unit["name"]: unit for unit in self.package("span")["classes"]}
+        self.assertEqual(units["Thing"]["lines"], 3)
+        self.assertEqual(units["size_tcd"]["lines"], 1)
+        self.assertEqual(units["ping"]["lines"], 1)
+
+    def test_exported_function_definitions_are_units_and_static_helpers_are_private(self):
+        self.write(
+            "impl/impl.c",
+            "int helper(int value) {\n    return value + 1;\n}\n\n"
+            "static int secret(int value) {\n    return helper(value);\n}\n",
+        )
+        units = {unit["name"]: unit for unit in self.package("impl")["classes"]}
+        self.assertTrue(units["helper"]["public"])
+        self.assertEqual(units["helper"]["kind"], "function")
+        self.assertEqual(units["helper"]["lines"], 3)
+        self.assertEqual(units["helper"]["api"], ["helper"])
+        self.assertEqual(units["helper"]["api_lines"], {"helper": 1})
+        self.assertFalse(units["secret"]["public"])
+        self.assertEqual(units["secret"]["api"], [])
+        self.assertEqual(units["secret"]["api_lines"], {})
+
+    def test_a_definition_declared_in_the_header_keeps_the_prototype_unit(self):
+        self.write(
+            "mod/mod.h",
+            "/* Mod. */\nstruct Thing { int id; };\n\n"
+            "/* Public entry. */\nint run(struct Thing *thing);\n",
+        )
+        self.write(
+            "mod/mod.c",
+            '#include "mod.h"\n\nint run(struct Thing *thing) { return thing->id; }\n'
+            "static int skip(void) { return 0; }\n",
+        )
+        units = {unit["name"]: unit for unit in self.package("mod")["classes"]}
+        self.assertEqual(
+            sorted(units), ["Thing", "run", "skip"], "header declaration must own the unit"
+        )
+        self.assertEqual(units["run"]["file"], "mod.h")
+        self.assertEqual(units["run"]["summary"], "Public entry.")
+        self.assertEqual(units["run"]["api_lines"], {"run": 5})
+        self.assertFalse(units["skip"]["public"])
+        self.assertEqual(units["skip"]["file"], "mod.c")
+
+    def test_a_file_summary_comes_only_from_a_leading_comment(self):
+        self.write(
+            "nolead/a.c", "int value = 1; /* Value is read. */\nint get(void) { return value; }\n"
+        )
+        self.write("lead/b.h", "/* Lead module. */\nint get(void);\n")
+        self.assertEqual(self.package("nolead")["summary"], "")
+        self.assertEqual(self.package("lead")["summary"], "Lead module.")
 
 
 class TestDigestLanguages(unittest.TestCase):
@@ -668,21 +897,166 @@ class JavaAnalyzerBranchesTest(unittest.TestCase):
         with mock.patch.dict(self.java._config.SOURCES, {"package_prefix": ""}):
             self.assertEqual(self.java.import_re().findall("import java.util.List;"), ["java.util"])
 
+    def test_test_sources_do_not_merge_into_the_production_package(self):
+        root = os.path.join(self.tmp.name, "proj")
+        files = {
+            "src/main/java/org/example/Widget.java": "package org.example;\npublic class Widget {}\n",
+            "src/test/java/org/example/WidgetTest.java": "package org.example;\npublic class WidgetTest {}\n",
+        }
+        for rel, body in files.items():
+            target = os.path.join(root, rel)
+            os.makedirs(os.path.dirname(target), exist_ok=True)
+            with open(target, "w", encoding="utf-8") as handle:
+                handle.write(body)
+        inventory = self.analyzer.analyze(root)
+        packages = inventory["packages"]
+        self.assertIn("org.example", packages)
+        self.assertIn("org.example.__test__", packages)
+        self.assertEqual(packages["org.example"]["files"], 1)
+        self.assertNotIn(
+            "WidgetTest", [unit["name"] for unit in packages["org.example"]["classes"]]
+        )
+
+    def test_testing_paths_and_java_test_suffixes_are_auxiliary(self):
+        sourceclass = importlib.import_module("lib._sourceclass")
+        self.assertTrue(
+            sourceclass.is_nonproduction_package(
+                "org.apache.example.server.testing", "oap-server/server-testing/src/main/java"
+            )
+        )
+        self.assertTrue(sourceclass.is_test_filename("WidgetTest.java"))
+        self.assertTrue(sourceclass.is_test_filename("WidgetIT.java"))
+        self.assertFalse(sourceclass.is_test_filename("Latest.java"))
+
 
 class RustAnalyzerBranchesTest(unittest.TestCase):
-    """A Rust item without a `//!` block has no summary to carry."""
+    """Rust items, spans, test masking and module-path dependencies."""
 
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
 
-    def test_an_item_without_a_doc_comment_has_an_empty_summary(self):
-        path = os.path.join(self.tmp.name, "plain.rs")
+    def write(self, rel: str, body: str) -> str:
+        path = os.path.join(self.tmp.name, rel)
+        os.makedirs(os.path.dirname(path), exist_ok=True)
         with open(path, "w", encoding="utf-8") as handle:
-            handle.write("pub struct Widget;\n")
+            handle.write(body)
+        return path
+
+    def test_an_item_without_a_doc_comment_has_an_empty_summary(self):
+        path = self.write("plain.rs", "pub struct Widget;\n")
         module = languages.get("rust").parse(path)
         self.assertEqual([unit.name for unit in module.units], ["Widget"])
         self.assertEqual(module.units[0].summary, "")
+
+    def test_pub_functions_are_function_units_with_own_spans_and_api(self):
+        path = self.write(
+            "items.rs",
+            "/// Alpha type.\npub struct Alpha {\n    x: i32,\n}\n\n"
+            "impl Alpha {\n    /// Runs alpha.\n    pub fn run(&self) {}\n"
+            "    fn hidden(&self) {}\n}\n\n"
+            "/// Free helper.\npub fn helper() -> Alpha {\n    Alpha { x: 1 }\n}\n",
+        )
+        units = {unit.name: unit for unit in languages.get("rust").parse(path).units}
+        self.assertEqual(set(units), {"Alpha", "helper"})
+        self.assertEqual(units["Alpha"].kind, "struct")
+        self.assertEqual(units["Alpha"].lines, 3)
+        self.assertEqual(units["Alpha"].api, ["run"])
+        self.assertEqual(units["Alpha"].api_lines, {"run": 8})
+        self.assertEqual(units["helper"].kind, "function")
+        self.assertEqual(units["helper"].lines, 3)
+        self.assertEqual(units["helper"].api, ["helper"])
+        self.assertEqual(units["helper"].api_lines, {"helper": 13})
+        self.assertEqual(units["helper"].summary, "Free helper.")
+        self.assertNotIn("hidden", units)
+
+    def test_only_depth_zero_items_become_units_and_kinds_are_classified(self):
+        path = self.write(
+            "kinds.rs",
+            "pub struct S;\n"
+            "impl S {\n    type Item = u8;\n    fn f() {\n        static LOCAL: u8 = 1;\n    }\n}\n"
+            "pub enum E { A }\n"
+            "pub trait T {\n    fn go(&self);\n}\n"
+            "pub union U { a: u8 }\n"
+            "pub type Alias = u8;\n"
+            "pub const LIMIT: usize = 4;\n"
+            'pub static NAME: &str = "x";\n'
+            "fn private() {}\n",
+        )
+        units = {unit.name: unit for unit in languages.get("rust").parse(path).units}
+        self.assertEqual(set(units), {"S", "E", "T", "U", "Alias", "LIMIT", "NAME", "private"})
+        self.assertEqual(units["S"].kind, "struct")
+        self.assertEqual(units["E"].kind, "enum")
+        self.assertEqual(units["T"].kind, "trait")
+        self.assertEqual(units["T"].api, ["go"])
+        self.assertEqual(units["U"].kind, "union")
+        self.assertEqual(units["Alias"].kind, "type")
+        self.assertEqual(units["LIMIT"].kind, "const")
+        self.assertEqual(units["NAME"].kind, "static")
+        self.assertEqual(units["private"].kind, "function")
+        self.assertFalse(units["private"].public)
+        self.assertEqual(units["private"].api, [])
+
+    def test_cfg_test_module_is_masked_from_units_facts_and_dependencies(self):
+        path = self.write(
+            "masked.rs",
+            "pub fn real() {\n    assert!(true);\n}\n\n"
+            "#[cfg(test)]\nmod tests {\n    use crate::missing::Thing;\n"
+            "    struct TestRunner;\n"
+            '    impl TestRunner {\n        fn new() { panic!("test"); }\n    }\n'
+            "    fn test_one() { assert_eq!(1, 1); TestRunner::new(); }\n}\n",
+        )
+        module = languages.get("rust").parse(path)
+        self.assertEqual([unit.name for unit in module.units], ["real"])
+        self.assertEqual(module.failures, [])
+        self.assertEqual([(row["kind"], row["line"]) for row in module.invariants], [("assert", 2)])
+        self.assertEqual(module.calls, [])
+        self.assertEqual(module.depends_on, {})
+
+    def test_use_paths_resolve_to_project_packages_and_ignore_macros_types(self):
+        self.write("Cargo.toml", '[package]\nname = "demo"\n')
+        self.write("src/lib.rs", "pub struct Widget;\n/// Root error.\npub type Result<T> = T;\n")
+        self.write(
+            "src/error.rs",
+            "/// Error.\npub enum Error { A }\n#[macro_export]\nmacro_rules! errinput {\n    () => {};\n}\n",
+        )
+        self.write("src/sql/mod.rs", "//! SQL module.\npub mod types;\n")
+        self.write("src/sql/types/mod.rs", "//! SQL types.\npub struct Row;\n")
+        self.write(
+            "src/encoding/mod.rs",
+            "//! Encoding module.\npub mod bincode;\npub trait Value {}\n",
+        )
+        path = self.write(
+            "src/encoding/bincode.rs",
+            "use crate::errinput;\n"
+            "use crate::Widget;\n"
+            "use crate::error::Result;\n"
+            "use crate::encoding::{self, Value};\n"
+            "use crate::sql::types::Row;\n"
+            "use demo::sql::types::Row as DemoRow;\n"
+            "use serde::Serialize;\n"
+            "pub fn encode() {}\n",
+        )
+        module = languages.get("rust").adapt(
+            self.tmp.name,
+            path,
+            languages.get("rust").parse(path),
+            languages.get("rust").tree_context(self.tmp.name),
+        )
+        self.assertEqual(module.depends_on, {"src": 1, "src::sql::types": 2})
+
+    def test_package_summary_prefers_mod_and_lib_docs_over_first_file(self):
+        self.write("Cargo.toml", '[package]\nname = "demo"\n')
+        self.write("src/lib.rs", '#![doc = "Crate doc."]\n')
+        self.write("src/a.rs", "//! Wrong file.\npub struct A;\n")
+        self.write("src/pkg/mod.rs", "//! Module doc.\npub mod inner;\n")
+        self.write("src/pkg/inner.rs", "//! Inner doc.\npub struct Inner;\n")
+        self.write("src/other/a.rs", "//! First file.\npub struct A;\n")
+        self.write("src/other/b.rs", "pub struct B;\n")
+        inventory = languages.get("rust").analyze(self.tmp.name)
+        self.assertEqual(inventory["packages"]["src"]["summary"], "Crate doc.")
+        self.assertEqual(inventory["packages"]["src::pkg"]["summary"], "Module doc.")
+        self.assertEqual(inventory["packages"]["src::other"]["summary"], "")
 
 
 class CallPathTest(unittest.TestCase):
@@ -802,6 +1176,24 @@ class JavaScannerEdgeTest(unittest.TestCase):
         self.assertEqual(
             self.java._assert_parts('v > 0 ? a : b : "msg"'), ("v > 0 ? a : b", '"msg"')
         )
+
+    def test_interface_methods_without_public_are_still_api_entries(self):
+        text = (
+            "package a;\npublic interface Policy {\n"
+            "    boolean accept(Object widget);\n"
+            '    default String label() { return "p"; }\n'
+            '    private String hidden() { return "h"; }\n'
+            "}\n"
+        )
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        path = os.path.join(self.tmp.name, "Policy.java")
+        with open(path, "w", encoding="utf-8") as fh:
+            fh.write(text)
+        unit = languages.get("java").parse(path).units[0]
+        self.assertEqual(unit.api, ["accept", "label"])
+        self.assertEqual(set(unit.api_lines), {"accept", "label"})
+        self.assertNotIn("hidden", unit.api)
 
 
 if __name__ == "__main__":

@@ -153,7 +153,7 @@ class IsolationTest(unittest.TestCase):
         import _netguard
 
         with self.assertRaises(_netguard.BlockedNetwork):
-            socket.create_connection(("api.deepseek.com", 443), timeout=0.01)
+            socket.create_connection(("api.example.invalid", 443), timeout=0.01)
 
     def test_a_mock_provider_still_answers(self):
         llm = _fixture.load_module(BOOK_ROOT, "_llm")

@@ -20,6 +20,7 @@
      },
      "file": "widget.py",
      "kind": "class",
+     "line": 6,
      "lines": 9,
      "name": "Widget",
      "public": true,
@@ -36,6 +37,7 @@
      },
      "file": "widget.py",
      "kind": "function",
+     "line": 17,
      "lines": 5,
      "name": "build",
      "public": true,
@@ -44,7 +46,9 @@
      "summary": "Build a widget and run the engine on it."
     }
    ],
-   "depends_on": {},
+   "depends_on": {
+    "pkg.core": 1
+   },
    "failures": [],
    "files": 2,
    "invariants": [],
@@ -68,6 +72,7 @@
      },
      "file": "engine.py",
      "kind": "class",
+     "line": 6,
      "lines": 6,
      "name": "Engine",
      "public": true,
@@ -84,6 +89,7 @@
      },
      "file": "engine.py",
      "kind": "function",
+     "line": 14,
      "lines": 4,
      "name": "count",
      "public": true,
@@ -100,6 +106,7 @@
      },
      "file": "engine.py",
      "kind": "function",
+     "line": 25,
      "lines": 3,
      "name": "fail",
      "public": true,
@@ -116,6 +123,7 @@
      },
      "file": "engine.py",
      "kind": "function",
+     "line": 21,
      "lines": 2,
      "name": "direct",
      "public": true,

@@ -84,6 +84,21 @@ class AliasesTest(unittest.TestCase):
         entries = {key: action for key, action, _label in menu.entries(menu.SOURCE_SCREEN)}
         self.assertEqual(entries.get("4"), "plan-chapters")
 
+    def test_the_source_screen_offers_standalone_longform_review(self):
+        entries = {key: action for key, action, _label in menu.entries(menu.SOURCE_SCREEN)}
+        self.assertEqual(entries.get("5"), "longform-review")
+        self.assertTrue(menu.is_llm("longform-review"))
+
+    def test_the_config_screen_offers_template_sync(self):
+        entries = {key: action for key, action, _label in menu.entries("config")}
+        self.assertEqual(entries.get("6"), "sync-templates")
+
+    def test_the_library_screen_offers_rebuild_book(self):
+        entries = {key: action for key, action, _label in menu.entries("library")}
+        self.assertEqual(entries.get("5"), "rebuild-book")
+        self.assertEqual(menu.resolve("library", "B"), "5")
+        self.assertEqual(menu.display_key("library", "5"), "5/B")
+
     def test_the_display_shows_the_letter_next_to_the_digit(self):
         self.assertEqual(menu.display_key("main", "1"), "1/A")
         self.assertEqual(menu.display_key("library", "2"), "2/N")
@@ -116,14 +131,18 @@ class AliasesTest(unittest.TestCase):
         self.assertEqual(menu.opens_screen(menu.OPEN_PREFIX + "quality"), "quality")
         self.assertIsNone(menu.opens_screen("build"))
         self.assertTrue(menu.needs_confirmation("deliver-all"))
+        self.assertTrue(menu.needs_confirmation("rebuild-book"))
         self.assertFalse(menu.needs_confirmation("build"))
         self.assertTrue(menu.is_llm("llm-ask"))
         self.assertTrue(menu.is_llm("replan-chapters"))
         self.assertTrue(menu.is_llm("plan-chapters"))
+        self.assertFalse(menu.is_llm("analyze"))
         self.assertFalse(menu.is_llm("build"))
+        self.assertNotIn("analyze", menu.LLM_ACTIONS)
 
     def test_default_yes_reports_whether_the_action_is_declared(self):
         self.assertTrue(menu.default_yes("deliver-all"))
+        self.assertFalse(menu.default_yes("rebuild-book"))
         self.assertFalse(menu.default_yes("check"))
 
     def test_an_outcome_cannot_be_edited_after_the_fact(self):

@@ -23,6 +23,7 @@ import os
 import sys
 import tempfile
 import unittest
+from unittest import mock
 
 TAGS = ("layer:infra", "tier:fast")
 
@@ -37,6 +38,7 @@ GOLDEN = os.path.join(FIXTURES, "golden")
 LANGS_DIR = os.path.join(TOOLS_DIR, "ingest", "languages")
 
 languages = importlib.import_module("ingest.languages")
+_config = importlib.import_module("lib._config")
 UNIT_KEYS = {
     "name",
     "file",
@@ -80,8 +82,11 @@ def _cases() -> list[tuple[str, str, str, str]]:
 class LanguageInventoryGoldenTest(unittest.TestCase):
     def analyze(self, language: str, directory: str) -> dict:
         # No chdir here: the digest reads no config lazily under a temporary cwd, and
-        # the inventory itself is cwd-independent after the path normalization.
-        inventory = languages.get(language).analyze(directory)
+        # the inventory itself is cwd-independent after the path normalization. Pin the
+        # package prefix to the fixtures' own namespace so an active book's `[sources]`
+        # cannot change the golden output.
+        with mock.patch.dict(_config.SOURCES, {"package_prefix": "org.example"}):
+            inventory = languages.get(language).analyze(directory)
         inventory.pop("root", None)
         return inventory
 

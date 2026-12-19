@@ -249,6 +249,37 @@ class StyleSchemaTemplateAndLimitTest(unittest.TestCase):
         with mock.patch.object(self.mod._config, "templates", return_value={}):
             problems = self.mod._check_templates({})
         self.assertNotIn("templates.deep_dive must be a list of strings", problems)
+        self.assertFalse([p for p in problems if "overview_" in p], problems)
+
+    def test_the_overview_templates_are_accepted_and_validated(self):
+        templates = {
+            "map_intro": "第{num}章覆盖 {pkgs} 个包。",
+            "types_intro": "每包取前 {take} 个类型。",
+            "api_intro": "共 {rows} 条坐标。",
+            "path_intro": "先读 {top}。",
+            "overview_intro": "全书 {pkgs} 个包、{files} 文件、{lines} 行。",
+            "overview_architecture_intro": "如图 {figure} 所示，{pkgs} 个包。",
+            "overview_data_model_intro": "如图 {figure} 所示，{units} 个类型。",
+            "overview_flow_intro": "如图 {figure} 所示，{paths} 条路径。",
+            "flows_intro": "本节沿 {paths} 条路径梳理流程。",
+            "tradeoffs_intro": "本节围绕 {units} 个单元与 {deps} 条依赖归纳权衡。",
+            "deep_dive": ["- {top}"],
+        }
+        with mock.patch.object(self.mod._config, "templates", return_value=templates):
+            self.assertEqual(self.mod._check_templates({}), [])
+        templates["overview_intro"] = "no placeholder"
+        with mock.patch.object(self.mod._config, "templates", return_value=templates):
+            problems = self.mod._check_templates({})
+        self.assertIn(
+            "templates.overview_intro must be a template string with placeholders", problems
+        )
+        templates["overview_intro"] = "全书 {pkgs} 个包。"
+        templates["tradeoffs_intro"] = "no placeholder"
+        with mock.patch.object(self.mod._config, "templates", return_value=templates):
+            problems = self.mod._check_templates({})
+        self.assertIn(
+            "templates.tradeoffs_intro must be a template string with placeholders", problems
+        )
 
     def test_a_limit_entry_that_is_not_a_mapping_is_named(self):
         self.assertEqual(

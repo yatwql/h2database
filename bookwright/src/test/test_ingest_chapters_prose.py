@@ -44,6 +44,13 @@ class ProseSwitchTest(unittest.TestCase):
         self.complete.start()
         self.addCleanup(self.complete.stop)
 
+    def test_exercises_for_a_unitless_package_do_not_invent_symbols(self):
+        lines = self.body.exercise_block(2, [("src", {"key_classes": []})])
+        text = "\n".join(lines)
+        self.assertNotIn("主入口", text)
+        self.assertNotIn("相邻工具类型", text)
+        self.assertIn("`src`", text)
+
     def drafted(self, reply: str, rules: dict, kind: str = "summary") -> str:
         """The prose that comes back when the task's rules are the ones passed in."""
         self.reply = reply
@@ -86,6 +93,24 @@ class ProseSwitchTest(unittest.TestCase):
     def test_summary_uses_the_summary_scenario(self):
         self.body.prose("summary", "确定性小结", enabled=True, pkgs=3, lines="100", top="org.x")
         self.assertEqual(self.calls, ["summary"])
+
+    def test_architecture_uses_the_chapter_draft_scenario(self):
+        text = self.drafted(
+            "架构综述。", {"single_paragraph": True, "max_chars": 600}, kind="architecture"
+        )
+        self.assertEqual(text, "架构综述。")
+        self.assertEqual(self.calls, ["chapter-draft"])
+
+    def test_flows_and_tradeoffs_use_the_chapter_draft_scenario(self):
+        text = self.drafted(
+            "流程综述。", {"single_paragraph": True, "max_chars": 600}, kind="flows"
+        )
+        self.assertEqual(text, "流程综述。")
+        text = self.drafted(
+            "权衡综述。", {"single_paragraph": True, "max_chars": 600}, kind="tradeoffs"
+        )
+        self.assertEqual(text, "权衡综述。")
+        self.assertEqual(self.calls, ["chapter-draft", "chapter-draft"])
 
     def test_provider_failure_falls_back_with_a_warning(self):
         with mock.patch.object(self.llm, "complete", side_effect=self.llm.LLMError("down")):
@@ -143,6 +168,105 @@ class ProseSwitchTest(unittest.TestCase):
         self.assertEqual(draft.call_args.kwargs["anchors"], "src/Widget.java:3")
         self.assertIn("excerpt", draft.call_args.kwargs)
 
+    def test_walkthrough_depth_reads_the_generation_budget(self):
+        units = [
+            {
+                "name": f"Widget{index}",
+                "kind": "type",
+                "lines": 100 - index,
+                "public_methods": 2,
+                "api": ["run"],
+                "api_lines": {"run": 3},
+                "rel": f"src/Widget{index}.java",
+                "summary": "widget",
+            }
+            for index in range(7)
+        ]
+        packages = [("pkg.core", {"key_classes": units})]
+        with (
+            mock.patch.object(self.body, "prose_enabled", return_value=True),
+            mock.patch.object(self.body, "_source_excerpt", return_value="class Widget {}"),
+            mock.patch.object(self.body, "prose", return_value="段") as draft,
+            mock.patch.object(self.body, "_generation", return_value={"max_walkthrough_units": 5}),
+        ):
+            got = self.body._walkthrough_paragraphs(1, packages)
+        self.assertEqual(len(got), 5)
+        self.assertEqual(draft.call_count, 5)
+
+    def test_walkthrough_default_depth_is_six(self):
+        units = [
+            {
+                "name": f"Widget{index}",
+                "kind": "type",
+                "lines": 100 - index,
+                "public_methods": 2,
+                "api": ["run"],
+                "api_lines": {"run": 3},
+                "rel": f"src/Widget{index}.java",
+                "summary": "widget",
+            }
+            for index in range(8)
+        ]
+        packages = [("pkg.core", {"key_classes": units})]
+        with (
+            mock.patch.object(self.body, "prose_enabled", return_value=True),
+            mock.patch.object(self.body, "_source_excerpt", return_value="class Widget {}"),
+            mock.patch.object(self.body, "prose", return_value="段") as draft,
+            mock.patch.object(self.body, "_generation", return_value={}),
+        ):
+            got = self.body._walkthrough_paragraphs(1, packages)
+        self.assertEqual(len(got), 6)
+        self.assertEqual(draft.call_count, 6)
+
+    def test_walkthrough_skips_test_and_constant_units_for_the_substantive_type(self):
+        packages = [
+            (
+                "pkg.core",
+                {
+                    "key_classes": [
+                        {
+                            "name": "HugeConst",
+                            "kind": "const",
+                            "lines": 500,
+                            "file": "consts.go",
+                            "summary": "constant",
+                        },
+                        {
+                            "name": "TestEngine",
+                            "kind": "function",
+                            "lines": 900,
+                            "file": "engine_test.go",
+                            "rel": "pkg/engine_test.go",
+                            "summary": "tests",
+                            "public_methods": 4,
+                            "api": ["TestOpen"],
+                            "api_lines": {"TestOpen": 4},
+                        },
+                        {
+                            "name": "Engine",
+                            "kind": "type",
+                            "lines": 30,
+                            "public_methods": 2,
+                            "api": ["Open"],
+                            "api_lines": {"Open": 12},
+                            "rel": "pkg/engine.go",
+                            "summary": "Engine runs work.",
+                        },
+                    ]
+                },
+            )
+        ]
+        with (
+            mock.patch.object(self.body, "prose_enabled", return_value=True),
+            mock.patch.object(self.body, "_source_excerpt", return_value="type Engine struct {}"),
+            mock.patch.object(self.body, "prose", return_value="一段精读") as draft,
+        ):
+            self.body._walkthrough_paragraphs(1, packages)
+        called = [call.kwargs["cls"] for call in draft.call_args_list]
+        self.assertEqual(called, ["Engine"])
+        self.assertEqual(draft.call_args.kwargs["symbols"], "Engine.Open")
+        self.assertEqual(draft.call_args.kwargs["anchors"], "pkg/engine.go:12")
+
 
 class ProsePromptTest(unittest.TestCase):
     def setUp(self):
@@ -160,6 +284,60 @@ class ProsePromptTest(unittest.TestCase):
     def test_summary_prompt_names_the_main_package(self):
         prompt = self.body._prose_prompt("summary", {"pkgs": 2, "lines": "80", "top": "org.x.core"})
         self.assertIn("org.x.core", prompt)
+
+    def test_architecture_prompt_requires_symbol_or_coordinate_citations(self):
+        prompt = self.body._prose_prompt(
+            "architecture",
+            {
+                "chapter": "第2章 核心模块",
+                "pkgs": 2,
+                "lines": "80",
+                "roles": "org.x.core=核心层",
+                "units": "org.x.core@Engine",
+                "paths": "Command.run → Engine.start",
+                "invariants": "assert @ org/x/Engine.java:22",
+                "failures": "panic @ org/x/Engine.java:20",
+                "symbols": "Engine.start",
+                "anchors": "org/x/Engine.java:8",
+                "excerpts": "class Engine {}",
+            },
+        )
+        for fact in ("第2章 核心模块", "Engine.start", "org/x/Engine.java:8"):
+            self.assertIn(fact, prompt)
+        self.assertTrue(
+            "architecture" in prompt.lower() or "Cite at least one" in prompt,
+            prompt,
+        )
+
+    def test_flows_and_tradeoffs_prompts_require_citations_and_evidence(self):
+        facts = {
+            "chapter": "第2章 核心模块",
+            "pkgs": 2,
+            "lines": "80",
+            "roles": "org.x.core=核心层",
+            "units": "org.x.core@Engine",
+            "paths": "Command.run → Engine.start",
+            "dependencies": "org.x.cli→org.x.core（核心层，3 次）",
+            "invariants": "assert @ org/x/Engine.java:22",
+            "failures": "panic @ org/x/Engine.java:20",
+            "symbols": "Engine.start",
+            "anchors": "org/x/Engine.java:8",
+            "excerpts": "class Engine {}",
+        }
+        for kind in ("flows", "tradeoffs"):
+            with self.subTest(kind=kind):
+                prompt = self.body._prose_prompt(kind, facts)
+                for fact in (
+                    "第2章 核心模块",
+                    "Engine.start",
+                    "org/x/Engine.java:8",
+                    "org.x.cli→org.x.core",
+                ):
+                    self.assertIn(fact, prompt)
+                self.assertTrue(
+                    "Cite at least one" in prompt or "符号或源码坐标" in prompt,
+                    prompt,
+                )
 
 
 class IngestSwitchConfigTest(unittest.TestCase):
@@ -213,6 +391,63 @@ class LlmSkipNoticeTest(unittest.TestCase):
         with redirect_stdout(buffer):
             self.chapters.main([])
         self.assertNotIn("LLM 未介入", buffer.getvalue())
+
+
+class DeterministicPurityTest(unittest.TestCase):
+    """`--no-llm` wins over `[llm].ingest_prose = true`; the explicit LLM flag still drafts."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.root = _fixture.build_book(self.tmp.name)
+        path = os.path.join(self.root, "data", "book", "book.toml")
+        with open(path, encoding="utf-8") as fh:
+            text = fh.read()
+        with open(path, "w", encoding="utf-8") as fh:
+            fh.write(text.replace("[llm]", "[llm]\ningest_prose = true", 1))
+        self.chapters = _fixture.load_module(self.root, "chapters")
+        state = os.path.join(self.root, "data", "state")
+        os.makedirs(state, exist_ok=True)
+        chapter = {"file": "ch1-test.md", "source_lines": 10, "packages": {}}
+        with open(os.path.join(state, "source-inventory.json"), "w", encoding="utf-8") as fh:
+            json.dump({"packages": {}}, fh)
+        with open(os.path.join(state, "outline.json"), "w", encoding="utf-8") as fh:
+            json.dump({"chapters": [chapter]}, fh)
+        manuscript = os.path.join(self.root, "data", "manuscript", "ch1-test.md")
+        if os.path.isfile(manuscript):
+            os.remove(manuscript)
+
+    def test_no_llm_makes_zero_provider_calls_even_with_ingest_prose_true(self):
+        calls: list[str] = []
+        with (
+            redirect_stdout(io.StringIO()),
+            mock.patch("lib._llm.complete", side_effect=lambda *a, **k: calls.append("call") or ""),
+        ):
+            code = self.chapters.main(["--no-llm", "--force"])
+        self.assertEqual(code, 0)
+        self.assertEqual(calls, [])
+
+    def test_llm_flag_still_enables_prose_when_config_is_off(self):
+        path = os.path.join(self.root, "data", "book", "book.toml")
+        with open(path, encoding="utf-8") as fh:
+            text = fh.read()
+        with open(path, "w", encoding="utf-8") as fh:
+            fh.write(text.replace("ingest_prose = true", "ingest_prose = false", 1))
+        calls: list[str] = []
+        with (
+            redirect_stdout(io.StringIO()),
+            mock.patch("lib._llm.complete", side_effect=lambda *a, **k: calls.append("call") or ""),
+        ):
+            code = self.chapters.main(["--llm", "--force"])
+        self.assertEqual(code, 0)
+        self.assertGreater(len(calls), 0)
+
+    def test_llm_and_no_llm_together_are_refused(self):
+        err = io.StringIO()
+        with redirect_stdout(io.StringIO()), redirect_stderr(err):
+            code = self.chapters.main(["--llm", "--no-llm"])
+        self.assertEqual(code, 2)
+        self.assertIn("不能同时使用", err.getvalue())
 
 
 if __name__ == "__main__":

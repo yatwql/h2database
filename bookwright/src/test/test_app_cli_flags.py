@@ -56,6 +56,22 @@ class CliSwitchTest(unittest.TestCase):
         self.cli.main(["analyze", "--force"])
         self.assertEqual(self.switches(), {"force": True, "refresh": False})
 
+    def test_sync_templates_passes_its_force_switch(self):
+        self.cli.main(["sync-templates"])
+        self.assertEqual(self.calls[0][0], "sync-templates")
+        self.assertEqual(self.switches(), {"force": False})
+        self.calls.clear()
+        self.cli.main(["sync-templates", "--force"])
+        self.assertEqual(self.switches(), {"force": True})
+
+    def test_rebuild_book_passes_its_force_switch(self):
+        self.cli.main(["rebuild-book", "--book", self.root])
+        self.assertEqual(self.calls[0][0], "rebuild-book")
+        self.assertEqual(self.switches(), {"force": False})
+        self.calls.clear()
+        self.cli.main(["rebuild-book", "--book", self.root, "--force"])
+        self.assertEqual(self.switches(), {"force": True})
+
     def test_a_name_switch_that_means_nothing_here_is_refused_before_any_action(self):
         for argv in (["snapshot-list", "--suffix"], ["build", "--snapshot-label", "june"]):
             with self.subTest(argv=argv):
@@ -72,9 +88,23 @@ class CliSwitchTest(unittest.TestCase):
         self.assertEqual(code, 2)
         self.assertEqual(self.calls, [])
 
+    def test_longform_review_reaches_the_shared_action(self):
+        self.cli.main(["longform-review"])
+        self.assertEqual(self.calls[0][0], "longform-review")
+        self.assertEqual(self.switches(), {})
+
     def test_plain_analyze_passes_both_switches_off(self):
         self.cli.main(["analyze"])
         self.assertEqual(self.switches(), {"force": False, "refresh": False})
+
+    def test_main_starts_and_logs_the_llm_session_on_exit(self):
+        with (
+            mock.patch.object(self.cli._llm, "session_start") as start,
+            mock.patch.object(self.cli._llm, "log_session_usage") as logged,
+        ):
+            self.cli.main(["analyze"])
+        start.assert_called_once()
+        logged.assert_called_once()
 
     def test_every_action_carries_the_resolved_book(self):
         self.cli.main(["analyze"])
@@ -86,6 +116,22 @@ class CliSwitchTest(unittest.TestCase):
         self.calls.clear()
         self.cli.main(["analyze", "--book", other])
         self.assertEqual(self.calls[0][1]["book"], other)
+
+    def test_the_session_ledger_follows_the_named_book(self):
+        other = _fixture.build_book(os.path.join(self.tmp.name, "other-ledger", "book"))
+        self.calls.clear()
+        cursor: dict = {}
+        original = self.cli._llm.session_start
+
+        def capture():
+            cursor["value"] = original()
+            return cursor["value"]
+
+        with mock.patch.object(self.cli._llm, "session_start", side_effect=capture):
+            self.cli.main(["analyze", "--book", other])
+        path, _line = cursor["value"]
+        self.assertEqual(path, os.path.join(other, "data", "state", "llm-usage.jsonl"))
+        self.assertNotEqual(path, os.path.join(self.root, "data", "state", "llm-usage.jsonl"))
 
     def test_a_directory_without_book_toml_is_refused(self):
         empty = os.path.join(self.tmp.name, "empty")

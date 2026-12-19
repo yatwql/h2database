@@ -286,7 +286,7 @@ class ScaffoldBranchesTest(unittest.TestCase):
     def test_a_book_scaffolded_before_the_toolchain_table_uses_the_tree_default(self):
         """A book with no `[toolchain] book_vocabulary` is not broken: the tree states it."""
         older = self.target("older-book")
-        legacy = self.mod.BOOK_TOML_TEMPLATE.split("[toolchain]")[0]
+        legacy = self.mod.book_toml_template().split("[toolchain]")[0]
         with mock.patch.object(self.mod, "BOOK_TOML_TEMPLATE", legacy):
             self.mod.scaffold(older, "旧书", "zh", False)
         path = os.path.join(older, "data", "config", "base.json")
@@ -437,12 +437,196 @@ class NewBookDefaultsTest(unittest.TestCase):
 
         prompt = importlib.import_module("lib._llm_prompts")
         previous = importlib.import_module("lib._config").current()
+        previous_root = os.environ.get("BOOK_ROOT")
         try:
             _fixture.refresh_config(self.book)
             text = prompt.render("lead", {"pkgs": 1, "lines": 2, "title": "t"})
             self.assertIn("本章导读", text)
         finally:
             importlib.import_module("lib._config").reset(previous)
+            if previous_root is None:
+                os.environ.pop("BOOK_ROOT", None)
+            else:
+                os.environ["BOOK_ROOT"] = previous_root
+
+
+class DefaultPackageTest(unittest.TestCase):
+    """New books come from the consolidated default package, never a specific book."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.root = _fixture.build_book(self.tmp.name)
+        self.mod = _fixture.load_module(self.root, "scaffold")
+        self.defaults = self.mod._config.default_path("")
+
+    def test_new_books_inherit_the_architecture_overview_and_depth_defaults(self):
+        target = os.path.join(self.tmp.name, "architecture-defaults")
+        self.mod.scaffold(target, "新书", "zh", False)
+        with open(os.path.join(target, "data", "book", "book.toml"), encoding="utf-8") as fh:
+            book = fh.read()
+        self.assertIn("[llm_tasks.tasks.architecture]", book)
+        self.assertIn("max_chars = 1200", book)
+        self.assertIn("[llm_tasks.tasks.flows]", book)
+        self.assertIn("[llm_tasks.tasks.tradeoffs]", book)
+        self.assertIn("max_chars = 1600", book)
+        with open(os.path.join(target, "data", "config", "style.json"), encoding="utf-8") as fh:
+            style = json.load(fh)
+        self.assertEqual(style["generation"]["max_classes_per_package"], 6)
+        self.assertEqual(style["generation"]["max_walkthrough_units"], 6)
+        self.assertEqual(style["generation"]["max_flow_paths"], 8)
+        with open(os.path.join(target, "data", "language", "zh.json"), encoding="utf-8") as fh:
+            language = json.load(fh)
+        self.assertIn("architecture", language["prompts"])
+        self.assertIn("flows", language["prompts"])
+        self.assertIn("tradeoffs", language["prompts"])
+        self.assertIn("300-1200", language["prompts"]["section"])
+        self.assertIn("架构叙事", language["prompts"]["plan"])
+        with open(
+            os.path.join(target, "data", "templates", "templates.toml"), encoding="utf-8"
+        ) as fh:
+            templates = fh.read()
+        for key in (
+            "overview_intro",
+            "overview_architecture_intro",
+            "overview_data_model_intro",
+            "overview_flow_intro",
+            "flows_intro",
+            "tradeoffs_intro",
+        ):
+            self.assertIn(key, templates)
+        self.assertIn("longform_review = true", book)
+        self.assertIn("longform_rounds = 1", book)
+        self.assertIn("template_version = 5", book)
+
+    def test_the_packaged_default_package_is_complete(self):
+        for name in (
+            "base.json",
+            "style.json",
+            "templates.toml",
+            "book.toml.tmpl",
+            "config-schema.json",
+            "baselines/manifest.json",
+            "language/zh.json",
+        ):
+            with self.subTest(name=name):
+                self.assertTrue(os.path.isfile(os.path.join(self.defaults, name)))
+        with open(os.path.join(self.defaults, "book.toml.tmpl"), encoding="utf-8") as fh:
+            template = fh.read()
+        self.assertIn("{title}", template)
+        self.assertIn("[sources]", template)
+        self.assertNotIn('tools = "src/python"', template)
+
+    def test_a_new_book_gets_its_baseline_seeds_without_book_specific_data(self):
+        target = os.path.join(self.tmp.name, "seeded")
+        created = self.mod.scaffold(target, "新书", "zh", False)
+        manifest = self.mod.baseline_manifest()
+        self.assertTrue(manifest["seeds"])
+        self.assertEqual(manifest["schema"], 1)
+        for seed in manifest["seeds"]:
+            rel = f"baselines/{seed['file']}"
+            self.assertIn(rel, created)
+            with open(os.path.join(target, rel), encoding="utf-8") as fh:
+                payload = json.load(fh)
+            self.assertEqual(payload["schema"], 1)
+            self.assertEqual(payload["gate"], seed["gate"])
+            self.assertEqual(payload["kind"], seed["kind"])
+            self.assertEqual(payload["keyed_by"], seed["keyed_by"])
+            for key, value in seed["data"].items():
+                self.assertEqual(payload[key], value)
+                self.assertIn(payload[key], ({}, [], ""))
+
+    def test_the_seed_manifest_covers_every_required_baseline_file(self):
+        import importlib
+
+        baselines = importlib.import_module("manuscript.baselines")
+        required = {
+            name
+            for name in baselines.KNOWN
+            if not baselines._is_legacy(name) and name not in baselines.EMPTY_OR_ABSENT
+        }
+        seed_names = {seed["file"] for seed in self.mod.baseline_seeds()}
+        self.assertEqual(required - seed_names, set())
+
+    def test_a_scaffolded_book_passes_the_baselines_check(self):
+        target = os.path.join(self.tmp.name, "baselines-clean")
+        self.mod.scaffold(target, "新书", "zh", False)
+        code, out = _fixture.run_inproc(target, "manuscript/baselines.py", "--check")
+        self.assertEqual(code, 0, out[-500:])
+
+    def test_the_book_template_is_read_lazily_not_at_import(self):
+        missing = os.path.join(self.tmp.name, "missing-book.tmpl")
+        with (
+            mock.patch.object(self.mod, "BOOK_TOML_TEMPLATE", None),
+            mock.patch.object(self.mod._config, "default_path", return_value=missing),
+            self.assertRaises(SystemExit) as caught,
+        ):
+            self.mod.book_toml_template()
+        self.assertIn("cannot read book template", str(caught.exception))
+
+    def test_the_book_template_is_read_from_the_default_package(self):
+        target = os.path.join(self.tmp.name, "templated")
+        self.mod.scaffold(target, "新书", "zh", False)
+        with open(os.path.join(target, "data", "book", "book.toml"), encoding="utf-8") as fh:
+            book = fh.read()
+        expected = os.path.join(self.defaults, "book.toml.tmpl")
+        with open(expected, encoding="utf-8") as fh:
+            template = fh.read()
+        self.assertIn('title = "新书"', book)
+        self.assertIn("[chapters.titles]", book)
+        self.assertIn("book_vocabulary = []", template)
+
+    def test_a_broken_baseline_manifest_is_refused_by_name(self):
+        with (
+            self.only_packaged("baselines/manifest.json", "{broken"),
+            self.assertRaises(SystemExit) as caught,
+        ):
+            self.mod.scaffold(os.path.join(self.tmp.name, "badseed"), "新书", "zh", False)
+        self.assertIn("invalid baseline manifest", str(caught.exception))
+
+    def only_packaged(self, name: str, text: str):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        target = os.path.join(folder.name, *name.split("/"))
+        os.makedirs(os.path.dirname(target), exist_ok=True)
+        with open(target, "w", encoding="utf-8") as fh:
+            fh.write(text)
+        real = self.mod._config.default_path
+
+        def resolve(*parts: str) -> str:
+            return target if os.path.join(*parts) == name else real(*parts)
+
+        return mock.patch.object(self.mod._config, "default_path", side_effect=resolve)
+
+    def test_a_scaffolded_book_passes_the_config_and_style_schema_gates(self):
+        target = os.path.join(self.tmp.name, "schema-clean")
+        self.mod.scaffold(target, "新书", "zh", False)
+        for script in ("audit/config_schema.py", "audit/style_schema.py"):
+            code, out = _fixture.run_inproc(target, script)
+            self.assertEqual(code, 0, f"{script}: {out[-400:]}")
+        # Prove each gate read the scaffolded book, not the tree default: one
+        # unregistered key in that book must turn the gate red.
+        base_path = os.path.join(target, "data", "config", "base.json")
+        with open(base_path, encoding="utf-8") as fh:
+            base = json.load(fh)
+        base["unregistered_probe"] = True
+        with open(base_path, "w", encoding="utf-8") as fh:
+            json.dump(base, fh, ensure_ascii=False)
+        code, out = _fixture.run_inproc(target, "audit/config_schema.py")
+        self.assertEqual(code, 1, out[-400:])
+        self.assertIn("unregistered_probe", out)
+        base.pop("unregistered_probe")
+        with open(base_path, "w", encoding="utf-8") as fh:
+            json.dump(base, fh, ensure_ascii=False)
+        style_path = os.path.join(target, "data", "config", "style.json")
+        with open(style_path, encoding="utf-8") as fh:
+            style = json.load(fh)
+        style["unregistered_probe"] = True
+        with open(style_path, "w", encoding="utf-8") as fh:
+            json.dump(style, fh, ensure_ascii=False)
+        code, out = _fixture.run_inproc(target, "audit/style_schema.py")
+        self.assertEqual(code, 1, out[-400:])
+        self.assertIn("unregistered_probe", out)
 
 
 class StaleBookCleanupTest(unittest.TestCase):

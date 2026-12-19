@@ -9,6 +9,7 @@ import os
 import shutil
 import tempfile
 import unittest
+from unittest import mock
 
 import _fixture
 
@@ -123,6 +124,16 @@ class BaselinePayloadTest(unittest.TestCase):
         with open(path, "w", encoding="utf-8") as handle:
             handle.write("[1, 2]")
         self.assertEqual(self.mod.load_at(path), {})
+
+    def test_a_scaffold_seed_reads_as_not_recorded(self):
+        path = self.path("captions.json")
+        with open(path, "w", encoding="utf-8") as handle:
+            handle.write(
+                json.dumps({"schema": 1, "gate": "captions", "accepted": [], "seeded": True})
+            )
+        self.assertEqual(self.mod.load_at(path), {})
+        with mock.patch.object(self.mod, "path_for", return_value=path):
+            self.assertIsNone(self.mod.load_counts("captions"))
 
 
 class ReviewerTest(unittest.TestCase):

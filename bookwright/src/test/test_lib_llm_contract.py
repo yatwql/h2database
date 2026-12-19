@@ -24,6 +24,27 @@ class ContractTest(FixtureCase):
         self.assertEqual(rules["max_chars"], 220)
         self.assertFalse(rules["allow_unknown_digits"])
 
+    def test_section_and_architecture_budgets_are_raised_for_deeper_prose(self):
+        contract = self.module("_llm_contract")
+        self.assertEqual(contract.contract("section")["max_chars"], 1200)
+        self.assertEqual(contract.contract("architecture")["min_chars"], 120)
+        self.assertEqual(contract.contract("architecture")["max_chars"], 1200)
+
+    def test_longform_flows_and_tradeoffs_have_substantial_budgets(self):
+        contract = self.module("_llm_contract")
+        for task in ("flows", "tradeoffs"):
+            rules = contract.contract(task)
+            self.assertGreaterEqual(rules["min_chars"], 400)
+            self.assertEqual(rules["max_chars"], 1600)
+            self.assertTrue(rules["single_paragraph"])
+            self.assertFalse(rules["allow_unknown_digits"])
+
+    def test_longform_budget_can_be_overridden_by_the_book(self):
+        self.append_book_toml("[llm_tasks.tasks.flows]\nmax_chars = 1200\n")
+        contract = self.module("_llm_contract")
+        self.assertEqual(contract.contract("flows")["max_chars"], 1200)
+        self.assertEqual(contract.contract("tradeoffs")["max_chars"], 1600)
+
     def test_a_book_override_wins_over_the_defaults(self):
         self.append_book_toml(
             "[llm_tasks.default]\nmin_chars = 5\n\n[llm_tasks.tasks.lead]\nmax_chars = 40\n"
@@ -123,6 +144,59 @@ class LedgerTest(FixtureCase):
 
 
 class ProseContractTest(FixtureCase):
+    def test_joined_reference_lists_are_checked_one_reference_at_a_time(self):
+        contract = self.module("_llm_contract")
+        facts = {
+            "symbols": "Engine.start、Job.run",
+            "anchors": "src/Engine.java:8、src/Job.java:3",
+        }
+        self.assertEqual(
+            contract.fact_references(facts),
+            ["Engine.start", "Job.run", "src/Engine.java:8", "src/Job.java:3"],
+        )
+        grounded = "流程由 Engine.start 发起并沿调用路径推进，说明组件协作与边界条件。"
+        self.assertEqual(contract.check("flows", grounded * 10, facts), [])
+        ungrounded = "流程说明组件协作与边界条件，但不引用任何符号或坐标。"
+        problems = contract.check("flows", ungrounded * 20, facts)
+        self.assertTrue(any("none of the facts" in problem for problem in problems))
+
+    def test_a_long_reply_whose_citation_is_in_the_tail_keeps_it_when_truncated(self):
+        body = self.module("chapter_body")
+        reply = "流程叙述说明组件协作与边界，" * 200 + " 依据 Engine.start 与 src/Engine.java:8。"
+        facts = {
+            "chapter": "第1章 示例",
+            "symbols": "Engine.start、Job.run",
+            "anchors": "src/Engine.java:8",
+        }
+        with mock.patch("lib._llm.complete", return_value=reply):
+            text = body.prose("flows", "确定性流程回退。", enabled=True, **facts)
+        self.assertNotEqual(text, "确定性流程回退。")
+        self.assertIn("Engine.start", text)
+        self.assertLessEqual(len(text), self.module("_llm_contract").contract("flows")["max_chars"])
+
+    def test_longform_drafts_must_cite_a_symbol_or_coordinate(self):
+        body = self.module("chapter_body")
+        facts = {
+            "chapter": "第1章 示例",
+            "symbols": "Engine.start",
+            "anchors": "src/Engine.java:8",
+        }
+        ungrounded = "流程叙述说明组件协作与边界，但不引用任何符号或坐标。" * 20
+        with mock.patch("lib._llm.complete", return_value=ungrounded):
+            text = body.prose("flows", "确定性流程回退。", enabled=True, **facts)
+        self.assertEqual(text, "确定性流程回退。")
+        invented = "流程叙述引用 Engine.start 与 src/Engine.java:8，并声称覆盖 9999 条路径。" * 12
+        with mock.patch("lib._llm.complete", return_value=invented):
+            text = body.prose("tradeoffs", "确定性权衡回退。", enabled=True, **facts)
+        self.assertEqual(text, "确定性权衡回退。")
+        grounded = (
+            "流程叙述引用 Engine.start 与 src/Engine.java:8，说明组件如何沿调用路径协作。" * 10
+        )
+        with mock.patch("lib._llm.complete", return_value=grounded):
+            text = body.prose("flows", "确定性流程回退。", enabled=True, **facts)
+        self.assertIn("Engine.start", text)
+        self.assertNotEqual(text, "确定性流程回退。")
+
     def test_a_draft_that_invents_a_number_falls_back_to_the_deterministic_text(self):
         body = self.module("chapter_body")
         reply = "本章覆盖 7 个包、9999 行实现，导读先给出规模。"

@@ -8,6 +8,7 @@ fixture chapter reaches on its own.
 
 from __future__ import annotations
 
+import json
 import os
 import tempfile
 import unittest
@@ -79,6 +80,13 @@ class PackageMapTest(SectionsCase):
         self.assertIn("其余 2 个包规模较小", text)
         self.assertIn("`org.example.p13`", text)
 
+    def test_an_empty_package_mapping_gets_an_empty_chapter_sentence(self):
+        text = "\n".join(self.body._map_sections(1, {}, self.ctx(1, {})))
+        self.assertIn("## 1.1 模块版图", text)
+        self.assertIn("本章暂无源码包可列出。", text)
+        self.assertNotIn("还有 0 个包", text)
+        self.assertNotIn("`—`", text)
+
     def test_a_package_without_key_classes_gets_no_type_table(self):
         packages = {
             "org.example.rich": package(300, classes=2),
@@ -126,6 +134,52 @@ class DeepDiveTemplateTest(SectionsCase):
         self.assertIn("- {not_a_fact}", text)
 
 
+class SinglePackageProseTest(SectionsCase):
+    def test_single_package_prose_has_no_duplicate_comparisons_or_unknown_prefix(self):
+        packages = {"org.example": package(80, summary="示例包")}
+        ctx = self.ctx(1, packages)
+        ctx["cross"] = ("2", "核心")
+        trade = self.body._tradeoff_sections(1, ctx, 2)
+        reading, _ = self.body._reading_sections(1, "2", "核心", ctx)
+        aspect = self.body._aspect_sections(1, ctx, 4)
+        checklist = self.body._checklist_sections(1, packages, ctx, 4)
+        deep = self.body._deep_dive_sections(1, ctx, 2)
+        mapping = self.body._map_sections(1, packages, ctx)
+        text = "\n".join(trade + reading + aspect + checklist + deep + mapping)
+        self.assertNotIn("unknown", text)
+        self.assertNotIn("还有 0 个包", text)
+        self.assertNotIn("`org.example` 与 `org.example`", text)
+        self.assertNotIn("与 `org.example`（", text)
+        self.assertNotIn("对照 `org.example`", text)
+
+    def test_single_package_types_intro_states_the_only_package(self):
+        packages = {"org.example": package(80, summary="示例包")}
+        with mock.patch.object(
+            self.body, "_generation", return_value={"max_classes_per_package": 4}
+        ):
+            text = "\n".join(self.body._map_sections(1, packages, self.ctx(1, packages)))
+        self.assertIn("## 1.2 核心类型", text)
+        self.assertIn("下表列出 `org.example` 的前 4 个类型", text)
+        self.assertNotIn("还有 0 个包", text)
+        self.assertIn("### 1.2.1 `org.example`", text)
+
+    def test_unknown_template_prefix_falls_back_without_leaking_unknown(self):
+        packages = {"org.example": package(80)}
+        ctx = self.ctx(1, packages)
+        self.assertEqual(ctx["facts"]["top"], "org.example")
+        with (
+            mock.patch.object(self.body, "_pkg_prefix", return_value="unknown"),
+            mock.patch.object(
+                self.body,
+                "_templates",
+                return_value={"deep_dive": ["- 依赖 {deps} 个{scope}包（{prefix}）"]},
+            ),
+        ):
+            text = "\n".join(self.body._deep_dive_sections(1, ctx, 2))
+        self.assertNotIn("unknown", text)
+        self.assertIn("外部依赖", text)
+
+
 class CombinedChapterFileTest(SectionsCase):
     """One file, two chapter numbers: packages split, titles cross-referenced."""
 
@@ -144,7 +198,10 @@ class CombinedChapterFileTest(SectionsCase):
         text = self.chapters.render_chapter(self.chapter(packages))
         self.assertIn("# 第3章 上半章", text)
         self.assertIn("# 第4章 下半章", text)
-        self.assertIn("详见第4章", text)
+        self.assertIn("详见第4章《下半章》", text)
+        # the last chapter in a file/table has no later chapter to point at
+        self.assertIn("详见第3章《上半章》", text)
+        self.assertNotIn("第5章", text)
 
     def test_a_leading_paragraph_without_the_quote_mark_still_reads_as_a_note(self):
         with mock.patch.object(self.body, "prose", return_value="导读只有一句话。"):
@@ -158,6 +215,47 @@ class CombinedChapterFileTest(SectionsCase):
             ),
             "",
         )
+
+
+class CrossChapterReferenceTest(SectionsCase):
+    """Generated `详见第N章《…》` pointers follow the whole book, not one file."""
+
+    def render(self, file: str, packages: dict) -> str:
+        return self.chapters.render_chapter(
+            {"file": file, "source_lines": 80, "packages": packages}
+        )
+
+    def test_next_chapter_title_comes_from_the_full_book_table(self):
+        first = self.render("ch1-test.md", {"org.example": package(80)})
+        second = self.render("ch2-test.md", {"org.example.core": package(80)})
+        self.assertIn("详见第2章《核心模块》", first)
+        self.assertNotIn("《示例总览》", first.split("详见第2章", 1)[1].splitlines()[0])
+        self.assertIn("详见第1章《示例总览》", second)
+        self.assertNotIn("第3章", second)
+
+    def test_every_generated_reference_resolves_to_an_existing_chapter(self):
+        import re
+
+        titles = {1: "示例总览", 2: "核心模块"}
+        for file, packages in (
+            ("ch1-test.md", {"org.example": package(80)}),
+            ("ch2-test.md", {"org.example.core": package(80)}),
+        ):
+            text = self.render(file, packages)
+            refs = re.findall(r"详见第(\d+)章《([^》]+)》", text)
+            self.assertGreaterEqual(len(refs), 2, (file, refs))
+            for number, title in refs:
+                self.assertEqual(titles.get(int(number)), title, (file, number, title))
+
+    def test_cross_index_and_further_reading_headings_do_not_collide(self):
+        import re
+
+        # ch2 carrying a package owned by ch1 renders the cross-index block too
+        text = self.render("ch2-test.md", {"org.example": package(80)})
+        headings = re.findall(r"(?m)^## (\S+) ", text)
+        self.assertEqual(len(headings), len(set(headings)), headings)
+        self.assertIn("跨章索引", text)
+        self.assertIn("延展阅读", text)
 
 
 class ApiSectionTest(SectionsCase):
@@ -183,6 +281,7 @@ class ApiSectionTest(SectionsCase):
     def test_a_coordinate_table_that_fits_promises_nothing_more(self):
         text = self.api_text(self.many_rows(2))
         self.assertIn("4 个公开入口的坐标全部列出", text)
+        self.assertIn("共 4 条坐标", text)
         self.assertNotIn("不在表内", text)
 
     def test_a_class_without_a_source_file_is_left_out_of_the_entry_table(self):
@@ -190,7 +289,37 @@ class ApiSectionTest(SectionsCase):
         packages["org.example"]["key_classes"][0]["rel"] = ""
         text = self.api_text(packages)
         self.assertNotIn("Widget0.run()", text)
-        self.assertIn("`org/example/...`", text)
+        self.assertNotIn("org/example/...", text)
+        self.assertIn("本章没有可列出的公开入口坐标。", text)
+        self.assertNotIn("下表把公开入口", text)
+        self.assertNotIn("条坐标", text)
+
+    def test_unit_surface_index_lists_every_public_substantive_unit(self):
+        package_info = package(80)
+        package_info["unit_surface"] = [
+            {
+                "unit": f"Widget{row}",
+                "kind": "type",
+                "rel": f"org/example/Widget{row}.java",
+                "line": row + 1,
+            }
+            for row in range(8)
+        ]
+        text = self.api_text({"org.example": package_info})
+        self.assertIn("## 1.3.3.1 实质单元索引", text)
+        for row in range(8):
+            self.assertIn(f"`Widget{row}`", text)
+            self.assertIn(f"org/example/Widget{row}.java:{row + 1}", text)
+
+    def test_private_units_never_fall_back_into_the_public_index(self):
+        package_info = package(80)
+        package_info["key_classes"] = [
+            {**package_info["key_classes"][0], "name": f"Hidden{row}", "public": False}
+            for row in range(8)
+        ]
+        text = self.api_text({"org.example": package_info})
+        self.assertNotIn("实质单元索引", text)
+        self.assertNotIn("本章公开的实质单元", text)
 
     def test_an_entry_without_a_line_number_keeps_the_file_coordinate(self):
         packages = {"org.example": package(80)}
@@ -324,8 +453,9 @@ class RiskSectionTest(SectionsCase):
         )
         self.assertIn("## 1.3.4 失败路径", text)
         self.assertIn("<!-- generated:failure -->", text)
-        self.assertIn("## 1.3.6 不变量", text)
+        self.assertIn("## 1.3.5 不变量", text)
         self.assertIn("<!-- generated:invariants -->", text)
+        self.assertNotIn("## 1.3.6", text)
 
     def test_a_chain_that_both_ends_are_in_the_tree_gets_its_own_block(self):
         paths = [
@@ -552,6 +682,478 @@ class LeadSectionEdgesTest(unittest.TestCase):
             self.lead._glossary, "aliases", return_value={"多版本映射": "MVMap"}
         ):
             self.assertEqual(self.lead.term_pair("MVMap"), "多版本映射（MVMap）")
+
+
+def figure_packages(lines: int = 120) -> dict:
+    """A chapter with two packages, two types and a call path for diagram tests."""
+    return {
+        "org.example.cli": {
+            "lines": lines,
+            "files": 2,
+            "summary": "命令行入口",
+            "depends_on": {"org.example.core": 3},
+            "key_classes": [
+                {
+                    "name": "Command",
+                    "kind": "type",
+                    "lines": 30,
+                    "public_methods": 2,
+                    "summary": "命令行入口",
+                    "rel": "org/example/cli/Command.java",
+                    "api": ["run"],
+                    "api_lines": {"run": 3},
+                }
+            ],
+            "paths": [
+                {
+                    "entry": "Command.run",
+                    "entry_rel": "org/example/cli/Command.java",
+                    "entry_line": 3,
+                    "sink": "Engine.start",
+                    "sink_rel": "org/example/core/Engine.java",
+                    "sink_line": 8,
+                    "hops": 2,
+                }
+            ],
+        },
+        "org.example.core": {
+            "lines": lines * 2,
+            "files": 3,
+            "summary": "核心引擎",
+            "depends_on": {},
+            "key_classes": [
+                {
+                    "name": "Engine",
+                    "kind": "type",
+                    "lines": 90,
+                    "public_methods": 4,
+                    "summary": "核心引擎",
+                    "rel": "org/example/core/Engine.java",
+                    "api": ["start"],
+                    "api_lines": {"start": 8},
+                },
+                {
+                    "name": "Job",
+                    "kind": "type",
+                    "lines": 40,
+                    "public_methods": 1,
+                    "summary": "作业",
+                    "rel": "org/example/core/Job.java",
+                    "api": ["run"],
+                    "api_lines": {"run": 4},
+                },
+            ],
+            "paths": [
+                {
+                    "entry": "Engine.start",
+                    "entry_rel": "org/example/core/Engine.java",
+                    "entry_line": 8,
+                    "sink": "Job.run",
+                    "sink_rel": "org/example/core/Job.java",
+                    "sink_line": 4,
+                    "hops": 1,
+                }
+            ],
+        },
+    }
+
+
+class ArchitectureFiguresInChapterTest(SectionsCase):
+    def render(self, packages: dict) -> str:
+        return self.chapters.render_chapter(
+            {"file": "ch1-test.md", "source_lines": 300, "packages": packages}
+        )
+
+    def test_generated_chapter_carries_three_captioned_diagrams(self):
+        text = self.render(figure_packages())
+        for block in ("architecture-map", "data-model", "call-flow"):
+            self.assertIn(f"<!-- generated:{block} -->", text)
+        self.assertIn("**图 1-1: 展示模块分层与包依赖关系**", text)
+        self.assertIn("**图 1-2: 展示核心类型与调用协作关系**", text)
+        self.assertIn("**图 1-3: 展示关键入口的调用路径**", text)
+        for number in (1, 2, 3):
+            self.assertIn(f"如图 1-{number} 所示", text)
+        for fact in (
+            "org.example.cli",
+            "org.example.core",
+            "Engine",
+            "Command.run",
+            "org/example/core/Engine.java:8",
+            "──3──▶",
+        ):
+            self.assertIn(fact, text)
+        self.assertNotIn("unknown", text)
+        self.assertIn("<!-- 示意：", text)
+        self.assertIn("<!-- 围栏 ch1:1-1 -->", text)
+
+    def test_the_rendered_diagrams_are_deterministic(self):
+        packages = figure_packages()
+        self.assertEqual(self.render(packages), self.render(packages))
+
+    def test_the_skeleton_offers_the_new_block_names(self):
+        text = self.render(figure_packages())
+        names = self.chapters.factblocks.blocks_from_skeleton(text)
+        self.assertIn("architecture-map", names)
+        self.assertIn("data-model", names)
+        self.assertIn("call-flow", names)
+
+    def test_refresh_facts_updates_diagrams_and_keeps_handwritten_prose(self):
+        factblocks = _fixture.load_module(self.root, "factblocks")
+        old = self.render(figure_packages(120))
+        old = old.replace(
+            "## 1.1 模块版图", "手写正文，刷新时一个字都不该动。\n\n## 1.1 模块版图", 1
+        )
+        fresh = self.render(figure_packages(240))
+        result = factblocks.refresh_blocks(old, fresh)
+        self.assertIsNotNone(result)
+        refreshed, removed, added = result
+        self.assertGreater(removed + added, 0)
+        self.assertIn("手写正文，刷新时一个字都不该动。", refreshed)
+        self.assertIn("240 行", refreshed)
+        self.assertNotIn(
+            "120 行", refreshed.split("generated:architecture-map")[1].split("/generated")[0]
+        )
+        self.assertIn("<!-- generated:call-flow -->", refreshed)
+
+
+class BookOverviewSectionTest(SectionsCase):
+    """The whole-book architecture overview rendered in the first chapter."""
+
+    def overview(self, packages: dict | None = None) -> dict:
+        base = packages or figure_packages()
+        return {
+            "first_chapter": "ch1-test.md",
+            "package_count": len(base),
+            "total_lines": sum(info["lines"] for info in base.values()),
+            "total_files": sum(info["files"] for info in base.values()),
+            "packages": {
+                name: {
+                    **info,
+                    "role": "entry" if "cli" in name else "core",
+                    "importance": 9.0 if "core" in name else 5.0,
+                    "fan_in": 1 if "core" in name else 0,
+                }
+                for name, info in base.items()
+            },
+            "units": [
+                {
+                    "package": "org.example.core",
+                    "name": "Engine",
+                    "kind": "type",
+                    "lines": 90,
+                    "public_methods": 4,
+                    "summary": "核心引擎",
+                    "rel": "org/example/core/Engine.java",
+                    "api": ["start"],
+                    "api_lines": {"start": 8},
+                    "importance": 12.0,
+                    "chapter": 2,
+                }
+            ],
+            "paths": [
+                {
+                    "package": "org.example.cli",
+                    "entry": "Command.run",
+                    "entry_rel": "org/example/cli/Command.java",
+                    "entry_line": 3,
+                    "sink": "Engine.start",
+                    "sink_rel": "org/example/core/Engine.java",
+                    "sink_line": 8,
+                    "hops": 2,
+                }
+            ],
+            "failure_count": 1,
+            "invariant_count": 2,
+            "failure_modes": {"panic": 1},
+            "invariant_kinds": {"assert": 1, "comment": 1},
+            "failure_examples": [
+                {
+                    "package": "org.example.core",
+                    "rel": "org/example/core/Engine.java",
+                    "line": 20,
+                }
+            ],
+            "invariant_examples": [
+                {
+                    "package": "org.example.core",
+                    "rel": "org/example/core/Engine.java",
+                    "line": 22,
+                }
+            ],
+        }
+
+    def render(self, packages: dict | None = None, overview: dict | None = None) -> str:
+        return self.chapters.render_chapter(
+            {"file": "ch1-test.md", "source_lines": 300, "packages": packages or figure_packages()},
+            overview=overview if overview is not None else self.overview(packages),
+        )
+
+    def test_first_chapter_renders_all_book_level_blocks(self):
+        text = self.render()
+        self.assertIn("## 1.6 全书架构总览", text)
+        for block in (
+            "overview-packages",
+            "overview-architecture-map",
+            "overview-data-model",
+            "overview-call-flow",
+            "overview-highlights",
+        ):
+            self.assertIn(f"<!-- generated:{block} -->", text)
+        self.assertIn("**模块责任表**", text)
+        self.assertIn("| `org.example.cli` | 入口层 |", text)
+        self.assertIn("**架构要点**", text)
+        self.assertIn("核心类型", text)
+        self.assertIn("第2章", text)
+        self.assertIn("不变量主题", text)
+        self.assertIn("失败入口主题", text)
+
+    def test_overview_figures_are_numbered_after_the_chapter_figures(self):
+        text = self.render()
+        self.assertIn("**图 1-4: 展示模块分层与包依赖关系**", text)
+        self.assertIn("**图 1-5: 展示核心类型与调用协作关系**", text)
+        self.assertIn("**图 1-6: 展示关键入口的调用路径**", text)
+        self.assertIn("如图 1-4 所示，全书的 2 个源码包", text)
+        self.assertIn("<!-- 示意：", text)
+        self.assertIn("<!-- 围栏 ch1:1-4 -->", text)
+
+    def test_overview_section_is_not_rendered_in_later_chapters(self):
+        text = self.chapters.render_chapter(
+            {
+                "file": "ch2-test.md",
+                "source_lines": 80,
+                "packages": {"org.example.core": package(80)},
+            },
+            overview=self.overview(),
+        )
+        self.assertNotIn("全书架构总览", text)
+        self.assertNotIn("overview-packages", text)
+
+    def test_single_package_overview_shows_unit_groups_and_external_dependencies(self):
+        packages = {
+            "org.example": {
+                **package(80, classes=2),
+                "depends_on": {"java.util": 4},
+            }
+        }
+        text = self.render(packages, overview=self.overview(packages))
+        self.assertIn("全书架构总览", text)
+        self.assertIn("内部单元分组", text)
+        self.assertIn("外部依赖", text)
+        self.assertIn("org.example ──4──▶ java.util", text)
+
+    def test_empty_overview_renders_a_safe_sentence(self):
+        packages = {"org.example": package(80)}
+        empty = {
+            "first_chapter": "ch1-test.md",
+            "package_count": 0,
+            "total_lines": 0,
+            "total_files": 0,
+            "packages": {},
+            "units": [],
+            "paths": [],
+            "failure_count": 0,
+            "invariant_count": 0,
+        }
+        text = self.render(packages, overview=empty)
+        self.assertIn("全书暂无可汇总的源码包。", text)
+        self.assertIn("<!-- generated:overview-packages -->", text)
+
+    def test_marker_skeleton_offers_the_overview_and_design_blocks(self):
+        text = self.render()
+        names = self.chapters.factblocks.blocks_from_skeleton(text)
+        for block in (
+            "overview-packages",
+            "overview-architecture-map",
+            "overview-data-model",
+            "overview-call-flow",
+            "overview-highlights",
+            "design-risks",
+            "flows-evidence",
+            "tradeoffs-evidence",
+        ):
+            self.assertIn(block, names)
+
+    def test_refresh_facts_replaces_the_overview_blocks_only(self):
+        factblocks = _fixture.load_module(self.root, "factblocks")
+        old = self.render()
+        old = old.replace("## 1.6 全书架构总览", "手写总览正文。\n\n## 1.6 全书架构总览", 1)
+        changed = figure_packages(240)
+        fresh = self.render(changed, overview=self.overview(changed))
+        result = factblocks.refresh_blocks(old, fresh)
+        self.assertIsNotNone(result)
+        refreshed, removed, added = result
+        self.assertGreater(removed + added, 0)
+        self.assertIn("手写总览正文。", refreshed)
+        body = refreshed.split("generated:overview-packages")[1].split("/generated")[0]
+        self.assertIn("480", body)
+
+
+class ClassicDesignSectionTest(SectionsCase):
+    """Evidence-grounded classic-design analysis and risk points."""
+
+    def packages(self, units: int = 2) -> dict:
+        base = figure_packages()
+        base["org.example.core"]["key_classes"] = [
+            {
+                "name": f"Engine{index}",
+                "kind": "type",
+                "lines": 90 - index * 10,
+                "public_methods": 4,
+                "summary": "核心引擎",
+                "rel": f"org/example/core/Engine{index}.java",
+                "api": ["start"],
+                "api_lines": {"start": 8},
+            }
+            for index in range(units)
+        ]
+        base["org.example.core"]["failures"] = [
+            {
+                "type": "panic",
+                "mode": "panic",
+                "reason": "checksum mismatch",
+                "rel": "org/example/core/Engine0.java",
+                "line": 20,
+            }
+        ]
+        base["org.example.core"]["invariants"] = [
+            {
+                "kind": "assert",
+                "text": "count > 0",
+                "rel": "org/example/core/Engine0.java",
+                "line": 22,
+            }
+        ]
+        base["org.example.core"]["paths"] = [
+            {
+                "entry": "Engine0.start",
+                "entry_rel": "org/example/core/Engine0.java",
+                "entry_line": 8,
+                "sink": "Job.run",
+                "sink_rel": "org/example/core/Job.java",
+                "sink_line": 4,
+                "hops": 3,
+            },
+            {
+                "entry": "TestEngine.run",
+                "entry_rel": "tests/EngineTest.java",
+                "entry_line": 2,
+                "sink": "Job.run",
+                "sink_rel": "org/example/core/Job.java",
+                "sink_line": 4,
+                "hops": 1,
+            },
+        ]
+        return base
+
+    def render(self, packages: dict | None = None) -> str:
+        return self.chapters.render_chapter(
+            {
+                "file": "ch1-test.md",
+                "source_lines": 300,
+                "packages": packages or self.packages(),
+            }
+        )
+
+    def test_evidence_context_carries_units_paths_facts_and_roles(self):
+        packages = self.packages()
+        ordered = sorted(packages.items(), key=lambda kv: -kv[1]["lines"])
+        evidence = self.body._evidence_context(packages, ordered)
+        self.assertEqual(evidence["units"][0]["name"], "Engine0")
+        self.assertEqual(evidence["units"][0]["anchor"], "org/example/core/Engine0.java:8")
+        self.assertEqual(evidence["units"][0]["summary"], "核心引擎")
+        self.assertEqual(evidence["units"][0]["rel"], "org/example/core/Engine0.java")
+        self.assertEqual(evidence["units"][0]["api_lines"], {"start": 8})
+        self.assertEqual(evidence["units"][0]["public_api"], 4)
+        self.assertEqual(evidence["paths"][0]["entry"], "Engine0.start")
+        self.assertEqual(evidence["paths"][0]["sink_anchor"], "org/example/core/Job.java:4")
+        self.assertNotIn("TestEngine", json.dumps(evidence["paths"]))
+        self.assertEqual(evidence["invariant_count"], 1)
+        self.assertEqual(evidence["failure_count"], 1)
+        self.assertEqual(evidence["failures"][0]["anchor"], "org/example/core/Engine0.java:20")
+        roles = {row["name"]: row["role_label"] for row in evidence["packages"]}
+        self.assertEqual(roles["org.example.cli"], "入口层")
+        self.assertEqual(roles["org.example.core"], "基础层")
+        self.assertIn("Engine0.start", evidence["symbols"])
+        self.assertIn("org/example/core/Engine0.java:8", evidence["anchors"])
+
+    def test_evidence_context_uses_the_configured_walkthrough_depth(self):
+        packages = self.packages(units=8)
+        ordered = sorted(packages.items(), key=lambda kv: -kv[1]["lines"])
+        with mock.patch.object(self.body, "_generation", return_value={}):
+            evidence = self.body._evidence_context(packages, ordered)
+        self.assertEqual(len(evidence["units"]), 6)
+
+    def test_evidence_context_attaches_source_excerpts_to_top_units(self):
+        packages = self.packages()
+        ordered = sorted(packages.items(), key=lambda kv: -kv[1]["lines"])
+        with mock.patch.object(self.body, "_source_excerpt", return_value="class Engine0 {}"):
+            evidence = self.body._evidence_context(packages, ordered)
+        self.assertEqual(evidence["units"][0]["excerpt"], "class Engine0 {}")
+
+    def test_deterministic_section_is_grounded_not_boilerplate(self):
+        text = self.render()
+        start = text.index("经典设计与风险要点")
+        section = text[start:]
+        self.assertIn("本章覆盖 2 个包", section)
+        self.assertIn("Engine0", section)
+        self.assertIn("org/example/core/Engine0.java:8", section)
+        self.assertIn("Engine0.start", section)
+        self.assertIn("org/example/core/Engine0.java:20", section)
+        self.assertIn("checksum mismatch", section)
+        self.assertIn("**核心类型与证据坐标**", section)
+        self.assertIn("**关键协作路径**", section)
+        self.assertIn("**设计约束与风险要点**", section)
+        self.assertIn("<!-- generated:design-risks -->", section)
+
+    def test_design_section_uses_the_architecture_prose_kind_when_enabled(self):
+        with mock.patch.object(
+            self.body, "prose", return_value="这是架构综述正文，引用 Engine0.start。"
+        ) as draft:
+            text = self.render()
+        self.assertIn("这是架构综述正文，引用 Engine0.start。", text)
+        kinds = [call.args[0] for call in draft.call_args_list]
+        self.assertIn("architecture", kinds)
+        call = next(c for c in draft.call_args_list if c.args[0] == "architecture")
+        self.assertIn("symbols", call.kwargs)
+        self.assertIn("anchors", call.kwargs)
+        self.assertIn("roles", call.kwargs)
+        self.assertIn("units", call.kwargs)
+        self.assertIn("paths", call.kwargs)
+        self.assertIn("excerpts", call.kwargs)
+        self.assertIn("Engine0.start", call.kwargs["symbols"])
+
+    def test_excerpt_block_reads_the_unit_file_and_first_api_line(self):
+        unit = {"rel": "org/example/core/Engine0.java", "api_lines": {"start": 8}}
+        with (
+            mock.patch.object(
+                self.body.design_sections._excerpt, "first_span", return_value=(1, 10)
+            ) as span,
+            mock.patch.object(
+                self.body.design_sections._excerpt,
+                "block",
+                return_value="```java\n// Engine0.java:1-10\nclass Engine0 {}\n```",
+            ) as block,
+        ):
+            lines = self.body.design_sections.excerpt_block(unit)
+        span.assert_called_once_with("org/example/core/Engine0.java", 8)
+        block.assert_called_once_with("org/example/core/Engine0.java", 1, 10)
+        self.assertIn("// Engine0.java:1-10", lines)
+
+    def test_source_excerpt_is_fenced_and_explained_when_available(self):
+        block = ["```python", "// Engine0.java:8-10", "class Engine0:", "    pass", "```"]
+        with mock.patch.object(self.body.design_sections, "excerpt_block", return_value=block):
+            text = self.render()
+        start = text.index("经典设计与风险要点")
+        section = text[start:]
+        self.assertIn("// Engine0.java:8-10", section)
+        self.assertIn("该摘录来自 `Engine0` 的主入口附近", section)
+
+    def test_section_numbers_stay_unique_and_sequential(self):
+        import re
+
+        text = self.render()
+        numbers = re.findall(r"^## 1\.(\d+) ", text, flags=re.MULTILINE)
+        self.assertEqual([int(n) for n in numbers], list(range(1, len(numbers) + 1)))
 
 
 if __name__ == "__main__":

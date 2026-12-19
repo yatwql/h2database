@@ -222,12 +222,13 @@ class RunnerAndIngestBranchTest(FixtureCase):
 
     def test_glossary_hits_skips_a_missing_glossary(self):
         body = importlib.import_module("ingest.chapter_body")
+        lead = body.lead_sections
         with (
-            mock.patch.object(body, "_GLOSSARY", None),
+            mock.patch.object(lead, "_GLOSSARY", None),
             mock.patch.object(
-                body._fsutil, "read_text", side_effect=body._errors.ToolError("missing")
+                lead._fsutil, "read_text", side_effect=lead._errors.ToolError("missing")
             ),
-            mock.patch.object(body.lead_sections, "blob", return_value=""),
+            mock.patch.object(lead, "blob", return_value=""),
         ):
             self.assertEqual(body._glossary_hits({}), [])
 

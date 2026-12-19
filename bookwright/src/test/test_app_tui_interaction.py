@@ -74,10 +74,11 @@ class TuiInteractionTest(unittest.TestCase):
 
     def test_the_books_screen_is_reached_through_its_category(self):
         rows = self.tui.screen_rows("library")
-        self.assertEqual([row[0] for row in rows], ["1", "2", "3", "4", "0"])
+        self.assertEqual([row[0] for row in rows], ["1", "2", "3", "4", "5", "0"])
         self.assertIn("@open:archives", [row[1] for row in rows])
         self.assertIn("@open:books", [row[1] for row in rows])
         self.assertIn("@open:snapshots", [row[1] for row in rows])
+        self.assertIn("rebuild-book", [row[1] for row in rows])
         self.assertEqual(self.tui.menu.parent_of("books"), "library")
 
     def test_the_main_screen_runs_actions_without_a_category(self):
@@ -234,7 +235,7 @@ class TuiInteractionTest(unittest.TestCase):
 
     def test_the_source_screen_default_row_is_the_llm_mode(self):
         keys = [row[0] for row in self.tui.screen_rows("config")]
-        self.assertEqual(keys, ["1", "2", "3", "4", "5", "0"])
+        self.assertEqual(keys, ["1", "2", "3", "4", "5", "6", "0"])
         self.press("1", "1", answers=["y"])
         self.assertEqual(self.calls, ["analyze-llm"])
 
@@ -249,6 +250,12 @@ class TuiInteractionTest(unittest.TestCase):
         self.assertTrue(self.kwargs[0].get("force"))
         self.assertIn("--force", out)
 
+    def test_longform_review_runs_from_the_source_screen_without_confirmation(self):
+        code, out = self.press("1", "5")
+        self.assertEqual(code, 0)
+        self.assertEqual(self.calls, ["longform-review"])
+        self.assertIn("longform-review", out)
+
     def test_replan_requires_confirmation_and_runs_the_action(self):
         self.press("1", "3", answers=["n"])
         self.assertEqual(self.calls, [])
@@ -258,6 +265,19 @@ class TuiInteractionTest(unittest.TestCase):
         self.assertEqual(self.calls, ["replan-chapters"])
         self.assertTrue(self.kwargs[0].get("force"))
         self.assertIn("replan-chapters", out)
+
+    def test_rebuild_book_requires_confirmation_and_passes_force(self):
+        code, out = self.press("5", "5", answers=["n"])
+        self.assertEqual(code, 0)
+        self.assertEqual(self.calls, [])
+        self.assertIn("已取消", out)
+        self.calls.clear()
+        self.kwargs.clear()
+        code, out = self.press("5", "5", answers=["y"])
+        self.assertEqual(code, 0)
+        self.assertEqual(self.calls, ["rebuild-book"])
+        self.assertTrue(self.kwargs[0].get("force"))
+        self.assertIn("--force", out)
 
     def test_plan_chapters_shortcut_previews_without_confirmation(self):
         code, out = self.press("1", "v")
@@ -380,7 +400,9 @@ class TuiInteractionTest(unittest.TestCase):
                 else os.environ.pop("BOOK_ROOT", None)
             )
         )
-        message = self.tui.switch_book(other)
+        with mock.patch.object(self.tui._llm, "session_track") as tracked:
+            message = self.tui.switch_book(other)
+        tracked.assert_called_once()
         self.assertIn("已切换", message)
         active = self.tui._config.current().root
         self.assertEqual(os.path.abspath(active), os.path.abspath(other))
@@ -507,6 +529,7 @@ class TuiInteractionTest(unittest.TestCase):
         self.assertEqual(self.tui.menu.resolve(self.tui.menu.SOURCE_SCREEN, "r"), "2")
         self.assertEqual(self.tui.menu.resolve("library", "s"), "1")
         self.assertEqual(self.tui.menu.resolve("library", "N"), "2")
+        self.assertEqual(self.tui.menu.resolve("library", "B"), "5")
         self.assertEqual(
             self.tui.menu.resolve("config", "s"), "s"
         )  # only main/library have letters
@@ -762,6 +785,31 @@ class TuiInteractionTest(unittest.TestCase):
         with mock.patch.object(self.tui, "configure", return_value="配置页"):
             self.assertEqual(self.tui.run_entry("settings", "配置"), "配置页")
 
+    def test_once_starts_and_logs_the_llm_session_on_exit(self):
+        buffer = io.StringIO()
+        with (
+            mock.patch.object(self.tui.actions, "run", return_value=(0, "ok\n")),
+            mock.patch.object(self.tui._llm, "session_start") as start,
+            mock.patch.object(self.tui._llm, "log_session_usage") as logged,
+            redirect_stdout(buffer),
+        ):
+            code = self.tui.main(["--once", "status"])
+        self.assertEqual(code, 0)
+        start.assert_called_once()
+        logged.assert_called_once()
+
+    def test_an_interrupt_also_logs_the_llm_session_on_exit(self):
+        with (
+            mock.patch.object(self.tui.keys, "read_key", side_effect=KeyboardInterrupt),
+            mock.patch.object(self.tui._llm, "session_start") as start,
+            mock.patch.object(self.tui._llm, "log_session_usage") as logged,
+            redirect_stdout(io.StringIO()),
+        ):
+            code = self.tui.main([])
+        self.assertEqual(code, 0)
+        start.assert_called_once()
+        logged.assert_called_once()
+
     def test_once_settings_prints_the_editor_to_stdout(self):
         buffer = io.StringIO()
         with (
@@ -820,7 +868,7 @@ class HandleDispatchAndNewBookTest(unittest.TestCase):
             self.addCleanup(mock.patch.stopall)
             cases = {
                 "@set:print_scale": "set",
-                "@move:openai": "move",
+                "@move:demo": "move",
                 self.menu.NEW_BOOK_ACTION: "new",
                 self.menu.BOOK_ACTION_PREFIX + "other-book": "switch",
                 self.menu.SNAPSHOT_DELETE_PREFIX + "june": "del",
