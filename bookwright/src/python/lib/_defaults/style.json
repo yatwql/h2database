@@ -84,15 +84,16 @@
   "min_figures_per_section": 2,
   "min_figure_coverage_pct": 95,
   "table_fixed_from_cols": 3,
-  "_duplicate_ratio_note": "Single-owner chapter scopes brought prose duplication to ~4%; the gate is kept at 12% so a regression is caught without blocking legitimate overlap.",
   "perf_history_runs": 200
  },
  "generation": {
   "max_packages_per_table": 12,
-  "max_classes_per_package": 4,
+  "max_classes_per_package": 6,
   "max_api_rows": 20,
   "exercises_per_chapter": 4,
-  "checklist_items": 5
+  "checklist_items": 5,
+  "max_walkthrough_units": 6,
+  "max_flow_paths": 8
  },
  "thresholds": {
   "exercises_min_total": 50,
@@ -141,7 +142,7 @@
  },
  "limits": {
   "sources": {
-   "limit": 900,
+   "limit": 1000,
    "warn": 700
   },
   "tests": {

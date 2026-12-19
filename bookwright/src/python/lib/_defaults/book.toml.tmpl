@@ -1,0 +1,160 @@
+[book]
+title = "{title}"
+version = "0.1"
+merged_name = "{slug}"
+
+[project]
+display_title_en = "{title}"
+display_title_zh = "{title}"
+author = ""
+email = ""
+publisher = ""
+description = ""
+running_head = "{title}"
+breadcrumb_root = "{title}"
+
+[paths]
+dist = "dist"
+docs = "{docs}"
+manuscript = "{manuscript}"
+book = "{book}"
+state = "state"
+tmp = "tmp"
+cache = "cache"
+srcref = "srcref"
+baselines = "baselines"
+templates = "{templates}"
+library = "{library}"
+cover_image = ""
+
+[chapters]
+ladder = []
+files = ["cover.md", "ch1-topic.md"]
+front_glob = "front/*.md"
+back_glob = "back/*.md"
+
+[chapters.titles]
+"ch1-topic.md" = ["{title} Overview"]
+
+[chapters.numbering]
+"ch1-topic.md" = [1]
+
+[chapters.coverage]
+"ch1-topic.md" = [1]
+
+[chapters.packages]
+"ch1-topic.md" = []
+
+[chapters.blurbs]
+# 前言「内容概要」表的第三列，一行一章；键是章号（"1"..）或附录字母（"A"..）
+"1" = "本书第一章的说明"
+
+[chapters.generated_blocks]
+# 按章声明允许插入的生成块；未列出的章沿用骨架默认，空列表表示该章不插生成块。
+
+[sections]
+# 每章正文必须包含的小节（键名来自语言包 sections）。
+per_chapter = ["guide", "summary", "pitfalls", "exercises", "further"]
+
+[llm]
+# 新建书的源码 → 手稿阶段默认尝试 LLM 起草导读/小结；未配置 provider 时自动退回确定性文案。
+ingest_prose = true
+# LLM 生成/重写章节后自动做有界长文审稿与修复（只读报告，不改手稿）。
+longform_review = true
+# 自动长文审稿的起草/审稿/修复轮数（1–3；越大调用越多）。
+longform_rounds = 1
+
+[figures]
+provenance_required = []
+# 本书图体空壳句（`text` 围栏里的模板句子）；新建书先留空，按本书模板补。
+template_phrases = []
+
+[quality]
+# 章长区间（非空行）：按本书规模声明，新建书给一个起步区间。
+chapter_lines = [150, 8000]
+
+[editing.profile]
+name = "tutorial"
+
+[editing.elements.key_points]
+enabled = true
+
+[editing.elements.learning_goals]
+heading = "章节要点"
+enabled = true
+
+[editing.elements.pitfalls]
+enabled = true
+
+[editing.elements.table_density]
+enabled = true
+
+[editing.elements.code_listings]
+enabled = true
+
+[editing.elements.term_pairs]
+enabled = true
+
+[editing.elements.callouts]
+enabled = true
+
+[llm_tasks.default]
+min_chars = 20
+max_chars = 220
+single_paragraph = true
+allow_unknown_digits = false
+
+[llm_tasks.tasks.lead]
+max_chars = 240
+
+[llm_tasks.tasks.summary]
+max_chars = 800
+single_paragraph = false
+
+[llm_tasks.tasks.section]
+min_chars = 80
+max_chars = 1200
+single_paragraph = true
+allow_unknown_digits = false
+
+[llm_tasks.tasks.architecture]
+min_chars = 120
+max_chars = 1200
+single_paragraph = true
+allow_unknown_digits = false
+
+[llm_tasks.tasks.flows]
+min_chars = 400
+max_chars = 1600
+single_paragraph = true
+allow_unknown_digits = false
+
+[llm_tasks.tasks.tradeoffs]
+min_chars = 400
+max_chars = 1600
+single_paragraph = true
+allow_unknown_digits = false
+
+[sources]
+# 这本书读哪棵树、以哪个包前缀认坐标、收录哪些语言：都是书自己的事实，所以写在这里。
+# `bookctl analyze` 填 src_main；换一本书就换这一段，树级 base.json 只留后缀表。
+src_main = ""
+languages = {languages}
+package_prefix = ""
+
+[toolchain]
+# 模板包版本：记录本书已同步到的打包默认模板版本，供 `bookctl sync-templates` 判断是否过期。
+template_version = {template_version}
+# 禁用词表：只在本书语境里才有意义的词（类型名、组件名、书名），工具链代码里不得出现。
+# 留空表示本书暂无词表；树级 base.json [toolchain] 里写的值可作缺省。
+book_vocabulary = []
+
+[cover]
+# 封面「源代码信息」表的行名。数值不写在这里：cover_stats 从源清单与两棵树测量后写回。
+version_row = "源码版本"
+files_row = "源文件数"
+lines_row = "源码行数"
+test_files_row = "测试文件数"
+test_lines_row = "测试行数"
+total_row = "代码总规模"
+changed_row = "源码变更"

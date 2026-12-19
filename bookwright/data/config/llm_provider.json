@@ -9,6 +9,7 @@
       "models": [
         "deepseek-v4-flash"
       ],
+      "supports_thinking": false,
       "priority": 20,
       "timeout": 120
     },
@@ -20,6 +21,9 @@
       "models": [
         "deepseek-v4.1-flash"
       ],
+      "headers": {
+        "x-opencode-session": "{session_id}"
+      },
       "priority": 10,
       "timeout": 120,
       "pacing": {
@@ -27,23 +31,23 @@
       }
     }
   },
-  "default_provider": "opencode-go",
+  "default_provider": "deepseek-main",
   "routing": {
     "scenario": {
       "chapter-draft": {
-        "provider": "opencode-go",
+        "provider": "deepseek-main",
         "thinking": "medium"
       },
       "chapter-polish": {
-        "provider": "opencode-go",
+        "provider": "deepseek-main",
         "thinking": "high"
       },
       "summary": {
-        "provider": "opencode-go",
+        "provider": "deepseek-main",
         "thinking": "low"
       },
       "review": {
-        "provider": "opencode-go",
+        "provider": "deepseek-main",
         "thinking": "high"
       }
     },

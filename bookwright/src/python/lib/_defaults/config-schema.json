@@ -110,6 +110,8 @@
    "figures.provenance_required": "lib/_config.py",
    "figures.template_phrases": "lib/_bookdecl.py",
    "llm.ingest_prose": "lib/_config.py",
+   "llm.longform_review": "lib/_config.py",
+   "llm.longform_rounds": "lib/_config.py",
    "paths.baselines": "lib/_config.py",
    "paths.book": "lib/_config.py",
    "paths.cache": "lib/_config.py",
@@ -143,6 +145,7 @@
    "sources.test_root": "manuscript/cover.py",
    "sources.version": "lib/_config.py",
    "toolchain.book_vocabulary": "lib/_bookdecl.py",
+   "toolchain.template_version": "core/template_sync.py",
    "book.diagram_form": "render/merge.py"
   },
   "llm_provider.json": {
@@ -184,6 +187,8 @@
    "generation.max_api_rows": "ingest/chapter_body.py",
    "generation.max_classes_per_package": "ingest/chapter_body.py",
    "generation.max_packages_per_table": "ingest/chapter_body.py",
+   "generation.max_walkthrough_units": "ingest/chapter_body.py",
+   "generation.max_flow_paths": "ingest/chapter_body.py",
    "limits.docs.limit": "audit/style_schema.py",
    "limits.docs.warn": "audit/file_length.py",
    "limits.manuscript.limit": "audit/style_schema.py",

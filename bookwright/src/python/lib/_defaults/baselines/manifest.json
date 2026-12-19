@@ -1,0 +1,267 @@
+{
+  "schema": 1,
+  "note": "Book-agnostic baseline seeds: each file starts with its envelope and empty data, and its gate records reviewed values later.",
+  "seeds": [
+    {
+      "file": "block-length.json",
+      "gate": "readability.block_length",
+      "kind": "counts",
+      "keyed_by": "manuscript-path",
+      "data": {
+        "files": {}
+      }
+    },
+    {
+      "file": "box-alignment.json",
+      "gate": "readability.edge_alignment",
+      "kind": "counts",
+      "keyed_by": "manuscript-path",
+      "data": {
+        "files": {}
+      }
+    },
+    {
+      "file": "captions.json",
+      "gate": "captions",
+      "kind": "accepted",
+      "keyed_by": "manuscript-path::caption-identity::violation-kind",
+      "data": {
+        "accepted": []
+      }
+    },
+    {
+      "file": "chapter-lines.json",
+      "gate": "book_quality",
+      "kind": "records",
+      "keyed_by": "manuscript-path",
+      "data": {
+        "files": {}
+      }
+    },
+    {
+      "file": "cjk-spacing.json",
+      "gate": "cjk_spacing",
+      "kind": "counts",
+      "keyed_by": "edition",
+      "data": {
+        "editions": {}
+      }
+    },
+    {
+      "file": "claims.json",
+      "gate": "claims",
+      "kind": "counts",
+      "keyed_by": "manuscript-path",
+      "data": {
+        "files": {}
+      }
+    },
+    {
+      "file": "code-density.json",
+      "gate": "code_density",
+      "kind": "counts",
+      "keyed_by": "manuscript-path",
+      "data": {
+        "files": {}
+      }
+    },
+    {
+      "file": "comprehension.json",
+      "gate": "comprehension",
+      "kind": "records",
+      "keyed_by": "chapter",
+      "data": {
+        "chapters": {}
+      }
+    },
+    {
+      "file": "content-depth.json",
+      "gate": "content-depth",
+      "kind": "accepted",
+      "keyed_by": "free-form key",
+      "data": {
+        "accepted": []
+      }
+    },
+    {
+      "file": "content-volume.json",
+      "gate": "content_volume",
+      "kind": "counts",
+      "keyed_by": "manuscript-path",
+      "data": {
+        "manuscript": {}
+      }
+    },
+    {
+      "file": "coverage.json",
+      "gate": "coverage",
+      "kind": "counts",
+      "keyed_by": "source-path",
+      "data": {
+        "files": {}
+      }
+    },
+    {
+      "file": "diagrams.json",
+      "gate": "ascii",
+      "kind": "accepted",
+      "keyed_by": "file::rule::content-hash",
+      "data": {
+        "accepted": []
+      }
+    },
+    {
+      "file": "editorial.json",
+      "gate": "editorial",
+      "kind": "counts",
+      "keyed_by": "manuscript-path",
+      "data": {
+        "files": {}
+      }
+    },
+    {
+      "file": "figure-assets.json",
+      "gate": "figure_assets",
+      "kind": "counts",
+      "keyed_by": "manuscript-path",
+      "data": {
+        "files": {}
+      }
+    },
+    {
+      "file": "figure-citations.json",
+      "gate": "content_contract.figure_citations",
+      "kind": "counts",
+      "keyed_by": "manuscript-path",
+      "data": {
+        "files": {}
+      }
+    },
+    {
+      "file": "figure-ranges.json",
+      "gate": "figure_facts",
+      "kind": "counts",
+      "keyed_by": "manuscript-path",
+      "data": {
+        "files": {}
+      }
+    },
+    {
+      "file": "figure-refs.json",
+      "gate": "content_contract.figure_refs",
+      "kind": "counts",
+      "keyed_by": "manuscript-path",
+      "data": {
+        "files": {}
+      }
+    },
+    {
+      "file": "figure-wide.json",
+      "gate": "figure_wide",
+      "kind": "counts",
+      "keyed_by": "manuscript-path",
+      "data": {
+        "files": {}
+      }
+    },
+    {
+      "file": "function-length.json",
+      "gate": "function_length",
+      "kind": "counts",
+      "keyed_by": "source-path",
+      "data": {
+        "files": {}
+      }
+    },
+    {
+      "file": "pdf-fonts.json",
+      "gate": "pdf_fonts",
+      "kind": "records",
+      "keyed_by": "edition",
+      "data": {
+        "editions": {}
+      }
+    },
+    {
+      "file": "perf.json",
+      "gate": "perf",
+      "kind": "records",
+      "keyed_by": "step-name",
+      "data": {
+        "steps": {}
+      }
+    },
+    {
+      "file": "placeholders.json",
+      "gate": "placeholders",
+      "kind": "counts",
+      "keyed_by": "manuscript-path",
+      "data": {
+        "files": {}
+      }
+    },
+    {
+      "file": "prose_chapters.json",
+      "gate": "prose_quality",
+      "kind": "counts",
+      "keyed_by": "manuscript-file",
+      "data": {
+        "chapters": {}
+      }
+    },
+    {
+      "file": "readability.json",
+      "gate": "readability.warnings",
+      "kind": "counts",
+      "keyed_by": "manuscript-path",
+      "data": {
+        "files": {}
+      }
+    },
+    {
+      "file": "source-symbols.json",
+      "gate": "source_symbol",
+      "kind": "accepted",
+      "keyed_by": "manuscript-path::class::method",
+      "data": {
+        "accepted": []
+      }
+    },
+    {
+      "file": "stability.json",
+      "gate": "stability",
+      "kind": "records",
+      "keyed_by": "artifact-kind",
+      "data": {
+        "artifacts": {}
+      }
+    },
+    {
+      "file": "style-rules.json",
+      "gate": "style_rules",
+      "kind": "accepted",
+      "keyed_by": "manuscript-path::rule::detail",
+      "data": {
+        "accepted": []
+      }
+    },
+    {
+      "file": "test-redundancy.json",
+      "gate": "test-redundancy",
+      "kind": "accepted",
+      "keyed_by": "kind::file::case-or-module",
+      "data": {
+        "accepted": []
+      }
+    },
+    {
+      "file": "unfenced-samples.json",
+      "gate": "unfenced-samples",
+      "kind": "counts",
+      "keyed_by": "manuscript-path",
+      "data": {
+        "files": {}
+      }
+    }
+  ]
+}
