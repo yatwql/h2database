@@ -78,7 +78,7 @@
 
 ## 两次 LLM 复跑读数（boltdb，真实 provider，2026-12-20 北京时间）
 
-命令：`core/book_benchmark.py --scaffold --source books/boltdb-source-code-analysis/srcref/boltdb__bolt --slug plan128-llm-<a|b> --language go --generate llm --out data/tmp/benchmarks/plan128-llm-<a|b>.json`；手稿副本 `data/tmp/plan128-book-{a,b}/`，汇总 `data/tmp/plan128-{a,b}-{summary,key,quality}.json`，匿名盲评包 `data/tmp/plan128-blind/`（映射包外 `data/tmp/plan128-blind-mapping.json`）。
+命令：`core/book_benchmark.py --scaffold --source books/boltdb-source-code-analysis/srcref/boltdb__bolt --slug plan128-llm-<a|b> --work-root data/tmp/bench-books --language go --generate llm --out data/tmp/benchmarks/plan128-llm-<a|b>.json`；手稿副本 `data/tmp/plan128-book-{a,b}/`，汇总 `data/tmp/plan128-{a,b}-{summary,key,quality}.json`，匿名盲评包 `data/tmp/plan128-blind/`（映射包外 `data/tmp/plan128-blind-mapping.json`）。
 
 | 运行 | 章/非空行 | 形态（二/三级节·围栏） | 平均句长/重复比/叙述比 | `book_score` | 门禁 | 长文（任务/调用/拒绝/errors/findings） | 草稿接受 | 费用 |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
