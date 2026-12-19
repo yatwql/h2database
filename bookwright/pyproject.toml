@@ -22,7 +22,15 @@ where = ["src/python"]
 include = ["lib*", "audit*", "ingest*", "render*", "manuscript*", "core*", "app*"]
 
 [tool.setuptools.package-data]
-"lib" = ["*.json"]
+"lib" = [
+    "*.json",
+    "_defaults/*.json",
+    "_defaults/*.toml",
+    "_defaults/*.tmpl",
+    "_defaults/*.md",
+    "_defaults/baselines/*.json",
+    "_defaults/language/*.json",
+]
 
 [tool.coverage.report]
 # What the denominator counts. A module's `main()` is a CLI shell — argument parsing,
