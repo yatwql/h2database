@@ -84,7 +84,7 @@ def _misreading_items(ctx: dict) -> list[str]:
             (
                 f"- **误区**（第{cn}章）：把 `{top_pkg}` 的 {pkg_lines:,} 行当成单个类型的复杂度。\n"
                 f"  **为什么**：`{big['name']}` 只占包行数的 {share}%（{big_lines:,} 行）；"
-                f"最大文件 `{os.path.basename(file_name)}` 实为 {file_lines:,} 行，"
+                f"第{cn}章最大文件 `{os.path.basename(file_name)}` 实为 {file_lines:,} 行，"
                 f"包共 {top_info.get('files', 0)} 个生产文件。"
             ),
             "",

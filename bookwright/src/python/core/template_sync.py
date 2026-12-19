@@ -400,6 +400,31 @@ def _merged_toml_text(existing_text: str, existing: dict, merged: dict) -> str:
     return candidate
 
 
+LEGACY_DEEP_DIVE_REF = "§{num}.3"
+
+
+def _migrate_deep_dive(templates: dict) -> bool:
+    """Move an old ``§{num}.3`` deep-dive ref onto the role ref ``{api_ref}``.
+
+    The old skeleton pointed at the API appendix by its fixed top-level number; the
+    reference-calibrated skeleton reorders appendices and resolves the number per
+    chapter, so a copied old template line would point at whichever section now
+    sits third.
+    """
+    deep = templates.get("deep_dive")
+    if not isinstance(deep, list):
+        return False
+    changed = False
+    migrated: list = []
+    for item in deep:
+        if isinstance(item, str) and LEGACY_DEEP_DIVE_REF in item:
+            item = item.replace(LEGACY_DEEP_DIVE_REF, "{api_ref}")
+            changed = True
+        migrated.append(item)
+    templates["deep_dive"] = migrated
+    return changed
+
+
 def _valid_seed(seed: object) -> bool:
     if not isinstance(seed, dict):
         return False
@@ -587,7 +612,10 @@ def sync_book(book_root: str | None = None, *, check: bool = False, force: bool 
         change(templates_file, "create", "packaged templates")
         writes[templates_file] = packaged_templates_text
     else:
+        migrated_t = _migrate_deep_dive(existing_templates) if existing_version < 7 else False
         merged_t, adds_t, changed_t = _fill_missing(existing_templates, packaged_templates)
+        if migrated_t:
+            adds_t = [*adds_t, "deep_dive -> {api_ref}"]
         overwritten_t: list[str] = []
         if force:
             merged_t, overwritten_t = _overlay_defaults(existing_templates, packaged_templates)

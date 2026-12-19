@@ -18,6 +18,9 @@ from lib import _mdutil, _sentences
 # Aim below the book-quality bad limit (45) so a generated paragraph is readable even
 # when a few long source summaries remain unsplittable.
 SENTENCE_LIMIT = 48
+# Generated manuscript prose is split a little tighter than a model reply so the
+# average sentence length stays comfortably under `prose.avg_sentence_bad`.
+MANUSCRIPT_SENTENCE_LIMIT = 36
 # The manuscript line gate defaults to 160 characters; wrapping leaves headroom.
 WRAP_WIDTH = 120
 # A code span (a source path plus line) can be longer than the wrap target; when no
@@ -31,7 +34,7 @@ MIN_SPLIT_SEGMENT = 24
 # Clause marks that separate independent Chinese clauses; a break turns one into `.`. The
 # full stop is unambiguous, while retaining the original punctuation would leave the
 # reader with a sentence boundary and a stray comma.
-CJK_SPLIT_MARKS = "，；："
+CJK_SPLIT_MARKS = "，、；："
 LATIN_SPLIT_MARKS = ",;"
 SENTENCE_MARKS = "。！？"
 CLAUSE_MARKS = "，、；：）)"
@@ -245,7 +248,7 @@ def wrap_line(line: str, width: int = WRAP_WIDTH) -> list[str]:
 def normalize_markdown(
     text: str,
     *,
-    sentence_limit: int = SENTENCE_LIMIT,
+    sentence_limit: int = MANUSCRIPT_SENTENCE_LIMIT,
     width: int = WRAP_WIDTH,
 ) -> str:
     """Split long sentences and wrap prose lines; tables, fences and headings stay verbatim."""
