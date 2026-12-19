@@ -76,6 +76,10 @@
 
 读数说明：基准报告 `metrics.shape` 输出每章均值的非空行/二级节/三级节/代码围栏/表行（`metrics.counts` 含 `level2`/`level3`/`fences`）；小节标题层级修正、机制叙事子标题/源码摘录模板化与章末支撑尾节归组后 boltdb 确定性形态达标：二级节 12.17/章、三级节 25.0/章、围栏 10.33/章、表行 52.33/章、平均句长 39.1（`data/tmp/benchmarks/plan128-shape-edit4.json`，`book_score` 100、门禁 11/11）；重复句比 0.9%（目标 ≤1%，`data/tmp/benchmarks/plan128-dup4.json`）；五语料 `book_score` 100.0、覆盖 100.0%、判定门禁 11/11；H2 平均句长 48.0 仍高于 `avg_sentence_bad=45`（只报问题不阻断），重复句比 2.0% 远低于阈值；机制小节数与图/表数不变。
 
+## 校准包（待独立评审）
+
+参照样评分量表校准包在 `data/tmp/plan128-calibration/`：`sample-a.md`/`sample-b.md`（参照手稿节选，只读）、`scores-template.md`、`README.md`（步骤与判据）。两名独立评审先按 `benchmark-rubric.md` 给参照样打分：总分 ≥80、无维度 <2、架构/覆盖 ≥3、样板 ≥3；不达先修量表，不进入生成书盲评。零模型成本。
+
 ## 仍开
 
 - **按参照剖面推进结构与形态**：章按机制域重组、每机制一节分层展开、证据表收编附录、形态读数达到参照区间（按推进顺序执行）。
