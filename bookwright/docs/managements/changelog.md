@@ -9,6 +9,7 @@
 
 ## [0.10-dev]
 
+- **生成稿跨章前置引用自动补章节路标（rf-423）**：新增 `lib/_prereq.py`（`owner_map`、`signpost_text`），`ingest/chapters.render_chapter` 与 `longform_apply` 在写稿/替节前对后续章节拥有的 backtick 单元补 `（第N章）`；围栏、已有路标与既有正文不变，新增隔离单测。
 - **强断言误报与生成稿列表/段落形态修复（rf-421/422）**：语言包假阳性补「这一定义／那一定义／某一定义」，`audit/claims.py` 跳过否定假设（`不能…断言/认为`）中的标记，boltdb 旧稿 claims 由 2→0；`lib/_prose_format.normalize_markdown` 支持按 `style_rules.max_paragraph_chars` 拆长段并统一同块列表结尾句号，`longform_apply` 传入配置上限，新生成稿不再触发 LIST/PARA 门禁。
 - **模板裸图引用与配置域分类、练习小节层级修复（rf-418/419/420）**：默认 `architecture_intro`/`flow_intro`/`data_model_intro` 第二处 `图 {figure}` 改「其/并」消除新书 `content_contract REFERENCE_FORM`；`commit_domain` 与 `check_runner` 把 `data/language/`、`data/templates/` 纳入工具链配置域（不再误走 p1/跨域）；`audit/exercises.py` 支持 `##`–`####` 与组内三段号，`find_section_end` 识别任意 `#` 级，修复归组到「回顾与导航」后的题数 0 误判（boltdb 6/6 章、24 题通过）。
 - **语言包提示词字数区间去硬编码（rf-417）**：`data/language/zh.json` 与打包默认语言包 `section`/`architecture`/`flows`/`tradeoffs` 提示词的 `（N-M 字）` 改为「（字数按任务契约）」，字数唯一来源为 `book.toml [llm_tasks.tasks.*]` min/max；面包模板/同步测试断言同步。

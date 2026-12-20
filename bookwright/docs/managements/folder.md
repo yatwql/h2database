@@ -301,6 +301,7 @@ bookwright/docs/managements/        # 管理文档；总索引在 bookwright/REA
 | `_llm_contract.py` | The contract a drafted paragraph must satisfy, and the ledger that makes runs auditable. |
 | `_llm_prompts.py` | The prompt a drafting task uses: the book's, else its language's, else built in. |
 | `_prose_dedupe.py` | Deterministic sentence-level dedupe for generated prose paragraphs and markdown lines; keeps the first copy and leaves headings, tables, fences, captions and structural blockquotes untouched. |
+| `_prereq.py` | Forward-reference signposts for generated prose: `owner_map()` derives unit→chapter ownership from inventory/chapter packages, `signpost_text()` adds `（第N章）` after the first backticked forward unit in prose/list units without touching fences or existing signposts. |
 | `_prose_format.py` | Deterministic prose sentence splitting and paragraph wrapping for generated text; protects tables, fences, headings, captions, inline spans, citations and chapter cross-reference titles, and shares the reference-row/long-line predicates with `_mdutil`. |
 | `_log.py` | Logging setup for the books toolchain. |
 | `_mdutil.py` | Markdown helpers shared by the HTML generator and the link audit. |
@@ -401,7 +402,7 @@ bookwright/docs/managements/        # 管理文档；总索引在 bookwright/REA
 
 夹具与工具以 `_` 开头，其余是测试模块；目的取模块 docstring 首行。
 
-共 338 个测试模块、8 个夹具/工具模块。
+共 339 个测试模块、8 个夹具/工具模块。
 
 ### 夹具与工具
 
@@ -635,6 +636,7 @@ bookwright/docs/managements/        # 管理文档；总索引在 bookwright/REA
 | `test_lib_llm_guards.py` | lib._llm: the configurations and provider answers that must not be trusted. |
 | `test_lib_llm_prompts.py` | Prompt resolution: the book's prompt, else its language's, else the built-in default. |
 | `test_lib_prose_dedupe.py` | Generated prose dedupe: adjacent sections, cross-chapter seen sets, protected cross-references/coordinates, structural lines, list items and `clean_reply`. |
+| `test_lib_prereq.py` | Forward-reference signposts: `_prereq.signpost_text` inserts owning chapter tags after first forward backticked unit in prose/list units, skips fences and existing signposts, and is idempotent. |
 | `test_lib_prose_format.py` | Generated prose formatting: clause-based sentence splitting, Latin/CJK punctuation, protected spans and cross-references, line wrapping, reference-list sentences and clean-reply anchors. |
 | `test_lib_mdutil.py` | Markdown/HTML helpers: heading parsing and plain-text extraction. |
 | `test_lib_punctuation.py` | 四份中文标点集合归语言包：句末／子句／行末三类都从 `punctuation` 段读，换一份语言包取值跟着变；站点与判据读同一个来源。 |
