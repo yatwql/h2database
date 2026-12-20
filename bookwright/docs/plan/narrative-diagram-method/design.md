@@ -56,7 +56,7 @@
 | --- | --- | --- |
 | 抽取 | `src/python/ingest/mechanism_dossier.py` 及新 `ingest/narrative_plan.py` | 从路径、分支感知调用、类型/字段、不变量/失败构造 `MechanismPlan` 与 `DiagramSpec` |
 | 规划 | `src/python/ingest/chapter_plan.py`、`reference_brief.py` | 用机制/领域生成简短章标题与小节标题；按「位置→机制→状态/流程→边界/取舍→证据」排节 |
-| 渲染 | `src/python/ingest/architecture.py` 与章节组装 | `architecture.py` 只渲染 `DiagramSpec`（ASCII 先行，保留 SVG 渲染接口），不再从包统计直接拼名字方框；`chapter_body` 按叙事顺序组装并使坐标降为证据 |
+| 渲染 | `src/python/ingest/narrative_figures.py`、`architecture.py` 与章节组装 | `narrative_figures.py` 按 `DiagramSpec` 渲染分层/结构/流程图（ASCII 先行，保留 SVG 渲染接口），`architecture.py` 提供图元与 `Figure` 契约；`chapter_body` 按叙事顺序组装并使坐标降为证据 |
 | 门禁 | `src/python/audit/book_quality.py`、`audit/content_contract.py` 等 | 增加图类型覆盖、图题结论化、标题长度/句式、坐标清单占比与图/叙事比例读数；缺图或只有名字框的章判红 |
 | 生成 | `lib/_llm_contract.py`、提示词/长文任务 | 给模型喂 `NarrativePlan` 与图证据，约束「解释机制、不得背坐标表、不得复述图内清单」 |
 

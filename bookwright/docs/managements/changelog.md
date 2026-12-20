@@ -9,6 +9,8 @@
 
 ## [0.10-dev]
 
+- **叙事图渲染与短标题首批落地（plan-130）**：新增 `ingest/narrative_figures.py`，按 `DiagramSpec` 渲染分层架构、核心类型协作与主路径/条件分支流程图并接入 `chapter_body` 图块；`chapter_plan` 使用 `chapter_title_*` 模板生成短标题并以 `max_title_chars` 截断；`style.json`/schema/配置手册新增 `max_title_chars`、`min_diagrams_per_chapter` 与 `book_quality` 章标题长度/图注数量读数门禁；打包基线模板新增 `narrative.json` seed；同步文件夹地图。
+
 - **参照表达与机制图示的成书方法立项（plan-130）**：新增 `docs/plan/narrative-diagram-method/design.md` 与 `plan.md`，确定 `NarrativePlan`/`DiagramSpec` 数据契约、短标题与图例表达标准、配置/模板/基线三层落点，以及 Commit 单章样张内部验收顺序；`plan-129` 的 LLM 复跑与盲评节点暂停，由本计划样张门槛接管。
 - **叙事与图示计划骨架（plan-130）**：新增 `ingest/narrative_plan.py`，复用 `source_model`/`mechanism_dossier`/`call_plan` 从现有事实产出 `NarrativePlan` 与结构化 `DiagramSpec`（layers/structure/flow、节点/边/图例/源码锚点，条件分支不混入主干），新增 `test_ingest_narrative_plan.py`；模块登记进文件夹地图。
 
