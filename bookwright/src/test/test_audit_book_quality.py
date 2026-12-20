@@ -376,5 +376,12 @@ class ChapterGrowthRatchetTest(FixtureCase):
         self.assertIn(grown, problems)
 
 
+    def test_duplicate_fences_counts_excess_identical_fences(self):
+        module = _fixture.load_module(self.root, "book_quality")
+        block = "```go\nfunc OpenDatabaseFile() error { return nil }\n```\n"
+        self.assertEqual(module._duplicate_fences(block + "\n" + block), 1)
+        self.assertEqual(module._duplicate_fences(block), 0)
+
+
 if __name__ == "__main__":
     unittest.main()
