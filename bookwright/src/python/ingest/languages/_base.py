@@ -258,7 +258,7 @@ def _path_row(row: dict, chain: list[dict], broken: str) -> dict:
 def resolve_paths(
     modules: dict[str, Module],
     package: str,
-    hops: int = 3,
+    hops: int = 5,
     indexes: tuple[dict, dict, dict] | None = None,
 ) -> list[dict]:
     """Entry → sink chains the tree can prove, for one package.

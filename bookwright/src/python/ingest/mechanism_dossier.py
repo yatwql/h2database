@@ -12,6 +12,7 @@ or a language: every group, score and sentence derives from the inventory rows.
 
 from __future__ import annotations
 
+import re
 from collections import defaultdict
 from collections.abc import Callable, Mapping
 
@@ -391,6 +392,9 @@ def _dossier_for_group(
         "entry": top["name"],
         "entry_anchor": top["anchor"],
         "entry_names": [item["name"] for item in entries],
+        "entry_body": (
+            excerpt_fn(top["name"], top["anchor"]) or "" if excerpt_fn is not None else ""
+        ),
         "entries": [
             {
                 "name": item["name"],
@@ -408,6 +412,36 @@ def _dossier_for_group(
         "failures": related_failures,
         "excerpts": _excerpts_for(chains, sinks, entries, sink_entries, excerpt_fn),
     }
+
+
+CALL_ORDER_RE = re.compile(r"(?<![\w.])([A-Za-z_]\w*(?:\.[A-Za-z_]\w*)+)\s*\(")
+CALL_NOISE = frozenset({"time.Now", "time.Since", "os.Open", "strings.Join", "fmt.Errorf"})
+
+
+def call_order(text: str, *, limit: int = 8) -> list[str]:
+    """Dotted call names in source order inside one method body, bounded and deduped.
+
+    The full method excerpt proves the order; this only lists the calls the reader
+    must follow through a mechanism, so a prose paragraph can name the sequence
+    instead of dropping the entry after its first hop.
+    """
+    if not text:
+        return []
+    # drop line comments and quoted strings so examples in comments are not calls
+    clean_lines = []
+    for line in str(text).splitlines():
+        line = line.split("//", 1)[0]
+        line = re.sub(r"\"[^\"\n]*\"|'[^'\n]*'|`[^`\n]*`", "", line)
+        clean_lines.append(line)
+    out: list[str] = []
+    for match in CALL_ORDER_RE.finditer("\n".join(clean_lines)):
+        name = match.group(1)
+        if name in CALL_NOISE or name in out:
+            continue
+        out.append(name)
+        if len(out) >= max(1, int(limit)):
+            break
+    return out
 
 
 def build_mechanisms(
@@ -458,6 +492,9 @@ def format_mechanisms(mechanisms: list[dict]) -> str:
             bits.append(f"同簇入口：{entries}")
         if chain:
             bits.append(f"最长链：{chain}")
+        body_calls = call_order(str(item.get("entry_body") or ""), limit=6)
+        if body_calls:
+            bits.append("方法体内顺序：" + "→".join(f"`{name}`" for name in body_calls))
         if sinks:
             bits.append(f"落点：{sinks}")
         if item.get("invariants"):

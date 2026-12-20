@@ -50,22 +50,49 @@ def _subheading(cn: int, number: int, index: int, title_key: str, default: str) 
     return f"### {cn}.{number}.{index} {_narrative_label(title_key, default)}"
 
 
-def _excerpt_lines(cn: int, number: int, index: int, units: list, *, intro: str = "") -> list[str]:
-    """A numbered source-excerpt subsection: real fenced blocks, at most the configured limit."""
+def _excerpt_key(unit: Mapping) -> str:
+    return str(
+        unit.get("anchor")
+        or unit.get("declaration_anchor")
+        or unit.get("rel")
+        or unit.get("name")
+        or ""
+    )
+
+
+def _excerpt_lines(
+    cn: int, number: int, index: int, units: list, *, intro: str = "", ctx: Mapping | None = None
+) -> list[str]:
+    """A numbered source-excerpt subsection: one fence per source span in a chapter.
+
+    `ctx` carries the chapter's seen-excerpt set across design/flows/trade-offs and the
+    deep-dive, so the same method is never fenced three times in one chapter.
+    """
     out: list[str] = []
+    seen = ctx.setdefault("_excerpt_seen", set()) if isinstance(ctx, dict) else None
     for unit in units:
         if len([row for row in out if row.startswith("```")]) // 2 >= _excerpt_limit():
             break
         block = excerpt_block(unit)
         if not block:
             continue
+        bkey = block[1].strip() if len(block) > 1 else block[0].strip()
+        if seen is not None and bkey in seen:
+            continue
+        if seen is not None and bkey:
+            seen.add(bkey)
         if not out:
             out += [_subheading(cn, number, index, "narrative_excerpt_subhead", "源码摘录"), ""]
             if intro:
                 out += [intro, ""]
         label = unit.get("anchor") or unit.get("name") or ""
-        out += [str(_config.templates().get("narrative_excerpt_lead") or "以下摘录对应 `{label}`，用于核对实现与职责摘要是否一致：").format(label=label), "", *block, ""]
+        lead = str(
+            _config.templates().get("narrative_excerpt_lead")
+            or "以下摘录对应 `{label}`，用于核对实现与职责摘要是否一致："
+        )
+        out += [lead.format(label=label), "", *block, ""]
     return out
+
 
 UNKNOWN_CELL = _mdutil.UNKNOWN_CELL
 
@@ -161,7 +188,7 @@ def deterministic_unit_paragraph(unit: dict, *, package: str = "") -> str:
         parts.append(f"源码注释写明的职责是：「{summary}」")
     else:
         parts.append(
-            f"`{name}` 未附职责注释；以上声明位置、公开入口与调用关联均来自源码清单，不推断未展示的行为。"
+            f"`{name}` 未附职责注释；以上声明位置、公开入口与调用关联均来自源码清单。"
         )
     return "".join(parts)
 
@@ -490,6 +517,43 @@ def evidence_context(
     }
 
 
+def _mechanism_excerpt_lines(
+    cn: int, number: int, index: int, evidence: Mapping, *, ctx: Mapping | None = None
+) -> list[str]:
+    """Unique method excerpts for the chapter's mechanism dossiers, one fence each."""
+    if _excerpt_limit() <= 0:
+        return []
+    seen = ctx.setdefault("_excerpt_seen", set()) if isinstance(ctx, dict) else None
+    out: list[str] = []
+    for item in evidence.get("mechanisms") or []:
+        for row in item.get("excerpts") or []:
+            if len([line for line in out if line.startswith("```")]) // 2 >= _excerpt_limit():
+                break
+            anchor = str(row.get("anchor") or "")
+            call = str(row.get("call") or "")
+            rel, sep, line = anchor.rpartition(":")
+            if not (sep and rel and line.isdigit()):
+                continue
+            block = _excerpt.complete_block(rel, int(line))
+            if not block:
+                continue
+            lines_block = block.splitlines()
+            bkey = lines_block[1].strip() if len(lines_block) > 1 else lines_block[0].strip()
+            if seen is not None and bkey in seen:
+                continue
+            if seen is not None and bkey:
+                seen.add(bkey)
+            if not out:
+                out += [_subheading(cn, number, index, "narrative_excerpt_subhead", "源码摘录"), ""]
+            lead = str(
+                _config.templates().get("narrative_excerpt_lead")
+                or "以下摘录对应 `{label}`，用于核对实现与职责摘要是否一致："
+            )
+            label = f"{call}（{anchor}）" if call else anchor
+            out += [lead.format(label=label), "", *block.splitlines(), ""]
+    return out
+
+
 def excerpt_block(unit: Mapping) -> list[str]:
     """A source-verified excerpt: complete method first, then the legacy span fallback."""
     rel = _norm_rel(unit.get("rel") or unit.get("file"))
@@ -706,7 +770,8 @@ def flows_section(
     out += [_subheading(cn, number, 2, "narrative_flow_evidence_subhead", "调用链与依赖证据"), ""]
     out += mark("flows-evidence", _flow_evidence_lines(cn, evidence))
     out.append("")
-    out += _excerpt_lines(cn, number, 3, list(evidence.get("units") or []))
+    out += _excerpt_lines(cn, number, 3, list(evidence.get("units") or []), ctx=ctx)
+    out += _mechanism_excerpt_lines(cn, number, 4, evidence, ctx=ctx)
     return out
 
 
@@ -749,7 +814,8 @@ def tradeoffs_section(
     lines += ["", _subheading(cn, number, 3, "narrative_tradeoff_points_subhead", "权衡与约束要点"), "", *_tradeoff_bullets(evidence)]
     out += mark("tradeoffs-evidence", lines)
     out.append("")
-    out += _excerpt_lines(cn, number, 4, units)
+    out += _excerpt_lines(cn, number, 4, units, ctx=ctx)
+    out += _mechanism_excerpt_lines(cn, number, 5, evidence, ctx=ctx)
     return out
 
 
@@ -849,6 +915,7 @@ def design_section(
     )
     out.append("")
     render_excerpt = excerpt_lines or excerpt_block
+    seen = ctx.setdefault("_excerpt_seen", set()) if isinstance(ctx, dict) else None
     shown = 0
     for unit in units:
         if shown >= _excerpt_limit():
@@ -856,6 +923,11 @@ def design_section(
         block = render_excerpt(unit)
         if not block:
             continue
+        bkey = block[1].strip() if isinstance(block, (list, tuple)) and len(block) > 1 else str(block[0] if isinstance(block, (list, tuple)) and block else block).strip()
+        if seen is not None and bkey in seen:
+            continue
+        if seen is not None and bkey:
+            seen.add(bkey)
         if shown == 0:
             out += [_subheading(cn, number, 5, "narrative_excerpt_subhead", "源码摘录"), ""]
         out += [

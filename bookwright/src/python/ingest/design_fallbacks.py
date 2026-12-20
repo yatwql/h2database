@@ -218,6 +218,11 @@ def _mechanism_flow_paragraph(item: Mapping) -> str:
     sentences = [
         f"机制 `{entry}`（`{anchor}`）记录 {int(item.get('path_count') or 0)} 条可解析路径"
     ]
+    body_calls = mechanism_dossier.call_order(str(item.get("entry_body") or ""), limit=7)
+    if body_calls:
+        sentences.append(
+            "入口方法体内按源码顺序依次调用 " + "、".join(f"`{name}`" for name in body_calls)
+        )
     chain_entries: set[str] = set()
     for chain in chains[:3]:
         text = _chain_text(chain, anchors="endpoints")

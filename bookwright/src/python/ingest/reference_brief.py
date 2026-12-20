@@ -736,6 +736,9 @@ def _mechanism_paragraph(item: Mapping) -> str:
     text = f"机制 `{entry}`（`{anchor}`）记录 {_int(item.get('path_count'))} 条可解析路径"
     if chain:
         text += f"，主调用链为 {chain}"
+    body_calls = mechanism_dossier.call_order(str(item.get("entry_body") or ""), limit=5)
+    if body_calls:
+        text += "；入口方法体内按源码顺序出现 " + " → ".join(f"`{name}`" for name in body_calls)
     if sinks:
         text += f"，落点分布在 {sinks}"
     return text + "。"

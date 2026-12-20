@@ -835,6 +835,12 @@ def _deep_dive_sections(
             L += [paragraph, ""]
     else:
         L += [""]
+    if design_sections._excerpt_limit() > 0 and candidates:
+        extras = design_sections._excerpt_lines(
+            cn, heading_no, 2, [unit for _pkg, unit in candidates], ctx=ctx
+        )
+        if extras:
+            L += ["", *extras]
     return L
 
 

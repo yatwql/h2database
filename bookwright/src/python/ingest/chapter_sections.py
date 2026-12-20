@@ -107,7 +107,7 @@ def _misreading_items(ctx: dict) -> list[str]:
         items += [
             (
                 f"- **误区**（第{cn}章）：把 `{top_pkg}` 的全部 import 都当作项目内耦合。\n"
-                f"  **为什么**：源码清单把它们分成{'、'.join(dep_bits)}；"
+                f"  **为什么**：第{cn}章源码清单把它们分成{'、'.join(dep_bits)}；"
                 f"第{cn}章只把项目内包边计入反向依赖与改动传播统计。"
             ),
             "",
