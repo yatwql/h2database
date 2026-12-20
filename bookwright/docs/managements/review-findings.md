@@ -4,7 +4,7 @@
 > 版本：v0.10-dev
 > 定位：**问题台账**——发现了什么、怎么修、修到哪；不记设计决策（看
 > `technical.md`），不复述变更清单（看 `changelog.md`）。
-> **编号源**：`rf-next = 424`（新增问题提出后取此编号，写入后更新为 +1；已用最大 rf-423，
+> **编号源**：`rf-next = 425`（新增问题提出后取此编号，写入后更新为 +1；已用最大 rf-424，
 > 递增保证唯一，归档不回收。编号与 `plan.md` 的 `plan-N` 是两套，互不占用）
 
 **状态词只有四个**：`待处理`（未开工；含 H1/H2/H3 分档与文件膨胀登记）、`进行中`（已有
@@ -88,6 +88,7 @@
 | rf-421 | **强断言门禁把「这一定义」与否定假设中的「一定」误报为无依据断言**：`claims.markers()` 直接子串匹配；ch-3 第354行「这一定义」被计为「一定」，ch-5 第320行「不能仅凭字段名断言 pos 一定指向…」是否定式假设却被报 2 条 | 语言包 `claims.false_positives` 补「这一定义／那一定义／某一定义」；`audit/claims.py` 新增 `asserted_in_context()`，跳过位于 `不能/不可/无法…断言/断定/认为` 之后的标记；新增否定假设测试 | `data/language/zh.json`、`lib/_defaults/language/zh.json`、`src/python/audit/claims.py`、`test_audit_claims.py` | 已修复／已核销 · claims 14 项测试通过；当前 boltdb 书稿重跑 claims 0 条（无需改书） |
 | rf-422 | **生成稿混用列表结尾标点、长段超 420 字**：`style_rules` 7 处（LIST=5、PARA=2）；`normalize_markdown` 只拆句与折行，不按段落上限切段、不统一同块列表句号 | `_prose_format.normalize_markdown` 新增 `paragraph_limit` 按句界拆段落并重折行、`_normalize_list_endings` 对混用列表去掉句号统一；`longform_apply` 从 style `max_paragraph_chars` 传上限；新增段落/列表测试 | `src/python/lib/_prose_format.py`、`src/python/core/longform_apply.py`、`test_lib_prose_format.py` | 已修复／待新生成稿验收 · 单测通过，旧生成稿不回溯 |
 | rf-423 | **生成稿提及后续章节归属的类型未写「第N章」路标，`content_depth` PREREQ 12 条**：ch1/ch2/ch4 的机制叙事与列表出现 `TxStats`、`page`、`node`、`Cursor` 等后续章单元 | 新增 `lib/_prereq.py`：从 inventory/chapter_packages 算 owner_map，`signpost_text` 在正文段与列表单元内为后续章 backtick 名称首次出现补 `（第N章）`、已有路标与围栏不动；`ingest/chapters.render_chapter` 与 `longform_apply` 候选文本统一过此步；新增隔离单测 | `src/python/lib/_prereq.py`、`src/python/ingest/chapters.py`、`src/python/core/longform_apply.py`、`src/test/test_lib_prereq.py` | 已修复／已核销 · 116 项相关测试通过；旧 boltdb 书稿内存副本验算 PREREQ 12→0（未改书） |
+| rf-424 | **印刷版把制表符与多行块按错误宽度计量，散文长调用链撑宽整章触发整体缩放**：`Layout.print_text_em` 把 `\t` 当一个窄字形、又把多行文本各行宽度相加，代码清单被高估；散文中的 `a→b→c` 或坐标等无空格长串无断点，`overflow-wrap` 只在表格单元格生效，整章被迫缩放 | `print_text_em` 按行取最宽行并把制表符按 8 空格计；打印 CSS 对 `#content p, #content li` 增加 `overflow-wrap: anywhere`；新增制表符/多行与打印样式断言 | `src/python/lib/layout.py`、`src/python/render/html_shell.py`、`src/test/test_lib_layout.py`、`src/test/test_render_print_density.py` | 已修复／已核销 · 相关测试 105 项通过；`deliver-all` 退出 0，印刷版 PDF 生成完成 |
 
 
 
