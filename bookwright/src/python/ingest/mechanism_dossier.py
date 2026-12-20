@@ -418,30 +418,77 @@ CALL_ORDER_RE = re.compile(r"(?<![\w.])([A-Za-z_]\w*(?:\.[A-Za-z_]\w*)+)\s*\(")
 CALL_NOISE = frozenset({"time.Now", "time.Since", "os.Open", "strings.Join", "fmt.Errorf"})
 
 
-def call_order(text: str, *, limit: int = 8) -> list[str]:
-    """Dotted call names in source order inside one method body, bounded and deduped.
-
-    The full method excerpt proves the order; this only lists the calls the reader
-    must follow through a mechanism, so a prose paragraph can name the sequence
-    instead of dropping the entry after its first hop.
-    """
-    if not text:
-        return []
-    # drop line comments and quoted strings so examples in comments are not calls
-    clean_lines = []
+def _clean_source_lines(text: str) -> list[str]:
+    lines = []
     for line in str(text).splitlines():
         line = line.split("//", 1)[0]
         line = re.sub(r"\"[^\"\n]*\"|'[^'\n]*'|`[^`\n]*`", "", line)
-        clean_lines.append(line)
-    out: list[str] = []
-    for match in CALL_ORDER_RE.finditer("\n".join(clean_lines)):
+        lines.append(line)
+    return lines
+
+
+def _calls_in(segment: str, out: list[str], limit: int) -> None:
+    for match in CALL_ORDER_RE.finditer(segment):
         name = match.group(1)
         if name in CALL_NOISE or name in out:
             continue
         out.append(name)
-        if len(out) >= max(1, int(limit)):
-            break
-    return out
+        if len(out) >= limit:
+            return
+
+
+def call_plan(text: str, *, limit: int = 8) -> dict[str, list[str]]:
+    """Method-body calls split by control context: main vs conditional/failure.
+
+    Only calls evaluated on the top-level statement path (including an ``if``
+    initializer before the branch) are main calls. Calls inside any nested block —
+    error handlers such as ``tx.rollback`` or StrictMode-only checks — are collected
+    separately and never rendered as linear main-path steps.
+    """
+    main: list[str] = []
+    conditional: list[str] = []
+    if not text:
+        return {"main": main, "conditional": conditional}
+    depth = 0
+    base_depth = 0
+    inner = False
+    control_re = re.compile(r"^(?:if|switch|for|while)\b")
+    decl_re = re.compile(r"^(?:pub(?:\([^)]*\))?\s+)?(?:func|fn|def|class|interface|struct)\b")
+    for line in _clean_source_lines(text):
+        if not line.strip():
+            continue
+        index = 0
+        while index < len(line) and line[index] in " \t}":
+            if line[index] == "}":
+                depth = max(base_depth - 1 if inner else 0, depth - 1)
+            index += 1
+        rest = line[index:]
+        head = rest.strip()
+        if not inner and decl_re.match(head) and "{" in rest:
+            depth += rest.count("{") - rest.count("}")
+            base_depth = depth
+            inner = True
+            continue
+        top = depth <= base_depth
+        if top and control_re.match(head):
+            keyword = head.split(None, 1)[0]
+            header, _sep, body = rest.partition("{")
+            header_calls = header if keyword in ("if", "switch") else ""
+            if header_calls:
+                _calls_in(header_calls, main, max(1, int(limit)))
+            if body:
+                _calls_in(body, conditional, max(1, int(limit)))
+            depth += rest.count("{") - rest.count("}")
+            continue
+        target = main if top else conditional
+        _calls_in(rest, target, max(1, int(limit)))
+        depth += rest.count("{") - rest.count("}")
+    return {"main": main, "conditional": conditional}
+
+
+def call_order(text: str, *, limit: int = 8) -> list[str]:
+    """Backward-compatible main-path call order (conditional branches excluded)."""
+    return call_plan(text, limit=limit)["main"]
 
 
 def build_mechanisms(
@@ -492,9 +539,11 @@ def format_mechanisms(mechanisms: list[dict]) -> str:
             bits.append(f"同簇入口：{entries}")
         if chain:
             bits.append(f"最长链：{chain}")
-        body_calls = call_order(str(item.get("entry_body") or ""), limit=6)
-        if body_calls:
-            bits.append("方法体内顺序：" + "→".join(f"`{name}`" for name in body_calls))
+        plan = call_plan(str(item.get("entry_body") or ""), limit=6)
+        if plan["main"]:
+            bits.append("可证主干调用：" + "→".join(f"`{name}`" for name in plan["main"]))
+        if plan["conditional"]:
+            bits.append("条件/失败分支调用：" + "、".join(f"`{name}`" for name in plan["conditional"]))
         if sinks:
             bits.append(f"落点：{sinks}")
         if item.get("invariants"):
