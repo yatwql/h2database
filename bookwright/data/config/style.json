@@ -80,7 +80,9 @@
   "perf_history_runs": 200,
   "_note": "这里的是未声明的书回退用默认值；本书的章长区间由 book.toml [quality] chapter_lines 声明，书声明优先。重复句比的上限只有一处：prose.dup_bad。",
   "narrative_ratio_min": 0,
-  "mechanism_sections_min": 0
+  "mechanism_sections_min": 0,
+  "max_duplicate_excerpts": 0,
+  "min_mechanism_keyword_pct": 80
  },
  "generation": {
   "max_packages_per_table": 12,
