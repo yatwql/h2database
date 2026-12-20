@@ -41,14 +41,16 @@ from chapter_body import _space
 from chapter_body import _spec_table as _chapter_spec_table
 from factblocks import backup_existing, line_delta, refresh_blocks
 from ingest import factblocks
-from lib import _config, _errors, _fsutil, _log, _source_state
+from lib import _config, _errors, _fsutil, _log, _prereq, _source_state
 
 CHAPTER_SPEC: dict[str, list[tuple[int, str]]] = _chapter_spec_table()
 
 
 def render_chapter(ch: dict, overview: dict | None = None, seen: set[str] | None = None) -> str:
     """Render one chapter against this book's table, so a caller can swap it."""
-    return chapter_body.render_chapter(ch, CHAPTER_SPEC, overview=overview, seen=seen)
+    text = chapter_body.render_chapter(ch, CHAPTER_SPEC, overview=overview, seen=seen)
+    numbers = _config.chapter_numbering().get(ch.get("file", "")) or [0]
+    return _prereq.signpost_text(text, int(numbers[0]))
 
 
 def _outline_path() -> str:

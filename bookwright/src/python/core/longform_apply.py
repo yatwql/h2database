@@ -18,7 +18,7 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from lib import _config, _fsutil, _llm_contract, _mdutil, _prose_format, reader
+from lib import _config, _fsutil, _llm_contract, _mdutil, _prereq, _prose_format, reader
 
 PY_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 BACKUP_SUBDIR = "longform-backup"
@@ -243,6 +243,11 @@ def _collect_candidates(
                 "method": method,
             }
         )
+    owners = _prereq.owner_map()
+    numbering = _config.chapter_numbering()
+    for path, text in list(candidates.items()):
+        numbers = numbering.get(os.path.basename(path)) or [0]
+        candidates[path] = _prereq.signpost_text(text, int(numbers[0]), owners)
     return candidates, originals, applied_rows
 
 

@@ -85,7 +85,6 @@ def owner_map() -> dict[str, list[int]]:
                 owners.setdefault(unit["name"], chapter_nos)
     return owners
 
-
 def chapter_text(path: str) -> str:
     return _fsutil.read_text(path)
 
