@@ -92,7 +92,9 @@
   "narrative_ratio_min": 0,
   "mechanism_sections_min": 0,
   "max_duplicate_excerpts": 0,
-  "min_mechanism_keyword_pct": 80
+  "min_mechanism_keyword_pct": 80,
+  "max_title_chars": 32,
+  "min_diagrams_per_chapter": 3
  },
  "generation": {
   "max_packages_per_table": 12,

@@ -30,6 +30,15 @@
       }
     },
     {
+      "file": "narrative.json",
+      "gate": "book_quality.narrative",
+      "kind": "records",
+      "keyed_by": "manuscript-path",
+      "data": {
+        "chapters": {}
+      }
+    },
+    {
       "file": "shape.json",
       "gate": "book_quality.shape",
       "kind": "records",

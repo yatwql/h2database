@@ -36,6 +36,13 @@ deep_dive = [
     "- 主单元 `{big}` 有 {methods} 个公开入口、调用关联 {degree} 条。",
 ]
 
+# 章标题模式：短主题句，不把协作关系拼成长串；占位符来自规划结果。
+chapter_title_unit = "{package}｜{first}：{theme}"
+chapter_title_unit_pair = "{package}｜{first}、{second}：{theme}"
+chapter_title_unit_plain = "{package}：{theme}"
+chapter_title_package = "{scope}：{lead}的{theme}"
+chapter_title_package_plain = "{scope}：{theme}"
+
 # 章首条目的文案：学习目标、源码围栏导语、术语对照行（占位符是事实，改文案不改占位符）
 goals_package = "说清{scope} `{pkg}` 的职责边界（{files} 个文件、{lines} 行实现）"
 goals_type = "说清{scope} `{cls}` 的入口与它在 `{pkg}` 里的位置"
