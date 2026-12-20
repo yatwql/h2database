@@ -4,7 +4,7 @@
 > 版本：v0.10-dev
 > 定位：**问题台账**——发现了什么、怎么修、修到哪；不记设计决策（看
 > `technical.md`），不复述变更清单（看 `changelog.md`）。
-> **编号源**：`rf-next = 421`（新增问题提出后取此编号，写入后更新为 +1；已用最大 rf-420，
+> **编号源**：`rf-next = 423`（新增问题提出后取此编号，写入后更新为 +1；已用最大 rf-422，
 > 递增保证唯一，归档不回收。编号与 `plan.md` 的 `plan-N` 是两套，互不占用）
 
 **状态词只有四个**：`待处理`（未开工；含 H1/H2/H3 分档与文件膨胀登记）、`进行中`（已有
@@ -85,6 +85,9 @@
 | rf-418 | **默认章节模板重复裸 `图 {figure}` 引用，新书 `content_contract` 必红**：`architecture_intro`/`flow_intro`/`data_model_intro` 先写 `如图 {figure} 所示` 再写 `图 {figure} …`，同一段第二个引用无「如…所示」，新书每章报 3 处 `REFERENCE_FORM` 变体（空基线 0 接受） | 第二处改为「其/并」衔接，去掉裸引用；树级与打包默认 `templates.toml` 同步 | `data/templates/templates.toml`、`lib/_defaults/templates.toml` | 已修复／已核销 · 相关模板/契约/同步 63 项测试通过；新生成书不再产生该变体 |
 | rf-419 | **`commit_domain`/`check_runner` 把 `data/language`、`data/templates` 归到「其他/基础设施」，配置提交触发 p1 并报跨域**：域目录只取 `default_path` 解析结果（指向 `lib/_defaults`），漏了树级 `data/language`/`data/templates` | 两个域表都显式纳入树级 `data/language/`、`data/templates/` 为「工具链配置」，check_runner 对应 config 档 gates 仅 `config_schema,style_schema`；新增域测试 | `src/python/core/commit_domain.py`、`src/python/check_runner.py`、`test_core_commit_domain.py` | 已修复／已核销 · 三路径域测试通过；配置提交不再误走 p1 |
 | rf-420 | **章末尾节归组到 `###` 后 `audit_exercises` 仍只认 `##`，六章题数误判 0**：`exercises/summary/further` 正则写死 `^## N.X`，`find_section_end` 又只找下一个 `##`；`content_contract` 同步报 6 章题数 0 | 正则放宽为 `^#{2,4}\s+N.M(.K)`（可选第三段），`find_section_end` 在任意 `^#{1,3}` 停下；现有 boltdb 6/6 章通过、题数 24 | `src/python/audit/exercises.py`、`test_audit_exercises.py` | 已修复／已核销 · exercises 审计 6/6 章、未解决问题 0 |
+| rf-421 | **强断言门禁把「这一定义」与否定假设中的「一定」误报为无依据断言**：`claims.markers()` 直接子串匹配；ch-3 第354行「这一定义」被计为「一定」，ch-5 第320行「不能仅凭字段名断言 pos 一定指向…」是否定式假设却被报 2 条 | 语言包 `claims.false_positives` 补「这一定义／那一定义／某一定义」；`audit/claims.py` 新增 `asserted_in_context()`，跳过位于 `不能/不可/无法…断言/断定/认为` 之后的标记；新增否定假设测试 | `data/language/zh.json`、`lib/_defaults/language/zh.json`、`src/python/audit/claims.py`、`test_audit_claims.py` | 已修复／已核销 · claims 14 项测试通过；当前 boltdb 书稿重跑 claims 0 条（无需改书） |
+| rf-422 | **生成稿混用列表结尾标点、长段超 420 字**：`style_rules` 7 处（LIST=5、PARA=2）；`normalize_markdown` 只拆句与折行，不按段落上限切段、不统一同块列表句号 | `_prose_format.normalize_markdown` 新增 `paragraph_limit` 按句界拆段落并重折行、`_normalize_list_endings` 对混用列表去掉句号统一；`longform_apply` 从 style `max_paragraph_chars` 传上限；新增段落/列表测试 | `src/python/lib/_prose_format.py`、`src/python/core/longform_apply.py`、`test_lib_prose_format.py` | 已修复／待新生成稿验收 · 单测通过，旧生成稿不回溯 |
+
 
 
 本版本的已修复条目已归档：见 [`archived_review-findings.0.9.md`](../archive/v0.9/archived_review-findings.0.9.md)。
