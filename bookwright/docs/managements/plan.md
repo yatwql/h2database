@@ -4,14 +4,14 @@
 > 版本：v0.10-dev
 > 定位：在办事项的**时机档与逐项验收**——每项现状 / 动作 / 验收 / 事实位只在这里；
 > 不记设计细节（看 `technical.md`），也不存问题台账（看 `review-findings.md`）。
-> **编号源**：`plan-next = 130`（新增计划项取此编号，写入后更新为 +1；已用最大 plan-129，
+> **编号源**：`plan-next = 131`（新增计划项取此编号，写入后更新为 +1；已用最大 plan-130，
 > 递增保证唯一，归档不回收。编号与 `review-findings.md` 的 `rf-*` 是两套，互不占用）
 
 ---
 
 ## 概述
 
-在办 28 项：P1 19 项（**plan-96**、**plan-97**、**plan-98**、**plan-99**、**plan-100**、**plan-101**、**plan-102**、**plan-118**、**plan-12**、**plan-119**、**plan-120**、**plan-121**、**plan-122**、**plan-124**、**plan-125**、**plan-126**、**plan-127**、**plan-128**、**plan-129**）、P2 2 项（**plan-91**、**plan-94**）、P3 2 项（**plan-92**、**plan-93**）、P4 5 项（**plan-4**、**plan-6**、**plan-88** Kotlin、**plan-43**、**plan-50** 先决门槛是「`diagram_form` 是否切 `image`」的决定，已决定保持 `ascii`：当前生图丢细节、ascii 保留的信息更全，故两项不排期）
+在办 29 项：P1 20 项（**plan-96**、**plan-97**、**plan-98**、**plan-99**、**plan-100**、**plan-101**、**plan-102**、**plan-118**、**plan-12**、**plan-119**、**plan-120**、**plan-121**、**plan-122**、**plan-124**、**plan-125**、**plan-126**、**plan-127**、**plan-128**、**plan-129**、**plan-130**）、P2 2 项（**plan-91**、**plan-94**）、P3 2 项（**plan-92**、**plan-93**）、P4 5 项（**plan-4**、**plan-6**、**plan-88** Kotlin、**plan-43**、**plan-50** 先决门槛是「`diagram_form` 是否切 `image`」的决定，已决定保持 `ascii`：当前生图丢细节、ascii 保留的信息更全，故两项不排期）
 单项的范围、验收与事实位只在本文维护；系统怎么搭见 `technical.md`，怎么验证见
 `testplan.md`。
 
@@ -294,6 +294,20 @@
 **前置**：无
 
 **事实位**：`docs/plan/mechanism-narrative-depth/`；盲评评分 `data/tmp/plan128-blind/reviews/`；复跑报告 `data/tmp/benchmarks/plan128-llm-{a,b}.json`。
+
+#### `plan-130` 参照表达与机制图示的成书方法重置
+**状态**：进行中（已落地：设计契约与计划立项；新增 `ingest/narrative_plan.py` 与测试，可从现有事实产出 `NarrativePlan`/`DiagramSpec`（分层/结构/流程图与源码锚点）；仍开：图渲染与章节排版接入、短标题、配置/模板/基线模板落地、Commit 单章样张与内部验收。）
+
+**现状**：现有生成把包/类型/路径事实直接铺成模板句与坐标表，标题是长串职责拼接，图是名字方框与依赖计数；`reference_brief`/`mechanism_dossier` 能给出机制档案但未形成可读的图与叙事顺序，门禁只量结构与重复读数。
+
+**动作**：按 `docs/plan/narrative-diagram-method/design.md` 分阶段推进——定稿 `NarrativePlan`/`DiagramSpec` 数据契约与配置/模板/基线键；新增抽取层生成机制计划与分层、结构/状态、流程图；改造渲染与章节组装，标题改短主题、图题改结论式、坐标降为证据；同步 `style.json`、`templates.toml`、`config-schema.json`、新书基线模板与文档；先出 Commit 单章样张按内部表达标准过审，再决定铺整本。
+
+**验收**：确定性单章样张含分层图、结构/状态图、端到端流程图且图题与正文能说明机制；标题为短主题；快层门禁能判出缺图、只有名字的图与坐标堆砌；配置/模板/基线模板可被新建书继承，换书不改工具链代码；相关测试与文档门禁绿。内部样张未通过前不启动 LLM 复跑与盲评。
+
+**前置**：无（参照表达与图例模式只作外部参照，不写进运行时；`plan-129` 的确定性修复已落地，其复跑/盲评节点暂停并被本计划的样张门槛接管）。
+
+**事实位**：`docs/plan/narrative-diagram-method/`。
+
 
 ### P2 — 下一阶段就绪（条件满足即开工）
 

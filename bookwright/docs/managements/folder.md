@@ -206,6 +206,7 @@ bookwright/docs/managements/        # 管理文档；总索引在 bookwright/REA
 | `design_fallbacks.py` | Deterministic fallback prose and prompt-fact formatting for design sections: synthesis/flows/trade-offs fallbacks (including mechanism dossier narratives), bullets, risk points and `_prompt_facts`. |
 | `design_sections.py` | Evidence context (top units with API/anchors/excerpts, call paths with intermediate steps, mechanism dossiers, dependency edges/roles, invariants/failures) and the `经典设计与风险要点`, `关键流程与协作机制`, `经典设计与权衡` sections: `architecture`/`flows`/`tradeoffs` LLM prompts with deterministic evidence and fallbacks. |
 | `mechanism_dossier.py` | Generic mechanism/state-machine dossiers from resolved multi-hop/private call paths: connected call-symbol/type-owner families, longest chains, all sinks, related invariants/failures and complete method excerpts for prompts and deterministic flow sections. |
+| `narrative_plan.py` | `NarrativePlan`/`DiagramSpec` extraction from existing facts: concise chapter/title slots, mechanism plans (main/conditional calls, state effects, anchors) and structured `layers`/`structure`/`flow` diagrams with source anchors for rendering. |
 | `reference_brief.py` | Reference-calibrated chapter target: prioritized mechanism/domain outline (mechanisms, data structures, key flows, classic designs, risks), the narrative-first `expected_sections` skeleton and `diagram_types`, plus the deterministic mechanism-overview narrative and plan-prompt brief. |
 | `digest.py` | Digest a source tree into a machine-readable inventory. |
 | `factblocks.py` | Marked fact blocks: the parts of a chapter that are re-derived from source. |
@@ -402,7 +403,7 @@ bookwright/docs/managements/        # 管理文档；总索引在 bookwright/REA
 
 夹具与工具以 `_` 开头，其余是测试模块；目的取模块 docstring 首行。
 
-共 339 个测试模块、8 个夹具/工具模块。
+共 340 个测试模块、8 个夹具/工具模块。
 
 ### 夹具与工具
 
@@ -603,6 +604,7 @@ bookwright/docs/managements/        # 管理文档；总索引在 bookwright/REA
 | `test_ingest_chapter_plan_scale.py` | Scale-aware chapter planning: heavy dependency components split for balanced chapters, thin buckets merged in multi-chapter books, connected books split into readable chapters. |
 | `test_ingest_outline.py` | Outline: inventory -> chapter plan, conflicts, missing packages, whole-book overview projection and CLI. |
 | `test_ingest_mechanism_integrity.py` | Multi-hop mechanism paths, domain chapter grouping and generated-text integrity. |
+| `test_ingest_narrative_plan.py` | Narrative/diagram plan contract: reusable facts become titles, mechanism plans and structured layers/structure/flow diagrams with source anchors; conditional branches stay out of the main path. |
 | `test_ingest_reference_method.py` | Reference-calibrated mechanism-first chapter generation: brief fields/order, mechanism overview narrative with symbols/coordinates, narrative-before-appendix ordering, narrative/table balance and readiness metrics, plan evidence, zero LLM calls. |
 | `test_source_model.py` | The language-agnostic source model: nodes, edges, ranking, tests and evidence. |
 | `test_ingest_realtree.py` | Real-tree digest snapshot replay: normalization, hash and field-level diff. |
@@ -832,6 +834,7 @@ bookwright/docs/managements/        # 管理文档；总索引在 bookwright/REA
 | `longform-integration/plan.md` | 长文审稿修复接入 LLM 生成后置流程与三渠道入口 |
 | `longform-orchestration/plan.md` | 规模感知章节规划与长文审稿修复编排 |
 | `mechanism-narrative-depth/plan.md` | 机制主干叙事与重复摘要整改（待办；来自盲评 64/95） |
+| `narrative-diagram-method/plan.md` | 参照表达与机制图示的成书方法重置（进行中；含 `design.md`） |
 | `multi-book-core/plan.md` | 多书核心选择与渠道接入 |
 | `multi-book-isolation/plan.md` | 多书隔离与回归加固 |
 | `new-book-layout/plan.md` | 新建书籍标准结构与源路径 |
