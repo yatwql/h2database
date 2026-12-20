@@ -9,6 +9,7 @@
 
 ## [0.10-dev]
 
+- **PDF 排版门禁误红与印刷版缺失修复（rf-415）**：`lib/pdf_layout._page_runs` 不再把与散文同行的行内等宽代码字号计入清单字号/基线（`CODE_LEAD` 由误报 0.77 恢复 1.22）；`render/html_shell.py` 打印 CSS `#content p { text-align: left; }` 去掉两端对齐导致的 CJK 提取空格比（0.075→0.007）；新增行内代码排除测试。修复后 `cli.py deliver-all` 退出 0，标准版 PDF 校验通过并正常生成自适应印刷版 PDF `dist/boltdb-source-code-analysis-print.pdf`。
 - **手册阈值接受树级配置口径（rf-414）**：`lib/_docvalues.py` 新增 `tree_values()`（树级 `data/config/base.json [toolchain]`），`mismatches` 除当前书 effective 与打包默认外也接受树配置值，活动书本地覆盖不再让仓库文档门禁误红；`test_audit_doc_drift.py` 增断言。
 - **语言包提示词机制事实约束加强（plan-129）**：`data/language/zh.json` 与打包默认语言包在 `section`/`architecture`/`flows`/`tradeoffs` 提示词加入正面约束——状态、字段归属与调用顺序只写摘录/事实能证明的内容，不得把内部字段或方法扩写成未支持职责（非日志机制称事务日志、空闲页称缓存占用、普通引用称引用计数）；替换原「节选未展示」对冲指示。提示词单测 14 项通过。
 - **默认风格模板形态阈值成为门禁（rf-413）**：`lib/_defaults/style.json` 与 `data/config/style.json` 的 `[quality]` 新增默认 `max_level2_per_chapter=14`、`min_level3_per_chapter=10`、`min_fences_per_chapter=10`、`max_table_rows_per_chapter=130`；`audit/book_quality.py` 统计逐章三级节/代码围栏/表行并输出 `totals.shape` 章均读数，阈值正数即失败；`config-schema.json`、配置手册登记，新增测试断言；H2 参照书 shape 12.36/34.0/89.09/114.36 通过，新建书默认继承。
