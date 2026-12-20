@@ -375,6 +375,34 @@ class ChapterGrowthRatchetTest(FixtureCase):
         self.assertIn("chapter_growth", problems)
         self.assertIn(grown, problems)
 
+    def test_shape_thresholds_are_enforced_only_when_declared(self):
+        module = self.module("book_quality")
+        quality = module._config.POLICY.setdefault("quality", {})
+        keys = (
+            "max_level2_per_chapter",
+            "min_level3_per_chapter",
+            "min_fences_per_chapter",
+            "max_table_rows_per_chapter",
+        )
+        saved = {key: quality.get(key) for key in keys}
+        try:
+            quality.update(
+                {
+                    "max_level2_per_chapter": 0.1,
+                    "min_level3_per_chapter": 99,
+                    "min_fences_per_chapter": 99,
+                    "max_table_rows_per_chapter": 0.1,
+                }
+            )
+            problems = " ".join(module.failures(module.measure()))
+            for label in ("shape_level2", "shape_level3", "shape_fences", "shape_table_rows"):
+                self.assertIn(label, problems)
+        finally:
+            for key, value in saved.items():
+                if value is None:
+                    quality.pop(key, None)
+                else:
+                    quality[key] = value
 
     def test_mechanism_chain_lines_counts_ordered_arrows_outside_layout(self):
         module = _fixture.load_module(self.root, "book_quality")
@@ -385,7 +413,6 @@ class ChapterGrowthRatchetTest(FixtureCase):
             "```text\n`A` -> `B` -> `C`\n```\n"
         )
         self.assertEqual(module._mechanism_chain_lines(text), 1)
-
 
     def test_duplicate_fences_counts_excess_identical_fences(self):
         module = _fixture.load_module(self.root, "book_quality")
