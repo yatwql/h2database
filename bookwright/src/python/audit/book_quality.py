@@ -316,6 +316,25 @@ def _duplicate_fences(text: str) -> int:
     return sum(count - 1 for count in counts.values() if count > 1)
 
 
+CHAIN_ARROW_RE = re.compile(r"→|->")
+
+
+def _mechanism_chain_lines(text: str) -> int:
+    """Prose lines that narrate an ordered call chain (two or more arrows outside fences/tables)."""
+    count = 0
+    in_fence = False
+    for line in text.splitlines():
+        stripped = line.strip()
+        if stripped.startswith("```"):
+            in_fence = not in_fence
+            continue
+        if in_fence or not stripped or stripped.startswith(("|", "#", "<!--")):
+            continue
+        if len(CHAIN_ARROW_RE.findall(stripped)) >= 2:
+            count += 1
+    return count
+
+
 def measure() -> dict:
     """Compute the metrics for the current manuscript."""
     terms = [
@@ -367,6 +386,7 @@ def measure() -> dict:
             "terms": sum(1 for term in terms if term in text),
             "h2": len(H2_RE.findall(text)),
             "duplicate_fences": _duplicate_fences(text),
+            "mechanism_chains": _mechanism_chain_lines(text),
         }
 
     duplicated = sum(1 for key, files in dup_index.items() if len(files) > 1)
@@ -392,6 +412,7 @@ def measure() -> dict:
             "narrative_ratio": round(narrative_lines / total_lines, 3),
             "mechanism_sections": sum(v["mechanism_sections"] for v in per_file.values()),
             "duplicate_fences": sum(v["duplicate_fences"] for v in per_file.values()),
+            "mechanism_chains": sum(v["mechanism_chains"] for v in per_file.values()),
         },
         "per_file": per_file,
         "merged": merged_duplicates(),
