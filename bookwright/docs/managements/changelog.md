@@ -9,6 +9,8 @@
 
 ## [0.10-dev]
 
+- **跨章重复块去重、机制主干口径与质量门禁补全（rf-425）**：`architecture.architecture_figure` 可按首见章跳过外部依赖块，`chapter_body` 对后续章不再重复依赖方向表并指向首见章；`chapters`/`chapter_body`/`lead_sections` 共享摘录签名，跨章跳过已展示的源码围栏；`reference_brief`/`design_fallbacks` 以 `call_plan` 可证主干为主、解析路径改标样本且条件/失败分支单列；`risk_sections` 计数明确为「本章源码切片」；`book_quality` 新增 `cross_chapter_duplicate_fences`、`duplicate_excerpts` 与 `mechanism_keyword_coverage` 读数并接入 `max_duplicate_excerpts`/`min_mechanism_keyword_pct` 门禁及基准报告。
+
 - **印刷宽度计量与散文断词修复（rf-424）**：`lib/layout.Layout.print_text_em` 按最宽行计量并把制表符按 8 空格计，避免代码清单/多行块被高估；打印 CSS 对 `#content p, #content li` 增加 `overflow-wrap: anywhere`，长调用链不再撑宽整章；新增制表符、多行与样式断言，`deliver-all` 重新生成印刷版 PDF 退出 0。
 
 - **生成稿跨章前置引用自动补章节路标（rf-423）**：新增 `lib/_prereq.py`（`owner_map`、`signpost_text`），`ingest/chapters.render_chapter` 与 `longform_apply` 在写稿/替节前对后续章节拥有的 backtick 单元补 `（第N章）`；围栏、已有路标与既有正文不变，新增隔离单测。

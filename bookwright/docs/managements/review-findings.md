@@ -4,7 +4,7 @@
 > 版本：v0.10-dev
 > 定位：**问题台账**——发现了什么、怎么修、修到哪；不记设计决策（看
 > `technical.md`），不复述变更清单（看 `changelog.md`）。
-> **编号源**：`rf-next = 425`（新增问题提出后取此编号，写入后更新为 +1；已用最大 rf-424，
+> **编号源**：`rf-next = 426`（新增问题提出后取此编号，写入后更新为 +1；已用最大 rf-425，
 > 递增保证唯一，归档不回收。编号与 `plan.md` 的 `plan-N` 是两套，互不占用）
 
 **状态词只有四个**：`待处理`（未开工；含 H1/H2/H3 分档与文件膨胀登记）、`进行中`（已有
@@ -93,6 +93,7 @@
 
 
 
+| rf-425 | **跨章重复外部依赖图/依赖表/源码摘录、机制总览把条件分支路径标成主调用链、包切片计数写成包级全部且缺机制关键词与重复摘录门禁**：同一包跨章出现时外部依赖图与依赖方向表逐章复制；摘录去重只在单章内；`reference_brief` 与 `design_fallbacks` 把含 `Tx.Check` 等条件分支的解析路径称主调用链；`risk_sections` 的 `bolt 1 个包共 N 条` 被读成包级全量；`book_quality` 有读数但 `duplicate_fences` 只算单章且无关键词覆盖判据 | `architecture.architecture_figure`/`chapter_body` 按 `_dependency_owner_chapter` 对后续章隐藏已展示的外部依赖块与依赖表并指明首见章；`render_chapter`/`chapters.main` 共享 `_excerpt_seen` 并在 `lead_sections.source_fence` 标记签名，跨章跳过重复围栏；`call_plan` 主调用链优先，解析路径改称「源码解析路径样本」，条件/失败分支单列；`risk_sections._package_count` 改称「本章源码切片来自…」；`book_quality` 新增 `cross_chapter_duplicate_fences`、`duplicate_excerpts`、`mechanism_keyword_total/covered/coverage`，`max_duplicate_excerpts`（默认 0）与 `min_mechanism_keyword_pct`（默认 80）入门禁与 `book_benchmark`，同步 schema 与配置手册 | `src/python/ingest/{architecture,chapter_body,chapters,lead_sections,reference_brief,design_fallbacks,risk_sections}.py`、`src/python/audit/book_quality.py`、`src/python/core/book_benchmark.py`、`src/python/lib/_defaults/{style.json,config-schema.json}`、`data/config/style.json`、`docs/manuals/how-to-config.md` 与 4 个测试文件 | 已修复／已核销 · 相关测试通过；临时副本确定性重生成 6 章：`duplicate_excerpts` 0、`mechanism_keyword_coverage` 100%、形态二级 13.17/三级 26.0/围栏 14.5/表行 42.67 在区间且 `book_quality` problems 0 |
 本版本的已修复条目已归档：见 [`archived_review-findings.0.9.md`](../archive/v0.9/archived_review-findings.0.9.md)。
 
 ## 归档
