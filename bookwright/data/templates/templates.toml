@@ -43,6 +43,14 @@ chapter_title_unit_plain = "{package}：{theme}"
 chapter_title_package = "{scope}：{lead}的{theme}"
 chapter_title_package_plain = "{scope}：{theme}"
 
+# 机制图题与图例模式：图题写主题/结论，不写「展示…」。
+diagram_layers_title = "模块分层与依赖方向"
+diagram_layers_caption = "模块分层与依赖方向"
+diagram_structure_title = "核心类型与协作关系"
+diagram_structure_caption = "核心类型与协作关系"
+diagram_flow_title = "{entry} 主路径与条件分支"
+diagram_flow_caption = "从 {entry} 入口出发，区分可证主干与条件/失败分支"
+
 # 章首条目的文案：学习目标、源码围栏导语、术语对照行（占位符是事实，改文案不改占位符）
 goals_package = "说清{scope} `{pkg}` 的职责边界（{files} 个文件、{lines} 行实现）"
 goals_type = "说清{scope} `{cls}` 的入口与它在 `{pkg}` 里的位置"
