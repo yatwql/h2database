@@ -167,6 +167,26 @@ class FontClassTest(unittest.TestCase):
         self.assertGreater(metrics["body_pt"], 0)
 
 
+class InlineCodeExclusionTest(unittest.TestCase):
+    def test_inline_code_on_a_prose_line_does_not_set_the_listing_size(self):
+        body = {"/BaseFont": "/X+DroidSans"}
+        mono = {"/BaseFont": "/X+DejaVuSansMono"}
+        class Page:
+            def extract_text(self, visitor_text=None):
+                if not visitor_text:
+                    return
+                # prose line with an inline code span on the same baseline
+                visitor_text("正文", [1, 0, 0, 1, 0, 0], [1, 0, 0, 1, 0, 500], body, 16)
+                visitor_text("code", [1, 0, 0, 1, 0, 0], [1, 0, 0, 1, 90, 500], mono, 10)
+                # two listing rows, no prose on their baselines
+                visitor_text("int x;", [1, 0, 0, 1, 0, 0], [1, 0, 0, 1, 0, 480], mono, 12)
+                visitor_text("int y;", [1, 0, 0, 1, 0, 0], [1, 0, 0, 1, 0, 465], mono, 12)
+        state = _pdf_layout._page_runs(Page())
+        self.assertNotIn(500.0, state["code_ys"])
+        self.assertEqual(sorted(state["code_ys"]), [465.0, 480.0])
+        self.assertEqual(_pdf_layout._top(state["code_sizes"]), 12.0)
+
+
 class DescribeTest(unittest.TestCase):
     def test_every_number_reaches_the_line(self):
         text = _metrics.describe(measured())
