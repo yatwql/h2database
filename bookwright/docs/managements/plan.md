@@ -4,14 +4,14 @@
 > 版本：v0.10-dev
 > 定位：在办事项的**时机档与逐项验收**——每项现状 / 动作 / 验收 / 事实位只在这里；
 > 不记设计细节（看 `technical.md`），也不存问题台账（看 `review-findings.md`）。
-> **编号源**：`plan-next = 129`（新增计划项取此编号，写入后更新为 +1；已用最大 plan-128，
+> **编号源**：`plan-next = 130`（新增计划项取此编号，写入后更新为 +1；已用最大 plan-129，
 > 递增保证唯一，归档不回收。编号与 `review-findings.md` 的 `rf-*` 是两套，互不占用）
 
 ---
 
 ## 概述
 
-在办 27 项：P1 18 项（**plan-96**、**plan-97**、**plan-98**、**plan-99**、**plan-100**、**plan-101**、**plan-102**、**plan-118**、**plan-12**、**plan-119**、**plan-120**、**plan-121**、**plan-122**、**plan-124**、**plan-125**、**plan-126**、**plan-127**、**plan-128**）、P2 2 项（**plan-91**、**plan-94**）、P3 2 项（**plan-92**、**plan-93**）、P4 5 项（**plan-4**、**plan-6**、**plan-88** Kotlin、**plan-43**、**plan-50** 先决门槛是「`diagram_form` 是否切 `image`」的决定，已决定保持 `ascii`：当前生图丢细节、ascii 保留的信息更全，故两项不排期）
+在办 28 项：P1 19 项（**plan-96**、**plan-97**、**plan-98**、**plan-99**、**plan-100**、**plan-101**、**plan-102**、**plan-118**、**plan-12**、**plan-119**、**plan-120**、**plan-121**、**plan-122**、**plan-124**、**plan-125**、**plan-126**、**plan-127**、**plan-128**、**plan-129**）、P2 2 项（**plan-91**、**plan-94**）、P3 2 项（**plan-92**、**plan-93**）、P4 5 项（**plan-4**、**plan-6**、**plan-88** Kotlin、**plan-43**、**plan-50** 先决门槛是「`diagram_form` 是否切 `image`」的决定，已决定保持 `ascii`：当前生图丢细节、ascii 保留的信息更全，故两项不排期）
 单项的范围、验收与事实位只在本文维护；系统怎么搭见 `technical.md`，怎么验证见
 `testplan.md`。
 
@@ -280,6 +280,20 @@
 **前置**：无（与 plan-127 为并行轨道，共享树合入前先跑快层门禁）。
 
 **事实位**：`docs/plan/reference-method/`；参照书基准 `data/tmp/benchmarks/plan128-h2-reference.json` 与形态报告 `data/tmp/benchmarks/plan128-h2-shape.json`、`data/tmp/benchmarks/plan128-boltdb-current-shape.json`；确定性报告 `data/tmp/benchmarks/plan128-{before,after}-{boltdb,c,rust,h2}.json` 与 `data/tmp/benchmarks/plan129-{before,after}-{boltdb,c,rust,retype,h2}.json`。
+
+
+#### `plan-129` 机制主干叙事与重复摘要整改
+**状态**：待办。
+
+**现状**：plan-128 两次完整 LLM 复跑自动侧 `book_score` 100、门禁 12/12、覆盖 100%，但两名独立盲评 A/B 均为 64/95（67.4/100，低于 80）：机制主干只有坐标没有叙述（`node.split`/`rebalance`/`spill`、内联桶落盘、`freelist` 编解码、`Commit` 端到端顺序缺失）；同一源码摘录/单元列表/依赖块/图在多节或多章重复、每章复读包级统计、充斥「节选未展示/不能推断」；`DB.meta`、无 WAL、cache 状态、页面引用计数等事实矛盾。
+
+**动作**：按 `docs/plan/mechanism-narrative-depth/plan.md` 执行——从已解析机制链生成按机制分节的确定性主干叙事并补 LLM 证据/契约；同一机制只留一次源码摘录，跨节跨章单元/依赖/图用共享去重，包级统计改章级事实并清理对冲句与生成标记；按源码修正事实矛盾并加回归断言；新增机制覆盖与重复读数测试，保持 plan-128 形态区间达标。
+
+**验收**：确定性形态读数保持目标区间、机制主干关键词与端到端顺序带坐标出现、重复摘要读数清零/达阈值且测试与门禁绿；两次 LLM 复跑 100 分/门禁 12/12，两名独立盲评 ≥80、无维度 <2、架构/覆盖 ≥3、样板 ≥3。
+
+**前置**：无
+
+**事实位**：`docs/plan/mechanism-narrative-depth/`；盲评评分 `data/tmp/plan128-blind/reviews/`；复跑报告 `data/tmp/benchmarks/plan128-llm-{a,b}.json`。
 
 ### P2 — 下一阶段就绪（条件满足即开工）
 
