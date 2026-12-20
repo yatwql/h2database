@@ -9,6 +9,7 @@
 
 ## [0.10-dev]
 
+- **默认风格模板形态阈值成为门禁（rf-413）**：`lib/_defaults/style.json` 与 `data/config/style.json` 的 `[quality]` 新增默认 `max_level2_per_chapter=14`、`min_level3_per_chapter=10`、`min_fences_per_chapter=10`、`max_table_rows_per_chapter=130`；`audit/book_quality.py` 统计逐章三级节/代码围栏/表行并输出 `totals.shape` 章均读数，阈值正数即失败；`config-schema.json`、配置手册登记，新增测试断言；H2 参照书 shape 12.36/34.0/89.09/114.36 通过，新建书默认继承。
 - **机制链行读数进入质量报告（plan-129）**：`audit/book_quality.py` 新增 `_mechanism_chain_lines` 与逐章/总 `mechanism_chains`（围栏/表格/标题外的散文行含 ≥2 个 `→`/`->` 调用链箭头），`core/book_benchmark.py` 的 `metrics.quality` totals/chapter readings 收录；`test_audit_book_quality.py` 新断言。boltdb 确定性复查 `mechanism_chains` 35、重复围栏 1、重复句比 0.9%、形态保持 12.17/26.17/14.67/52.33。
 - **重复摘录读数进入质量报告（plan-129）**：`audit/book_quality.py` 新增 `_duplicate_fences` 与逐章/总 `duplicate_fences`（同一章内相同源码围栏的超出次数），`core/book_benchmark.py` 的 `metrics.quality` totals/readings 收录该读数；`test_audit_book_quality.py` 增补断言。
 - **机制主干叙事与重复摘录整改首批（plan-129）**：`ingest/languages/_base.py` 调用链默认跳数 3→5；`ingest/mechanism_dossier.py` 新增 `call_order`（按源码顺序提取入口方法体内带点调用、去重限长）并进入 `reference_brief` 机制总览、`design_fallbacks` 流程叙事与 `format_mechanisms` 提示词事实；`ingest/design_sections.py`/`chapter_body.py` 用共享 `_excerpt_seen` 按源码围栏去重摘录并补机制方法摘录；`data/language/zh.json` 与打包默认语言包删去「节选未展示」对冲措辞、确定性未注释句去对冲；`chapter_sections.py` 误解句带章号。boltdb 确定性：重复 fence 清零、二级节 12.17/三级节 26.17/围栏 14.67/表行 52.33/句长 35.3/重复句比 0.9%、`book_score` 100、门禁 11/11；新增调用顺序与摘录去重回归测试。

@@ -4,7 +4,7 @@
 > 版本：v0.10-dev
 > 定位：**问题台账**——发现了什么、怎么修、修到哪；不记设计决策（看
 > `technical.md`），不复述变更清单（看 `changelog.md`）。
-> **编号源**：`rf-next = 413`（新增问题提出后取此编号，写入后更新为 +1；已用最大 rf-412，
+> **编号源**：`rf-next = 414`（新增问题提出后取此编号，写入后更新为 +1；已用最大 rf-413，
 > 递增保证唯一，归档不回收。编号与 `plan.md` 的 `plan-N` 是两套，互不占用）
 
 **状态词只有四个**：`待处理`（未开工；含 H1/H2/H3 分档与文件膨胀登记）、`进行中`（已有
@@ -77,6 +77,7 @@
 | rf-410 | **测试夹具读生产 `books/.active` 选活动书，隔离被破坏**：`_fixture._book_root()` 在容器多书时回退到操作者选择的 `.active`，`_books.active_book` 与 `_config` 导入根也读同一文件；本地未入库生成书或活动书切换会让同一提交的测试结果漂移 | `_fixture._book_root()` 默认取 git 索引登记的检查图书（`BOOK_ROOT` 仍优先）；测试隔离在临时目录建私有市场标记并经 `BOOK_ACTIVE_FILE` 只覆盖 checkout 容器的 `.active` 读写（临时容器仍用自己的标记） | `src/test/_fixture.py`、`src/python/lib/_books.py` | 已修复／已核销 · 生产 `.active` 指向未入库生成书时，配置/去重/书籍隔离/渠道等 49 项测试通过 |
 | rf-411 | **基准脚手架验证运行把临时书建到生产 `books/` 目录**：`core/book_benchmark.py --scaffold` 正常默认 work-root 就是 `books/`，但测量/验证性调用未显式传 `--work-root` 会在 `books/` 留下 `plan*-llm-*` 等临时书；不应改正常默认 | 保持默认 `books/` 不变；验证/测量调用显式传 `--work-root data/tmp/bench-books/`（已忽略临时目录），现有单测已传 `--work-root` | `core/book_benchmark.py` 默认不改；测量命令约定与 `docs/plan/reference-method/plan.md` 示例补 `--work-root data/tmp/bench-books/` | 已修复／已核销 · `books/` 清理回仅正式两本；`test_core_book_benchmark.py` 10 项通过，默认行为未改 |
 | rf-412 | **参照样评分量表校准未通过**：两名评审对首轮参照样打分跨 80 且维度差 >1，弱样样板维 2<3（另疑导出损伤） | 已在 `benchmark-rubric.md` §2.2 明确成本维 N/A 口径、七维/95×100 唯一折算与第三人复核规则；修订校准包只以强参照样第 3 章作合格判定（弱样第 7 章改列诊断），前两评 80.0/84.2、三审 80.0 均 ≥80 且无维度<2、架构/覆盖/样板 ≥3 → 校准通过；校准前生成书盲评只作诊断 | `docs/managements/benchmark-rubric.md`、`data/tmp/plan128-calibration/`（含 `reviews/`）、`docs/plan/reference-method/plan.md` | 已修复／已核销 · 三审裁定强样 PASS、弱样 FAIL 作诊断；rf-412 结项 |
+| rf-413 | **默认风格模板的形态目标只报数、未成门禁**：`style.json [quality]` 没有每章二级节/三级节/代码围栏/表行均值阈值（narrative/mechanism 默认 0），`book_quality` 只测表内行数上限，默认新建书即使形态跑偏也不会被拦；`book_benchmark.metrics.shape` 仅记录 | `lib/_defaults/style.json` 与 `data/config/style.json` 增加默认 `max_level2_per_chapter=14`、`min_level3_per_chapter=10`、`min_fences_per_chapter=10`、`max_table_rows_per_chapter=130`；`book_quality` 统计逐章 h3/围栏/表行与 `shape` 均值，正阈值即判失败；`config-schema` 与配置手册登记 | `lib/_defaults/style.json`、`data/config/style.json`、`lib/_defaults/config-schema.json`、`audit/book_quality.py`、`docs/manuals/how-to-config.md`、`test_audit_book_quality.py` | 已修复／已核销 · H2 书 shape 12.36/34.0/89.09/114.36 全过；默认脚手架五语料达标；93 项测试与 docs 门禁绿 |
 
 本版本的已修复条目已归档：见 [`archived_review-findings.0.9.md`](../archive/v0.9/archived_review-findings.0.9.md)。
 
