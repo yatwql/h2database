@@ -274,9 +274,11 @@ class PrintStylesheetTest(unittest.TestCase):
         self.assertIn("pre[data-print-fit] { font-size: var(--print-fit); }", css)
         self.assertNotIn("table[data-print-fit]", css)
         self.assertNotIn("white-space: pre-wrap", css)
-        # the one rule that breaks inside a word is the table cell's
+        # unbreakable runs give way inside table cells and in prose paragraphs/lists
+        # (long call chains have no break opportunity); listings never wrap
         self.assertIn("table th, table td { overflow-wrap: anywhere; }", printed)
-        self.assertEqual(printed.count("overflow-wrap: anywhere"), 1)
+        self.assertIn("#content p, #content li { overflow-wrap: anywhere; }", printed)
+        self.assertEqual(printed.count("overflow-wrap: anywhere"), 2)
         self.assertNotIn("overflow-wrap: normal", printed)
 
     def test_the_fit_rule_reaches_paper_only(self):

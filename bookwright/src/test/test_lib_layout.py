@@ -420,6 +420,16 @@ class PrintColumnTest(unittest.TestCase):
             5 + 10 * layout.print_mono_advance,
         )
 
+    def test_tabs_and_multiline_text_are_measured_at_the_widest_line(self):
+        layout = Layout.from_mapping({"layout_body_px": 16, "layout_chars_per_line": 40})[0]
+        self.assertAlmostEqual(
+            layout.print_text_em("\t"), layout.print_text_em(" " * 8)
+        )
+        self.assertGreater(layout.print_text_em("\t"), layout.print_text_em("x"))
+        self.assertAlmostEqual(
+            layout.print_text_em("a\n" + "b" * 20), layout.print_text_em("b" * 20)
+        )
+
     def test_a_tables_fixed_box_is_charged_against_the_column(self):
         """Padding and border are pixels: the fit has to pay for them before the text.
 
