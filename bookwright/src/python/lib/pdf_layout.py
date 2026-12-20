@@ -21,6 +21,7 @@ numbers next to the rest of a build. Two readers of one rule, so the rule lives 
 
 from __future__ import annotations
 
+import bisect
 import os
 import statistics
 from collections import Counter
@@ -63,6 +64,7 @@ def _page_runs(page) -> dict:
         "prose_runs": [],
         "code_ys": set(),
         "code_sizes": Counter(),
+        "code_runs": [],
     }
 
     def visit(text, cm, tm, font_dict, font_size, state=state):
@@ -87,8 +89,7 @@ def _page_runs(page) -> dict:
         # the printed body size only governs running text: a listing is sized by its
         # column width, so its leading must not decide the prose judgement
         if is_mono_font(font_dict):
-            state["code_ys"].add(baseline)
-            state["code_sizes"][size] += len(text)
+            state["code_runs"].append((baseline, size, len(text)))
         else:
             state["prose_ys"].add(baseline)
             state["prose_sizes"][size] += len(text)
@@ -100,6 +101,18 @@ def _page_runs(page) -> dict:
         page.extract_text(visitor_text=visit)
     except Exception:  # a page whose text cannot be read contributes no glyph runs
         state["ys"].add(0.0)
+    # A code setting (leading) is judged on listing rows, not on inline `code` spans:
+    # an inline run shares its line with prose and takes the prose font size, which
+    # would otherwise become the "top code size" and turn a healthy 1.23 listing
+    # leading into a false 0.77 ratio.
+    prose = sorted(state["prose_ys"])
+    for baseline, size, chars in state.pop("code_runs"):
+        at = bisect.bisect_left(prose, baseline)
+        near = prose[max(0, at - 1) : at + 1]
+        if any(abs(baseline - other) <= SAME_LINE_PT for other in near):
+            continue
+        state["code_ys"].add(baseline)
+        state["code_sizes"][size] += chars
     return state
 
 

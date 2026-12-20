@@ -422,6 +422,7 @@ li { margin: 0.3em 0; }
   thead { display: table-header-group; }
   tr { break-inside: avoid; page-break-inside: avoid; }
   h1, h2, h3, h4 { page-break-after: avoid; }
+  #content p { text-align: left; }
   pre { font-size: 10px; }
   @page { size: A4; margin: 24mm 20mm; }
 }
