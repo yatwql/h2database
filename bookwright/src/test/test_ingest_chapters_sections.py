@@ -258,6 +258,19 @@ class CrossChapterReferenceTest(SectionsCase):
         self.assertIn("延展阅读", text)
 
 
+class ExcerptDedupeTest(SectionsCase):
+    def test_same_source_excerpt_is_fenced_once_per_chapter(self):
+        ctx: dict = {}
+        unit = {"anchor": "db.go:660", "name": "Batch", "rel": "db.go"}
+        block = ["```go", "// db.go:660-663", "func Batch() {}", "```"]
+        design = self.body.design_sections
+        with mock.patch.object(design, "excerpt_block", return_value=block):
+            first = design._excerpt_lines(1, 2, 1, [unit], ctx=ctx)
+            second = design._excerpt_lines(1, 3, 1, [unit], ctx=ctx)
+        self.assertEqual(first.count("```go"), 1)
+        self.assertEqual(second, [])
+
+
 class ApiSectionTest(SectionsCase):
     def api_text(self, packages: dict) -> str:
         return "\n".join(self.body._api_sections(1, self.ctx(1, packages)))

@@ -65,6 +65,14 @@ class ContentReportCliTest(unittest.TestCase):
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
         self.root = _fixture.build_book(self.tmp.name)
+        for name in ("BOOKS_DIR", "BOOK_ROOT"):
+            previous = os.environ.get(name)
+            os.environ.pop(name, None)
+            self.addCleanup(
+                lambda n=name, v=previous: (
+                    os.environ.__setitem__(n, v) if v is not None else os.environ.pop(n, None)
+                )
+            )
         self.cli = _fixture.load_module(self.root, "cli")
         self.calls: list[tuple[str, dict]] = []
         patcher = mock.patch.object(
@@ -74,13 +82,6 @@ class ContentReportCliTest(unittest.TestCase):
         )
         patcher.start()
         self.addCleanup(patcher.stop)
-        for name in ("BOOKS_DIR", "BOOK_ROOT"):
-            previous = os.environ.get(name)
-            self.addCleanup(
-                lambda n=name, v=previous: (
-                    os.environ.__setitem__(n, v) if v is not None else os.environ.pop(n, None)
-                )
-            )
 
     def switches(self) -> dict:
         """The action kwargs without the book selection every call carries."""

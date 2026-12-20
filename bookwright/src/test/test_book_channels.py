@@ -43,6 +43,18 @@ class ThreeChannelsTest(unittest.TestCase):
         cls.thread = threading.Thread(target=cls.httpd.serve_forever, daemon=True)
         cls.thread.start()
 
+    def setUp(self):
+        previous = os.environ.get("BOOK_ROOT")
+
+        def restore_root():
+            if previous is None:
+                os.environ.pop("BOOK_ROOT", None)
+            else:
+                os.environ["BOOK_ROOT"] = previous
+
+        self.addCleanup(restore_root)
+        _fixture.refresh_config(self.root)
+
     @classmethod
     def tearDownClass(cls):
         cls.httpd.shutdown()

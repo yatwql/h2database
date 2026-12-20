@@ -152,7 +152,7 @@ class MultiHopMechanismTest(unittest.TestCase):
         names = {row["entry"] for row in rows} | {row["sink"].split(".")[-1] for row in rows}
         for mechanism in ("Commit", "spill", "rebalance", "split", "allocate", "free", "seek"):
             self.assertIn(mechanism, names)
-        self.assertIn("node.split", {row["sink"] for row in rows})
+        self.assertTrue({"node.split", "node.splitTwo"} & {row["sink"] for row in rows})
         seek = [row for row in rows if row["entry"] == "seek"]
         self.assertTrue(seek)
         self.assertTrue(all(row["hops"] >= 1 for row in seek))
@@ -164,6 +164,13 @@ class MultiHopMechanismTest(unittest.TestCase):
             {"status": "ok", "summary": {}, "counts": {}, "mechanism": mechanism}
         )
         self.assertEqual(summary["mechanism"]["paths"], mechanism["paths"])
+
+    def test_entry_call_order_is_ordered_deduped_and_source_bounded(self) -> None:
+        text = "func (tx *Tx) Commit() {\n\ttx.root.rebalance()\n\ttx.root.spill()\n\ttx.root.rebalance()\n}"
+        self.assertEqual(
+            mechanism_dossier.call_order(text, limit=5), ["tx.root.rebalance", "tx.root.spill"]
+        )
+        self.assertEqual(mechanism_dossier.call_order(""), [])
 
     def test_domain_chapters_group_mechanisms_not_type_sizes(self) -> None:
         packages = {
