@@ -480,7 +480,8 @@ class DefaultPackageTest(unittest.TestCase):
         self.assertIn("architecture", language["prompts"])
         self.assertIn("flows", language["prompts"])
         self.assertIn("tradeoffs", language["prompts"])
-        self.assertIn("300-1200", language["prompts"]["section"])
+        self.assertIn("字数按任务契约", language["prompts"]["section"])
+        self.assertNotIn("300-1200", language["prompts"]["section"])
         self.assertIn("架构叙事", language["prompts"]["plan"])
         with open(
             os.path.join(target, "data", "templates", "templates.toml"), encoding="utf-8"

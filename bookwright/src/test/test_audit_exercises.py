@@ -30,6 +30,15 @@ class TestExerciseEdgeCases(Base):
         self.assertIn(code, (0, 1), out[-300:])
         self.assertIn("延伸思考", out)
 
+    def test_grouped_tail_subheadings_are_recognized(self):
+        import importlib
+
+        exercises = importlib.import_module("audit.exercises")
+        shapes = exercises.language_shapes()
+        self.assertTrue(shapes["summary"].match("### 1.13.1 本章小结"))
+        self.assertTrue(shapes["exercises"].match("### 1.13.2 延伸思考"))
+        self.assertTrue(shapes["further"].match("### 1.13.5 延展阅读"))
+
     def test_caption_below_minimum(self):
         self.write("data/manuscript/ch1-test.md", "# 第1章 测试章节\n\n**图 1-1: 短**\n")
         code, out = self.run_script("captions.py", "--threshold", "strict")

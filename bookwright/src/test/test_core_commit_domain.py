@@ -26,6 +26,14 @@ class DomainOfTest(unittest.TestCase):
         self.assertEqual(DOMAIN.domain_of("bookwright/data/config/base.json"), "工具链配置")
         self.assertEqual(DOMAIN.domain_of("bookwright/docs/managements/testplan.md"), "工具链文档")
 
+    def test_tree_language_template_and_config_are_configuration(self):
+        for path in (
+            "bookwright/data/config/style.json",
+            "bookwright/data/language/zh.json",
+            "bookwright/data/templates/templates.toml",
+        ):
+            self.assertEqual(DOMAIN.domain_of(path), "工具链配置", path)
+
     def test_the_config_defaults_are_configuration_not_code(self):
         """They ship as a new book's starting values, so a change to them lands in config."""
         self.assertEqual(
