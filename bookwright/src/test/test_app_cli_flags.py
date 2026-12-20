@@ -22,6 +22,16 @@ class CliSwitchTest(unittest.TestCase):
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
         self.root = _fixture.build_book(self.tmp.name)
+        # the CLI writes BOOKS_DIR/BOOK_ROOT for child processes; a stale value from a
+        # previous case must not decide the book this case resolves to
+        for name in ("BOOKS_DIR", "BOOK_ROOT"):
+            previous = os.environ.get(name)
+            os.environ.pop(name, None)
+            self.addCleanup(
+                lambda n=name, v=previous: (
+                    os.environ.__setitem__(n, v) if v is not None else os.environ.pop(n, None)
+                )
+            )
         self.cli = _fixture.load_module(self.root, "cli")
         self.calls: list[tuple[str, dict]] = []
         patcher = mock.patch.object(
@@ -31,15 +41,6 @@ class CliSwitchTest(unittest.TestCase):
         )
         patcher.start()
         self.addCleanup(patcher.stop)
-        # the CLI writes BOOKS_DIR/BOOK_ROOT for child processes; a test must not
-        # leave those pointing at a directory it is about to delete
-        for name in ("BOOKS_DIR", "BOOK_ROOT"):
-            previous = os.environ.get(name)
-            self.addCleanup(
-                lambda n=name, v=previous: (
-                    os.environ.__setitem__(n, v) if v is not None else os.environ.pop(n, None)
-                )
-            )
 
     def switches(self) -> dict:
         """The action kwargs without the book selection every call carries."""
