@@ -734,11 +734,11 @@ def _mechanism_paragraph(item: Mapping) -> str:
     chain = mechanism_dossier.chain_text(steps, anchors="endpoints")
     sinks = mechanism_dossier.summarize_sinks(item.get("sinks") or [], max_owners=3, sample=2)
     text = f"机制 `{entry}`（`{anchor}`）记录 {_int(item.get('path_count'))} 条可解析路径"
-    if chain:
-        text += f"，主调用链为 {chain}"
     plan = mechanism_dossier.call_plan(str(item.get("entry_body") or ""), limit=5)
     if plan["main"]:
         text += "；入口方法体可证主干依次调用 " + " → ".join(f"`{name}`" for name in plan["main"])
+    elif chain:
+        text += f"，解析路径样本为 {chain}"
     if plan["conditional"]:
         text += "；条件/失败分支出现 " + "、".join(f"`{name}`" for name in plan["conditional"])
     if sinks:

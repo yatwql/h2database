@@ -161,7 +161,7 @@ def _package_count(rows: list[tuple]) -> str:
     """
     names = list(dict.fromkeys(row[0] for row in rows))
     listed = "、".join(f"`{name}`" for name in names)
-    return f"{listed} {len(names)} 个包"
+    return f"本章源码切片来自 {listed} {len(names)} 个包"
 
 
 def _cap_sentence(rows: list[tuple], cap: int) -> str:

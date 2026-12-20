@@ -271,6 +271,7 @@ def _sections(
     invariant_words: tuple[str, ...] = (),
     source_name: str = "",
     overview: dict | None = None,
+    seen: set[str] | None = None,
 ) -> list[str]:
     """Render the body sections in mechanism-first order.
 
@@ -285,7 +286,7 @@ def _sections(
     ctx["cross"] = cross
     ctx["chapter_title"] = title
     ctx["chapter_file"] = source_name
-    ctx["overview"] = overview
+    ctx.update(overview=overview, _excerpt_seen=seen if seen is not None else set(), _shared_deps=design_sections.dependency_owner(source_name, packages))
     ctx["sections"] = {
         spec["role"]: index + 1
         for index, spec in enumerate(
@@ -511,10 +512,11 @@ def _map_sections(
         more = f" 等 {left} 个" if left > len(labels) else ""
         map_lines += [f"其余 {left} 个包规模较小：{'、'.join(labels)}{more}。", ""]
     L += _gen("packages", map_lines)
+    ext = not ctx.get("_shared_deps")
     L += _figure_section(
         cn,
         ctx,
-        architecture.architecture_figure(packages, width=_figure_width()),
+        architecture.architecture_figure(packages, width=_figure_width(), include_external=ext),
         "architecture-map",
         "architecture_intro",
     )
@@ -702,6 +704,8 @@ def _reading_sections(
         "flow_intro",
     )
 
+    if note := design_sections.shared_dependency_note(cn, ctx):
+        return [*L, f"## {cn}.{deps_no} 依赖方向", "", note, ""], deps_no + 1
     dep_rows = []
     for pkg, info in pkgs_sorted:
         internal_deps = internal_dependencies(info)
@@ -745,11 +749,6 @@ def _ranked_packages(packages: dict) -> list[tuple[str, dict]]:
         packages.items(),
         key=lambda kv: (-order.get(kv[0], 0.0), -int(kv[1].get("lines") or 0), kv[0]),
     )
-
-
-def _walkthrough_candidates(pkgs_sorted: list) -> list[tuple[str, dict]]:
-    """(package, unit) pairs ordered by source-model importance across the chapter."""
-    return design_sections._ranked_walkthrough_units(pkgs_sorted)
 
 
 def _walkthrough_paragraphs(cn: int, pkgs_sorted: list) -> list[str]:
@@ -962,9 +961,9 @@ def render_chapter(
                 "",
             ]
             out += lead_sections.goals_block(subset, tpl=tpl, num=num)
-            out += lead_sections.source_fence(subset, tpl=tpl)
+            out += lead_sections.source_fence(subset, tpl=tpl, seen=seen)
         out += _sections(
-            num, title, subset, cross, ch.get("invariant_words") or (), name, overview=overview
+            num, title, subset, cross, ch.get("invariant_words") or (), name, overview=overview, seen=seen
         )
     from lib import _prose_dedupe  # noqa: PLC0415 - keeps the module import graph one-way
 

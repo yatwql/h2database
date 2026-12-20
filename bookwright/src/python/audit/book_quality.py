@@ -306,15 +306,81 @@ def reviewer_readiness(report: dict, problems: Sequence[str] | None = None) -> d
 FENCE_BLOCK_RE = re.compile(r"^```[^\n]*\n(.*?)\n```[ \t]*$", re.M | re.S)
 
 
-def _duplicate_fences(text: str) -> int:
-    """Excess identical fenced blocks inside one chapter file (same source excerpt twice)."""
-    blocks = [
+def _fence_bodies(text: str) -> list[str]:
+    """Fenced block bodies long enough to be a source excerpt or a diagram."""
+    return [
         match.group(1).strip()
         for match in FENCE_BLOCK_RE.finditer(text)
         if len(match.group(1).strip()) >= 20
     ]
-    counts = Counter(blocks)
+
+
+def _duplicate_fences(text: str) -> int:
+    """Excess identical fenced blocks inside one chapter file (same source excerpt twice)."""
+    counts = Counter(_fence_bodies(text))
     return sum(count - 1 for count in counts.values() if count > 1)
+
+
+def _cross_chapter_duplicate_fences(blocks_by_file: dict[str, set[str]]) -> int:
+    """Excess identical fenced blocks repeated in more than one chapter file."""
+    owners: dict[str, set[str]] = {}
+    for block, files in blocks_by_file.items():
+        owners.setdefault(block, set()).update(files)
+    return sum(len(files) - 1 for files in owners.values() if len(files) > 1)
+
+
+def _outline_mechanism_entries() -> dict[str, list[str]]:
+    """Top mechanism entry names per chapter, read from the derived outline when present."""
+    path = _config.state_path("outline.json")
+    if not os.path.isfile(path):
+        return {}
+    try:
+        payload = json.loads(_fsutil.read_text(path))
+    except (OSError, ValueError, TypeError):
+        return {}
+    chapters = payload.get("chapters") if isinstance(payload, dict) else None
+    if not isinstance(chapters, list):
+        return {}
+    out: dict[str, list[str]] = {}
+    for chapter in chapters:
+        if not isinstance(chapter, dict):
+            continue
+        packages = chapter.get("packages")
+        if not isinstance(packages, dict):
+            continue
+        counts: dict[str, int] = {}
+        for info in packages.values():
+            if not isinstance(info, dict):
+                continue
+            for row in info.get("paths") or []:
+                if not isinstance(row, dict) or str(row.get("broken_at") or "").strip():
+                    continue
+                entry = str(row.get("entry") or "").strip()
+                if entry:
+                    counts[entry] = counts.get(entry, 0) + 1
+        if counts:
+            ranked = sorted(counts.items(), key=lambda kv: (-kv[1], kv[0]))
+            out[str(chapter.get("file") or "")] = [name for name, _count in ranked[:3]]
+    return out
+
+
+def _mechanism_keyword_coverage(text: str, entries: list[str]) -> tuple[int, int]:
+    """(covered, total): chapter mechanism entry names present in non-structural prose."""
+    if not entries:
+        return 0, 0
+    prose: list[str] = []
+    in_fence = False
+    for line in text.splitlines():
+        stripped = line.strip()
+        if stripped.startswith("```"):
+            in_fence = not in_fence
+            continue
+        if in_fence or not stripped or stripped.startswith(("|", "#", "<!--")):
+            continue
+        prose.append(line)
+    joined = "\n".join(prose)
+    covered = sum(1 for name in entries if name and name in joined)
+    return covered, len(entries)
 
 
 CHAIN_ARROW_RE = re.compile(r"→|->")
@@ -384,12 +450,19 @@ def measure() -> dict:
     sentences: list[str] = []
 
     ladder = ladder_names()
+    outline_entries = _outline_mechanism_entries()
+    fence_files: dict[str, set[str]] = {}
     for path in _config.chapter_files(include_cover=False):
         enabled = os.path.isfile(path)
         if not enabled:
             continue
         text = _fsutil.read_text(path)
         name = os.path.basename(path)
+        for block in _fence_bodies(text):
+            fence_files.setdefault(block, set()).add(name)
+        covered, total = _mechanism_keyword_coverage(
+            text, outline_entries.get(name) or []
+        )
         file_lines = [line for line in text.split("\n") if line.strip()]
         lines += file_lines
         # The overlong-line reading is about prose that reads as a wall of characters. A
@@ -420,6 +493,9 @@ def measure() -> dict:
             "terms": sum(1 for term in terms if term in text),
             "h2": len(H2_RE.findall(text)),
             "duplicate_fences": _duplicate_fences(text),
+            "mechanism_keyword_total": total,
+            "mechanism_keyword_covered": covered,
+            "mechanism_keyword_coverage": round(100 * covered / total, 1) if total else None,
             "mechanism_chains": _mechanism_chain_lines(text),
             "h3": len(H3_RE.findall(text)),
             "fences": _fence_count(text),
@@ -427,6 +503,9 @@ def measure() -> dict:
         }
 
     duplicated = sum(1 for key, files in dup_index.items() if len(files) > 1)
+    cross_chapter_fences = _cross_chapter_duplicate_fences(fence_files)
+    keyword_total = sum(int(v["mechanism_keyword_total"]) for v in per_file.values())
+    keyword_covered = sum(int(v["mechanism_keyword_covered"]) for v in per_file.values())
     limit = long_line_chars()
     narrative_lines = sum(v["narrative_lines"] for v in per_file.values())
     structure_lines = sum(v["structure_lines"] for v in per_file.values())
@@ -449,6 +528,14 @@ def measure() -> dict:
             "narrative_ratio": round(narrative_lines / total_lines, 3),
             "mechanism_sections": sum(v["mechanism_sections"] for v in per_file.values()),
             "duplicate_fences": sum(v["duplicate_fences"] for v in per_file.values()),
+            "cross_chapter_duplicate_fences": cross_chapter_fences,
+            "duplicate_excerpts": sum(v["duplicate_fences"] for v in per_file.values())
+            + cross_chapter_fences,
+            "mechanism_keyword_total": keyword_total,
+            "mechanism_keyword_covered": keyword_covered,
+            "mechanism_keyword_coverage": (
+                round(100 * keyword_covered / keyword_total, 1) if keyword_total else None
+            ),
             "mechanism_chains": sum(v["mechanism_chains"] for v in per_file.values()),
             "shape": _shape_means(per_file),
         },
@@ -581,6 +668,27 @@ def failures(report: dict) -> list[str]:
             low >= mechanism_floor,
             f"min {low} < {mechanism_floor}",
         )
+    if q.get("max_duplicate_excerpts") is not None:
+        limit_excerpts = int(q.get("max_duplicate_excerpts") or 0)
+        check(
+            "duplicate_excerpts",
+            int(totals.get("duplicate_excerpts") or 0) <= limit_excerpts,
+            f"{totals.get('duplicate_excerpts')} > {limit_excerpts}",
+        )
+    keyword_floor = float(q.get("min_mechanism_keyword_pct", 0) or 0)
+    if keyword_floor > 0 and body:
+        values = [
+            float(row.get("mechanism_keyword_coverage"))
+            for row in body.values()
+            if row.get("mechanism_keyword_coverage") is not None
+        ]
+        if values:
+            low_pct = min(values)
+            check(
+                "mechanism_keyword_coverage",
+                low_pct >= keyword_floor,
+                f"min {low_pct:.1f}% < {keyword_floor:g}%",
+            )
     _shape_problems(totals, q, check)
     if body:
         _body_problems(body, per_file, ladder, q, check)

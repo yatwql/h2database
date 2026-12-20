@@ -655,6 +655,19 @@ def _dependency_owner_chapter(chapter_file: str, packages: Mapping) -> int | Non
     return min(earlier) if earlier else None
 
 
+def dependency_owner(chapter_file: str, packages: Mapping) -> int | None:
+    """Earlier chapter number that already printed these packages' dependency block."""
+    return _dependency_owner_chapter(chapter_file, packages)
+
+
+def shared_dependency_note(cn: int, ctx: Mapping) -> str:
+    """One-line pointer to the chapter that owns the shared dependency table."""
+    shared = ctx.get("_shared_deps")
+    if shared is None:
+        return ""
+    return f"第{cn}章覆盖包的包级依赖与第{shared}章所列相同，详见第{shared}章。"
+
+
 def chapter_evidence_for(
     ctx: Mapping, generation: Mapping, excerpt_fn: Callable[[dict], str] | None = None
 ) -> dict:

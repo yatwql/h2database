@@ -82,12 +82,18 @@ def goals_block(
     return [f"> **{label}**:"] + [f"> - {goal}" for goal in goals[:5]] + [""]
 
 
-def source_fence(packages: dict, tpl: Callable[..., str] | None = None) -> list[str]:
+def source_fence(
+    packages: dict,
+    tpl: Callable[..., str] | None = None,
+    *,
+    seen: set[str] | None = None,
+) -> list[str]:
     """One verified source listing for the chapter, or [] when the tree cannot supply it.
 
     The lines come from the analysed tree through `lib/_excerpt.py`, so the block is the span
     it cites; a chapter whose packages expose no coordinate gets nothing rather than an
-    invented listing.
+    invented listing. ``seen`` shares the signature key across chapters so a method already
+    fenced in an earlier chapter is not repeated as the lead listing.
     """
     for _pkg, info in sorted(packages.items(), key=lambda kv: -kv[1]["lines"]):
         for cls in (info.get("key_classes") or [])[:3]:
@@ -104,6 +110,12 @@ def source_fence(packages: dict, tpl: Callable[..., str] | None = None) -> list[
                     continue
                 block = _excerpt.block(rel, span[0], span[1])
             if isinstance(block, str) and block:
+                block_lines = block.splitlines()
+                key = (block_lines[1] if len(block_lines) > 1 else block_lines[0]).strip()
+                if seen is not None:
+                    if key in seen:
+                        continue
+                    seen.add(key)
                 lead = (tpl or _plain)(
                     "fence_lead",
                     "先从 `{pkg}` 的 `{cls}` 入口看起：",

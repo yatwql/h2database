@@ -653,7 +653,7 @@ def _run_gates(book_root: str, metrics: dict, timeout_s: float) -> tuple[dict, f
 _QUALITY_TOTAL_KEYS = (
     "files", "lines", "sentences", "avg_sentence_chars", "duplicate_sentences",
     "duplicate_ratio", "long_lines", "long_line_chars", "coords", "exercises", "table_rows",
-    "narrative_lines", "structure_lines", "narrative_ratio", "mechanism_sections", "duplicate_fences", "mechanism_chains",
+    "narrative_lines", "structure_lines", "narrative_ratio", "mechanism_sections", "duplicate_fences", "mechanism_chains", "cross_chapter_duplicate_fences", "duplicate_excerpts", "mechanism_keyword_total", "mechanism_keyword_covered", "mechanism_keyword_coverage",
 )  # fmt: skip
 _QUALITY_CHAPTER_KEYS = (
     "lines", "coords", "terms", "exercises", "max_table_rows", "cross_refs",

@@ -230,10 +230,15 @@ def _file_line_count(info: dict, members: list[dict]) -> int:
     return 0
 
 
-def _single_package_figure(pkg: str, info: dict, width: int) -> Figure:
-    title = "内部单元分组与外部依赖"
-    caption = "展示内部单元分组与外部依赖"
-    lines: list[str] = _wrap(f"内部单元分组与外部依赖（{pkg}）：", width)
+def _single_package_figure(
+    pkg: str, info: dict, width: int, *, include_external: bool = True
+) -> Figure:
+    title = "内部单元分组与外部依赖" if include_external else "内部单元分组"
+    caption = "展示内部单元分组与外部依赖" if include_external else "展示内部单元分组"
+    lines: list[str] = _wrap(
+        f"内部单元分组与外部依赖（{pkg}）：" if include_external else f"内部单元分组（{pkg}）：",
+        width,
+    )
     units = _ranked_units(info)
     groups = _unit_groups(units)
     if groups:
@@ -268,23 +273,27 @@ def _single_package_figure(pkg: str, info: dict, width: int) -> Figure:
         _wrapped(lines, f"项目内依赖（{pkg} 引用的其他源码包）：", width)
         for _source, name, weight in internal:
             lines += _arrow(pkg, name, weight, width)
-    lines.append("")
-    _wrapped(lines, f"外部依赖（{pkg} 引用的标准库/第三方包）：", width)
-    if external:
-        cards = [
-            _card(name, [f"引用 {weight} 次"], width, max_width=26)
-            for _source, name, weight in external
-        ]
-        lines += _pack_boxes(cards, width)
-        for _source, name, weight in external:
-            lines += _arrow(pkg, name, weight, width)
-    else:
-        _wrapped(lines, "（未记录到外部依赖）", width)
+    if include_external:
+        lines.append("")
+        _wrapped(lines, f"外部依赖（{pkg} 引用的标准库/第三方包）：", width)
+        if external:
+            cards = [
+                _card(name, [f"引用 {weight} 次"], width, max_width=26)
+                for _source, name, weight in external
+            ]
+            lines += _pack_boxes(cards, width)
+            for _source, name, weight in external:
+                lines += _arrow(pkg, name, weight, width)
+        else:
+            _wrapped(lines, "（未记录到外部依赖）", width)
     lines.append("")
     _wrapped(
         lines,
         "读图：方块为内部单元分组与项目内/外部依赖，箭头为包依赖方向，数字是引用次数；"
-        "单元按重要性与规模排序。",
+        "单元按重要性与规模排序。"
+        if include_external
+        else "读图：方块为内部单元分组，箭头为项目内包依赖方向，数字是引用次数；"
+        "外部依赖已在首次出现的章节图示中列出。",
         width,
     )
     return _figure(
@@ -293,11 +302,18 @@ def _single_package_figure(pkg: str, info: dict, width: int) -> Figure:
         caption,
         lines,
         width,
-        {"pkgs": 1, "units": len(units), "edges": len(internal) + len(external), "data": 1},
+        {
+            "pkgs": 1,
+            "units": len(units),
+            "edges": len(internal) + (len(external) if include_external else 0),
+            "data": 1,
+        },
     )
 
 
-def _multi_package_figure(entries: list[tuple[str, dict]], width: int) -> Figure:
+def _multi_package_figure(
+    entries: list[tuple[str, dict]], width: int, *, include_external: bool = True
+) -> Figure:
     title = "模块分层与包依赖关系"
     caption = "展示模块分层与包依赖关系"
     internal, external = _dependency_rows(entries)
@@ -333,7 +349,7 @@ def _multi_package_figure(entries: list[tuple[str, dict]], width: int) -> Figure
             lines += _arrow(source, target, weight, width)
     else:
         _wrapped(lines, "（未记录到项目内包间依赖）", width)
-    if external:
+    if include_external and external:
         _wrapped(lines, "外部依赖（标准库/第三方，按引用次数列出）：", width)
         for source, target, weight in external:
             lines += _arrow(source, target, weight, width)
@@ -350,11 +366,17 @@ def _multi_package_figure(entries: list[tuple[str, dict]], width: int) -> Figure
         caption,
         lines,
         width,
-        {"pkgs": len(entries), "edges": len(internal) + len(external), "data": 1},
+        {
+            "pkgs": len(entries),
+            "edges": len(internal) + (len(external) if include_external else 0),
+            "data": 1,
+        },
     )
 
 
-def architecture_figure(packages: object, *, width: int = DEFAULT_WIDTH) -> Figure:
+def architecture_figure(
+    packages: object, *, width: int = DEFAULT_WIDTH, include_external: bool = True
+) -> Figure:
     """System/module dependency diagram for the chapter's packages.
 
     Multi-package chapters get layered boxes with dependency arrows; a single-package
@@ -379,8 +401,10 @@ def architecture_figure(packages: object, *, width: int = DEFAULT_WIDTH) -> Figu
             {"pkgs": 0, "edges": 0, "data": 0},
         )
     if len(entries) == 1:
-        return _single_package_figure(entries[0][0], entries[0][1], width)
-    return _multi_package_figure(entries, width)
+        return _single_package_figure(
+            entries[0][0], entries[0][1], width, include_external=include_external
+        )
+    return _multi_package_figure(entries, width, include_external=include_external)
 
 
 def _is_test_path(rel: object) -> bool:

@@ -233,7 +233,7 @@ def _mechanism_flow_paragraph(item: Mapping) -> str:
         if not text:
             continue
         chain_entries.add(str(chain[0].get("call") or ""))
-        sentences.append(f"调用链为 {text}")
+        sentences.append(f"源码解析路径样本为 {text}")
     entries = item.get("entries") or item.get("entry_names") or []
     names = [str(row.get("name") if isinstance(row, Mapping) else row or "") for row in entries]
     others = [name for name in names if name and name not in chain_entries]
