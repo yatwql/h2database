@@ -9,6 +9,7 @@
 
 ## [0.10-dev]
 
+- **机制主干调用分支感知（rf-416/plan-129）**：`ingest/mechanism_dossier.py` 新增 `call_plan`（函数顶层与 if/switch 头求值调用归可证主干，嵌套错误处理/条件块归条件分支），`call_order` 仅返回主干；`reference_brief.py`/`design_fallbacks.py` 与 `format_mechanisms` 分列「可证主干」与「条件/失败分支」；回归测试断言 `tx.rollback`/`tx.Check` 不再进入主干（26 项通过）。
 - **plan-129 校准后盲评结果（未通过）**：两名独立评审对本次生成的 boltdb 书稿折算 63.2/67.4（<80），核心缺陷为 Commit 主干把失败分支 `tx.rollback`/仅 StrictMode 的 `Tx.Check` 当主链、漏 `freelist.write`/`tx.write`/`writeMeta`/`close`；`freelist.allocate`/`node.spill`/`splitTwo`/`Bucket.spill`/`meta.validate`/mmap 只列名；外依赖图跨章重复、路径图无中间跳、模板段重述与计数口径矛盾。原评分存 `data/tmp/plan129-blind/reviews/`，plan-129 保持进行中。
 - **PDF 排版门禁误红与印刷版缺失修复（rf-415）**：`lib/pdf_layout._page_runs` 不再把与散文同行的行内等宽代码字号计入清单字号/基线（`CODE_LEAD` 由误报 0.77 恢复 1.22）；`render/html_shell.py` 打印 CSS `#content p { text-align: left; }` 去掉两端对齐导致的 CJK 提取空格比（0.075→0.007）；新增行内代码排除测试。修复后 `cli.py deliver-all` 退出 0，标准版 PDF 校验通过并正常生成自适应印刷版 PDF `dist/boltdb-source-code-analysis-print.pdf`。
 - **手册阈值接受树级配置口径（rf-414）**：`lib/_docvalues.py` 新增 `tree_values()`（树级 `data/config/base.json [toolchain]`），`mismatches` 除当前书 effective 与打包默认外也接受树配置值，活动书本地覆盖不再让仓库文档门禁误红；`test_audit_doc_drift.py` 增断言。
