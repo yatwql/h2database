@@ -10,11 +10,11 @@ api_intro = "把 {pkgcount} 个包的关键入口与源码位置对应起来，�
 
 path_intro = "读 `{top}` 的 {files} 个生产文件时，先看机制叙事里的主调用链，再按项目内依赖与调用坐标下钻。"
 
-architecture_intro = "如图 {figure} 所示，本章 {pkgs} 个源码包按入口、核心与基础分层；图 {figure} 的箭头标注包依赖方向，作为第{num}章机制叙事的支撑图。"
+architecture_intro = "如图 {figure} 所示，本章 {pkgs} 个源码包按入口、核心与基础分层；其箭头标注包依赖方向，作为第{num}章机制叙事的支撑图。"
 
-flow_intro = "如图 {figure} 所示，{paths} 条关键入口的调用路径按起止顺序列出；图 {figure} 标出跳数与源码坐标，呼应第{num}章机制叙事中的调用链。"
+flow_intro = "如图 {figure} 所示，{paths} 条关键入口的调用路径按起止顺序列出；并标出跳数与源码坐标，呼应第{num}章机制叙事中的调用链。"
 
-data_model_intro = "如图 {figure} 所示，{units} 个核心类型按调用协作关系排列；图 {figure} 标注规模与公开入口数，作为第{num}章数据结构说明的支撑图。"
+data_model_intro = "如图 {figure} 所示，{units} 个核心类型按调用协作关系排列；并标注规模与公开入口数，作为第{num}章数据结构说明的支撑图。"
 
 overview_intro = "全书共 {pkgs} 个包、{files} 个文件、{lines} 行实现；下表按重要性列出各包职责与分层角色。"
 
