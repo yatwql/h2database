@@ -9,6 +9,8 @@
 
 ## [0.10-dev]
 
+- **手册阈值接受树级配置口径（rf-414）**：`lib/_docvalues.py` 新增 `tree_values()`（树级 `data/config/base.json [toolchain]`），`mismatches` 除当前书 effective 与打包默认外也接受树配置值，活动书本地覆盖不再让仓库文档门禁误红；`test_audit_doc_drift.py` 增断言。
+- **语言包提示词机制事实约束加强（plan-129）**：`data/language/zh.json` 与打包默认语言包在 `section`/`architecture`/`flows`/`tradeoffs` 提示词加入正面约束——状态、字段归属与调用顺序只写摘录/事实能证明的内容，不得把内部字段或方法扩写成未支持职责（非日志机制称事务日志、空闲页称缓存占用、普通引用称引用计数）；替换原「节选未展示」对冲指示。提示词单测 14 项通过。
 - **默认风格模板形态阈值成为门禁（rf-413）**：`lib/_defaults/style.json` 与 `data/config/style.json` 的 `[quality]` 新增默认 `max_level2_per_chapter=14`、`min_level3_per_chapter=10`、`min_fences_per_chapter=10`、`max_table_rows_per_chapter=130`；`audit/book_quality.py` 统计逐章三级节/代码围栏/表行并输出 `totals.shape` 章均读数，阈值正数即失败；`config-schema.json`、配置手册登记，新增测试断言；H2 参照书 shape 12.36/34.0/89.09/114.36 通过，新建书默认继承。
 - **机制链行读数进入质量报告（plan-129）**：`audit/book_quality.py` 新增 `_mechanism_chain_lines` 与逐章/总 `mechanism_chains`（围栏/表格/标题外的散文行含 ≥2 个 `→`/`->` 调用链箭头），`core/book_benchmark.py` 的 `metrics.quality` totals/chapter readings 收录；`test_audit_book_quality.py` 新断言。boltdb 确定性复查 `mechanism_chains` 35、重复围栏 1、重复句比 0.9%、形态保持 12.17/26.17/14.67/52.33。
 - **重复摘录读数进入质量报告（plan-129）**：`audit/book_quality.py` 新增 `_duplicate_fences` 与逐章/总 `duplicate_fences`（同一章内相同源码围栏的超出次数），`core/book_benchmark.py` 的 `metrics.quality` totals/readings 收录该读数；`test_audit_book_quality.py` 增补断言。
