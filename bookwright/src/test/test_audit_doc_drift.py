@@ -619,6 +619,11 @@ class ManualValueTest(unittest.TestCase):
         # every key in the manual is a switch or a word: there is no number to hold it to
         self.assertEqual(self.findings("| `epub_size_ratio` | `0.9` |\n", values={}), [])
 
+    def test_tree_config_values_are_available_for_repository_docs(self):
+        values = _docvalues.tree_values()
+        self.assertIn("coverage_fail_under", values)
+
+
     def test_a_missing_packaged_default_falls_back_to_the_layout_profiles(self):
         # a broken install must not fake a mismatch: the layout profiles still answer
         with mock.patch.object(_docvalues._config, "default_path", lambda name: "/nonexistent/x"):
