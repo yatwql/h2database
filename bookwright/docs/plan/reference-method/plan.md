@@ -97,7 +97,7 @@
 
 ## 仍开
 
-- **机制主干叙事与重复摘要整改（plan-129）**：盲评 64/95 暴露的机制主干缺失、摘录/图/单元重复与事实矛盾，已另立 `docs/plan/mechanism-narrative-depth/plan.md`。
+- **机制主干叙事与重复摘要整改（plan-129）**：校准通过后最新独立盲评两名 63.2/67.4（`data/tmp/plan129-blind/reviews/`）仍失败：Commit 主干把失败分支 rollback/StrictMode Check 误作主链并漏 freelist.write/tx.write/writeMeta/close；freelist.allocate/node.spill/splitTwo/Bucket.spill/meta.validate/mmap 只列名；外依赖图跨章重复/路径图无中间跳/模板重述仍多；详见 `docs/plan/mechanism-narrative-depth/plan.md`。
 - **按参照剖面推进结构与形态**：章按机制域重组、每机制一节分层展开、证据表收编附录、形态读数达到参照区间（按推进顺序执行）。
 - **LLM 两次复跑 + 节点盲评**：两次完整 `--generate llm` 复跑记录草稿接受率、`longform_rounds`、成本与耗时，两名独立盲评按 rubric 评分达到门槛；观察机制总览与三条长文的信息是否重叠或重复（`_prose_dedupe` 只做行级去重）。
 - **旧书模板迁移**：已完成——`template_sync` 对模板版本 <7 的书把 `deep_dive` 中旧固定引用 `§{num}.3` 迁移为角色引用 `{api_ref}`（`test_core_template_sync.py` 断言）。
