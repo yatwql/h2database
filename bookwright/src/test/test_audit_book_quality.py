@@ -376,6 +376,17 @@ class ChapterGrowthRatchetTest(FixtureCase):
         self.assertIn(grown, problems)
 
 
+    def test_mechanism_chain_lines_counts_ordered_arrows_outside_layout(self):
+        module = _fixture.load_module(self.root, "book_quality")
+        text = (
+            "## 1.1 机制\n\n`Commit` → `Tx.check` → `freelist.count` 形成提交链。\n"
+            "`A` → `B`\n"
+            "| `A` | -> | -> |\n"
+            "```text\n`A` -> `B` -> `C`\n```\n"
+        )
+        self.assertEqual(module._mechanism_chain_lines(text), 1)
+
+
     def test_duplicate_fences_counts_excess_identical_fences(self):
         module = _fixture.load_module(self.root, "book_quality")
         block = "```go\nfunc OpenDatabaseFile() error { return nil }\n```\n"
