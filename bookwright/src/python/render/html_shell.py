@@ -62,6 +62,9 @@ PRINT_FIT_CSS = (
     "     scales a whole rendered part when anything inside it overflows, and a part is a\n"
     "     chapter, so the one block that does not fit is the one that gives. */\n"
     "  pre[data-print-fit] { font-size: var(--print-fit); }\n"
+    "  /* a prose call chain (`a→b→c…`) or a coordinate with no spaces has no break\n"
+    "     opportunity and would widen the whole part; break only when nothing else fits. */\n"
+    "  #content p, #content li { overflow-wrap: anywhere; }\n"
 )
 
 # One printed table cell's fixed horizontal box would sit inside its column's share, but

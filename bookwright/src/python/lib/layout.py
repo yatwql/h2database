@@ -514,14 +514,21 @@ class Layout:
         return self.print_fit_overflows(self.print_text_em(text), size_px, box_px)
 
     def print_text_em(self, text: str) -> float:
-        """The width `text` prints at, in em of its face.
+        """The widest line's width in em of its face.
 
         One em per wide glyph (box drawing, arrow, block, ideograph) and
         `print_mono_advance` per ASCII one; the classification is `_mdutil`'s, so the
-        renderer and the overflow judge charge a diagram by one rule.
+        renderer and the overflow judge charge a diagram by one rule. A tab is not one
+        narrow glyph on paper: without an explicit `tab-size` the browser advances to the
+        next eight-space stop, so charging it as `\t` under-measured code listings and
+        let a whole chapter scale. Each line is measured separately; a multiline block is
+        as wide as its widest line, never the sum of its lines.
         """
-        wide, narrow = _mdutil.print_width_counts(text)
-        return float(wide) + narrow * self._print_advance()
+        widest = 0.0
+        for line in text.split("\n"):
+            wide, narrow = _mdutil.print_width_counts(line.replace("\t", " " * 8))
+            widest = max(widest, float(wide) + narrow * self._print_advance())
+        return widest
 
     def print_fit_for_em(self, em: float, size_px: float, box_px: float = 0.0) -> float | None:
         """The size at which `em` em of type fits the column, or `None` if `size_px` does.
