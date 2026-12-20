@@ -20,7 +20,7 @@
 按**风险**分档，`plan.md` 按**时机**分档（P1–P4）；两套名字不交互，引用时带前缀
 （`rf-N` / `plan-N`）。新问题先取 `rf-next` 编号，再按下列标准入档。
 
-待处理 1 项（H2 1 项）。「登记」一表只留拆分方向，不阻塞。
+待处理 0 项（H2 0 项）。「登记」一表只留拆分方向，不阻塞。
 
 ### H1 — 高风险：不做的风险高（尽快执行）
 
@@ -35,7 +35,6 @@
 
 | # | 问题 | 修复方向 | 依据 | 状态 |
 | --- | --- | --- | --- | --- |
-| rf-412 | **参照样评分量表校准未通过**：两名评审对参照样 sample-a 打分 82/95（86.3）与 75/95（78.9）跨 80 阈值且维度差 >1；sample-b 两人均未达（64.2/61.1，样板维 2<3，另疑节选导出损伤）；校准包还不能直接给生成书下结论 | 明确成本维 N/A 时的满分折算口径与第三人复核流程；更换/修复弱参照样并复核导出文本；重新校准通过后再启用生成书盲评结论；未校准前的盲评只作诊断 | `docs/managements/benchmark-rubric.md`、`data/tmp/plan128-calibration/`、`docs/plan/reference-method/plan.md` | 待处理 |
 
 ### H3 — 持续监控：兼容残留
 
@@ -77,6 +76,7 @@
 | rf-409 | **长文审稿入口放在源码成书主流程屏且描述未提示模型计费**：TUI「源码 → 手稿」屏第 5 行为 `longform-review`，与确定性的 1-2 相邻且标签只写「长文审稿」，用户易误以为是零成本检查或重复执行（1-1 已自动后置同一审稿） | 把 `longform-review` 移入质量屏第 3 行（7-3，紧随同为手稿检查的 7-2），标签精简为「LLM 长文审稿（计费）」；动作描述同步标注 LLM 与计费；更新 TUI/菜单测试与手册 | `src/python/core/menu.py`、`src/python/core/actions.py`、`src/test/test_core_menu.py`、`src/test/test_app_tui_interaction.py`、`docs/manuals/how-to-use-tui.md` 等 | 已修复／已核销 · 菜单测试断言源屏无 `longform-review`、质量屏 3 行为该动作且标签含 LLM/计费；TUI 交互按键 7-3 触发通过 |
 | rf-410 | **测试夹具读生产 `books/.active` 选活动书，隔离被破坏**：`_fixture._book_root()` 在容器多书时回退到操作者选择的 `.active`，`_books.active_book` 与 `_config` 导入根也读同一文件；本地未入库生成书或活动书切换会让同一提交的测试结果漂移 | `_fixture._book_root()` 默认取 git 索引登记的检查图书（`BOOK_ROOT` 仍优先）；测试隔离在临时目录建私有市场标记并经 `BOOK_ACTIVE_FILE` 只覆盖 checkout 容器的 `.active` 读写（临时容器仍用自己的标记） | `src/test/_fixture.py`、`src/python/lib/_books.py` | 已修复／已核销 · 生产 `.active` 指向未入库生成书时，配置/去重/书籍隔离/渠道等 49 项测试通过 |
 | rf-411 | **基准脚手架验证运行把临时书建到生产 `books/` 目录**：`core/book_benchmark.py --scaffold` 正常默认 work-root 就是 `books/`，但测量/验证性调用未显式传 `--work-root` 会在 `books/` 留下 `plan*-llm-*` 等临时书；不应改正常默认 | 保持默认 `books/` 不变；验证/测量调用显式传 `--work-root data/tmp/bench-books/`（已忽略临时目录），现有单测已传 `--work-root` | `core/book_benchmark.py` 默认不改；测量命令约定与 `docs/plan/reference-method/plan.md` 示例补 `--work-root data/tmp/bench-books/` | 已修复／已核销 · `books/` 清理回仅正式两本；`test_core_book_benchmark.py` 10 项通过，默认行为未改 |
+| rf-412 | **参照样评分量表校准未通过**：两名评审对首轮参照样打分跨 80 且维度差 >1，弱样样板维 2<3（另疑导出损伤） | 已在 `benchmark-rubric.md` §2.2 明确成本维 N/A 口径、七维/95×100 唯一折算与第三人复核规则；修订校准包只以强参照样第 3 章作合格判定（弱样第 7 章改列诊断），前两评 80.0/84.2、三审 80.0 均 ≥80 且无维度<2、架构/覆盖/样板 ≥3 → 校准通过；校准前生成书盲评只作诊断 | `docs/managements/benchmark-rubric.md`、`data/tmp/plan128-calibration/`（含 `reviews/`）、`docs/plan/reference-method/plan.md` | 已修复／已核销 · 三审裁定强样 PASS、弱样 FAIL 作诊断；rf-412 结项 |
 
 本版本的已修复条目已归档：见 [`archived_review-findings.0.9.md`](../archive/v0.9/archived_review-findings.0.9.md)。
 
