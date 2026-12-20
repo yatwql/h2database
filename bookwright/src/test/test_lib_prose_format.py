@@ -60,6 +60,19 @@ class ProseFormatTest(unittest.TestCase):
         self.assertIn("也不会丢掉任何原有信息。同时保持表格与围栏原样不动。", out)
         self.assertGreaterEqual(out.count("。"), 2)
 
+    def test_long_paragraph_splits_at_sentences_and_list_endings_are_consistent(self):
+        sentences = "".join(f"第{i}句说明这个机制的状态归属与调用顺序，不能跨越源码边界推断。" for i in range(12))
+        out = _prose_format.normalize_markdown(sentences, paragraph_limit=120)
+        blocks = [b for b in out.split("\n\n") if b.strip()]
+        self.assertGreater(len(blocks), 1)
+        for block in blocks:
+            text = "".join(line.strip() for line in block.splitlines())
+            self.assertLessEqual(len(text), 120)
+        listed = "\n".join(["- 第一项结束。", "- 第二项以冒号：", "- 第三项结束。"])
+        normalized = _prose_format.normalize_markdown(listed)
+        endings = [line.rstrip().endswith("。") for line in normalized.splitlines()]
+        self.assertEqual(len(set(endings)), 1)
+
     def test_long_prose_line_wraps_and_list_continuation_stays_in_the_item(self):
         line = (
             "这一行是用于验证折行的生成正文，它包含足够多的分句标点，"

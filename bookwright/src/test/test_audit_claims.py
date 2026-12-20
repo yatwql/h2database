@@ -57,6 +57,14 @@ class ClaimDetectionTest(FixtureCase):
         )
         self.assertNotIn("ch1-test.md", claims.findings())
 
+    def test_negated_declaration_of_a_strong_claim_is_not_an_assertion(self):
+        claims = self.module("claims")
+        self.write(
+            "data/manuscript/ch1-test.md",
+            "# 第1章 测试章节\n\n例如，不能仅凭字段名断言 pos 一定指向页内偏移。\n",
+        )
+        self.assertNotIn("ch1-test.md", claims.findings())
+
     def test_figure_leadins_tables_and_listings_are_not_prose(self):
         claims = self.module("claims")
         self.write(
