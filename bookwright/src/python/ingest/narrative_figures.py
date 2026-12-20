@@ -183,9 +183,7 @@ def architecture_figure(
     """Layered architecture diagram rendered from the chapter's NarrativePlan."""
     clean = packages if isinstance(packages, Mapping) else {}
     plan = narrative_plan.build_narrative_plan(clean, max_mechanisms=1)
-    diagram = next(
-        (row for row in plan.get("diagrams") or [] if row.get("kind") == "layers"), None
-    )
+    diagram = next((row for row in plan.get("diagrams") or [] if row.get("kind") == "layers"), None)
     if diagram is None:
         return architecture.architecture_figure(
             packages, width=width, include_external=include_external
@@ -213,9 +211,7 @@ def call_flow_figure(
     """Entry-to-sink flow with main and conditional branches from the NarrativePlan."""
     clean = packages if isinstance(packages, Mapping) else {}
     plan = narrative_plan.build_narrative_plan(clean, max_mechanisms=1)
-    diagram = next(
-        (row for row in plan.get("diagrams") or [] if row.get("kind") == "flow"), None
-    )
+    diagram = next((row for row in plan.get("diagrams") or [] if row.get("kind") == "flow"), None)
     if diagram is None:
         return architecture.call_flow_figure(packages, width=width)
     return _render_flow(diagram, max(1, int(width)))

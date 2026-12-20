@@ -324,6 +324,23 @@ def _mechanism_overview_sections(cn: int, ctx: dict, number: int) -> list[str]:
     out = [f"## {cn}.{number} 机制总览", "", intro, ""]
     for paragraph in paragraphs:
         out += [paragraph, ""]
+    out += _chapter_figures(cn, ctx)
+    return out
+
+
+def _chapter_figures(cn: int, ctx: dict) -> list[str]:
+    """Place the chapter's diagrams beside the mechanism story, not in appendices."""
+    packages = ctx.get("packages") or {}
+    ext = not ctx.get("_shared_deps")
+    out = _figure_section(
+        cn, ctx, narrative_figures.architecture_figure(packages, width=_figure_width(), include_external=ext), "architecture-map", "architecture_intro"
+    )
+    out += _figure_section(
+        cn, ctx, narrative_figures.data_model_figure(packages, width=_figure_width()), "data-model", "data_model_intro"
+    )
+    out += _figure_section(
+        cn, ctx, narrative_figures.call_flow_figure(packages, width=_figure_width()), "call-flow", "flow_intro"
+    )
     return out
 
 
@@ -513,14 +530,6 @@ def _map_sections(
         more = f" 等 {left} 个" if left > len(labels) else ""
         map_lines += [f"其余 {left} 个包规模较小：{'、'.join(labels)}{more}。", ""]
     L += _gen("packages", map_lines)
-    ext = not ctx.get("_shared_deps")
-    L += _figure_section(
-        cn,
-        ctx,
-        narrative_figures.architecture_figure(packages, width=_figure_width(), include_external=ext),
-        "architecture-map",
-        "architecture_intro",
-    )
 
     single = len(packages) == 1
     fallback = (
@@ -597,13 +606,6 @@ def _map_sections(
                     ],
                 ),
             )
-    L += _figure_section(
-        cn,
-        ctx,
-        narrative_figures.data_model_figure(packages, width=_figure_width()),
-        "data-model",
-        "data_model_intro",
-    )
     return L
 
 
@@ -697,13 +699,6 @@ def _reading_sections(
     ]
     if cross_num and cross_name:
         L += [f"跨章衔接详见第{cross_num}章《{cross_name}》。", ""]
-    L += _figure_section(
-        cn,
-        ctx,
-        narrative_figures.call_flow_figure(ctx.get("packages") or {}, width=_figure_width()),
-        "call-flow",
-        "flow_intro",
-    )
 
     if note := design_sections.shared_dependency_note(cn, ctx):
         return [*L, f"## {cn}.{deps_no} 依赖方向", "", note, ""], deps_no + 1

@@ -13,7 +13,7 @@ from __future__ import annotations
 from collections.abc import Mapping
 
 from ingest import mechanism_dossier, source_model
-from lib import _excerpt
+from lib import _config, _excerpt
 
 MAX_UNITS = 8
 MAX_FLOW_CALLS = 8
@@ -25,6 +25,18 @@ def _int(value: object, default: int = 0) -> int:
         return int(value)  # type: ignore[arg-type]
     except (TypeError, ValueError):
         return default
+
+
+def _tpl(key: str, fallback: str, **facts: str) -> str:
+    """Diagram title/caption pattern from templates.toml, or the built-in fallback."""
+    try:
+        raw = str(_config.templates().get(key) or fallback)
+    except (AttributeError, KeyError, OSError, TypeError, ValueError):
+        raw = fallback
+    try:
+        return raw.format(**facts)
+    except (KeyError, ValueError):
+        return fallback.format(**facts)
 
 
 def _role_label(info: Mapping) -> str:
@@ -121,8 +133,8 @@ def _layers_diagram(packages: Mapping[str, Mapping]) -> dict | None:
             )
     return {
         "kind": "layers",
-        "title": "模块分层与依赖方向",
-        "caption": "按职责分层列出本章包，箭头指向被依赖方，数字为引用次数",
+        "title": _tpl("diagram_layers_title", "模块分层与依赖方向"),
+        "caption": _tpl("diagram_layers_caption", "模块分层与依赖方向"),
         "nodes": nodes,
         "edges": edges,
         "legend": ["分组框为职责层", "箭头为项目内包依赖", "数字为引用次数"],
@@ -199,8 +211,8 @@ def _structure_diagram(packages: Mapping[str, Mapping]) -> dict | None:
             )
     return {
         "kind": "structure",
-        "title": "核心类型与协作关系",
-        "caption": "按规模列出本章核心类型，箭头为可从路径解析确认的类型间调用",
+        "title": _tpl("diagram_structure_title", "核心类型与协作关系"),
+        "caption": _tpl("diagram_structure_caption", "核心类型与协作关系"),
         "nodes": nodes,
         "edges": edges[:MAX_UNITS],
         "legend": ["分组为所属包", "节点为真实类型/函数", "箭头为可证调用"],
@@ -296,8 +308,12 @@ def _flow_diagram(item: Mapping | None) -> dict | None:
         )
     return {
         "kind": "flow",
-        "title": f"{entry} 主路径与条件分支",
-        "caption": f"从 {entry} 入口出发，区分可证主干与条件/失败分支",
+        "title": _tpl("diagram_flow_title", "{entry} 主路径与条件分支", entry=entry),
+        "caption": _tpl(
+            "diagram_flow_caption",
+            "从 {entry} 入口出发，区分可证主干与条件/失败分支",
+            entry=entry,
+        ),
         "nodes": nodes,
         "edges": edges,
         "legend": ["入口节点", "顺序实线为可证主干", "分支线为条件或失败路径"],
