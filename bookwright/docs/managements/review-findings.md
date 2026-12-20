@@ -4,7 +4,7 @@
 > 版本：v0.10-dev
 > 定位：**问题台账**——发现了什么、怎么修、修到哪；不记设计决策（看
 > `technical.md`），不复述变更清单（看 `changelog.md`）。
-> **编号源**：`rf-next = 417`（新增问题提出后取此编号，写入后更新为 +1；已用最大 rf-416，
+> **编号源**：`rf-next = 421`（新增问题提出后取此编号，写入后更新为 +1；已用最大 rf-420，
 > 递增保证唯一，归档不回收。编号与 `plan.md` 的 `plan-N` 是两套，互不占用）
 
 **状态词只有四个**：`待处理`（未开工；含 H1/H2/H3 分档与文件膨胀登记）、`进行中`（已有
@@ -81,6 +81,11 @@
 | rf-414 | **手册阈值只认当前书覆盖，活动书切换让仓库 docs 门禁误红**：`_docvalues.manual_values` 取当前书 effective 值；活动书 boltdb 本地 config 88/72 时仓库 how-to-config 100/100 被报 VALUE 漂移，而工具链单测以检查书口径仍要 100 | `_docvalues.tree_values()` 读取树级 `data/config/base.json [toolchain]`，`mismatches` 对数字同时接受当前书 effective、包装默认与树配置值（显式传入 values 的单测语义不变） | `src/python/lib/_docvalues.py`、`src/test/test_audit_doc_drift.py` | 已修复／已核销 · 活动 boltdb 下 docs 门禁绿，`test_audit_doc_drift.py` 84+ 项通过 |
 | rf-415 | **重新生成后没有印刷版 PDF，且标准版 `verify_pdf` 误红**：新书较多行内代码/长源码摘录下，`pdf_layout` 把行内 monosospace 与散文同行的字号也计入 `code_sizes`，`CODE_LEAD` 由健康 1.23 误算成 0.77；两端对齐使 CJK 提取空格比 0.075 超 0.06 上限；`deliver-all` 在标准版 `verify_pdf` 失败即停止，未运行自适应印刷版 `print_pdf` | `pdf_layout._page_runs` 只把没有非等宽 run 同行的等宽 run 计入清单字号/基线；打印 CSS `#content p { text-align: left; }` 去掉两端对齐造成的提取空格；新增行内代码排除断言；标准版 `verify_pdf` 恢复 CODE_LEAD 1.22、CJK_SPACING 0.007，随后 `deliver-all` 正常生成 `*-print.pdf`（30+ 秒自适应印刷） | `src/python/lib/pdf_layout.py`、`src/python/render/html_shell.py`、`src/test/test_render_pdf_metrics_units.py` | 已修复／已核销 · 实测 `cli.py deliver-all` 退出 0，`dist/` 五个产物含 `boltdb-source-code-analysis-print.pdf` 1.79 MB |
 | rf-416 | **机制主干把方法体所有调用线性串成正常步骤，混入失败分支与条件路径**：`mechanism_dossier.call_order` 只按源码出现顺序抽取带点调用；Commit 叙事把失败分支 `tx.rollback`、仅 `StrictMode` 下的 `Tx.Check` 当作主调用链，漏掉 `freelist.write`/`tx.write`/`writeMeta`/`close`，盲评 63.2/67.4 指出会误导读者 | 改为分支感知 `call_plan`：只把函数顶层语句与 `if`/`switch` 头求值调用记为可证主干，嵌套块内调用归条件/失败分支；机制总览/流程叙事/提示词事实分列主干与条件分支，不再把分支写成顺序步骤 | `src/python/ingest/mechanism_dossier.py`、`reference_brief.py`、`design_fallbacks.py`、`test_ingest_mechanism_integrity.py` | 已修复／已核销 · `test_conditional_and_failure_branches_are_not_linear_main_calls` 断言 `tx.rollback`/`tx.Check` 不进主干；26 项相关测试通过 |
+| rf-417 | **语言包提示词硬编码字数区间与 `[llm_tasks.tasks.*]` 契约并存冲突**：`zh.json` prompts `section` 写 300-1200 字、`architecture` 400-1200、`flows`/`tradeoffs` 800-1600，而 `book.toml.tmpl` 任务契约是 80-1200/120-1200/400-1600/400-1600；用户调任务上下限时提示词仍要求旧区间，生成与校验口径互相打架 | 两份语言包移除写死区间，改为「（字数按任务契约）」，字数唯一来源是 `[llm_tasks.tasks.*]` 的 min/max；测试改为断言新口径且不含 300-1200 | `data/language/zh.json`、`lib/_defaults/language/zh.json`、`test_core_scaffold_branches.py`、`test_core_template_sync.py` | 已修复／已核销 · 121 项相关测试通过 |
+| rf-418 | **默认章节模板重复裸 `图 {figure}` 引用，新书 `content_contract` 必红**：`architecture_intro`/`flow_intro`/`data_model_intro` 先写 `如图 {figure} 所示` 再写 `图 {figure} …`，同一段第二个引用无「如…所示」，新书每章报 3 处 `REFERENCE_FORM` 变体（空基线 0 接受） | 第二处改为「其/并」衔接，去掉裸引用；树级与打包默认 `templates.toml` 同步 | `data/templates/templates.toml`、`lib/_defaults/templates.toml` | 已修复／已核销 · 相关模板/契约/同步 63 项测试通过；新生成书不再产生该变体 |
+| rf-419 | **`commit_domain`/`check_runner` 把 `data/language`、`data/templates` 归到「其他/基础设施」，配置提交触发 p1 并报跨域**：域目录只取 `default_path` 解析结果（指向 `lib/_defaults`），漏了树级 `data/language`/`data/templates` | 两个域表都显式纳入树级 `data/language/`、`data/templates/` 为「工具链配置」，check_runner 对应 config 档 gates 仅 `config_schema,style_schema`；新增域测试 | `src/python/core/commit_domain.py`、`src/python/check_runner.py`、`test_core_commit_domain.py` | 已修复／已核销 · 三路径域测试通过；配置提交不再误走 p1 |
+| rf-420 | **章末尾节归组到 `###` 后 `audit_exercises` 仍只认 `##`，六章题数误判 0**：`exercises/summary/further` 正则写死 `^## N.X`，`find_section_end` 又只找下一个 `##`；`content_contract` 同步报 6 章题数 0 | 正则放宽为 `^#{2,4}\s+N.M(.K)`（可选第三段），`find_section_end` 在任意 `^#{1,3}` 停下；现有 boltdb 6/6 章通过、题数 24 | `src/python/audit/exercises.py`、`test_audit_exercises.py` | 已修复／已核销 · exercises 审计 6/6 章、未解决问题 0 |
+
 
 本版本的已修复条目已归档：见 [`archived_review-findings.0.9.md`](../archive/v0.9/archived_review-findings.0.9.md)。
 
