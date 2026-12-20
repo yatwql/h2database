@@ -172,6 +172,21 @@ class MultiHopMechanismTest(unittest.TestCase):
         )
         self.assertEqual(mechanism_dossier.call_order(""), [])
 
+    def test_conditional_and_failure_branches_are_not_linear_main_calls(self) -> None:
+        text = (
+            "func (tx *Tx) Commit() {\n"
+            "  tx.root.rebalance()\n"
+            "  if err := tx.root.spill(); err != nil { tx.rollback(); return err }\n"
+            "  if tx.db.StrictMode { tx.Check() }\n"
+            "  tx.write()\n"
+            "}\n"
+        )
+        plan = mechanism_dossier.call_plan(text, limit=8)
+        self.assertEqual(plan["main"], ["tx.root.rebalance", "tx.root.spill", "tx.write"])
+        self.assertIn("tx.rollback", plan["conditional"])
+        self.assertIn("tx.Check", plan["conditional"])
+        self.assertNotIn("tx.rollback", plan["main"])
+
     def test_domain_chapters_group_mechanisms_not_type_sizes(self) -> None:
         packages = {
             "bolt": self.inventory["packages"]["bolt"],
