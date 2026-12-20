@@ -13,6 +13,7 @@ TAGS = ("layer:ingest", "tier:fast")
 _fixture.ensure_tools_path()
 
 narrative_plan = importlib.import_module("ingest.narrative_plan")
+narrative_figures = importlib.import_module("ingest.narrative_figures")
 
 
 def _packages() -> dict:
@@ -130,18 +131,13 @@ class NarrativePlanTest(unittest.TestCase):
                 ]
             ],
             "entry_body": (
-                "func (tx *Tx) Commit() {\n"
-                "  tx.write()\n"
-                "  if tx.failed { tx.rollback() }\n"
-                "}\n"
+                "func (tx *Tx) Commit() {\n  tx.write()\n  if tx.failed { tx.rollback() }\n}\n"
             ),
         }
         diagram = narrative_plan._flow_diagram(item)
         self.assertIsNotNone(diagram)
         assert diagram is not None
-        main_labels = [
-            node["label"] for node in diagram["nodes"] if node["kind"] == "main"
-        ]
+        main_labels = [node["label"] for node in diagram["nodes"] if node["kind"] == "main"]
         conditional_labels = [
             node["label"] for node in diagram["nodes"] if node["kind"] == "conditional"
         ]
@@ -151,6 +147,55 @@ class NarrativePlanTest(unittest.TestCase):
         self.assertTrue(branch_edges)
         self.assertEqual(branch_edges[0]["to"], "call:conditional:1:tx.rollback")
 
+
+class NarrativeFiguresTest(unittest.TestCase):
+    def test_three_plan_diagrams_render_with_captions_anchors_and_legends(self):
+        packages = _packages()
+        layers = narrative_figures.architecture_figure(packages, width=90)
+        structure = narrative_figures.data_model_figure(packages, width=90)
+        flow = narrative_figures.call_flow_figure(packages, width=90)
+        layer_text = "\n".join(layers.ascii)
+        structure_text = "\n".join(structure.ascii)
+        flow_text = "\n".join(flow.ascii)
+        self.assertEqual(layers.caption, "模块分层与依赖方向")
+        self.assertEqual(structure.caption, "核心类型与协作关系")
+        self.assertIn("Commit 主路径与条件分支", flow.caption)
+        self.assertIn("core", layer_text)
+        self.assertIn("读图", layer_text)
+        self.assertIn("Engine", structure_text)
+        self.assertIn("engine.go:10", structure_text)
+        self.assertIn("Commit", flow_text)
+        self.assertIn("engine.go:40", flow_text)
+        self.assertIn("条件或失败路径", flow_text)
+
+    def test_flow_render_separates_conditional_branch_from_main_sequence(self):
+        item = {
+            "entry": "Commit",
+            "entry_anchor": "tx.go:144",
+            "path_count": 1,
+            "chains": [
+                [
+                    {"call": "Commit", "anchor": "tx.go:144"},
+                    {"call": "tx.write", "anchor": "tx.go:210"},
+                    {"call": "tx.rollback", "anchor": "tx.go:249"},
+                ]
+            ],
+            "entry_body": (
+                "func (tx *Tx) Commit() {\n"
+                "  tx.write()\n"
+                "  if tx.failed { tx.rollback() }\n"
+                "}\n"
+            ),
+        }
+        diagram = narrative_plan._flow_diagram(item)
+        assert diagram is not None
+        fig = narrative_figures._render_flow(diagram, 90)
+        text = "\n".join(fig.ascii)
+        self.assertIn("条件/失败分支", text)
+        main_part, branch_part = text.split("条件/失败分支（不进入主干）", 1)
+        self.assertIn("tx.write", main_part)
+        self.assertNotIn("tx.rollback", main_part)
+        self.assertIn("tx.rollback", branch_part)
 
 if __name__ == "__main__":
     unittest.main()

@@ -148,6 +148,35 @@ class BookQualityTest(unittest.TestCase):
         self.assertIn("duplicate_excerpts", problems)
         self.assertIn("mechanism_keyword_coverage", problems)
 
+    def test_title_and_diagram_readings_feed_the_gate(self):
+        module = self.gate()
+        for name in ("ch1-test.md", "ch2-test.md"):
+            self.append_to_chapter(
+                name,
+                "\n**图 1-1: 模块分层与依赖方向**\n\n```text\nA -> B\n```\n",
+            )
+        report = module.measure()
+        self.assertEqual(report["per_file"]["ch1-test.md"]["diagrams"], 2)
+        self.assertGreater(report["per_file"]["ch1-test.md"]["title_chars"], 0)
+        quality = module._config.POLICY.setdefault("quality", {})
+        saved = {
+            key: quality.get(key)
+            for key in ("min_diagrams_per_chapter", "max_title_chars")
+        }
+        try:
+            quality["min_diagrams_per_chapter"] = 99
+            quality["max_title_chars"] = 1
+            problems = " ".join(module.failures(report))
+        finally:
+            for key, value in saved.items():
+                if value is None:
+                    quality.pop(key, None)
+                else:
+                    quality[key] = value
+        self.assertIn("chapter_diagrams", problems)
+        self.assertIn("chapter_title_chars", problems)
+
+
 class LadderDeclarationTest(FixtureCase):
     """The four-layer ladder is the book's table of contents, not the toolchain's.
 

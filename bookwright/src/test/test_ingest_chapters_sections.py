@@ -798,9 +798,9 @@ class ArchitectureFiguresInChapterTest(SectionsCase):
         text = self.render(figure_packages())
         for block in ("architecture-map", "data-model", "call-flow"):
             self.assertIn(f"<!-- generated:{block} -->", text)
-        self.assertIn("**图 1-1: 展示模块分层与包依赖关系**", text)
-        self.assertIn("**图 1-2: 展示核心类型与调用协作关系**", text)
-        self.assertIn("**图 1-3: 展示关键入口的调用路径**", text)
+        self.assertIn("**图 1-1: 模块分层与依赖方向**", text)
+        self.assertIn("**图 1-2: 核心类型与协作关系**", text)
+        self.assertIn("主路径与条件分支**", text)
         for number in (1, 2, 3):
             self.assertIn(f"如图 1-{number} 所示", text)
         for fact in (

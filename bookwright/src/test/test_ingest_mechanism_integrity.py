@@ -204,9 +204,12 @@ class MultiHopMechanismTest(unittest.TestCase):
         for item in plan:
             self.assertNotIn("类型群", item["title"])
             self.assertNotIn("主导的类型群", item["title"])
-        self.assertTrue(
-            any("机制" in item["title"] for item in plan if item["packages"][0].startswith("bolt@"))
-        )
+        bolt_titles = [
+            item["title"] for item in plan if item["packages"][0].startswith("bolt@")
+        ]
+        self.assertTrue(bolt_titles)
+        self.assertTrue(all(len(title) <= 32 for title in bolt_titles))
+        self.assertFalse(any("协作的" in title for title in bolt_titles))
 
     def test_split_package_ownership_lists_every_owning_chapter(self) -> None:
         mapping = {
