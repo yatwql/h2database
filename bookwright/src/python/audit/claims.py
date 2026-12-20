@@ -163,6 +163,23 @@ def false_positives() -> tuple[str, ...]:
     return tuple(words)
 
 
+NEGATED_CLAIM_RE = re.compile(
+    r"(?:不能|不可|无法|不应|不要|勿)[^。！？]{0,80}(?:断言|断定|认为|假定|预设|视作|视为)"
+)
+
+
+def asserted_in_context(sentence: str, word: str) -> bool:
+    """Whether a marker occurrence is an assertion, not a negated hypothesis or compound."""
+    start = 0
+    while True:
+        index = sentence.find(word, start)
+        if index < 0:
+            return False
+        if not NEGATED_CLAIM_RE.search(sentence[:index]):
+            return True
+        start = index + len(word)
+
+
 def has_evidence(sentence: str) -> bool:
     """Whether a sentence points at something the reader can look up."""
     return bool(
@@ -186,7 +203,8 @@ def findings() -> dict[str, list[dict]]:
             # next line corrects, so it is not the book asserting anything
             if "**误区**" in sentence:
                 continue
-            if not asserted_markers(sentence, words):
+            found = asserted_markers(sentence, words)
+            if not any(asserted_in_context(sentence, word) for word in found):
                 continue
             if has_evidence(sentence):
                 continue

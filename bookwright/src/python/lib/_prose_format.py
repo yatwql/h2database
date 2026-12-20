@@ -245,13 +245,107 @@ def wrap_line(line: str, width: int = WRAP_WIDTH) -> list[str]:
     return _wrap_content(line, width, after_sentence=True)
 
 
+def _join_wrapped(block: list[str]) -> str:
+    text = block[0]
+    for piece in block[1:]:
+        text = f"{text} {piece}" if _sentences.needs_space(text, piece) else text + piece
+    return text
+
+
+def _split_long_paragraphs(lines: list[str], limit: int, width: int) -> list[str]:
+    """Blank-line split prose blocks over ``limit`` at sentence boundaries, then re-wrap."""
+    if not limit:
+        return lines
+    out: list[str] = []
+    block: list[str] = []
+    in_fence = False
+
+    def flush() -> None:
+        if not block:
+            return
+        first = block[0].lstrip()
+        plain = not (first.startswith(("#", "|", "```", ">")) or LIST_MARK_RE.match(block[0]))
+        text = _join_wrapped(block)
+        if not plain or len(text) <= limit:
+            out.extend(block)
+            block.clear()
+            return
+        groups: list[str] = []
+        current = ""
+        for sentence in _sentences.split_sentences(text):
+            if current and len(current) + len(sentence) > limit:
+                groups.append(current)
+                current = sentence
+            else:
+                current += sentence
+        if current:
+            groups.append(current)
+        for index, group in enumerate(groups):
+            if index:
+                out.append("")
+            out.extend(wrap_line(group, width=width))
+        block.clear()
+
+    for line in lines:
+        if line.strip().startswith("```"):
+            flush()
+            in_fence = not in_fence
+            out.append(line)
+            continue
+        if in_fence:
+            out.append(line)
+            continue
+        if not line.strip():
+            flush()
+            out.append(line)
+            continue
+        block.append(line)
+    flush()
+    return out
+
+
+def _normalize_list_endings(lines: list[str]) -> list[str]:
+    """Keep one ending convention per contiguous list: a mixed period block drops its periods."""
+    out = list(lines)
+    in_fence = False
+    block: list[int] = []
+
+    def flush() -> None:
+        if len(block) < 2:
+            block.clear()
+            return
+        endings = [out[i].rstrip().endswith("。") for i in block]
+        if any(endings) and not all(endings):
+            for index, has_period in zip(block, endings, strict=True):
+                if has_period:
+                    out[index] = out[index].rstrip()[:-1]
+        block.clear()
+
+    for index, line in enumerate(out):
+        if line.strip().startswith("```"):
+            flush()
+            in_fence = not in_fence
+            continue
+        if in_fence:
+            continue
+        if LIST_MARK_RE.match(line):
+            block.append(index)
+        elif line.strip() and line[:1].isspace():
+            continue
+        else:
+            flush()
+    flush()
+    return out
+
+
 def normalize_markdown(
     text: str,
     *,
     sentence_limit: int = MANUSCRIPT_SENTENCE_LIMIT,
     width: int = WRAP_WIDTH,
+    paragraph_limit: int = 0,
 ) -> str:
-    """Split long sentences and wrap prose lines; tables, fences and headings stay verbatim."""
+    """Split long sentences, wrap prose lines and paragraph blocks; markdown structure stays."""
     out: list[str] = []
     in_fence = False
     for line in text.split("\n"):
@@ -268,6 +362,8 @@ def normalize_markdown(
             continue
         split = split_sentences(line, limit=sentence_limit)
         out.extend(wrap_line(split, width=width))
+    out = _split_long_paragraphs(out, paragraph_limit, width)
+    out = _normalize_list_endings(out)
     return "\n".join(out)
 
 

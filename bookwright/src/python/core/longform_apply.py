@@ -120,7 +120,11 @@ def _replace_heading_section(
 
 
 def _replace_section(text: str, task: dict, draft: str) -> tuple[str, str] | None:
-    draft_lines = _prose_format.normalize_markdown(draft).split("\n")
+    rules = _config.current().style_policy.get("style_rules") or {}
+    paragraph_limit = int(rules.get("max_paragraph_chars") or 0)
+    draft_lines = _prose_format.normalize_markdown(
+        draft, paragraph_limit=paragraph_limit
+    ).split("\n")
     replaced = _replace_marked(text, _marker_kind(task), draft_lines)
     if replaced is not None:
         return replaced
