@@ -9,6 +9,8 @@
 
 ## [0.10-dev]
 
+- **图首说明与图例模板切换（plan-130）**：树级与打包模板的 `architecture_intro`/`flow_intro`/`data_model_intro` 改为系统地图/主干分支/状态承载者导向，去掉重复图号与「支撑图」套话；当前 boltdb 书稿重生后 `content_contract` 通过（图引用变体 0、无引导句图 0）。
+
 - **图块前移与图题模板化（plan-130）**：`chapter_body` 将章节三张机制图从附录前移到「机制总览」之后，图 1-1/1-2/1-3 紧跟叙事；`narrative_plan` 图题/图注改读 `templates.toml` 的 `diagram_*` 键并新增默认模板与 schema 登记；实际 boltdb 书稿重生成后图 1-1/1-2/1-3 位于 §1.1 之后，`book_quality` problems 0。
 
 - **叙事图渲染与短标题首批落地（plan-130）**：新增 `ingest/narrative_figures.py`，按 `DiagramSpec` 渲染分层架构、核心类型协作与主路径/条件分支流程图并接入 `chapter_body` 图块；`chapter_plan` 使用 `chapter_title_*` 模板生成短标题并以 `max_title_chars` 截断；`style.json`/schema/配置手册新增 `max_title_chars`、`min_diagrams_per_chapter` 与 `book_quality` 章标题长度/图注数量读数门禁；打包基线模板新增 `narrative.json` seed；同步文件夹地图。

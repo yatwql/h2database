@@ -296,7 +296,7 @@
 **事实位**：`docs/plan/mechanism-narrative-depth/`；盲评评分 `data/tmp/plan128-blind/reviews/`；复跑报告 `data/tmp/benchmarks/plan128-llm-{a,b}.json`。
 
 #### `plan-130` 参照表达与机制图示的成书方法重置
-**状态**：进行中（已落地：`NarrativePlan`/`DiagramSpec` 抽取层与测试；`narrative_figures.py` 渲染三类图并把图块前移到机制总览之后；短标题与图题模板键、`max_title_chars`/`min_diagrams_per_chapter` 门禁、`narrative.json` 基线模板与配置/schema 登记；仍开：章节叙事顺序继续收束、图题/过渡模板全量切换、Commit 单章样张人工验收。）
+**状态**：进行中（已落地：`NarrativePlan`/`DiagramSpec` 抽取层与测试；`narrative_figures.py` 渲染三类图并把图块前移到机制总览之后；短标题与图题模板键、`max_title_chars`/`min_diagrams_per_chapter` 门禁、`narrative.json` 基线模板与配置/schema 登记；已切换图首说明模板；仍开：章节叙事顺序继续收束、Commit 单章样张人工验收。）
 
 **现状**：现有生成把包/类型/路径事实直接铺成模板句与坐标表，标题是长串职责拼接，图是名字方框与依赖计数；`reference_brief`/`mechanism_dossier` 能给出机制档案但未形成可读的图与叙事顺序，门禁只量结构与重复读数。
 
