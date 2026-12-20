@@ -65,6 +65,7 @@ EXERCISE_RE = _mdutil.EXERCISE_RE
 
 
 H2_RE = re.compile(r"^## \d+\.(\d+)\s+(.+)$", re.MULTILINE)
+H3_RE = re.compile(r"^### \d+\.(\d+)\.(\d+)\s+", re.MULTILINE)
 
 # How long a chapter of *this* book runs is a property of its subject, not of the
 # toolchain: a band written for a short book judges a long one red forever, and widening
@@ -335,6 +336,39 @@ def _mechanism_chain_lines(text: str) -> int:
     return count
 
 
+def _fence_count(text: str) -> int:
+    """Number of fenced blocks in one chapter file."""
+    return sum(1 for line in text.splitlines() if line.lstrip().startswith("```")) // 2
+
+
+def _table_row_count(text: str) -> int:
+    """Table body/header rows in one chapter file, separator rows excluded."""
+    count = 0
+    for line in text.splitlines():
+        stripped = line.strip()
+        if not stripped.startswith("|") or stripped.startswith("|---"):
+            continue
+        if set(stripped.replace("|", "").replace("-", "").replace(":", "").strip()) == set():
+            continue
+        count += 1
+    return count
+
+
+def _shape_means(per_file: dict) -> dict:
+    """Means over body chapters (``ch*`` files): the shape thresholds are book-level."""
+    body = [row for name, row in per_file.items() if name.startswith("ch") and isinstance(row, dict)]
+    if not body:
+        return {"chapters": 0, "level2": 0.0, "level3": 0.0, "fences": 0.0, "table_rows": 0.0}
+    n = len(body)
+    return {
+        "chapters": n,
+        "level2": round(sum(int(row.get("h2") or 0) for row in body) / n, 2),
+        "level3": round(sum(int(row.get("h3") or 0) for row in body) / n, 2),
+        "fences": round(sum(int(row.get("fences") or 0) for row in body) / n, 2),
+        "table_rows": round(sum(int(row.get("table_rows") or 0) for row in body) / n, 2),
+    }
+
+
 def measure() -> dict:
     """Compute the metrics for the current manuscript."""
     terms = [
@@ -387,6 +421,9 @@ def measure() -> dict:
             "h2": len(H2_RE.findall(text)),
             "duplicate_fences": _duplicate_fences(text),
             "mechanism_chains": _mechanism_chain_lines(text),
+            "h3": len(H3_RE.findall(text)),
+            "fences": _fence_count(text),
+            "table_rows": _table_row_count(text),
         }
 
     duplicated = sum(1 for key, files in dup_index.items() if len(files) > 1)
@@ -413,6 +450,7 @@ def measure() -> dict:
             "mechanism_sections": sum(v["mechanism_sections"] for v in per_file.values()),
             "duplicate_fences": sum(v["duplicate_fences"] for v in per_file.values()),
             "mechanism_chains": sum(v["mechanism_chains"] for v in per_file.values()),
+            "shape": _shape_means(per_file),
         },
         "per_file": per_file,
         "merged": merged_duplicates(),
@@ -477,6 +515,22 @@ def _body_problems(body: dict, per_file: dict, ladder: Sequence[str], q: dict, c
     )
 
 
+def _shape_problems(totals: dict, quality: dict, check) -> None:
+    shape = totals.get("shape") or {}
+    for label, key, bound, word in (
+        ("shape_level2", "max_level2_per_chapter", "level2", ">"),
+        ("shape_level3", "min_level3_per_chapter", "level3", "<"),
+        ("shape_fences", "min_fences_per_chapter", "fences", "<"),
+        ("shape_table_rows", "max_table_rows_per_chapter", "table_rows", ">"),
+    ):
+        limit = float(quality.get(key, 0) or 0)
+        if limit <= 0:
+            continue
+        value = float(shape.get(bound) or 0.0)
+        ok = value <= limit if word == ">" else value >= limit
+        check(label, ok, f"mean {value} {word} {limit} per chapter")
+
+
 def failures(report: dict) -> list[str]:
     """Threshold checks from config.json -> [quality]."""
     q = _config.POLICY.get("quality", {})
@@ -527,6 +581,7 @@ def failures(report: dict) -> list[str]:
             low >= mechanism_floor,
             f"min {low} < {mechanism_floor}",
         )
+    _shape_problems(totals, q, check)
     if body:
         _body_problems(body, per_file, ladder, q, check)
     return problems
