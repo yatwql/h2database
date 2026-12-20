@@ -39,6 +39,7 @@ from ingest import (
     architecture,
     design_sections,
     lead_sections,
+    narrative_figures,
     overview_sections,
     reference_brief,
     source_model,
@@ -516,7 +517,7 @@ def _map_sections(
     L += _figure_section(
         cn,
         ctx,
-        architecture.architecture_figure(packages, width=_figure_width(), include_external=ext),
+        narrative_figures.architecture_figure(packages, width=_figure_width(), include_external=ext),
         "architecture-map",
         "architecture_intro",
     )
@@ -599,7 +600,7 @@ def _map_sections(
     L += _figure_section(
         cn,
         ctx,
-        architecture.data_model_figure(packages, width=_figure_width()),
+        narrative_figures.data_model_figure(packages, width=_figure_width()),
         "data-model",
         "data_model_intro",
     )
@@ -699,7 +700,7 @@ def _reading_sections(
     L += _figure_section(
         cn,
         ctx,
-        architecture.call_flow_figure(ctx.get("packages") or {}, width=_figure_width()),
+        narrative_figures.call_flow_figure(ctx.get("packages") or {}, width=_figure_width()),
         "call-flow",
         "flow_intro",
     )

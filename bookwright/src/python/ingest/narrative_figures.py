@@ -1,0 +1,221 @@
+#!/usr/bin/env python3
+"""Render `NarrativePlan` diagram specs as deterministic ASCII figures.
+
+The renderer only consumes `DiagramSpec` nodes/edges/groups/legend; it never reads
+package statistics directly, so the drawing a reader sees is the same model the
+chapter prose is planned from.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Mapping
+
+from ingest import architecture, narrative_plan
+from lib._asciilayout import _card, _pack_boxes, _wrap, _wrapped
+
+
+def _nodes_by_group(diagram: Mapping) -> list[tuple[str, list[dict]]]:
+    groups: dict[str, list[dict]] = {}
+    for node in diagram.get("nodes") or []:
+        if isinstance(node, Mapping):
+            key = str(node.get("group") or "模块")
+            groups.setdefault(key, []).append(dict(node))
+    return list(groups.items())
+
+
+def _evidence_row(diagram: Mapping, width: int) -> list[str]:
+    evidence = [str(anchor) for anchor in (diagram.get("evidence") or []) if anchor]
+    if not evidence:
+        return []
+    shown = evidence[:3]
+    suffix = f" 等 {len(evidence)} 处" if len(evidence) > len(shown) else ""
+    return ["", *_wrap("源码参考：" + "、".join(shown) + suffix, width)]
+
+
+def _legend(diagram: Mapping, width: int) -> list[str]:
+    legend = [str(item) for item in (diagram.get("legend") or []) if item]
+    if not legend:
+        return []
+    return ["", *_wrap("读图：" + "；".join(legend), width)]
+
+
+def _render_layers(diagram: Mapping, width: int, include_external: bool) -> architecture.Figure:
+    lines = _wrap(f"{diagram.get('title')}：", width)
+    for group, nodes in _nodes_by_group(diagram):
+        _wrapped(lines, f"{group}（{len(nodes)}）", width)
+        cards = [
+            _card(str(node["label"]), [str(node.get("detail") or "")], width, max_width=30)
+            for node in nodes
+        ]
+        lines += _pack_boxes(cards, width)
+    edges = [dict(edge) for edge in (diagram.get("edges") or []) if isinstance(edge, Mapping)]
+    labels = {
+        str(node.get("id") or ""): str(node.get("label") or "")
+        for node in (diagram.get("nodes") or [])
+        if isinstance(node, Mapping)
+    }
+    lines.append("")
+    if edges:
+        _wrapped(lines, "项目内依赖（箭头指向被依赖方）：", width)
+        for edge in edges[:10]:
+            source = labels.get(str(edge.get("from") or ""), str(edge.get("from") or ""))
+            target = labels.get(str(edge.get("to") or ""), str(edge.get("to") or ""))
+            _wrapped(lines, f"  {source} ──{edge.get('label') or ''}──▶ {target}", width)
+    else:
+        _wrapped(lines, "（未记录到项目内包依赖）", width)
+    if not include_external:
+        _wrapped(lines, "（外部依赖已在首次出现的章节图示中列出）", width)
+    lines += _legend(diagram, width)
+    lines += _evidence_row(diagram, width)
+    return architecture._figure(
+        "architecture",
+        str(diagram.get("title") or "模块分层与依赖方向"),
+        str(diagram.get("title") or "模块分层与依赖方向"),
+        lines,
+        width,
+        {
+            "pkgs": len(diagram.get("nodes") or []),
+            "edges": len(edges),
+            "data": 1,
+        },
+    )
+
+
+def _render_structure(diagram: Mapping, width: int) -> architecture.Figure:
+    lines = _wrap(f"{diagram.get('title')}：", width)
+    for group, nodes in _nodes_by_group(diagram):
+        _wrapped(lines, f"包 {group}（{len(nodes)}）", width)
+        cards = [
+            _card(
+                str(node["label"]),
+                [str(node.get("detail") or ""), str(node.get("anchor") or "")],
+                width,
+                max_width=30,
+            )
+            for node in nodes
+        ]
+        lines += _pack_boxes(cards, width)
+    labels = {
+        str(node.get("id") or ""): str(node.get("label") or "")
+        for node in (diagram.get("nodes") or [])
+        if isinstance(node, Mapping)
+    }
+    edges = [dict(edge) for edge in (diagram.get("edges") or []) if isinstance(edge, Mapping)]
+    if edges:
+        lines.append("")
+        _wrapped(lines, "类型协作（箭头为可证调用）：", width)
+        for edge in edges[:10]:
+            source = labels.get(str(edge.get("from") or ""), str(edge.get("from") or ""))
+            target = labels.get(str(edge.get("to") or ""), str(edge.get("to") or ""))
+            _wrapped(lines, f"  {source} ──▶ {target}", width)
+    lines += _legend(diagram, width)
+    lines += _evidence_row(diagram, width)
+    return architecture._figure(
+        "data-model",
+        str(diagram.get("title") or "核心类型与协作关系"),
+        str(diagram.get("title") or "核心类型与协作关系"),
+        lines,
+        width,
+        {"units": len(diagram.get("nodes") or []), "edges": len(edges), "data": 1},
+    )
+
+
+def _render_flow(diagram: Mapping, width: int) -> architecture.Figure:
+    nodes = {
+        str(node.get("id") or ""): dict(node)
+        for node in (diagram.get("nodes") or [])
+        if isinstance(node, Mapping)
+    }
+    entry = next((node for node in nodes.values() if node.get("kind") == "entry"), None)
+    lines = _wrap(f"{diagram.get('title')}：", width)
+    if entry:
+        _wrapped(
+            lines,
+            f"入口：{entry.get('label')}（{entry.get('anchor')}）",
+            width,
+        )
+    main_edges = [
+        dict(edge)
+        for edge in (diagram.get("edges") or [])
+        if isinstance(edge, Mapping) and edge.get("kind") == "main"
+    ]
+    for edge in main_edges[:12]:
+        node = nodes.get(str(edge.get("to") or "")) or {}
+        _wrapped(
+            lines,
+            f"  │ {edge.get('label') or '顺序调用'}",
+            width,
+        )
+        _wrapped(
+            lines,
+            f"  ▼ [{node.get('detail') or ''}] {node.get('label')}（{node.get('anchor')}）",
+            width,
+        )
+    branches = [
+        dict(node)
+        for node in (diagram.get("nodes") or [])
+        if isinstance(node, Mapping) and node.get("kind") == "conditional"
+    ]
+    if branches:
+        lines.append("")
+        _wrapped(lines, "条件/失败分支（不进入主干）：", width)
+        for node in branches[:8]:
+            _wrapped(
+                lines,
+                f"  ├─ [{node.get('detail') or ''}] {node.get('label')}（{node.get('anchor')}）",
+                width,
+            )
+    lines += _legend(diagram, width)
+    lines += _evidence_row(diagram, width)
+    return architecture._figure(
+        "call-flow",
+        str(diagram.get("title") or "主路径与条件分支"),
+        str(diagram.get("title") or "主路径与条件分支"),
+        lines,
+        width,
+        {"nodes": len(main_edges) + len(branches), "paths": len(main_edges), "data": 1},
+    )
+
+
+def architecture_figure(
+    packages: object, *, width: int = architecture.DEFAULT_WIDTH, include_external: bool = True
+) -> architecture.Figure:
+    """Layered architecture diagram rendered from the chapter's NarrativePlan."""
+    clean = packages if isinstance(packages, Mapping) else {}
+    plan = narrative_plan.build_narrative_plan(clean, max_mechanisms=1)
+    diagram = next(
+        (row for row in plan.get("diagrams") or [] if row.get("kind") == "layers"), None
+    )
+    if diagram is None:
+        return architecture.architecture_figure(
+            packages, width=width, include_external=include_external
+        )
+    return _render_layers(diagram, max(1, int(width)), include_external)
+
+
+def data_model_figure(
+    packages: object, *, width: int = architecture.DEFAULT_WIDTH
+) -> architecture.Figure:
+    """Core type collaboration diagram rendered from the NarrativePlan."""
+    clean = packages if isinstance(packages, Mapping) else {}
+    plan = narrative_plan.build_narrative_plan(clean, max_mechanisms=1)
+    diagram = next(
+        (row for row in plan.get("diagrams") or [] if row.get("kind") == "structure"), None
+    )
+    if diagram is None:
+        return architecture.data_model_figure(packages, width=width)
+    return _render_structure(diagram, max(1, int(width)))
+
+
+def call_flow_figure(
+    packages: object, *, width: int = architecture.DEFAULT_WIDTH
+) -> architecture.Figure:
+    """Entry-to-sink flow with main and conditional branches from the NarrativePlan."""
+    clean = packages if isinstance(packages, Mapping) else {}
+    plan = narrative_plan.build_narrative_plan(clean, max_mechanisms=1)
+    diagram = next(
+        (row for row in plan.get("diagrams") or [] if row.get("kind") == "flow"), None
+    )
+    if diagram is None:
+        return architecture.call_flow_figure(packages, width=width)
+    return _render_flow(diagram, max(1, int(width)))

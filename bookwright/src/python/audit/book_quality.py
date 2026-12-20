@@ -40,6 +40,7 @@ READS = {
 # The growth ratchet's file. `base.json [baselines]` does not name it, so `path_for`
 # resolves it to `<book>/baselines/chapter-lines.json`.
 BASELINE_NAME = "chapter-lines"
+NARRATIVE_BASELINE = "narrative.json"
 
 # The four-layer information ladder is one book's table of contents, not the toolchain's
 # opinion: `book.toml [chapters] ladder` names the layers this book uses. A book that
@@ -66,6 +67,19 @@ EXERCISE_RE = _mdutil.EXERCISE_RE
 
 H2_RE = re.compile(r"^## \d+\.(\d+)\s+(.+)$", re.MULTILINE)
 H3_RE = re.compile(r"^### \d+\.(\d+)\.(\d+)\s+", re.MULTILINE)
+TITLE_RE = re.compile(r"^#\s+(?:第\s*\d+\s*章\s*)?(.+)$", re.MULTILINE)
+FIGURE_CAPTION_RE = re.compile(r"^\*\*图\s*\d+-\d+[:：]", re.MULTILINE)
+
+
+def _title_chars(text: str) -> int:
+    """Visible chapter title length after the chapter number, ignoring markup."""
+    match = TITLE_RE.search(text)
+    return len(match.group(1).strip()) if match else 0
+
+
+def _diagram_count(text: str) -> int:
+    """Figure captions in one chapter file (numbered `图 N-M:` blocks)."""
+    return len(FIGURE_CAPTION_RE.findall(text))
 
 # How long a chapter of *this* book runs is a property of its subject, not of the
 # toolchain: a band written for a short book judges a long one red forever, and widening
@@ -496,6 +510,8 @@ def measure() -> dict:
             "mechanism_keyword_total": total,
             "mechanism_keyword_covered": covered,
             "mechanism_keyword_coverage": round(100 * covered / total, 1) if total else None,
+            "title_chars": _title_chars(text),
+            "diagrams": _diagram_count(text),
             "mechanism_chains": _mechanism_chain_lines(text),
             "h3": len(H3_RE.findall(text)),
             "fences": _fence_count(text),
@@ -537,6 +553,7 @@ def measure() -> dict:
                 round(100 * keyword_covered / keyword_total, 1) if keyword_total else None
             ),
             "mechanism_chains": sum(v["mechanism_chains"] for v in per_file.values()),
+            "diagrams": sum(int(v.get("diagrams") or 0) for v in per_file.values()),
             "shape": _shape_means(per_file),
         },
         "per_file": per_file,
@@ -689,6 +706,18 @@ def failures(report: dict) -> list[str]:
                 low_pct >= keyword_floor,
                 f"min {low_pct:.1f}% < {keyword_floor:g}%",
             )
+    min_diagrams = int(q.get("min_diagrams_per_chapter", 0) or 0)
+    if min_diagrams > 0 and body:
+        low_diagrams = min(int(row.get("diagrams") or 0) for row in body.values())
+        check(
+            "chapter_diagrams",
+            low_diagrams >= min_diagrams,
+            f"min {low_diagrams} < {min_diagrams}",
+        )
+    max_title = int(q.get("max_title_chars", 0) or 0)
+    if max_title > 0 and body:
+        longest = max(int(row.get("title_chars") or 0) for row in body.values())
+        check("chapter_title_chars", longest <= max_title, f"max {longest} > {max_title}")
     _shape_problems(totals, q, check)
     if body:
         _body_problems(body, per_file, ladder, q, check)

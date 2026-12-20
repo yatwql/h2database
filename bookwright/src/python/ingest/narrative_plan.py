@@ -13,6 +13,7 @@ from __future__ import annotations
 from collections.abc import Mapping
 
 from ingest import mechanism_dossier, source_model
+from lib import _excerpt
 
 MAX_UNITS = 8
 MAX_FLOW_CALLS = 8
@@ -37,6 +38,41 @@ def _role_label(info: Mapping) -> str:
         return role
 
 
+def _anchor(rel: object, line: object) -> str:
+    path = str(rel or "").replace("\\", "/").strip()
+    if not path or path == ".":
+        return ""
+    lineno = _int(line)
+    return f"{path}:{lineno}" if lineno > 0 else path
+
+
+def _normalise_path(row: Mapping) -> dict:
+    """Normalise outline/inventory path rows so entry/sink anchors are present."""
+    out = dict(row)
+    if not out.get("entry_anchor"):
+        out["entry_anchor"] = _anchor(
+            out.get("entry_rel") or out.get("entry_file") or out.get("rel"),
+            out.get("entry_line") or out.get("entry_line_no") or out.get("line"),
+        )
+    if not out.get("sink_anchor"):
+        out["sink_anchor"] = _anchor(
+            out.get("sink_rel") or out.get("sink_file") or out.get("rel"),
+            out.get("sink_line") or out.get("sink_line_no") or out.get("line"),
+        )
+    return out
+
+
+def _method_excerpt(call: object, anchor: object) -> str:
+    """Complete method text at one source anchor, or empty when the tree is unavailable."""
+    rel, sep, line = str(anchor or "").rpartition(":")
+    if not sep or not rel or not line.isdigit():
+        return ""
+    try:
+        return _excerpt.complete_text(rel, int(line)) or ""
+    except (OSError, ValueError):
+        return ""
+
+
 def _unit_anchor(unit: Mapping) -> str:
     rel = str(unit.get("rel") or unit.get("file") or "").replace("\\", "/")
     line = _int(unit.get("line") or unit.get("declaration_line") or 0)
@@ -55,10 +91,8 @@ def _package_nodes(packages: Mapping[str, Mapping]) -> list[dict]:
                 "label": str(name),
                 "kind": "package",
                 "group": _role_label(clean),
-                "detail": (
-                    f"{_int(clean.get('files'))} 文件 · {_int(clean.get('lines')):,} 行"
-                ),
-                "anchor": str(clean.get("path") or ""),
+                "detail": (f"{_int(clean.get('files'))} 文件 · {_int(clean.get('lines')):,} 行"),
+                "anchor": _anchor(clean.get("path"), 0),
             }
         )
     return nodes
@@ -81,7 +115,7 @@ def _layers_diagram(packages: Mapping[str, Mapping]) -> dict | None:
                     "from": f"pkg:{source}",
                     "to": f"pkg:{target}",
                     "kind": "dependency",
-                    "label": f"{_int(row.get('weight'))} 次",
+                    "label": str(_int(row.get("weight"))),
                     "anchor": f"{source}->{target}",
                 }
             )
@@ -320,16 +354,16 @@ def build_narrative_plan(
 ) -> dict:
     """Build one chapter's narrative/diagram plan from facts; never calls a model."""
     clean = {
-        str(name): info
-        for name, info in (packages or {}).items()
-        if isinstance(info, Mapping)
+        str(name): info for name, info in (packages or {}).items() if isinstance(info, Mapping)
     }
-    all_paths = list(paths or [])
+    all_paths = [_normalise_path(row) for row in (paths or []) if isinstance(row, Mapping)]
     all_invariants = list(invariants or [])
     all_failures = list(failures or [])
     for info in clean.values():
         all_paths.extend(
-            dict(row) for row in (info.get("paths") or []) if isinstance(row, Mapping)
+            _normalise_path(row)
+            for row in (info.get("paths") or [])
+            if isinstance(row, Mapping)
         )
         all_invariants.extend(
             dict(row) for row in (info.get("invariants") or []) if isinstance(row, Mapping)
@@ -342,6 +376,7 @@ def build_narrative_plan(
         all_invariants,
         all_failures,
         limit=max(0, _int(max_mechanisms)),
+        excerpt_fn=_method_excerpt,
     )
     mechanism_plans = [_mechanism_plan(item) for item in mechanisms]
     diagrams = [
@@ -361,11 +396,6 @@ def build_narrative_plan(
         "diagrams": diagrams,
         "diagram_kinds": [str(diagram["kind"]) for diagram in diagrams],
         "evidence": sorted(
-            {
-                anchor
-                for diagram in diagrams
-                for anchor in (diagram.get("evidence") or [])
-                if anchor
-            }
+            {anchor for diagram in diagrams for anchor in (diagram.get("evidence") or []) if anchor}
         ),
     }

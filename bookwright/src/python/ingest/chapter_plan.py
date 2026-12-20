@@ -39,10 +39,10 @@ BRIEF_DEPENDENCIES = 4
 SPLIT_PATHS = 6
 KIND_LABELS = {"type": "类型", "function": "函数", "const": "常量", "unknown": "单元"}
 ROLE_THEMES = {
-    "entry": "入口编排与请求路由",
-    "core": "核心实现与调用枢纽",
-    "foundation": "基础支撑与共享能力",
-    "module": "组件实现与模块协作",
+    "entry": "入口路由",
+    "core": "核心实现",
+    "foundation": "基础支撑",
+    "module": "组件实现",
 }
 KIND_THEMES = {
     "types": "类型群",
@@ -71,6 +71,23 @@ def _clip(value: object, limit: int = 120) -> str:
     from lib import _mdutil
 
     return _mdutil.clip_complete(value, limit)
+
+
+def _title_limit() -> int:
+    quality = _config.STYLE_POLICY.get("quality") if hasattr(_config, "STYLE_POLICY") else {}
+    try:
+        return max(8, int((quality or {}).get("max_title_chars", 32) or 32))
+    except (TypeError, ValueError):
+        return 32
+
+
+def _title_tpl(key: str, fallback: str, **facts: str) -> str:
+    """Short title pattern from templates.toml, with a safe fallback."""
+    raw = str(_config.templates().get(key) or fallback)
+    try:
+        return raw.format(**facts)
+    except (KeyError, ValueError):
+        return fallback.format(**facts)
 
 
 def _is_test_rel(rel: object) -> bool:
@@ -377,32 +394,39 @@ def _mechanism_label(chunk: list[dict], limit: int = 4) -> str:
 
 
 def _unit_title(package: str, chunk: list[dict], role: str) -> str:
-    """Mechanism-themed title from role, covered files and leading/call-hub units."""
+    """Short mechanism/role title; leading unit names keep the chapter identifiable."""
     top = _top_substantive(chunk)
     names = [str(c.get("name") or "") for c in top if c.get("name")]
     theme = _role_theme(role)
-    kind_theme = _kind_theme(top)
     mechanism = _mechanism_label(chunk)
     if not names:
-        if mechanism:
-            return f"{package}｜{theme}：{mechanism} 机制"[:80]
-        return f"{package}｜{theme}：{kind_theme}"[:80]
-    total = sum(int(unit.get("lines") or 0) for unit in chunk) or 1
-    share = int(top[0].get("lines") or 0) / total
-    hub, _degree = _call_hub(chunk)
-    if mechanism and len(names) == 1:
-        return f"{package}｜{theme}：{mechanism} 机制中的 {names[0]}"[:80]
-    if mechanism and len(names) >= 2:
-        return f"{package}｜{theme}：{names[0]} 与 {names[1]} 协作的 {mechanism} 机制"[:80]
-    if hub and hub not in names[:2]:
-        return f"{package}｜{theme}：{names[0]} 与 {hub} 枢纽的{kind_theme}"[:80]
+        fallback = f"{package}：{mechanism or theme}"
+        return _title_tpl(
+            "chapter_title_unit_plain",
+            fallback,
+            package=package,
+            theme=theme,
+            mechanism=mechanism,
+        )[: _title_limit()]
     if len(names) == 1:
-        return f"{package}｜{theme}：{names[0]} 主导的{kind_theme}"[:80]
-    if share >= 0.5:
-        return f"{package}｜{theme}：{names[0]} 主导的{kind_theme}（{names[1]} 协同）"[:80]
-    if hub and hub != names[0]:
-        return f"{package}｜{theme}：以 {hub} 为调用枢纽的{kind_theme}"[:80]
-    return f"{package}｜{theme}：{names[0]} 牵头、{names[1]} 协作的{kind_theme}"[:80]
+        fallback = f"{package}｜{names[0]}：{theme}"
+        return _title_tpl(
+            "chapter_title_unit",
+            fallback,
+            package=package,
+            first=names[0],
+            lead=names[0],
+            theme=theme,
+        )[: _title_limit()]
+    fallback = f"{package}｜{names[0]}、{names[1]}：{theme}"
+    return _title_tpl(
+        "chapter_title_unit_pair",
+        fallback,
+        package=package,
+        first=names[0],
+        second=names[1],
+        theme=theme,
+    )[: _title_limit()]
 
 
 def _unit_blurb(
@@ -584,23 +608,25 @@ def _primary_units(
 def _package_title(
     first: str, names: list[str], role: str, units: list[tuple[str, dict]] | None = None
 ) -> str:
-    """Architecture-themed title for a package chapter."""
+    """Short package/theme title; the dominant unit names the topic, not a long clause."""
     theme = _role_theme(role)
     selected = [unit for _package, unit in (units or []) if unit.get("name")][:2]
     top = [str(unit.get("name") or "") for unit in selected]
-    kind_theme = _kind_theme(selected)
-    hub, _degree = _call_hub(selected)
-    mechanism = _mechanism_label([unit for _pkg, unit in (units or [])])
     scope = first if len(names) == 1 else f"{first} 及相关包"
-    if mechanism and top:
-        return f"{scope}：{theme}（{mechanism} 机制：{top[0]}）"[:80]
-    if mechanism:
-        return f"{scope}：{theme}（{mechanism} 机制）"[:80]
-    if hub and len(top) > 1 and hub != top[0]:
-        return f"{scope}：{theme}（以 {hub} 为调用枢纽的{kind_theme}）"[:80]
     if top:
-        return f"{scope}：{theme}（{top[0]} 主导的{kind_theme}）"[:80]
-    return f"{scope}：{theme}"[:80]
+        fallback = f"{scope}：{top[0]}的{theme}"
+        return _title_tpl(
+            "chapter_title_package",
+            fallback,
+            scope=scope,
+            lead=top[0],
+            top=top[0],
+            theme=theme,
+        )[: _title_limit()]
+    fallback = f"{scope}：{theme}"
+    return _title_tpl("chapter_title_package_plain", fallback, scope=scope, theme=theme)[
+        : _title_limit()
+    ]
 
 
 def _package_blurb(

@@ -64,6 +64,11 @@ KNOWN_TEMPLATES = {
     "narrative_constraints_subhead",
     "narrative_excerpt_subhead",
     "narrative_excerpt_lead",
+    "chapter_title_unit",
+    "chapter_title_unit_pair",
+    "chapter_title_unit_plain",
+    "chapter_title_package",
+    "chapter_title_package_plain",
     "support_group",
 }
 KNOWN_TOP = {

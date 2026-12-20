@@ -98,6 +98,10 @@ KNOWN = {
         "audit/code_density.py",
         "每章符号与坐标密度的记录值（只许升）与代码块占比（只许降）",
     ),
+    "narrative.json": (
+        "audit/book_quality.py",
+        "每章叙事基线：章标题长度与图注数量的已接受记录",
+    ),
     "shape.json": (
         "audit/book_quality.py",
         "每章结构形态读数记录：二级节、三级节、代码围栏与表行（对照生成形态区间）",
@@ -229,6 +233,7 @@ def _row(name: str, folder: str) -> dict:
 # that book's correct reading, not a ledger somebody forgot to fill.
 EMPTY_IS_CLEAN = {
     "coverage.json",
+    "narrative.json",
     "source-symbols.json",
     "test-redundancy.json",
     "figure-wide.json",
