@@ -19,6 +19,7 @@ languages = importlib.import_module("ingest.languages")
 chapter_plan = importlib.import_module("ingest.chapter_plan")
 architecture = importlib.import_module("ingest.architecture")
 design_fallbacks = importlib.import_module("ingest.design_fallbacks")
+reference_brief = importlib.import_module("ingest.reference_brief")
 design_sections = importlib.import_module("ingest.design_sections")
 mechanism_dossier = importlib.import_module("ingest.mechanism_dossier")
 api_sections = importlib.import_module("ingest.api_sections")
@@ -316,6 +317,58 @@ class MechanismDossierTest(unittest.TestCase):
         self.assertIn("Ledger", fallback)
         self.assertNotIn("…", fallback)
         self.assertNotIn("唯一", fallback)
+
+    def test_mechanism_overview_does_not_call_a_branch_chain_the_main_chain(self) -> None:
+        item = {
+            "entry": "Commit",
+            "entry_anchor": "tx.go:144",
+            "path_count": 2,
+            "flow": [
+                {"call": "Commit", "anchor": "tx.go:144"},
+                {"call": "Tx.Check", "anchor": "tx.go:377"},
+            ],
+            "entry_body": (
+                "func (tx *Tx) Commit() {\n"
+                "  tx.write()\n"
+                "  if tx.db.StrictMode { tx.Check() }\n"
+                "}\n"
+            ),
+            "sinks": [],
+        }
+        text = reference_brief._mechanism_paragraph(item)
+        self.assertNotIn("主调用链为", text)
+        self.assertIn("可证主干", text)
+        self.assertIn("条件/失败分支", text)
+
+    def test_architecture_figure_can_omit_already_shown_external_dependencies(self) -> None:
+        info = {
+            "lines": 40,
+            "files": 1,
+            "summary": "pkg",
+            "depends_on": {"fmt": 3},
+            "key_classes": [
+                {
+                    "name": "Thing",
+                    "kind": "type",
+                    "lines": 10,
+                    "public_methods": 1,
+                    "line": 3,
+                    "rel": "thing.go",
+                    "summary": "thing",
+                }
+            ],
+            "paths": [],
+        }
+        with_external = "\n".join(
+            architecture.architecture_figure({"pkg": info}, width=80).ascii
+        )
+        without_external = "\n".join(
+            architecture.architecture_figure(
+                {"pkg": info}, width=80, include_external=False
+            ).ascii
+        )
+        self.assertNotIn("外部依赖（pkg", without_external)
+        self.assertIn("外部依赖（pkg", with_external)
 
     def test_dossier_excerpts_are_complete_and_attached_to_the_mechanism(self) -> None:
         package = self.inventory["packages"]["demo"]

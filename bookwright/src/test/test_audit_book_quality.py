@@ -103,6 +103,51 @@ class BookQualityTest(unittest.TestCase):
         self.assertIn("未达标", output)
 
 
+    def test_duplicate_excerpt_and_mechanism_keyword_readings_feed_the_gate(self):
+        module = self.gate()
+        block = "```go\nfunc RepeatedExcerptAcrossChapters() { return }\n```\n"
+        for name in ("ch1-test.md", "ch2-test.md"):
+            self.append_to_chapter(name, "\n" + block)
+        state = os.path.join(self.root, "data", "state")
+        os.makedirs(state, exist_ok=True)
+        outline = {
+            "chapters": [
+                {
+                    "file": name,
+                    "packages": {
+                        "pkg": {
+                            "paths": [
+                                {"entry": "ZzMechanismEntry", "sink": "pkg.sink", "hops": 1}
+                            ]
+                        }
+                    },
+                }
+                for name in ("ch1-test.md", "ch2-test.md")
+            ]
+        }
+        with open(os.path.join(state, "outline.json"), "w", encoding="utf-8") as fh:
+            json.dump(outline, fh)
+        report = module.measure()
+        self.assertEqual(report["totals"]["cross_chapter_duplicate_fences"], 1)
+        self.assertEqual(report["totals"]["mechanism_keyword_coverage"], 0.0)
+        quality = module._config.POLICY.setdefault("quality", {})
+        saved = {
+            key: quality.get(key)
+            for key in ("max_duplicate_excerpts", "min_mechanism_keyword_pct")
+        }
+        try:
+            quality["max_duplicate_excerpts"] = 0
+            quality["min_mechanism_keyword_pct"] = 80
+            problems = " ".join(module.failures(report))
+        finally:
+            for key, value in saved.items():
+                if value is None:
+                    quality.pop(key, None)
+                else:
+                    quality[key] = value
+        self.assertIn("duplicate_excerpts", problems)
+        self.assertIn("mechanism_keyword_coverage", problems)
+
 class LadderDeclarationTest(FixtureCase):
     """The four-layer ladder is the book's table of contents, not the toolchain's.
 

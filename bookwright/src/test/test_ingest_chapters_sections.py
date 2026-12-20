@@ -691,6 +691,22 @@ class LeadSectionEdgesTest(unittest.TestCase):
             fence = self.lead.source_fence({"org.example": two})
         self.assertIn("Widget1.java:8", "\n".join(fence))
 
+    def test_source_fence_skips_a_block_already_shown_in_an_earlier_chapter(self):
+        pkg = package(80, classes=2)
+        first_block = "```java\n// Widget.java:8\nvoid run() {}\n```"
+        second_block = "```java\n// Widget.java:12\nvoid stop() {}\n```"
+        seen: set[str] = set()
+        with mock.patch.object(
+            self.lead._excerpt,
+            "complete_block",
+            side_effect=[first_block, first_block, second_block],
+        ):
+            first = self.lead.source_fence({"org.example": pkg}, seen=seen)
+            second = self.lead.source_fence({"org.example": pkg}, seen=seen)
+        self.assertIn("void run()", "\n".join(first))
+        self.assertNotIn("void run()", "\n".join(second))
+        self.assertIn("void stop()", "\n".join(second))
+
     def test_a_term_the_glossary_translates_reads_as_its_pair(self):
         with mock.patch.object(
             self.lead._glossary, "aliases", return_value={"多版本映射": "MVMap"}
