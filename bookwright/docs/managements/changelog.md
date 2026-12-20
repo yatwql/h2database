@@ -9,6 +9,8 @@
 
 ## [0.10-dev]
 
+- **模板包版本升至 8（plan-130）**：打包 `template-version.json` 升至 8，新书默认记录 `template_version = 8`，已有书经 `template_sync` 可补齐标题/机制图题模板键、风格门禁键与 `baselines/narrative.json` 种子；相关模板同步与脚手架测试更新。
+
 - **图首说明与图例模板切换（plan-130）**：树级与打包模板的 `architecture_intro`/`flow_intro`/`data_model_intro` 改为系统地图/主干分支/状态承载者导向，去掉重复图号与「支撑图」套话；当前 boltdb 书稿重生后 `content_contract` 通过（图引用变体 0、无引导句图 0）。
 
 - **图块前移与图题模板化（plan-130）**：`chapter_body` 将章节三张机制图从附录前移到「机制总览」之后，图 1-1/1-2/1-3 紧跟叙事；`narrative_plan` 图题/图注改读 `templates.toml` 的 `diagram_*` 键并新增默认模板与 schema 登记；实际 boltdb 书稿重生成后图 1-1/1-2/1-3 位于 §1.1 之后，`book_quality` problems 0。
