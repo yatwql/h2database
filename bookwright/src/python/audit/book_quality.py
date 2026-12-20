@@ -302,6 +302,20 @@ def reviewer_readiness(report: dict, problems: Sequence[str] | None = None) -> d
     }
 
 
+FENCE_BLOCK_RE = re.compile(r"^```[^\n]*\n(.*?)\n```[ \t]*$", re.M | re.S)
+
+
+def _duplicate_fences(text: str) -> int:
+    """Excess identical fenced blocks inside one chapter file (same source excerpt twice)."""
+    blocks = [
+        match.group(1).strip()
+        for match in FENCE_BLOCK_RE.finditer(text)
+        if len(match.group(1).strip()) >= 20
+    ]
+    counts = Counter(blocks)
+    return sum(count - 1 for count in counts.values() if count > 1)
+
+
 def measure() -> dict:
     """Compute the metrics for the current manuscript."""
     terms = [
@@ -352,6 +366,7 @@ def measure() -> dict:
             "exercises": len(EXERCISE_RE.findall(text)),
             "terms": sum(1 for term in terms if term in text),
             "h2": len(H2_RE.findall(text)),
+            "duplicate_fences": _duplicate_fences(text),
         }
 
     duplicated = sum(1 for key, files in dup_index.items() if len(files) > 1)
@@ -376,6 +391,7 @@ def measure() -> dict:
             "structure_lines": structure_lines,
             "narrative_ratio": round(narrative_lines / total_lines, 3),
             "mechanism_sections": sum(v["mechanism_sections"] for v in per_file.values()),
+            "duplicate_fences": sum(v["duplicate_fences"] for v in per_file.values()),
         },
         "per_file": per_file,
         "merged": merged_duplicates(),
