@@ -9,6 +9,7 @@
 
 ## [0.10-dev]
 
+- **重复摘录读数进入质量报告（plan-129）**：`audit/book_quality.py` 新增 `_duplicate_fences` 与逐章/总 `duplicate_fences`（同一章内相同源码围栏的超出次数），`core/book_benchmark.py` 的 `metrics.quality` totals/readings 收录该读数；`test_audit_book_quality.py` 增补断言。
 - **机制主干叙事与重复摘录整改首批（plan-129）**：`ingest/languages/_base.py` 调用链默认跳数 3→5；`ingest/mechanism_dossier.py` 新增 `call_order`（按源码顺序提取入口方法体内带点调用、去重限长）并进入 `reference_brief` 机制总览、`design_fallbacks` 流程叙事与 `format_mechanisms` 提示词事实；`ingest/design_sections.py`/`chapter_body.py` 用共享 `_excerpt_seen` 按源码围栏去重摘录并补机制方法摘录；`data/language/zh.json` 与打包默认语言包删去「节选未展示」对冲措辞、确定性未注释句去对冲；`chapter_sections.py` 误解句带章号。boltdb 确定性：重复 fence 清零、二级节 12.17/三级节 26.17/围栏 14.67/表行 52.33/句长 35.3/重复句比 0.9%、`book_score` 100、门禁 11/11；新增调用顺序与摘录去重回归测试。
 - **机制主干叙事与重复摘要整改立项（plan-129）**：依据 plan-128 盲评 A/B 64/95（自动 100 分/12-12 门禁）暴露的机制主干无叙述、源码摘录/单元列表/图重复、包级统计逐章复读、对冲措辞与事实矛盾，新增 plan-129 与 `docs/plan/mechanism-narrative-depth/plan.md`，同步台账概述、文件夹地图与参考方法计划。
 - **评分量表口径与校准包修订（rf-412）**：`benchmark-rubric.md` 新增 §2.2——成本维由协调者汇总、评审只打七维（满 95），100 分制折算唯一公式 `七维/95×100`（≥80 ⇔ ≥76.0/95），同维差 >1 或总分 80±3 内触发第三人复核；校准包以强参照样第 3 章作合格判定，前两评 80.0/84.2、三审 80.0 过校准，弱样第 7 章（82.1/78.9/三审 74.7）改列诊断；校准前生成的盲评结论标为诊断。
