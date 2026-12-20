@@ -101,8 +101,11 @@ def _active_file(tree: str) -> str:
     # keep their own marker.
     guard = os.environ.get("BOOK_TEST_GUARD")
     override = os.environ.get("BOOK_ACTIVE_FILE")
-    if override and guard and os.path.abspath(tree) == os.path.abspath(guard):
-        return override
+    if override and guard:
+        root = os.path.abspath(os.path.dirname(os.path.abspath(guard)))
+        target = os.path.abspath(tree)
+        if target == root or target.startswith(root + os.sep):
+            return override
     return os.path.join(container_dir(tree), ACTIVE_MARKER)
 
 

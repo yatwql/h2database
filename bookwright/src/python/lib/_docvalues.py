@@ -199,6 +199,25 @@ def stated_values(line: str, known: dict[str, tuple[float, float]]):
     return stated
 
 
+def tree_values() -> dict[str, float]:
+    """Thresholds from the checkout's tree configuration, ignoring a book's override.
+
+    The repository's manual describes the toolchain tree; an operator may select a
+    book whose local ``meta/config/base.json`` narrows a threshold, and that override
+    must not turn the tree manual red.
+    """
+    tree = os.path.join(_config.TOOLCHAIN_ROOT, "data", "config", "base.json")
+    try:
+        payload = json.loads(_fsutil.read_text_raw(tree))
+    except (OSError, ValueError):
+        return {}
+    return {
+        key: float(value)
+        for key, value in (payload.get("toolchain") or {}).items()
+        if isinstance(value, (int, float)) and not isinstance(value, bool)
+    }
+
+
 def mismatches(
     files: list[str] | None = None, values: dict[str, tuple[float, float]] | None = None
 ):
@@ -212,6 +231,7 @@ def mismatches(
     known = values if values is not None else manual_values()
     if not known:
         return
+    tree = tree_values() if values is None else {}
     for path in files if files is not None else manual_files():
         for lineno, line in enumerate(_fsutil.read_lines(path), start=1):
             for name, written, attributed in stated_values(line, known):
@@ -219,5 +239,7 @@ def mismatches(
                 if abs(written - effective) <= VALUE_TOLERANCE:
                     continue
                 if attributed and abs(written - default) <= VALUE_TOLERANCE:
+                    continue
+                if name in tree and abs(written - tree[name]) <= VALUE_TOLERANCE:
                     continue
                 yield path, lineno, name, written, effective
