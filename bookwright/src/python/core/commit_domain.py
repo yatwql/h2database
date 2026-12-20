@@ -46,8 +46,14 @@ def domains() -> tuple[tuple[str, tuple[str, ...]], ...]:
     defaults = _relative(os.path.dirname(_config.default_path("style.json")))
     language = _relative(os.path.dirname(_config.default_path("language", "zh.json")))
     templates = _relative(os.path.dirname(_config.default_path("templates.toml")))
+    data_root = os.path.dirname(_config.CONFIG_DIR)
+    tree_language = _relative(os.path.join(data_root, "language"))
+    tree_templates = _relative(os.path.join(data_root, "templates"))
     return (
-        ("工具链配置", (defaults, config, language, templates)),
+        (
+            "工具链配置",
+            (defaults, config, language, templates, tree_language, tree_templates),
+        ),
         ("工具链测试", ("src/test/",)),
         ("工具链代码", ("src/python/", "scripts/", ".githooks/")),
         ("工具链文档", ("docs/", "README.md", "CLAUDE.md")),

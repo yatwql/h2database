@@ -62,10 +62,11 @@ def language_shapes() -> dict[str, re.Pattern[str]]:
     further = sections.get("further", "延展阅读")
     hint = exercise.get("hint_prefix", "提示")
     review = exercise.get("review_prefix", "回顾")
+    tail = r"^#{2,4}\s+(\d+)\.(\d+)(?:\.\d+)?\s+"
     return {
-        "exercises": re.compile(r"^## (\d+)\.(\d+)\s+" + exercises + r"\s*$"),
-        "summary": re.compile(r"^## (\d+)\.(\d+)\s+" + summary + r"\s*$"),
-        "further": re.compile(r"^## (\d+)\.(\d+)\s+" + further + r"\s*$"),
+        "exercises": re.compile(tail + exercises + r"\s*$"),
+        "summary": re.compile(tail + summary + r"\s*$"),
+        "further": re.compile(tail + further + r"\s*$"),
         "hint": re.compile(r"^>\s*" + hint + r"[：:]\s*(.+)"),
         "review": re.compile(r"^>\s*" + review + r"[：:]\s*(.+)"),
     }
@@ -211,7 +212,7 @@ def find_section_end(lines: list[str], start_line: int) -> int:
     for i in range(start_line, len(lines)):  # start_line is 1-indexed
         if fence[i]:
             continue
-        if HEADING_H2_ANY.match(lines[i]):
+        if re.match(r"^#{1,3}\s", lines[i]):
             return i + 1
     return len(lines) + 1
 

@@ -166,8 +166,7 @@ def path_scopes() -> tuple[tuple[str, str, str], ...]:
 
     return (
         # the toolchain's own tree first: in a container layout the book carries no
-        # `src/`, and without these rows every toolchain edit fell through to `infra` —
-        # which selects the merge gate for a one-line fix
+        # `src/`, and without these rows every toolchain edit fell through to `infra`.
         # the defaults a new book starts from are configuration, not program code
         (
             rel(os.path.join(_config.TOOLCHAIN_ROOT, "src", "python", "lib", "_defaults")),
@@ -193,6 +192,8 @@ def path_scopes() -> tuple[tuple[str, str, str], ...]:
             "audit_exercises,content_depth,style_rules",
         ),
         (rel(_config.CONFIG_DIR), "config", "style_schema,style_rules,content_volume"),
+        *((rel(os.path.join(os.path.dirname(_config.CONFIG_DIR), n)), "config", "config_schema,style_schema")
+          for n in ("language", "templates")),
         (rel(os.path.join(book_root(), "data")), "docs", "structure,versions"),
         (
             rel(_config.DOCS_DIR),
