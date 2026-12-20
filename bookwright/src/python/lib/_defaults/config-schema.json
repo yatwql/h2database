@@ -218,6 +218,8 @@
    "quality.max_chapter_growth_pct": "audit/book_quality.py",
    "quality.narrative_ratio_min": "audit/book_quality.py",
    "quality.mechanism_sections_min": "audit/book_quality.py",
+   "quality.max_duplicate_excerpts": "audit/book_quality.py",
+   "quality.min_mechanism_keyword_pct": "audit/book_quality.py",
    "quality.max_chapter_lines": "audit/book_quality.py",
    "quality.max_long_lines": "audit/book_quality.py",
    "quality.max_table_rows": "audit/book_quality.py",
