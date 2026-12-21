@@ -650,6 +650,33 @@ class GeneratedTextIntegrityTest(unittest.TestCase):
         self.assertNotIn(("tx.pending", "=="), pairs)
 
 
+class JavaInterfaceFactTest(unittest.TestCase):
+    def test_java_interface_implementations_are_inferred_from_clauses(self):
+        with tempfile.TemporaryDirectory() as root:
+            _write(
+                root,
+                "pkg/Store.java",
+                "package demo;\npublic interface Store { void put(String k); String get(String k); }\n",
+            )
+            _write(
+                root,
+                "pkg/MemoryStore.java",
+                "package demo;\npublic class MemoryStore implements Store {\n"
+                "  public void put(String k) {}\n  public String get(String k) { return k; }\n}\n",
+            )
+            package = languages.get("java").analyze(root)["packages"]["demo"]
+        self.assertEqual(
+            package["interface_impls"],
+            [
+                {
+                    "interface": "Store",
+                    "methods": ["get", "put"],
+                    "implementers": ["MemoryStore"],
+                }
+            ],
+        )
+
+
 class CCallPathTest(unittest.TestCase):
     def test_c_function_calls_resolve_to_readable_paths(self):
         with tempfile.TemporaryDirectory() as root:
