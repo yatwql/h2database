@@ -701,6 +701,29 @@ class PythonInterfaceFactTest(unittest.TestCase):
         )
 
 
+class RustInterfaceFactTest(unittest.TestCase):
+    def test_rust_trait_implementations_are_inferred_from_impl_blocks(self):
+        with tempfile.TemporaryDirectory() as root:
+            _write(
+                root,
+                "src/store.rs",
+                "pub trait Store {\n    fn put(&self);\n    fn get(&self);\n}\n"
+                "pub struct MemoryStore;\n"
+                "impl Store for MemoryStore {\n    fn put(&self) {}\n    fn get(&self) {}\n}\n",
+            )
+            package = languages.get("rust").analyze(root)["packages"]["src"]
+        self.assertEqual(
+            package["interface_impls"],
+            [
+                {
+                    "interface": "Store",
+                    "methods": ["get", "put"],
+                    "implementers": ["MemoryStore"],
+                }
+            ],
+        )
+
+
 class CCallPathTest(unittest.TestCase):
     def test_c_function_calls_resolve_to_readable_paths(self):
         with tempfile.TemporaryDirectory() as root:
