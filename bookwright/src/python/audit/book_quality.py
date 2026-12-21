@@ -384,8 +384,8 @@ def _cross_chapter_duplicate_fences(blocks_by_file: dict[str, set[str]]) -> int:
     return sum(len(files) - 1 for files in owners.values() if len(files) > 1)
 
 
-def _outline_mechanism_entries() -> dict[str, list[str]]:
-    """Top mechanism entry names per chapter, read from the derived outline when present."""
+def _outline_mechanism_stats() -> dict[str, dict]:
+    """Per-chapter mechanism facts from the derived outline: entries, paths, steps, sinks."""
     path = _config.state_path("outline.json")
     if not os.path.isfile(path):
         return {}
@@ -396,7 +396,7 @@ def _outline_mechanism_entries() -> dict[str, list[str]]:
     chapters = payload.get("chapters") if isinstance(payload, dict) else None
     if not isinstance(chapters, list):
         return {}
-    out: dict[str, list[str]] = {}
+    out: dict[str, dict] = {}
     for chapter in chapters:
         if not isinstance(chapter, dict):
             continue
@@ -404,18 +404,30 @@ def _outline_mechanism_entries() -> dict[str, list[str]]:
         if not isinstance(packages, dict):
             continue
         counts: dict[str, int] = {}
+        sinks: set[str] = set()
+        paths = steps = 0
         for info in packages.values():
             if not isinstance(info, dict):
                 continue
             for row in info.get("paths") or []:
                 if not isinstance(row, dict) or str(row.get("broken_at") or "").strip():
                     continue
+                paths += 1
+                steps += len(row.get("steps") or [])
                 entry = str(row.get("entry") or "").strip()
+                sink = str(row.get("sink") or "").strip()
                 if entry:
                     counts[entry] = counts.get(entry, 0) + 1
-        if counts:
+                if sink:
+                    sinks.add(sink)
+        if paths:
             ranked = sorted(counts.items(), key=lambda kv: (-kv[1], kv[0]))
-            out[str(chapter.get("file") or "")] = [name for name, _count in ranked[:3]]
+            out[str(chapter.get("file") or "")] = {
+                "entries": [name for name, _count in ranked[:3]],
+                "paths": paths,
+                "steps": steps,
+                "sinks": len(sinks),
+            }
     return out
 
 
@@ -505,7 +517,7 @@ def measure() -> dict:
     sentences: list[str] = []
 
     ladder = ladder_names()
-    outline_entries = _outline_mechanism_entries()
+    outline_stats = _outline_mechanism_stats()
     fence_files: dict[str, set[str]] = {}
     for path in _config.chapter_files(include_cover=False):
         enabled = os.path.isfile(path)
@@ -515,8 +527,9 @@ def measure() -> dict:
         name = os.path.basename(path)
         for block in _fence_bodies(text):
             fence_files.setdefault(block, set()).add(name)
+        chapter_mechanism = outline_stats.get(name) or {}
         covered, total = _mechanism_keyword_coverage(
-            text, outline_entries.get(name) or []
+            text, list(chapter_mechanism.get("entries") or [])
         )
         file_lines = [line for line in text.split("\n") if line.strip()]
         lines += file_lines
@@ -551,6 +564,9 @@ def measure() -> dict:
             "mechanism_keyword_total": total,
             "mechanism_keyword_covered": covered,
             "mechanism_keyword_coverage": round(100 * covered / total, 1) if total else None,
+            "mechanism_paths": int(chapter_mechanism.get("paths") or 0),
+            "mechanism_steps": int(chapter_mechanism.get("steps") or 0),
+            "mechanism_sinks": int(chapter_mechanism.get("sinks") or 0),
             "title_chars": _title_chars(text),
             "diagrams": _diagram_count(text),
             "max_section_coords": _max_section_coords(text),
@@ -595,6 +611,9 @@ def measure() -> dict:
             "mechanism_keyword_coverage": (
                 round(100 * keyword_covered / keyword_total, 1) if keyword_total else None
             ),
+            "mechanism_paths": sum(int(v.get("mechanism_paths") or 0) for v in per_file.values()),
+            "mechanism_steps": sum(int(v.get("mechanism_steps") or 0) for v in per_file.values()),
+            "mechanism_sinks": sum(int(v.get("mechanism_sinks") or 0) for v in per_file.values()),
             "mechanism_chains": sum(v["mechanism_chains"] for v in per_file.values()),
             "diagrams": sum(int(v.get("diagrams") or 0) for v in per_file.values()),
             "bare_diagrams": sum(int(v.get("bare_diagrams") or 0) for v in per_file.values()),
