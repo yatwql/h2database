@@ -432,6 +432,74 @@ def _record_struct(
         structs.setdefault(name, _parse_struct_fields(code[open_index + 1 : close_index]))
 
 
+INTERFACE_START_RE = re.compile(r"^\s*(?:type\s+)?([A-Za-z_]\w*)\s+interface\s*\{")
+INTERFACE_METHOD_RE = re.compile(r"^\s*([A-Z][A-Za-z0-9_]*)\s*\(")
+
+
+def _scan_interfaces(code: str) -> dict[str, set[str]]:
+    """Interface names -> declared method names in one file."""
+    out: dict[str, set[str]] = {}
+    current = ""
+    depth = 0
+    for line in code.split("\n"):
+        if current:
+            match = INTERFACE_METHOD_RE.match(line)
+            if match:
+                out[current].add(match.group(1))
+            depth += line.count("{") - line.count("}")
+            if depth <= 0:
+                current = ""
+            continue
+        start = INTERFACE_START_RE.match(line)
+        if not start:
+            continue
+        name = start.group(1)
+        out.setdefault(name, set())
+        depth = line.count("{") - line.count("}")
+        if depth > 0:
+            current = name
+    return out
+
+
+def _interface_impls(root: str, files: list[str]) -> dict[str, list[dict]]:
+    """Per-package interface implementations inferred from method sets."""
+    interfaces: dict[str, dict[str, set[str]]] = {}
+    methods: dict[str, dict[str, set[str]]] = {}
+    for path in files:
+        code, _comments = scan(_fsutil.read_text_raw(path), GO_SPEC)
+        package = os.path.dirname(os.path.relpath(path, root)).replace(os.sep, "/") or "root"
+        for name, names in _scan_interfaces(code).items():
+            interfaces.setdefault(package, {})[name] = names
+        file_methods, _funcs = _scan_functions(code)
+        for owner, method_rows in file_methods.items():
+            methods.setdefault(package, {}).setdefault(owner, set()).update(
+                row for row in method_rows if _exported(row)
+            )
+    out: dict[str, list[dict]] = {}
+    for package, ifaces in interfaces.items():
+        entries: list[dict] = []
+        pkg_methods = methods.get(package, {})
+        for iface, needed in sorted(ifaces.items()):
+            if not needed:
+                continue
+            impls = sorted(
+                owner
+                for owner, have in pkg_methods.items()
+                if owner != iface and needed <= have
+            )
+            if impls:
+                entries.append(
+                    {
+                        "interface": iface,
+                        "methods": sorted(needed),
+                        "implementers": impls,
+                    }
+                )
+        if entries:
+            out[package] = entries
+    return out
+
+
 def _scan_struct_fields(code: str) -> dict[str, dict[str, str]]:
     """Field name -> type for every top-level `struct` declared in the file."""
     structs: dict[str, dict[str, str]] = {}
@@ -681,12 +749,14 @@ class GoAnalyzer(Analyzer):
         """
         fields: dict[str, dict[str, str]] = {}
         funcs: dict[str, set[str]] = {}
+        production_files: list[str] = []
         for path in self.discover(root):
             rel_from_root = os.path.relpath(path, root).replace(os.sep, "/")
             if _sourceclass.is_test_filename(rel_from_root) or _sourceclass.is_nonproduction_path(
                 rel_from_root
             ):
                 continue
+            production_files.append(path)
             text = _fsutil.read_text_raw(path)
             code, _comments = scan(text, GO_SPEC)
             for name, rows in _scan_struct_fields(code).items():
@@ -694,7 +764,11 @@ class GoAnalyzer(Analyzer):
             _methods, package_funcs = _scan_functions(code)
             package = self.package_of(root, path)
             funcs.setdefault(package, set()).update(name for name, _line in package_funcs)
-        return {"fields": fields, "funcs": funcs}
+        return {
+            "fields": fields,
+            "funcs": funcs,
+            "interface_impls": _interface_impls(root, production_files),
+        }
 
     def adapt(self, root: str, path: str, fragment: Module, context: object) -> Module:
         """Re-run call extraction with the tree-wide field/function index."""
@@ -704,11 +778,12 @@ class GoAnalyzer(Analyzer):
         code, _comments = scan(text, GO_SPEC)
         _methods, package_funcs = _scan_functions(code)
         rel = os.path.relpath(path)
-        package = fragment.package or self.package_of(root, path)
+        package = self.package_of(root, path) or fragment.package
         declared = set((context.get("funcs") or {}).get(package) or set()) | {
             name for name, _line in package_funcs
         }
         fragment.calls = _go_calls(code, rel, declared, extra_fields=context.get("fields") or {})
+        fragment.interface_impls = (context.get("interface_impls") or {}).get(package, [])
         return fragment
 
     def package_of(self, root: str, path: str) -> str:

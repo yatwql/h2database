@@ -110,6 +110,8 @@ class Module:
     # not part of the public API surface. Cross-file chain resolution needs these so a
     # path can follow `Type.privateHelper` instead of stopping as broken one hop in.
     declarations: list[dict] = field(default_factory=list)
+    # Interface -> concrete implementers inferred from method sets (Go adapter today).
+    interface_impls: list[dict] = field(default_factory=list)
 
     def as_dict(
         self, paths: list[dict] | None = None, keep_dependencies: set[str] | None = None
@@ -120,7 +122,7 @@ class Module:
         # source. `keep_dependencies` remains accepted for API compatibility.
         ordered = sorted(self.depends_on.items(), key=lambda kv: (-kv[1], kv[0]))
         selected = list(ordered)
-        return {
+        data = {
             "path": self.path,
             "summary": self.summary,
             "files": self.files,
@@ -133,6 +135,9 @@ class Module:
             "classes": units,
             "public_classes": [u["name"] for u in units if u["public"]],
         }
+        if self.interface_impls:
+            data["interface_impls"] = self.interface_impls
+        return data
 
 
 def _method_index(modules: dict[str, Module]) -> dict[tuple[str, str], dict]:
@@ -433,6 +438,9 @@ class Analyzer:
             target.declarations.extend(
                 {**row, "rel": coordinate_path(root, row["rel"])} for row in fragment.declarations
             )
+            for row in fragment.interface_impls:
+                if row not in target.interface_impls:
+                    target.interface_impls.append(row)
             for dep, count in fragment.depends_on.items():
                 if dep != key:
                     target.depends_on[dep] = target.depends_on.get(dep, 0) + count
