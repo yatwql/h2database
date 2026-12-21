@@ -809,9 +809,9 @@ bookwright/docs/managements/        # 管理文档；总索引在 bookwright/REA
 | 文件 | 说明 |
 | --- | --- |
 | `adapter-matrix/plan.md` | 多语言适配器能力矩阵与注册表治理（待办） |
-| `blind-review-fixes/plan.md` | 盲评暴露的生成事实一致性与版面质量整改（进行中，待盲评复评） |
-| `blind-review-fixes-2/plan.md` | 二次盲评暴露的数据口径、正文模板与流程覆盖整改（进行中，LLM 复跑完成待盲评复评） |
-| `blind-review-fixes-3/plan.md` | 三次盲评暴露的算法深度、模板与契约残余整改（进行中，LLM 复跑完成待盲评复评） |
+| `blind-review-fixes/plan.md` | 盲评暴露的生成事实一致性与版面质量整改（已完成；最终验收并入主方法计划） |
+| `blind-review-fixes-2/plan.md` | 二次盲评暴露的数据口径、正文模板与流程覆盖整改（已完成；最终验收并入主方法计划） |
+| `blind-review-fixes-3/plan.md` | 三次盲评暴露的算法深度、模板与契约残余整改（已完成；最终验收并入主方法计划） |
 | `c-language/plan.md` | C 语言分析器与真实树验收（阶段 5 已验证，剩余缺口见计划） |
 | `call-model/plan.md` | 语言无关调用边与符号解析模型（已完成） |
 | `chapter-plan/plan.md` | 多章规划 |
@@ -842,7 +842,7 @@ bookwright/docs/managements/        # 管理文档；总索引在 bookwright/REA
 | `new-book-layout/plan.md` | 新建书籍标准结构与源路径 |
 | `python-language/plan.md` | Python 语言真实源码树验收 |
 | `quality-benchmark/plan.md` | 陌生仓库成书质量基准与迭代打磨 |
-| `quality-validation/plan.md` | 人工双盲评分与 LLM 稳定性验收（进行中） |
+| `quality-validation/plan.md` | 人工双盲评分与 LLM 稳定性验收（已完成；最终验收并入主方法计划） |
 | `real-tree-replay/plan.md` | 真实树 digest 快照复跑脚本 |
 | `reference-method/plan.md` | 参照标定的机制优先成书方法重置（进行中，第一评审节点已落地） |
 | `rebuild-book/plan.md` | 当前书籍按打包默认重建 |
