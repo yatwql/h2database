@@ -3,8 +3,17 @@
   "gate": "source_symbol",
   "kind": "accepted",
   "keyed_by": "manuscript-path::class::method",
-  "updated": "2026-11-29",
+  "updated": "2026-12-21",
   "note": "Accepted symbol drift. Refresh after an upstream update.",
   "source_version": "2.5.259-SNAPSHOT",
-  "accepted": []
+  "accepted": [
+    "appendix-a-case-studies.md::SingleFileStore::start",
+    "ch11-12-guide-summary.md::Database::getSession",
+    "ch11-12-guide-summary.md::MVMap::setRoot",
+    "ch9-persistence-engine.md::SingleFileStore::start"
+  ],
+  "ambiguous": [
+    "DataType",
+    "FileStore"
+  ]
 }

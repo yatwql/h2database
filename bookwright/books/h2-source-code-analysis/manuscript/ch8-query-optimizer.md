@@ -4175,7 +4175,7 @@ JOIN 顺序优化可视化
 ```
 ### 8.6.4 IN 列表优化
 
-`IN` 列表的优化入口是 `org/h2/expression/condition/ConditionIn.java:237` 的 `ConditionIn.optimize()`。常量集合最终走哈希查找。
+`IN` 列表的索引优化入口是 `org/h2/expression/condition/ConditionIn.java:72` 的 `ConditionIn.createIndexConditions()`。常量集合最终走哈希查找。
 
 如图 8-82 所示，对于 `IN` 常量列表。H2 使用 `ConditionInConstantSet` 转化为哈希集合：
 
