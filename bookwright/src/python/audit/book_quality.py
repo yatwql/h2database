@@ -27,7 +27,7 @@ from collections.abc import Sequence
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from lib import _baseline, _config, _errors, _fsutil, _mdutil, _sentences, write_checks
+from lib import _baseline, _config, _errors, _facts, _fsutil, _mdutil, _sentences, write_checks
 
 # What this gate reads, for `audit/judgement_map.py`: 长行按物理行数，均句按合并后的句子读；两者共用同一份正文归约.
 READS = {
@@ -523,7 +523,7 @@ def measure() -> dict:
         enabled = os.path.isfile(path)
         if not enabled:
             continue
-        text = _fsutil.read_text(path)
+        text = _facts.strip_type_index(_fsutil.read_text(path))
         name = os.path.basename(path)
         for block in _fence_bodies(text):
             fence_files.setdefault(block, set()).add(name)

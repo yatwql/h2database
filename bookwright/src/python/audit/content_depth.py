@@ -29,7 +29,7 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from lib import _baseline, _config, _errors, _fsutil, _mdutil
+from lib import _baseline, _config, _errors, _facts, _fsutil, _mdutil
 
 SETTINGS = dict(_config.STYLE_POLICY.get("content_depth") or {})
 try:
@@ -86,7 +86,8 @@ def owner_map() -> dict[str, list[int]]:
     return owners
 
 def chapter_text(path: str) -> str:
-    return _fsutil.read_text(path)
+    """Chapter text with generated type-index reference blocks masked."""
+    return _facts.strip_type_index(_fsutil.read_text(path))
 
 
 def prose_units(lines: list[str]) -> list[tuple[int, str]]:

@@ -29,7 +29,7 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from lib import _baseline, _config, _errors, _fsutil, reader
+from lib import _baseline, _config, _errors, _facts, _fsutil, reader
 
 # What this gate reads, for `audit/judgement_map.py`: 术语首现按段落判，段内有定义标记即算；「：」本身就是标记之一.
 READS = {
@@ -62,7 +62,7 @@ def _rows(target: str | None) -> list[dict]:
     for path in paths:
         if not os.path.isfile(path):
             continue
-        lines = _fsutil.read_lines(path)
+        lines = _facts.strip_type_index(_fsutil.read_text(path)).splitlines()
         for title, block in chapter_blocks(lines):
             row = measure_chapter(title, block, config)
             row["file"] = os.path.basename(path)
@@ -87,7 +87,7 @@ def explain_terms(target: str | None) -> int:
     for path in paths:
         if not os.path.isfile(path):
             continue
-        lines = _fsutil.read_lines(path)
+        lines = _facts.strip_type_index(_fsutil.read_text(path)).splitlines()
         for title, block in chapter_blocks(lines):
             details = reader.term_details(block, config)
             missing = [item for item in details if not item["defined"]]

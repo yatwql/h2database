@@ -28,7 +28,7 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from lib import _config, _errors, _fsutil, _mdfigures, _mdutil
+from lib import _config, _errors, _facts, _fsutil, _mdfigures, _mdutil
 
 HEADING_RE = _mdutil.HEADING_PREFIX_RE
 TABLE_RE = _mdutil.TABLE_PREFIX_RE
@@ -77,7 +77,7 @@ def measured(path: str) -> dict:
     manuscript does instead of carrying an absolute path around.
     """
     target = path if os.path.isabs(path) else os.path.join(_config.TOOLCHAIN_ROOT, path)
-    text = _fsutil.read_text(target)
+    text = _facts.strip_type_index(_fsutil.read_text(target))
     # a figure's statement rows (源 / 省略 / 示意) are metadata the book now carries: they
     # add lines without adding prose or symbols, so counting them as body text would make
     # a chapter's density fall as its figures become honest

@@ -49,6 +49,7 @@ STANDALONE = frozenset(
         "core/template_sync.py",  # sync versioned default templates into an existing book
         # generating manuscript blocks
         "ingest/figureblocks.py",  # draws a dependency figure into a chapter
+        "ingest/type_index.py",  # maintain compact public-type coordinate index per chapter
         "ingest/chapter_plan.py",  # plans chapters from a fresh book's inventory
         "ingest/longform_evidence.py",  # builds evidence context for core.longform_rounds
         "ingest/realtree.py",  # snapshot / diff a real tree's normalized digest

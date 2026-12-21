@@ -27,7 +27,7 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from lib import _baseline, _config, _errors, _fsutil, _mdutil, write_checks
+from lib import _baseline, _config, _errors, _facts, _fsutil, _mdutil, write_checks
 
 # What this gate reads, for `audit/judgement_map.py`: 按行判标点与间距，列表项的结尾标点逐项比.
 READS = {
@@ -114,7 +114,7 @@ def _paragraph_findings(lines: list[str]) -> list[str]:
 def check_file(path: str) -> list[dict]:
     findings: list[dict] = []
     name = os.path.basename(path)
-    lines = _fsutil.read_lines(path)
+    lines = _facts.strip_type_index(_fsutil.read_text(path)).splitlines(keepends=True)
     in_fence = _mdutil.fence_mask(lines)
     list_blocks: list[list[bool]] = []
     list_endings: list[bool] = []

@@ -25,6 +25,14 @@ from lib import _fsutil, _source_state
 from lib._lazy import config as _config
 
 TOKEN_RE = re.compile(r"\{\{([a-z_]+)\}\}")
+TYPE_INDEX_RE = re.compile(
+    r"<!-- type-index:start -->.*?<!-- type-index:end -->[ \t]*\n?", re.S
+)
+
+
+def strip_type_index(text: str) -> str:
+    """Remove the generated per-chapter public-type index block from prose reads."""
+    return TYPE_INDEX_RE.sub("", text)
 
 # The derived file `cover.py` leaves behind for the render: one build's measurements,
 # scratch rather than a deliverable, so it lives beside the other build intermediates.
