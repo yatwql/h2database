@@ -134,7 +134,7 @@ def _layers_diagram(packages: Mapping[str, Mapping]) -> dict | None:
     return {
         "kind": "layers",
         "title": _tpl("diagram_layers_title", "模块分层与依赖方向"),
-        "caption": _tpl("diagram_layers_caption", "模块分层与依赖方向"),
+        "caption": _tpl("diagram_layers_caption", "标注模块分层与依赖方向"),
         "nodes": nodes,
         "edges": edges,
         "legend": ["分组框为职责层", "箭头为项目内包依赖", "数字为引用次数"],
@@ -212,7 +212,7 @@ def _structure_diagram(packages: Mapping[str, Mapping]) -> dict | None:
     return {
         "kind": "structure",
         "title": _tpl("diagram_structure_title", "核心类型与协作关系"),
-        "caption": _tpl("diagram_structure_caption", "核心类型与协作关系"),
+        "caption": _tpl("diagram_structure_caption", "梳理核心类型与协作关系"),
         "nodes": nodes,
         "edges": edges[:MAX_UNITS],
         "legend": ["分组为所属包", "节点为真实类型/函数", "箭头为可证调用"],
@@ -311,7 +311,7 @@ def _flow_diagram(item: Mapping | None) -> dict | None:
         "title": _tpl("diagram_flow_title", "{entry} 主路径与条件分支", entry=entry),
         "caption": _tpl(
             "diagram_flow_caption",
-            "从 {entry} 入口出发，区分可证主干与条件/失败分支",
+            "梳理{entry} 主路径与条件分支",
             entry=entry,
         ),
         "nodes": nodes,

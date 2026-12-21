@@ -70,7 +70,7 @@ def _render_layers(diagram: Mapping, width: int, include_external: bool) -> arch
     return architecture._figure(
         "architecture",
         str(diagram.get("title") or "模块分层与依赖方向"),
-        str(diagram.get("title") or "模块分层与依赖方向"),
+        str(diagram.get("caption") or "标注模块分层与依赖方向"),
         lines,
         width,
         {
@@ -113,7 +113,7 @@ def _render_structure(diagram: Mapping, width: int) -> architecture.Figure:
     return architecture._figure(
         "data-model",
         str(diagram.get("title") or "核心类型与协作关系"),
-        str(diagram.get("title") or "核心类型与协作关系"),
+        str(diagram.get("caption") or "梳理核心类型与协作关系"),
         lines,
         width,
         {"units": len(diagram.get("nodes") or []), "edges": len(edges), "data": 1},
@@ -170,7 +170,7 @@ def _render_flow(diagram: Mapping, width: int) -> architecture.Figure:
     return architecture._figure(
         "call-flow",
         str(diagram.get("title") or "主路径与条件分支"),
-        str(diagram.get("title") or "主路径与条件分支"),
+        str(diagram.get("caption") or "梳理主路径与条件分支"),
         lines,
         width,
         {"nodes": len(main_edges) + len(branches), "paths": len(main_edges), "data": 1},

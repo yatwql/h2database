@@ -396,9 +396,14 @@ def main(argv: list[str]) -> int:
         "--template", action="store_true", help="print a 4-question template and exit"
     )
     parser.add_argument(
-        "--floor", type=int, default=50, help="minimum total exercise count to pass (default 50)"
+        "--floor",
+        type=int,
+        default=None,
+        help="minimum total exercise count to pass (default: thresholds.exercises_min_total or 50)",
     )
     args = parser.parse_args(argv)
+    if args.floor is None:
+        args.floor = int(_config.THRESHOLDS.get("exercises_min_total", 50))
 
     if args.template:
         print(TEMPLATE.format(chapter=7, subsection=7))
