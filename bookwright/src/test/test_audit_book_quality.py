@@ -177,6 +177,47 @@ class BookQualityTest(unittest.TestCase):
         self.assertIn("chapter_title_chars", problems)
 
 
+    def test_coordinate_density_and_bare_diagram_readings_feed_the_gate(self):
+        module = self.gate()
+        body = "\n".join(
+            [
+                "## 1.1 机制",
+                "",
+                "正文先引 `Engine.java:1` 说明入口。",
+                "再引 `Engine.java:2` 说明落点。",
+                "",
+                "```text",
+                "┌────┐  ┌────┐",
+                "│ A  │  │ B  │",
+                "└────┘  └────┘",
+                "```",
+                "",
+            ]
+        )
+        self.append_to_chapter("ch1-test.md", "\n" + body)
+        report = module.measure()
+        row = report["per_file"]["ch1-test.md"]
+        self.assertGreaterEqual(row["max_section_coords"], 2)
+        self.assertGreaterEqual(row["bare_diagrams"], 1)
+        quality = module._config.POLICY.setdefault("quality", {})
+        saved = {
+            key: quality.get(key)
+            for key in ("max_coordinates_per_prose_section", "max_bare_diagrams")
+        }
+        try:
+            quality["max_coordinates_per_prose_section"] = 1
+            quality["max_bare_diagrams"] = 0
+            problems = " ".join(module.failures(report))
+        finally:
+            for key, value in saved.items():
+                if value is None:
+                    quality.pop(key, None)
+                else:
+                    quality[key] = value
+        self.assertIn("section_coordinate_density", problems)
+        self.assertIn("bare_diagrams", problems)
+
+
 class LadderDeclarationTest(FixtureCase):
     """The four-layer ladder is the book's table of contents, not the toolchain's.
 
