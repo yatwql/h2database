@@ -9,6 +9,8 @@
 
 ## [0.10-dev]
 
+- **机制计划状态写入进入事实/叙事与提示词（plan-131）**：`mechanism_dossier` 的 dossier 携带 `state_changes` 并从入口方法体抽取字段/索引写入；`format_mechanisms` 与 `design_fallbacks` 流程叙事输出字段/状态写入事实；补回归测试。
+
 - **Python 注释词法边界与 Rust 原始字符串/属性测试（plan-94）**：`ingest/languages/python.py` 的 `_rule_comments` 改用 `tokenize` 识别真实注释，字符串内 `#` 不再误判为规则注释；补 Rust 原始字符串/属性文档边界与 Python 注释测试；`plan-94` 结项。
 
 - **机制计划增字段/状态写入事实（plan-131）**：`mechanism_dossier.state_changes` 从入口方法体抽取点分/索引目标与 `append/delete/clear` 写入（排除局部声明和比较），`narrative_plan.MechanismPlan` 输出 `state_changes`；补单测覆盖。
