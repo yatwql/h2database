@@ -1881,7 +1881,7 @@ Value (抽象基类)
 - NULL → ANY:  直接返回 ValueNull (空值传播)
 
 如图 3-39 所示，
-类型转换矩阵展示了 SQL 类型之间的隐式转换规则。在表达式求值过程中，`BinaryOperation` 和 `CastSpecification` 会调用 `Value.convertTo(TypeInfo)` 来完成类型转换。转换规则的三个原则是：精度提升（INTEGER → DECIMAL 不会丢失精度）、
+类型转换矩阵展示了 SQL 类型之间的隐式转换规则。在表达式求值过程中，`BinaryOperation` 和 `CastSpecification`（第7章）会调用 `Value.convertTo(TypeInfo)` 来完成类型转换。转换规则的三个原则是：精度提升（INTEGER → DECIMAL 不会丢失精度）、
 语义兼容（DATE → TIMESTAMP 是安全的，但 BOOLEAN → TIMESTAMP 无意义）和空值传播（任何包含 NULL 的转换结果都是 NULL）。
 
 ---

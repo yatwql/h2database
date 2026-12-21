@@ -76,28 +76,30 @@
 
 <!-- generated:coords -->
 
-本章范围内共 821 个公开入口，按类型顺序列出前 20 项入口与源码坐标；完整索引按覆盖矩阵核对。
+本章范围内共 821 个公开入口，下表按 20 行封顶。先列出前 20 项入口与源码坐标；完整索引按覆盖矩阵核对。
 
-- `Value.add()` — `org/h2/value/Value.java:929`
-- `Value.castTo()` — `org/h2/value/Value.java:1105`
-- `Value.charLength()` — `org/h2/value/Value.java:2832`
-- `Value.clearCache()` — `org/h2/value/Value.java:773`
-- `Value.compareTo()` — `org/h2/value/Value.java:2643`
-- `Value.compareTypeSafe()` — `org/h2/value/Value.java:2631`
-- `Value.compareWithNull()` — `org/h2/value/Value.java:2717`
-- `Value.containsNull()` — `org/h2/value/Value.java:2730`
-- `Value.convertForAssignTo()` — `org/h2/value/Value.java:1122`
-- `Value.convertTo()` — `org/h2/value/Value.java:995`
-- `Value.convertToAnyArray()` — `org/h2/value/Value.java:1076`
-- `Value.convertToAnyJson()` — `org/h2/value/Value.java:1065`
-- `Value.convertToAnyRow()` — `org/h2/value/Value.java:1088`
-- `Value.convertToBigint()` — `org/h2/value/Value.java:1651`
-- `Value.convertToBoolean()` — `org/h2/value/Value.java:1448`
-- `Value.convertToChar()` — `org/h2/value/Value.java:1226`
-- `Value.convertToDate()` — `org/h2/value/Value.java:1867`
-- `Value.convertToDouble()` — `org/h2/value/Value.java:1763`
-- `Value.convertToEnum()` — `org/h2/value/Value.java:2306`
-- `Value.convertToGeometry()` — `org/h2/value/Value.java:2341`
+| 入口 | 源码坐标 |
+| --- | --- |
+| `Value.add()` | `org/h2/value/Value.java:929` |
+| `Value.castTo()` | `org/h2/value/Value.java:1105` |
+| `Value.charLength()` | `org/h2/value/Value.java:2832` |
+| `Value.clearCache()` | `org/h2/value/Value.java:773` |
+| `Value.compareTo()` | `org/h2/value/Value.java:2643` |
+| `Value.compareTypeSafe()` | `org/h2/value/Value.java:2631` |
+| `Value.compareWithNull()` | `org/h2/value/Value.java:2717` |
+| `Value.containsNull()` | `org/h2/value/Value.java:2730` |
+| `Value.convertForAssignTo()` | `org/h2/value/Value.java:1122` |
+| `Value.convertTo()` | `org/h2/value/Value.java:995` |
+| `Value.convertToAnyArray()` | `org/h2/value/Value.java:1076` |
+| `Value.convertToAnyJson()` | `org/h2/value/Value.java:1065` |
+| `Value.convertToAnyRow()` | `org/h2/value/Value.java:1088` |
+| `Value.convertToBigint()` | `org/h2/value/Value.java:1651` |
+| `Value.convertToBoolean()` | `org/h2/value/Value.java:1448` |
+| `Value.convertToChar()` | `org/h2/value/Value.java:1226` |
+| `Value.convertToDate()` | `org/h2/value/Value.java:1867` |
+| `Value.convertToDouble()` | `org/h2/value/Value.java:1763` |
+| `Value.convertToEnum()` | `org/h2/value/Value.java:2306` |
+| `Value.convertToGeometry()` | `org/h2/value/Value.java:2341` |
 <!-- /generated -->
 
 上面两张表交代的是本篇两个主责包的规模，以及 `org.h2.value` 的公开入口行号；剩下的算法在 6.4 起的存储篇与查询篇里展开。

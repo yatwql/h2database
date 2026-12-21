@@ -2252,28 +2252,30 @@ H2 提供了多层安全防护（详见官方文档 `security.html` 和 `advance
 
 <!-- generated:coords -->
 
-本章范围内共 178 个公开入口，按类型顺序列出前 20 项入口与源码坐标；完整索引按覆盖矩阵核对。
+本章范围内共 178 个公开入口，下表按 20 行封顶。先列出前 20 项入口与源码坐标；完整索引按覆盖矩阵核对。
 
-- `SimpleResultSet.absolute()` — `org/h2/tools/SimpleResultSet.java:2229`
-- `SimpleResultSet.addColumn()` — `org/h2/tools/SimpleResultSet.java:100`
-- `SimpleResultSet.addRow()` — `org/h2/tools/SimpleResultSet.java:133`
-- `SimpleResultSet.afterLast()` — `org/h2/tools/SimpleResultSet.java:2069`
-- `SimpleResultSet.beforeFirst()` — `org/h2/tools/SimpleResultSet.java:242`
-- `SimpleResultSet.cancelRowUpdates()` — `org/h2/tools/SimpleResultSet.java:2077`
-- `SimpleResultSet.clearWarnings()` — `org/h2/tools/SimpleResultSet.java:317`
-- `SimpleResultSet.close()` — `org/h2/tools/SimpleResultSet.java:199`
-- `SimpleResultSet.deleteRow()` — `org/h2/tools/SimpleResultSet.java:2085`
-- `SimpleResultSet.findColumn()` — `org/h2/tools/SimpleResultSet.java:272`
-- `SimpleResultSet.first()` — `org/h2/tools/SimpleResultSet.java:2133`
-- `SimpleResultSet.free()` — `org/h2/tools/SimpleResultSet.java:2473`
-- `SimpleResultSet.getArray()` — `org/h2/tools/SimpleResultSet.java:330`
-- `SimpleResultSet.getAsciiStream()` — `org/h2/tools/SimpleResultSet.java:350`
-- `SimpleResultSet.getAutoClose()` — `org/h2/tools/SimpleResultSet.java:2363`
-- `SimpleResultSet.getBaseType()` — `org/h2/tools/SimpleResultSet.java:2420`
-- `SimpleResultSet.getBaseTypeName()` — `org/h2/tools/SimpleResultSet.java:2430`
-- `SimpleResultSet.getBigDecimal()` — `org/h2/tools/SimpleResultSet.java:369`
-- `SimpleResultSet.getBinaryStream()` — `org/h2/tools/SimpleResultSet.java:415`
-- `SimpleResultSet.getBlob()` — `org/h2/tools/SimpleResultSet.java:448`
+| 入口 | 源码坐标 |
+| --- | --- |
+| `SimpleResultSet.absolute()` | `org/h2/tools/SimpleResultSet.java:2229` |
+| `SimpleResultSet.addColumn()` | `org/h2/tools/SimpleResultSet.java:100` |
+| `SimpleResultSet.addRow()` | `org/h2/tools/SimpleResultSet.java:133` |
+| `SimpleResultSet.afterLast()` | `org/h2/tools/SimpleResultSet.java:2069` |
+| `SimpleResultSet.beforeFirst()` | `org/h2/tools/SimpleResultSet.java:242` |
+| `SimpleResultSet.cancelRowUpdates()` | `org/h2/tools/SimpleResultSet.java:2077` |
+| `SimpleResultSet.clearWarnings()` | `org/h2/tools/SimpleResultSet.java:317` |
+| `SimpleResultSet.close()` | `org/h2/tools/SimpleResultSet.java:199` |
+| `SimpleResultSet.deleteRow()` | `org/h2/tools/SimpleResultSet.java:2085` |
+| `SimpleResultSet.findColumn()` | `org/h2/tools/SimpleResultSet.java:272` |
+| `SimpleResultSet.first()` | `org/h2/tools/SimpleResultSet.java:2133` |
+| `SimpleResultSet.free()` | `org/h2/tools/SimpleResultSet.java:2473` |
+| `SimpleResultSet.getArray()` | `org/h2/tools/SimpleResultSet.java:330` |
+| `SimpleResultSet.getAsciiStream()` | `org/h2/tools/SimpleResultSet.java:350` |
+| `SimpleResultSet.getAutoClose()` | `org/h2/tools/SimpleResultSet.java:2363` |
+| `SimpleResultSet.getBaseType()` | `org/h2/tools/SimpleResultSet.java:2420` |
+| `SimpleResultSet.getBaseTypeName()` | `org/h2/tools/SimpleResultSet.java:2430` |
+| `SimpleResultSet.getBigDecimal()` | `org/h2/tools/SimpleResultSet.java:369` |
+| `SimpleResultSet.getBinaryStream()` | `org/h2/tools/SimpleResultSet.java:415` |
+| `SimpleResultSet.getBlob()` | `org/h2/tools/SimpleResultSet.java:448` |
 <!-- /generated -->
 
 <!-- generated:api -->

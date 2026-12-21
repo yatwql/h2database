@@ -1069,28 +1069,30 @@ Footer 中的 Fletcher32 校验和用于检测 chunk 是否完整写入。在 `S
 
 <!-- generated:coords -->
 
-本章范围内共 94 个公开入口，按类型顺序列出前 20 项入口与源码坐标；完整索引按覆盖矩阵核对。
+本章范围内共 94 个公开入口，下表按 20 行封顶。先列出前 20 项入口与源码坐标；完整索引按覆盖矩阵核对。
 
-- `FileUtils.canWrite()` — `org/h2/store/fs/FileUtils.java:317`
-- `FileUtils.createDirectories()` — `org/h2/store/fs/FileUtils.java:372`
-- `FileUtils.createDirectory()` — `org/h2/store/fs/FileUtils.java:84`
-- `FileUtils.createFile()` — `org/h2/store/fs/FileUtils.java:96`
-- `FileUtils.createTempFile()` — `org/h2/store/fs/FileUtils.java:412`
-- `FileUtils.delete()` — `org/h2/store/fs/FileUtils.java:108`
-- `FileUtils.deleteRecursive()` — `org/h2/store/fs/FileUtils.java:352`
-- `FileUtils.exists()` — `org/h2/store/fs/FileUtils.java:73`
-- `FileUtils.getName()` — `org/h2/store/fs/FileUtils.java:182`
-- `FileUtils.getParent()` — `org/h2/store/fs/FileUtils.java:131`
-- `FileUtils.isAbsolute()` — `org/h2/store/fs/FileUtils.java:143`
-- `FileUtils.isDirectory()` — `org/h2/store/fs/FileUtils.java:238`
-- `FileUtils.isRegularFile()` — `org/h2/store/fs/FileUtils.java:248`
-- `FileUtils.lastModified()` — `org/h2/store/fs/FileUtils.java:213`
-- `FileUtils.modeToOptions()` — `org/h2/store/fs/FileUtils.java:455`
-- `FileUtils.move()` — `org/h2/store/fs/FileUtils.java:159`
-- `FileUtils.moveAtomicReplace()` — `org/h2/store/fs/FileUtils.java:171`
-- `FileUtils.newBufferedReader()` — `org/h2/store/fs/FileUtils.java:290`
-- `FileUtils.newDirectoryStream()` — `org/h2/store/fs/FileUtils.java:194`
-- `FileUtils.newInputStream()` — `org/h2/store/fs/FileUtils.java:276`
+| 入口 | 源码坐标 |
+| --- | --- |
+| `FileUtils.canWrite()` | `org/h2/store/fs/FileUtils.java:317` |
+| `FileUtils.createDirectories()` | `org/h2/store/fs/FileUtils.java:372` |
+| `FileUtils.createDirectory()` | `org/h2/store/fs/FileUtils.java:84` |
+| `FileUtils.createFile()` | `org/h2/store/fs/FileUtils.java:96` |
+| `FileUtils.createTempFile()` | `org/h2/store/fs/FileUtils.java:412` |
+| `FileUtils.delete()` | `org/h2/store/fs/FileUtils.java:108` |
+| `FileUtils.deleteRecursive()` | `org/h2/store/fs/FileUtils.java:352` |
+| `FileUtils.exists()` | `org/h2/store/fs/FileUtils.java:73` |
+| `FileUtils.getName()` | `org/h2/store/fs/FileUtils.java:182` |
+| `FileUtils.getParent()` | `org/h2/store/fs/FileUtils.java:131` |
+| `FileUtils.isAbsolute()` | `org/h2/store/fs/FileUtils.java:143` |
+| `FileUtils.isDirectory()` | `org/h2/store/fs/FileUtils.java:238` |
+| `FileUtils.isRegularFile()` | `org/h2/store/fs/FileUtils.java:248` |
+| `FileUtils.lastModified()` | `org/h2/store/fs/FileUtils.java:213` |
+| `FileUtils.modeToOptions()` | `org/h2/store/fs/FileUtils.java:455` |
+| `FileUtils.move()` | `org/h2/store/fs/FileUtils.java:159` |
+| `FileUtils.moveAtomicReplace()` | `org/h2/store/fs/FileUtils.java:171` |
+| `FileUtils.newBufferedReader()` | `org/h2/store/fs/FileUtils.java:290` |
+| `FileUtils.newDirectoryStream()` | `org/h2/store/fs/FileUtils.java:194` |
+| `FileUtils.newInputStream()` | `org/h2/store/fs/FileUtils.java:276` |
 <!-- /generated -->
 
 ### 9.3.3 Store Header 详细格式

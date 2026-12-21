@@ -1375,28 +1375,30 @@ ASCII 死锁链:
 
 <!-- generated:coords -->
 
-本章范围内共 448 个公开入口，按类型顺序列出前 20 项入口与源码坐标；完整索引按覆盖矩阵核对。
+本章范围内共 448 个公开入口，下表按 20 行封顶。先列出前 20 项入口与源码坐标；完整索引按覆盖矩阵核对。
 
-- `StringUtils.addAsterisk()` — `org/h2/util/StringUtils.java:283`
-- `StringUtils.appendHex()` — `org/h2/util/StringUtils.java:1277`
-- `StringUtils.appendToLength()` — `org/h2/util/StringUtils.java:1360`
-- `StringUtils.appendTwoDigits()` — `org/h2/util/StringUtils.java:1327`
-- `StringUtils.appendZeroPadded()` — `org/h2/util/StringUtils.java:1342`
-- `StringUtils.arrayCombine()` — `org/h2/util/StringUtils.java:525`
-- `StringUtils.arraySplit()` — `org/h2/util/StringUtils.java:489`
-- `StringUtils.cache()` — `org/h2/util/StringUtils.java:1066`
-- `StringUtils.clearCache()` — `org/h2/util/StringUtils.java:1091`
-- `StringUtils.cloneCharArray()` — `org/h2/util/StringUtils.java:892`
-- `StringUtils.convertBytesToHex()` — `org/h2/util/StringUtils.java:1215`
-- `StringUtils.convertHexToBytes()` — `org/h2/util/StringUtils.java:1133`
-- `StringUtils.convertHexWithSpacesToBytes()` — `org/h2/util/StringUtils.java:1167`
-- `StringUtils.decodeUnicodeStringSQL()` — `org/h2/util/StringUtils.java:155`
-- `StringUtils.escapeMetaDataPattern()` — `org/h2/util/StringUtils.java:1379`
-- `StringUtils.indent()` — `org/h2/util/StringUtils.java:613`
-- `StringUtils.isNullOrEmpty()` — `org/h2/util/StringUtils.java:840`
-- `StringUtils.isNumber()` — `org/h2/util/StringUtils.java:1291`
-- `StringUtils.isWhitespaceOrEmpty()` — `org/h2/util/StringUtils.java:1311`
-- `StringUtils.javaDecode()` — `org/h2/util/StringUtils.java:303`
+| 入口 | 源码坐标 |
+| --- | --- |
+| `StringUtils.addAsterisk()` | `org/h2/util/StringUtils.java:283` |
+| `StringUtils.appendHex()` | `org/h2/util/StringUtils.java:1277` |
+| `StringUtils.appendToLength()` | `org/h2/util/StringUtils.java:1360` |
+| `StringUtils.appendTwoDigits()` | `org/h2/util/StringUtils.java:1327` |
+| `StringUtils.appendZeroPadded()` | `org/h2/util/StringUtils.java:1342` |
+| `StringUtils.arrayCombine()` | `org/h2/util/StringUtils.java:525` |
+| `StringUtils.arraySplit()` | `org/h2/util/StringUtils.java:489` |
+| `StringUtils.cache()` | `org/h2/util/StringUtils.java:1066` |
+| `StringUtils.clearCache()` | `org/h2/util/StringUtils.java:1091` |
+| `StringUtils.cloneCharArray()` | `org/h2/util/StringUtils.java:892` |
+| `StringUtils.convertBytesToHex()` | `org/h2/util/StringUtils.java:1215` |
+| `StringUtils.convertHexToBytes()` | `org/h2/util/StringUtils.java:1133` |
+| `StringUtils.convertHexWithSpacesToBytes()` | `org/h2/util/StringUtils.java:1167` |
+| `StringUtils.decodeUnicodeStringSQL()` | `org/h2/util/StringUtils.java:155` |
+| `StringUtils.escapeMetaDataPattern()` | `org/h2/util/StringUtils.java:1379` |
+| `StringUtils.indent()` | `org/h2/util/StringUtils.java:613` |
+| `StringUtils.isNullOrEmpty()` | `org/h2/util/StringUtils.java:840` |
+| `StringUtils.isNumber()` | `org/h2/util/StringUtils.java:1291` |
+| `StringUtils.isWhitespaceOrEmpty()` | `org/h2/util/StringUtils.java:1311` |
+| `StringUtils.javaDecode()` | `org/h2/util/StringUtils.java:303` |
 <!-- /generated -->
 
 ### 10.3.3 死锁解除

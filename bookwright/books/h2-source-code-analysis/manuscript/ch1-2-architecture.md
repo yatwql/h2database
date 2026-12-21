@@ -2591,19 +2591,21 @@ MVStore 的引入不仅仅是性能的提升。更重要的是，
 
 <!-- generated:coords -->
 
-本章范围内共 11 个公开入口，按类型顺序列出前 11 项入口与源码坐标；完整索引按覆盖矩阵核对。
+本章范围内共 11 个公开入口，下表按 20 行封顶。先列出前 11 项入口与源码坐标；完整索引按覆盖矩阵核对。
 
-- `Driver.acceptsURL()` — `org/h2/Driver.java:76`
-- `Driver.connect()` — `org/h2/Driver.java:55`
-- `Driver.getMajorVersion()` — `org/h2/Driver.java:95`
-- `Driver.getMinorVersion()` — `org/h2/Driver.java:106`
-- `Driver.getParentLogger()` — `org/h2/Driver.java:138`
-- `Driver.getPropertyInfo()` — `org/h2/Driver.java:119`
-- `Driver.jdbcCompliant()` — `org/h2/Driver.java:130`
-- `Driver.load()` — `org/h2/Driver.java:146`
-- `Driver.setDefaultConnection()` — `org/h2/Driver.java:178`
-- `Driver.setThreadContextClassLoader()` — `org/h2/Driver.java:190`
-- `Driver.unload()` — `org/h2/Driver.java:161`
+| 入口 | 源码坐标 |
+| --- | --- |
+| `Driver.acceptsURL()` | `org/h2/Driver.java:76` |
+| `Driver.connect()` | `org/h2/Driver.java:55` |
+| `Driver.getMajorVersion()` | `org/h2/Driver.java:95` |
+| `Driver.getMinorVersion()` | `org/h2/Driver.java:106` |
+| `Driver.getParentLogger()` | `org/h2/Driver.java:138` |
+| `Driver.getPropertyInfo()` | `org/h2/Driver.java:119` |
+| `Driver.jdbcCompliant()` | `org/h2/Driver.java:130` |
+| `Driver.load()` | `org/h2/Driver.java:146` |
+| `Driver.setDefaultConnection()` | `org/h2/Driver.java:178` |
+| `Driver.setThreadContextClassLoader()` | `org/h2/Driver.java:190` |
+| `Driver.unload()` | `org/h2/Driver.java:161` |
 <!-- /generated -->
 
 <!-- generated:failure -->
