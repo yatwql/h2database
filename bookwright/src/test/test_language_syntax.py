@@ -112,5 +112,23 @@ class DocBeforeTest(unittest.TestCase):
         self.assertEqual(_syntax.comment_lines(text, comments), {2, 3})
 
 
+class LanguageLexicalBoundaryTest(unittest.TestCase):
+    def test_python_rule_comments_ignore_hash_inside_strings(self):
+        py = importlib.import_module("ingest.languages.python")
+        text = 'DOC = """\n# must not count\n"""\n# Engine must stay closed.\nVALUE = 1\n'
+        rows = py._rule_comments(text)
+        self.assertEqual(len(rows), 1)
+        self.assertEqual(rows[0]["line"], 4)
+        self.assertIn("must stay closed", rows[0]["text"])
+
+    def test_rust_raw_strings_and_attributes_keep_boundaries(self):
+        rust = importlib.import_module("ingest.languages.rust")
+        text = 'let raw = r##"// not comment"##;\n// Real rule.\n#[derive(Debug)]\n#[cfg(feature = "x")]\n/// Docs.\npub struct X;\n'
+        code, comments = _syntax.scan(text, rust._SPEC)
+        self.assertNotIn("not comment", code)
+        self.assertIn("Real rule.", [row[1] for row in comments])
+        self.assertEqual(rust._item_doc(text, comments, 6, ""), "Docs.")
+
+
 if __name__ == "__main__":
     unittest.main()
