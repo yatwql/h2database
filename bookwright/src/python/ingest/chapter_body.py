@@ -332,7 +332,13 @@ def _chapter_figures(cn: int, ctx: dict) -> list[str]:
     """Place the chapter's diagrams beside the mechanism story, not in appendices."""
     packages = ctx.get("packages") or {}
     ext = not ctx.get("_shared_deps")
-    out = _figure_section(
+    bridge = tpl(
+        "diagram_bridge_lead",
+        "以下三张图共同说明第{num}章的机制骨架与调用路径：先看分层和核心类型，再沿主路径核对条件分支。",
+        num=cn,
+    )
+    out = [bridge, ""]
+    out += _figure_section(
         cn, ctx, narrative_figures.architecture_figure(packages, width=_figure_width(), include_external=ext), "architecture-map", "architecture_intro"
     )
     out += _figure_section(

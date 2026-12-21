@@ -69,6 +69,7 @@ KNOWN_TEMPLATES = {
     "chapter_title_unit_plain",
     "chapter_title_package",
     "chapter_title_package_plain",
+    "diagram_bridge_lead",
     "diagram_layers_title",
     "diagram_layers_caption",
     "diagram_structure_title",
