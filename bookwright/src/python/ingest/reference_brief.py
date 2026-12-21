@@ -31,8 +31,8 @@ SECTION_SPECS: tuple[dict, ...] = (
         "role": "mechanism_overview",
         "label": "机制总览",
         "kind": "narrative",
-        "purpose": "组件职责、数据与控制流、关键不变量与经典设计取舍",
-        "diagrams": [],
+        "purpose": "组件职责、数据与控制流、关键不变量与经典设计取舍（配分层、结构、流程图）",
+        "diagrams": ["architecture-map", "data-model", "call-flow"],
     },
     {
         "role": "design",
@@ -67,14 +67,14 @@ SECTION_SPECS: tuple[dict, ...] = (
         "label": "模块版图",
         "kind": "appendix",
         "purpose": "包规模、职责与依赖方向",
-        "diagrams": ["architecture-map"],
+        "diagrams": [],
     },
     {
         "role": "core_types",
         "label": "核心类型",
         "kind": "appendix",
         "purpose": "类型/函数/常量清单与协作关系",
-        "diagrams": ["data-model"],
+        "diagrams": [],
     },
     {
         "role": "api_coords",
@@ -87,8 +87,8 @@ SECTION_SPECS: tuple[dict, ...] = (
         "role": "reading_path",
         "label": "阅读路径",
         "kind": "appendix",
-        "purpose": "阅读顺序与代表性调用路径图",
-        "diagrams": ["call-flow"],
+        "purpose": "阅读顺序与代表性调用路径说明",
+        "diagrams": [],
     },
     {
         "role": "dependencies",
@@ -163,18 +163,18 @@ SUPPORT_ROLES = tuple(spec["role"] for spec in SECTION_SPECS if spec["kind"] == 
 DIAGRAM_TYPES: tuple[dict, ...] = (
     {
         "type": "architecture-map",
-        "role": "module_map",
-        "purpose": "包/单元分层与依赖方向，支撑机制总览之后的模块附录",
+        "role": "mechanism_overview",
+        "purpose": "模块分层与依赖方向，紧跟机制总览叙事",
     },
     {
         "type": "data-model",
-        "role": "core_types",
-        "purpose": "核心类型与调用协作，支撑数据结构说明",
+        "role": "mechanism_overview",
+        "purpose": "核心类型与调用协作，紧跟机制总览叙事",
     },
     {
         "type": "call-flow",
-        "role": "reading_path",
-        "purpose": "代表性调用路径起止与跳数，支撑流程说明",
+        "role": "mechanism_overview",
+        "purpose": "入口主干/条件分支与落点，紧跟机制总览叙事",
     },
     {
         "type": "overview-architecture-map",
