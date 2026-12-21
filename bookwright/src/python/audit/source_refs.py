@@ -83,8 +83,14 @@ def scanned_chapter_files() -> list[str]:
 # Pattern: ClassName:lineno (also captures start of range ClassName:start-end)
 @functools.lru_cache(maxsize=4)
 def ref_re(source_suffixes: tuple[str, ...]) -> re.Pattern:
-    """`Class:12` shaped references, for the suffixes a book declares."""
-    return _mdutil.source_ref_re(source_suffixes)
+    """`path/Class:12` or `Class:12` references for declared suffixes."""
+    suffix = _mdutil.source_suffixes_re(source_suffixes)
+    return re.compile(
+        r"(?<![A-Za-z0-9_./\\-])"
+        r"(?P<path>(?:[A-Za-z0-9_./\\-]*[/\\])?[A-Za-z_]\w*"
+        + suffix
+        + r"):(?P<line>\d+)"
+    )
 
 
 # ---------------------------------------------------------------------------
@@ -97,6 +103,7 @@ class Reference(NamedTuple):
     doc_line: int  # 1-based line number in the doc file
     class_name: str  # e.g. 'Widget'
     lineno: int  # referenced line number
+    source_path: str = ""  # optional root-relative/file path as written in prose
 
 
 class Resolution(NamedTuple):
@@ -163,9 +170,10 @@ def build_class_index(source_dir: str | None = None) -> dict:
             if f.endswith(tuple(suffixes())):
                 index[os.path.splitext(f)[0]].append(os.path.join(root, f))
     for name, paths in index.items():
+        paths.sort()
         rel = preferred.get(name)
         if rel:
-            paths.sort(key=lambda item: 0 if item.endswith(rel) else 1)
+            paths.sort(key=lambda item: (0 if item.endswith(rel) else 1, item))
     return index
 
 
@@ -187,12 +195,15 @@ def extract_references(chapter_files: list[str] | None = None, docs_dir: str | N
 
             # Extract all references on this line
             for m in ref_re(tuple(suffixes())).finditer(line):
+                written = m.group("path").replace("\\", "/")
+                stem = os.path.splitext(os.path.basename(written))[0]
                 refs.append(
                     Reference(
                         doc_file=ch_name,
                         doc_line=i,
-                        class_name=m.group(1),
-                        lineno=int(m.group(2)),
+                        class_name=stem,
+                        lineno=int(m.group("line")),
+                        source_path=written,
                     )
                 )
     return refs
@@ -296,8 +307,9 @@ def verify_symbol_claims(claims: list, class_index: dict) -> list:
             except OSError:
                 cache[path] = ""
         body = cache[path]
-        # Declaration, call or javadoc mention of the method all count.
-        if body and claim.method not in body:
+        # Declaration, call or javadoc mention of the method all count; require a
+        # complete identifier so `optimize` is not satisfied by `optimizeInList`.
+        if body and not re.search(rf"\b{re.escape(claim.method)}\b", body):
             broken.append((claim, format_rel_path(path)))
     return broken
 
@@ -305,16 +317,44 @@ def verify_symbol_claims(claims: list, class_index: dict) -> list:
 # ---------------------------------------------------------------------------
 # Resolution
 # ---------------------------------------------------------------------------
+def _root_relative(path: str) -> str:
+    try:
+        return os.path.relpath(path, source_root()).replace("\\", "/")
+    except ValueError:
+        return path.replace("\\", "/")
+
+
 def resolve_references(refs: list, class_index: dict) -> list:
-    """Map each Reference to file path(s) using the class index."""
+    """Resolve exact root-relative paths first, then unique path-suffix/class names."""
     resolved: list = []
+    root = source_root()
     for r in refs:
-        if r.class_name not in class_index:
+        candidates = class_index.get(r.class_name, [])
+        written = (r.source_path or "").strip().lstrip("./").replace("\\", "/")
+        if written:
+            exact = written if os.path.isabs(written) else os.path.join(root, written)
+            if os.path.isfile(exact):
+                resolved.append(Resolution(r, "FOUND", [exact]))
+                continue
+            matches = [
+                path
+                for path in candidates
+                if _root_relative(path) == written
+                or _root_relative(path).endswith("/" + written)
+            ]
+            if len(matches) == 1:
+                resolved.append(Resolution(r, "FOUND", matches))
+            elif len(matches) > 1:
+                resolved.append(Resolution(r, "AMBIGUOUS", matches))
+            else:
+                resolved.append(Resolution(r, "MISSING", []))
+            continue
+        if not candidates:
             resolved.append(Resolution(r, "MISSING", []))
-        elif len(class_index[r.class_name]) == 1:
-            resolved.append(Resolution(r, "FOUND", class_index[r.class_name]))
+        elif len(candidates) == 1:
+            resolved.append(Resolution(r, "FOUND", candidates))
         else:
-            resolved.append(Resolution(r, "AMBIGUOUS", class_index[r.class_name]))
+            resolved.append(Resolution(r, "AMBIGUOUS", candidates))
     return resolved
 
 
@@ -375,20 +415,24 @@ def load_baseline(path: str | None = None) -> dict:
     """Return the accepted-drift baseline (empty skeleton when absent)."""
     data = dict(_baseline.load_at(path or baseline_file()))
     data.setdefault("accepted", [])
+    data.setdefault("ambiguous", [])
     data.setdefault("source_version", "")
     return data
 
 
 def save_baseline(broken: list, source_version: str, path: str | None = None) -> None:
-    """Record the current drift as accepted."""
+    """Record the current drift as accepted, preserving accepted ambiguity entries."""
+    target = path or baseline_file()
+    previous = _baseline.load_at(target)
+    payload = {
+        "source_version": source_version,
+        "accepted": sorted({_claim_key(c.doc_file, c.class_name, c.method) for c, _rel in broken}),
+    }
+    if previous.get("ambiguous"):
+        payload["ambiguous"] = sorted(set(previous.get("ambiguous") or []))
     _baseline.save_at(
-        path or baseline_file(),
-        {
-            "source_version": source_version,
-            "accepted": sorted(
-                {_claim_key(c.doc_file, c.class_name, c.method) for c, _rel in broken}
-            ),
-        },
+        target,
+        payload,
         note="Accepted symbol drift. Refresh after an upstream update.",
         gate="source_symbol",
         keyed_by="manuscript-path::class::method",
@@ -543,6 +587,12 @@ def _parse_args(argv: list[str] | None) -> argparse.Namespace:
         action="store_true",
         help="treat known (baselined) drift as a failure too",
     )
+    parser.add_argument(
+        "--failure-level",
+        choices=("advisory", "normal", "strict"),
+        default=None,
+        help="advisory never fails; normal fails missing/offset/new drift; strict also ambiguous/known",
+    )
     parser.add_argument("--baseline", metavar="PATH", help="alternate drift baseline file")
     return parser.parse_args(argv)
 
@@ -585,7 +635,7 @@ def _scan(class_index):
     print("Verifying Class.method claims against the source tree...")
     claims = verify_symbol_claims(extract_symbol_claims(), class_index)
     claims += verify_member_claims(extract_member_claims(), class_index)
-    return results, claims
+    return results, claims, resolved
 
 
 def _prune(baseline_path: str, claims, version: str) -> int:
@@ -632,7 +682,15 @@ def _print_drift(claims, new_drift, known_drift, args, class_index) -> None:
         print("    (refresh baseline: --update-baseline)")
 
 
-def _json_summary(results, new_drift, known_drift, failures: int) -> int:
+def _json_summary(
+    results,
+    new_drift,
+    known_drift,
+    ambiguous_total: int,
+    ambiguous_new: list,
+    failures: int,
+    level: str,
+) -> int:
     print(
         json.dumps(
             {
@@ -640,9 +698,14 @@ def _json_summary(results, new_drift, known_drift, failures: int) -> int:
                 "ok": sum(1 for r in results if r.status == "OK"),
                 "offset": sum(1 for r in results if r.status == "OFFSET"),
                 "missing": sum(1 for r in results if r.status == "MISSING"),
+                "ambiguous": ambiguous_total,
+                "ambiguous_new": len(ambiguous_new),
+                "ambiguous_names": ambiguous_new,
                 "symbol_new": len(new_drift),
                 "symbol_known": len(known_drift),
                 "symbol_version_notice": drift_version_notice(),
+                "failure_level": level,
+                "failures": failures,
             },
             ensure_ascii=False,
             indent=2,
@@ -666,26 +729,48 @@ def main(argv: list[str] | None = None) -> int:
         class_index = _index_or_skip()
         if class_index is None:
             return 0
-        results, claims = _scan(class_index)
-        new_drift, known_drift = split_drift(claims, load_baseline(baseline_path))
+        results, claims, resolved = _scan(class_index)
+        baseline = load_baseline(baseline_path)
+        new_drift, known_drift = split_drift(claims, baseline)
 
         if args.prune:
             return _prune(baseline_path, claims, version)
         if args.update_baseline:
             return _record_baseline(baseline_path, claims, version)
+        level = args.failure_level
+        if level is None:
+            level = "strict" if args.strict_symbols else "normal"
+        accepted_ambiguous = set(baseline.get("ambiguous") or [])
+        ambiguous_refs = [
+            resolution.ref.class_name
+            for resolution in resolved
+            if resolution.status == "AMBIGUOUS"
+        ]
+        ambiguous_new = sorted(
+            {name for name in ambiguous_refs if name not in accepted_ambiguous}
+        )
         _print_drift(claims, new_drift, known_drift, args, class_index)
         report_notice(args.json)
 
-        failures = len(new_drift) + (len(known_drift) if args.strict_symbols else 0)
+        missing = sum(1 for r in results if r.status == "MISSING")
+        offset = sum(1 for r in results if r.status == "OFFSET")
+        if level == "advisory":
+            failures = 0
+        else:
+            failures = missing + offset + len(new_drift)
+            if level == "strict":
+                failures += len(known_drift) + len(ambiguous_new)
         if args.json:
-            return _json_summary(results, new_drift, known_drift, failures)
+            return _json_summary(
+                results, new_drift, known_drift, len(ambiguous_refs), ambiguous_new, failures, level
+            )
         print()
         print()
         print_report(results, class_index)
         if failures:
             print(
-                f"Symbol drift: {failures} claim(s) need review "
-                f"(run with --suggest for rename hints)"
+                f"Source references: {failures} failing item(s) "
+                f"(failure level: {level}; run with --suggest for rename hints)"
             )
             return 1
         return 0
