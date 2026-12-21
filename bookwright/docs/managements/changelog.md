@@ -9,6 +9,8 @@
 
 ## [0.10-dev]
 
+- **Python Protocol/ABC 接口实现事实（plan-131）**：`PythonAnalyzer.tree_context` 从 AST 收集 Protocol/ABC 接口方法与具体类方法集，按包输出 `interface_impls` 并透传 `adapt`；补 Python 接口实现单测，语言与黄金测试通过。
+
 - **Java 接口实现事实（plan-131）**：`JavaAnalyzer.tree_context/adapt` 解析接口方法集、`class/enum/record implements` 与接口 `extends`，按包写入 `interface_impls`；补 Java 接口实现单测，语言与黄金测试通过。
 
 - **机制状态写入支持 C 指针访问（plan-131）**：`mechanism_dossier.state_changes` 识别 `ptr->field` 写入/复合赋值，`append/delete/clear/close/free` 调用计入状态变更；补单测，5 语料接口改动后复核基线全部 0 失败门禁。
