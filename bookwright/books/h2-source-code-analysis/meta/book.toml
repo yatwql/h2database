@@ -212,6 +212,7 @@ book_vocabulary = [
     "org.h2",
     "org/h2",
 ]
+template_version = 8
 
 [cover]
 # 封面「源代码信息」表的行名。数值不写在这里：cover_stats 从源清单与两棵树测量后
