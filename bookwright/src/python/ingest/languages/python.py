@@ -4,8 +4,10 @@
 from __future__ import annotations
 
 import ast
+import io
 import os
 import re
+import tokenize
 
 from ingest.languages._base import Analyzer, Module, Unit, first_sentence
 from ingest.languages._syntax import clip_text
@@ -38,12 +40,19 @@ def _rule_comments(text: str) -> list[dict]:
                 blocks.append((start, clip_text(joined, INVARIANT_LIMIT)))
             block = []
 
+    comment_lines: dict[int, str] = {}
+    try:
+        for tok in tokenize.generate_tokens(io.StringIO(text).readline):
+            if tok.type == tokenize.COMMENT:
+                comment_lines[tok.start[0]] = tok.string.lstrip("#").strip()
+    except (IndentationError, tokenize.TokenError):
+        comment_lines = {}
     for lineno, raw in enumerate(text.split("\n"), start=1):
         line = raw.strip()
-        if line.startswith("#"):
+        if lineno in comment_lines and line.startswith("#"):
             if not block:
                 start = lineno
-            block.append(line.lstrip("#").strip())
+            block.append(comment_lines[lineno])
         else:
             flush()
     flush()
