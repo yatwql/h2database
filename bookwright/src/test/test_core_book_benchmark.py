@@ -6,6 +6,7 @@ from __future__ import annotations
 import json
 import os
 import tempfile
+import types
 import unittest
 
 import _fixture
@@ -123,9 +124,7 @@ class BookBenchmarkTest(unittest.TestCase):
         shape = metrics["shape"]
         self.assertEqual(shape["chapters"], 2)
         self.assertGreater(shape["nonblank_per_chapter"], 0)
-        self.assertEqual(
-            shape["level2_per_chapter"], round(metrics["counts"]["level2"] / 2, 2)
-        )
+        self.assertEqual(shape["level2_per_chapter"], round(metrics["counts"]["level2"] / 2, 2))
         self.assertIn("fences_per_chapter", shape)
         self.assertIn("level3_per_chapter", shape)
         self.assertIn("table_rows_per_chapter", shape)
@@ -290,6 +289,49 @@ class BookBenchmarkTest(unittest.TestCase):
         self.assertFalse(payload["gates"]["config_schema"]["ok"])
         self.assertIn("config_schema", {item["gate"] for item in payload["failures"]})
         self.assertTrue(any("gate config_schema failed" in gap for gap in payload["gaps"]))
+
+    def test_scaffold_work_root_failure_exits_two_without_traceback(self):
+        src = os.path.join(self.tmp.name, "blocked-src")
+        _write(os.path.join(src, "Main.java"), "class Main {}\n")
+        work_root = os.path.join(self.tmp.name, "blocked-root")
+        _write(work_root, "not a directory\n")
+        code, text = _fixture.run_inproc(
+            self.root,
+            "core/book_benchmark.py",
+            "--scaffold",
+            "--source",
+            src,
+            "--work-root",
+            work_root,
+        )
+        self.assertEqual(code, 2, text)
+        self.assertIn("cannot create work root", text)
+        self.assertNotIn("Traceback", text)
+
+    def test_scaffold_invalid_target_cleanup_keeps_tool_error(self):
+        base_path = os.path.join(self.root, "data", "config", "base.json")
+        with open(base_path, encoding="utf-8") as handle:
+            base = json.load(handle)
+        base.setdefault("paths", {})["books"] = "volumes"
+        _write(base_path, json.dumps(base, ensure_ascii=False, indent=2))
+        module = _fixture.load_module(self.root, "book_benchmark", sub="core")
+        src = os.path.join(self.tmp.name, "cleanup-src")
+        _write(os.path.join(src, "Main.java"), "class Main {}\n")
+        work_root = os.path.join(self.root, "volumes")
+        target = os.path.join(work_root, "broken")
+        args = types.SimpleNamespace(
+            source=src,
+            work_root=work_root,
+            slug="broken",
+            language="",
+            title="",
+            package_prefix="",
+        )
+        with self.assertRaises(module._errors.ToolError) as caught:
+            module._scaffold_book(args)
+        self.assertEqual(caught.exception.exit_code, 2)
+        self.assertIn(f"target {target} is not a book container", caught.exception.message)
+        self.assertFalse(os.path.exists(target))
 
     def test_scaffold_and_deterministic_generation_run_end_to_end(self):
         src = os.path.join(self.tmp.name, "gen-src")
