@@ -4838,3 +4838,10 @@ MVSecondaryIndex.find(session, searchRow)
 
 > 本文档基于 H2 Database 源码 (master branch, commit c39970fff) 撰写。
 > 所有路径均相对于 `org/h2/`。
+
+<!-- type-index:start -->
+本章公开类型的源码范围索引：
+
+- `org.h2.command`：`Command`（`Command.java:35-480`）、`CommandContainer`（`CommandContainer.java:40-308`）、`CommandInterface`（`CommandInterface.java:18-671`）、`CommandRemote`（`CommandRemote.java:36-477`）、`Parser`（`Parser.java:427-9899`）、`ParserBase`（`ParserBase.java:44-817`）、`Prepared`（`Prepared.java:28-530`）、`QueryScope`、`Token`（`Token.java:23-780`）、`Tokenizer`
+- `org.h2.command.query`：`AllColumnsForPlan`、`ForUpdate`（`ForUpdate.java:15-143`）、`Query`（`Query.java:58-1302`）、`QueryOrderBy`（`QueryOrderBy.java:14-58`）、`Select`（`Select.java:80-2104`）、`SelectGroups`（`SelectGroups.java:45-488`）、`SelectListColumnResolver`（`SelectListColumnResolver.java:29-109`）、`SelectUnion`（`SelectUnion.java:33-504`）、`TableValueConstructor`（`TableValueConstructor.java:38-435`）
+<!-- type-index:end -->

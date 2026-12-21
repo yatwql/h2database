@@ -476,7 +476,7 @@ SessionLocal 同时负责锁管理，但锁有两级。表级锁归 `MVTable`：
 > **参考**: H2 官方文档《Architecture》(`h2/src/docsrc/html/architecture.html#command`)
 > 官方说明：Parser 直接生成命令执行对象（无中间 IR），然后在命令上运行优化步骤。
 
-两个模板方法的默认实现都是“用错了就报错”。实际行为由 `Select`、`Insert` 等子类覆盖一个（`Insert` 的 DML 路径见第 7 章）：
+两个模板方法的默认实现都是“用错了就报错”。实际行为由第4章的 `Select`、`Insert` 等子类覆盖一个（`Insert` 的 DML 路径见第 7 章）：
 
 ```java
 // Prepared.java:226-253
@@ -1677,7 +1677,7 @@ java.nio.channels.FileChannel → 操作系统 VFS
   └───────────────────┘  └───────────────┘  └─────────────┘  └─────────────────┘
 ```
 
-如图 3-34 所示，FilePath 系列采用了**策略模式 + 装饰器模式**的组合：FilePath 是文件读写的统一入口。FilePathDisk 是直接落到本地文件系统的实现。FilePathEncrypt 在它外面加一层加解密。`FilePath` 定义了统一的文件操作接口，
+如图 3-34 所示，FilePath 系列采用了**策略模式 + 装饰器模式**的组合：FilePath 是文件读写的统一入口。第9章的 FilePathDisk 是直接落到本地文件系统的实现。FilePathEncrypt 在它外面加一层加解密。`FilePath` 定义了统一的文件操作接口，
 各种具体实现提供了不同的后端策略。`FilePathEncrypt` 是装饰器模式的典型应用——它在不改变 FilePath 接口的前提下。透明地为文件 I/O 添加了 AES 加解密功能。当用户指定加密数据库时，
 H2 在初始化文件通道时创建 `FilePathEncrypt` 实例。此时，`FilePathEncrypt` 内部包装的是 `FilePathDisk`。每次读写操作时，`FilePathEncrypt` 在数据到达磁盘之前完成加解密，对上层完全透明。
 
@@ -1984,7 +1984,7 @@ FilePathEncrypt 在每次 I/O 操作时
     └── 写: 明文 → AES.encrypt → 写入 FileChannel
 ```
 
-如图 3-42 所示，加密对上层完全透明。`FilePathEncrypt` 作为 `FilePath` 的装饰器。在 I/O 通道层面完成加解密。存储层和引擎层无需任何修改。加密与认证的全流程如图 3-41 所示。
+如图 3-42 所示，加密对上层完全透明。第9章的 `FilePathEncrypt` 作为 `FilePath` 的装饰器。在 I/O 通道层面完成加解密。存储层和引擎层无需任何修改。加密与认证的全流程如图 3-41 所示。
 
 **图 3-42: 认证与加密的安全架构**
 
@@ -2026,7 +2026,7 @@ FilePathEncrypt 在每次 I/O 操作时
 ```
 
 如图 3-42 所示，安全架构分为三层：认证层验证用户身份，授权层控制数据访问权限，加密层保护静态数据。认证使用 SHA-256 加盐哈希存储密码，防止彩虹表攻击。加密使用 AES/CBC 模式，每个 128 位块独立加密，
-密钥通过用户提供的密码短语派生。`FilePathEncrypt` 作为装饰器位于 I/O 栈中。加解密过程对上层完全透明——存储层和引擎层感知不到加密的存在。`Authenticator` 采用策略模式。允许用户自定义认证逻辑（如集成 LDAP 或 OAuth）。
+密钥通过用户提供的密码短语派生。第9章的 `FilePathEncrypt` 作为装饰器位于 I/O 栈中。加解密过程对上层完全透明——存储层和引擎层感知不到加密的存在。`Authenticator` 采用策略模式。允许用户自定义认证逻辑（如集成 LDAP 或 OAuth）。
 
 ---
 
@@ -2674,3 +2674,10 @@ ResultSet rs = stat.executeQuery("SELECT * FROM test WHERE id = 1");
 - 本书第2章《分层模块划分》 — 各层的抽象职责与交互关系
 - 本书第4-5章《核心模块与流程》 — Command/Expression 模块的详细分析
 - 本书第9章《持久化引擎深度解析》 — MVStore 和 FileSystem 层的深入分析
+
+<!-- type-index:start -->
+本章公开类型的源码范围索引：
+
+- `org.h2.api`：`Aggregate`（`Aggregate.java:15-74`）、`AggregateFunction`（`AggregateFunction.java:20-83`）、`CredentialsValidator`（`CredentialsValidator.java:18-50`）、`DatabaseEventListener`（`DatabaseEventListener.java:17-129`）、`ErrorCode`（`ErrorCode.java:27-2393`）、`H2Type`（`H2Type.java:17-338`）、`Interval`（`Interval.java:17-652`）、`IntervalQualifier`（`IntervalQualifier.java:11-363`）、`JavaObjectSerializer`（`JavaObjectSerializer.java:14-48`）、`TableEngine`（`TableEngine.java:17-44`）、`Trigger`（`Trigger.java:14-118`）、`UserToRolesMapper`（`UserToRolesMapper.java:21-54`）
+- `org.h2.schema`：`Constant`（`Constant.java:18-72`）、`Domain`（`Domain.java:26-266`）、`FunctionAlias`（`FunctionAlias.java:50-611`）、`InformationSchema`、`MetaSchema`（`MetaSchema.java:20-117`）、`Schema`（`Schema.java:39-886`）、`SchemaObject`（`SchemaObject.java:13-63`）、`Sequence`（`Sequence.java:22-607`）、`TriggerObject`（`TriggerObject.java:38-580`）、`UserAggregate`（`UserAggregate.java:25-144`）、`UserDefinedFunction`（`UserDefinedFunction.java:13-43`）
+<!-- type-index:end -->

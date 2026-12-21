@@ -5115,3 +5115,10 @@ EXPLAIN 输出的注释部分是理解 H2 执行计划的关键。注释格式�
 - 本书第6章§6.16《Optimizer — 查询优化器》 — 优化器连接顺序选择算法
 - 本书第6章§6.18《Parser — 递归下降解析》 — SQL 解析的底层实现
 - 本书第5章§5.1-5.4 — DML 流程入口与 Command 层的关系
+
+<!-- type-index:start -->
+本章公开类型的源码范围索引：
+
+- `org.h2.expression.analysis`：`DataAnalysisOperation`（`DataAnalysisOperation.java:29-577`）、`PartitionData`、`Window`（`Window.java:28-366`）、`WindowFrame`（`WindowFrame.java:28-905`）、`WindowFrameBound`（`WindowFrameBound.java:15-179`）、`WindowFrameBoundType`（`WindowFrameBoundType.java:11-65`）、`WindowFrameExclusion`（`WindowFrameExclusion.java:11-73`）、`WindowFrameUnits`（`WindowFrameUnits.java:11-51`）、`WindowFunction`（`WindowFunction.java:29-573`）、`WindowFunctionType`（`WindowFunctionType.java:11-152`）
+- `org.h2.table`：`Column`（`Column.java:40-906`）、`ColumnResolver`（`ColumnResolver.java:17-146`）、`ColumnTemplate`（`ColumnTemplate.java:15-76`）、`CTE`（`CTE.java:23-140`）、`DataChangeDeltaTable`（`DataChangeDeltaTable.java:21-155`）、`DerivedTable`（`DerivedTable.java:24-126`）、`DualTable`（`DualTable.java:16-90`）、`FunctionTable`（`FunctionTable.java:17-86`）、`IndexColumn`（`IndexColumn.java:16-208`）、`IndexHints`（`IndexHints.java:21-78`）、`InformationSchemaTable`（`InformationSchemaTable.java:78-3376`）、`InformationSchemaTableLegacy`（`InformationSchemaTableLegacy.java:81-2404`）、`MaterializedView`（`MaterializedView.java:26-271`）、`MetaTable`（`MetaTable.java:32-351`）、`QueryExpressionTable`（`QueryExpressionTable.java:35-348`）、`RangeTable`（`RangeTable.java:23-198`）、`ShadowTable`（`ShadowTable.java:16-64`）、`Table`（`Table.java:52-1497`）、`TableBase`（`TableBase.java:24-173`）、`TableFilter`（`TableFilter.java:47-1407`）、`TableLink`（`TableLink.java:48-765`）、`TableLinkConnection`（`TableLinkConnection.java:19-182`）、`TableSynonym`（`TableSynonym.java:20-140`）、`TableType`（`TableType.java:11-69`）、`TableValueConstructorTable`（`TableValueConstructorTable.java:20-90`）、`TableView`（`TableView.java:35-396`）、`VirtualConstructedTable`（`VirtualConstructedTable.java:17-61`）、`VirtualTable`（`VirtualTable.java:21-120`）
+<!-- type-index:end -->

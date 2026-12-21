@@ -3049,3 +3049,19 @@ MVStore 的文件加密使用 XTS-AES 模式，这是一种专为存储加密设
 - 本书第10章《锁实现与并发控制》 — 并发访问与事务隔离
 
 ---
+
+<!-- type-index:start -->
+本章公开类型的源码范围索引：
+
+- `org.h2.store.fs`：`FakeFileChannel`（`FakeFileChannel.java:19-130`）、`FileBase`（`FileBase.java:19-110`）、`FileBaseDefault`（`FileBaseDefault.java:16-84`）、`FilePath`（`FilePath.java:24-376`）、`FilePathWrapper`（`FilePathWrapper.java:18-188`）、`FileUtils`（`FileUtils.java:33-509`）、`Recorder`
+- `org.h2.store.fs.async`：`FilePathAsync`（`FilePathAsync.java:16-44`）
+- `org.h2.store.fs.disk`：`FilePathDisk`（`FilePathDisk.java:53-549`）
+- `org.h2.store.fs.encrypt`：`FileEncrypt`（`FileEncrypt.java:24-318`）、`FilePathEncrypt`（`FilePathEncrypt.java:21-139`）
+- `org.h2.store.fs.mem`：`FilePathMem`（`FilePathMem.java:20-244`）、`FilePathMemLZF`（`FilePathMemLZF.java:11-40`）
+- `org.h2.store.fs.niomapped`：`FilePathNioMapped`（`FilePathNioMapped.java:16-44`）
+- `org.h2.store.fs.niomem`：`FilePathNioMem`（`FilePathNioMem.java:20-240`）、`FilePathNioMemLZF`（`FilePathNioMemLZF.java:11-54`）
+- `org.h2.store.fs.rec`：`FilePathRec`（`FilePathRec.java:18-137`）
+- `org.h2.store.fs.retry`：`FilePathRetryOnInterrupt`（`FilePathRetryOnInterrupt.java:17-52`）
+- `org.h2.store.fs.split`：`FilePathSplit`（`FilePathSplit.java:25-267`）
+- `org.h2.store.fs.zip`：`FilePathZip`（`FilePathZip.java:24-277`）
+<!-- type-index:end -->

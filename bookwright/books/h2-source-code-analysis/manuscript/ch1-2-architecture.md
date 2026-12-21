@@ -1076,8 +1076,8 @@ Command 层负责 SQL 解析、预处理和执行调度。这是从 SQL 文本�
 └───────────────────────────────────────────────────┘
 ```
 
-`Parser` 约 9300 行，是最大的单体类（`org/h2/command/Parser.java`）。Parser 采用手写递归下降解析器（无解析器生成器）解析 SQL 文本。
-解析产物是 `Prepared` 子类（`Select`、`Insert`、`CreateTable` 等）。`CommandContainer` 包装了 `Prepared`。它实现了 `CommandInterface`。解析器没有使用任何外部库。
+`Parser` 约 9300 行，是最大的单体类（`org/h2/command/Parser.java`）。Parser 采用手写递归下降解析器（无解析器生成器）解析 SQL 文本；这条解析链路是指把 SQL 文本转成可执行语句的固定流程。
+解析产物是第4章的 `Prepared` 子类（`Select`、`Insert` 等，DDL 的 `CreateTable` 见第7章）。`CommandContainer` 包装了 `Prepared`，实现了 `CommandInterface`；解析器没有使用任何外部库。
 甚至没有使用 `java.util.regex`——所有词法分析都是逐字符进行的。
 
 如图 2-7 所示，`Prepared.update()` 和 `Prepared.query()` 模板方法定义了执行生命周期：锁获取 → 权限检查 → 执行 → 提交/回滚（`org/h2/command/Prepared.java:367`）。`Prepared` 类及其子类的继承层次构成了 H2 中 SQL 语句的完整语义模型。
@@ -1243,7 +1243,7 @@ H2 的 Parser 设计特色之一是**无需任何解析器生成器**。所有�
 N元（`OperationN`）及特殊节点（`Subquery`、`SearchedCase`等）。Expression 的求值采用经典的**组合模式**：每个表达式节点递归调用子节点的 `getValue()` 方法。求值因此自底向上完成。
 
 如图 2-9 所示，
-条件表达式使用 `ConditionAndOrN` 支持多个条件 AND/OR 的短路求值。聚合函数通过 `AbstractAggregate` 统一管理分组逻辑：Aggregate 是聚合函数实现的共同基类。窗口函数在 `DataAnalysisOperation` 基类中实现了通用的窗口帧计算框架。
+条件表达式使用第7章的 `ConditionAndOrN` 支持多个条件 AND/OR 的短路求值。聚合函数通过 `AbstractAggregate` 统一管理分组逻辑：Aggregate 是聚合函数实现的共同基类。窗口函数在 `DataAnalysisOperation` 基类中实现了通用的窗口帧计算框架。
 
 **图 2-9: Expression 核心接口与三层求值流程**
 
@@ -2536,7 +2536,7 @@ MVStore 的引入不仅仅是性能的提升。更重要的是，
   所以 2.4 的对照要读成「已经完成的迁移」，不能当成一个可切换的开关。
 
 - **误区**：依赖矩阵是编译器保证的，越层调用根本写不出来。
-  **为什么**：没有 `module-info`，所有包在同一个 jar 里互相可见，矩阵是梳理出来的约定。反例就在存储引擎层：`MVDelegateIndex` 直接 import 了 SQL 层的 `AllColumnsForPlan`（`MVDelegateIndex.java:10`）。
+  **为什么**：没有 `module-info`，所有包在同一个 jar 里互相可见，矩阵是梳理出来的约定。反例就在存储引擎层：`MVDelegateIndex` 直接 import 了 SQL 层第4章的 `AllColumnsForPlan`（`MVDelegateIndex.java:10`）。
   所以发现越层引用靠评审与检查脚本，不靠编译失败。
 
 ## 2.7 延伸思考
@@ -2665,3 +2665,24 @@ MVStore 的引入不仅仅是性能的提升。更重要的是，
 | --- | --- |
 | `org.h2` | 第1章《H2 总体架构》 |
 <!-- /generated -->
+
+<!-- type-index:start -->
+本章公开类型的源码范围索引：
+
+- `org.h2.bnf`：`Bnf`（`Bnf.java:28-452`）、`BnfVisitor`（`BnfVisitor.java:13-82`）、`Rule`（`Rule.java:13-51`）、`RuleElement`（`RuleElement.java:15-120`）、`RuleExtension`（`RuleExtension.java:13-62`）、`RuleFixed`（`RuleFixed.java:13-257`）、`RuleHead`（`RuleHead.java:11-49`）、`RuleList`（`RuleList.java:16-106`）、`RuleOptional`（`RuleOptional.java:13-65`）、`RuleRepeat`（`RuleRepeat.java:13-74`）、`Sentence`（`Sentence.java:20-318`）
+- `org.h2.bnf.context`：`DbColumn`（`DbColumn.java:16-132`）、`DbContents`（`DbContents.java:24-316`）、`DbContextRule`（`DbContextRule.java:26-476`）、`DbProcedure`（`DbProcedure.java:19-117`）、`DbSchema`（`DbSchema.java:24-201`）、`DbTableOrView`（`DbTableOrView.java:18-132`）
+- `org.h2.compress`：`CompressDeflate`（`CompressDeflate.java:27-122`）、`CompressLZF`（`CompressLZF.java:86-558`）、`CompressNo`（`CompressNo.java:13-50`）、`Compressor`（`Compressor.java:12-80`）、`LZFInputStream`、`LZFOutputStream`
+- `org.h2.constraint`：`Constraint`（`Constraint.java:24-251`）、`ConstraintActionType`（`ConstraintActionType.java:11-79`）、`ConstraintCheck`（`ConstraintCheck.java:27-191`）、`ConstraintDomain`（`ConstraintDomain.java:33-269`）、`ConstraintReferential`（`ConstraintReferential.java:33-654`）、`ConstraintUnique`（`ConstraintUnique.java:23-193`）、`DomainColumnResolver`（`DomainColumnResolver.java:17-89`）
+- `org.h2.engine`：`CastDataProvider`（`CastDataProvider.java:15-68`）、`Comment`（`Comment.java:15-123`）、`ConnectionInfo`（`ConnectionInfo.java:33-833`）、`Constants`、`Database`（`Database.java:98-2665`）、`DbObject`（`DbObject.java:20-365`）、`Engine`（`Engine.java:33-475`）、`GeneratedKeysMode`（`GeneratedKeysMode.java:13-78`）、`IsolationLevel`（`IsolationLevel.java:15-177`）、`MetaRecord`（`MetaRecord.java:24-238`）、`Mode`（`Mode.java:21-796`）、`NullsDistinct`（`NullsDistinct.java:14-61`）、`Procedure`（`Procedure.java:14-46`）、`QueryStatisticsData`（`QueryStatisticsData.java:19-200`）、`Right`（`Right.java:17-208`）、`RightOwner`（`RightOwner.java:26-320`）、`Role`（`Role.java:16-96`）、`Session`（`Session.java:22-326`）、`SessionLocal`（`SessionLocal.java:77-2261`）、`SessionRemote`（`SessionRemote.java:54-1121`）、`Setting`（`Setting.java:14-91`）、`SettingsBase`（`SettingsBase.java:21-155`）、`SysProperties`（`SysProperties.java:32-474`）、`User`（`User.java:24-266`）、`UserBuilder`（`UserBuilder.java:10-46`）
+- `org.h2.fulltext`：`FullText`（`FullText.java:46-1213`）、`FullTextLucene`（`FullTextLucene.java:64-871`）、`IndexInfo`
+- `org.h2.jdbcx`：`JdbcConnectionPool`（`JdbcConnectionPool.java:66-424`）、`JdbcConnectionPoolBackwardsCompat`、`JdbcDataSource`（`JdbcDataSource.java:62-481`）、`JdbcDataSourceBackwardsCompat`、`JdbcDataSourceFactory`（`JdbcDataSourceFactory.java:24-114`）、`JdbcXAConnection`（`JdbcXAConnection.java:34-527`）、`JdbcXid`（`JdbcXid.java:18-107`）
+- `org.h2.jmx`：`DatabaseInfo`（`DatabaseInfo.java:30-258`）、`DatabaseInfoMBean`（`DatabaseInfoMBean.java:14-130`）、`DocumentedMBean`（`DocumentedMBean.java:21-105`）
+- `org.h2.message`：`DbException`（`DbException.java:45-824`）、`Trace`（`Trace.java:17-373`）、`TraceObject`（`TraceObject.java:19-422`）、`TraceSystem`（`TraceSystem.java:36-422`）、`TraceWriterAdapter`（`TraceWriterAdapter.java:24-100`）
+- `org.h2.mode`：`DefaultNullOrdering`（`DefaultNullOrdering.java:15-117`）、`FormatTokenEnum`、`FunctionInfo`、`FunctionsDB2Derby`（`FunctionsDB2Derby.java:21-94`）、`FunctionsLegacy`（`FunctionsLegacy.java:19-88`）、`FunctionsMSSQLServer`（`FunctionsMSSQLServer.java:30-190`）、`FunctionsMySQL`（`FunctionsMySQL.java:35-295`）、`FunctionsOracle`（`FunctionsOracle.java:24-160`）、`FunctionsPostgreSQL`（`FunctionsPostgreSQL.java:41-435`）、`ModeFunction`（`ModeFunction.java:23-246`）、`OnDuplicateKeyValues`（`OnDuplicateKeyValues.java:20-84`）、`PgCatalogSchema`、`PgCatalogTable`（`PgCatalogTable.java:40-724`）、`Regclass`（`Regclass.java:25-107`）、`ToDateParser`（`ToDateParser.java:22-398`）
+- `org.h2.security`：`AES`（`AES.java:14-341`）、`BlockCipher`（`BlockCipher.java:11-64`）、`CipherFactory`（`CipherFactory.java:44-314`）、`Fog`（`Fog.java:16-92`）、`SecureFileStore`（`SecureFileStore.java:20-135`）、`SHA256`（`SHA256.java:21-177`）、`SHA3`（`SHA3.java:17-307`）、`XTEA`（`XTEA.java:18-169`）
+- `org.h2.security.auth`：`AuthConfigException`、`AuthenticationException`、`AuthenticationInfo`（`AuthenticationInfo.java:14-103`）、`Authenticator`（`Authenticator.java:14-48`）、`AuthenticatorFactory`（`AuthenticatorFactory.java:11-31`）、`ConfigProperties`（`ConfigProperties.java:17-132`）、`Configurable`（`Configurable.java:11-28`）、`DefaultAuthenticator`（`DefaultAuthenticator.java:53-426`）、`H2AuthConfig`（`H2AuthConfig.java:14-112`）、`H2AuthConfigXml`（`H2AuthConfigXml.java:26-170`）、`HasConfigProperties`（`HasConfigProperties.java:13-28`）、`PropertyConfig`（`PropertyConfig.java:11-51`）、`RealmConfig`（`RealmConfig.java:14-78`）、`UserToRolesMapperConfig`（`UserToRolesMapperConfig.java:16-62`）
+- `org.h2.security.auth.impl`：`AssignRealmNameRole`（`AssignRealmNameRole.java:26-74`）、`JaasCredentialsValidator`（`JaasCredentialsValidator.java:32-117`）、`LdapCredentialsValidator`（`LdapCredentialsValidator.java:32-128`）、`StaticRolesMapper`（`StaticRolesMapper.java:27-78`）、`StaticUserCredentialsValidator`（`StaticUserCredentialsValidator.java:25-101`）
+- `org.h2.server`：`Service`（`Service.java:16-110`）、`ShutdownHandler`（`ShutdownHandler.java:11-28`）、`TcpServer`（`TcpServer.java:41-568`）、`TcpServerThread`（`TcpServerThread.java:54-789`）
+- `org.h2.server.pg`：`PgServer`（`PgServer.java:37-533`）
+- `org.h2.server.web`：`ConnectionInfo`（`ConnectionInfo.java:15-81`）、`DbStarter`（`DbStarter.java:24-117`）、`JakartaDbStarter`（`JakartaDbStarter.java:24-117`）、`JakartaWebServlet`（`JakartaWebServlet.java:29-210`）、`PageParser`（`PageParser.java:20-377`）、`WebApp`（`WebApp.java:73-1939`）、`WebServer`（`WebServer.java:53-1053`）、`WebServlet`（`WebServlet.java:29-210`）
+<!-- type-index:end -->
