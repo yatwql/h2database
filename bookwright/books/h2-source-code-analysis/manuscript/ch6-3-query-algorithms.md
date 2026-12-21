@@ -193,26 +193,7 @@
 
 策略只由表数量决定：1 张表直接试、不超过 7 张全排列、再多就用贪心加遗传。
 
-策略的选择只取决于表数量，`calculateBestPlan()` 是这一判断的入口：
-
-```java
-// Optimizer.java:78-92
-    private void calculateBestPlan(boolean isSelectCommand) {
-        cost = -1;
-        if (filters.length == 1) {
-            testPlan(filters, isSelectCommand);
-        } else {
-            startNs = System.nanoTime();
-            if (filters.length <= MAX_BRUTE_FORCE_FILTERS) {
-                calculateBruteForceAll(isSelectCommand);
-            } else {
-                calculateBruteForceSome(isSelectCommand);
-                random = new Random(0);
-                calculateGenetic(isSelectCommand);
-            }
-        }
-    }
-```
+策略的选择只取决于表数量，`calculateBestPlan()` 的判定逻辑见 §6.8.1。
 
 `MAX_BRUTE_FORCE_FILTERS` 以下是全排列。以上先暴力部分再贪心补全，最后再用遗传算法搜一轮。如图 6-68 所示。
 
