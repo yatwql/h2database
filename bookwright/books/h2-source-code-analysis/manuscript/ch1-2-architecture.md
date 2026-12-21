@@ -526,11 +526,11 @@ H2 在极小的体积内提供了完整的关系数据库能力：全面 SQL 支
 
 <!-- generated:deps -->
 
-下表按源码中的 `import` 统计给出包间依赖，规模即耦合强度；重构时优先看右侧出现频次最高的包。
+下表把本仓项目内包依赖与标准库/第三方导入分开列出。项目内依赖参与反向依赖与改动传播判断，外部导入只说明运行依赖；括号内数字为 import 出现次数。
 
-| 包 | 依赖（前 4） |
-| --- | --- |
-| `org.h2.engine` | `org.h2`, `org.h2.command`, `org.h2.mvstore`, `org.h2.jdbc` |
+| 包 | 项目内依赖（前 4） | 外部依赖（前 4，标准库/第三方） |
+| --- | --- | --- |
+| `org.h2.engine` | `org.h2`, `org.h2.command`, `org.h2.mvstore`, `org.h2.jdbc` | — |
 <!-- /generated -->
 
 ## 1.5 常见误区
@@ -2104,12 +2104,14 @@ JDBC  ──→ Engine ──→ Command ──→ Expression
 
 <!-- generated:api -->
 
-把 1 个包的关键入口与源码位置对应起来，共 3 条坐标，行号由脚本核验。
+本章范围内共 11 个公开入口，分布在 1 个类型或函数中；下面先列 6 项作为阅读起点，完整入口与源码坐标见 §2.8.3。
 
-| 入口 | 源码坐标 |
-| --- | --- |
-| `Driver.acceptsURL()` | `org/h2/Driver.java:76` |
-| `Driver.connect()` | `org/h2/Driver.java:55` |
+- `Driver.acceptsURL()` — `org/h2/Driver.java:76`
+- `Driver.connect()` — `org/h2/Driver.java:55`
+- `Driver.getMajorVersion()` — `org/h2/Driver.java:95`
+- `Driver.getMinorVersion()` — `org/h2/Driver.java:106`
+- `Driver.getParentLogger()` — `org/h2/Driver.java:138`
+- `Driver.getPropertyInfo()` — `org/h2/Driver.java:119`
 <!-- /generated -->
 
 ## 2.3 各层关键接口
@@ -2580,30 +2582,33 @@ MVStore 的引入不仅仅是性能的提升。更重要的是，
 
 <!-- generated:type-list -->
 
-本章抽样类型按包分组，共 1 行；规模与公开方法数是阅读优先级的第一信号。
+下表按核心单元种类分开计数（类型 / 函数 / 常量，与 §2.7 的候选单元表同源）。公开入口数列与 §2.8.3 的入口清单一致。
 
-| 类型 | 包 | 行数 | 公开方法 |
-| --- | --- | --- | --- |
-| `Driver` | `org.h2` | 205 | 11 |
+| 包 | 类型 | 函数 | 常量 | 公开入口 |
+| --- | --- | --- | --- | --- |
+| `org.h2` | 1 | 0 | 0 | 11 |
 <!-- /generated -->
 
 <!-- generated:coords -->
 
-本章主责包中 6 个公开入口的坐标全部列出，按类聚簇，可直接跳转阅读。
+本章范围内共 11 个公开入口，按类型顺序列出前 11 项入口与源码坐标；完整索引按覆盖矩阵核对。
 
-| 入口 | 源码坐标 |
-| --- | --- |
-| `Driver.acceptsURL()` | `org/h2/Driver.java:76` |
-| `Driver.connect()` | `org/h2/Driver.java:55` |
-| `Driver.getMajorVersion()` | `org/h2/Driver.java:95` |
-| `Driver.getMinorVersion()` | `org/h2/Driver.java:106` |
-| `Driver.getParentLogger()` | `org/h2/Driver.java:138` |
-| `Driver.getPropertyInfo()` | `org/h2/Driver.java:119` |
+- `Driver.acceptsURL()` — `org/h2/Driver.java:76`
+- `Driver.connect()` — `org/h2/Driver.java:55`
+- `Driver.getMajorVersion()` — `org/h2/Driver.java:95`
+- `Driver.getMinorVersion()` — `org/h2/Driver.java:106`
+- `Driver.getParentLogger()` — `org/h2/Driver.java:138`
+- `Driver.getPropertyInfo()` — `org/h2/Driver.java:119`
+- `Driver.jdbcCompliant()` — `org/h2/Driver.java:130`
+- `Driver.load()` — `org/h2/Driver.java:146`
+- `Driver.setDefaultConnection()` — `org/h2/Driver.java:178`
+- `Driver.setThreadContextClassLoader()` — `org/h2/Driver.java:190`
+- `Driver.unload()` — `org/h2/Driver.java:161`
 <!-- /generated -->
 
 <!-- generated:failure -->
 
-`org.h2` 1 个包共 4 条失败入口（`throw` 2 条、声明 `throws` 2 条）。下表全部列出。触发点一列过长时按词截断，以 `…` 结尾。
+本章源码切片来自 `org.h2` 1 个包共 4 条失败入口（`throw` 2 条、声明 `throws` 2 条）。下表全部列出。
 
 | 类型 | 抛出方式 | 触发点 | 源码坐标 |
 | --- | --- | --- | --- |
@@ -2615,12 +2620,10 @@ MVStore 的引入不仅仅是性能的提升。更重要的是，
 
 <!-- generated:paths -->
 
-本章主责包中，从公开方法出发能沿本仓代码走通的调用链 6 条（按跳数降序，下表取 6 条）。只列以业务流程为终点的链：以异常工厂或纯工具类收尾的、以及同一入口重复抵达同一终点的，都不进表。每一跳都在源码里，断链处标为静态解析中断，不猜目标。
+本章主责包中，从记录到的入口方法出发能沿本仓代码走通的调用链 4 条（按跳数降序，下表取 4 条）。
 
 | 入口 | 关键一跳/终点 | 跳数 | 终点坐标 |
 | --- | --- | --- | --- |
-| `acceptsURL` · `org/h2/Driver.java:76` | 静态解析中断于 `DEFAULT_CONNECTION.get` | 0 | — |
-| `connect` · `org/h2/Driver.java:55` | 静态解析中断于 `DEFAULT_CONNECTION.get` | 0 | — |
 | `load` · `org/h2/Driver.java:141` | 静态解析中断于 `DriverManager.registerDriver` | 0 | — |
 | `setDefaultConnection` · `org/h2/Driver.java:171` | 静态解析中断于 `DEFAULT_CONNECTION.remove` | 0 | — |
 | `setDefaultConnection` · `org/h2/Driver.java:171` | 静态解析中断于 `DEFAULT_CONNECTION.set` | 0 | — |
@@ -2654,7 +2657,7 @@ MVStore 的引入不仅仅是性能的提升。更重要的是，
 
 <!-- generated:cross-index -->
 
-本章引用但不展开的包，按下面这张表跳到主责章节阅读。
+第2章引用或共享的包如下；
 
 | 包 | 主责章节 |
 | --- | --- |

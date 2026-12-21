@@ -343,7 +343,9 @@ Page 是 B-Tree 的基本构建块。每个 Page 属于一个特定的 MVMap，�
 | `FileUtils` | 477 | 29 | This utility class contains utility functions that use the file system abstraction. |
 | `FilePath` | 353 | 28 | A path to a file. |
 | `FilePathWrapper` | 171 | 22 | The base class for wrapping / delegating file systems such as the split file system. |
-| `FakeFileChannel` | 112 | 16 | Fake file channel to use by in-memory and ZIP file systems. |
+| `FakeFileChannel` | 112 | 11 | Fake file channel to use by in-memory and ZIP file systems. |
+| `FileBase` | 92 | 8 | The base class for file implementations. |
+| `FileBaseDefault` | 69 | 4 | Default implementation of the slow operations that need synchronization because they involve the file position. |
 <!-- /generated -->
 
 ### 9.2.1 Page 字段设计
@@ -874,16 +876,14 @@ MVStore 没有传统数据库中的 Buffer Pool 页面置换机制（如 LRU）�
 
 <!-- generated:api -->
 
-把 1 个包的关键入口与源码位置对应起来，共 3 条坐标，行号由脚本核验。
+本章范围内共 94 个公开入口，分布在 7 个类型或函数中；下面先列 6 项作为阅读起点，完整入口与源码坐标见 §9.8.3。
 
-| 入口 | 源码坐标 |
-| --- | --- |
-| `FileUtils.canWrite()` | `org/h2/store/fs/FileUtils.java:317` |
-| `FileUtils.createDirectories()` | `org/h2/store/fs/FileUtils.java:372` |
-| `FilePath.canWrite()` | `org/h2/store/fs/FilePath.java:201` |
-| `FilePath.createDirectory()` | `org/h2/store/fs/FilePath.java:206` |
-| `FilePathWrapper.canWrite()` | `org/h2/store/fs/FilePathWrapper.java:72` |
-| `FilePathWrapper.createDirectory()` | `org/h2/store/fs/FilePathWrapper.java:77` |
+- `FileUtils.canWrite()` — `org/h2/store/fs/FileUtils.java:317`
+- `FileUtils.createDirectories()` — `org/h2/store/fs/FileUtils.java:372`
+- `FileUtils.createDirectory()` — `org/h2/store/fs/FileUtils.java:84`
+- `FileUtils.createFile()` — `org/h2/store/fs/FileUtils.java:96`
+- `FileUtils.createTempFile()` — `org/h2/store/fs/FileUtils.java:412`
+- `FileUtils.delete()` — `org/h2/store/fs/FileUtils.java:108`
 <!-- /generated -->
 
 ## 9.3 Chunk 文件布局
@@ -894,15 +894,11 @@ Chunk 是 MVStore 中一次性持久化写入的数据单元。每次 `store()` 
 
 <!-- generated:type-list -->
 
-本章抽样类型按包分组，共 5 行；规模与公开方法数是阅读优先级的第一信号。
+下表按核心单元种类分开计数（类型 / 函数 / 常量，与 §9.7 的候选单元表同源）。公开入口数列与 §9.8.3 的入口清单一致。
 
-| 类型 | 包 | 行数 | 公开方法 |
-| --- | --- | --- | --- |
-| `FileUtils` | `org.h2.store.fs` | 477 | 29 |
-| `FilePath` | `org.h2.store.fs` | 353 | 28 |
-| `FilePathWrapper` | `org.h2.store.fs` | 171 | 22 |
-| `FakeFileChannel` | `org.h2.store.fs` | 112 | 16 |
-| `FileBase` | `org.h2.store.fs` | 92 | 10 |
+| 包 | 类型 | 函数 | 常量 | 公开入口 |
+| --- | --- | --- | --- | --- |
+| `org.h2.store.fs` | 6 | 0 | 0 | 94 |
 <!-- /generated -->
 
 ### 9.3.1 Chunk 字段
@@ -980,7 +976,7 @@ int collectPriority;           // 垃圾回收优先级 (0=需要回收, 值越�
 
 <!-- generated:paths -->
 
-本章主责包中，从公开方法出发能沿本仓代码走通的调用链 41 条（按跳数降序，下表取 20 条）。只列以业务流程为终点的链：以异常工厂或纯工具类收尾的、以及同一入口重复抵达同一终点的，都不进表。每一跳都在源码里，断链处标为静态解析中断，不猜目标。
+本章主责包中，从记录到的入口方法出发能沿本仓代码走通的调用链 39 条（按跳数降序，下表取 20 条）。
 
 | 入口 | 关键一跳/终点 | 跳数 | 终点坐标 |
 | --- | --- | --- | --- |
@@ -1073,30 +1069,28 @@ Footer 中的 Fletcher32 校验和用于检测 chunk 是否完整写入。在 `S
 
 <!-- generated:coords -->
 
-本章主责包中 34 个公开入口的坐标，按类聚簇；下表按 20 行封顶，只列出 `org.h2.store.fs`（20 条）。其余 14 条（`org.h2.store.fs`（14 条））不在表内。
+本章范围内共 94 个公开入口，按类型顺序列出前 20 项入口与源码坐标；完整索引按覆盖矩阵核对。
 
-| 入口 | 源码坐标 |
-| --- | --- |
-| `FileUtils.canWrite()` | `org/h2/store/fs/FileUtils.java:317` |
-| `FileUtils.createDirectories()` | `org/h2/store/fs/FileUtils.java:372` |
-| `FileUtils.createDirectory()` | `org/h2/store/fs/FileUtils.java:84` |
-| `FileUtils.createFile()` | `org/h2/store/fs/FileUtils.java:96` |
-| `FileUtils.createTempFile()` | `org/h2/store/fs/FileUtils.java:412` |
-| `FileUtils.delete()` | `org/h2/store/fs/FileUtils.java:108` |
-| `FilePath.canWrite()` | `org/h2/store/fs/FilePath.java:201` |
-| `FilePath.createDirectory()` | `org/h2/store/fs/FilePath.java:206` |
-| `FilePath.createFile()` | `org/h2/store/fs/FilePath.java:132` |
-| `FilePath.createTempFile()` | `org/h2/store/fs/FilePath.java:284` |
-| `FilePath.delete()` | `org/h2/store/fs/FilePath.java:145` |
-| `FilePath.exists()` | `org/h2/store/fs/FilePath.java:139` |
-| `FilePathWrapper.canWrite()` | `org/h2/store/fs/FilePathWrapper.java:72` |
-| `FilePathWrapper.createDirectory()` | `org/h2/store/fs/FilePathWrapper.java:77` |
-| `FilePathWrapper.createFile()` | `org/h2/store/fs/FilePathWrapper.java:82` |
-| `FilePathWrapper.createTempFile()` | `org/h2/store/fs/FilePathWrapper.java:166` |
-| `FilePathWrapper.delete()` | `org/h2/store/fs/FilePathWrapper.java:87` |
-| `FilePathWrapper.exists()` | `org/h2/store/fs/FilePathWrapper.java:92` |
-| `FakeFileChannel.force()` | `org/h2/store/fs/FakeFileChannel.java:109` |
-| `FakeFileChannel.lock()` | `org/h2/store/fs/FakeFileChannel.java:34` |
+- `FileUtils.canWrite()` — `org/h2/store/fs/FileUtils.java:317`
+- `FileUtils.createDirectories()` — `org/h2/store/fs/FileUtils.java:372`
+- `FileUtils.createDirectory()` — `org/h2/store/fs/FileUtils.java:84`
+- `FileUtils.createFile()` — `org/h2/store/fs/FileUtils.java:96`
+- `FileUtils.createTempFile()` — `org/h2/store/fs/FileUtils.java:412`
+- `FileUtils.delete()` — `org/h2/store/fs/FileUtils.java:108`
+- `FileUtils.deleteRecursive()` — `org/h2/store/fs/FileUtils.java:352`
+- `FileUtils.exists()` — `org/h2/store/fs/FileUtils.java:73`
+- `FileUtils.getName()` — `org/h2/store/fs/FileUtils.java:182`
+- `FileUtils.getParent()` — `org/h2/store/fs/FileUtils.java:131`
+- `FileUtils.isAbsolute()` — `org/h2/store/fs/FileUtils.java:143`
+- `FileUtils.isDirectory()` — `org/h2/store/fs/FileUtils.java:238`
+- `FileUtils.isRegularFile()` — `org/h2/store/fs/FileUtils.java:248`
+- `FileUtils.lastModified()` — `org/h2/store/fs/FileUtils.java:213`
+- `FileUtils.modeToOptions()` — `org/h2/store/fs/FileUtils.java:455`
+- `FileUtils.move()` — `org/h2/store/fs/FileUtils.java:159`
+- `FileUtils.moveAtomicReplace()` — `org/h2/store/fs/FileUtils.java:171`
+- `FileUtils.newBufferedReader()` — `org/h2/store/fs/FileUtils.java:290`
+- `FileUtils.newDirectoryStream()` — `org/h2/store/fs/FileUtils.java:194`
+- `FileUtils.newInputStream()` — `org/h2/store/fs/FileUtils.java:276`
 <!-- /generated -->
 
 ### 9.3.3 Store Header 详细格式
@@ -1162,7 +1156,7 @@ MVStore 仍然会执行完整的校验流程。`clean` 字段只是一个提示�
 
 <!-- generated:failure -->
 
-`org.h2.store.fs` 1 个包共 76 条失败入口（`throw` 28 条、声明 `throws` 48 条）。下表按 20 行封顶、按包轮流取行（包内按源码顺序），`org.h2.store.fs`（20 条）；其余 56 条不在表内。触发点一列过长时按词截断，以 `…` 结尾。
+本章源码切片来自 `org.h2.store.fs` 1 个包共 76 条失败入口（`throw` 28 条、声明 `throws` 48 条）。`org.h2.store.fs`（20 条）；其余 56 条不在表内。
 
 | 类型 | 抛出方式 | 触发点 | 源码坐标 |
 | --- | --- | --- | --- |
@@ -1219,11 +1213,13 @@ Chunk 从创建到回收经历多个阶段，如图 9-17 所示。每个 Chunk �
 
 <!-- generated:invariants -->
 
-`org.h2.store.fs` 1 个包共 1 条不变量（注释 1 条）。注释一项由 never / always / must / 必须 / 绝不 / 只会 这组词匹配而来（`org/h2/store/fs/FileUtils.java:77` 是命中的一例）：表里是扫描命中的行，不是源码里全部的不变量。下表全部列出。内容一列过长时按词截断，以 `…` 结尾。
+本章源码切片来自 `org.h2.store.fs` 1 个包共 1 条不变量（注释 1 条）。
+注释一项由 never / always / must / 必须 / 绝不 / 只会 这组词匹配而来（`org/h2/store/fs/FileUtils.java:77` 是命中的一例）。表里是扫描命中的行，
+不是源码里全部的不变量。下表全部列出。
 
 | 类型 | 内容 | 源码坐标 |
 | --- | --- | --- |
-| 注释 | `Create a directory (all required parent directories must already exist). This method is…` | `org/h2/store/fs/FileUtils.java:77` |
+| 注释 | `Create a directory (all required parent directories must already exist). This method is similar to Java 7…` | `org/h2/store/fs/FileUtils.java:77` |
 <!-- /generated -->
 
 ### 9.3.5 Chunk 分配策略
@@ -1572,11 +1568,11 @@ MVStore 的原子提交依赖于精心设计的写入顺序和校验机制。其
 
 <!-- generated:deps -->
 
-下表按源码中的 `import` 统计给出包间依赖，规模即耦合强度；重构时优先看右侧出现频次最高的包。
+括号内数字为 import 出现次数。
 
-| 包 | 依赖（前 4） |
-| --- | --- |
-| `org.h2.store.fs` | `org.h2` |
+| 包 | 项目内依赖（前 4） | 外部依赖（前 4，标准库/第三方） |
+| --- | --- | --- |
+| `org.h2.store.fs` | `org.h2` | — |
 <!-- /generated -->
 
 ## 9.5 检查点 (Checkpoint)

@@ -316,7 +316,7 @@ unlock() 先还清自己那一份，再问「还有人在等吗」
 
 <!-- generated:paths -->
 
-本章主责包中，从公开方法出发能沿本仓代码走通的调用链 219 条（按跳数降序，下表取 20 条）。只列以业务流程为终点的链：以异常工厂或纯工具类收尾的、以及同一入口重复抵达同一终点的，都不进表。每一跳都在源码里，断链处标为静态解析中断，不猜目标。
+本章主责包中，从记录到的入口方法出发能沿本仓代码走通的调用链 45 条（按跳数降序，下表取 20 条）。
 
 | 入口 | 关键一跳/终点 | 跳数 | 终点坐标 |
 | --- | --- | --- | --- |
@@ -730,10 +730,12 @@ MVTable 支持锁升级。同一个 session 可以从共享锁升级为排他锁
 
 | 类型 | 行数 | 公开方法 | 职责 |
 | --- | --- | --- | --- |
-| `StringUtils` | 1,415 | 55 | A few String-related utility functions. |
-| `DateTimeUtils` | 1,171 | 42 | This utility class contains time conversion functions. |
-| `DateTimeTemplate` | 859 | 5 | Date-time template. |
-| `IntervalUtils` | 857 | 12 | This utility class contains interval conversion functions. |
+| `StringUtils` | 1,415 | 44 | A few String-related utility functions. |
+| `DateTimeUtils` | 1,171 | 41 | This utility class contains time conversion functions. |
+| `Utils` | 832 | 33 | This utility class contains miscellaneous functions. |
+| `JdbcUtils` | 785 | 14 | This is a utility class with JDBC helper functions. |
+| `SourceCompiler` | 609 | 14 | This class allows to convert source code to a class. |
+| `TimeZoneProvider` | 442 | 12 | Provides access to time zone API. |
 <!-- /generated -->
 
 ### 10.2.1 VersionedValue 结构
@@ -826,9 +828,11 @@ VersionedValue<V>:
 | 类型 | 行数 | 公开方法 | 职责 |
 | --- | --- | --- | --- |
 | `FileLock` | 514 | 8 | The file lock is used to lock a database so that only one process can write to it. |
-| `FileStore` | 513 | 22 | This class is an abstraction of a random access file. |
+| `FileStore` | 513 | 20 | This class is an abstraction of a random access file. |
 | `Data` | 220 | 13 | This class represents a byte buffer that contains persistent data of a page. |
-| `RecoverTester` | 176 | 3 | A tool that simulates a crash while writing to the database, and then verifies the database doesn't get corrupt. |
+| `DataHandler` | 106 | 11 | A data handler contains a number of callback methods, mostly related to CLOB and BLOB handling. |
+| `RangeReader` | 104 | 7 | Reader that reads only a specified range from the source reader. |
+| `LobStorageInterface` | 95 | 8 | A mechanism to store and retrieve lob data. |
 <!-- /generated -->
 
 ### 10.2.2 快照隔离 (Snapshot Isolation)
@@ -1176,22 +1180,14 @@ private V set(Object key, TxDecisionMaker<K,V> decisionMaker, int timeoutMillis)
 
 <!-- generated:api -->
 
-把 2 个包的关键入口与源码位置对应起来，共 6 条坐标，行号由脚本核验。
+本章范围内共 448 个公开入口，分布在 63 个类型或函数中；下面先列 6 项作为阅读起点，完整入口与源码坐标见 §10.8.3。
 
-| 入口 | 源码坐标 |
-| --- | --- |
-| `StringUtils.addAsterisk()` | `org/h2/util/StringUtils.java:283` |
-| `StringUtils.appendHex()` | `org/h2/util/StringUtils.java:1277` |
-| `DateTimeUtils.absoluteDayFromDateValue()` | `org/h2/util/DateTimeUtils.java:873` |
-| `DateTimeUtils.absoluteDayFromYear()` | `org/h2/util/DateTimeUtils.java:857` |
-| `DateTimeTemplate.format()` | `org/h2/util/DateTimeTemplate.java:178` |
-| `DateTimeTemplate.of()` | `org/h2/util/DateTimeTemplate.java:430` |
-| `FileLock.getFileLockMethod()` | `org/h2/store/FileLock.java:458` |
-| `FileLock.getUniqueId()` | `org/h2/store/FileLock.java:472` |
-| `FileStore.autoDelete()` | `org/h2/store/FileStore.java:429` |
-| `FileStore.close()` | `org/h2/store/FileStore.java:221` |
-| `Data.checkCapacity()` | `org/h2/store/Data.java:171` |
-| `Data.copyString()` | `org/h2/store/Data.java:204` |
+- `StringUtils.addAsterisk()` — `org/h2/util/StringUtils.java:283`
+- `StringUtils.appendHex()` — `org/h2/util/StringUtils.java:1277`
+- `StringUtils.appendToLength()` — `org/h2/util/StringUtils.java:1360`
+- `StringUtils.appendTwoDigits()` — `org/h2/util/StringUtils.java:1327`
+- `StringUtils.appendZeroPadded()` — `org/h2/util/StringUtils.java:1342`
+- `StringUtils.arrayCombine()` — `org/h2/util/StringUtils.java:525`
 <!-- /generated -->
 
 ## 10.3 死锁检测算法
@@ -1202,20 +1198,12 @@ MVTable 使用 DFS（深度优先搜索）检测表级锁死锁。死锁检测�
 
 <!-- generated:type-list -->
 
-本章抽样类型按包分组，共 10 行；规模与公开方法数是阅读优先级的第一信号。
+下表按核心单元种类分开计数（类型 / 函数 / 常量，与 §10.7 的候选单元表同源）。公开入口数列与 §10.8.3 的入口清单一致。
 
-| 类型 | 包 | 行数 | 公开方法 |
-| --- | --- | --- | --- |
-| `StringUtils` | `org.h2.util` | 1,415 | 55 |
-| `DateTimeUtils` | `org.h2.util` | 1,171 | 42 |
-| `DateTimeTemplate` | `org.h2.util` | 859 | 5 |
-| `IntervalUtils` | `org.h2.util` | 857 | 12 |
-| `Utils` | `org.h2.util` | 832 | 34 |
-| `FileLock` | `org.h2.store` | 514 | 8 |
-| `FileStore` | `org.h2.store` | 513 | 22 |
-| `Data` | `org.h2.store` | 220 | 13 |
-| `RecoverTester` | `org.h2.store` | 176 | 3 |
-| `FileStoreInputStream` | `org.h2.store` | 155 | 5 |
+| 包 | 类型 | 函数 | 常量 | 公开入口 |
+| --- | --- | --- | --- | --- |
+| `org.h2.util` | 6 | 0 | 0 | 343 |
+| `org.h2.store` | 6 | 0 | 0 | 105 |
 <!-- /generated -->
 
 ### 10.3.1 算法原理
@@ -1387,30 +1375,28 @@ ASCII 死锁链:
 
 <!-- generated:coords -->
 
-本章主责包中 62 个公开入口的坐标，按类聚簇；下表按 20 行封顶，只列出 `org.h2.util`（20 条）。其余 42 条（`org.h2.util`（13 条）、`org.h2.store`（29 条））不在表内。
+本章范围内共 448 个公开入口，按类型顺序列出前 20 项入口与源码坐标；完整索引按覆盖矩阵核对。
 
-| 入口 | 源码坐标 |
-| --- | --- |
-| `StringUtils.addAsterisk()` | `org/h2/util/StringUtils.java:283` |
-| `StringUtils.appendHex()` | `org/h2/util/StringUtils.java:1277` |
-| `StringUtils.appendToLength()` | `org/h2/util/StringUtils.java:1360` |
-| `StringUtils.appendTwoDigits()` | `org/h2/util/StringUtils.java:1327` |
-| `StringUtils.appendZeroPadded()` | `org/h2/util/StringUtils.java:1342` |
-| `StringUtils.arrayCombine()` | `org/h2/util/StringUtils.java:525` |
-| `DateTimeUtils.absoluteDayFromDateValue()` | `org/h2/util/DateTimeUtils.java:873` |
-| `DateTimeUtils.absoluteDayFromYear()` | `org/h2/util/DateTimeUtils.java:857` |
-| `DateTimeUtils.appendDate()` | `org/h2/util/DateTimeUtils.java:981` |
-| `DateTimeUtils.appendTime()` | `org/h2/util/DateTimeUtils.java:1003` |
-| `DateTimeUtils.appendTimeZone()` | `org/h2/util/DateTimeUtils.java:1063` |
-| `DateTimeUtils.convertScale()` | `org/h2/util/DateTimeUtils.java:1123` |
-| `DateTimeTemplate.format()` | `org/h2/util/DateTimeTemplate.java:178` |
-| `DateTimeTemplate.of()` | `org/h2/util/DateTimeTemplate.java:430` |
-| `DateTimeTemplate.parse()` | `org/h2/util/DateTimeTemplate.java:183` |
-| `IntervalUtils.appendInterval()` | `org/h2/util/IntervalUtils.java:402` |
-| `IntervalUtils.daysFromInterval()` | `org/h2/util/IntervalUtils.java:724` |
-| `IntervalUtils.hoursFromInterval()` | `org/h2/util/IntervalUtils.java:753` |
-| `IntervalUtils.intervalFromAbsolute()` | `org/h2/util/IntervalUtils.java:540` |
-| `IntervalUtils.intervalToAbsolute()` | `org/h2/util/IntervalUtils.java:472` |
+- `StringUtils.addAsterisk()` — `org/h2/util/StringUtils.java:283`
+- `StringUtils.appendHex()` — `org/h2/util/StringUtils.java:1277`
+- `StringUtils.appendToLength()` — `org/h2/util/StringUtils.java:1360`
+- `StringUtils.appendTwoDigits()` — `org/h2/util/StringUtils.java:1327`
+- `StringUtils.appendZeroPadded()` — `org/h2/util/StringUtils.java:1342`
+- `StringUtils.arrayCombine()` — `org/h2/util/StringUtils.java:525`
+- `StringUtils.arraySplit()` — `org/h2/util/StringUtils.java:489`
+- `StringUtils.cache()` — `org/h2/util/StringUtils.java:1066`
+- `StringUtils.clearCache()` — `org/h2/util/StringUtils.java:1091`
+- `StringUtils.cloneCharArray()` — `org/h2/util/StringUtils.java:892`
+- `StringUtils.convertBytesToHex()` — `org/h2/util/StringUtils.java:1215`
+- `StringUtils.convertHexToBytes()` — `org/h2/util/StringUtils.java:1133`
+- `StringUtils.convertHexWithSpacesToBytes()` — `org/h2/util/StringUtils.java:1167`
+- `StringUtils.decodeUnicodeStringSQL()` — `org/h2/util/StringUtils.java:155`
+- `StringUtils.escapeMetaDataPattern()` — `org/h2/util/StringUtils.java:1379`
+- `StringUtils.indent()` — `org/h2/util/StringUtils.java:613`
+- `StringUtils.isNullOrEmpty()` — `org/h2/util/StringUtils.java:840`
+- `StringUtils.isNumber()` — `org/h2/util/StringUtils.java:1291`
+- `StringUtils.isWhitespaceOrEmpty()` — `org/h2/util/StringUtils.java:1311`
+- `StringUtils.javaDecode()` — `org/h2/util/StringUtils.java:303`
 <!-- /generated -->
 
 ### 10.3.3 死锁解除
@@ -1455,7 +1441,8 @@ ASCII 死锁链:
 
 <!-- generated:failure -->
 
-`org.h2.util`、`org.h2.store` 2 个包共 301 条失败入口（`throw` 193 条、声明 `throws` 108 条）。下表按 20 行封顶、按包轮流取行（包内按源码顺序）。`org.h2.util`（10 条）、`org.h2.store`（10 条）；其余 281 条不在表内。触发点一列过长时按词截断，以 `…` 结尾。
+本章源码切片来自 `org.h2.util`、`org.h2.store` 2 个包共 301 条失败入口（`throw` 193 条、声明 `throws` 108 条）。`org.h2.util`（10 条）、
+`org.h2.store`（10 条）；其余 281 条不在表内。
 
 | 类型 | 抛出方式 | 触发点 | 源码坐标 |
 | --- | --- | --- | --- |
@@ -1546,30 +1533,32 @@ MVTable 的死锁检测算法是 DFS 在锁等待图上的遍历。等待图的�
 
 <!-- generated:invariants -->
 
-`org.h2.util`、`org.h2.store` 2 个包共 26 条不变量（`assert` 2 条、注释 24 条）。注释一项由 never / always / must / 必须 / 绝不 / 只会 这组词匹配而来（`org/h2/util/CacheTQ.java:10` 是命中的一例）：表里是扫描命中的行。不是源码里全部的不变量。下表按 20 行封顶、按包轮流取行（包内按源码顺序）。`org.h2.util`（15 条）、`org.h2.store`（5 条）；其余 6 条不在表内。内容一列过长时按词截断，以 `…` 结尾。
+本章源码切片来自 `org.h2.util`、`org.h2.store` 2 个包共 26 条不变量（`assert` 2 条、注释 24 条）。
+注释一项由 never / always / must / 必须 / 绝不 / 只会 这组词匹配而来（`org/h2/util/CacheTQ.java:10` 是命中的一例）。表里是扫描命中的行，不是源码里全部的不变量。
+`org.h2.util`（15 条）、`org.h2.store`（5 条）；其余 6 条不在表内。
 
 | 类型 | 内容 | 源码坐标 |
 | --- | --- | --- |
-| 注释 | `An alternative cache implementation. This implementation uses two caches: an LRU cache and a…` | `org/h2/util/CacheTQ.java:10` |
+| 注释 | `An alternative cache implementation. This implementation uses two caches: an LRU cache and a FIFO cache. Entries are…` | `org/h2/util/CacheTQ.java:10` |
 | 注释 | `must copy everything, because pos could be 0 and data may be still required` | `org/h2/store/Data.java:179` |
-| 注释 | `The reference set. Must keep it, otherwise the references are garbage collected first and thus…` | `org/h2/util/CloseWatcher.java:28` |
-| 注释 | `Open a file at the given location. @param name: the file name @param mode: the mode @param…` | `org/h2/store/DataHandler.java:26` |
-| 注释 | `Returns current timestamp using the specified instant for its value. @param timeZone: the time…` | `org/h2/util/DateTimeUtils.java:133` |
-| 注释 | `Get the list of database files. @param dir: the directory (must be normalized) @param db: the…` | `org/h2/store/FileLister.java:85` |
-| 注释 | `Get the SQL statement of this expression. This may not always be the original SQL statement…` | `org/h2/util/HasSQL.java:53` |
+| 注释 | `The reference set. Must keep it, otherwise the references are garbage collected first and thus never enqueued.` | `org/h2/util/CloseWatcher.java:28` |
+| 注释 | `Open a file at the given location. @param name: the file name @param mode: the mode @param mustExist: whether the file…` | `org/h2/store/DataHandler.java:26` |
+| 注释 | `Returns current timestamp using the specified instant for its value. @param timeZone: the time zone @param now…` | `org/h2/util/DateTimeUtils.java:133` |
+| 注释 | `Get the list of database files. @param dir: the directory (must be normalized) @param db: the database name (null for…` | `org/h2/store/FileLister.java:85` |
+| 注释 | `Get the SQL statement of this expression. This may not always be the original SQL statement, specially after…` | `org/h2/util/HasSQL.java:53` |
 | `assert` | `a = true` | `org/h2/store/FileStore.java:44` |
-| 注释 | `Convert this list to an array. The target array must be big enough. @param array: the target…` | `org/h2/util/IntArray.java:135` |
+| 注释 | `Convert this list to an array. The target array must be big enough. @param array: the target array` | `org/h2/util/IntArray.java:135` |
 | `assert` | `(length >= 0)` | `org/h2/store/LobStorageRemoteInputStream.java:54` |
-| 注释 | `Round the value up to the next block size. The block size must be a power of two. As an…` | `org/h2/util/MathUtils.java:36` |
-| 注释 | `Round the value up to the next block size. The block size must be a power of two. As an…` | `org/h2/util/MathUtils.java:50` |
+| 注释 | `Round the value up to the next block size. The block size must be a power of two. As an example, using the block size…` | `org/h2/util/MathUtils.java:36` |
+| 注释 | `Round the value up to the next block size. The block size must be a power of two. As an example, using the block size…` | `org/h2/util/MathUtils.java:50` |
 | 注释 | `this never reduces randomness` | `org/h2/util/MathUtils.java:106` |
-| 注释 | `Returns a driver. The H2 driver does not support any properties. @param properties: must be…` | `org/h2/util/OsgiDataSourceFactory.java:136` |
+| 注释 | `Returns a driver. The H2 driver does not support any properties. @param properties: must be null or empty list.…` | `org/h2/util/OsgiDataSourceFactory.java:136` |
 | 注释 | `Constants below must be sorted` | `org/h2/util/ParserUtil.java:22` |
 | 注释 | `Constants above must be sorted` | `org/h2/util/ParserUtil.java:469` |
-| 注释 | `The elements from m to n are always kept ascending right to left. This keeps the dip in the…` | `org/h2/util/Permutations.java:53` |
-| 注释 | `a private directory, other users must not be able to replace the source or class file during…` | `org/h2/util/SourceCompiler.java:266` |
-| 注释 | `must have a space at the beginning and at the end, otherwise the data must not contain '-' as…` | `org/h2/util/StringUtils.java:646` |
-| 注释 | `Throw a SQLException saying this command line option is not supported. @param option: the…` | `org/h2/util/Tool.java:48` |
+| 注释 | `The elements from m to n are always kept ascending right to left. This keeps the dip in the interesting region.` | `org/h2/util/Permutations.java:53` |
+| 注释 | `a private directory, other users must not be able to replace the source or class file during compilation` | `org/h2/util/SourceCompiler.java:266` |
+| 注释 | `must have a space at the beginning and at the end, otherwise the data must not contain '-' as the first/last character` | `org/h2/util/StringUtils.java:646` |
+| 注释 | `Throw a SQLException saying this command line option is not supported. @param option: the unsupported option @return…` | `org/h2/util/Tool.java:48` |
 <!-- /generated -->
 
 ### 10.3.5 死锁解除流程
@@ -2108,12 +2097,12 @@ TransactionMap 根据隔离级别选择不同的迭代器类型。以下决策�
 
 <!-- generated:deps -->
 
-下表按源码中的 `import` 统计给出包间依赖，规模即耦合强度；重构时优先看右侧出现频次最高的包。
+括号内数字为 import 出现次数。
 
-| 包 | 依赖（前 4） |
-| --- | --- |
-| `org.h2.util` | `org.h2`, `org.h2.util.DateTimeTemplate`, `org.h2.store`, `org.h2.mvstore` |
-| `org.h2.store` | `org.h2`, `org.h2.util`, `org.h2.store.fs` |
+| 包 | 项目内依赖（前 4） | 外部依赖（前 4，标准库/第三方） |
+| --- | --- | --- |
+| `org.h2.util` | `org.h2`, `org.h2.store`, `org.h2.mvstore`, `org.h2.engine` | `org.h2.util.DateTimeTemplate` |
+| `org.h2.store` | `org.h2`, `org.h2.store.fs`, `org.h2.util` | — |
 <!-- /generated -->
 
 ## 10.5 RootReference CAS 无锁读

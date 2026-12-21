@@ -320,7 +320,7 @@
 
 <!-- generated:cross-index -->
 
-本章引用但不展开的包，按下面这张表跳到主责章节阅读。
+第12章引用或共享的包如下；
 
 | 包 | 主责章节 |
 | --- | --- |
@@ -1130,19 +1130,16 @@
 
 <!-- generated:paths -->
 
-本章主责包中，从公开方法出发能沿本仓代码走通的调用链 68 条（按跳数降序，下表取 20 条）。只列以业务流程为终点的链：以异常工厂或纯工具类收尾的、以及同一入口重复抵达同一终点的，都不进表。每一跳都在源码里，断链处标为静态解析中断，不猜目标。
+本章主责包中，从记录到的入口方法出发能沿本仓代码走通的调用链 14 条（按跳数降序，下表取 14 条）。
 
 | 入口 | 关键一跳/终点 | 跳数 | 终点坐标 |
 | --- | --- | --- | --- |
 | `execute` · `org/h2/tools/Restore.java:133` | `FilePath.get` · `org/h2/store/fs/FilePath.java:76` | 2 | `org/h2/store/fs/FilePath.java:76` |
-| `addColumn` · `org/h2/tools/SimpleResultSet.java:89` | 静态解析中断于 `TYPES_BY_NAME.get` | 1 | — |
 | `addColumn` · `org/h2/tools/SimpleResultSet.java:89` | `Value.getTypeName` · `org/h2/value/Value.java:417` | 1 | `org/h2/value/Value.java:417` |
 | `close` · `org/h2/tools/Csv.java:639` | `IOUtils.closeSilently` · `org/h2/util/IOUtils.java:45` | 1 | `org/h2/util/IOUtils.java:45` |
 | `execute` · `org/h2/tools/Restore.java:133` | `IOUtils.nameSeparatorsToNative` · `org/h2/util/IOUtils.java:472` | 1 | `org/h2/util/IOUtils.java:472` |
 | `execute` · `org/h2/tools/Restore.java:133` | `FileUtils.createDirectories` · `org/h2/store/fs/FileUtils.java:372` | 1 | `org/h2/store/fs/FileUtils.java:372` |
-| `execute` · `org/h2/tools/Restore.java:133` | 静态解析中断于 `Math.min` | 1 | — |
 | `execute` · `org/h2/tools/Restore.java:133` | `IOUtils.closeSilently` · `org/h2/util/IOUtils.java:45` | 1 | `org/h2/util/IOUtils.java:45` |
-| `getBytes` · `org/h2/tools/SimpleResultSet.java:540` | 静态解析中断于 `LONG_VH_BE.set` | 1 | — |
 | `getColumnClassName` · `org/h2/tools/SimpleResultSet.java:2003` | `DataType.getValueTypeFromResultSet` · `org/h2/value/DataType.java:392` | 1 | `org/h2/value/DataType.java:392` |
 | `getCompareMode` · `org/h2/tools/Recover.java:918` | 静态解析中断于 `Objects.equals` | 1 | — |
 | `getTempFileDeleter` · `org/h2/tools/Recover.java:897` | `TempFileDeleter.getInstance` · `org/h2/util/TempFileDeleter.java:30` | 1 | `org/h2/util/TempFileDeleter.java:30` |
@@ -1151,14 +1148,12 @@
 | `runTool` · `org/h2/tools/Console.java:85` | `Server.createWebServer` · `org/h2/tools/Server.java:466` | 1 | `org/h2/tools/Server.java:466` |
 | `runTool` · `org/h2/tools/Console.java:85` | `Server.createTcpServer` · `org/h2/tools/Server.java:511` | 1 | `org/h2/tools/Server.java:511` |
 | `runTool` · `org/h2/tools/Console.java:85` | `Server.createPgServer` · `org/h2/tools/Server.java:539` | 1 | `org/h2/tools/Server.java:539` |
-| `wrapInputStream` · `org/h2/tools/CompressTool.java:504` | 静态解析中断于 `Enum.valueOf` | 1 | — |
-| `wrapOutputStream` · `org/h2/tools/CompressTool.java:439` | 静态解析中断于 `Enum.valueOf` | 1 | — |
-| `compareTo` · `org/h2/tools/ConvertTraceFile.java:41` | 静态解析中断于 `Long.compare` | 0 | — |
 <!-- /generated -->
 
 <!-- generated:failure -->
 
-`org.h2.tools` 1 个包共 407 条失败入口（`throw` 94 条、声明 `throws` 313 条）。下表按 20 行封顶、按包轮流取行（包内按源码顺序），`org.h2.tools`（20 条）；其余 387 条不在表内。触发点一列过长时按词截断，以 `…` 结尾。
+本章源码切片来自 `org.h2.tools` 1 个包共 407 条失败入口（`throw` 94 条、声明 `throws` 313 条）。下表按 20 行封顶、按包轮流取行（包内按源码顺序）。`org.h2.tools`（20 条）；
+其余 387 条不在表内。
 
 | 类型 | 抛出方式 | 触发点 | 源码坐标 |
 | --- | --- | --- | --- |
@@ -2013,30 +2008,32 @@ H2 的分层选择代表了"可维护性优先"的设计哲学——在嵌入式
 
 <!-- generated:invariants -->
 
-`org.h2.tools` 1 个包共 21 条不变量（注释 21 条）。注释一项由 never / always / must / 必须 / 绝不 / 只会 这组词匹配而来（`org/h2/tools/Backup.java:24` 是命中的一例）：表里是扫描命中的行，不是源码里全部的不变量。下表按 20 行封顶、按包轮流取行（包内按源码顺序），`org.h2.tools`（20 条）；其余 1 条不在表内。内容一列过长时按词截断，以 `…` 结尾。
+本章源码切片来自 `org.h2.tools` 1 个包共 21 条不变量（注释 21 条）。
+注释一项由 never / always / must / 必须 / 绝不 / 只会 这组词匹配而来（`org/h2/tools/Backup.java:24` 是命中的一例）。表里是扫描命中的行，
+不是源码里全部的不变量。其余 1 条不在表内。
 
 | 类型 | 内容 | 源码坐标 |
 | --- | --- | --- |
-| 注释 | `Creates a backup of a database. This tool copies all database files. The database must be…` | `org/h2/tools/Backup.java:24` |
-| 注释 | `Allows changing the database file encryption password or algorithm. This tool can not be used…` | `org/h2/tools/ChangeFileEncryption.java:26` |
-| 注释 | `Changes the password for a database. The passwords must be supplied as char arrays and are…` | `org/h2/tools/ChangeFileEncryption.java:116` |
-| 注释 | `A facility to read from and write to CSV (comma separated values) files. When reading, the BOM…` | `org/h2/tools/Csv.java:36` |
-| 注释 | `Writes the result set to a file in the CSV format. The result set is read using the following…` | `org/h2/tools/Csv.java:146` |
-| 注释 | `Override the case sensitive column names setting. The default is false. If enabled, the case…` | `org/h2/tools/Csv.java:672` |
-| 注释 | `Defines if the #setNullString(java.lang.String) null values must be quoted. @param…` | `org/h2/tools/Csv.java:807` |
-| 注释 | `Set the columns that contain binary values. Data of these columns is read as hexadecimal and…` | `org/h2/tools/Csv.java:881` |
+| 注释 | `Creates a backup of a database. This tool copies all database files. The database must be closed before using this…` | `org/h2/tools/Backup.java:24` |
+| 注释 | `Allows changing the database file encryption password or algorithm. This tool can not be used to change a password of…` | `org/h2/tools/ChangeFileEncryption.java:26` |
+| 注释 | `Changes the password for a database. The passwords must be supplied as char arrays and are cleaned in this method. The…` | `org/h2/tools/ChangeFileEncryption.java:116` |
+| 注释 | `A facility to read from and write to CSV (comma separated values) files. When reading, the BOM (the byte-order-mark)…` | `org/h2/tools/Csv.java:36` |
+| 注释 | `Writes the result set to a file in the CSV format. The result set is read using the following loop: <pre> while…` | `org/h2/tools/Csv.java:146` |
+| 注释 | `Override the case sensitive column names setting. The default is false. If enabled, the case of all column names is…` | `org/h2/tools/Csv.java:672` |
+| 注释 | `Defines if the #setNullString(java.lang.String) null values must be quoted. @param quotedNulls: True if the null…` | `org/h2/tools/Csv.java:807` |
+| 注释 | `Set the columns that contain binary values. Data of these columns is read as hexadecimal and returned as byte arrays.…` | `org/h2/tools/Csv.java:881` |
 | 注释 | `Deletes all files belonging to a database. The database must be closed before calling this tool.` | `org/h2/tools/DeleteDbFiles.java:16` |
-| 注释 | `Normalize a value so that it is between the minimum and maximum for the given number of…` | `org/h2/tools/MultiDimension.java:41` |
-| 注释 | `Get the maximum value for the given dimension count. For two dimensions, each value must…` | `org/h2/tools/MultiDimension.java:59` |
-| 注释 | `Convert the multi-dimensional value into a one-dimensional (scalar) value. This is done by…` | `org/h2/tools/MultiDimension.java:79` |
-| 注释 | `Convert the two-dimensional value into a one-dimensional (scalar) value. This is done by…` | `org/h2/tools/MultiDimension.java:106` |
-| 注释 | `Sets the types of the columns with arrays or rows and of the columns that are null in the…` | `org/h2/tools/Recover.java:447` |
-| 注释 | `first, copy the lob storage (if there is any) must occur before copying data, otherwise the…` | `org/h2/tools/Recover.java:627` |
-| 注释 | `Start a web server and a browser that uses the given connection. The current transaction is…` | `org/h2/tools/Server.java:774` |
-| 注释 | `Start a web server and a browser that uses the given connection. The current transaction is…` | `org/h2/tools/Server.java:787` |
-| 注释 | `Adds a column to the result set. All columns must be added before adding rows. This method…` | `org/h2/tools/SimpleResultSet.java:90` |
-| 注释 | `Adds a column to the result set. All columns must be added before adding rows. @param name…` | `org/h2/tools/SimpleResultSet.java:105` |
-| 注释 | `Get the next row. Must return null if no more rows are available. @return: the row or null…` | `org/h2/tools/SimpleRowSource.java:16` |
+| 注释 | `Normalize a value so that it is between the minimum and maximum for the given number of dimensions. @param dimensions…` | `org/h2/tools/MultiDimension.java:41` |
+| 注释 | `Get the maximum value for the given dimension count. For two dimensions, each value must contain at most 32 bit, for…` | `org/h2/tools/MultiDimension.java:59` |
+| 注释 | `Convert the multi-dimensional value into a one-dimensional (scalar) value. This is done by interleaving the bits of…` | `org/h2/tools/MultiDimension.java:79` |
+| 注释 | `Convert the two-dimensional value into a one-dimensional (scalar) value. This is done by interleaving the bits of the…` | `org/h2/tools/MultiDimension.java:106` |
+| 注释 | `Sets the types of the columns with arrays or rows and of the columns that are null in the first row. An array or row…` | `org/h2/tools/Recover.java:447` |
+| 注释 | `first, copy the lob storage (if there is any) must occur before copying data, otherwise the lob storage may be…` | `org/h2/tools/Recover.java:627` |
+| 注释 | `Start a web server and a browser that uses the given connection. The current transaction is preserved. This is…` | `org/h2/tools/Server.java:774` |
+| 注释 | `Start a web server and a browser that uses the given connection. The current transaction is preserved. This is…` | `org/h2/tools/Server.java:787` |
+| 注释 | `Adds a column to the result set. All columns must be added before adding rows. This method uses the default SQL type…` | `org/h2/tools/SimpleResultSet.java:90` |
+| 注释 | `Adds a column to the result set. All columns must be added before adding rows. @param name: null is replaced with C1…` | `org/h2/tools/SimpleResultSet.java:105` |
+| 注释 | `Get the next row. Must return null if no more rows are available. @return: the row or null @throws SQLException: on…` | `org/h2/tools/SimpleRowSource.java:16` |
 <!-- /generated -->
 
 ### 12.1.5 安全机制
@@ -2255,44 +2252,40 @@ H2 提供了多层安全防护（详见官方文档 `security.html` 和 `advance
 
 <!-- generated:coords -->
 
-本章主责包中 36 个公开入口的坐标，按类聚簇；下表按 20 行封顶，只列出 `org.h2.tools`（20 条）。其余 16 条（`org.h2.tools`（16 条））不在表内。
+本章范围内共 178 个公开入口，按类型顺序列出前 20 项入口与源码坐标；完整索引按覆盖矩阵核对。
 
-| 入口 | 源码坐标 |
-| --- | --- |
-| `SimpleResultSet.absolute()` | `org/h2/tools/SimpleResultSet.java:2229` |
-| `SimpleResultSet.addColumn()` | `org/h2/tools/SimpleResultSet.java:100` |
-| `SimpleResultSet.addRow()` | `org/h2/tools/SimpleResultSet.java:133` |
-| `SimpleResultSet.afterLast()` | `org/h2/tools/SimpleResultSet.java:2069` |
-| `SimpleResultSet.beforeFirst()` | `org/h2/tools/SimpleResultSet.java:242` |
-| `SimpleResultSet.cancelRowUpdates()` | `org/h2/tools/SimpleResultSet.java:2077` |
-| `Csv.close()` | `org/h2/tools/Csv.java:639` |
-| `Csv.getBinaryColumns()` | `org/h2/tools/Csv.java:909` |
-| `Csv.getCaseSensitiveColumnNames()` | `org/h2/tools/Csv.java:687` |
-| `Csv.getEscapeCharacter()` | `org/h2/tools/Csv.java:782` |
-| `Csv.getFieldDelimiter()` | `org/h2/tools/Csv.java:743` |
-| `Csv.getFieldSeparatorRead()` | `org/h2/tools/Csv.java:705` |
-| `Recover.checkPowerOff()` | `org/h2/tools/Recover.java:857` |
-| `Recover.checkWritingAllowed()` | `org/h2/tools/Recover.java:865` |
-| `Recover.execute()` | `org/h2/tools/Recover.java:239` |
-| `Recover.getCompareMode()` | `org/h2/tools/Recover.java:918` |
-| `Recover.getDatabasePath()` | `org/h2/tools/Recover.java:841` |
-| `Recover.getLobFileListCache()` | `org/h2/tools/Recover.java:889` |
-| `Server.createPgServer()` | `org/h2/tools/Server.java:539` |
-| `Server.createTcpServer()` | `org/h2/tools/Server.java:511` |
+- `SimpleResultSet.absolute()` — `org/h2/tools/SimpleResultSet.java:2229`
+- `SimpleResultSet.addColumn()` — `org/h2/tools/SimpleResultSet.java:100`
+- `SimpleResultSet.addRow()` — `org/h2/tools/SimpleResultSet.java:133`
+- `SimpleResultSet.afterLast()` — `org/h2/tools/SimpleResultSet.java:2069`
+- `SimpleResultSet.beforeFirst()` — `org/h2/tools/SimpleResultSet.java:242`
+- `SimpleResultSet.cancelRowUpdates()` — `org/h2/tools/SimpleResultSet.java:2077`
+- `SimpleResultSet.clearWarnings()` — `org/h2/tools/SimpleResultSet.java:317`
+- `SimpleResultSet.close()` — `org/h2/tools/SimpleResultSet.java:199`
+- `SimpleResultSet.deleteRow()` — `org/h2/tools/SimpleResultSet.java:2085`
+- `SimpleResultSet.findColumn()` — `org/h2/tools/SimpleResultSet.java:272`
+- `SimpleResultSet.first()` — `org/h2/tools/SimpleResultSet.java:2133`
+- `SimpleResultSet.free()` — `org/h2/tools/SimpleResultSet.java:2473`
+- `SimpleResultSet.getArray()` — `org/h2/tools/SimpleResultSet.java:330`
+- `SimpleResultSet.getAsciiStream()` — `org/h2/tools/SimpleResultSet.java:350`
+- `SimpleResultSet.getAutoClose()` — `org/h2/tools/SimpleResultSet.java:2363`
+- `SimpleResultSet.getBaseType()` — `org/h2/tools/SimpleResultSet.java:2420`
+- `SimpleResultSet.getBaseTypeName()` — `org/h2/tools/SimpleResultSet.java:2430`
+- `SimpleResultSet.getBigDecimal()` — `org/h2/tools/SimpleResultSet.java:369`
+- `SimpleResultSet.getBinaryStream()` — `org/h2/tools/SimpleResultSet.java:415`
+- `SimpleResultSet.getBlob()` — `org/h2/tools/SimpleResultSet.java:448`
 <!-- /generated -->
 
 <!-- generated:api -->
 
-把 1 个包的关键入口与源码位置对应起来，共 3 条坐标，行号由脚本核验。
+本章范围内共 178 个公开入口，分布在 23 个类型或函数中；下面先列 6 项作为阅读起点，完整入口与源码坐标见 §12.8.3。
 
-| 入口 | 源码坐标 |
-| --- | --- |
-| `SimpleResultSet.absolute()` | `org/h2/tools/SimpleResultSet.java:2229` |
-| `SimpleResultSet.addColumn()` | `org/h2/tools/SimpleResultSet.java:100` |
-| `Csv.close()` | `org/h2/tools/Csv.java:639` |
-| `Csv.getBinaryColumns()` | `org/h2/tools/Csv.java:909` |
-| `Recover.checkPowerOff()` | `org/h2/tools/Recover.java:857` |
-| `Recover.checkWritingAllowed()` | `org/h2/tools/Recover.java:865` |
+- `SimpleResultSet.absolute()` — `org/h2/tools/SimpleResultSet.java:2229`
+- `SimpleResultSet.addColumn()` — `org/h2/tools/SimpleResultSet.java:100`
+- `SimpleResultSet.addRow()` — `org/h2/tools/SimpleResultSet.java:133`
+- `SimpleResultSet.afterLast()` — `org/h2/tools/SimpleResultSet.java:2069`
+- `SimpleResultSet.beforeFirst()` — `org/h2/tools/SimpleResultSet.java:242`
+- `SimpleResultSet.cancelRowUpdates()` — `org/h2/tools/SimpleResultSet.java:2077`
 <!-- /generated -->
 
 ## 12.3 源码学习价值
@@ -2851,11 +2844,11 @@ COW B-Tree 的无锁并发和 Log-Structured 的顺序写入。最后探索高�
 
 <!-- generated:deps -->
 
-下表按源码中的 `import` 统计给出包间依赖，规模即耦合强度；重构时优先看右侧出现频次最高的包。
+括号内数字为 import 出现次数。
 
-| 包 | 依赖（前 4） |
-| --- | --- |
-| `org.h2.tools` | `org.h2`, `org.h2.store`, `org.h2.mvstore`, `org.h2.server` |
+| 包 | 项目内依赖（前 4） | 外部依赖（前 4，标准库/第三方） |
+| --- | --- | --- |
+| `org.h2.tools` | `org.h2`, `org.h2.store`, `org.h2.mvstore`, `org.h2.server` | — |
 <!-- /generated -->
 
 ## 12.5 本章小结
@@ -2913,23 +2906,21 @@ H2 源码研读是一个循序渐进的过程，第 11 章给方法，本章给�
 
 | 类型 | 行数 | 公开方法 | 职责 |
 | --- | --- | --- | --- |
-| `SimpleResultSet` | 2,480 | 228 | This class is a simple result set and meta data implementation. |
-| `Csv` | 986 | 33 | A facility to read from and write to CSV (comma separated values) files. |
+| `SimpleResultSet` | 2,480 | 125 | This class is a simple result set and meta data implementation. |
+| `Csv` | 986 | 30 | A facility to read from and write to CSV (comma separated values) files. |
 | `Recover` | 922 | 18 | Helps recovering a corrupted database. |
-| `Server` | 823 | 19 | Starts the H2 Console (web-) server, TCP, and PG server. |
+| `Server` | 823 | 18 | Starts the H2 Console (web-) server, TCP, and PG server. |
+| `DirectRecover` | 767 | 10 | Enhanced database recovery tool with streaming and compression support. |
+| `GUIConsole` | 622 | 14 | Console for environments with AWT support. |
 <!-- /generated -->
 
 <!-- generated:type-list -->
 
-本章抽样类型按包分组，共 5 行；规模与公开方法数是阅读优先级的第一信号。
+下表按核心单元种类分开计数（类型 / 函数 / 常量，与 §12.7 的候选单元表同源）。公开入口数列与 §12.8.3 的入口清单一致。
 
-| 类型 | 包 | 行数 | 公开方法 |
-| --- | --- | --- | --- |
-| `SimpleResultSet` | `org.h2.tools` | 2,480 | 228 |
-| `Csv` | `org.h2.tools` | 986 | 33 |
-| `Recover` | `org.h2.tools` | 922 | 18 |
-| `Server` | `org.h2.tools` | 823 | 19 |
-| `DirectRecover` | `org.h2.tools` | 767 | 11 |
+| 包 | 类型 | 函数 | 常量 | 公开入口 |
+| --- | --- | --- | --- | --- |
+| `org.h2.tools` | 6 | 0 | 0 | 178 |
 <!-- /generated -->
 
 <!-- generated:knowledge -->

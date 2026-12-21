@@ -23,30 +23,30 @@ JDBC 层是整条执行链的入口：这一节把入口到存储的每一跳都
 
 <!-- generated:paths -->
 
-本章主责包中，从公开方法出发能沿本仓代码走通的调用链 244 条（按跳数降序，下表取 20 条）。只列以业务流程为终点的链：以异常工厂或纯工具类收尾的、以及同一入口重复抵达同一终点的，都不进表。每一跳都在源码里，断链处标为静态解析中断，不猜目标。
+本章主责包中，从记录到的入口方法出发能沿本仓代码走通的调用链 137 条（按跳数降序，下表取 20 条）。
 
 | 入口 | 关键一跳/终点 | 跳数 | 终点坐标 |
 | --- | --- | --- | --- |
-| `getValue` · `org/h2/expression/IntervalOperation.java:199` | `IntervalUtils.validateInterval` · `org/h2/util/IntervalUtils.java:603` | 3 | `org/h2/util/IntervalUtils.java:603` |
-| `dateadd` · `org/h2/expression/function/DateTimeFunction.java:642` | 静态解析中断于 `Value.cache` | 2 | — |
-| `getValue` · `org/h2/expression/function/FileFunction.java:56` | `FilePath.get` · `org/h2/store/fs/FilePath.java:76` | 2 | `org/h2/store/fs/FilePath.java:76` |
-| `parseDateTime` · `org/h2/expression/function/DateTimeFormatFunction.java:208` | 静态解析中断于 `Value.cache` | 2 | — |
 | `applyJSON` · `org/h2/expression/Format.java:51` | `JSONStringSource.normalize` · `org/h2/util/json/JSONStringSource.java:40` | 2 | `org/h2/util/json/JSONStringSource.java:40` |
 | `getValue` · `org/h2/expression/ArrayElementReference.java:36` | `JSONStringSource.normalize` · `org/h2/util/json/JSONStringSource.java:40` | 2 | `org/h2/util/json/JSONStringSource.java:40` |
 | `getValue` · `org/h2/expression/TimeZoneOperation.java:42` | `DateTimeUtils.decrementDateValue` · `org/h2/util/DateTimeUtils.java:959` | 2 | `org/h2/util/DateTimeUtils.java:959` |
 | `getValue` · `org/h2/expression/FieldReference.java:44` | `JSONStringSource.normalize` · `org/h2/util/json/JSONStringSource.java:40` | 2 | `org/h2/util/json/JSONStringSource.java:40` |
-| `getValue` · `org/h2/expression/CompatibilityDatePlusTimeOperation.java:68` | 静态解析中断于 `Value.cache` | 2 | — |
-| `update` · `org/h2/command/dml/Set.java:85` | 静态解析中断于 `ZoneId.systemDefault` | 2 | — |
-| `dateadd` · `org/h2/expression/function/DateTimeFunction.java:642` | `DateTimeUtils.dateAndTimeFromValue` · `org/h2/util/DateTimeUtils.java:479` | 1 | `org/h2/util/DateTimeUtils.java:479` |
-| `dateadd` · `org/h2/expression/function/DateTimeFunction.java:642` | `DateTimeUtils.absoluteDayFromDateValue` · `org/h2/util/DateTimeUtils.java:873` | 1 | `org/h2/util/DateTimeUtils.java:873` |
-| `dateadd` · `org/h2/expression/function/DateTimeFunction.java:642` | `DateTimeUtils.dateValueFromAbsoluteDay` · `org/h2/util/DateTimeUtils.java:902` | 1 | `org/h2/util/DateTimeUtils.java:902` |
-| `formatDateTime` · `org/h2/expression/function/DateTimeFormatFunction.java:139` | `JSR310Utils.valueToLocalDateTime` · `org/h2/util/JSR310Utils.java:112` | 1 | `org/h2/util/JSR310Utils.java:112` |
-| `formatDateTime` · `org/h2/expression/function/DateTimeFormatFunction.java:139` | 静态解析中断于 `LocalTime.ofNanoOfDay` | 1 | — |
-| `formatDateTime` · `org/h2/expression/function/DateTimeFormatFunction.java:139` | 静态解析中断于 `OffsetTime.of` | 1 | — |
-| `formatDateTime` · `org/h2/expression/function/DateTimeFormatFunction.java:139` | 静态解析中断于 `OffsetDateTime.of` | 1 | — |
-| `getValue` · `org/h2/expression/function/CSVWriteFunction.java:31` | `ValueInteger.get` · `org/h2/value/ValueInteger.java:62` | 1 | `org/h2/value/ValueInteger.java:62` |
-| `getValue` · `org/h2/expression/function/SubstringFunction.java:32` | 静态解析中断于 `Value.cache` | 1 | — |
-| `getValue` · `org/h2/expression/function/TruncateValueFunction.java:33` | 静态解析中断于 `ZERO.equals` | 1 | — |
+| `getValue` · `org/h2/expression/function/FileFunction.java:56` | `FilePath.get` · `org/h2/store/fs/FilePath.java:76` | 2 | `org/h2/store/fs/FilePath.java:76` |
+| `allColumnsForTableFilters` · `org/h2/expression/ExpressionVisitor.java:401` | `ExpressionVisitor.getColumnsVisitor` · `org/h2/expression/ExpressionVisitor.java:234` | 1 | `org/h2/expression/ExpressionVisitor.java:234` |
+| `createIndexConditions` · `org/h2/expression/ValueExpression.java:103` | `IndexCondition.get` · `org/h2/index/IndexCondition.java:122` | 1 | `org/h2/index/IndexCondition.java:122` |
+| `createIndexConditions` · `org/h2/expression/ExpressionColumn.java:526` | `IndexCondition.get` · `org/h2/index/IndexCondition.java:122` | 1 | `org/h2/index/IndexCondition.java:122` |
+| `getNotIfPossible` · `org/h2/expression/ExpressionColumn.java:534` | `ValueTinyint.get` · `org/h2/value/ValueTinyint.java:196` | 1 | `org/h2/value/ValueTinyint.java:196` |
+| `getNotIfPossible` · `org/h2/expression/ExpressionColumn.java:534` | `ValueInteger.get` · `org/h2/value/ValueInteger.java:62` | 1 | `org/h2/value/ValueInteger.java:62` |
+| `getNotIfPossible` · `org/h2/expression/ExpressionColumn.java:534` | `ValueExpression.get` · `org/h2/expression/ValueExpression.java:59` | 1 | `org/h2/expression/ValueExpression.java:59` |
+| `getValue` · `org/h2/expression/Rownum.java:32` | 静态解析中断于 `Value.cache` | 1 | — |
+| `getValue` · `org/h2/expression/ExpressionList.java:34` | `ValueRow.get` · `org/h2/value/ValueRow.java:50` | 1 | `org/h2/value/ValueRow.java:50` |
+| `getValue` · `org/h2/expression/TimeZoneOperation.java:42` | `DateTimeUtils.getEpochSeconds` · `org/h2/util/DateTimeUtils.java:466` | 1 | `org/h2/util/DateTimeUtils.java:466` |
+| `getValue` · `org/h2/expression/TimeZoneOperation.java:42` | `DateTimeUtils.normalizeNanosOfDay` · `org/h2/util/DateTimeUtils.java:842` | 1 | `org/h2/util/DateTimeUtils.java:842` |
+| `getValue` · `org/h2/expression/CompatibilityDatePlusTimeOperation.java:68` | `DateTimeUtils.dateAndTimeFromValue` · `org/h2/util/DateTimeUtils.java:479` | 1 | `org/h2/util/DateTimeUtils.java:479` |
+| `getValue` · `org/h2/expression/CompatibilityDatePlusTimeOperation.java:68` | `DateTimeUtils.incrementDateValue` · `org/h2/util/DateTimeUtils.java:933` | 1 | `org/h2/util/DateTimeUtils.java:933` |
+| `getValue` · `org/h2/expression/IntervalOperation.java:199` | `IntervalQualifier.valueOf` · `org/h2/api/IntervalQualifier.java:87` | 1 | `org/h2/api/IntervalQualifier.java:87` |
+| `getValue` · `org/h2/expression/IntervalOperation.java:199` | `DataType.isYearMonthIntervalType` · `org/h2/value/DataType.java:657` | 1 | `org/h2/value/DataType.java:657` |
+| `getValue` · `org/h2/expression/IntervalOperation.java:199` | `DateTimeUtils.yearFromDateValue` · `org/h2/util/DateTimeUtils.java:739` | 1 | `org/h2/util/DateTimeUtils.java:739` |
 <!-- /generated -->
 
 本章主责的四个包在解析、类型转换与 I/O 等各类路径上都可能抛出异常。下表是本章的失败入口清单：类型一列是语句点名的类——`DbException` 是异常本身。`Store` 这类是提供 `*Exception` 工厂的类型。声明行的类型则是方法签名里 `throws` 的异常。
@@ -55,29 +55,31 @@ JDBC 层是整条执行链的入口：这一节把入口到存储的每一跳都
 
 <!-- generated:failure -->
 
-`org.h2.expression.function`、`org.h2.command.ddl`、`org.h2.expression`、`org.h2.command.dml` 4 个包共 403 条失败入口（`throw` 383 条、声明 `throws` 20 条）。下表按 20 行封顶、按包轮流取行（包内按源码顺序），`org.h2.expression.function`（5 条）、`org.h2.command.ddl`（5 条）、`org.h2.expression`（5 条）、`org.h2.command.dml`（5 条）；其余 383 条不在表内。触发点一列过长时按词截断，以 `…` 结尾。
+本章源码切片来自 `org.h2.expression`。`org.h2.expression.function`。`org.h2.command.ddl`、
+`org.h2.command.dml` 4 个包共 403 条失败入口（`throw` 383 条、声明 `throws` 20 条）。`org.h2.expression`（5 条）。
+`org.h2.expression.function`（5 条）。`org.h2.command.ddl`（5 条）。`org.h2.command.dml`（5 条）；其余 383 条不在表内。
 
 | 类型 | 抛出方式 | 触发点 | 源码坐标 |
 | --- | --- | --- | --- |
+| `DbException` | `throw` | SUBQUERY_IS_NOT_SINGLE_COLUMN | `org/h2/expression/ArrayConstructorByQuery.java:75` |
 | `DbException` | `throw` | ARRAY_ELEMENT_ERROR_2 | `org/h2/expression/function/ArrayFunction.java:67` |
 | `DbException` | `throw` | DOMAIN_NOT_FOUND_1 | `org/h2/command/ddl/AlterDomain.java:104` |
-| `DbException` | `throw` | SUBQUERY_IS_NOT_SINGLE_COLUMN | `org/h2/expression/ArrayConstructorByQuery.java:75` |
 | `DbException` | `throw` | TABLE_OR_VIEW_NOT_FOUND_1 | `org/h2/command/dml/AlterTableSet.java:60` |
+| `DbException` | `throw` | ARRAY_ELEMENT_ERROR_2 | `org/h2/expression/ArrayElementReference.java:47` |
 | `DbException` | `throw` | ARRAY_ELEMENT_ERROR_2 | `org/h2/expression/function/ArrayFunction.java:77` |
 | `DbException` | `throw` | CONSTRAINT_ALREADY_EXISTS_1 | `org/h2/command/ddl/AlterDomainAddConstraint.java:62` |
-| `DbException` | `throw` | ARRAY_ELEMENT_ERROR_2 | `org/h2/expression/ArrayElementReference.java:47` |
 | `DbException` | `throw` | getInternalError | `org/h2/command/dml/AlterTableSet.java:70` |
+| `Store` | `throw` | getInvalidExpressionTypeException | `org/h2/expression/ArrayElementReference.java:82` |
 | `DbException` | `throw` | getInternalError | `org/h2/expression/function/ArrayFunction.java:141` |
 | `DbException` | `throw` | CONSTRAINT_NOT_FOUND_1 | `org/h2/command/ddl/AlterDomainDropConstraint.java:41` |
-| `Store` | `throw` | getInvalidExpressionTypeException | `org/h2/expression/ArrayElementReference.java:82` |
 | `DbException` | `throw` | DATABASE_IS_NOT_PERSISTENT | `org/h2/command/dml/BackupCommand.java:52` |
+| `DbException` | `throw` | getInternalError | `org/h2/expression/BinaryOperation.java:92` |
 | `Store` | `throw` | getInvalidExpressionTypeException | `org/h2/expression/function/ArrayFunction.java:156` |
 | `DbException` | `throw` | getInternalError | `org/h2/command/ddl/AlterDomainExpressions.java:49` |
-| `DbException` | `throw` | getInternalError | `org/h2/expression/BinaryOperation.java:92` |
 | `DbException` | `throw` | convertIOException | `org/h2/command/dml/BackupCommand.java:78` |
+| `DbException` | `throw` | getInternalError | `org/h2/expression/BinaryOperation.java:125` |
 | `DbException` | `throw` | getInternalError | `org/h2/expression/function/ArrayFunction.java:164` |
 | `DbException` | `throw` | DOMAIN_ALREADY_EXISTS_1 | `org/h2/command/ddl/AlterDomainRename.java:36` |
-| `DbException` | `throw` | getInternalError | `org/h2/expression/BinaryOperation.java:125` |
 | `DbException` | `throw` | getInvalidValueException | `org/h2/command/dml/Delete.java:52` |
 <!-- /generated -->
 
@@ -89,9 +91,9 @@ JDBC 层是整条执行链的入口：这一节把入口到存储的每一跳都
 
 | 包 | 文件数 | 行数 | 职责 |
 | --- | --- | --- | --- |
+| `org.h2.expression` | 36 | 5,870 | Expressions include mathematical operations, simple values, and others. |
 | `org.h2.expression.function` | 51 | 9,527 | Functions. |
 | `org.h2.command.ddl` | 64 | 7,273 | Contains DDL (data definition language) and related SQL statements. |
-| `org.h2.expression` | 36 | 5,870 | Expressions include mathematical operations, simple values, and others. |
 | `org.h2.command.dml` | 25 | 5,760 | Contains DML (data manipulation language) and related SQL statements. |
 <!-- /generated -->
 

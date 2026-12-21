@@ -31,9 +31,11 @@ Schema 即一组表、视图、序列等数据库对象的命名空间。
 | 类型 | 行数 | 公开方法 | 职责 |
 | --- | --- | --- | --- |
 | `ErrorCode` | 2,367 | 2 | This class defines the error codes used for SQL exceptions. |
-| `Interval` | 636 | 33 | INTERVAL representation for result sets. |
-| `IntervalQualifier` | 353 | 13 | Interval qualifier. |
+| `Interval` | 636 | 32 | INTERVAL representation for result sets. |
+| `IntervalQualifier` | 353 | 12 | Interval qualifier. |
 | `H2Type` | 322 | 6 | Data types of H2. |
+| `DatabaseEventListener` | 113 | 5 | A class that implements this interface can get notified about exceptions and other events. |
+| `Trigger` | 105 | 4 | A class that implements this interface can be used as a trigger. |
 <!-- /generated -->
 
 上面两张表只交代本章主责的两个包，其余包按层在 §3.2 起展开；下一段的图给出 `org.h2` 下 25 个一级子包的分层关系。

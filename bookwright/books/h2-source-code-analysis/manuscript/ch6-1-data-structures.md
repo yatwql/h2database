@@ -33,26 +33,27 @@
 
 <!-- generated:invariants -->
 
-`org.h2.value`、`org.h2.result` 2 个包共 18 条不变量（`assert` 8 条、注释 10 条）。注释一项由 never / always / must / 必须 / 绝不 / 只会 这组词匹配而来（`org/h2/value/Value.java:1996` 是命中的一例）：表里是扫描命中的行。不是源码里全部的不变量。下表全部列出。内容一列过长时按词截断，以 `…` 结尾。
+本章源码切片来自 `org.h2.value`。`org.h2.result` 2 个包共 18 条不变量（`assert` 8 条、注释 10 条）。
+注释一项由 never / always / must / 必须 / 绝不 / 只会 这组词匹配而来（`org/h2/value/Value.java:1996` 是命中的一例）。表里是扫描命中的行，不是源码里全部的不变量。下表全部列出。
 
 | 类型 | 内容 | 源码坐标 |
 | --- | --- | --- |
 | 注释 | `Scale is always 0` | `org/h2/value/Value.java:1996` |
 | 注释 | `Scale is always 0` | `org/h2/value/Value.java:2063` |
-| 注释 | `Scans this and specified values until a first NULL occurrence and returns a value where NULL…` | `org/h2/value/Value.java:2734` |
+| 注释 | `Scans this and specified values until a first NULL occurrence and returns a value where NULL appears earlier, or null…` | `org/h2/value/Value.java:2734` |
 | 注释 | `there are only ever two instances, so the instance must match` | `org/h2/value/ValueBoolean.java:143` |
-| 注释 | `Creates a small CLOB value that can be stored in the row directly. @param data: the data in…` | `org/h2/value/ValueClob.java:50` |
+| 注释 | `Creates a small CLOB value that can be stored in the row directly. @param data: the data in UTF-8 encoding @param…` | `org/h2/value/ValueClob.java:50` |
 | 注释 | `must be a power of 2` | `org/h2/value/ValueInteger.java:39` |
-| 注释 | `the buffer size must be bigger than the inplace lob, otherwise we can't know if it must be…` | `org/h2/value/ValueLob.java:142` |
+| 注释 | `the buffer size must be bigger than the inplace lob, otherwise we can't know if it must be stored in-place or not` | `org/h2/value/ValueLob.java:142` |
 | 注释 | `We always fetch rows one by one.` | `org/h2/result/LazyResult.java:156` |
 | `assert` | `distinctIndexes == null` | `org/h2/result/LocalResult.java:207` |
 | `assert` | `!distinct` | `org/h2/result/LocalResult.java:218` |
 | `assert` | `values.length == visibleColumnCount` | `org/h2/result/LocalResult.java:250` |
 | `assert` | `values.length == visibleColumnCount` | `org/h2/result/LocalResult.java:300` |
 | `assert` | `values.length == resultColumnCount` | `org/h2/result/LocalResult.java:421` |
-| 注释 | `Enables inclusion of tied rows to result and sets the sort order for tied rows. The specified…` | `org/h2/result/LocalResult.java:612` |
+| 注释 | `Enables inclusion of tied rows to result and sets the sort order for tied rows. The specified sort order must be the…` | `org/h2/result/LocalResult.java:612` |
 | `assert` | `sort == null \|\| sort == withTiesSortOrder` | `org/h2/result/LocalResult.java:621` |
-| 注释 | `Check whether this row and the specified row share the same underlying data with values. This…` | `org/h2/result/Row.java:61` |
+| 注释 | `Check whether this row and the specified row share the same underlying data with values. This method must return false…` | `org/h2/result/Row.java:61` |
 | `assert` | `rows.isEmpty()` | `org/h2/result/SimpleResult.java:163` |
 | `assert` | `values.length == columns.size()` | `org/h2/result/SimpleResult.java:169` |
 <!-- /generated -->
@@ -75,30 +76,28 @@
 
 <!-- generated:coords -->
 
-本章主责包中 67 个公开入口的坐标，按类聚簇；下表按 20 行封顶，只列出 `org.h2.value`（20 条）。其余 47 条（`org.h2.value`（12 条）、`org.h2.result`（35 条））不在表内。
+本章范围内共 821 个公开入口，按类型顺序列出前 20 项入口与源码坐标；完整索引按覆盖矩阵核对。
 
-| 入口 | 源码坐标 |
-| --- | --- |
-| `Value.add()` | `org/h2/value/Value.java:929` |
-| `Value.castTo()` | `org/h2/value/Value.java:1105` |
-| `Value.charLength()` | `org/h2/value/Value.java:2832` |
-| `Value.clearCache()` | `org/h2/value/Value.java:773` |
-| `Value.compareTo()` | `org/h2/value/Value.java:2643` |
-| `Value.compareTypeSafe()` | `org/h2/value/Value.java:2631` |
-| `TypeInfo.areComparable()` | `org/h2/value/TypeInfo.java:779` |
-| `TypeInfo.areSameTypes()` | `org/h2/value/TypeInfo.java:738` |
-| `TypeInfo.checkComparable()` | `org/h2/value/TypeInfo.java:764` |
-| `TypeInfo.equals()` | `org/h2/value/TypeInfo.java:1397` |
-| `TypeInfo.getDecimalPrecision()` | `org/h2/value/TypeInfo.java:1490` |
-| `TypeInfo.getDeclaredPrecision()` | `org/h2/value/TypeInfo.java:1095` |
-| `Transfer.close()` | `org/h2/value/Transfer.java:478` |
-| `Transfer.flush()` | `org/h2/value/Transfer.java:216` |
-| `Transfer.getSocket()` | `org/h2/value/Transfer.java:1289` |
-| `Transfer.getVersion()` | `org/h2/value/Transfer.java:1330` |
-| `Transfer.init()` | `org/h2/value/Transfer.java:196` |
-| `Transfer.isClosed()` | `org/h2/value/Transfer.java:1334` |
-| `DataType.addPrecision()` | `org/h2/value/DataType.java:791` |
-| `DataType.areStableComparable()` | `org/h2/value/DataType.java:592` |
+- `Value.add()` — `org/h2/value/Value.java:929`
+- `Value.castTo()` — `org/h2/value/Value.java:1105`
+- `Value.charLength()` — `org/h2/value/Value.java:2832`
+- `Value.clearCache()` — `org/h2/value/Value.java:773`
+- `Value.compareTo()` — `org/h2/value/Value.java:2643`
+- `Value.compareTypeSafe()` — `org/h2/value/Value.java:2631`
+- `Value.compareWithNull()` — `org/h2/value/Value.java:2717`
+- `Value.containsNull()` — `org/h2/value/Value.java:2730`
+- `Value.convertForAssignTo()` — `org/h2/value/Value.java:1122`
+- `Value.convertTo()` — `org/h2/value/Value.java:995`
+- `Value.convertToAnyArray()` — `org/h2/value/Value.java:1076`
+- `Value.convertToAnyJson()` — `org/h2/value/Value.java:1065`
+- `Value.convertToAnyRow()` — `org/h2/value/Value.java:1088`
+- `Value.convertToBigint()` — `org/h2/value/Value.java:1651`
+- `Value.convertToBoolean()` — `org/h2/value/Value.java:1448`
+- `Value.convertToChar()` — `org/h2/value/Value.java:1226`
+- `Value.convertToDate()` — `org/h2/value/Value.java:1867`
+- `Value.convertToDouble()` — `org/h2/value/Value.java:1763`
+- `Value.convertToEnum()` — `org/h2/value/Value.java:2306`
+- `Value.convertToGeometry()` — `org/h2/value/Value.java:2341`
 <!-- /generated -->
 
 上面两张表交代的是本篇两个主责包的规模，以及 `org.h2.value` 的公开入口行号；剩下的算法在 6.4 起的存储篇与查询篇里展开。
