@@ -7,17 +7,9 @@ LLM ingest), then the existing content gates, manuscript readings, LLM usage and
 timings. Every number comes from an existing owner in the toolchain; this module only
 orchestrates and aggregates, and names no book, repository or language vocabulary.
 
-Preparation is opt-in and writes only inside the target book; an existing book is
-never rewritten unless ``--allow-write`` is passed. Default report path is
-`data/tmp/benchmarks/<slug>-<timestamp>.json` (ignored). `--json` prints the report.
+Preparation is opt-in; existing books need ``--allow-write``. Default report is ignored `data/tmp/benchmarks/`.
 
-Usage:
-  python core/book_benchmark.py --book books/<slug> [--out report.json]
-  python core/book_benchmark.py --scaffold --source /tree --slug demo --generate deterministic
-  python core/book_benchmark.py --book books/<slug> --generate llm --allow-write
-
-Exit codes: 0 report written and every gate passed; 1 failures/no manuscript;
-2 usage error, unknown target, or missing source tree
+Usage: see README; exit 0 report+all gates passed, 1 failures/no manuscript, 2 usage/missing target.
 """
 
 from __future__ import annotations
@@ -202,7 +194,10 @@ def _scaffold_book(args) -> tuple[str, dict]:
         if args.work_root
         else os.path.join(_config.checkout_root(), "books")
     )
-    os.makedirs(work_root, exist_ok=True)
+    try:
+        os.makedirs(work_root, exist_ok=True)
+    except OSError as exc:
+        raise _errors.ToolError(f"error: cannot create work root {work_root}: {exc}", 2) from exc
     slug = args.slug or _slug_for(source)
     target = _unique_path(work_root, slug)
     languages = _languages(args.language, source)
@@ -220,9 +215,12 @@ def _scaffold_book(args) -> tuple[str, dict]:
         shutil.rmtree(target, ignore_errors=True)
         raise
     if not _config.config_file_of(target):
-        shutil.rmtree(target, ignore_errors=True)
+        try:
+            shutil.rmtree(target)
+        except OSError:
+            pass
         raise _errors.ToolError(
-            f"error: target {work_root} is not a book container the scaffold can use", 2
+            f"error: target {target} is not a book container the scaffold can use", 2
         )
     detail = {
         "step": "scaffold",
@@ -295,11 +293,8 @@ def _prepare(args, root: str, steps: list[dict]) -> None:
         # keeps a scaffolded book with ingest_prose=true from ever being a model call.
         previous = _set_ingest_prose(root, False)
         try:
-            step = _prep_step(
-                "analyze-deterministic",
-                [sys.executable, CLI, "analyze", "--book", root, "--force"],
-                root,
-            )
+            command = [sys.executable, CLI, "analyze", "--book", root, "--force"]
+            step = _prep_step("analyze-deterministic", command, root)
         finally:
             if previous is not None:
                 _set_ingest_prose(root, previous)
@@ -434,7 +429,8 @@ def _manuscript_metrics(cfg) -> dict:
                 "prose_lines": _int(measured.get("prose_lines")),
                 "code_lines": _int(measured.get("code_lines")),
                 "sections": sections,
-                "level2": _int(headings.get("h2")), "level3": _int(headings.get("h3")),
+                "level2": _int(headings.get("h2")),
+                "level3": _int(headings.get("h3")),
                 "fences": _int(measured.get("fences")),
                 "figures": _int(measured.get("figures")),
                 "diagram_blocks": _int(measured.get("diagram_blocks")),
@@ -455,7 +451,9 @@ def _manuscript_metrics(cfg) -> dict:
             "prose_lines",
             "code_lines",
             "sections",
-            "level2", "level3", "fences",
+            "level2",
+            "level3",
+            "fences",
             "figures",
             "diagram_blocks",
             "image_figures",
@@ -498,7 +496,9 @@ def _manuscript_metrics(cfg) -> dict:
         "shape": {
             "chapters": len(rows),
             **{
-                f"{key.replace('_lines', '')}_per_chapter": round(sum(_int(r.get(key)) for r in rows) / max(1, len(rows)), 2)
+                f"{key.replace('_lines', '')}_per_chapter": round(
+                    sum(_int(r.get(key)) for r in rows) / max(1, len(rows)), 2
+                )
                 for key in ("nonblank_lines", "level2", "level3", "fences", "table_rows")
             },
         },
