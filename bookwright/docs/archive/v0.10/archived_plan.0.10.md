@@ -35,3 +35,4 @@
 | plan-96 | 多书核心选择与渠道接入 | 已完成 · 主题：`docs/archive/v0.10/multi-book-core/` |
 | plan-97 | 新建书籍标准结构与源路径 | 已完成 · 主题：`docs/archive/v0.10/new-book-layout/` |
 | plan-98 | 多书隔离与回归加固 | 已完成 · 主题：`docs/archive/v0.10/multi-book-isolation/` |
+| plan-131 | 陌生仓库机制事实抽取与评估基线 | 已完成 · 主题：`docs/plan/unfamiliar-repo-mechanism/` |

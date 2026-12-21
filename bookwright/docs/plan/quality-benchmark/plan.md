@@ -49,4 +49,4 @@ H2 参考书仅作参照读数（无 `source-inventory.json` 时 `book_score` �
 
 ## 事实位
 
-`docs/plan/quality-benchmark/`；基准工具 `core/book_benchmark.py`、`core/longform_rounds.py`、`core/longform_apply.py`；读数 `audit/book_score.py`、`audit/source_coverage.py`、`audit/book_quality.py`；评分与语料口径 `docs/managements/benchmark-rubric.md`、`docs/plan/unfamiliar-repo-mechanism/`。
+`docs/plan/quality-benchmark/`；基准工具 `core/book_benchmark.py`、`core/longform_rounds.py`、`core/longform_apply.py`；读数 `audit/book_score.py`、`audit/source_coverage.py`、`audit/book_quality.py`；评分与语料口径 `docs/managements/benchmark-rubric.md`、`docs/archive/v0.10/unfamiliar-repo-mechanism/`。
