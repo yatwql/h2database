@@ -14,7 +14,7 @@
 
 脚手架/重建 → 模板同步 → 确定性 `analyze` 或 LLM `analyze-llm`/`replan-chapters` → 长文审稿 → 门禁/`book_score`/`source_coverage`/`book_quality` → `state/longform-report.json` → 结构化报告。确定性模式至少两次独立构建且读数一致；LLM 模式预算内跑两次并记录模型、调用、token、费用与耗时。
 
-机制事实/读者失败读数（`plan-131` 提供事实来源，本协议统一采集）：标题长度、图类型/图数、坐标密度、空壳图、重复摘录、机制关键词覆盖、控制流主干/分支分离、字段/状态读写覆盖、接口实现与跨文件调用解析率；输出到基准报告 `metrics.quality` 与对比摘要。
+机制事实/读者失败读数（`plan-131` 提供事实来源，本协议统一采集）：标题长度、图类型/图数、坐标密度、空壳图、重复摘录、机制关键词覆盖、`mechanism_paths`/`mechanism_steps`/`mechanism_sinks` 调用链读数、控制流主干/分支分离、字段/状态读写覆盖、接口实现与跨文件调用解析率；输出到基准报告 `metrics.quality` 与对比摘要。
 
 ## 当前语料与读数
 
