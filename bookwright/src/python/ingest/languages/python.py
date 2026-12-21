@@ -11,7 +11,7 @@ import tokenize
 
 from ingest.languages._base import Analyzer, Module, Unit, first_sentence
 from ingest.languages._syntax import clip_text
-from lib import _fsutil
+from lib import _fsutil, _sourceclass
 
 INVARIANT_WORDS = ("never", "always", "must", "必须", "绝不", "只会")
 INVARIANT_LIMIT = 120
@@ -196,6 +196,41 @@ def _facts(tree: ast.Module, text: str, rel: str) -> tuple[list[dict], list[dict
     return failures, invariants, calls
 
 
+def _base_names(node: ast.ClassDef) -> set[str]:
+    names: set[str] = set()
+    for base in node.bases:
+        try:
+            raw = ast.unparse(base)
+        except Exception:
+            continue
+        names.add(raw.split("[", 1)[0].split(".")[-1].strip())
+    return names
+
+
+def _class_methods(node: ast.ClassDef) -> set[str]:
+    return {
+        item.name
+        for item in node.body
+        if isinstance(item, (ast.FunctionDef, ast.AsyncFunctionDef))
+        and not item.name.startswith("_")
+    }
+
+
+def _interface_facts(tree: ast.Module) -> tuple[dict[str, set[str]], dict[str, set[str]]]:
+    interfaces: dict[str, set[str]] = {}
+    classes: dict[str, set[str]] = {}
+    for node in tree.body:
+        if not isinstance(node, ast.ClassDef):
+            continue
+        methods = _class_methods(node)
+        bases = _base_names(node)
+        if bases & {"Protocol", "ABC", "ABCMeta"}:
+            interfaces[node.name] = methods
+        else:
+            classes[node.name] = methods
+    return interfaces, classes
+
+
 class PythonAnalyzer(Analyzer):
     """Digest a Python tree (modules from directories, units from the AST)."""
 
@@ -204,8 +239,46 @@ class PythonAnalyzer(Analyzer):
     invariant_words = INVARIANT_WORDS
 
     def tree_context(self, root: str) -> object:
-        """Project package map, shared by every file's import resolution."""
-        return {"packages": {self.package_of(root, path) for path in self.discover(root)}}
+        """Project package map and Protocol/ABC interface implementations."""
+        packages: set[str] = set()
+        interfaces: dict[str, dict[str, set[str]]] = {}
+        classes: dict[str, dict[str, set[str]]] = {}
+        for path in self.discover(root):
+            rel = os.path.relpath(path, root).replace(os.sep, "/")
+            if _sourceclass.is_nonproduction_path(rel) or _sourceclass.is_test_filename(rel):
+                continue
+            parts = _package_parts(root, path)
+            package = ".".join(parts) or self.package_of(root, path)
+            packages.add(package)
+            try:
+                tree = ast.parse(_fsutil.read_text_raw(path))
+            except (OSError, SyntaxError):
+                continue
+            ifaces, concrete = _interface_facts(tree)
+            interfaces.setdefault(package, {}).update(ifaces)
+            classes.setdefault(package, {}).update(concrete)
+        impls: dict[str, list[dict]] = {}
+        for package, ifaces in interfaces.items():
+            rows: list[dict] = []
+            for iface, needed in sorted(ifaces.items()):
+                if not needed:
+                    continue
+                found = sorted(
+                    name
+                    for name, have in classes.get(package, {}).items()
+                    if name != iface and needed <= have
+                )
+                if found:
+                    rows.append(
+                        {
+                            "interface": iface,
+                            "methods": sorted(needed),
+                            "implementers": found,
+                        }
+                    )
+            if rows:
+                impls[package] = rows
+        return {"packages": packages, "interface_impls": impls}
 
     def parse(self, path: str) -> Module:
         text = ""
@@ -341,4 +414,6 @@ class PythonAnalyzer(Analyzer):
             for target in sorted(targets):
                 deps[target] = deps.get(target, 0) + 1
         fragment.depends_on = deps
+        if isinstance(context, dict):
+            fragment.interface_impls = (context.get("interface_impls") or {}).get(package, [])
         return fragment
