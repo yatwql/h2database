@@ -9,6 +9,8 @@
 
 ## [0.10-dev]
 
+- **Rust trait 实现事实（plan-131）**：`RustAnalyzer.tree_context` 解析 `trait` 方法集与 `impl Trait for Type`，按包写入 `interface_impls`；补 Rust 接口实现单测。
+
 - **Python Protocol/ABC 接口实现事实（plan-131）**：`PythonAnalyzer.tree_context` 从 AST 收集 Protocol/ABC 接口方法与具体类方法集，按包输出 `interface_impls` 并透传 `adapt`；补 Python 接口实现单测，语言与黄金测试通过。
 
 - **Java 接口实现事实（plan-131）**：`JavaAnalyzer.tree_context/adapt` 解析接口方法集、`class/enum/record implements` 与接口 `extends`，按包写入 `interface_impls`；补 Java 接口实现单测，语言与黄金测试通过。
