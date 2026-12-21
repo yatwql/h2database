@@ -633,6 +633,7 @@ class GeneratedTextIntegrityTest(unittest.TestCase):
             "  if tx.pending == nil { return }\n"
             "  tx.pending = append(tx.pending, 1)\n"
             "  tx.pages[0] = page\n"
+            "  c->count += 1\n"
             "  tx.count++\n"
             "  local := 2\n"
             "  delete(tx.index, key)\n"
@@ -642,6 +643,7 @@ class GeneratedTextIntegrityTest(unittest.TestCase):
         pairs = [(row["target"], row["operator"]) for row in changes]
         self.assertIn(("tx.pending", "="), pairs)
         self.assertIn(("tx.pages[0]", "="), pairs)
+        self.assertIn(("c->count", "+="), pairs)
         self.assertIn(("tx.count", "++"), pairs)
         self.assertIn(("tx.index", "delete()"), pairs)
         self.assertNotIn("local", [target for target, _op in pairs])
