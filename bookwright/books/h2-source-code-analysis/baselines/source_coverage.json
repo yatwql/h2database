@@ -3,17 +3,8 @@
   "gate": "source_coverage",
   "kind": "counts",
   "keyed_by": "coverage-dimension",
-  "updated": "2026-12-21",
-  "note": "H2 存量书在补建 source inventory 后暴露的已登记覆盖缺口上限；仅允许缺口下降，新增缺口仍失败。",
-  "source_digest": "30249bcd",
-  "missing": {
-    "packages": 38,
-    "units": 440,
-    "apis": 4007
-  },
-  "files": {
-    "packages": 38,
-    "units": 440,
-    "apis": 4007
-  }
+  "note": "Book-agnostic baseline seed: starts empty; the gate records reviewed gaps later.",
+  "seeded": true,
+  "files": {},
+  "missing": {}
 }
