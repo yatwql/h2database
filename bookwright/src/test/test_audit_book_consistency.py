@@ -227,6 +227,16 @@ class BookConsistencyTest(Base):
         self.assertIn("empty-item", codes)
         self.assertIn("half-explanation", codes)
 
+    def test_a_wrapped_continuation_after_why_label_is_not_a_half_explanation(self) -> None:
+        self.setup_clean()
+        text = _chapter_1().replace(
+            "## 1.4 本章小结",
+            "## 1.4 本章小结\n\n- **误区**（第1章）：示例。\n  **为什么**：\n  后续正文在同一段落继续说明。",
+        )
+        self.put("data/manuscript/ch1-test.md", text)
+        _code, report = self.report()
+        self.assertNotIn("half-explanation", {item["code"] for item in report["violations"]})
+
     def test_quoted_source_section_refs_do_not_fail_section_ref(self) -> None:
         self.setup_clean()
         text = _chapter_1().replace(
