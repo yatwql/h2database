@@ -815,7 +815,6 @@ bookwright/docs/managements/        # 管理文档；总索引在 bookwright/REA
 | `fact-contract/plan.md` | 通用文档块与事实语义契约（待办） |
 | `figure-design/plan.md` | 图的版式与字体 |
 | `hidden-image-refs/plan.md` | 移出隐藏图片引用 |
-| `h2-regen-parity/plan.md` | H2 存量书重生成兼容与质量不降整改（待办） |
 | `java-foundation/plan.md` | Java 解析保障与共享词法基座 |
 | `kotlin-language/plan.md` | Kotlin 语言真实源码树验收 |
 | `language-pack/plan.md` | 第二语种与判据解耦（待决策） |

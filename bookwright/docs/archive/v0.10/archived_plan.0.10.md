@@ -38,3 +38,4 @@
 | plan-131 | 陌生仓库机制事实抽取与评估基线 | 已完成 · 主题：`docs/plan/unfamiliar-repo-mechanism/` |
 | plan-132 | 最终复跑前置收口：基准阻塞与当前样张复核 | 已完成 · 主题：`docs/archive/v0.10/rerun-prereq/`；证据见该目录 plan.md（本地工作区样例，报告不入库） |
 | plan-122 | source_refs 严格判据兼容重实现 | 已完成 · 主题：`docs/plan/source-refs-compat/` |
+| plan-133 | H2 存量书重生成兼容与质量不降整改 | 已完成 · 主题：`docs/plan/h2-regen-parity/` |
