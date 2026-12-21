@@ -1,6 +1,6 @@
 # 语言无关调用边与符号解析模型实施计划
 
-> **状态：待办**——`_base.resolve_paths` 与 `_method_index` 目前把调用写成 `Type.method` 并只索引类方法，Go/C 的调用因此留空。
+> **状态：已完成**——共用声明索引支持类方法（`Type.method`）、包级自由函数（`("", name)`）与类型空 owner 解析；Go 与 C 适配器均提供调用行，路径块按统一模型解析。
 >
 > 软件：bookwright — 源码分析成书工具 v0.10-dev
 > 版本：v0.10-dev
@@ -10,7 +10,7 @@
 
 ## 1. 现状
 
-`_base.resolve_paths` 与 `_method_index` 目前把调用写成 `Type.method` 并只索引类方法，Go/C 的调用因此留空。
+`_method_index`/`_call_target`/`resolve_paths` 统一解析 `Type.method` 与包级/文件级自由函数；Go 从接收者/字段/局部绑定提取调用，C 从函数定义体提取自由函数调用与声明索引，Java/Kotlin/Python/Rust 保留原有调用解析。
 
 ## 2. 动作
 

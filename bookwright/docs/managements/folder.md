@@ -813,7 +813,7 @@ bookwright/docs/managements/        # 管理文档；总索引在 bookwright/REA
 | `blind-review-fixes-2/plan.md` | 二次盲评暴露的数据口径、正文模板与流程覆盖整改（进行中，LLM 复跑完成待盲评复评） |
 | `blind-review-fixes-3/plan.md` | 三次盲评暴露的算法深度、模板与契约残余整改（进行中，LLM 复跑完成待盲评复评） |
 | `c-language/plan.md` | C 语言分析器与真实树验收（阶段 5 已验证，剩余缺口见计划） |
-| `call-model/plan.md` | 语言无关调用边与符号解析模型（待办） |
+| `call-model/plan.md` | 语言无关调用边与符号解析模型（已完成） |
 | `chapter-plan/plan.md` | 多章规划 |
 | `chapter-plan-clustering/plan.md` | 章节规划语义聚类 |
 | `chapter-plan-preview/plan.md` | 章节规划预览与确认 |
@@ -835,7 +835,7 @@ bookwright/docs/managements/        # 管理文档；总索引在 bookwright/REA
 | `longform-integration/plan.md` | 长文审稿修复接入 LLM 生成后置流程与三渠道入口 |
 | `longform-orchestration/plan.md` | 规模感知章节规划与长文审稿修复编排 |
 | `mechanism-narrative-depth/plan.md` | 机制主干叙事与重复摘要整改（已完成；剩余 LLM/盲评验收并入主方法计划） |
-| `unfamiliar-repo-mechanism/plan.md` | 陌生仓库机制事实抽取与评估基线（待办；含 `design.md`） |
+| `unfamiliar-repo-mechanism/plan.md` | 陌生仓库机制事实抽取与评估基线（进行中；含 `design.md`） |
 | `narrative-diagram-method/plan.md` | 参照表达与机制图示的成书方法重置（已完成；含 `design.md`） |
 | `multi-book-core/plan.md` | 多书核心选择与渠道接入 |
 | `multi-book-isolation/plan.md` | 多书隔离与回归加固 |
