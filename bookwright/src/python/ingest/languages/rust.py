@@ -25,7 +25,7 @@ from ingest.languages._syntax import (
     first_quoted,
     scan,
 )
-from lib import _fsutil
+from lib import _fsutil, _sourceclass
 
 ITEM_RE = re.compile(
     r"^[ \t]*(?:pub(?:\s*\([^)]*\))?\s+)?"
@@ -676,6 +676,47 @@ def _build_units(
     return units
 
 
+IMPL_FOR_RE = re.compile(
+    r"\bimpl(?:\s*<[^>{}]*>)?\s+([A-Za-z_]\w*(?:::[A-Za-z_]\w*)*)\s+for\s+"
+    r"([A-Za-z_]\w*(?:::[A-Za-z_]\w*)*)"
+)
+
+
+def _interface_impls(root: str, paths: list[str], analyzer: RustAnalyzer) -> dict[str, list[dict]]:
+    traits: dict[str, dict[str, set[str]]] = {}
+    impls: dict[str, dict[str, set[str]]] = {}
+    for path in paths:
+        text = _fsutil.read_text_raw(path)
+        _masked, (code, _comments) = _production_text(text)
+        package = analyzer.package_of(root, path)
+        items = _scan_items(code)
+        depths = _depth_by_line(code)
+        bucket = traits.setdefault(package, {})
+        for item in items:
+            if item["kind"] == "trait":
+                bucket[item["name"]] = set(_trait_methods(code, depths, item))
+        for match in IMPL_FOR_RE.finditer(code):
+            trait = match.group(1).split("::")[-1]
+            owner = match.group(2).split("::")[-1]
+            impls.setdefault(package, {}).setdefault(trait, set()).add(owner)
+    out: dict[str, list[dict]] = {}
+    for package, table in traits.items():
+        rows: list[dict] = []
+        for trait, methods in sorted(table.items()):
+            owners = sorted(impls.get(package, {}).get(trait, set()))
+            if owners and methods:
+                rows.append(
+                    {
+                        "interface": trait,
+                        "methods": sorted(methods),
+                        "implementers": owners,
+                    }
+                )
+        if rows:
+            out[package] = rows
+    return out
+
+
 class RustAnalyzer(Analyzer):
     """Digest a Rust tree (modules from directories, top-level items)."""
 
@@ -707,11 +748,18 @@ class RustAnalyzer(Analyzer):
                     break
             else:
                 summary_file[package] = names[0] if len(names) == 1 else ""
+        production_paths = [
+            path
+            for path in paths
+            if not _sourceclass.is_nonproduction_path(os.path.relpath(path, root).replace(os.sep, "/"))
+            and not _sourceclass.is_test_filename(os.path.relpath(path, root).replace(os.sep, "/"))
+        ]
         return {
             "modules": modules,
             "module_of": module_of,
             "crate_names": _crate_names(root),
             "summary_file": summary_file,
+            "interface_impls": _interface_impls(root, production_paths, self),
         }
 
     def parse(self, path: str) -> Module:
@@ -756,6 +804,7 @@ class RustAnalyzer(Analyzer):
             for target in sorted(targets):
                 deps[target] = deps.get(target, 0) + 1
         fragment.depends_on = deps
+        fragment.interface_impls = (data.get("interface_impls") or {}).get(package, [])
         preferred = (data.get("summary_file") or {}).get(package)
         if preferred is None:
             preferred = ""
