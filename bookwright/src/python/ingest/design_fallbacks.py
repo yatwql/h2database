@@ -239,6 +239,12 @@ def _mechanism_flow_paragraph(item: Mapping) -> str:
     others = [name for name in names if name and name not in chain_entries]
     if others:
         sentences.append("同簇入口还包括 " + "、".join(f"`{name}`" for name in others[:5]))
+    changes = item.get("state_changes") or []
+    if changes:
+        sentences.append(
+            "字段/状态写入出现 "
+            + "、".join(f"`{row['target']}` {row['operator']}" for row in changes[:5])
+        )
     sinks = item.get("sinks") or []
     summary = mechanism_dossier.summarize_sinks(sinks, max_owners=3, sample=2)
     if summary:

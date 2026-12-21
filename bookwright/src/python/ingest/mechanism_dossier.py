@@ -386,15 +386,17 @@ def _dossier_for_group(
         + 1.5 * (1 if related_invariants else 0)
         + 1.5 * (1 if related_failures else 0)
     )
+    entry_body = (
+        excerpt_fn(top["name"], top["anchor"]) or "" if excerpt_fn is not None else ""
+    )
     return {
         "score": score,
         "key": top["name"],
         "entry": top["name"],
         "entry_anchor": top["anchor"],
         "entry_names": [item["name"] for item in entries],
-        "entry_body": (
-            excerpt_fn(top["name"], top["anchor"]) or "" if excerpt_fn is not None else ""
-        ),
+        "entry_body": entry_body,
+        "state_changes": state_changes(entry_body),
         "entries": [
             {
                 "name": item["name"],
@@ -583,6 +585,10 @@ def format_mechanisms(mechanisms: list[dict]) -> str:
             bits.append("可证主干调用：" + "→".join(f"`{name}`" for name in plan["main"]))
         if plan["conditional"]:
             bits.append("条件/失败分支调用：" + "、".join(f"`{name}`" for name in plan["conditional"]))
+        changes = item.get("state_changes") or []
+        if changes:
+            shown = "、".join(f"`{row['target']}` {row['operator']}" for row in changes[:4])
+            bits.append(f"字段/状态写入：{shown}")
         if sinks:
             bits.append(f"落点：{sinks}")
         if item.get("invariants"):
