@@ -141,7 +141,8 @@ def text_blocks(lines: list[str]) -> list[tuple[int, list[str]]]:
     current: list[str] = []
     for idx, raw in enumerate(lines, start=1):
         stripped = raw.rstrip("\n")
-        if stripped.strip().startswith("```"):
+        indent = len(stripped) - len(stripped.lstrip(" "))
+        if indent <= 3 and stripped.lstrip().startswith("```"):
             if lang is None:
                 lang = stripped.strip()[3:].strip()
                 start = idx + 1
