@@ -9,6 +9,8 @@
 
 ## [0.10-dev]
 
+- **图注前置动词与练习总题数阈值读取（plan-131）**：机制图注模板补前置动词（标注/梳理），图题与图注分离；`audit/exercises.py` 未显式传 `--floor` 时读取 `[thresholds].exercises_min_total`，不再写死 50；更新图注与叙述计划测试并收敛活动书基线门禁。
+
 - **多语言基线门禁收敛（plan-118/plan-131）**：5 语料并发确定性基线跑通；修复标题/跨章引用空格、图示门禁嵌套围栏、Go 测试依赖计数与误区续行误判后，Go/Python/Rust 基线相关门禁恢复通过；`p0`/`docs` 门禁保持全绿。
 
 - **依赖计数与误区续行校验修正（plan-131）**：`source_model._dependency_edges` 跳过测试/辅助依赖（如 Go `testing`），外部依赖计数与章节/提纲一致；`book_consistency` 只在 `**为什么**：` 后无紧邻续行时报告半解释，避免换行续写误报。Go 基线 `book_consistency` 恢复通过；补回归测试。
