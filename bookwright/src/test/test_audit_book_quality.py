@@ -147,11 +147,12 @@ class BookQualityTest(unittest.TestCase):
         quality = module._config.POLICY.setdefault("quality", {})
         saved = {
             key: quality.get(key)
-            for key in ("max_duplicate_excerpts", "min_mechanism_keyword_pct")
+            for key in ("max_duplicate_excerpts", "min_mechanism_keyword_pct", "mechanism_sections_min")
         }
         try:
             quality["max_duplicate_excerpts"] = 0
             quality["min_mechanism_keyword_pct"] = 80
+            quality["mechanism_sections_min"] = 1
             problems = " ".join(module.failures(report))
         finally:
             for key, value in saved.items():
