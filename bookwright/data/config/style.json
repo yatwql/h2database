@@ -84,7 +84,9 @@
   "max_duplicate_excerpts": 0,
   "min_mechanism_keyword_pct": 80,
   "max_title_chars": 32,
-  "min_diagrams_per_chapter": 3
+  "min_diagrams_per_chapter": 3,
+  "max_coordinates_per_prose_section": 50,
+  "max_bare_diagrams": 0
  },
  "generation": {
   "max_packages_per_table": 12,
