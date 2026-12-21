@@ -65,6 +65,7 @@ STANDALONE = frozenset(
         "audit/health.py",  # dispatched by `make.py report health`
         "audit/review_packet.py",  # collects failures, decides nothing
         "audit/source_coverage.py",  # public package/unit/API coverage matrix
+        "audit/content_gaps.py",  # content coverage gap and duplicate-excerpt report
         "audit/book_score.py",  # deterministic book quality score from reports
         "audit/failure_extract.py",  # pull failures out of a CI log
         "audit/order_dependence.py",  # slow tier, driven by check_runner --mode p2
@@ -87,6 +88,7 @@ REPORT_MARKERS = (
     "review_packet.py",
     "review_rounds.py",
     "source_coverage.py",
+    "content_gaps.py",
     "book_score.py",
     "book_benchmark.py",
     "failure_extract.py",
