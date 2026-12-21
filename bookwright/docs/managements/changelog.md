@@ -9,6 +9,8 @@
 
 ## [0.10-dev]
 
+- **机制状态写入支持 C 指针访问（plan-131）**：`mechanism_dossier.state_changes` 识别 `ptr->field` 写入/复合赋值，`append/delete/clear/close/free` 调用计入状态变更；补单测，5 语料接口改动后复核基线全部 0 失败门禁。
+
 - **接口实现事实进入提纲与结构图（plan-131）**：`outline._merged_entry` 透传 Go `interface_impls`，`narrative_plan` 结构图为接口/实现类生成 `implements` 边（带坐标）；补结构图与 Go 接口测试。
 
 - **Go 接口实现事实接入清单（plan-131）**：`languages/go.py` 解析接口方法集与类型方法集，按包计算 `interface_impls`（接口、方法、实现类型），`Module.as_dict`/清单元数据携带该事实；补 Go 接口实现单测，语言/黄金/规模测试通过。
