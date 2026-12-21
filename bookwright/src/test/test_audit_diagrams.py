@@ -107,6 +107,22 @@ class TestAsciiAudit(FixtureCase):
         self.assertEqual(_fixture.run(self.root, "diagrams.py").returncode, 0)
 
 
+    def test_a_nested_indented_fence_inside_code_is_not_a_diagram(self):
+        path = os.path.join(self.root, "data", "manuscript", "ch1-test.md")
+        body = (
+            "\n```python\ndef f():\n"
+            '    """\n'
+            "    ```text\n"
+            + "x" * 120
+            + "\n    ```\n"
+            '    """\n'
+            "```\n"
+        )
+        with open(path, "a", encoding="utf-8") as fh:
+            fh.write(body)
+        self.assertEqual(_fixture.run(self.root, "diagrams.py").returncode, 0)
+
+
 class ImageFigureTest(unittest.TestCase):
     """A picture is a legal figure source this gate does not judge — and says so."""
 
