@@ -246,6 +246,16 @@
       }
     },
     {
+      "file": "source_coverage.json",
+      "gate": "source_coverage",
+      "kind": "counts",
+      "keyed_by": "coverage-dimension",
+      "data": {
+        "files": {},
+        "missing": {}
+      }
+    },
+    {
       "file": "stability.json",
       "gate": "stability",
       "kind": "records",
