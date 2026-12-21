@@ -144,8 +144,10 @@ def _mentioned(text: str, token: str) -> bool:
 
 def _apis_mentioned(unit: dict, text: str) -> bool:
     name = str(unit.get("name") or "")
-    lines = unit.get("api_lines") if isinstance(unit.get("api_lines"), dict) else {}
-    names = {str(item) for item in (unit.get("api") or []) if str(item)}
+    raw_lines = unit.get("api_lines")
+    lines: dict = raw_lines if isinstance(raw_lines, dict) else {}
+    raw_api = unit.get("api")
+    names = {str(item) for item in (raw_api if isinstance(raw_api, list) else []) if str(item)}
     names.update(str(item) for item in lines if str(item))
     for api in names:
         if not _mentioned(text, api) and not _mentioned(text, f"{name}.{api}"):
