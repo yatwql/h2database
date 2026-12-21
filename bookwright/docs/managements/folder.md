@@ -817,6 +817,7 @@ bookwright/docs/managements/        # 管理文档；总索引在 bookwright/REA
 | `hidden-image-refs/plan.md` | 移出隐藏图片引用 |
 | `java-foundation/plan.md` | Java 解析保障与共享词法基座 |
 | `kotlin-language/plan.md` | Kotlin 语言真实源码树验收 |
+| `content-gap-remediation/plan.md` | 存量书内容缺口治理通用能力与 H2 存量整改（待办） |
 | `language-pack/plan.md` | 第二语种与判据解耦（待决策） |
 | `launcher-compat/plan.md` | 启动器与渠道使用习惯兼容 |
 | `quality-benchmark/plan.md` | 陌生仓库成书质量基准与迭代打磨 |
