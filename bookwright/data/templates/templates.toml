@@ -44,6 +44,7 @@ chapter_title_package = "{scope}：{lead}的{theme}"
 chapter_title_package_plain = "{scope}：{theme}"
 
 # 机制图题与图例模式：图题写主题/结论，不写「展示…」。
+diagram_bridge_lead = "以下三张图共同说明第{num}章的机制骨架与调用路径：先看分层和核心类型，再沿主路径核对条件分支。"
 diagram_layers_title = "模块分层与依赖方向"
 diagram_layers_caption = "标注模块分层与依赖方向"
 diagram_structure_title = "核心类型与协作关系"
