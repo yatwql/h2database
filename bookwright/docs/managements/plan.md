@@ -11,7 +11,7 @@
 
 ## 概述
 
-在办 18 项：P1 11 项（**plan-99**、**plan-100**、**plan-101**、**plan-102**、**plan-118**、**plan-12**、**plan-120**、**plan-121**、**plan-122**、**plan-124**、**plan-128**）、P3 2 项（**plan-92**、**plan-93**）、P4 5 项（**plan-4**、**plan-6**、**plan-88** Kotlin、**plan-43**、**plan-50** 先决门槛是「`diagram_form` 是否切 `image`」的决定，已决定保持 `ascii`：当前生图丢细节、ascii 保留的信息更全，故两项不排期）
+在办 18 项：P1 10 项（**plan-128**、**plan-99**、**plan-100**、**plan-101**、**plan-102**、**plan-118**、**plan-12**、**plan-121**、**plan-122**、**plan-124**）、P2 1 项（**plan-120**）、P3 2 项（**plan-92**、**plan-93**）、P4 5 项（**plan-4**、**plan-6**、**plan-88** Kotlin、**plan-43**、**plan-50** 先决门槛是「`diagram_form` 是否切 `image`」的决定，已决定保持 `ascii`：当前生图丢细节、ascii 保留的信息更全，故两项不排期）
 单项的范围、验收与事实位只在本文维护；系统怎么搭见 `technical.md`，怎么验证见
 `testplan.md`。
 
@@ -28,7 +28,19 @@
 
 ### P1 — 当前待办（立即执行）
 
-入选标准：不做就让门禁或文档事实失去意义。
+#### `plan-128` 参照标定的机制优先成书方法重置
+**状态**：进行中（已落地：`reference_brief` 机制优先目标与章节骨架、叙事在前/表图在后排版、模板与配置登记、确定性五语料基线与 `book_quality` 快层读数；已吸收 plan-119/125/126/127/129 的 LLM 复跑与独立盲评验收，由本项统一执行。）
+
+**现状**：机制优先目标由 `reference_brief` 派生，章内叙事小节先于支撑附录，图与表作为证据跟随解释；`book_quality`/`book_benchmark` 采集叙述、结构、图、重复与机制覆盖读数。
+
+**动作**：按 `docs/plan/reference-method/plan.md` 完成参照目标与快层收敛（plan-131 已完成、内部样张已通过）；复核旧书模板迁移与生成契约误拒；立即执行两次 LLM 复跑与两名独立盲评，吸收 plan-119/125/126/127/129 的剩余验收。
+
+**验收**：快层测试、配置、文档与计划门禁绿；确定性主要读数可复跑；评审节点两次 LLM 复跑 `book_score` 100、门禁 12/12、覆盖 100%，两名独立盲评总分 ≥80、无维度 <2、架构/覆盖/样板 ≥3。
+
+**前置**：无（plan-131 已完成、plan-118 基准全绿，评审节点可执行）。
+
+**事实位**：`docs/plan/reference-method/`。
+
 
 #### `plan-99` 工具链基础门禁与 CI 稳定性修复
 **状态**：进行中（已落地：`doc_drift` 忽略与 `data/tmp` 路径判定、慢档 `test_timeout_s` 与 Python 3.11 覆盖率基线、`--book` 导入前解析、无源树摘要降级、新建书校验/回滚与模板、纯工具链变更 `gates` 走 toolchain 类别、`check_runner` 行数治理、`requirement_trace` 判据行；仍开：持续跑两书容器下完整 p0/p1/p2 与 GitHub CI，清残余乱序/flaky 用例；清除工具链代码/配置中违反架构约束与依赖具体书/源码仓的定义；补测试覆盖新增分支。）
@@ -114,20 +126,6 @@
 **事实位**：`docs/plan/c-language/`；分析器契约 `ingest/languages/_base.py`，注册与探测 `ingest/languages/__init__.py`，后缀表 `data/config/base.json [sources]`，坐标核验 `audit/source_refs.py`。
 
 
-#### `plan-120` SkyWalking 大型 Java 语料复验
-**状态**：待办。
-
-**现状**：`data/tmp/skywalking` 已登记 plan-118 压力语料与探测读数（64 章、35,400 非空行、覆盖 100%、`book_score` 100），但探测报告早于 source_refs 成员声明修复，仍缺修复后完整复跑与质量复核。
-
-**动作**：按确定性协议对 SkyWalking 跑两次独立基准，确认 source_refs/其他门禁、覆盖率、得分、耗时/内存、64 章内容体积与质量读数；记录报告与缺口。
-
-**验收**：两次 metrics 一致、门禁全过、无超时/崩溃、覆盖 100%、source_refs 引用零缺失/偏移/歧义（或说明合法基线）、报告与缺口写入 quality-benchmark plan。
-
-**前置**：无
-
-**事实位**：`docs/plan/skywalking-validation/`。
-
-
 #### `plan-121` 工具链自身语料自审缺陷整改
 **状态**：待办。
 
@@ -170,18 +168,20 @@
 **事实位**：`docs/plan/adapter-boundaries/`。
 
 
-#### `plan-128` 参照标定的机制优先成书方法重置
-**状态**：进行中（已落地：`reference_brief` 机制优先目标与章节骨架、叙事在前/表图在后排版、模板与配置登记、确定性五语料基线与 `book_quality` 快层读数；已吸收 plan-119/125/126/127/129 的 LLM 复跑与独立盲评验收，由本项统一执行。）
+### P2 — 下一阶段就绪（条件满足即开工）
 
-**现状**：机制优先目标由 `reference_brief` 派生，章内叙事小节先于支撑附录，图与表作为证据跟随解释；`book_quality`/`book_benchmark` 采集叙述、结构、图、重复与机制覆盖读数。
+#### `plan-120` SkyWalking 大型 Java 语料复验
+**状态**：待办。
 
-**动作**：按 `docs/plan/reference-method/plan.md` 完成参照目标与快层收敛；复核旧书模板迁移与生成契约误拒；在 `plan-131` 完成且内部样张通过后执行两次 LLM 复跑与两名独立盲评，吸收 plan-119/125/126/127/129 的剩余验收。
+**现状**：`data/tmp/skywalking` 已登记 plan-118 压力语料与探测读数（64 章、35,400 非空行、覆盖 100%、`book_score` 100），但探测报告早于 source_refs 成员声明修复，仍缺修复后完整复跑与质量复核。
 
-**验收**：快层测试、配置、文档与计划门禁绿；确定性主要读数可复跑；评审节点两次 LLM 复跑 `book_score` 100、门禁 12/12、覆盖 100%，两名独立盲评总分 ≥80、无维度 <2、架构/覆盖/样板 ≥3。
+**动作**：按确定性协议对 SkyWalking 跑两次独立基准，确认 source_refs/其他门禁、覆盖率、得分、耗时/内存、64 章内容体积与质量读数；记录报告与缺口。
 
-**前置**：无（最终评审节点以 `plan-131` 完成与 `plan-118` 基准为前置）。
+**验收**：两次 metrics 一致、门禁全过、无超时/崩溃、覆盖 100%、source_refs 引用零缺失/偏移/歧义（或说明合法基线）、报告与缺口写入 quality-benchmark plan。
 
-**事实位**：`docs/plan/reference-method/`。
+**前置**：无
+
+**事实位**：`docs/plan/skywalking-validation/`。
 
 
 ### P3 — 预期实施，有空时安排
@@ -215,8 +215,6 @@
 
 
 ### P4 — 先决门槛未过，暂缓
-
-入选标准：先决条件不在本仓或尚未具备。
 
 #### `plan-4` 语言包扩展（第二语种）
 **状态**：待办。
