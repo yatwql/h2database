@@ -135,6 +135,7 @@ bookwright/docs/managements/        # 管理文档；总索引在 bookwright/REA
 | `requirement_trace.py` | Trace each requirement to the check that proves it. |
 | `review_packet.py` | Build a scoped review packet: only the failures, only the lines around them. |
 | `scorecard.py` | Six-dimension release scorecard. |
+| `content_gaps.py` | 通用内容缺口报告：按包/章节聚合覆盖缺口、重复源码摘录位置，供任何书只读诊断（JSON/文本）。 |
 | `content_report.py` | 产物与手稿全维度分析报告：读数全部来自 `lib/metrics.py`（与快照比对同一套维度），只做聚合与呈现——总览、产物总览/逐产物详情、逐章手稿质量、图注与图例状态、日志与发现；Markdown/JSON 两形（CLI/Web/TUI/Agent 共用）。 |
 | `script_contract.py` | Verify every tool script honours the shared CLI contract. |
 | `smart.py` | Smart audit: count diagrams per ### sub-chapter, aggregating from #### children. |
@@ -404,7 +405,7 @@ bookwright/docs/managements/        # 管理文档；总索引在 bookwright/REA
 
 夹具与工具以 `_` 开头，其余是测试模块；目的取模块 docstring 首行。
 
-共 340 个测试模块、8 个夹具/工具模块。
+共 341 个测试模块、8 个夹具/工具模块。
 
 ### 夹具与工具
 
@@ -451,6 +452,7 @@ bookwright/docs/managements/        # 管理文档；总索引在 bookwright/REA
 | `test_audit_book_quality.py` | Book quality gate: the manuscript metrics and the thresholds they feed. |
 | `test_audit_book_layout.py` | Book layout gate: a book's top-level entries must come from its own `[paths]`. |
 | `test_audit_chapter_kpi.py` | The chapter KPI ledger: every column from its owning reading, the low mark in both directions, and the column it never judges. |
+| `test_audit_content_gaps.py` | 内容缺口报告的章节/包优先级聚合与重复摘录定位。 |
 | `test_audit_content_report.py` | 产物与手稿全维度报告的构建、Markdown/JSON 渲染与缺失文件降级。 |
 | `test_audit_placeholders.py` | Placeholder gate: a fence body that draws nothing of its own, by declared phrase or structural fingerprint. |
 | `test_audit_structure_merged_freshness.py` | Stale merge is a warning, not a structure failure. |
@@ -817,7 +819,6 @@ bookwright/docs/managements/        # 管理文档；总索引在 bookwright/REA
 | `hidden-image-refs/plan.md` | 移出隐藏图片引用 |
 | `java-foundation/plan.md` | Java 解析保障与共享词法基座 |
 | `kotlin-language/plan.md` | Kotlin 语言真实源码树验收 |
-| `content-gap-remediation/plan.md` | 存量书内容缺口治理通用能力与 H2 存量整改（待办） |
 | `language-pack/plan.md` | 第二语种与判据解耦（待决策） |
 | `launcher-compat/plan.md` | 启动器与渠道使用习惯兼容 |
 | `quality-benchmark/plan.md` | 陌生仓库成书质量基准与迭代打磨 |
