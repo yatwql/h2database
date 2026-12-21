@@ -809,52 +809,29 @@ bookwright/docs/managements/        # 管理文档；总索引在 bookwright/REA
 | 文件 | 说明 |
 | --- | --- |
 | `adapter-matrix/plan.md` | 多语言适配器能力矩阵与注册表治理（待办） |
-| `blind-review-fixes/plan.md` | 盲评暴露的生成事实一致性与版面质量整改（已完成；最终验收并入主方法计划） |
-| `blind-review-fixes-2/plan.md` | 二次盲评暴露的数据口径、正文模板与流程覆盖整改（已完成；最终验收并入主方法计划） |
-| `blind-review-fixes-3/plan.md` | 三次盲评暴露的算法深度、模板与契约残余整改（已完成；最终验收并入主方法计划） |
 | `c-language/plan.md` | C 语言分析器与真实树验收（阶段 5 已验证，剩余缺口见计划） |
-| `call-model/plan.md` | 语言无关调用边与符号解析模型（已完成） |
-| `chapter-plan/plan.md` | 多章规划 |
-| `chapter-plan-clustering/plan.md` | 章节规划语义聚类 |
-| `chapter-plan-preview/plan.md` | 章节规划预览与确认 |
-| `chapter-replan-backup/plan.md` | 重规划章节映射备份 |
-| `chapter-unit-model/plan.md` | 章单元模型与文件/函数/常量均衡 |
 | `diagram-upgrade/plan.md` | 图示升级：ASCII → 结构化图 |
 | `doc-architecture/plan.md` | 工具链文档的松耦合约束与架构说明 |
 | `fact-contract/plan.md` | 通用文档块与事实语义契约（待办） |
 | `figure-design/plan.md` | 图的版式与字体 |
-| `generic-book-pipeline/plan.md` | 通用成书流水线与默认模板包 |
-| `go-language/plan.md` | Go 语言真实源码树验收 |
 | `hidden-image-refs/plan.md` | 移出隐藏图片引用 |
 | `java-foundation/plan.md` | Java 解析保障与共享词法基座 |
 | `kotlin-language/plan.md` | Kotlin 语言真实源码树验收 |
 | `language-pack/plan.md` | 第二语种与判据解耦（待决策） |
 | `launcher-compat/plan.md` | 启动器与渠道使用习惯兼容 |
-| `lexical-edges/plan.md` | 语言适配器词法边界补齐（已完成） |
-| `llm-usage-reporting/plan.md` | LLM 用量与费用：调用汇总、会话累计与退出日志 |
-| `longform-integration/plan.md` | 长文审稿修复接入 LLM 生成后置流程与三渠道入口 |
-| `longform-orchestration/plan.md` | 规模感知章节规划与长文审稿修复编排 |
-| `mechanism-narrative-depth/plan.md` | 机制主干叙事与重复摘要整改（已完成；剩余 LLM/盲评验收并入主方法计划） |
 | `unfamiliar-repo-mechanism/plan.md` | 陌生仓库机制事实抽取与评估基线（进行中；含 `design.md`） |
-| `narrative-diagram-method/plan.md` | 参照表达与机制图示的成书方法重置（已完成；含 `design.md`） |
 | `multi-book-core/plan.md` | 多书核心选择与渠道接入 |
 | `multi-book-isolation/plan.md` | 多书隔离与回归加固 |
 | `new-book-layout/plan.md` | 新建书籍标准结构与源路径 |
-| `python-language/plan.md` | Python 语言真实源码树验收 |
 | `quality-benchmark/plan.md` | 陌生仓库成书质量基准与迭代打磨 |
-| `quality-validation/plan.md` | 人工双盲评分与 LLM 稳定性验收（已完成；最终验收并入主方法计划） |
-| `real-tree-replay/plan.md` | 真实树 digest 快照复跑脚本 |
 | `reference-method/plan.md` | 参照标定的机制优先成书方法重置（进行中，第一评审节点已落地） |
-| `rebuild-book/plan.md` | 当前书籍按打包默认重建 |
-| `rust-language/plan.md` | Rust 语言真实源码树验收 |
-| `template-sync/plan.md` | 版本化模板同步 |
 | `toolchain-baseline/plan.md` | 工具链基础门禁与 CI 稳定性修复 |
 
 部分主题目录另含 `design.md`（如 `c-language/`、`diagram-upgrade/`、`figure-design/`、`hidden-image-refs/`、`language-pack/`），命名与允许文件由 `doc_drift.py` 的 `PLANNAME` 检查把守。
 
 ### `docs/archive/`
 
-已发布版本的历史台账快照与已完成迭代目录，一版一个 `v<major>.<minor>/` 目录（`v0.1` … `v0.9`）：
+已发布版本的历史台账快照与已完成迭代目录，一版一个 `v<major>.<minor>/` 目录（`v0.1` … `v0.10`）：
 
 | 文件 | 说明 |
 | --- | --- |
