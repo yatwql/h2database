@@ -9,6 +9,8 @@
 
 ## [0.10-dev]
 
+- **接口实现事实进入提纲与结构图（plan-131）**：`outline._merged_entry` 透传 Go `interface_impls`，`narrative_plan` 结构图为接口/实现类生成 `implements` 边（带坐标）；补结构图与 Go 接口测试。
+
 - **Go 接口实现事实接入清单（plan-131）**：`languages/go.py` 解析接口方法集与类型方法集，按包计算 `interface_impls`（接口、方法、实现类型），`Module.as_dict`/清单元数据携带该事实；补 Go 接口实现单测，语言/黄金/规模测试通过。
 
 - **机制计划状态写入进入事实/叙事与提示词（plan-131）**：`mechanism_dossier` 的 dossier 携带 `state_changes` 并从入口方法体抽取字段/索引写入；`format_mechanisms` 与 `design_fallbacks` 流程叙事输出字段/状态写入事实；补回归测试。
