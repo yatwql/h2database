@@ -157,6 +157,52 @@ def _function_definitions(code: str) -> list[tuple[str, int, bool, int]]:
     return results
 
 
+CALL_RE = re.compile(r"(?<![.\w>])([A-Za-z_]\w*)\s*\(")
+EXTRA_CONTROL_WORDS = CONTROL_WORDS | {"defined", "_Static_assert", "offsetof"}
+
+
+def _function_calls(code: str, rel: str) -> list[dict]:
+    """Calls observed inside each top-level function body, with entry/line frames."""
+    lines = code.split("\n")
+    rows: list[dict] = []
+    seen: set[tuple[str, int, str]] = set()
+    for name, start, _is_static, span in _function_definitions(code):
+        for lineno, line in enumerate(lines[start - 1 : start - 1 + span], start=start):
+            for match in CALL_RE.finditer(line):
+                callee = match.group(1)
+                if callee in EXTRA_CONTROL_WORDS or callee == name:
+                    continue
+                key = (name, lineno, callee)
+                if key in seen:
+                    continue
+                seen.add(key)
+                rows.append(
+                    {
+                        "entry": name,
+                        "entry_line": start,
+                        "call": callee,
+                        "line": lineno,
+                        "rel": rel,
+                    }
+                )
+    return rows
+
+
+def _function_declarations(code: str, rel: str) -> list[dict]:
+    """Every function definition/prototype in one C file for cross-file resolution."""
+    rows: list[dict] = []
+    seen: set[str] = set()
+    for name, start, _is_static, _span in _function_definitions(code):
+        if name not in seen:
+            seen.add(name)
+            rows.append({"owner": "", "name": name, "rel": rel, "line": start})
+    for name, line in _prototypes(code).items():
+        if name not in seen:
+            seen.add(name)
+            rows.append({"owner": "", "name": name, "rel": rel, "line": line})
+    return rows
+
+
 def _function_name(header: str) -> str:
     """The name of a top-level function definition from its header text."""
     if not header or "(" not in header or not header.endswith(")"):
@@ -365,6 +411,8 @@ class CAnalyzer(Analyzer):
             units=units,
             failures=failures,
             invariants=invariants,
+            calls=_function_calls(code, rel),
+            declarations=_function_declarations(code, rel),
         )
 
     def include_package(self, root: str, path: str, target: str) -> str | None:
