@@ -159,9 +159,10 @@ class ReferenceBriefTest(unittest.TestCase):
         for label in ("机制总览", "模块版图", "核心类型", "关键 API 与源码坐标", "阅读路径"):
             self.assertIn(label, labels)
         diagram_roles = {row["role"] for row in self.brief.diagram_types()}
-        self.assertIn("module_map", diagram_roles)
-        self.assertIn("core_types", diagram_roles)
-        self.assertIn("reading_path", diagram_roles)
+        self.assertIn("mechanism_overview", diagram_roles)
+        self.assertNotIn("module_map", diagram_roles)
+        self.assertNotIn("core_types", diagram_roles)
+        self.assertNotIn("reading_path", diagram_roles)
 
     def test_overview_narrative_cites_symbols_and_coordinates_without_boilerplate(self):
         brief = self._brief()
