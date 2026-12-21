@@ -202,6 +202,7 @@ bookwright/docs/managements/        # 管理文档；总索引在 bookwright/REA
 | `chapter_sections.py` | Chapter prose sections split from `chapter_body.py`: dependency split helpers, trade-off/misreading prose, chapter angle, reading checklist, exercise block and cross-chapter navigation, all evidence-derived. |
 | `chapter_body.py` | The chapter body itself: every section, the exercise and glossary blocks, `render_chapter`; mechanism-first section order driven by `reference_brief` (narrative sections lead, tables/diagrams follow as supporting appendices). |
 | `chapter_groups.py` | Dependency-component clustering, balanced packing and thin/non-substantive bucket merging for chapter planning. |
+| `type_index.py` | 维护每章公开类型的源码范围索引（按 `[chapters.packages]` 归属，只列未在正文出现的公开类型与精确源码范围）。 |
 | `chapter_plan.py` | Plan a fresh book's chapters from its source inventory (LLM or deterministic), writing the `[chapters]` tables: path-aware production package filtering, scale-bounded chapter budgets, dominant-package/unit titles, bounded architecture evidence (roles, public APIs, unit summaries/anchors, call paths, dependency roles, fact counts) and selector-covering LLM validation. |
 | `chapters.py` | Decide what to build: which chapter, when to rewrite, what to report (stage 1 -> manuscript). |
 | `design_fallbacks.py` | Deterministic fallback prose and prompt-fact formatting for design sections: synthesis/flows/trade-offs fallbacks (including mechanism dossier narratives), bullets, risk points and `_prompt_facts`. |
@@ -405,7 +406,7 @@ bookwright/docs/managements/        # 管理文档；总索引在 bookwright/REA
 
 夹具与工具以 `_` 开头，其余是测试模块；目的取模块 docstring 首行。
 
-共 341 个测试模块、8 个夹具/工具模块。
+共 342 个测试模块、8 个夹具/工具模块。
 
 ### 夹具与工具
 
@@ -603,6 +604,7 @@ bookwright/docs/managements/        # 管理文档；总索引在 bookwright/REA
 | `test_ingest_language_python.py` | Python analyzer: modules from directories, units from the AST. |
 | `test_ingest_back_glossary.py` | Deterministic glossary generation: grounded bounded entries, per-chapter term coverage, Chinese factual definitions, public entry terms, idempotent regeneration and preservation of user-authored entries. |
 | `test_ingest_back_index.py` | Deterministic hierarchical index generation: main/sub/see-also entries, chapter refs, xref parsing, idempotence and user-entry preservation. |
+| `test_ingest_type_index.py` | 公开类型源码范围索引的渲染与幂等合并。 |
 | `test_ingest_chapter_plan.py` | Fresh-book chapter planning: deterministic grouping and explanatory titles/blurbs, bounded architecture evidence in the LLM prompt, plan validation and TOML write. |
 | `test_ingest_chapter_plan_scale.py` | Scale-aware chapter planning: heavy dependency components split for balanced chapters, thin buckets merged in multi-chapter books, connected books split into readable chapters. |
 | `test_ingest_outline.py` | Outline: inventory -> chapter plan, conflicts, missing packages, whole-book overview projection and CLI. |
