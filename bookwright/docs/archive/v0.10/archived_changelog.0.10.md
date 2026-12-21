@@ -3,7 +3,6 @@
 ## [0.10-dev]（已归档）
 
 
-- **H2 覆盖缺口清零与 API 坐标目录（`rf-434`）**：新增通用 `ingest/api_catalog.py` 从库存生成完整公开 API 参考目录（58 包/721 单元/6015 API，无书/仓专名）；H2 补全 `[chapters.packages]` 归属、生成 `back/api-catalog.md` 并移除 legacy 覆盖缺口基线（保留空种子基线），`source_coverage` 100%、`book_benchmark` 85.0/11 门禁、`check_book` 通过；重建全部产物。
 - **Python 注释词法边界与 Rust 原始字符串/属性测试（plan-94）**：`ingest/languages/python.py` 的 `_rule_comments` 改用 `tokenize` 识别真实注释，字符串内 `#` 不再误判为规则注释；补 Rust 原始字符串/属性文档边界与 Python 注释测试；`plan-94` 结项。
 - **参照表达与机制图示的成书方法立项（plan-130）**：新增 `docs/plan/narrative-diagram-method/design.md` 与 `plan.md`，确定 `NarrativePlan`/`DiagramSpec` 数据契约、短标题与图例表达标准、配置/模板/基线三层落点，以及 Commit 单章样张内部验收顺序；`plan-129` 的 LLM 复跑与盲评节点暂停，由本计划样张门槛接管。
 - **语言分析器黄金锁与契约测试**：新增 `test_language_inventory_golden.py`、`fixtures/golden/*` 与 `java-rules` 夹具，锁定各语言 inventory 形状与事实种类；`test_scenarios_matrix` 覆盖六语言 digest；补登 `plan-87`～`plan-90` 真实树验收条目。
