@@ -9,6 +9,8 @@
 
 ## [0.10-dev]
 
+- **图示门禁忽略代码围栏内嵌缩进围栏（plan-131）**：`audit/diagrams.py` 只把 0–3 空格缩进的 ``` 行识别为 fence，源码摘录围栏内 4 空格缩进的示例代码/围栏不再被误当作 ASCII 图，Python 语料基线消除误报 WIDE_LINE；补嵌套围栏回归用例。
+
 - **跨章引用标题空格一致性与并发评估基线（plan-118/plan-131）**：`lead_sections.space_text` 对标题同样做中文/拉丁间距规整，`chapter_body._cross_target` 与跨章索引使用规整后的标题，Go/Python/Rust 基线书的 `crossrefs` 门禁恢复通过；5 路并发确定性基线已落到 `data/tmp/benchmarks/plan131-base-*.json`。
 
 - **基准报告增机制链读数（plan-118/plan-131）**：`book_quality` 从 `state/outline.json` 按章统计 resolved paths、中间步骤数与不同落点数（`mechanism_paths`/`mechanism_steps`/`mechanism_sinks`），进入逐章与总计并写入 `book_benchmark` 基准报告；测试覆盖新字段。
