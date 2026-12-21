@@ -13,7 +13,7 @@ import os
 
 from appendix import TYPE_EMOJI
 from factblocks import mark_block as _gen
-from ingest import reference_brief, source_model
+from ingest import lead_sections, reference_brief, source_model
 from lib import _mdutil
 from lib._lazy import config as _config
 
@@ -385,7 +385,7 @@ def cross_index_block(cn: int, packages: list[str], nxt: int) -> list[str]:
         names = chapter_titles.get(chapter) or [chapter]
         for package in pkgs:
             base = package.split("@", 1)[0]
-            entry = (int(nums[0]), str(names[0]))
+            entry = (int(nums[0]), lead_sections.space_text(str(names[0])))
             bucket = owner_of.setdefault(base, [])
             if entry not in bucket:
                 bucket.append(entry)

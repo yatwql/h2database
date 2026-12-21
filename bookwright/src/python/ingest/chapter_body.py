@@ -894,10 +894,10 @@ def _cross_target(chapters: list[tuple[int, str]], num: int) -> tuple[str, str] 
             continue
         if index + 1 < len(chapters):
             nxt, nxt_title = chapters[index + 1]
-            return str(nxt), nxt_title
+            return str(nxt), _space(nxt_title)
         if index > 0:
             prev, prev_title = chapters[index - 1]
-            return str(prev), prev_title
+            return str(prev), _space(prev_title)
         return None
     return None
 
@@ -928,6 +928,7 @@ def render_chapter(
     items = _ranked_packages(packages)
     out: list[str] = []
     for idx, (num, title) in enumerate(spec):
+        title = _space(title)
         # split packages across the chapter numbers in a combined file
         if len(spec) == 1:
             subset = dict(items)
