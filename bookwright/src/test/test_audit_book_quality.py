@@ -117,7 +117,18 @@ class BookQualityTest(unittest.TestCase):
                     "packages": {
                         "pkg": {
                             "paths": [
-                                {"entry": "ZzMechanismEntry", "sink": "pkg.sink", "hops": 1}
+                                {
+                                    "entry": "ZzMechanismEntry",
+                                    "sink": "pkg.sink",
+                                    "hops": 1,
+                                    "steps": [
+                                        {
+                                            "call": "pkg.step",
+                                            "rel": "pkg.go",
+                                            "line": 2,
+                                        }
+                                    ],
+                                }
                             ]
                         }
                     },
@@ -130,6 +141,9 @@ class BookQualityTest(unittest.TestCase):
         report = module.measure()
         self.assertEqual(report["totals"]["cross_chapter_duplicate_fences"], 1)
         self.assertEqual(report["totals"]["mechanism_keyword_coverage"], 0.0)
+        self.assertEqual(report["totals"]["mechanism_paths"], 2)
+        self.assertEqual(report["totals"]["mechanism_steps"], 2)
+        self.assertEqual(report["totals"]["mechanism_sinks"], 2)
         quality = module._config.POLICY.setdefault("quality", {})
         saved = {
             key: quality.get(key)
