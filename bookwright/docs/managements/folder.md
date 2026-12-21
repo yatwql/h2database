@@ -830,7 +830,7 @@ bookwright/docs/managements/        # 管理文档；总索引在 bookwright/REA
 | `kotlin-language/plan.md` | Kotlin 语言真实源码树验收 |
 | `language-pack/plan.md` | 第二语种与判据解耦（待决策） |
 | `launcher-compat/plan.md` | 启动器与渠道使用习惯兼容 |
-| `lexical-edges/plan.md` | 语言适配器词法边界补齐 |
+| `lexical-edges/plan.md` | 语言适配器词法边界补齐（已完成） |
 | `llm-usage-reporting/plan.md` | LLM 用量与费用：调用汇总、会话累计与退出日志 |
 | `longform-integration/plan.md` | 长文审稿修复接入 LLM 生成后置流程与三渠道入口 |
 | `longform-orchestration/plan.md` | 规模感知章节规划与长文审稿修复编排 |

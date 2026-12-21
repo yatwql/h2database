@@ -11,7 +11,7 @@
 
 ## 概述
 
-在办 23 项：P1 15 项（**plan-96**、**plan-97**、**plan-98**、**plan-99**、**plan-100**、**plan-101**、**plan-102**、**plan-118**、**plan-12**、**plan-120**、**plan-121**、**plan-122**、**plan-124**、**plan-128**、**plan-131**）、P2 1 项（**plan-94**）、P3 2 项（**plan-92**、**plan-93**）、P4 5 项（**plan-4**、**plan-6**、**plan-88** Kotlin、**plan-43**、**plan-50** 先决门槛是「`diagram_form` 是否切 `image`」的决定，已决定保持 `ascii`：当前生图丢细节、ascii 保留的信息更全，故两项不排期）
+在办 22 项：P1 15 项（**plan-96**、**plan-97**、**plan-98**、**plan-99**、**plan-100**、**plan-101**、**plan-102**、**plan-118**、**plan-12**、**plan-120**、**plan-121**、**plan-122**、**plan-124**、**plan-128**、**plan-131**）、P3 2 项（**plan-92**、**plan-93**）、P4 5 项（**plan-4**、**plan-6**、**plan-88** Kotlin、**plan-43**、**plan-50** 先决门槛是「`diagram_form` 是否切 `image`」的决定，已决定保持 `ascii`：当前生图丢细节、ascii 保留的信息更全，故两项不排期）
 单项的范围、验收与事实位只在本文维护；系统怎么搭见 `technical.md`，怎么验证见
 `testplan.md`。
 
@@ -244,20 +244,6 @@
 
 入选标准：价值明确、成本可控，前置条件可判定。
 
-#### `plan-94` 语言适配器词法边界补齐
-**状态**：进行中（已落地：Java 文本块 `"""`、Kotlin 嵌套块注释、C 续行扫描及单测与黄金夹具；仍开：Rust 属性/原始字符串细分边界与 Python 注释/字符串边界覆盖。）
-
-**现状**：Java 文本块 `"""`、Kotlin 嵌套块注释、C 反斜杠续行已覆盖；Rust 原始字符串与属性、Python 注释/字符串边界尚未系统覆盖。
-
-**动作**：逐语言补词法边界并加夹具/单测；能共享的扫描能力进 `_syntax.LexicalSpec`，语言语法差异留适配器。
-
-**验收**：每类边界均有正反例单测或黄金夹具；Java 真实树 digest 保持逐字节一致；词法底座单测通过。
-
-**前置**：无
-
-**事实位**：`docs/plan/lexical-edges/`。
-
-
 ### P3 — 预期实施，有空时安排
 
 #### `plan-92` 通用文档块与事实语义契约
@@ -390,6 +376,7 @@
 | plan-125 | 盲评暴露的生成事实一致性与版面质量整改 | 已完成 · 生成事实/覆盖/文案/索引术语整改落地；最终 LLM 复跑与盲评验收由 主方法计划 执行。主题：`docs/plan/blind-review-fixes/` |
 | plan-126 | 盲评暴露的数据口径、正文模板与流程覆盖整改 | 已完成 · 数据口径/一致性门禁/机制覆盖/长文模板整改落地；最终 LLM 复跑与盲评验收由 主方法计划 执行。主题：`docs/plan/blind-review-fixes-2/` |
 | plan-127 | 盲评暴露的算法深度、模板与契约残余整改 | 已完成 · 机制档案/路径/契约与格式边界整改落地；最终 LLM 复跑与盲评验收由 主方法计划 执行。主题：`docs/plan/blind-review-fixes-3/` |
+| plan-94 | 语言适配器词法边界补齐 | 已完成 · Rust 原始字符串/属性文档边界与 Python `tokenize` 注释/字符串边界补测并修复；Python `_rule_comments` 忽略字符串内 `#`。主题：`docs/plan/lexical-edges/` |
 ## 归档
 - [`archived_plan.0.1.md`](../archive/v0.1/archived_plan.0.1.md) — 0.1
 - [`archived_plan.0.2.md`](../archive/v0.2/archived_plan.0.2.md) — 0.2
