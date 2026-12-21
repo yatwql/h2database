@@ -11,6 +11,7 @@ import sys
 import tempfile
 import unittest
 from contextlib import redirect_stderr, redirect_stdout
+from unittest import mock
 
 import _fixture
 
@@ -132,6 +133,66 @@ class SourceReferenceAuditTest(unittest.TestCase):
                 {'name': 'Widget', 'rel': 'b/Widget.java'}]}}}, fh)
         index = self.module.build_class_index(self.source_dir)
         self.assertTrue(index['Widget'][0].endswith('b/Widget.java'))
+
+
+    def test_path_references_resolve_exact_then_unique_suffix(self):
+        refs = [
+            self.module.Reference("ch.md", 1, "KVStore", 2, "org/example/KVStore.java"),
+            self.module.Reference("ch.md", 2, "KVStore", 2, "example/KVStore.java"),
+            self.module.Reference("ch.md", 3, "Gone", 2, "org/example/Gone.java"),
+        ]
+        idir = self.source_dir
+        os.makedirs(os.path.join(idir, "org", "example"), exist_ok=True)
+        path = os.path.join(idir, "org", "example", "KVStore.java")
+        with open(path, "w", encoding="utf-8") as fh:
+            fh.write("a\nb\nc\n")
+        got = self.module.resolve_references(refs, {"KVStore": [path]})
+        self.assertEqual([x.status for x in got], ["FOUND", "FOUND", "MISSING"])
+
+    def test_duplicate_mod_rs_requires_a_disambiguating_path(self):
+        a = self.write_source("a/mod.java", "a\nb\n")
+        b = self.write_source("b/mod.java", "a\nb\n")
+        idx = self.module.build_class_index(self.source_dir)
+        refs = [
+            self.module.Reference("ch.md", 1, "mod", 1, "a/mod.java"),
+            self.module.Reference("ch.md", 2, "mod", 1),
+            self.module.Reference("ch.md", 3, "mod", 1, "x/mod.java"),
+        ]
+        got = self.module.resolve_references(refs, idx)
+        self.assertEqual([x.status for x in got], ["FOUND", "AMBIGUOUS", "MISSING"])
+        self.assertEqual(got[0].paths, [a])
+        self.assertEqual(sorted(got[1].paths), sorted([a, b]))
+
+    def test_symbol_claims_require_whole_identifier(self):
+        path = self.write_source("org/example/KVStore.java", "class KVStore { boolean optimizeInList; }\n")
+        claim = self.module.SymbolClaim("ch.md", 1, "KVStore", "optimize")
+        broken = self.module.verify_symbol_claims([claim], {"KVStore": [path]})
+        self.assertEqual(len(broken), 1)
+
+    def test_json_reports_ambiguous_and_failure_level(self):
+        self.write_source("a/Widget.java", "a\n" * 5)
+        self.write_source("b/Widget.java", "a\n" * 5)
+        self.write_chapter("`Widget.java:2`\n")
+        baseline = os.path.join(self.tmp.name, "empty-symbols.json")
+        with open(baseline, "w", encoding="utf-8") as fh:
+            json.dump({"accepted": [], "ambiguous": []}, fh)
+        with (
+            mock.patch.object(self.module, "source_root", return_value=self.source_dir),
+            mock.patch.object(
+                self.module, "scanned_chapter_files", return_value=["ch1-test.md"]
+            ),
+        ):
+            code, out, _err = self.run_main(
+                "--json", "--failure-level", "strict", "--baseline", baseline
+            )
+            payload = json.loads(out[out.find("{") :])
+            self.assertEqual(code, 1, payload)
+            self.assertEqual(payload["ambiguous"], 1)
+            self.assertEqual(payload["ambiguous_new"], 1)
+            code, _out, _err = self.run_main(
+                "--json", "--failure-level", "normal", "--baseline", baseline
+            )
+            self.assertEqual(code, 0)
 
     # -- drift baseline --------------------------------------------------
     def test_baseline_round_trip(self):

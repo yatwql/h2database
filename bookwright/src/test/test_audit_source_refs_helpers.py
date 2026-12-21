@@ -234,7 +234,7 @@ class SourceFreshnessErrorPaths(FixtureCase):
     def test_main_separates_the_baseline_modes_from_the_report(self):
         sfc = self.sfc()
         claim = sfc.SymbolClaim("ch1.md", 3, "MVMap", "open")
-        scan = mock.patch.object(sfc, "_scan", return_value=([], [(claim, "MVMap.java")]))
+        scan = mock.patch.object(sfc, "_scan", return_value=([], [(claim, "MVMap.java")], []))
         index = mock.patch.object(sfc, "_index_or_skip", return_value={"MVMap": ["MVMap.java"]})
         saved = mock.patch.object(sfc, "save_baseline")
         for patcher in (scan, index, saved):

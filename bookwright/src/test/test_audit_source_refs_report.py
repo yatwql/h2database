@@ -86,10 +86,13 @@ class SourceRefsReportTest(unittest.TestCase):
         ):
             code = self.mod.main(["--json"])
         text = buffer.getvalue().strip()
-        self.assertEqual(code, 0, text[-300:])
+        self.assertEqual(code, 1, text[-300:])
         self.assertRegex(text, r"[\s\S]")
         start = text.find("{")
-        self.assertIsInstance(json.loads(text[start:]) if start >= 0 else {}, dict)
+        payload = json.loads(text[start:]) if start >= 0 else {}
+        self.assertIsInstance(payload, dict)
+        for field in ("ambiguous", "missing", "failure_level", "failures"):
+            self.assertIn(field, payload)
 
 
 if __name__ == "__main__":
