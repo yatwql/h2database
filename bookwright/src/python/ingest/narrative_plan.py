@@ -168,11 +168,13 @@ def _structure_diagram(packages: Mapping[str, Mapping]) -> dict | None:
         return None
     nodes: list[dict] = []
     ids: dict[tuple[str, str], str] = {}
+    anchors: dict[str, str] = {}
     for package, unit in pairs:
         unit = dict(unit)
         name = str(unit.get("name") or "")
         node_id = f"type:{package}.{name}"
         ids[(package, name)] = node_id
+        anchors[node_id] = _unit_anchor(unit)
         nodes.append(
             {
                 "id": node_id,
@@ -209,6 +211,29 @@ def _structure_diagram(packages: Mapping[str, Mapping]) -> dict | None:
                     "anchor": str(row.get("entry_anchor") or ""),
                 }
             )
+    for package, info in sorted(packages.items()):
+        clean = info if isinstance(info, Mapping) else {}
+        for row in clean.get("interface_impls") or []:
+            if not isinstance(row, Mapping):
+                continue
+            iface = str(row.get("interface") or "")
+            right = ids.get((package, iface))
+            if not right:
+                continue
+            for implementer in row.get("implementers") or []:
+                left = ids.get((package, str(implementer)))
+                if not left or left == right or (left, right) in seen:
+                    continue
+                seen.add((left, right))
+                edges.append(
+                    {
+                        "from": left,
+                        "to": right,
+                        "kind": "implements",
+                        "label": "实现",
+                        "anchor": anchors.get(right) or anchors.get(left) or "",
+                    }
+                )
     return {
         "kind": "structure",
         "title": _tpl("diagram_structure_title", "核心类型与协作关系"),

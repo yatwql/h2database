@@ -275,6 +275,11 @@ def _merged_entry(
     _extend_unique(target, "paths", paths)
     _extend_unique(target, "unit_surface", _unit_surface_rows(selected_classes))
     _extend_unique(target, "api_surface", _api_surface_rows(selected_classes))
+    if source.get("interface_impls"):
+        target.setdefault("interface_impls", [])
+        for row in source.get("interface_impls") or []:
+            if row not in target["interface_impls"]:
+                target["interface_impls"].append(row)
     if classes is None:
         target["key_classes"].extend(_class_rows(selected_classes, paths))
         target["lines"] = source.get("lines", target["lines"])
