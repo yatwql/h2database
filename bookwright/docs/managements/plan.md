@@ -11,7 +11,7 @@
 
 ## 概述
 
-在办 18 项：P1 10 项（**plan-128**、**plan-99**、**plan-100**、**plan-101**、**plan-102**、**plan-118**、**plan-12**、**plan-121**、**plan-122**、**plan-124**）、P2 1 项（**plan-120**）、P3 2 项（**plan-92**、**plan-93**）、P4 5 项（**plan-4**、**plan-6**、**plan-88** Kotlin、**plan-43**、**plan-50** 先决门槛是「`diagram_form` 是否切 `image`」的决定，已决定保持 `ascii`：当前生图丢细节、ascii 保留的信息更全，故两项不排期）
+在办 17 项：P1 9 项（**plan-128**、**plan-99**、**plan-100**、**plan-101**、**plan-102**、**plan-118**、**plan-12**、**plan-121**、**plan-124**）、P2 1 项（**plan-120**）、P3 2 项（**plan-92**、**plan-93**）、P4 5 项（**plan-4**、**plan-6**、**plan-88** Kotlin、**plan-43**、**plan-50** 先决门槛是「`diagram_form` 是否切 `image`」的决定，已决定保持 `ascii`：当前生图丢细节、ascii 保留的信息更全，故两项不排期）
 单项的范围、验收与事实位只在本文维护；系统怎么搭见 `technical.md`，怎么验证见
 `testplan.md`。
 
@@ -138,20 +138,6 @@
 **前置**：无
 
 **事实位**：`docs/plan/self-corpus-fixes/`。
-
-
-#### `plan-122` source_refs 严格判据兼容重实现
-**状态**：待办。
-
-**现状**：为保 H2 存量书 p1 通过，source_refs 的根相对路径精确匹配、歧义/成员声明严格判据及新测试被回退；当前提交仍是旧语义，无法稳定报告/阻止新缺陷。
-
-**动作**：在兼容存量书的方案下重实现根相对路径精确解析、`mod.rs`/重复基名处理、`MemberClaim`/`SymbolClaim` 校验、`--json` `ambiguous`/`missing` 字段与可配置失败级别；为 H2 建合法基线或修复过期引用，补新旧测试与基准。
-
-**验收**：新判据单测通过；caddy 重复基名/H2 存量书 gate 行为明确且 p1 绿；SkyWalking/所有语料 source_refs 有效引用无未解释歧义或偏移；报告字段稳定。
-
-**前置**：无
-
-**事实位**：`docs/plan/source-refs-compat/`。
 
 
 #### `plan-124` 多语言适配器边界补齐
