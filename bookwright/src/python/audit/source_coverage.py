@@ -313,10 +313,9 @@ def _coordinates(text: str) -> list[tuple[str, int, int]]:
 
 
 def _chapter_texts() -> list[tuple[str, str]]:
-    """(chapter/back-matter file name, text) for every present manuscript file."""
-    paths = [*_config.chapter_files(include_cover=False), *_config.back_matter()]
+    """(chapter file name, text) for every configured chapter present on disk."""
     out: list[tuple[str, str]] = []
-    for path in paths:
+    for path in _config.chapter_files(include_cover=False):
         if not os.path.isfile(path):
             continue
         try:

@@ -334,11 +334,14 @@ def api_section(
             "coords",
             [
                 (
-                    f"本章范围内共 {len(surface_rows)} 个公开入口，按类型顺序列出前 {len(shown)} 项入口与源码坐标；"
-                    "完整索引按覆盖矩阵核对。"
+                    f"本章范围内共 {len(surface_rows)} 个公开入口，下表按 {max_rows} 行封顶，"
+                    f"先列出前 {len(shown)} 项入口与源码坐标；完整索引按覆盖矩阵核对。"
                 ),
                 "",
-                *[f"- {label} — {coord}" for _pkg, label, coord in shown],
+                *table(
+                    ["入口", "源码坐标"],
+                    [[label, coord] for _pkg, label, coord in shown],
+                ),
             ],
         )
     else:
