@@ -820,9 +820,6 @@ bookwright/docs/managements/        # 管理文档；总索引在 bookwright/REA
 | `language-pack/plan.md` | 第二语种与判据解耦（待决策） |
 | `launcher-compat/plan.md` | 启动器与渠道使用习惯兼容 |
 | `unfamiliar-repo-mechanism/plan.md` | 陌生仓库机制事实抽取与评估基线（进行中；含 `design.md`） |
-| `multi-book-core/plan.md` | 多书核心选择与渠道接入 |
-| `multi-book-isolation/plan.md` | 多书隔离与回归加固 |
-| `new-book-layout/plan.md` | 新建书籍标准结构与源路径 |
 | `quality-benchmark/plan.md` | 陌生仓库成书质量基准与迭代打磨 |
 | `reference-method/plan.md` | 参照标定的机制优先成书方法重置（进行中，第一评审节点已落地） |
 | `toolchain-baseline/plan.md` | 工具链基础门禁与 CI 稳定性修复 |

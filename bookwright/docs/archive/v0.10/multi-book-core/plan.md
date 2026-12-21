@@ -1,6 +1,6 @@
 # 多书核心选择与渠道接入实施计划
 
-> **状态：进行中**——书籍发现/选择已集中到 `core/book_choice.py`，`.active` 记录默认选择；CLI 无选择列书并提示 `--book`，TUI 交互启动自绘选书屏（`app/book_picker.py`），Web 启动绑定书并保留页面书单；`launch.sh`/`bookctl` 回归薄转发。
+> **状态：已完成**——实现、回归与文档门禁已落地，归档于 `docs/archive/v0.10/multi-book-core/`。
 >
 > 软件：bookwright — 源码分析成书工具 v0.10-dev
 > 版本：v0.10-dev

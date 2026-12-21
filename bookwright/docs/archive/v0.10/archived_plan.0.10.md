@@ -32,3 +32,6 @@
 | plan-126 | 盲评暴露的数据口径、正文模板与流程覆盖整改 | 已完成 · 数据口径/一致性门禁/机制覆盖/长文模板整改落地；最终 LLM 复跑与盲评验收由 主方法计划 执行。主题：`docs/plan/blind-review-fixes-2/` |
 | plan-127 | 盲评暴露的算法深度、模板与契约残余整改 | 已完成 · 机制档案/路径/契约与格式边界整改落地；最终 LLM 复跑与盲评验收由 主方法计划 执行。主题：`docs/plan/blind-review-fixes-3/` |
 | plan-94 | 语言适配器词法边界补齐 | 已完成 · Rust 原始字符串/属性文档边界与 Python `tokenize` 注释/字符串边界补测并修复；Python `_rule_comments` 忽略字符串内 `#`。主题：`docs/plan/lexical-edges/` |
+| plan-96 | 多书核心选择与渠道接入 | 已完成 · 主题：`docs/archive/v0.10/multi-book-core/` |
+| plan-97 | 新建书籍标准结构与源路径 | 已完成 · 主题：`docs/archive/v0.10/new-book-layout/` |
+| plan-98 | 多书隔离与回归加固 | 已完成 · 主题：`docs/archive/v0.10/multi-book-isolation/` |

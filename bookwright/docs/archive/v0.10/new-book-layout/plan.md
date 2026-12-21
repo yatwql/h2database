@@ -1,6 +1,6 @@
 # 新建书籍标准结构与源路径实施计划
 
-> **状态：进行中**——容器新书落在书库同级 `books/<目录名>/`，标准目录 `meta/manuscript/baselines/state/tmp/cache/dist/srcref` 与完整 `[paths]` 模板已落地；TUI 询问书名/目录名/必填编程语言/源码；克隆来源回填 `src_main`；失败清理半成品；无源树书 UI 摘要降级。
+> **状态：已完成**——实现、回归与文档门禁已落地，归档于 `docs/archive/v0.10/new-book-layout/`。
 >
 > 软件：bookwright — 源码分析成书工具 v0.10-dev
 > 版本：v0.10-dev
