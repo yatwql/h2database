@@ -352,6 +352,9 @@ def _mechanism_plan(item: Mapping) -> dict:
         "main_calls": list(plan.get("main") or []),
         "conditional_calls": list(plan.get("conditional") or []),
         "state_effects": [row["name"] for row in sinks],
+        "state_changes": mechanism_dossier.state_changes(
+            str(item.get("entry_body") or ""), limit=8
+        ),
         "sinks": sinks,
         "invariants": invariants,
         "failures": failures,

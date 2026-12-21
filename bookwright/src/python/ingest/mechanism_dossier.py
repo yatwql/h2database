@@ -437,6 +437,45 @@ def _calls_in(segment: str, out: list[str], limit: int) -> None:
             return
 
 
+STATE_WRITE_RE = re.compile(
+    r"(?<![\w.])([A-Za-z_]\w*(?:\.[A-Za-z_]\w*|\[[^\]]+\])+)"
+    r"\s*(?<![=!<>:])([+\-*/|&]?=|\+\+|--)"
+)
+STATE_CALL_RE = re.compile(r"\b(append|delete|clear)\s*\(\s*([A-Za-z_]\w*(?:\.[A-Za-z_]\w*)*)")
+
+
+def state_changes(text: str, *, limit: int = 8) -> list[dict]:
+    """Field/container writes observed in one method body, in source order.
+
+    Only dotted/indexed targets count as state: local-variable declarations are not
+    state facts, and equality checks are excluded by the operator lookbehind.
+    """
+    if not text:
+        return []
+    out: list[dict] = []
+    seen: set[tuple[str, str]] = set()
+    for line in _clean_source_lines(text):
+        for match in STATE_WRITE_RE.finditer(line):
+            target, op = match.group(1), match.group(2)
+            key = (target, op)
+            if key in seen:
+                continue
+            seen.add(key)
+            out.append({"target": target, "operator": op})
+            if len(out) >= limit:
+                return out
+        for match in STATE_CALL_RE.finditer(line):
+            target, call = match.group(2), match.group(1)
+            key = (target, call)
+            if key in seen:
+                continue
+            seen.add(key)
+            out.append({"target": target, "operator": call + "()"})
+            if len(out) >= limit:
+                return out
+    return out
+
+
 def call_plan(text: str, *, limit: int = 8) -> dict[str, list[str]]:
     """Method-body calls split by control context: main vs conditional/failure.
 
