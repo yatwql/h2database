@@ -225,6 +225,7 @@ bookwright/docs/managements/        # 管理文档；总索引在 bookwright/REA
 
 | 文件 | 作用 |
 | --- | --- |
+| `api_catalog.py` | 通用公开 API 坐标目录生成：从库存按包/单元/API 生成参考索引，不绑定具体书或语言。 |
 | `__init__.py` | Language analyzers: one module per supported source language. |
 | `_base.py` | Language-agnostic contract for source digests. |
 | `_syntax.py` | Shared lexical building blocks for the language analyzers. |
@@ -405,7 +406,7 @@ bookwright/docs/managements/        # 管理文档；总索引在 bookwright/REA
 
 夹具与工具以 `_` 开头，其余是测试模块；目的取模块 docstring 首行。
 
-共 341 个测试模块、8 个夹具/工具模块。
+共 342 个测试模块、8 个夹具/工具模块。
 
 ### 夹具与工具
 
@@ -453,6 +454,7 @@ bookwright/docs/managements/        # 管理文档；总索引在 bookwright/REA
 | `test_audit_book_layout.py` | Book layout gate: a book's top-level entries must come from its own `[paths]`. |
 | `test_audit_chapter_kpi.py` | The chapter KPI ledger: every column from its owning reading, the low mark in both directions, and the column it never judges. |
 | `test_audit_content_gaps.py` | 内容缺口报告的章节/包优先级聚合与重复摘录定位。 |
+| `test_ingest_api_catalog.py` | API 坐标目录生成的包/单元/API 过滤与幂等写入。 |
 | `test_audit_content_report.py` | 产物与手稿全维度报告的构建、Markdown/JSON 渲染与缺失文件降级。 |
 | `test_audit_placeholders.py` | Placeholder gate: a fence body that draws nothing of its own, by declared phrase or structural fingerprint. |
 | `test_audit_structure_merged_freshness.py` | Stale merge is a warning, not a structure failure. |
