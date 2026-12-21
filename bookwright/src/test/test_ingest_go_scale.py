@@ -115,6 +115,36 @@ class GoScaleAndTestExclusionTest(unittest.TestCase):
         )
         self.assertEqual(profiles["pkg"]["internal_dependencies"], [])
 
+    def test_go_interface_implementations_are_inferred_from_method_sets(self):
+        with tempfile.TemporaryDirectory() as root:
+            _write(
+                root,
+                "pkg/iface.go",
+                "package app\n\ntype Store interface {\n\tGet(key string) string\n\tPut(key string) error\n}\n",
+            )
+            _write(
+                root,
+                "pkg/a.go",
+                "package app\n\nfunc (a *Memory) Get(key string) string { return key }\nfunc (a *Memory) Put(key string) error { return nil }\n",
+            )
+            _write(
+                root,
+                "pkg/b.go",
+                "package app\n\nfunc (b *Bolt) Get(key string) string { return key }\n",
+            )
+            inv = go.GoAnalyzer().analyze(root)
+        impls = inv["packages"]["pkg"]["interface_impls"]
+        self.assertEqual(
+            impls,
+            [
+                {
+                    "interface": "Store",
+                    "methods": ["Get", "Put"],
+                    "implementers": ["Memory"],
+                }
+            ],
+        )
+
     def test_architecture_figure_uses_the_real_file_line_count_and_labels_external_imports(self):
         packages = {
             "pkg": {
