@@ -405,7 +405,7 @@ class LanguageInventoryGoldenTest(unittest.TestCase):
             "python": "raise",
             "rust": "panic",
         }
-        expected_paths = {"java-rules", "kotlin", "python", "rust"}
+        expected_paths = {"c", "java-rules", "kotlin", "python", "rust"}
         for case in sorted({case[0] for case in _cases()}):
             if case not in expected_failures:
                 continue

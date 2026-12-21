@@ -606,5 +606,24 @@ class GeneratedTextIntegrityTest(unittest.TestCase):
         self.assertIn("§2.3.3", api_text)
 
 
+class CCallPathTest(unittest.TestCase):
+    def test_c_function_calls_resolve_to_readable_paths(self):
+        with tempfile.TemporaryDirectory() as root:
+            _write(
+                root,
+                "flow/flow.c",
+                "static int leaf(int x) { return x + 1; }\n"
+                "int middle(int x) { return leaf(x); }\n"
+                "int top(int x) { return middle(x); }\n",
+            )
+            package = languages.get("c").analyze(root)["packages"]["flow"]
+        paths = package["paths"]
+        self.assertTrue(paths)
+        by_entry = {row["entry"]: row for row in paths}
+        self.assertEqual(by_entry["top"]["sink"], "leaf")
+        self.assertGreaterEqual(by_entry["top"]["hops"], 2)
+        self.assertIn("middle", [step["call"] for step in by_entry["top"]["steps"]])
+
+
 if __name__ == "__main__":
     unittest.main()

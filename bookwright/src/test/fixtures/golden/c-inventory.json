@@ -140,7 +140,25 @@
    ],
    "lines": 44,
    "path": "src",
-   "paths": [],
+   "paths": [
+    {
+     "broken_at": "",
+     "entry": "widget_render",
+     "entry_line": 13,
+     "entry_rel": "src/widget.c",
+     "hops": 1,
+     "sink": "widget_note",
+     "sink_line": 8,
+     "sink_rel": "src/widget.c",
+     "steps": [
+      {
+       "call": "widget_note",
+       "line": 8,
+       "rel": "src/widget.c"
+      }
+     ]
+    }
+   ],
    "public_classes": [
     "Widget",
     "WidgetState",
@@ -179,7 +197,25 @@
    "invariants": [],
    "lines": 8,
    "path": "tools",
-   "paths": [],
+   "paths": [
+    {
+     "broken_at": "",
+     "entry": "main",
+     "entry_line": 3,
+     "entry_rel": "tools/run.c",
+     "hops": 1,
+     "sink": "widget_render",
+     "sink_line": 20,
+     "sink_rel": "src/widget.h",
+     "steps": [
+      {
+       "call": "widget_render",
+       "line": 20,
+       "rel": "src/widget.h"
+      }
+     ]
+    }
+   ],
    "public_classes": [
     "main"
    ],
