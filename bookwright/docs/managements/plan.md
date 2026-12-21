@@ -11,7 +11,7 @@
 
 ## 概述
 
-在办 29 项：P1 20 项（**plan-96**、**plan-97**、**plan-98**、**plan-99**、**plan-100**、**plan-101**、**plan-102**、**plan-118**、**plan-12**、**plan-119**、**plan-120**、**plan-121**、**plan-122**、**plan-124**、**plan-125**、**plan-126**、**plan-127**、**plan-128**、**plan-129**、**plan-130**）、P2 2 项（**plan-91**、**plan-94**）、P3 2 项（**plan-92**、**plan-93**）、P4 5 项（**plan-4**、**plan-6**、**plan-88** Kotlin、**plan-43**、**plan-50** 先决门槛是「`diagram_form` 是否切 `image`」的决定，已决定保持 `ascii`：当前生图丢细节、ascii 保留的信息更全，故两项不排期）
+在办 28 项：P1 19 项（**plan-96**、**plan-97**、**plan-98**、**plan-99**、**plan-100**、**plan-101**、**plan-102**、**plan-118**、**plan-12**、**plan-119**、**plan-120**、**plan-121**、**plan-122**、**plan-124**、**plan-125**、**plan-126**、**plan-127**、**plan-128**、**plan-129**）、P2 2 项（**plan-91**、**plan-94**）、P3 2 项（**plan-92**、**plan-93**）、P4 5 项（**plan-4**、**plan-6**、**plan-88** Kotlin、**plan-43**、**plan-50** 先决门槛是「`diagram_form` 是否切 `image`」的决定，已决定保持 `ascii`：当前生图丢细节、ascii 保留的信息更全，故两项不排期）
 单项的范围、验收与事实位只在本文维护；系统怎么搭见 `technical.md`，怎么验证见
 `testplan.md`。
 
@@ -295,20 +295,6 @@
 
 **事实位**：`docs/plan/mechanism-narrative-depth/`；盲评评分 `data/tmp/plan128-blind/reviews/`；复跑报告 `data/tmp/benchmarks/plan128-llm-{a,b}.json`。
 
-#### `plan-130` 参照表达与机制图示的成书方法重置
-**状态**：进行中（已落地：`NarrativePlan`/`DiagramSpec` 抽取层与测试；`narrative_figures.py` 渲染三类图并把图块前移到机制总览之后；短标题与图题模板键、`max_title_chars`/`min_diagrams_per_chapter` 门禁、`narrative.json` 基线模板与配置/schema 登记；已切换图首说明模板；仍开：章节叙事顺序继续收束、Commit 单章样张人工验收。）
-
-**现状**：现有生成把包/类型/路径事实直接铺成模板句与坐标表，标题是长串职责拼接，图是名字方框与依赖计数；`reference_brief`/`mechanism_dossier` 能给出机制档案但未形成可读的图与叙事顺序，门禁只量结构与重复读数。
-
-**动作**：按 `docs/plan/narrative-diagram-method/design.md` 分阶段推进——定稿 `NarrativePlan`/`DiagramSpec` 数据契约与配置/模板/基线键；新增抽取层生成机制计划与分层、结构/状态、流程图；改造渲染与章节组装，标题改短主题、图题改结论式、坐标降为证据；同步 `style.json`、`templates.toml`、`config-schema.json`、新书基线模板与文档；先出 Commit 单章样张按内部表达标准过审，再决定铺整本。
-
-**验收**：确定性单章样张含分层图、结构/状态图、端到端流程图且图题与正文能说明机制；标题为短主题；快层门禁能判出缺图、只有名字的图与坐标堆砌；配置/模板/基线模板可被新建书继承，换书不改工具链代码；相关测试与文档门禁绿。内部样张未通过前不启动 LLM 复跑与盲评。
-
-**前置**：无（参照表达与图例模式只作外部参照，不写进运行时；`plan-129` 的确定性修复已落地，其复跑/盲评节点暂停并被本计划的样张门槛接管）。
-
-**事实位**：`docs/plan/narrative-diagram-method/`。
-
-
 ### P2 — 下一阶段就绪（条件满足即开工）
 
 入选标准：价值明确、成本可控，前置条件可判定。
@@ -466,6 +452,7 @@
 | plan-89 | Python 语言真实源码树验收 | 已完成 · 真实树 `data/tmp/python`（retype，MIT，本地只读）完成 `digest → outline → chapters → check` 与确定性基准：发现修剪 `.venv`/`build`/`vendor`/`node_modules`/egg-info 产物目录（20 包/139 文件/20,009 行，无 `unparsed` 包）；Python 适配器补齐相对/绝对导入映射、PascalCase 调用接收者、声明行锚点与黄金锁；`python-retype` 基准覆盖 100%、`source_refs` 全过。主题文档：`docs/plan/python-language/` |
 | plan-90 | Rust 语言真实源码树验收 | 已完成 · 真实树 `data/tmp/rust`（toydb，Apache-2.0，本地只读）完成 `digest → outline → chapters` 与确定性基准：7 章/2,928 非空行/1,089 坐标/覆盖 100%/`book_score` 100/门禁 10/10；Rust 适配器修复顶层 `fn` 单元与声明跨度/API 归属、`#[cfg(test)]` 屏蔽、`use`/`pub use` 依赖解析、`mod.rs`/`lib.rs`/`#![doc]` 摘要优先级与嵌套块注释边界；`source_refs` 按后缀消歧重复基名并把 `ambiguous` 纳入 JSON 与退出码。主题文档：`docs/plan/rust-language/` |
 | plan-123 | 生成书可读性与超大章质量打磨 | 已完成 · 术语表 `ingest/back_glossary.py` 从真实摘要与章节文本生成有界条目；`lib/_prose_format.py` 对生成散文与 `clean_reply` 做分句/折行，`lib/_prose_dedupe.py` 接归一化，长行与平均句长收敛；`ingest/chapter_groups.py` 平衡章节分布；`core/longform_rounds.py --apply` 经 `core/longform_apply.py` 只写入通过契约/引用复验的文本并在失败时回滚。主题文档：`docs/plan/book-readability/` |
+| plan-130 | 参照表达与机制图示的成书方法重置 | 已完成 · 新增 `ingest/narrative_plan.py`/`narrative_figures.py` 从现有事实构造 `NarrativePlan`/`DiagramSpec` 并渲染分层/核心类型/主流程与条件分支图，图块前移至机制总览；短标题与 `chapter_title_*`/`diagram_*` 模板键、`max_title_chars`/`min_diagrams_per_chapter`/`max_coordinates_per_prose_section`/`max_bare_diagrams` 风格门禁与 `book_quality` 读数；`baselines/narrative.json` 种子、`reference_brief` 图角色归属、语言包表达提示与模板版本 8 同步；Commit 单章样张内部检查通过（标题 20 字、§1.1 三图、主路径/条件分支分离、坐标密度 27<50）。主题文档：`docs/plan/narrative-diagram-method/` |
 
 ## 归档
 - [`archived_plan.0.1.md`](../archive/v0.1/archived_plan.0.1.md) — 0.1

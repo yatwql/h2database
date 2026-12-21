@@ -835,7 +835,7 @@ bookwright/docs/managements/        # 管理文档；总索引在 bookwright/REA
 | `longform-integration/plan.md` | 长文审稿修复接入 LLM 生成后置流程与三渠道入口 |
 | `longform-orchestration/plan.md` | 规模感知章节规划与长文审稿修复编排 |
 | `mechanism-narrative-depth/plan.md` | 机制主干叙事与重复摘要整改（待办；来自盲评 64/95） |
-| `narrative-diagram-method/plan.md` | 参照表达与机制图示的成书方法重置（进行中；含 `design.md`） |
+| `narrative-diagram-method/plan.md` | 参照表达与机制图示的成书方法重置（已完成；含 `design.md`） |
 | `multi-book-core/plan.md` | 多书核心选择与渠道接入 |
 | `multi-book-isolation/plan.md` | 多书隔离与回归加固 |
 | `new-book-layout/plan.md` | 新建书籍标准结构与源路径 |
