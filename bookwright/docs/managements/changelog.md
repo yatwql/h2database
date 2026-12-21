@@ -9,7 +9,7 @@
 
 ## [0.10-dev]
 
-- **H2 存量书模板迁移（plan-128 前置）**：`template_sync` 将 `books/h2-source-code-analysis` 从模板版本 0 迁至 8，补 `meta/config/{base,style}.json` 与 `baselines/{narrative,shape}.json`，`--check` 通过；迁移前后基准 `book_score` 45.0、`book_quality` problems 1 不变，基准门禁 10/12→11/11；未重生成手稿/产物，既有 `comprehension`/`content_depth` 失败留待后续；同步修正容器书本地配置存在时的 `commit_domain` 域推导与覆盖率报告测试阈值隔离。
+- **H2 存量书模板迁移（plan-128 前置）**：`template_sync` 将 `books/h2-source-code-analysis` 从模板版本 0 迁至 8，补 `baselines/{narrative,shape}.json` 与 `meta/config/{base,style}.json`（复制树级已调优配置以保持既有门槛，再补缺失 `diagrams.markers`），`--check` 通过；迁移前后基准 `book_score` 45.0、`book_quality` problems 1 不变，基准门禁 10/12→11/11，H2 内容门禁恢复通过；同步刷新 H2 `function-length` 基线并修正 `commit_domain` 域推导与覆盖率测试阈值隔离；未重生成手稿/产物。
 
 - **Rust trait 实现事实（plan-131）**：`RustAnalyzer.tree_context` 解析 `trait` 方法集与 `impl Trait for Type`，按包写入 `interface_impls`；补 Rust 接口实现单测。
 
