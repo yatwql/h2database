@@ -9,6 +9,8 @@
 
 ## [0.10-dev]
 
+- **依赖计数与误区续行校验修正（plan-131）**：`source_model._dependency_edges` 跳过测试/辅助依赖（如 Go `testing`），外部依赖计数与章节/提纲一致；`book_consistency` 只在 `**为什么**：` 后无紧邻续行时报告半解释，避免换行续写误报。Go 基线 `book_consistency` 恢复通过；补回归测试。
+
 - **图示门禁忽略代码围栏内嵌缩进围栏（plan-131）**：`audit/diagrams.py` 只把 0–3 空格缩进的 ``` 行识别为 fence，源码摘录围栏内 4 空格缩进的示例代码/围栏不再被误当作 ASCII 图，Python 语料基线消除误报 WIDE_LINE；补嵌套围栏回归用例。
 
 - **跨章引用标题空格一致性与并发评估基线（plan-118/plan-131）**：`lead_sections.space_text` 对标题同样做中文/拉丁间距规整，`chapter_body._cross_target` 与跨章索引使用规整后的标题，Go/Python/Rust 基线书的 `crossrefs` 门禁恢复通过；5 路并发确定性基线已落到 `data/tmp/benchmarks/plan131-base-*.json`。
