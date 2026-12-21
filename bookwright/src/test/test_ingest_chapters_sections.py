@@ -788,6 +788,13 @@ def figure_packages(lines: int = 120) -> dict:
     }
 
 
+    def test_cross_reference_titles_follow_rendered_spacing(self):
+        self.assertEqual(
+            self.body._cross_target([(1, "TLS 的核心实现"), (2, "Log 的核心实现")], 1),
+            ("2", "Log的核心实现"),
+        )
+
+
 class ArchitectureFiguresInChapterTest(SectionsCase):
     def render(self, packages: dict) -> str:
         return self.chapters.render_chapter(
