@@ -92,6 +92,14 @@ def activity_score(activity: object, *, latest: datetime.date | None = None) -> 
     return bonus
 
 
+def is_test_dependency(name: str) -> bool:
+    """A bare auxiliary/test import (e.g. Go `testing`) excluded from external counts."""
+    text = str(name or "").strip()
+    if not text or "/" in text or "." in text:
+        return False
+    return is_test_package(text, "")
+
+
 def is_test_package(name: str, path: str = "") -> bool:
     """Whether a package name or declared path is test/example/scaffold auxiliary code.
 
@@ -383,6 +391,8 @@ def _dependency_edges(packages: dict) -> tuple[list[dict], dict[str, int]]:
         if is_test_package(str(name), str(info_dict.get("path") or "")):
             continue
         for dep, count in (info_dict.get("depends_on") or {}).items():
+            if is_test_dependency(str(dep)):
+                continue
             target, resolved = resolve_dependency(str(dep), packages, exclude=str(name))
             if resolved:
                 target_info = packages.get(target) or {}

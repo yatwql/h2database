@@ -58,6 +58,11 @@ def _is_test_package(name: str, path: str = "") -> bool:
     return _sourceclass.is_nonproduction_package(name, path)
 
 
+def _is_test_dependency(name: str) -> bool:
+    text = str(name or "").strip()
+    return not ("/" in text or "." in text) and _is_test_package(text)
+
+
 def _is_test_unit(unit: dict) -> bool:
     raw = str(unit.get("rel") or unit.get("file") or "").replace("\\", "/")
     base = str(unit.get("file") or unit.get("rel") or "")
@@ -144,7 +149,7 @@ def _profiles(inventory: dict) -> dict[str, dict]:
         internal: list[dict] = []
         external: list[dict] = []
         for dep, count in (info.get("depends_on") or {}).items():
-            if _is_test_package(str(dep), ""):
+            if _is_test_dependency(str(dep)):
                 continue
             target, resolved = _deps.resolve_dependency(str(dep), clean, exclude=name)
             if resolved and target != name:
@@ -648,8 +653,14 @@ def _check_generated_fragments(text: str, chapter: str, violations: list[dict]) 
         )
     if re.search(r"(?m)^\s*\d+\.\s*$", body):
         _add(violations, "empty-item", chapter, "numbered checklist item has no text")
-    if re.search(r"(?m)\*\*为什么\*\*\s*[:：]\s*$", body):
-        _add(violations, "half-explanation", chapter, "misconception has no 为什么 answer")
+    lines = body.splitlines()
+    for index, line in enumerate(lines):
+        if not re.match(r"^\s*\*\*为什么\*\*\s*[:：]\s*$", line):
+            continue
+        following = lines[index + 1].strip() if index + 1 < len(lines) else ""
+        if not following or following.startswith(("#", "- ", "* ", "**", "|", "```")):
+            _add(violations, "half-explanation", chapter, "misconception has no 为什么 answer")
+            break
 
 
 def _check_empty_headings(text: str, chapter: str, violations: list[dict]) -> None:
