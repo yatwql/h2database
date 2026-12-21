@@ -287,6 +287,27 @@ class MechanismDossierTest(unittest.TestCase):
         _state_tree(self.tmp.name)
         self.inventory = languages.get("go").analyze(self.tmp.name)
 
+    def test_dossier_carries_state_changes_from_entry_body(self) -> None:
+        package = self.inventory["packages"]["demo"]
+        body = (
+            "func Entry() {\n"
+            "  if l.pending == nil { return }\n"
+            "  l.pending = nil\n"
+            "  l.reindex()\n"
+            "}\n"
+        )
+        dossiers = mechanism_dossier.build_mechanisms(
+            package["paths"],
+            package["invariants"],
+            package["failures"],
+            excerpt_fn=lambda _call, _anchor: body,
+        )
+        item = dossiers[0]
+        self.assertIn(
+            ("l.pending", "="), [(c["target"], c["operator"]) for c in item["state_changes"]]
+        )
+        self.assertIn("字段/状态写入", mechanism_dossier.format_mechanisms([item]))
+
     def test_private_multihop_chains_become_mechanism_dossiers(self) -> None:
         package = self.inventory["packages"]["demo"]
         rows = package["paths"]
