@@ -42,7 +42,7 @@ def _relative(path: str) -> str:
 
 def domains() -> tuple[tuple[str, tuple[str, ...]], ...]:
     """(domain, its directories) in the order a path is tested."""
-    config = _relative(os.path.dirname(_config.config_path("base.json")))
+    config = _relative(_config.CONFIG_DIR)
     defaults = _relative(os.path.dirname(_config.default_path("style.json")))
     language = _relative(os.path.dirname(_config.default_path("language", "zh.json")))
     templates = _relative(os.path.dirname(_config.default_path("templates.toml")))
