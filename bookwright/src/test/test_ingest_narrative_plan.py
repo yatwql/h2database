@@ -119,6 +119,20 @@ class NarrativePlanTest(unittest.TestCase):
         self.assertIn("Engine.flush", plan["mechanisms"][0]["state_effects"])
         self.assertIn("state_changes", plan["mechanisms"][0])
 
+    def test_structure_diagram_draws_interface_implementations(self):
+        packages = _packages()
+        packages["core"]["interface_impls"] = [
+            {"interface": "State", "methods": ["Flush"], "implementers": ["Engine"]}
+        ]
+        plan = narrative_plan.build_narrative_plan(packages)
+        structure = next(row for row in plan["diagrams"] if row["kind"] == "structure")
+        edges = [row for row in structure["edges"] if row["kind"] == "implements"]
+        self.assertEqual(
+            [(edge["from"], edge["to"]) for edge in edges],
+            [("type:core.Engine", "type:core.State")],
+        )
+        self.assertTrue(edges[0]["anchor"])
+
     def test_flow_keeps_conditional_branch_out_of_main_path(self):
         item = {
             "entry": "Commit",
