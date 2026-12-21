@@ -820,6 +820,7 @@ bookwright/docs/managements/        # 管理文档；总索引在 bookwright/REA
 | `language-pack/plan.md` | 第二语种与判据解耦（待决策） |
 | `launcher-compat/plan.md` | 启动器与渠道使用习惯兼容 |
 | `quality-benchmark/plan.md` | 陌生仓库成书质量基准与迭代打磨 |
+| `rerun-prereq/plan.md` | 最终复跑前的基准阻塞与当前样张复核收口（待办） |
 | `reference-method/plan.md` | 参照标定的机制优先成书方法重置（进行中，第一评审节点已落地） |
 | `toolchain-baseline/plan.md` | 工具链基础门禁与 CI 稳定性修复 |
 
