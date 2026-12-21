@@ -4,14 +4,14 @@
 > 版本：v0.10-dev
 > 定位：在办事项的**时机档与逐项验收**——每项现状 / 动作 / 验收 / 事实位只在这里；
 > 不记设计细节（看 `technical.md`），也不存问题台账（看 `review-findings.md`）。
-> **编号源**：`plan-next = 131`（新增计划项取此编号，写入后更新为 +1；已用最大 plan-130，
+> **编号源**：`plan-next = 132`（新增计划项取此编号，写入后更新为 +1；已用最大 plan-131，
 > 递增保证唯一，归档不回收。编号与 `review-findings.md` 的 `rf-*` 是两套，互不占用）
 
 ---
 
 ## 概述
 
-在办 28 项：P1 19 项（**plan-96**、**plan-97**、**plan-98**、**plan-99**、**plan-100**、**plan-101**、**plan-102**、**plan-118**、**plan-12**、**plan-119**、**plan-120**、**plan-121**、**plan-122**、**plan-124**、**plan-125**、**plan-126**、**plan-127**、**plan-128**、**plan-129**）、P2 2 项（**plan-91**、**plan-94**）、P3 2 项（**plan-92**、**plan-93**）、P4 5 项（**plan-4**、**plan-6**、**plan-88** Kotlin、**plan-43**、**plan-50** 先决门槛是「`diagram_form` 是否切 `image`」的决定，已决定保持 `ascii`：当前生图丢细节、ascii 保留的信息更全，故两项不排期）
+在办 28 项：P1 19 项（**plan-96**、**plan-97**、**plan-98**、**plan-99**、**plan-100**、**plan-101**、**plan-102**、**plan-118**、**plan-12**、**plan-119**、**plan-120**、**plan-121**、**plan-122**、**plan-124**、**plan-125**、**plan-126**、**plan-127**、**plan-128**、**plan-131**）、P2 2 项（**plan-91**、**plan-94**）、P3 2 项（**plan-92**、**plan-93**）、P4 5 项（**plan-4**、**plan-6**、**plan-88** Kotlin、**plan-43**、**plan-50** 先决门槛是「`diagram_form` 是否切 `image`」的决定，已决定保持 `ascii`：当前生图丢细节、ascii 保留的信息更全，故两项不排期）
 单项的范围、验收与事实位只在本文维护；系统怎么搭见 `technical.md`，怎么验证见
 `testplan.md`。
 
@@ -227,13 +227,13 @@
 
 
 #### `plan-125` 盲评暴露的生成事实一致性与版面质量整改
-**状态**：进行中（已落地：测试/辅助文件单列 `test_totals`、`file_lines` 真实文件行数；图示/章节统一实际包行数与文件数；全局 `dependency_profiles` 区分项目内/标准库/第三方；`evidence_for_unit` 方法符号绑定方法定义行、类型声明行单列，完整方法/声明摘录；LLM 契约新增未知标识符/未闭合括号/句末边界/缺少源码节选校验；章节文案改章节证据并移除占位与模板句；`back_index.py` 层级索引与中文释义术语表；类型/函数/常量分表与公开入口计数对齐；回归测试与确定性基准；仍开：独立盲评复评 ≥80、A 长文草稿真实标识符误拒与残留摘要词中截断。）
+**状态**：进行中（已落地：测试/辅助文件与真实行数口径、依赖拆分、摘录与契约边界、章节证据文案、索引/术语表与类型分表；仍开：最终独立盲评复评 ≥80，由 plan-128 统一验收。）
 
-**现状**：独立双盲评分未通过（加权 41.0/95 与 47/95，低于 80；架构准确性/覆盖/图示/样板维度低于门槛）：包与文件行数矛盾、测试文件计入规模、依赖方向与架构图相反、LLM 精读虚构机制、正文方法坐标错配、长文句中截断与模板段重复、占位与空壳索引/术语表。上述生成事实一致性与版面缺陷已逐项修复并带回归测试。
+**现状**：`source_model`/`outline`/章节使用同一公开 API、真实文件行数与测试边界；章节文案由证据生成，索引与术语表按真实摘要生成。
 
-**动作**：对残余的长文草稿真实标识符误拒与摘要词中截断补回归；由独立盲评者按 rubric 复评并记录。
+**动作**：复核生成契约残余与摘录边界；在 plan-128 评审节点完成独立盲评。
 
-**验收**：盲评缺陷逐项关闭并有证据/测试；重新运行两次完整 LLM 构建与两名独立盲评者评分，总分 ≥80 且无维度 <2、架构/覆盖 ≥3、样板 ≥3，自动门禁/稳定性通过。
+**验收**：相关回归测试与确定性基准通过；最终盲评 ≥80、无维度 <2、架构/覆盖/样板 ≥3。
 
 **前置**：无
 
@@ -241,13 +241,13 @@
 
 
 #### `plan-126` 盲评暴露的数据口径、正文模板与流程覆盖整改
-**状态**：进行中（已落地：统一依赖/公开入口/规模统计来源、`book_consistency` 一致性门禁、机制社区拆章与多章归属索引、Go 多跳/私有调用解析与 mechanism 覆盖指标、长文模板/事实/截断检测与确定性 fallback、图表/索引/术语表/检查清单整改及回归测试；仍开：独立盲评复评 ≥80、A 长文契约误拒 `DB.Begin`、B 一致性模板句与残留模板/截断/空项。）
+**状态**：进行中（已落地：统一依赖/公开入口/规模口径、`book_consistency`、机制社区拆章、Go 多跳调用与 mechanism 覆盖、长文契约/截断与 fallback、图例/索引/术语表整改；仍开：最终独立盲评复评 ≥80，由 plan-128 统一验收。）
 
-**现状**：独立双盲评分未通过（两名评审加权 66.3/73.7 与 53.7/58.9）：外部依赖数矛盾、`未记录生产调用路径/类型边` 与同章路径表冲突、单包按体量拆 4 章而非职责域、核心算法/流程缺长文、图例/表格截断与空信息图、类型表排序与未导出方法公开入口口径、跨章引用硬编码、检查清单空项/常见误区半句、index 重复/术语表计数矛盾、15 块 longform 中 2–4 块退化为模板/截断及事实错误。上述缺陷已修复并补回归测试。
+**现状**：跨节数字、引用、索引与模板文案由统一事实源生成并受一致性门禁约束；机制社区章节与多跳调用可解析。
 
-**动作**：对残余的 A 长文契约误拒 `DB.Begin`、B 一致性模板句与模板/截断/空项补回归；由独立盲评者复评。
+**动作**：复核长文契约残余与模板空项；在 plan-128 评审节点完成独立盲评。
 
-**验收**：两次完整 LLM 构建与两名独立盲评复评总分 ≥80、无维度 <2、架构/覆盖/样板 ≥3，且上述事实/模板/统计缺陷有回归测试与证据。
+**验收**：跨节一致性、机制覆盖与确定性基准通过；最终盲评 ≥80、无维度 <2、架构/覆盖/样板 ≥3。
 
 **前置**：无
 
@@ -255,13 +255,13 @@
 
 
 #### `plan-127` 盲评暴露的算法深度、模板与契约残余整改
-**状态**：进行中（已落地：通用 `ingest/mechanism_dossier.py` 机制/状态机档案、路径中间 `steps` 与 Go 字面量绑定、提示词/确定性 flows-tradeoffs 机制展开、`_llm_contract` 限定名与绝对断言/清理断言校正、`book_consistency` 模板窄化与占位/空标签/排序/事实/归属检查、词边界截断与 `：—` 清理及回归测试；机制档案坐标/符号并入长文任务 `anchors`/`symbols`；确定性五语料均 100 分/100% 覆盖/11 门禁；仍开：独立盲评复评 ≥80、下次完整 LLM 复跑确认长文不再拒收与生成契约残余误拒。）
+**状态**：进行中（已落地：`mechanism_dossier` 机制档案与主干/分支分列、路径中间跳与 Go 字面量绑定、提示词/确定性机制展开、`_llm_contract` 命名空间与断言边界、`book_consistency` 检查与词边界/占位清理；仍开：最终 LLM 复跑与独立盲评 ≥80，由 plan-128 统一验收。）
 
-**现状**：独立双盲评分 A/B 均为 64/95（≈67.4/100，低于 80）：单维下限已满足，但算法/状态机深度不足、模板句/重复块偏高、残留事实错误、词截断与空标题。自动侧原有 `longform_rounds` 机制坐标未入 `anchors` 白名单与少量生成契约误拒已修复；机制优先生成已由 plan-128 接续。
+**现状**：机制档案与关键调用链进入确定性证据/提示词；生成契约接受事实命名空间并拒绝未证实断言/占位/半截句。
 
-**动作**：按 plan-128 评审节点协议在机制优先产物上完成独立盲评复评与 LLM 复跑；新暴露缺陷按机制缺口记到对应主题。
+**动作**：复核长文锚点与契约残余；在 plan-128 评审节点完成 LLM 复跑与独立盲评。
 
-**验收**：两次完整 LLM 构建与两名独立盲评复评总分 ≥80、无维度 <2、架构/覆盖/样板 ≥3，自动门禁/稳定性全过且缺陷有回归测试。
+**验收**：确定性基准与相关测试通过；最终 LLM 复跑 `book_score` 100、门禁 12/12、盲评 ≥80。
 
 **前置**：无
 
@@ -269,31 +269,32 @@
 
 
 #### `plan-128` 参照标定的机制优先成书方法重置
-**状态**：进行中（已落地：通用参照目标模块 `ingest/reference_brief.py`（机制档案/数据结构/关键流程/经典设计/风险优先级 + `expected_sections`/`diagram_types`）；章节骨架改为机制叙事在前、表图作为支撑附录（首节 `机制总览` 由参照 brief 生成，`chapter_plan` 规划证据附带 `reference_brief`）；`design_fallbacks` 流程叙事改为机制档案先行；语言包/模板/配置 schema/用户手册同步（模板版本 7，新增 `generation.max_mechanism_overviews`、`quality.narrative_ratio_min`、`quality.mechanism_sections_min`）；`book_quality`/基准报告新增叙述/结构比与 `reviewer_readiness` 读数及窄测试；确定性五语料基准均 `book_score` 100、门禁 11/11；模板尾句按归一化句界去重、`「…」` 引文保护、机制多链与按 owner 汇总落点、未注释单元声明事实化；仍开：按参照剖面收敛结构与形态读数、LLM 两次复跑与独立盲评复评 ≥80、长文与生成契约残余误拒、旧书 `deep_dive` 模板迁移、H2 长句评估。）
+**状态**：进行中（已落地：`reference_brief` 机制优先目标与章节骨架、叙事在前/表图在后排版、模板与配置登记、确定性五语料基线与 `book_quality` 快层读数；已吸收 plan-129 剩余验收：LLM 两次复跑与独立盲评由本项统一执行，deterministic 阶段先过内部样张与门禁再启动。）
 
-**现状**：参照标定（外部参照书只作标定样例，不进入运行时）的机制优先成书与「快层断言 + 节点盲评」两层验证已落地；确定性叙事以真实符号与 `文件:行号` 展开，章首输出机制总览且包表/类型表/API 坐标/图示/依赖表移为支撑附录；`book_quality` 输出 `narrative_ratio`、`mechanism_sections`、`reviewer_readiness`。参照书基准与形态剖面已落档（`data/tmp/benchmarks/plan128-h2-reference.json`、`plan128-shape-profile.json`）：参照书 13 章/36,640 非空行、三级节 30.92/章、代码围栏 74.92/章；当前确定性 boltdb 6 章/611.8 非空行、二级节 12.17/章、三级节 25.0/章、围栏 10.33/章、平均句长 35.6、重复比 1.0%，H2 脚手架 33 章平均句长 43.4（均在目标区间）；两次完整 LLM 复跑 A/B 均 `book_score` 100、门禁 12/12、长文 6/6 接受（¥2.007/¥2.507）；匿名盲评两名独立评审均给 A/B 64/95（67.4/100）未达 80 门槛（量表校准未通过，结论作诊断；详见主题文档）；形态区间与推进顺序见 `docs/plan/reference-method/plan.md`。
+**现状**：机制优先目标由 `reference_brief` 派生，章内叙事小节先于支撑附录，图与表作为证据跟随解释；`book_quality`/`book_benchmark` 采集叙述、结构、图、重复与机制覆盖读数。
 
-**动作**：按 `docs/plan/reference-method/plan.md` 的阶段方案推进（先量参照书读数与校准评分量表，再改结构/形态并过快层，最后才进入 LLM 复跑与盲评）；同步旧书模板版本并处理 `deep_dive` 旧占位引用；复核生成契约对真实符号/断言的少量误拒；评估长章句长与机制总览/长文内容重叠。
+**动作**：按 `docs/plan/reference-method/plan.md` 完成参考目标与快层收敛；复核旧书模板迁移与生成契约误拒；完成两次 LLM 复跑并执行两名独立盲评，吸收 plan-129 的机制主干/重复摘要验收。
 
-**验收**：快层测试/ruff/架构/文档/配置/文件长度/plan 门禁绿且确定性五语料读数可复跑；评审节点层两次 LLM 复跑总分波动 ≤5、无新硬门禁失败，两名独立盲评总分 ≥80、无维度 <2、架构/覆盖 ≥3、样板 ≥3。
+**验收**：快层测试、配置、文档与计划门禁绿；确定性五语料读数可复跑；评审节点两次 LLM 复跑 `book_score` 100、门禁 12/12、覆盖 100%，两名独立盲评总分 ≥80、无维度 <2、架构/覆盖/样板 ≥3。
 
-**前置**：无（与 plan-127 为并行轨道，共享树合入前先跑快层门禁）。
+**前置**：无。
 
-**事实位**：`docs/plan/reference-method/`；参照书基准 `data/tmp/benchmarks/plan128-h2-reference.json` 与形态报告 `data/tmp/benchmarks/plan128-h2-shape.json`、`data/tmp/benchmarks/plan128-boltdb-current-shape.json`；确定性报告 `data/tmp/benchmarks/plan128-{before,after}-{boltdb,c,rust,h2}.json` 与 `data/tmp/benchmarks/plan129-{before,after}-{boltdb,c,rust,retype,h2}.json`。
+**事实位**：`docs/plan/reference-method/`。
 
 
-#### `plan-129` 机制主干叙事与重复摘要整改
-**状态**：进行中（校准后最新独立盲评两名 63.2/67.4 未达 80：Commit 主干把失败分支 rollback 与 StrictMode Check 误当主链、漏 freelist.write/tx.write/writeMeta/close，`freelist.allocate`/`node.spill`/`splitTwo`/`Bucket.spill`/`meta.validate`/mmap 仍只列名，外依赖图跨章重复/路径图无中间跳/模板段重述；已落地：调用链解析默认跳数 3→5；`mechanism_dossier.call_order` 从入口方法体摘录提取源码顺序调用并写入机制总览/流程叙事/提示词事实；跨节共享 `_excerpt_seen` 按源码围栏去重（同方法不再 3 处重放，新增机理类摘录补足围栏）；语言包提示词删去「节选未展示」对冲措辞（正面对照仍保留），确定性未注释单元句去掉对冲；误解句/改写句带章号消除跨章重复。确定性 boltdb 读数保持目标区间：二级节 12.17、三级节 26.17、围栏 14.67、表行 52.33、平均句长 35.3、重复句比 0.9%；已补齐：跨章外部依赖图/依赖表/源码摘录去重、机制总览主干与条件分支分列、包切片计数口径、机制关键词覆盖与重复摘录读数门禁及测试（临时副本确定性重生成 `duplicate_excerpts` 0、机制关键词覆盖 100%；仍开：两次 LLM 复跑与校准后独立盲评 ≥80。））
+#### `plan-131` 陌生仓库机制事实抽取与评估基线
+**状态**：待办。
 
-**现状**：plan-128 两次完整 LLM 复跑自动侧 `book_score` 100、门禁 12/12、覆盖 100%，但两名独立盲评 A/B 均为 64/95（67.4/100，低于 80）：机制主干只有坐标没有叙述（`node.split`/`rebalance`/`spill`、内联桶落盘、`freelist` 编解码、`Commit` 端到端顺序缺失）；同一源码摘录/单元列表/依赖块/图在多节或多章重复、每章复读包级统计、充斥「节选未展示/不能推断」；`DB.meta`、无 WAL、cache 状态、页面引用计数等事实矛盾。首批确定性整改已需更长的机制链、方法体内调用顺序与摘录去重，详见主题文档。
+**现状**：`NarrativePlan`/三类机制图/短标题与配置、模板、基线模板已落地，但陌生仓库输入仍以包/类型/路径清单为主；语言适配器对控制流分支、字段状态读写、接口实现与跨文件调用的事实不足，评估集与读者失败读数未固定。
 
-**动作**：按 `docs/plan/mechanism-narrative-depth/plan.md` 修订方法推进——控制流事实契约（正常路径/失败分支分列，`call_plan` 不再线性串分支）、句子级顺序断言审核、先做 Commit 单机制样张过两名评审抽样 ≥4 分再铺整本；同时补机制关键词覆盖/重复读数测试，最后才进完整 LLM 复跑与盲评。
+**动作**：建立未参与开发的多语言评估集与确定性基线；扩展语言适配器与 `source_model` 补控制流主干/分支、字段/状态读写、接口/跨文件调用事实；接入 `narrative_plan`/`narrative_figures` 与章节规划并升级图/模板；同步配置、模板、基线模板与模板版本；按评估集回归内部样张，通过后再评估 LLM 复跑与盲评。
 
-**验收**：确定性形态读数保持目标区间、机制主干关键词与端到端顺序带坐标出现、重复摘要读数清零/达阈值且测试与门禁绿；两次 LLM 复跑 100 分/门禁 12/12，两名独立盲评 ≥80、无维度 <2、架构/覆盖 ≥3、样板 ≥3。
+**验收**：评估集固定可重复且覆盖多语言；控制流/状态/接口/跨文件事实有单测与黄金夹具；确定性样张可由标题、图和正文说明系统骨架、主路径、状态变化、分支与取舍，读者失败读数达门槛；配置/模板/基线模板可被新书继承；`p0` 与文档门禁绿。内部样张未通过前不启动 LLM 复跑/盲评。
 
-**前置**：无
+**前置**：无（复用 plan-128/129/130 已落地成果）。
 
-**事实位**：`docs/plan/mechanism-narrative-depth/`；盲评评分 `data/tmp/plan128-blind/reviews/`；复跑报告 `data/tmp/benchmarks/plan128-llm-{a,b}.json`。
+**事实位**：`docs/plan/unfamiliar-repo-mechanism/`。
+
 
 ### P2 — 下一阶段就绪（条件满足即开工）
 
@@ -377,7 +378,7 @@
 #### `plan-6` 图示升级（ASCII → 结构化图）
 **状态**：待办。
 
-**现状**：判据已齐（`diagrams.py` 计图片型图源、PDF 侧认矢量、EPUB 侧 `IMAGES` 判据＝图片资源数 == 合并稿图片引用数）；`ch7` 四张试点图已以资产形态入书，三个出口与 `diagrams.py`、`figures.py` 全绿。未决两条：载体（SVG／位图／布局引擎自绘）与随之而来的验证方式（`verify_pdf` 只认文字层与字体）没定。确定性生成仍走 ASCII，受 `ascii_max_cols` 与 `diagrams.py` 约束。**试点教训**：图示重画/生图会丢字段、方法、旁注，信息量不如 ASCII——这是 `diagram_form` 保持 `ascii` 的直接原因。
+**现状**：判据已齐（`diagrams.py` 计图片型图源、PDF 侧认矢量、EPUB 侧 `IMAGES` 判据＝图片资源数 == 合并稿图片引用数）；`ch7` 四张试点图已以资产形态入书，三个出口与 `diagrams.py`、`figures.py` 全绿。未决两条：载体（SVG／位图／布局引擎自绘）与随之而来的验证方式（`verify_pdf` 只认文字层与字体）没定。确定性生成仍走 ASCII，受 `ascii_max_cols` 与 `diagrams.py` 约束。**决策**：`diagram_form` 保持 `ascii`，因为重画/生图会丢失字段、方法与旁注信息。
 
 **动作**：按 `docs/plan/diagram-upgrade/` 分阶段推进（门禁判据先行 → HTML → PDF → EPUB → 试点），先定载体与画法两条，再定下一批范围。
 
@@ -432,28 +433,28 @@
 
 | # | 项 | 验收 |
 | --- | --- | --- |
-| plan-87 | Go 语言真实源码树验收 | 已完成 · Boltdb 真实 Go 树 34 文件/12,460 行、3 包有章归属，`source_refs` 与 `structure.py` 通过；Go 解析补齐包/声明文档、具名类型/别名、rune 与 panic 消息、分组声明与导出 `const`/`var`、可证跨类型调用行。主题文档：`docs/plan/go-language/` |
-| plan-95 | 真实树 digest 快照复跑脚本 | 已完成 · `scripts/check-realtree.sh`/`ingest/realtree.py` 首次记录归一化哈希到书内临时目录，重跑输出哈希与字段级差异，归一化去掉根路径/版本/时间字段，快照不入库。主题文档：`docs/plan/real-tree-replay/` |
-| plan-103 | 新建书质量提升：模板/风格/配置隔离、章节编号与启动清理 | 已完成 · 脚手架补齐 `[sections]/[editing]/[llm_tasks]/[quality]/[figures]` 结构并默认启用 LLM；容器新书写入书内 `meta/config` 与 `meta/templates`；修正章节小节编号重复；CLI/TUI/Web 启动自清理遗留书级 CI 与失效 `.active`。 |
-| plan-104 | 小节级 LLM 源码精读与跨进程用量审计 | 已完成 · 深读要点下增加每类源码精读段（源码节选 + 符号/坐标，`[llm_tasks.tasks.section]` 约束长度与引用）；`actions` 通过 `llm-usage.jsonl` 增量统计子进程调用；菜单保留 LLM 增强/确定性两档。 |
-| plan-105 | 多章规划与单包拆分（LLM 计划 + 确定性回退 + 重规划入口） | 已完成 · `ingest/chapter_plan.py` 在首次 ingest 的 digest 与 outline 间运行：多包按包分章，单包按 `class` 单元拆章，`--llm` 用语言包 `plan` 提示词产出标题/简介/归属并校验唯一归属，失败回退确定性分组；重写 `book.toml [chapters*]` 并清理旧占位章；CLI/TUI/Web 均可触发，`replan-chapters` 带备份重写与确认。主题文档：`docs/plan/chapter-plan/` |
-| plan-106 | 重规划章节映射备份 | 已完成 · `chapter_plan` 写回前将旧 `book.toml` 备份到 `tmp/generated-backup/<时间>/book.toml`，备份失败告警但不阻断。主题文档：`docs/plan/chapter-replan-backup/` |
-| plan-107 | 章节规划预览与确认 | 已完成 · `chapter_plan --dry-run` 只打印方案；新增 `plan-chapters` 动作（CLI/Web/TUI 预览）；TUI/Web 重规划前确认。主题文档：`docs/plan/chapter-plan-preview/` |
-| plan-108 | 章节规划语义聚类 | 已完成 · 单元按调用路径与同文件聚类、包按 `depends_on` 聚类后再均衡打包。主题文档：`docs/plan/chapter-plan-clustering/` |
-| plan-109 | 章单元模型与文件/函数/常量均衡 | 已完成 · 单包拆分将同文件/关联单元聚类，常量等小单元不单独成章；支持全部单元选择器。主题文档：`docs/plan/chapter-unit-model/` |
-| plan-110 | LLM 用量与费用：调用汇总、会话累计与退出日志 | 已完成 · LLM 动作统一汇报本次 token（入/出）与估算费用；`lib/_llm.py` 基于每本触达书用量日志游标提供启动以来累计（含子进程调用）的紧凑/完整文本与安全降级；TUI 头部、Web 页与 `GET /api/usage` 展示累计；CLI/TUI/Web 退出时追加会话用量日志行。主题文档：`docs/plan/llm-usage-reporting/` |
-| plan-111 | 通用成书流水线与默认模板包 | 已完成 · 语言无关 `ingest/source_model.py`（包/单元/调用/依赖/失败/不变量/测试分类与重要性排序）+ 可选 Git 活跃度信号；`chapter_plan`/`outline`/`chapter_body` 接入实质单元排序与证据坐标；`lib/_defaults/` 默认包与脚手架生成通过 schema/baseline 测试；`audit/source_coverage.py` 覆盖矩阵、`core/review_rounds.py` 三视角审稿流水线、`audit/book_score.py` 0–100 评分。主题文档：`docs/plan/generic-book-pipeline/` |
-| plan-112 | 既有书的版本化模板同步 | 已完成 · `lib/_defaults/template-version.json` 声明模板包版本；新增 `core/template_sync.py`（`--check`/`--dry-run`/`--force`/`--json` 与 importable `sync_book`）保守合并 base/style/templates/language/baselines 并在 `templates.toml` 文本插入补缺失键；`sync-templates` 动作接入 CLI/TUI/Web。主题文档：`docs/plan/template-sync/` |
-| plan-113 | 当前书籍按打包默认重建 | 已完成 · 新增 `core/rebuild_book.py`（含独立 CLI）拒绝未带 `force` 或非当前活动书；只保留书名、目录名、`[sources]` 与 `srcref/` 克隆，其余经 `core/scaffold.py` 重新生成占位书，失败回滚原书与克隆；`rebuild-book` 动作接入 CLI/TUI/Web。主题文档：`docs/plan/rebuild-book/` |
-| plan-114 | 架构叙事与图示自动生成、默认深度提升 | 已完成 · `ingest/architecture.py` 从章内包/单元/调用路径生成确定性的模块分层图、关键调用路径图与核心类型协作图；`chapter_body` 写入 `architecture-map`/`data-model`/`call-flow` 生成块；`outline.py` 新增全书 `overview` 并在首章生成 `全书架构总览`；`ingest/design_sections.py` 生成经典设计与风险要点；模板/语言包/配置同步。主题文档：`docs/plan/book-architecture/` |
-| plan-116 | 规模感知章节规划与长文审稿修复编排 | 已完成 · `ingest/chapter_plan.py` 按规模缩放章预算（`package_chapter_budget`/`unit_chapter_budget`，受 `MIN_CHAPTER_LINES=40` 下限约束）；`plan` 提示词按源码规模决定章数；新增 `ingest/longform_evidence.py` 与 `core/longform_rounds.py`（起草/三视角审稿/有界修复/契约与坐标白名单/确定性只读报告）。主题文档：`docs/plan/longform-orchestration/` |
-| plan-115 | 语义章节规划与长文证据叙事 | 已完成 · `chapter_plan` 规划证据与 `plan` 提示词按架构叙事分组；新增「关键流程与协作机制」与「经典设计与权衡」小节及独立 `flows`/`tradeoffs` LLM 任务；无 LLM 或失败时输出确定性流程/权衡叙述与证据表；模板/语言包/配置同步。主题文档：`docs/plan/semantic-longform/` |
-| plan-117 | 长文审稿修复接入 LLM 生成后置流程与三渠道入口 | 已完成 · `core/actions.py` 在 LLM `analyze` 与 `replan_chapters()` 写章后经 `core/ingest_report.py` 与 `core/longform_rounds.py` 自动跑有界审稿（前 3 章、每章最多 3 个任务、默认 1 轮，最多 3 轮），追加审稿摘要与报告路径，异常非致命；`book.toml [llm]` 新增 `longform_review`/`longform_rounds`；独立 `longform-review` 动作接入三渠道并写只读报告。主题文档：`docs/plan/longform-integration/` |
-| plan-89 | Python 语言真实源码树验收 | 已完成 · 真实树 `data/tmp/python`（retype，MIT，本地只读）完成 `digest → outline → chapters → check` 与确定性基准：发现修剪 `.venv`/`build`/`vendor`/`node_modules`/egg-info 产物目录（20 包/139 文件/20,009 行，无 `unparsed` 包）；Python 适配器补齐相对/绝对导入映射、PascalCase 调用接收者、声明行锚点与黄金锁；`python-retype` 基准覆盖 100%、`source_refs` 全过。主题文档：`docs/plan/python-language/` |
-| plan-90 | Rust 语言真实源码树验收 | 已完成 · 真实树 `data/tmp/rust`（toydb，Apache-2.0，本地只读）完成 `digest → outline → chapters` 与确定性基准：7 章/2,928 非空行/1,089 坐标/覆盖 100%/`book_score` 100/门禁 10/10；Rust 适配器修复顶层 `fn` 单元与声明跨度/API 归属、`#[cfg(test)]` 屏蔽、`use`/`pub use` 依赖解析、`mod.rs`/`lib.rs`/`#![doc]` 摘要优先级与嵌套块注释边界；`source_refs` 按后缀消歧重复基名并把 `ambiguous` 纳入 JSON 与退出码。主题文档：`docs/plan/rust-language/` |
-| plan-123 | 生成书可读性与超大章质量打磨 | 已完成 · 术语表 `ingest/back_glossary.py` 从真实摘要与章节文本生成有界条目；`lib/_prose_format.py` 对生成散文与 `clean_reply` 做分句/折行，`lib/_prose_dedupe.py` 接归一化，长行与平均句长收敛；`ingest/chapter_groups.py` 平衡章节分布；`core/longform_rounds.py --apply` 经 `core/longform_apply.py` 只写入通过契约/引用复验的文本并在失败时回滚。主题文档：`docs/plan/book-readability/` |
-| plan-130 | 参照表达与机制图示的成书方法重置 | 已完成 · 新增 `ingest/narrative_plan.py`/`narrative_figures.py` 从现有事实构造 `NarrativePlan`/`DiagramSpec` 并渲染分层/核心类型/主流程与条件分支图，图块前移至机制总览；短标题与 `chapter_title_*`/`diagram_*` 模板键、`max_title_chars`/`min_diagrams_per_chapter`/`max_coordinates_per_prose_section`/`max_bare_diagrams` 风格门禁与 `book_quality` 读数；`baselines/narrative.json` 种子、`reference_brief` 图角色归属、语言包表达提示与模板版本 8 同步；Commit 单章样张内部检查通过（标题 20 字、§1.1 三图、主路径/条件分支分离、坐标密度 27<50）。主题文档：`docs/plan/narrative-diagram-method/` |
-
+| plan-87 | Go 语言真实源码树验收 | 已完成 · 主题：`docs/plan/go-language/` |
+| plan-95 | 真实树 digest 快照复跑脚本 | 已完成 · 主题：`docs/plan/real-tree-replay/` |
+| plan-103 | 新建书质量提升：模板/风格/配置隔离、章节编号与启动清理 | 已完成 · 功能已落地并纳入当前基线 |
+| plan-104 | 小节级 LLM 源码精读与跨进程用量审计 | 已完成 · 功能已落地并纳入当前基线 |
+| plan-105 | 多章规划与单包拆分（LLM 计划 + 确定性回退 + 重规划入口） | 已完成 · 主题：`docs/plan/chapter-plan/` |
+| plan-106 | 重规划章节映射备份 | 已完成 · 主题：`docs/plan/chapter-replan-backup/` |
+| plan-107 | 章节规划预览与确认 | 已完成 · 主题：`docs/plan/chapter-plan-preview/` |
+| plan-108 | 章节规划语义聚类 | 已完成 · 主题：`docs/plan/chapter-plan-clustering/` |
+| plan-109 | 章单元模型与文件/函数/常量均衡 | 已完成 · 主题：`docs/plan/chapter-unit-model/` |
+| plan-110 | LLM 用量与费用：调用汇总、会话累计与退出日志 | 已完成 · 主题：`docs/plan/llm-usage-reporting/` |
+| plan-111 | 通用成书流水线与默认模板包 | 已完成 · 主题：`docs/plan/generic-book-pipeline/` |
+| plan-112 | 既有书的版本化模板同步 | 已完成 · 主题：`docs/plan/template-sync/` |
+| plan-113 | 当前书籍按打包默认重建 | 已完成 · 主题：`docs/plan/rebuild-book/` |
+| plan-114 | 架构叙事与图示自动生成、默认深度提升 | 已完成 · 主题：`docs/plan/book-architecture/` |
+| plan-116 | 规模感知章节规划与长文审稿修复编排 | 已完成 · 主题：`docs/plan/longform-orchestration/` |
+| plan-115 | 语义章节规划与长文证据叙事 | 已完成 · 主题：`docs/plan/semantic-longform/` |
+| plan-117 | 长文审稿修复接入 LLM 生成后置流程与三渠道入口 | 已完成 · 主题：`docs/plan/longform-integration/` |
+| plan-89 | Python 语言真实源码树验收 | 已完成 · 主题：`docs/plan/python-language/` |
+| plan-90 | Rust 语言真实源码树验收 | 已完成 · 主题：`docs/plan/rust-language/` |
+| plan-123 | 生成书可读性与超大章质量打磨 | 已完成 · 主题：`docs/plan/book-readability/` |
+| plan-130 | 参照表达与机制图示的成书方法重置 | 已完成 · 主题：`docs/plan/narrative-diagram-method/` |
+| plan-129 | 机制主干叙事与重复摘要整改 | 已完成 · 主题：`docs/plan/mechanism-narrative-depth/` |
 ## 归档
 - [`archived_plan.0.1.md`](../archive/v0.1/archived_plan.0.1.md) — 0.1
 - [`archived_plan.0.2.md`](../archive/v0.2/archived_plan.0.2.md) — 0.2

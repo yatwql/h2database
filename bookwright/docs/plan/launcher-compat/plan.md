@@ -10,7 +10,7 @@
 
 ## 1. 现状
 
-Windows 缺 `.venv\Scripts\python.exe` 时 `_python.ps1` 原先直接报错退出；已改为回退 PATH 上的 `python` 并给提示。多书选择屏、CLI 列表提示、Web 书单由核心 `book_choice` 提供。
+Windows 缺 `.venv\Scripts\python.exe` 时由 `_python.ps1` 回退到 PATH 上的 `python` 并给出提示。多书选择屏、CLI 列表提示、Web 书单由核心 `book_choice` 提供。
 
 ## 2. 动作
 

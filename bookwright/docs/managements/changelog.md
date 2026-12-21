@@ -9,6 +9,8 @@
 
 ## [0.10-dev]
 
+- **陌生仓库机制事实抽取与评估基线立项、plan-129 合并结项（plan-131）**：新增 `docs/plan/unfamiliar-repo-mechanism/{design,plan}.md`，明确多语言评估集、控制流/状态/接口/跨文件事实契约与读者失败读数；plan-129 确定性整改完成并移入已完成，剩余 LLM 复跑/盲评验收并入 plan-128。
+
 - **坐标密度与空壳图门禁、plan-130 结项**：`book_quality` 新增 `max_section_coords`、`bare_diagrams` 读数及 `max_coordinates_per_prose_section`/`max_bare_diagrams` 门禁（树级/默认风格、schema、配置手册同步），可判出单节坐标堆砌与只有名字方框的图；Commit 单章样张内部检查通过（标题 20 字、§1.1 三图、主干/分支分离、坐标密度 27<50），plan-130 移入已完成。
 
 - **机制图归属与表达提示词整改（plan-130）**：`reference_brief.SECTION_SPECS`/`DIAGRAM_TYPES` 把 `architecture-map`/`data-model`/`call-flow` 的支撑角色改到 `mechanism_overview`（附录不再声明图），规划提示与章节骨架同口径；树级与打包默认 `language/zh.json` 的 `section`/`architecture`/`flows`/`tradeoffs` 提示改为先讲系统位置与问题、再围绕机制图讲主路径/状态/边界，坐标与表格只作证据。
