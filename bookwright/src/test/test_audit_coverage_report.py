@@ -58,7 +58,8 @@ class RenderTest(unittest.TestCase):
         self.assertIn("90 / 100", text)
         self.assertIn("30 / 40", text)
         self.assertIn("PASS", text)
-        self.assertIn("FAIL", self.text())
+        with mock.patch.dict(self.mod._config.THRESHOLDS, {"coverage_fail_under": 91}):
+            self.assertIn("FAIL", self.text())
 
     def test_the_layers_are_aggregated_by_directory(self):
         text = self.text()
