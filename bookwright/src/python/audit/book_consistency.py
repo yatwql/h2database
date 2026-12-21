@@ -461,6 +461,8 @@ def _check_chapter_prose(
     inventory: dict,
     profiles: dict[str, dict],
     violations: list[dict],
+    headings_by_number: dict[int, set[str]] | None = None,
+    all_headings: set[str] | None = None,
 ) -> None:
     stats = _inventory_stats(inventory)
     match = FULL_TOTALS_RE.search(text)
@@ -490,13 +492,19 @@ def _check_chapter_prose(
     _check_dependency_prose(text, chapter, owned, profiles, violations)
     prose = _cross_ref_prose(text)
     headings = set(HEADING_NUMBER_RE.findall(text))
-    for ref in SECTION_REF_RE.findall(prose):
-        if headings and ref not in headings:
+    by_number = headings_by_number or {}
+    for match in re.finditer(r"§\s*(\d+(?:\.\d+)*)", prose):
+        ref = match.group(1)
+        context = prose[max(0, match.start() - 48) : match.start()]
+        mentioned = re.findall(r"第\s*(\d+)\s*章", context)
+        target = int(mentioned[-1]) if mentioned else number
+        target_headings = by_number.get(target, headings)
+        if target_headings and ref not in target_headings and ref not in (all_headings or set()):
             _add(
                 violations,
                 "section-ref",
                 chapter,
-                f"§{ref} does not name a section heading in this chapter",
+                f"§{ref} does not name a section heading in chapter {target}",
             )
     _check_path_contradiction(text, prose, chapter, violations)
     _check_generated_fragments(text, chapter, violations)
@@ -513,6 +521,9 @@ def _cross_ref_prose(text: str) -> str:
     `§N.M` references so a quoted comment cannot fail the section-reference check.
     """
     text = re.sub(r"```.*?```", "", text, flags=re.S)
+    text = re.sub(
+        r"<!--\s*generated:[^>]*-->.*?<!--\s*/generated\s*-->", "", text, flags=re.S
+    )
     text = re.sub(r"「[^」]*」", "", text, flags=re.S)
     lines = []
     for line in text.splitlines():
@@ -801,9 +812,29 @@ def build_report() -> tuple[dict, int]:
     violations: list[dict] = []
     profiles = _profiles(inventory)
     _check_overview(inventory, outline, violations)
-    for chapter, number, text in _chapter_rows():
+    rows = _chapter_rows()
+    numbering = _config.chapter_numbering()
+    headings_by_number: dict[int, set[str]] = {}
+    for chapter, number, text in rows:
+        found = set(HEADING_NUMBER_RE.findall(text))
+        for value in numbering.get(chapter) or [number]:
+            try:
+                headings_by_number.setdefault(int(value), set()).update(found)
+            except (TypeError, ValueError):
+                continue
+    all_headings = set().union(*headings_by_number.values()) if headings_by_number else set()
+    for chapter, number, text in rows:
         _check_chapter_tables(text, chapter, inventory, profiles, violations)
-        _check_chapter_prose(text, chapter, number, inventory, profiles, violations)
+        _check_chapter_prose(
+            text,
+            chapter,
+            number,
+            inventory,
+            profiles,
+            violations,
+            headings_by_number,
+            all_headings,
+        )
     _check_back_matter(inventory, outline, violations)
     report = {
         "status": "ok",

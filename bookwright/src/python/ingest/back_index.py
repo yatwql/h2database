@@ -289,8 +289,35 @@ def _split_existing(text: str) -> tuple[str, str, str]:
     return text, "", ""
 
 
+def _manual_index_sufficient(existing: str) -> bool:
+    """A hand-authored index already clearing every configured floor needs no auto block."""
+    if START_MARK in existing or END_MARK in existing:
+        return False
+    lines = existing.splitlines()
+    main = sum(1 for line in lines if line.startswith("- "))
+    sub = sum(1 for line in lines if re.match(r"^\s{2,}- ", line))
+    see = sum(1 for line in lines if re.search(r"参见\s*[:：]", line))
+    total = main + sub
+    try:
+        return (
+            main >= int(_config.THRESHOLDS.get("index_main_min", 150))
+            and sub >= int(_config.THRESHOLDS.get("index_sub_min", 50))
+            and see >= int(_config.THRESHOLDS.get("index_see_also_min", 30))
+            and total >= int(_config.THRESHOLDS.get("index_total_min", 120))
+        )
+    except (TypeError, ValueError):
+        return False
+
+
 def merge_index(existing: str, entries: list[dict]) -> str:
-    """Put the generated index into the book, preserving user-authored entries."""
+    """Put the generated index into the book, preserving user-authored entries.
+
+    A legacy hand-authored index that already satisfies the configured floors is kept
+    as-is; appending a full generated block would duplicate its letter groups and bloat
+    the back matter without improving coverage.
+    """
+    if _manual_index_sufficient(existing):
+        return existing
     before, block, after = _split_existing(existing)
     body = render_entries(entries)
     new_block = f"{START_MARK}\n{body}{END_MARK}\n"

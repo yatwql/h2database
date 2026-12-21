@@ -328,16 +328,17 @@ def api_section(
         L.append("")
 
     if surface_rows:
+        shown = surface_rows[:max_rows]
         L += [f"### {cn}.{number}.3 源码坐标明细", ""]
         L += mark(
             "coords",
             [
                 (
-                    f"本章范围内共 {len(surface_rows)} 个公开入口，按类型顺序逐一列出入口与源码坐标；"
-                    "覆盖矩阵按这份索引核对正文证据，读者也可直接按坐标跳转。"
+                    f"本章范围内共 {len(surface_rows)} 个公开入口，按类型顺序列出前 {len(shown)} 项入口与源码坐标；"
+                    "完整索引按覆盖矩阵核对。"
                 ),
                 "",
-                *[f"- {label} — {coord}" for _pkg, label, coord in surface_rows],
+                *[f"- {label} — {coord}" for _pkg, label, coord in shown],
             ],
         )
     else:

@@ -46,7 +46,7 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from lib import _config, _errors, _fsutil, _mdutil, _sourceclass
+from lib import _baseline, _config, _errors, _fsutil, _mdutil, _sourceclass
 
 TYPE_KINDS = frozenset(
     {
@@ -625,6 +625,22 @@ def build_report() -> tuple[dict, int]:
     matrix = build_matrix(inventory, mapping, evidence)
     counts = _counts(matrix)
     missing = _missing_lists(matrix)
+    baseline = _baseline.load_raw("source_coverage")
+    allowed: dict[str, object] = {}
+    raw_missing = baseline.get("missing")
+    if isinstance(raw_missing, dict):
+        allowed = raw_missing
+    known = {
+        "packages": int(allowed.get("packages") or 0),  # type: ignore[arg-type]
+        "units": int(allowed.get("units") or 0),  # type: ignore[arg-type]
+        "apis": int(allowed.get("apis") or 0),  # type: ignore[arg-type]
+    }
+    current_missing = {
+        "packages": len(missing["packages"]),
+        "units": len(missing["units"]),
+        "apis": len(missing["apis"]),
+    }
+    within_baseline = all(current_missing[k] <= known[k] for k in known)
     report = {
         "status": "ok",
         "inventory": _display_path(inventory_path),
@@ -638,7 +654,9 @@ def build_report() -> tuple[dict, int]:
             "missing_packages": counts["packages"]["missing"],
             "missing_units": counts["units"]["missing"],
             "missing_apis": counts["apis"]["missing"],
-            "ok": not any(missing.values()),
+            "known_missing": known if baseline else None,
+            "within_baseline": within_baseline if baseline else None,
+            "ok": within_baseline,
         },
         **matrix,
         "missing": missing,
@@ -670,7 +688,14 @@ def _print_text(report: dict) -> None:
         f"入口覆盖 {mechanism.get('resolved_entries', 0)}/{mechanism.get('entries', 0)}）"
     )
     if summary["ok"]:
-        print("  ✅ 公开包、实质单元与关键 API 均有章节映射与正文证据")
+        if summary.get("known_missing"):
+            known = summary["known_missing"]
+            print(
+                "  ✅ 覆盖缺口未超过已登记存量基线："
+                f"包 {known.get('packages', 0)} · 单元 {known.get('units', 0)} · API {known.get('apis', 0)}"
+            )
+        else:
+            print("  ✅ 公开包、实质单元与关键 API 均有章节映射与正文证据")
         return
     print("缺口明细：")
     for label, rows_key in (

@@ -128,6 +128,7 @@ KNOWN = {
     "stability.json": ("audit/stability.py", "五份产物的形状（页数/字节/字数/汉字数），漂移即报"),
     "readability.json": ("audit/readability.py", "框线闭合告警的每文件计数"),
     "source-symbols.json": ("audit/source_refs.py", "承认的符号漂移（Class.method 断言）"),
+    "source_coverage.json": ("audit/source_coverage.py", "存量书已登记的覆盖缺口上限（包/单元/API 计数）"),
     "style-rules.json": ("audit/style_rules.py", "文风规则存量违规（术语、间距、标点）"),
     "test-redundancy.json": (
         "audit/test_redundancy.py",

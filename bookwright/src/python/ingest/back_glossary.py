@@ -401,8 +401,17 @@ def _split_existing(text: str) -> tuple[str, str, str]:
     return text, "", ""
 
 
+def _manual_glossary_sufficient(existing: str) -> bool:
+    """A hand-authored glossary already at its configured floor needs no auto block."""
+    if START_MARK in existing or END_MARK in existing:
+        return False
+    return len(_mdutil.GLOSSARY_ENTRY_RE.findall(existing)) >= _glossary_floor()
+
+
 def merge_glossary(existing: str, entries: list[dict]) -> str:
     """Put the generated section into an existing glossary without touching user entries."""
+    if _manual_glossary_sufficient(existing):
+        return existing
     before, _block, after = _split_existing(existing)
     user_text = (
         (before + after)

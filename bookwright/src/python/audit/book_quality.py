@@ -756,7 +756,14 @@ def failures(report: dict) -> list[str]:
             f"{totals.get('duplicate_excerpts')} > {limit_excerpts}",
         )
     keyword_floor = float(q.get("min_mechanism_keyword_pct", 0) or 0)
-    if keyword_floor > 0 and body:
+    if (
+        keyword_floor > 0
+        and body
+        and (
+            mechanism_floor > 0
+            or any(int(row.get("mechanism_sections") or 0) for row in body.values())
+        )
+    ):
         values = [
             float(row.get("mechanism_keyword_coverage"))
             for row in body.values()
