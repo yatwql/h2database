@@ -117,6 +117,7 @@ class NarrativePlanTest(unittest.TestCase):
         self.assertTrue(plan["mechanisms"])
         self.assertEqual(plan["mechanisms"][0]["name"], "Commit")
         self.assertIn("Engine.flush", plan["mechanisms"][0]["state_effects"])
+        self.assertIn("state_changes", plan["mechanisms"][0])
 
     def test_flow_keeps_conditional_branch_out_of_main_path(self):
         item = {

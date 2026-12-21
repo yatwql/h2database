@@ -606,6 +606,27 @@ class GeneratedTextIntegrityTest(unittest.TestCase):
         self.assertIn("§2.3.3", api_text)
 
 
+    def test_state_changes_extract_dotted_and_indexed_writes(self):
+        text = (
+            "func (tx *Tx) Commit() {\n"
+            "  if tx.pending == nil { return }\n"
+            "  tx.pending = append(tx.pending, 1)\n"
+            "  tx.pages[0] = page\n"
+            "  tx.count++\n"
+            "  local := 2\n"
+            "  delete(tx.index, key)\n"
+            "}\n"
+        )
+        changes = mechanism_dossier.state_changes(text)
+        pairs = [(row["target"], row["operator"]) for row in changes]
+        self.assertIn(("tx.pending", "="), pairs)
+        self.assertIn(("tx.pages[0]", "="), pairs)
+        self.assertIn(("tx.count", "++"), pairs)
+        self.assertIn(("tx.index", "delete()"), pairs)
+        self.assertNotIn("local", [target for target, _op in pairs])
+        self.assertNotIn(("tx.pending", "=="), pairs)
+
+
 class CCallPathTest(unittest.TestCase):
     def test_c_function_calls_resolve_to_readable_paths(self):
         with tempfile.TemporaryDirectory() as root:
