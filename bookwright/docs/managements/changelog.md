@@ -9,6 +9,8 @@
 
 ## [0.10-dev]
 
+- **跨章引用标题空格一致性与并发评估基线（plan-118/plan-131）**：`lead_sections.space_text` 对标题同样做中文/拉丁间距规整，`chapter_body._cross_target` 与跨章索引使用规整后的标题，Go/Python/Rust 基线书的 `crossrefs` 门禁恢复通过；5 路并发确定性基线已落到 `data/tmp/benchmarks/plan131-base-*.json`。
+
 - **基准报告增机制链读数（plan-118/plan-131）**：`book_quality` 从 `state/outline.json` 按章统计 resolved paths、中间步骤数与不同落点数（`mechanism_paths`/`mechanism_steps`/`mechanism_sinks`），进入逐章与总计并写入 `book_benchmark` 基准报告；测试覆盖新字段。
 
 - **验收口径收敛到 plan-128（plan-118/119/125/126/127/128/131）**：plan-119/125/126/127 的剩余 LLM 复跑/盲评验收并入 plan-128 并移入已完成；plan-118 只维护评估语料、协议、基准报告与读者失败读数；plan-131 专注机制事实抽取与生成接入，不再另设评估/评审。
