@@ -81,6 +81,47 @@ def _diagram_count(text: str) -> int:
     """Figure captions in one chapter file (numbered `图 N-M:` blocks)."""
     return len(FIGURE_CAPTION_RE.findall(text))
 
+def _max_section_coords(text: str) -> int:
+    """Most source coordinates in the prose of one numbered section (tables/fences excluded)."""
+    best = 0
+    current = 0
+    in_fence = False
+    for line in text.splitlines():
+        stripped = line.strip()
+        if stripped.startswith("```"):
+            in_fence = not in_fence
+            continue
+        if in_fence:
+            continue
+        if stripped.startswith(("## ", "### ")):
+            current = 0
+            continue
+        if not stripped or stripped.startswith(("#", "|", "<!--")):
+            continue
+        current += _mdutil.coord_count(stripped)
+        best = max(best, current)
+    return best
+
+
+def _bare_diagrams(text: str) -> int:
+    """Fenced box diagrams with several boxes but no relationship arrow/label.
+
+    A figure that only names boxes cannot explain structure or flow; empty single-box
+    listings with one package are not counted as bare diagrams.
+    """
+    count = 0
+    for match in FENCE_BLOCK_RE.finditer(text):
+        body = match.group(1)
+        boxes = sum(line.count("┌") for line in body.splitlines())
+        arrows = sum(
+            1
+            for line in body.splitlines()
+            if any(token in line for token in ("▶", "→", "->", "▼", "├─", "调用", "依赖", "分支"))
+        )
+        if boxes >= 2 and arrows == 0:
+            count += 1
+    return count
+
 # How long a chapter of *this* book runs is a property of its subject, not of the
 # toolchain: a band written for a short book judges a long one red forever, and widening
 # the global default only passes the next short book. So the book declares the pair in
@@ -512,6 +553,8 @@ def measure() -> dict:
             "mechanism_keyword_coverage": round(100 * covered / total, 1) if total else None,
             "title_chars": _title_chars(text),
             "diagrams": _diagram_count(text),
+            "max_section_coords": _max_section_coords(text),
+            "bare_diagrams": _bare_diagrams(text),
             "mechanism_chains": _mechanism_chain_lines(text),
             "h3": len(H3_RE.findall(text)),
             "fences": _fence_count(text),
@@ -554,6 +597,7 @@ def measure() -> dict:
             ),
             "mechanism_chains": sum(v["mechanism_chains"] for v in per_file.values()),
             "diagrams": sum(int(v.get("diagrams") or 0) for v in per_file.values()),
+            "bare_diagrams": sum(int(v.get("bare_diagrams") or 0) for v in per_file.values()),
             "shape": _shape_means(per_file),
         },
         "per_file": per_file,
@@ -718,6 +762,18 @@ def failures(report: dict) -> list[str]:
     if max_title > 0 and body:
         longest = max(int(row.get("title_chars") or 0) for row in body.values())
         check("chapter_title_chars", longest <= max_title, f"max {longest} > {max_title}")
+    max_coords = int(q.get("max_coordinates_per_prose_section", 0) or 0)
+    if max_coords > 0 and body:
+        densest = max(int(row.get("max_section_coords") or 0) for row in body.values())
+        check(
+            "section_coordinate_density",
+            densest <= max_coords,
+            f"max {densest} > {max_coords}",
+        )
+    max_bare = int(q.get("max_bare_diagrams", 0) or 0)
+    if max_bare >= 0 and body:
+        bare = sum(int(row.get("bare_diagrams") or 0) for row in body.values())
+        check("bare_diagrams", bare <= max_bare, f"{bare} > {max_bare}")
     _shape_problems(totals, q, check)
     if body:
         _body_problems(body, per_file, ladder, q, check)
