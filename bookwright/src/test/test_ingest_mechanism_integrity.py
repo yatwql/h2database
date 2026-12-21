@@ -677,6 +677,30 @@ class JavaInterfaceFactTest(unittest.TestCase):
         )
 
 
+class PythonInterfaceFactTest(unittest.TestCase):
+    def test_python_protocol_implementations_are_inferred_from_methods(self):
+        with tempfile.TemporaryDirectory() as root:
+            _write(
+                root,
+                "pkg/store.py",
+                "from typing import Protocol\n\nclass Store(Protocol):\n"
+                "    def put(self, k): ...\n    def get(self, k): ...\n\n"
+                "class MemoryStore:\n    def put(self, k): pass\n    def get(self, k): return k\n"
+                "class Partial:\n    def get(self, k): return k\n",
+            )
+            package = languages.get("python").analyze(root)["packages"]["pkg"]
+        self.assertEqual(
+            package["interface_impls"],
+            [
+                {
+                    "interface": "Store",
+                    "methods": ["get", "put"],
+                    "implementers": ["MemoryStore"],
+                }
+            ],
+        )
+
+
 class CCallPathTest(unittest.TestCase):
     def test_c_function_calls_resolve_to_readable_paths(self):
         with tempfile.TemporaryDirectory() as root:
