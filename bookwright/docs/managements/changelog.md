@@ -9,6 +9,8 @@
 
 ## [0.10-dev]
 
+- **机制图归属与表达提示词整改（plan-130）**：`reference_brief.SECTION_SPECS`/`DIAGRAM_TYPES` 把 `architecture-map`/`data-model`/`call-flow` 的支撑角色改到 `mechanism_overview`（附录不再声明图），规划提示与章节骨架同口径；树级与打包默认 `language/zh.json` 的 `section`/`architecture`/`flows`/`tradeoffs` 提示改为先讲系统位置与问题、再围绕机制图讲主路径/状态/边界，坐标与表格只作证据。
+
 - **模板包版本升至 8（plan-130）**：打包 `template-version.json` 升至 8，新书默认记录 `template_version = 8`，已有书经 `template_sync` 可补齐标题/机制图题模板键、风格门禁键与 `baselines/narrative.json` 种子；相关模板同步与脚手架测试更新。
 
 - **图首说明与图例模板切换（plan-130）**：树级与打包模板的 `architecture_intro`/`flow_intro`/`data_model_intro` 改为系统地图/主干分支/状态承载者导向，去掉重复图号与「支撑图」套话；当前 boltdb 书稿重生后 `content_contract` 通过（图引用变体 0、无引导句图 0）。
