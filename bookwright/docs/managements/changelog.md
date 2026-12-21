@@ -9,6 +9,8 @@
 
 ## [0.10-dev]
 
+- **机制计划增字段/状态写入事实（plan-131）**：`mechanism_dossier.state_changes` 从入口方法体抽取点分/索引目标与 `append/delete/clear` 写入（排除局部声明和比较），`narrative_plan.MechanismPlan` 输出 `state_changes`；补单测覆盖。
+
 - **图注前置动词与练习总题数阈值读取（plan-131）**：机制图注模板补前置动词（标注/梳理）并新增三图桥接句模板，图题与图注分离；`audit/exercises.py` 未显式传 `--floor` 时读取 `[thresholds].exercises_min_total`，不再写死 50；更新图注与叙述计划测试并收敛活动书基线门禁。
 
 - **多语言基线门禁收敛（plan-118/plan-131）**：5 语料并发确定性基线跑通；修复标题/跨章引用空格、图示门禁嵌套围栏、Go 测试依赖计数与误区续行误判后，Go/Python/Rust 基线相关门禁恢复通过；`p0`/`docs` 门禁保持全绿。
