@@ -440,10 +440,12 @@ def _calls_in(segment: str, out: list[str], limit: int) -> None:
 
 
 STATE_WRITE_RE = re.compile(
-    r"(?<![\w.])([A-Za-z_]\w*(?:\.[A-Za-z_]\w*|\[[^\]]+\])+)"
+    r"(?<![\w.])([A-Za-z_]\w*(?:(?:\.|->)[A-Za-z_]\w*|\[[^\]]+\])+)"
     r"\s*(?<![=!<>:])([+\-*/|&]?=|\+\+|--)"
 )
-STATE_CALL_RE = re.compile(r"\b(append|delete|clear)\s*\(\s*([A-Za-z_]\w*(?:\.[A-Za-z_]\w*)*)")
+STATE_CALL_RE = re.compile(
+    r"\b(append|delete|clear|close|free)\s*\(\s*([A-Za-z_]\w*(?:(?:\.|->)[A-Za-z_]\w*)*)"
+)
 
 
 def state_changes(text: str, *, limit: int = 8) -> list[dict]:
