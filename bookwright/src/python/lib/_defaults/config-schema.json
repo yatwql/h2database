@@ -222,6 +222,8 @@
    "quality.min_mechanism_keyword_pct": "audit/book_quality.py",
    "quality.max_title_chars": "audit/book_quality.py",
    "quality.min_diagrams_per_chapter": "audit/book_quality.py",
+   "quality.max_coordinates_per_prose_section": "audit/book_quality.py",
+   "quality.max_bare_diagrams": "audit/book_quality.py",
    "quality.max_chapter_lines": "audit/book_quality.py",
    "quality.max_long_lines": "audit/book_quality.py",
    "quality.max_table_rows": "audit/book_quality.py",
