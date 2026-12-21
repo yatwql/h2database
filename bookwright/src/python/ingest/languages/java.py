@@ -30,6 +30,13 @@ METHOD_RE = re.compile(
 # adapter reads them at the interface body's top level so a package-private class
 # method is still never mistaken for a public entry point.
 INTERFACE_DECL_RE = re.compile(r"\binterface\s+([A-Za-z_]\w*)")
+IMPLEMENTS_RE = re.compile(
+    r"\b(?:class|enum|record)\s+([A-Za-z_]\w*)[^{;]*?\bimplements\s+([^{]+)\{", re.S
+)
+INTERFACE_EXTENDS_RE = re.compile(
+    r"\binterface\s+([A-Za-z_]\w*)[^{;]*?\bextends\s+([^{]+)\{", re.S
+)
+INTERFACE_BLOCK_RE = re.compile(r"\binterface\s+([A-Za-z_]\w*)[^{]*\{", re.S)
 INTERFACE_METHOD_RE = re.compile(
     r"^\s*(?:(?:public|default|static|abstract|synchronized|strictfp)\s+)*"
     r"(?:<[^>]+>\s*)?"
@@ -85,6 +92,50 @@ def import_re() -> re.Pattern[str]:
     return re.compile(rf"^\s*import\s+(?:static\s+)?({scope}[\w.]+?)(?:\.\w+)?\s*;", re.MULTILINE)
 
 
+def _type_list(raw: str) -> list[str]:
+    names: list[str] = []
+    depth = 0
+    current = ""
+    for char in raw:
+        if char == "<":
+            depth += 1
+        elif char == ">":
+            depth = max(0, depth - 1)
+        elif char == "," and depth == 0:
+            names.append(current)
+            current = ""
+            continue
+        if depth == 0:
+            current += char
+    if current:
+        names.append(current)
+    out = []
+    for item in names:
+        name = item.strip().split(".")[-1].strip()
+        if name and name[0].isalpha() and "_" not in name:
+            out.append(name)
+    return out
+
+
+def _interface_method_sets(code: str) -> dict[str, set[str]]:
+    out: dict[str, set[str]] = {}
+    for match in INTERFACE_DECL_RE.finditer(code):
+        name = match.group(1)
+        start = code.find("{", match.end())
+        if start < 0:
+            continue
+        end = _matching_brace(code, start)
+        if end < 0:
+            continue
+        methods = out.setdefault(name, set())
+        block = code[start + 1 : end]
+        for method in re.finditer(
+            r"([A-Za-z_]\w*)\s*\([^;{}]*\)\s*(?:throws\s+[^{;]+)?;", block
+        ):
+            methods.add(method.group(1))
+    return out
+
+
 class JavaAnalyzer(Analyzer):
     """Digest a Java tree (packages from the package declaration)."""
 
@@ -104,6 +155,52 @@ class JavaAnalyzer(Analyzer):
                 # under it would add their files/lines/imports to the production package.
                 return f"{name}.__test__"
         return name
+
+    def tree_context(self, root: str) -> object:
+        """Package -> interface implementation facts from explicit Java clauses."""
+        interfaces: dict[str, set[str]] = {}
+        methods: dict[str, dict[str, set[str]]] = {}
+        implementers: dict[str, dict[str, set[str]]] = {}
+        for path in self.discover(root):
+            rel = os.path.relpath(path, root).replace(os.sep, "/")
+            if _sourceclass.is_nonproduction_path(rel) or _sourceclass.is_test_filename(rel):
+                continue
+            text = _fsutil.read_text_raw(path)
+            code = _code_only(text)
+            package = self.package_of(root, path)
+            ifaces = interfaces.setdefault(package, set())
+            for match in INTERFACE_DECL_RE.finditer(code):
+                ifaces.add(match.group(1))
+            methods.setdefault(package, {}).update(_interface_method_sets(code))
+            bucket = implementers.setdefault(package, {})
+            for match in IMPLEMENTS_RE.finditer(code):
+                for iface in _type_list(match.group(2)):
+                    bucket.setdefault(iface, set()).add(match.group(1))
+            for match in INTERFACE_EXTENDS_RE.finditer(code):
+                for parent in _type_list(match.group(2)):
+                    bucket.setdefault(parent, set()).add(match.group(1))
+        out: dict[str, list[dict]] = {}
+        for package, ifaces in interfaces.items():
+            rows: list[dict] = []
+            for iface in sorted(ifaces):
+                impls = sorted(implementers.get(package, {}).get(iface, set()))
+                if impls:
+                    rows.append(
+                        {
+                            "interface": iface,
+                            "methods": sorted(methods.get(package, {}).get(iface, set())),
+                            "implementers": impls,
+                        }
+                    )
+            if rows:
+                out[package] = rows
+        return {"interface_impls": out}
+
+    def adapt(self, root: str, path: str, fragment: Module, context: object) -> Module:
+        if isinstance(context, dict):
+            package = self.package_of(root, path)
+            fragment.interface_impls = (context.get("interface_impls") or {}).get(package, [])
+        return fragment
 
     def own_doc(self, text: str, path: str) -> str:
         """The Javadoc that speaks for this file, or '' when it has none.
