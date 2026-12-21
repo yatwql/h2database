@@ -9,6 +9,8 @@
 
 ## [0.10-dev]
 
+- **Java 接口实现事实（plan-131）**：`JavaAnalyzer.tree_context/adapt` 解析接口方法集、`class/enum/record implements` 与接口 `extends`，按包写入 `interface_impls`；补 Java 接口实现单测，语言与黄金测试通过。
+
 - **机制状态写入支持 C 指针访问（plan-131）**：`mechanism_dossier.state_changes` 识别 `ptr->field` 写入/复合赋值，`append/delete/clear/close/free` 调用计入状态变更；补单测，5 语料接口改动后复核基线全部 0 失败门禁。
 
 - **接口实现事实进入提纲与结构图（plan-131）**：`outline._merged_entry` 透传 Go `interface_impls`，`narrative_plan` 结构图为接口/实现类生成 `implements` 边（带坐标）；补结构图与 Go 接口测试。
