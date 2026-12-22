@@ -163,6 +163,7 @@ bookwright/docs/managements/        # 管理文档；总索引在 bookwright/REA
 | --- | --- |
 | `__init__.py` |  |
 | `actions.py` | Shared actions for the CLI, TUI and Web entry points; LLM ingest modes end with the bounded longform review pass and expose `longform-review`. |
+| `source_sync.py` | 源码更新后的手稿同步后置阶段：摘录重定位、图 `源：/省略：` 应用、术语表刷新与 `figure_facts`/`content_depth`/`source_refs` 汇总，无源码树跳过，未决项统一报告。 |
 | `book_choice.py` | 多书发现/选择核心：列出书库条目、解析名称/路径、记忆 `.active` 与判定是否需要选择。 |
 | `bootstrap.py` | Create `.venv`, install pinned requirements, optionally fetch epubcheck — standard library only, run before the venv exists; `scripts/bootstrap.*` are thin wrappers. |
 | `check_book.py` | One book's content gates: build unless `--no-build`, then the content category, streaming through `actions._make`; `scripts/check-book.*` are thin wrappers. |
@@ -411,7 +412,7 @@ bookwright/docs/managements/        # 管理文档；总索引在 bookwright/REA
 
 夹具与工具以 `_` 开头，其余是测试模块；目的取模块 docstring 首行。
 
-共 343 个测试模块、8 个夹具/工具模块。
+共 344 个测试模块、8 个夹具/工具模块。
 
 ### 夹具与工具
 
@@ -577,6 +578,7 @@ bookwright/docs/managements/        # 管理文档；总索引在 bookwright/REA
 | `test_core_longform_integration.py` | LLM ingest post-pass integration: 1-1 placeholder/confirm and 1-3 paths, deterministic modes unaffected, toggle/rounds, non-fatal failures, standalone `longform-review` action. |
 | `test_core_wrappers.py` | The core modules behind the thin wrappers: bootstrap plan/install/epubcheck, long-run start/status/stop, content-edit and check-book gates, hook installer, detached-process helpers. |
 | `test_core_scaffold.py` | Core scaffold generator: generated files, derived style, sources block and CLI output. |
+| `test_core_source_sync.py` | 源码更新后的手稿同步：摘录重定位、图来源/省略项、术语刷新、未决项报告与幂等。 |
 | `test_core_scaffold_branches.py` | Scaffolding a new book: refusals, source line, document-side files and created book. |
 | `test_core_template_sync.py` | Versioned template sync: conservative missing-key merge, preserved book values and chapters, idempotent second run, dry-run/check/force, missing and malformed config, scaffold version and gates, action dispatch. |
 | `test_core_rebuild_book.py` | Rebuild the current book from packaged defaults: preserved title/dir/repo/src_main/languages/srcref clone, refreshed config/templates/language/baselines/placeholder, fresh placeholder flag, local source path, refusal without force or for another book, failure rollback, repeated rebuild and container layout. |
