@@ -3,10 +3,11 @@
 from __future__ import annotations
 
 import os
+import re
 from collections.abc import Callable, Mapping
 
 from ingest import mechanism_dossier, source_model
-from lib import _excerpt, write_checks
+from lib import _excerpt, _fsutil, write_checks
 
 
 def _int(value: object, default: int = 0) -> int:
@@ -306,6 +307,86 @@ def _rank_and_select_targets(candidates, path_rows_by_owner, demand, limit, exce
 
 
 
+def _method_declaration(info: Mapping, call: str) -> tuple[str, str, str] | None:
+    """Locate a called method's complete body in the package's source files."""
+    method = call.rsplit(".", 1)[-1]
+    parts = [part for part in call.split(".") if part]
+    owner = parts[-2].lstrip("*&") if len(parts) >= 2 else ""
+    raw_files = info.get("file_lines")
+    files = sorted(raw_files) if isinstance(raw_files, Mapping) else []
+    for rel in files:
+        try:
+            path = _excerpt.locate(rel)
+            lines = _fsutil.read_lines(path)
+        except (OSError, FileNotFoundError):
+            continue
+        for lineno, raw in enumerate(lines, 1):
+            if not re.search(rf"\b{re.escape(method)}\s*\(", raw):
+                continue
+            if owner and owner.lower() not in raw.lower():
+                continue
+            if not any(token in raw for token in ("func ", "def ", "fn ", "class ", "(")):
+                continue
+            try:
+                body = _excerpt.complete_text(rel, lineno)
+            except (OSError, ValueError):
+                body = ""
+            if body:
+                return method, f"{_core_norm_rel(rel)}:{lineno}", body
+    return None
+
+
+def _expand_callee_targets(pkgs_sorted: list, targets: list[dict], *, limit: int = 14) -> list[dict]:
+    """Add one-hop/two-hop callee bodies for mechanisms whose calls cross units."""
+    infos = {str(pkg): info for pkg, info in pkgs_sorted if isinstance(info, Mapping)}
+    expanded = [dict(row) for row in targets]
+    seen = {(row.get("package"), row.get("symbol"), row.get("anchor")) for row in expanded}
+    queue = list(targets)
+    for _round in range(2):
+        next_queue: list[dict] = []
+        for target in queue:
+            if len(expanded) >= limit:
+                break
+            info = infos.get(str(target.get("package") or ""))
+            analysis = target.get("body_analysis")
+            if not isinstance(info, Mapping) or not isinstance(analysis, Mapping):
+                continue
+            calls = [str(row.get("call") or "") for row in (analysis.get("main") or []) + (analysis.get("conditional") or []) if isinstance(row, Mapping) and row.get("call")]
+            for call in calls:
+                if len(expanded) >= limit:
+                    break
+                found = _method_declaration(info, call)
+                if not found:
+                    continue
+                method, anchor, body = found
+                owner = call.rsplit(".", 2)[-2] if "." in call else str(target.get("owner") or "")
+                symbol = call if "." in call else method
+                key = (target.get("package"), symbol, anchor)
+                if key in seen:
+                    continue
+                seen.add(key)
+                row = {
+                    "package": str(target.get("package") or ""),
+                    "owner": owner,
+                    "method": method,
+                    "symbol": symbol,
+                    "anchor": anchor,
+                    "paths": 0,
+                    "sinks": [],
+                    "chain": [],
+                    "importance": 0.0,
+                    "lines": 0,
+                    "public": False,
+                    "body_analysis": mechanism_dossier.analyze_body(body, anchor, limit=8),
+                }
+                expanded.append(row)
+                next_queue.append(row)
+        queue = next_queue
+        if not queue:
+            break
+    return expanded
+
+
 def core_mechanism_targets(
     pkgs_sorted: list,
     *,
@@ -326,7 +407,8 @@ def core_mechanism_targets(
         _collect_pkg_unit_targets(pkg, units, owner_entries, candidates)
     demand = write_checks.core_method_demand({str(p): i for p, i in pkgs_sorted if isinstance(i, dict)})
     _backfill_demand_targets(pkgs_sorted, demand, candidates)
-    return _rank_and_select_targets(candidates, path_rows_by_owner, demand, limit, excerpt_fn)
+    selected = _rank_and_select_targets(candidates, path_rows_by_owner, demand, limit, excerpt_fn)
+    return _expand_callee_targets(pkgs_sorted, selected, limit=max(limit, 24))
 
 def core_mechanism_terms(core_mechanisms: list[dict]) -> tuple[list[str], list[str]]:
     """Symbol and anchor whitelist terms for the chapter's core mechanism targets."""

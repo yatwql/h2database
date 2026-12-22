@@ -482,7 +482,7 @@ def evidence_context(
         excerpt_fn=_method_excerpt,
         preferred=preferred,
     )
-    core_mechanisms = core_mechanism_targets(pkgs_sorted, limit=10, excerpt_fn=_method_excerpt)
+    core_mechanisms = core_mechanism_targets(pkgs_sorted, limit=24, excerpt_fn=_method_excerpt)
     all_dependencies = _evidence_dependencies(clean, limit=10**6, global_packages=global_map)
     dependencies = all_dependencies[: max(0, 12)]
     internal_count = sum(1 for row in all_dependencies if row.get("internal"))
