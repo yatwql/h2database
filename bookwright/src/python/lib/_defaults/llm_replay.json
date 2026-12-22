@@ -132,6 +132,17 @@
         "excerpts": "func (b *Batch) run() { for _, c := range b.calls { safelyCall(c.fn, tx) } }"
       },
       "expect": "identifiers absent from facts/excerpts: call.fn"
+    },
+    {
+      "id": "r451-any-step-cleanup",
+      "task": "tradeoffs",
+      "text": "Open 在 db.go:150 打开文件并经 db.mmap 建立映射，随后校验 db.meta0、db.meta1。Open 在 db.go:150 打开文件并经 db.mmap 建立映射，随后校验 db.meta0、db.meta1。Open 在 db.go:150 打开文件并经 db.mmap 建立映射，随后校验 db.meta0、db.meta1。Open 在 db.go:150 打开文件并经 db.mmap 建立映射，随后校验 db.meta0、db.meta1。Open 在 db.go:150 打开文件并经 db.mmap 建立映射，随后校验 db.meta0、db.meta1。任一步失败即经 db.close（db.go:404）清理后返回。",
+      "facts": {
+        "symbols": "DB.Begin",
+        "anchors": "db.go:150",
+        "excerpts": "func (db *DB) Open() error { return nil }"
+      },
+      "expect": "cleanup claim"
     }
   ]
 }
