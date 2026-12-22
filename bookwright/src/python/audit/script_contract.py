@@ -44,7 +44,10 @@ def scripts() -> list[str]:
         os.sep + "core" + os.sep + "settings.py",
         os.sep + "core" + os.sep + "menu.py",
         os.sep + "core" + os.sep + "llm_session.py",
+        os.sep + "core" + os.sep + "actions_dispatch.py",
         os.sep + "app" + os.sep + "keys.py",
+        # architecture wiring checks split out of check_architecture.py
+        os.sep + "audit" + os.sep + "arch_wiring.py",
         os.sep + "ingest" + os.sep + "languages" + os.sep,
         # chapter-body sections split out of chapters.py: pure helpers
         os.sep + "ingest" + os.sep + "api_sections.py",
@@ -67,6 +70,9 @@ def scripts() -> list[str]:
         os.sep + "ingest" + os.sep + "narrative_figures.py",
         os.sep + "ingest" + os.sep + "reference_brief.py",
         os.sep + "ingest" + os.sep + "chapter_groups.py",
+        os.sep + "ingest" + os.sep + "chapter_body_tail.py",
+        os.sep + "ingest" + os.sep + "design_excerpts.py",
+        os.sep + "ingest" + os.sep + "outline_targets.py",
         os.sep + "core" + os.sep + "longform_apply.py",
         # per-chapter PDF assembly, driven by render/to_pdf.py
         os.sep + "render" + os.sep + "pdf_split.py",
