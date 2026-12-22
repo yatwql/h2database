@@ -29,7 +29,7 @@
 ### P1 — 当前待办（立即执行）
 
 #### `plan-128` 参照标定的机制优先成书方法重置
-**状态**：进行中（已落地：`reference_brief` 机制优先目标与章节骨架、叙事在前/表图在后排版、模板与配置登记、确定性五语料基线与 `book_quality` 快层读数；自动复跑达到 `book_score` 100、覆盖 100%、门禁 12/12、长文 0 errors，盲评未达 80；仍开：按 `plan-135` 及子项完成整改后重新复跑与盲评。）
+**状态**：进行中（已落地：`reference_brief` 机制优先目标与章节骨架、叙事在前/表图在后排版、模板与配置登记、确定性五语料基线与 `book_quality` 快层读数；打包模板版本升至 9（补齐 `proxy.*`、4 项 `quality.*` 与 `baselines/source_coverage.json` 版本号契约），库内已跟踪书 `books/h2-source-code-analysis` 经 `template_sync` 迁至模板版本 9（`--check` 为 `up_to_date: true`、`book_proxy` 不再缺 `[proxy]`）；复用 `plan-135` BoltDB 确定性验证结果（`book_score` 100.0/100、覆盖 100.0%、11/11 门禁、质量 `problems` 0；`narrative_ratio` 0.397 低于目标 0.45）；仍开：离线无法执行的两次完整付费 LLM 复跑（含契约误拒复核）与两名独立盲评 ≥80。）
 
 **现状**：机制优先目标由 `reference_brief` 派生，章内叙事小节先于支撑附录，图与表作为证据跟随解释；`book_quality`/`book_benchmark` 采集叙述、结构、图、重复与机制覆盖读数。
 

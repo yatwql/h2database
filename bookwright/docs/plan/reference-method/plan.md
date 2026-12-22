@@ -3,7 +3,7 @@
 > 软件：bookwright — 源码分析成书工具 v0.10-dev
 > 版本：v0.10-dev
 > 定位：以参照书结构为外部标定，建立「机制优先成书 + 快层断言 + 评审节点盲评」的方法与验收；本项同时承接 plan-129 剩余的 LLM 复跑与盲评验收。
-> **状态：进行中**（已落地：`reference_brief` 机制优先目标与章节骨架、叙事在前/表图在后排版、机制图与短标题/模板/配置/基线接入、`book_quality`/`book_benchmark` 快层读数与门禁、确定性五语料基线；仍开：两次完整 LLM 复跑与两名独立盲评 ≥80，LLM 复跑中复核生成契约误拒，旧书模板迁移在库内已跟踪书 `books/h2-source-code-analysis` 上复核——未入库的 boltdb 样例书模板版本 8 不构成该残余证据。）
+> **状态：进行中**（已落地：`reference_brief` 机制优先目标与章节骨架、叙事在前/表图在后排版、机制图与短标题/模板/配置/基线接入、`book_quality`/`book_benchmark` 快层读数与门禁、确定性五语料基线；打包 `template-version.json` 升至 9，库内已跟踪书 `books/h2-source-code-analysis` 已通过 `template_sync` 迁至模板版本 9 并补齐 `proxy.*`/`quality.*` 与 `baselines/source_coverage.json`；仍开：两次完整 LLM 复跑与两名独立盲评 ≥80，以及 LLM 复跑中复核生成契约误拒。）
 
 ## 方法与参照目标
 
