@@ -1406,7 +1406,7 @@ ASCII 死锁链:
 其余公开入口与源码坐标：
 
 ```text
-<!-- 围栏 ch-10:StringUtils-07d64f41 -->
+<!-- 围栏 ch10:StringUtils-07d64f41 -->
 `StringUtils.javaEncode()` — `org/h2/util/StringUtils.java:200`
 `StringUtils.pad()` — `org/h2/util/StringUtils.java:853`
 `StringUtils.parseUInt31()` — `org/h2/util/StringUtils.java:1103`
