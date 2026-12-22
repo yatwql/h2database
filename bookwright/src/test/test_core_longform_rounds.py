@@ -205,6 +205,11 @@ class LongformRoundsTest(unittest.TestCase):
         with open(path, encoding="utf-8") as fh:
             return [json.loads(line) for line in fh if line.strip()]
 
+    def test_an_unknown_coordinate_is_rejected_even_with_known_symbols(self):
+        task = {"anchors": ["tx.go:585"]}
+        problems = self.mod._citation_problems("经 Tx.forEachPage（tx.go:488）到 Tx.page（tx.go:585）。", task)
+        self.assertTrue(any("tx.go:488" in p for p in problems), problems)
+
     def test_a_fabricated_citation_is_rejected_and_falls_back_without_review(self):
         before = _fixture.digest(self.ch1)
         code, out, _err, calls = self.run_rounds(
