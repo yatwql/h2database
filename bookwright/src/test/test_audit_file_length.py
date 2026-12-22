@@ -53,6 +53,9 @@ class FileLengthUnitTest(unittest.TestCase):
         buffer = io.StringIO()
         with (
             mock.patch.object(self.mod, "check_function_length", return_value=([], [], True)),
+            mock.patch.object(self.mod, "scan", return_value=([], [])),
+            mock.patch.object(self.mod, "check_ledger", return_value=[]),
+            mock.patch.object(self.mod, "check_declared_budgets", return_value=[]),
             redirect_stdout(buffer),
         ):
             code = self.mod.main([])
@@ -63,6 +66,9 @@ class FileLengthUnitTest(unittest.TestCase):
         buffer = io.StringIO()
         with (
             mock.patch.object(self.mod, "check_function_length", return_value=([], [], True)),
+            mock.patch.object(self.mod, "scan", return_value=([], [])),
+            mock.patch.object(self.mod, "check_ledger", return_value=[]),
+            mock.patch.object(self.mod, "check_declared_budgets", return_value=[]),
             redirect_stdout(buffer),
         ):
             code = self.mod.main(["--json"])
