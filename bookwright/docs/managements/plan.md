@@ -4,14 +4,14 @@
 > 版本：v0.10-dev
 > 定位：在办事项的**时机档与逐项验收**——每项现状 / 动作 / 验收 / 事实位只在这里；
 > 不记设计细节（看 `technical.md`），也不存问题台账（看 `review-findings.md`）。
-> **编号源**：`plan-next = 141`（新增计划项取此编号，写入后更新为 +1；已用最大 plan-140，
+> **编号源**：`plan-next = 142`（新增计划项取此编号，写入后更新为 +1；已用最大 plan-141，
 > 递增保证唯一，归档不回收。编号与 `review-findings.md` 的 `rf-*` 是两套，互不占用）
 
 ---
 
 ## 概述
 
-在办 19 项：P1 11 项（**plan-128**、**plan-135**、**plan-140**、**plan-99**、**plan-100**、**plan-101**、**plan-102**、**plan-118**、**plan-12**、**plan-121**、**plan-124**）、P2 1 项（**plan-120**）、P3 2 项（**plan-92**、**plan-93**）、P4 5 项（**plan-4**、**plan-6**、**plan-88** Kotlin、**plan-43**、**plan-50** 先决门槛是「`diagram_form` 是否切 `image`」的决定，已决定保持 `ascii`：当前生图丢细节、ascii 保留的信息更全，故两项不排期）
+在办 20 项：P1 12 项（**plan-128**、**plan-135**、**plan-140**、**plan-141**、**plan-99**、**plan-100**、**plan-101**、**plan-102**、**plan-118**、**plan-12**、**plan-121**、**plan-124**）、P2 1 项（**plan-120**）、P3 2 项（**plan-92**、**plan-93**）、P4 5 项（**plan-4**、**plan-6**、**plan-88** Kotlin、**plan-43**、**plan-50** 先决门槛是「`diagram_form` 是否切 `image`」的决定，已决定保持 `ascii`：当前生图丢细节、ascii 保留的信息更全，故两项不排期）
 单项的范围、验收与事实位只在本文维护；系统怎么搭见 `technical.md`，怎么验证见
 `testplan.md`。
 
@@ -69,6 +69,19 @@
 
 **事实位**：`docs/plan/source-sync-refresh/`。
 
+
+#### `plan-141` 付费复跑前离线仿真与契约闭环
+**状态**：进行中（已落地：`lib/_llm_replay.py` 与 `_defaults/llm_replay.json` 纳入 `paid_gate.py` 硬门槛，`_llm_contract.record` 保存被拒草稿原文到 `state/llm-rejected/`；仍开：全链路 mock/replay 覆盖 `analyze-llm → longform_rounds → 全门禁`、长文拒收 error 语义与 `cross_chapter_template_lines` 同步。）
+
+**现状**：首轮付费复跑暴露契约漏拦无主语残句，最近一次暴露长文草稿拒收被记为 error 与 `cross_chapter_template_lines=6`；离线确定性代理不经过 LLM 草稿/长文路径，导致付费成为集成测试。
+
+**动作**：按 `docs/plan/offline-paid-replay/plan.md` 执行：在 `paid_gate` 加入离线 replay 硬门槛并留存 rejected 原文（`rf-444/445`），修长文拒收语义（`rf-446`），把 `cross_chapter_template_lines` 纳入付费前检查（`rf-447`），用 mock/replay provider 完整跑 BoltDB `analyze-llm → longform_rounds → 全门禁`，两次一致后才冻结候选。
+
+**验收**：`rf-444/445/446/447` 闭合；离线全链路仿真两次一致通过 `12/12`、`rejected=0`、`longform errors=0`、`book_consistency=0`、`quality problems=0`；未经用户确认不启动付费复跑。
+
+**前置**：无。
+
+**事实位**：`docs/plan/offline-paid-replay/`、`rf-444`、`rf-445`、`rf-446`、`rf-447`。
 
 #### `plan-99` 工具链基础门禁与 CI 稳定性修复
 **状态**：进行中（已落地：`doc_drift` 忽略与 `data/tmp` 路径判定、慢档 `test_timeout_s` 与 Python 3.11 覆盖率基线、`--book` 导入前解析、无源树摘要降级、新建书校验/回滚与模板、纯工具链变更 `gates` 走 toolchain 类别、`check_runner` 行数治理、`requirement_trace` 判据行；仍开：持续跑两书容器下完整 p0/p1/p2 与 GitHub CI，清残余乱序/flaky 用例；清除工具链代码/配置中违反架构约束与依赖具体书/源码仓的定义；补测试覆盖新增分支。）

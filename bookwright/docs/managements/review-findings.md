@@ -4,7 +4,7 @@
 > 版本：v0.10-dev
 > 定位：**问题台账**——发现了什么、怎么修、修到哪；不记设计决策（看
 > `technical.md`），不复述变更清单（看 `changelog.md`）。
-> **编号源**：`rf-next = 444`（新增问题提出后取此编号，写入后更新为 +1；已用最大 rf-443，
+> **编号源**：`rf-next = 448`（新增问题提出后取此编号，写入后更新为 +1；已用最大 rf-447，
 > 递增保证唯一，归档不回收。编号与 `plan.md` 的 `plan-N` 是两套，互不占用）
 
 **状态词只有四个**：`待处理`（未开工；含 H1/H2/H3 分档与文件膨胀登记）、`进行中`（已有
@@ -20,7 +20,7 @@
 按**风险**分档，`plan.md` 按**时机**分档（P1–P4）；两套名字不交互，引用时带前缀
 （`rf-N` / `plan-N`）。新问题先取 `rf-next` 编号，再按下列标准入档。
 
-待处理 0 项（H1 0 项、H2 0 项）。「登记」一表只留拆分方向，不阻塞。
+待处理 2 项（H1 0 项、H2 2 项）。「登记」一表只留拆分方向，不阻塞。
 
 ### H1 — 高风险：不做的风险高（尽快执行）
 
@@ -35,6 +35,8 @@
 
 | # | 问题 | 修复方向 | 依据 | 状态 |
 | --- | --- | --- | --- | --- |
+| rf-446 | 付费复跑暴露：长文 `architecture` 草稿被契约拒收后直接记入 `longform_rounds.errors`，单次拒收令整轮 11/12；缺少离线回放验证拒收后的受限修复/确定性回退语义 | 明确草稿/修复契约拒收的有限反馈修复或确定性回退与计数口径，避免单次拒收把整轮判失败；用回放夹具验证并补测试；随 `plan-141` 收口 | `data/tmp/benchmarks/plan135-wp6-llm-r2.json`（longform errors=1、rejected_drafts=1） | 待处理 |
+| rf-447 | 付费前离线检查未纳入 `quality.cross_chapter_template_lines`，最近一次付费复跑暴露 6 行跨章模板重复（非 gate problems） | 将 `cross_chapter_template_lines` 纳入离线付费前检查并修为 0；定位生成模板重复根因补测试；随 `plan-141` 收口 | `data/tmp/benchmarks/plan135-wp6-llm-r2.json`（problems: cross_chapter_template_lines: 6 > 0） | 待处理 |
 
 
 ### H3 — 持续监控：兼容残留
@@ -71,6 +73,8 @@
 
 | rf-442 | `core/source_sync.py` 的 `_source_root()` 引用不存在的 `_config.ROOT`，TUI `5-5`→`1-1` 后置源同步直接抛 `AttributeError`，LLM 生成后整次动作失败（¥1.8636 已消耗且未完成归档）；既有单测把 `_source_root` 全部 mock 掉，未覆盖真实配置解析 | 改用 `_config.source_tree("src_main")` 并按边界捕获配置/目录缺失；新增 `test_source_root_resolves_configured_tree_without_config_root` 覆盖真实解析路径 | `core/source_sync.py`、`test_core_source_sync.py`；6 项聚焦测试与 `ruff` 通过 | 已修复 |
 | rf-443 | 确定性重建的 BoltDB 样张中 `bucket.go:103-118`/`643-658` 摘录围栏缺少来源末尾空行，却仍引用含该空行的跨度，导致 `source_sync` 的 `excerpt.py --repair` 无法重定位、`content_depth` 报 2 处 `EXCERPT` 漂移 | `lib/_excerpt.py` 的 `build()`/`complete_block()` 统一裁掉正文尾部空行并按实际最后代码行回写引用结束行；新增 capped excerpt 回归测试 | `lib/_excerpt.py`、`test_lib_excerpt_complete.py`；5 项测试通过，重建后 `source_sync` 为 `ok`、`content_depth=ok`、`check-book --no-build` 通过 | 已修复 |
+| rf-444 | `paid_gate.py` 只检查确定性代理与离线门禁，未验证已知付费 LLM 失败样本的契约拦截，导致同一类问题反复付费暴露 | 新增 `lib/_llm_replay.py` 与 `_defaults/llm_replay.json`，`paid_gate.evaluate` 将 replay 结果纳入 `allowed` 并输出 `replay` 状态；补回归 | `lib/_llm_replay.py`、`lib/_defaults/llm_replay.json`、`audit/paid_gate.py`、`test_lib_llm_contract.py`/`test_audit_book_proxy.py` 通过 | 已修复 |
+| rf-445 | `lib/_llm_contract.record` 的 ledger 只保存 response digest，不保存被拒草稿原文，付费失败后无法离线回放定位 | 对被拒草稿写入本地 `state/llm-rejected/<digest>.txt` 并在 ledger 记录 `response_path`；补单测 | `lib/_llm_contract.py`、`test_lib_llm_contract.py` 通过 | 已修复 |
 本版本的已修复条目已归档：见 [`archived_review-findings.0.9.md`](../archive/v0.9/archived_review-findings.0.9.md)。
 
 ## 归档

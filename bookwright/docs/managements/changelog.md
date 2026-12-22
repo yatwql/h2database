@@ -9,6 +9,8 @@
 
 ## [0.10-dev]
 
+- **付费复跑前离线仿真立项与首批落地（plan-141、rf-444/445/446/447）**：新增 `lib/_llm_replay.py` 与 `_defaults/llm_replay.json`，将首轮付费失败样本加入 `paid_gate` 离线硬门槛并输出 `replay` 状态；`_llm_contract.record` 保存被拒草稿原文到 `state/llm-rejected/` 并在 ledger 记录 `response_path`，补回放与存储测试；长文拒收 error 语义（`rf-446`）与 `cross_chapter_template_lines` 门禁（`rf-447`）保持待处理，暂不以付费复跑试探；未通过离线回放前不启动付费。
+
 - **摘录尾空行引用修复（rf-443）**：`lib/_excerpt.py` 在生成源码围栏时裁掉尾部空行并按实际末行更新 `来源:start-end`，修复确定性 BoltDB 重建后 `source_sync`/`content_depth` 的 `EXCERPT` 漂移；重建后 `check-book --no-build`、`source_sync`、离线代理 99.9 与 `paid_gate --round 1` 均通过。
 
 - **TUI 1-1 后置源同步崩溃修复（rf-442）**：`core/source_sync.py` 的 `_source_root()` 改为通过 `_config.source_tree("src_main")` 解析源码树，不再引用不存在的 `_config.ROOT`，并补真实解析回归测试；TUI `5-5`→`1-1` 后置阶段不再抛 `AttributeError`。
