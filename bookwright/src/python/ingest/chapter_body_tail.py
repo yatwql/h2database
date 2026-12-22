@@ -1,0 +1,142 @@
+"""Deep-dive and summary section builders extracted from chapter_body."""
+
+from __future__ import annotations
+
+import contextlib
+
+from ingest import design_sections, reference_brief, source_model
+
+
+def _deep_dive_sections(
+    cn: int, ctx: dict, cn_tradeoff: int, *, number: int | None = None, mod=None
+) -> list[str]:
+    """Deep reading: evidence numbers plus unit-covered source walkthroughs."""
+    if mod is None:
+        from ingest import chapter_body as mod  # noqa: PLC0415
+    facts = ctx["facts"]
+    top_info = ctx["top_info"]
+    big = ctx["big"]
+    dep_head = ctx["dep_head"]
+    total_lines = ctx["total_lines"]
+    pkgs_sorted = ctx["pkgs_sorted"]
+    internal = mod.internal_dependencies(top_info)
+    external = mod.external_dependencies(top_info)
+    heading_no = cn_tradeoff + 2 if number is None else int(number)
+    api_ref = reference_brief.section_ref("api_coords", cn)
+    L: list[str] = []
+    share = round(100 * top_info.get("lines", 0) / max(1, total_lines))
+    L += [f"## {cn}.{heading_no} 深读要点", ""]
+    deep_items = mod._templates().get("deep_dive")
+    if not isinstance(deep_items, list):
+        deep_items = [
+            "- `{top}` 占本章 {share}% 的包实现行数，公开单元 {units} 个；坐标见 {api_ref}。",
+            "- 项目内依赖 {deps} 个、外部/标准库导入 {external} 个；反向依赖只按项目内包图统计。",
+            "- 主单元 `{big}` 有 {methods} 个公开入口、调用关联 {degree} 条。",
+        ]
+    prefix = mod._pkg_prefix()
+    scope = f" `{prefix}` " if prefix != "unknown" else "外部依赖"
+    for item in deep_items:
+        deep = {
+            "num": facts["num"],
+            "top": facts["top"],
+            "share": share,
+            "deps": len(internal),
+            "external": len(external),
+            "units": sum(
+                1
+                for unit in (top_info.get("key_classes") or [])
+                if isinstance(unit, dict)
+                and source_model.is_substantive_unit(unit)
+                and unit.get("public") is not False
+            ),
+            "dep": dep_head,
+            "big": big["name"],
+            "methods": source_model.public_api_count(big),
+            "degree": big.get("call_degree", 0),
+            "files": top_info.get("files", 0),
+            "prefix": prefix if prefix != "unknown" else "外部依赖",
+            "scope": scope,
+            "api_ref": api_ref,
+        }
+        line = str(item)
+        with contextlib.suppress(KeyError, IndexError):
+            line = line.format(**deep)  # a template naming a fact it was not given stays literal
+        L += [line]
+    limit = int(mod._generation().get("max_walkthrough_units", 6))
+    walkthrough = mod._walkthrough_paragraphs(cn, pkgs_sorted)
+    candidates = design_sections._ranked_walkthrough_units(pkgs_sorted)
+    head = candidates[0] if candidates else None
+    if not walkthrough:
+        walkthrough = design_sections.deterministic_walkthroughs(cn, pkgs_sorted, limit=limit)
+    elif head is not None:
+        head_name = str(head[1].get("name") or "")
+        if head_name and not any(head_name in paragraph for paragraph in walkthrough):
+            fallback = design_sections.deterministic_unit_paragraph(head[1], package=str(head[0]))
+            if fallback:
+                walkthrough = [fallback, *walkthrough]
+    if walkthrough:
+        L += ["", f"### {cn}.{heading_no}.1 源码精读", ""]
+        for paragraph in walkthrough:
+            L += [paragraph, ""]
+    else:
+        L += [""]
+    L += design_sections.core_mechanism_section(cn, heading_no, mod._evidence_for(ctx))
+    if design_sections._excerpt_limit() > 0 and candidates:
+        extras = design_sections._excerpt_lines(
+            cn, heading_no, 3, [unit for _pkg, unit in candidates], ctx=ctx
+        )
+        if extras:
+            L += ["", *extras]
+    return L
+
+
+
+
+def _summary_sections(cn: int, packages: dict, ctx: dict, cn_summary: int, *, mod=None) -> list[str]:
+    """Chapter summary and exercise block."""
+    if mod is None:
+        from ingest import chapter_body as mod  # noqa: PLC0415
+    top_pkg = ctx["top_pkg"]
+    top_info = ctx["top_info"]
+    total_lines = ctx["total_lines"]
+    pkgs_sorted = ctx["pkgs_sorted"]
+    big = ctx["big"]
+    internal = mod.internal_dependencies(top_info)
+    external = mod.external_dependencies(top_info)
+    L: list[str] = []
+    scope_lines = sum(int((info or {}).get("selected_lines") or 0) for info in packages.values())
+    selected = f"（本章覆盖单元约 {scope_lines:,} 行）" if scope_lines > 0 else ""
+    summary_line = mod.prose(
+        "summary",
+        f"本章覆盖 {len(packages)} 个包、{total_lines:,} 行{selected}，主干为 `{top_pkg}`。",
+        pkgs=len(packages),
+        lines=f"{total_lines:,}",
+        top=top_pkg,
+    )
+    api_ref = reference_brief.section_ref("api_coords", cn)
+    types_ref = reference_brief.section_ref("core_types", cn)
+    big_name = str(big.get("name") or "")
+    api_count = source_model.public_api_count(big) if big_name else 0
+    trunk = (
+        f"`{big_name}`（{api_count} 个公开入口）"
+        if api_count
+        else (f"内部协作单元 `{big_name}`（无公开入口）" if big_name else "本章公开入口")
+    )
+    L += [
+        f"## {cn}.{cn_summary} 本章小结",
+        "",
+        summary_line,
+        (
+            f"规模上，`{top_pkg}` 的 {top_info.get('files', 0)} 个生产文件与 {trunk} 构成主干，"
+            f"记录项目内依赖 {len(internal)} 个、标准库/第三方导入 {len(external)} 个。"
+        ),
+        f"- 关键入口与源码坐标见 {api_ref}。",
+        f"- 职责描述取自源码注释；未注释的单元在 {types_ref} 表格中标为 —。",
+        "",
+    ]
+
+    L += [f"## {cn}.{cn_summary + 1} 延伸思考", ""]
+    L += mod.exercise_block(cn, pkgs_sorted)
+    return L
+
+
