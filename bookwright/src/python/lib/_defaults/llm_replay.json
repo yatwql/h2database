@@ -99,6 +99,28 @@
         "excerpts": "func (db *DB) Begin() {}"
       },
       "expect": "absolute/ranking claim"
+    },
+    {
+      "id": "r1-arch-unknown-cursor-seek",
+      "task": "architecture",
+      "text": "Bucket.Bucket 在 bucket.go:103 使用 Bucket.Cursor 定位键。再用 Cursor.seek 判重；Cursor.Seek 在 cursor.go:117 是公开入口。Bucket.Bucket 在 bucket.go:103 使用 Bucket.Cursor 定位键。再用 Cursor.seek 判重；Cursor.Seek 在 cursor.go:117 是公开入口。Bucket.Bucket 在 bucket.go:103 使用 Bucket.Cursor 定位键。再用 Cursor.seek 判重；Cursor.Seek 在 cursor.go:117 是公开入口。",
+      "facts": {
+        "symbols": "Bucket.Bucket、Bucket.Cursor、Cursor.Seek",
+        "anchors": "bucket.go:103、cursor.go:117",
+        "excerpts": "func (b *Bucket) CreateBucket(key []byte) (*Bucket, error) { return nil, nil }"
+      },
+      "expect": "identifiers absent from facts/excerpts"
+    },
+    {
+      "id": "r1-section-placeholder-fields",
+      "task": "section",
+      "text": "BucketStats.Add 把计数字段累加到接收者上：BranchPageN 等字段均以 s.X += other.X 的形式更新；该方法按源码顺序执行。BucketStats.Add 把计数字段累加到接收者上：BranchPageN 等字段均以 s.X += other.X 的形式更新；该方法按源码顺序执行。BucketStats.Add 把计数字段累加到接收者上：BranchPageN 等字段均以 s.X += other.X 的形式更新；该方法按源码顺序执行。BucketStats.Add 把计数字段累加到接收者上：BranchPageN 等字段均以 s.X += other.X 的形式更新；该方法按源码顺序执行。",
+      "facts": {
+        "symbols": "Bucket.Bucket",
+        "anchors": "bucket.go:103",
+        "excerpts": "func (s *BucketStats) Add(other BucketStats) { s.BranchPageN += other.BranchPageN }"
+      },
+      "expect": "identifiers absent from facts/excerpts"
     }
   ]
 }
