@@ -1,6 +1,6 @@
 # plan-135：盲评缺口整改——从 63–69 分到 ≥80 的系统方案
 
-> **状态：进行中**——子项 `plan-136/137/138/139` 与 WP-6 核心工具链/模板修复已落地；BoltDB 确定性重建 `paid_gate --round 1` 通过（代理 99.9/100、6/6 离线门禁、`readability 4.94`、`narrative_ratio 0.526`、`mechanism_depth 100%`、`exercises floor 18`）；首轮 BoltDB 付费复跑已执行但失败（`exit=1`、11/12、`book_consistency` 2 处无主语残句、LLM 80 次/249,006 token/¥3.1903、`rejected=8`）；已落 `rf-439/440/441`（共享 `lib/_prose_rules.py`、付费失败回放测试、`lead/summary` 提示词护栏）；仍开：下一次 BoltDB 付费复跑达到 12/12 且 `rejected=0`、SDS `ch-1` 等极少单章叙事比与最终双盲评验收。
+> **状态：进行中**——子项 `plan-136/137/138/139` 与 WP-6 核心工具链/模板修复已落地；BoltDB 确定性重建 `paid_gate --round 1` 通过（代理 99.9/100、6/6 离线门禁、`readability 4.94`、`narrative_ratio 0.526`、`mechanism_depth 100%`、`exercises floor 18`）；首轮 BoltDB 付费复跑已执行但失败（`exit=1`、11/12、`book_consistency` 2 处无主语残句、LLM 80 次/249,006 token/¥3.1903、`rejected=8`）；已落 `rf-439/440/441`（共享 `lib/_prose_rules.py`、付费失败回放测试、`lead/summary` 提示词护栏）；后续 BoltDB 付费复跑 r2 仍失败（`longform errors=1`、`rejected=5`、`cross_chapter_template_lines=6`；`rf-446/447` 已修复）；仍开：SDS `ch-1` 等极少单章叙事比，以及等待 `plan-141` 离线回放/真实语料闸门通过并获用户确认后再付费复跑与最终双盲评验收。
 
 ## 1. 当前验收基线
 
