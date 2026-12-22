@@ -4,6 +4,8 @@
 >
 > 版本：v0.10-dev
 > 定位：把“自动分高但盲审拉分”的离线风险单独关项；不改变 `plan-128`/`plan-135` 的最终付费复跑与双盲评验收归属。
+>
+> **整改边界**：BoltDB 书只作为验证样张（由 TUI `5-5`/`1-1`/`1-2` 重建），不得靠手改该书的 `books/.../meta`、`book.toml` 或 `baselines/` 过关。所有整改必须落在通用工具链代码（`src/python/`）或打包模板文件：书籍配置模板 `src/python/lib/_defaults/base.json`/`book.toml.tmpl`、风格模板 `src/python/lib/_defaults/style.json`、叙事/模板文件 `src/python/lib/_defaults/templates.toml`、语言包 `src/python/lib/_defaults/language/*.json`、基线模板种子 `src/python/lib/_defaults/baselines/`；如需改默认阈值或基线，同步修改模板与 `template_sync`/脚手架，使任意新书重建后自动生效。
 
 ## 现状
 
@@ -14,15 +16,17 @@
 
 ## 动作
 
-1. **可读性违规清零（rf-437）**：用当前工具链经 TUI `5-5`/`1-1`/`1-2` 重建 BoltDB 书，枚举 `book_proxy`/`book_score` 的 `READ_CODES` 违规（章、句、代码），在生成器/模板层修复至 0，禁止手改生成稿；补回归测试。
-2. **逐章叙事比达标**：按 `book_quality.narrative_metrics` 的逐章读数重排生成结构——把 ch-1/2/3/6 中过重的 API 坐标表、源码围栏等支撑材料压缩为汇总或移到书末附录，增加机制叙事与解释性段落，使每章 `narrative_ratio` ≥0.45（整体 ≥0.45），同时保持源码覆盖 100%、`figure_facts`/`content_depth`/`source_refs` 通过。
-3. **机制深度补口**：把 `mechanism_depth_percent` 从 90.0% 提到 100%（补齐核心类型入口与步骤级机制链），保持 `depth`/`coverage` 不退化。
-4. **小书习题 floor 口径（rf-438）**：脚手架按章数写入可解释的 `book.toml` 习题阈值，或让 `audit_exercises` 默认 floor 对短书按章数推导；确保 6 章 BoltDB 书默认运行不再因 50 vs 24 误红，补单测与配置文档。
-5. **工具链收口**：拆分 `file_length` 超限文件/超长函数（当前 8 文件超限、12 函数变长），保持 `p0`/`p1`、`check_architecture`、文档与计划门禁全绿；保留 `test_audit_book_consistency` 36 项回归绿。
-6. **两次确定性复核**：用同一本书经 TUI 重建两次，确认确定性读数一致、无手改差异；记录代理分、各章 `narrative_ratio`、`READ_CODES` 与 `mechanism_depth_percent` 证据。
+1. **整改落点约束**：先在工具链代码或 `_defaults`/模板中实现并通过 `template_sync`/脚手架传导到 BoltDB 书，再经 TUI 重建验证；不得把修复写成 BoltDB 书的专属配置覆盖。
+2. **可读性违规清零（rf-437）**：用当前工具链经 TUI `5-5`/`1-1`/`1-2` 重建 BoltDB 书，枚举 `book_proxy`/`book_score` 的 `READ_CODES` 违规（章、句、代码），在生成器/模板层修复至 0，禁止手改生成稿；补回归测试。
+3. **逐章叙事比达标**：按 `book_quality.narrative_metrics` 的逐章读数重排生成结构——把 ch-1/2/3/6 中过重的 API 坐标表、源码围栏等支撑材料压缩为汇总或移到书末附录，增加机制叙事与解释性段落，使每章 `narrative_ratio` ≥0.45（整体 ≥0.45），同时保持源码覆盖 100%、`figure_facts`/`content_depth`/`source_refs` 通过。
+4. **机制深度补口**：把 `mechanism_depth_percent` 从 90.0% 提到 100%（补齐核心类型入口与步骤级机制链），保持 `depth`/`coverage` 不退化。
+5. **小书习题 floor 口径（rf-438）**：脚手架按章数写入可解释的 `book.toml` 习题阈值，或让 `audit_exercises` 默认 floor 对短书按章数推导；确保 6 章 BoltDB 书默认运行不再因 50 vs 24 误红，补单测与配置文档。
+6. **工具链收口**：拆分 `file_length` 超限文件/超长函数（当前 8 文件超限、12 函数变长），保持 `p0`/`p1`、`check_architecture`、文档与计划门禁全绿；保留 `test_audit_book_consistency` 36 项回归绿。
+7. **两次确定性复核**：用同一本书经 TUI 重建两次，确认确定性读数一致、无手改差异；记录代理分、各章 `narrative_ratio`、`READ_CODES` 与 `mechanism_depth_percent` 证据。
 
 ## 验收
 
+- 整改全部落在 `src/python/` 工具链代码或 `src/python/lib/_defaults/` 模板文件（`base.json`/`style.json`/`templates.toml`/`language/`/`baselines/`），BoltDB 书 `meta/` 与 `book.toml` 无为本项手改的差异（重建只经 TUI `5-5`/`1-1`/`1-2`）。
 - 经 TUI `5-5`/`1-1`/`1-2` 重建的 BoltDB 书：`check-book` 与内容门禁通过，源码覆盖 100%，`book_consistency` 0 违例，`READ_CODES` 违规 0，逐章及整体 `narrative_ratio` ≥0.45，`mechanism_depth_percent` 100%（或 ≥95% 且缺口有清单），离线代理总分与可读性维度均高于所依据的代理基线。
 - `audit_exercises` 对 6 章 BoltDB 书默认通过（floor 口径有测试）；`file_length` 棘轮清零，`p0`/`p1` 与相关文档/计划门禁全绿。
 - 两次重建读数一致并落盘证据；本项完成后才进入 `plan-128`/`plan-135` 的付费 LLM 复跑与双盲评。

@@ -75,9 +75,9 @@
 
 **现状**：BoltDB 书 6/6 离线门禁通过、代理总分 94.7/100，但 readability 3.81/5（约 4 条 `READ_CODES` 违规未展开）、`narrative_ratio` 0.397 < 0.45（ch-1/2/3/6 最低 0.307）、`mechanism_depth_percent` 90.0%；历史自动 100 分仍盲评 63.2–69.5，故不能直接进入付费复跑。用户可随时在 TUI 按 `5-5`、`1-1` 或 `1-2` 重建 BoltDB 书手稿与产物；当前 6 章 24 题与默认 floor=50 口径冲突（本书配置已覆写 24），工具链 `file_length` 棘轮仍红（8 文件/12 函数）。
 
-**动作**：按 `docs/plan/pre-blind-quality/plan.md` 收口：从重建后的 BoltDB 书枚举并清零 `READ_CODES`（rf-437）；重排支撑表/源码围栏与机制叙事使逐章 `narrative_ratio` ≥0.45；补 `mechanism_depth_percent` 至 100%；修正小书习题 floor 口径（rf-438）；拆分 `file_length` 超限并保持 `p0`/`p1` 与测试全绿；两次经 TUI 重建复核读数一致。
+**动作**：按 `docs/plan/pre-blind-quality/plan.md` 收口，且整改只落工具链代码或 `_defaults` 配置/风格/模板/基线种子（不得手改 BoltDB 书配置）：从重建后的 BoltDB 书枚举并清零 `READ_CODES`（rf-437）；重排支撑表/源码围栏与机制叙事使逐章 `narrative_ratio` ≥0.45；补 `mechanism_depth_percent` 至 100%；修正小书习题 floor 口径（rf-438）；拆分 `file_length` 超限并保持 `p0`/`p1` 与测试全绿；两次经 TUI 重建复核读数一致。
 
-**验收**：重建后的 BoltDB 书 `READ_CODES` 0、逐章与整体 `narrative_ratio` ≥0.45、`mechanism_depth_percent` 100%（或 ≥95% 且有缺口清单）、离线代理与可读性高于所依据的代理基线、`audit_exercises` 默认通过、`file_length` 清零、两次重建读数一致；之后才进入 `plan-128`/`plan-135` 的付费 LLM 复跑与双盲评。
+**验收**：整改均在工具链或打包模板文件、BoltDB 书无专属配置补丁；重建后的 BoltDB 书 `READ_CODES` 0、逐章与整体 `narrative_ratio` ≥0.45、`mechanism_depth_percent` 100%（或 ≥95% 且有缺口清单）、离线代理与可读性高于所依据的代理基线、`audit_exercises` 默认通过、`file_length` 清零、两次重建读数一致；之后才进入 `plan-128`/`plan-135` 的付费 LLM 复跑与双盲评。
 
 **前置**：无。
 
