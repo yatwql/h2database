@@ -324,8 +324,15 @@ class BookProxyTest(unittest.TestCase):
             self.root, "audit/paid_gate.py", "--round", "2", "--prior", prior_path, "--json"
         )
         self.assertEqual(code, 0, out)
+        one_fallback = json.loads(json.dumps(good_prior))
+        one_fallback["metrics"]["llm"] = {"rejected": 2, "rejected_drafts": 1, "rejected_reviews": 1}
+        _write(prior_path, json.dumps(one_fallback))
+        code, out = _fixture.run_inproc(
+            self.root, "audit/paid_gate.py", "--round", "2", "--prior", prior_path, "--json"
+        )
+        self.assertEqual(code, 0, out)
         draft_reject = json.loads(json.dumps(good_prior))
-        draft_reject["metrics"]["llm"] = {"rejected": 3, "rejected_drafts": 1, "rejected_reviews": 2}
+        draft_reject["metrics"]["llm"] = {"rejected": 3, "rejected_drafts": 2, "rejected_reviews": 1}
         _write(prior_path, json.dumps(draft_reject))
         code, out = _fixture.run_inproc(
             self.root, "audit/paid_gate.py", "--round", "2", "--prior", prior_path, "--json"
