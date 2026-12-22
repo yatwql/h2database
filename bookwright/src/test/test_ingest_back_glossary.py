@@ -224,6 +224,40 @@ class BackGlossaryTest(unittest.TestCase):
         self.assertIn("第1、2章", package["definition"])
         self.assertEqual(package["chapters"], [1, 2])
 
+    def test_a_function_entry_is_not_defined_as_its_own_public_entry(self):
+        outline = {
+            "chapters": [
+                {
+                    "file": "ch1-test.md",
+                    "packages": {
+                        "org.example": {
+                            "files": 1,
+                            "lines": 20,
+                            "key_classes": [
+                                {
+                                    "name": "NewMain",
+                                    "kind": "function",
+                                    "lines": 20,
+                                    "api": ["NewMain"],
+                                    "api_lines": {"NewMain": 3},
+                                    "rel": "main.go",
+                                    "line": 3,
+                                }
+                            ],
+                        }
+                    },
+                }
+            ]
+        }
+        with open(self.ch1, "w", encoding="utf-8") as fh:
+            fh.write("# 第1章 示例\n\n本章介绍 `org.example` 里的 NewMain 函数。\n")
+        entries = self.mod.select_entries(outline)
+        by_term = {row["term"]: row["definition"] for row in entries}
+        self.assertIn("NewMain", by_term)
+        definition = by_term["NewMain"]
+        self.assertNotIn("`NewMain` 是 `NewMain` 的公开入口", definition)
+        self.assertIn("公开入口", definition)
+
     def test_empty_outline_leaves_existing_skeleton_untouched(self):
         with open(self.glossary, "w", encoding="utf-8") as fh:
             fh.write("# 术语表\n\n## A\n")

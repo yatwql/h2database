@@ -16,12 +16,12 @@
       "build"
      ],
      "api_lines": {
-      "build": 11
+      "build": 12
      },
      "file": "lib.rs",
      "kind": "function",
-     "line": 11,
-     "lines": 5,
+     "line": 12,
+     "lines": 7,
      "name": "build",
      "public": true,
      "public_methods": 1,
@@ -33,11 +33,11 @@
       "run"
      ],
      "api_lines": {
-      "run": 9
+      "run": 16
      },
      "file": "core.rs",
      "kind": "function",
-     "line": 9,
+     "line": 16,
      "lines": 4,
      "name": "run",
      "public": true,
@@ -50,11 +50,11 @@
       "crash"
      ],
      "api_lines": {
-      "crash": 15
+      "crash": 22
      },
      "file": "core.rs",
      "kind": "function",
-     "line": 15,
+     "line": 22,
      "lines": 3,
      "name": "crash",
      "public": true,
@@ -67,11 +67,11 @@
       "check"
      ],
      "api_lines": {
-      "check": 19
+      "check": 26
      },
      "file": "core.rs",
      "kind": "function",
-     "line": 19,
+     "line": 26,
      "lines": 3,
      "name": "check",
      "public": true,
@@ -84,7 +84,7 @@
      "api_lines": {},
      "file": "core.rs",
      "kind": "enum",
-     "line": 24,
+     "line": 31,
      "lines": 3,
      "name": "Status",
      "public": true,
@@ -97,7 +97,7 @@
      "api_lines": {},
      "file": "lib.rs",
      "kind": "struct",
-     "line": 6,
+     "line": 7,
      "lines": 3,
      "name": "Widget",
      "public": true,
@@ -106,23 +106,29 @@
      "summary": "A tiny widget with a name."
     },
     {
-     "api": [],
-     "api_lines": {},
+     "api": [
+      "boot"
+     ],
+     "api_lines": {
+      "boot": 10
+     },
      "file": "core.rs",
      "kind": "struct",
      "line": 6,
      "lines": 1,
      "name": "Engine",
      "public": true,
-     "public_methods": 0,
+     "public_methods": 1,
      "rel": "src/core.rs",
      "summary": "Drives widgets through a pipeline."
     }
    ],
-   "depends_on": {},
+   "depends_on": {
+    "src::api": 1
+   },
    "failures": [
     {
-     "line": 16,
+     "line": 23,
      "mode": "panic",
      "reason": "boom",
      "rel": "src/core.rs",
@@ -130,43 +136,88 @@
     }
    ],
    "file_lines": {
-    "src/core.rs": 27,
-    "src/lib.rs": 16
+    "src/core.rs": 34,
+    "src/lib.rs": 19
    },
    "files": 2,
    "invariants": [
     {
      "kind": "assert",
-     "line": 11,
+     "line": 18,
      "rel": "src/core.rs",
      "text": "true"
     },
     {
      "kind": "comment",
-     "line": 14,
+     "line": 21,
      "rel": "src/core.rs",
      "text": "Engine must never start twice."
     },
     {
      "kind": "assert",
-     "line": 20,
+     "line": 27,
      "rel": "src/core.rs",
      "text": "true"
     }
    ],
-   "lines": 43,
+   "lines": 53,
    "path": "src",
    "paths": [
     {
-     "broken_at": "Engine.run",
+     "broken_at": "",
      "entry": "build",
-     "entry_line": 11,
+     "entry_line": 12,
      "entry_rel": "src/lib.rs",
-     "hops": 0,
-     "sink": "Engine.run",
-     "sink_line": 13,
-     "sink_rel": "src/lib.rs",
-     "steps": []
+     "hops": 2,
+     "sink": "check",
+     "sink_line": 26,
+     "sink_rel": "src/core.rs",
+     "steps": [
+      {
+       "call": "Engine.boot",
+       "line": 15,
+       "rel": "src/lib.rs"
+      },
+      {
+       "call": "check",
+       "line": 11,
+       "rel": "src/core.rs"
+      }
+     ]
+    },
+    {
+     "broken_at": "",
+     "entry": "boot",
+     "entry_line": 10,
+     "entry_rel": "src/core.rs",
+     "hops": 1,
+     "sink": "check",
+     "sink_line": 26,
+     "sink_rel": "src/core.rs",
+     "steps": [
+      {
+       "call": "check",
+       "line": 11,
+       "rel": "src/core.rs"
+      }
+     ]
+    },
+    {
+     "broken_at": "",
+     "entry": "build",
+     "entry_line": 12,
+     "entry_rel": "src/lib.rs",
+     "hops": 1,
+     "sink": "run",
+     "sink_line": 16,
+     "sink_rel": "src/core.rs",
+     "steps": [
+      {
+       "call": "run",
+       "line": 16,
+       "rel": "src/lib.rs"
+      }
+     ]
     }
    ],
    "public_classes": [
@@ -179,6 +230,23 @@
     "Engine"
    ],
    "summary": "Example crate used by the language-analyzer tests."
+  },
+  "src::api": {
+   "classes": [],
+   "depends_on": {
+    "src": 1
+   },
+   "failures": [],
+   "file_lines": {
+    "src/api/mod.rs": 4
+   },
+   "files": 1,
+   "invariants": [],
+   "lines": 4,
+   "path": "src/api",
+   "paths": [],
+   "public_classes": [],
+   "summary": "Re-export boundary with no declarations of its own."
   }
  },
  "test_totals": {
@@ -186,8 +254,8 @@
   "lines": 0
  },
  "totals": {
-  "files": 2,
-  "lines": 43,
-  "packages": 1
+  "files": 3,
+  "lines": 57,
+  "packages": 2
  }
 }

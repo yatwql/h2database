@@ -232,12 +232,9 @@ class EvidenceFaithfulnessTest(FixtureCase):
             "与 DB.Batch 一起说明事务入口与待释放页集合的关系。" * 6
         )
         problems = contract.check("architecture", text, facts)
-        self.assertFalse(
-            [p for p in problems if "identifiers absent" in p], problems
-        )
+        self.assertFalse([p for p in problems if "identifiers absent" in p], problems)
         invented = (
-            "DB.Begin 说明了事务入口，同时调用 Stats.Sub 的统计差值，"
-            "与 DB.Batch 一起说明边界。" * 6
+            "DB.Begin 说明了事务入口，同时调用 Stats.Sub 的统计差值，与 DB.Batch 一起说明边界。" * 6
         )
         problems = contract.check("architecture", invented, facts)
         self.assertTrue(any("Stats.Sub" in p for p in problems), problems)
@@ -257,9 +254,30 @@ class EvidenceFaithfulnessTest(FixtureCase):
         self.assertTrue(
             any("absolute" in p for p in contract.check("architecture", only_entry, facts))
         )
+        field_list = (
+            "page 类型只有字段 id、flags、count、overflow、ptr，坐标 db.go:150。" + "说明" * 25
+        )
+        self.assertFalse(
+            [p for p in contract.check("section", field_list, facts) if "absolute" in p]
+        )
         cleanup = "Open 任一环节失败都走 db.close() 回滚，坐标 db.go:150。" + "说明" * 25
+        self.assertTrue(any("cleanup" in p for p in contract.check("architecture", cleanup, facts)))
+
+    def test_unsupported_architecture_concepts_are_rejected_unless_in_facts(self):
+        contract = self.module("_llm_contract")
+        facts = {"symbols": "Open", "anchors": "db.go:150", "excerpts": "func Open() {}"}
+        invented = "本章以事务日志与页面引用计数实现并发安全，坐标 db.go:150。" + "说明" * 25
         self.assertTrue(
-            any("cleanup" in p for p in contract.check("architecture", cleanup, facts))
+            any("architectural concept" in p for p in contract.check("summary", invented, facts))
+        )
+        grounded = {
+            "symbols": "Open",
+            "anchors": "db.go:150",
+            "excerpts": "Open uses MVCC.",
+        }
+        prose = "本章通过 MVCC 组织并发读，坐标 db.go:150。" + "说明" * 25
+        self.assertFalse(
+            [p for p in contract.check("summary", prose, grounded) if "architectural concept" in p]
         )
 
     def test_citations_accept_grounded_qualified_symbols_and_excerpt_coordinates(self):
@@ -311,7 +329,11 @@ class EvidenceFaithfulnessTest(FixtureCase):
 
     def test_an_unclosed_bracket_or_backtick_is_rejected(self):
         contract = self.module("_llm_contract")
-        facts = {"symbols": "Engine.Start", "anchors": "src/Engine.java:8", "excerpts": "void start() {}"}
+        facts = {
+            "symbols": "Engine.Start",
+            "anchors": "src/Engine.java:8",
+            "excerpts": "void start() {}",
+        }
         unbalanced = "Engine.Start 的处理（见 `src/Engine.java:8` 尚未闭合。"
         problems = contract.check("architecture", unbalanced, facts)
         self.assertTrue(any("unbalanced" in p for p in problems), problems)
@@ -366,7 +388,11 @@ class EvidenceFaithfulnessTest(FixtureCase):
 
     def test_a_closing_sentence_boundary_is_required(self):
         contract = self.module("_llm_contract")
-        facts = {"symbols": "Engine.Start", "anchors": "src/Engine.java:8", "excerpts": "void start() {}"}
+        facts = {
+            "symbols": "Engine.Start",
+            "anchors": "src/Engine.java:8",
+            "excerpts": "void start() {}",
+        }
         problems = contract.check("architecture", "Engine.Start 的说明停在半句，没有收尾", facts)
         self.assertTrue(any("sentence boundary" in p for p in problems), problems)
 

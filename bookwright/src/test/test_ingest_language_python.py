@@ -98,6 +98,62 @@ class PythonImportDepsTest(unittest.TestCase):
         self.assertEqual(module.depends_on.get("x"), 1)
         self.assertEqual(module.depends_on.get("os"), 1)
 
+    def test_future_imports_are_not_dependencies(self):
+        path = os.path.join(self.tmp.name, "mod.py")
+        with open(path, "w", encoding="utf-8") as handle:
+            handle.write("from __future__ import annotations\nimport os\n")
+        module = self.analyzer.parse(path)
+        self.assertNotIn("__future__", module.depends_on)
+        self.assertEqual(module.depends_on.get("os"), 1)
+        self.assertNotIn(
+            "__future__", [str(row.get("module")) for row in module.imports]
+        )
+
+
+class PythonTreeDependencyTest(unittest.TestCase):
+    """Root-level modules and path-segment test filtering on a real tree."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.root = os.path.join(self.tmp.name, "tree")
+        self.analyzer = load_analyzer()
+
+    def write(self, rel: str, body: str) -> str:
+        path = os.path.join(self.root, rel)
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path, "w", encoding="utf-8") as handle:
+            handle.write(body)
+        return path
+
+    def test_root_siblings_are_internal_and_future_is_filtered(self):
+        self.write("helper.py", "def thing():\n    return 1\n")
+        self.write(
+            "caller.py",
+            "from __future__ import annotations\nimport helper\n",
+        )
+        self.write("pkg/user.py", "from helper import thing\n")
+        inventory = self.analyzer.analyze(self.root)
+        root = inventory["packages"]["root"]
+        self.assertNotIn("__future__", root["depends_on"])
+        self.assertNotIn("helper", root["depends_on"])
+        self.assertEqual(inventory["packages"]["pkg"]["depends_on"].get("root"), 1)
+
+    def test_test_named_modules_in_production_paths_are_not_tests(self):
+        self.write("test_report.py", "def render():\n    return 1\n")
+        self.write("audit/test_redundancy.py", "def audit():\n    return 1\n")
+        self.write("normal.py", "def normal():\n    return 1\n")
+        self.write("tests/test_widget.py", "def test_widget():\n    assert True\n")
+        inventory = self.analyzer.analyze(self.root)
+        self.assertEqual(inventory["test_totals"], {"files": 1, "lines": 3})
+        self.assertEqual(inventory["totals"]["files"], 3)
+        self.assertIn("audit", inventory["packages"])
+        self.assertIn("root", inventory["packages"])
+        self.assertEqual(
+            {unit["name"] for unit in inventory["packages"]["root"]["classes"]},
+            {"render", "normal"},
+        )
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -83,7 +83,7 @@
     {
      "broken_at": "",
      "entry": "open",
-     "entry_line": 7,
+     "entry_line": 9,
      "entry_rel": "org/example/Store.java",
      "hops": 1,
      "sink": "Helper.check",
@@ -92,8 +92,8 @@
      "steps": [
       {
        "call": "Helper.check",
-       "line": 6,
-       "rel": "org/example/Helper.java"
+       "line": 10,
+       "rel": "org/example/Store.java"
       }
      ]
     }

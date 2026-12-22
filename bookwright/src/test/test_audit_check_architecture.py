@@ -81,7 +81,92 @@ class DerivedIdentifierTest(unittest.TestCase):
             "source_roots",
             return_value=[{"label": "main", "path": "../lib/src"}, {"label": "x", "path": "src"}],
         ):
-            self.assertEqual(self.mod.source_names(), ("lib", "src"))
+            self.assertEqual(self.mod.source_names(), ("lib",))
+
+    def test_an_absolute_root_outside_the_tree_names_its_leaf_directory(self):
+        with tempfile.TemporaryDirectory() as tree:
+            current = mock.Mock()
+            current.tree_root = tree
+            current.srcref_dir.return_value = os.path.join(tree, "data", "srcref")
+            with (
+                mock.patch.object(
+                    self.mod._config,
+                    "source_roots",
+                    return_value=[{"label": "main", "path": "/work/trees/h2db"}],
+                ),
+                mock.patch.object(self.mod._config, "current", return_value=current),
+            ):
+                self.assertEqual(self.mod.source_names(), ("h2db",))
+
+    def test_a_maven_layout_root_resolves_past_generic_layout_directories(self):
+        with tempfile.TemporaryDirectory() as tree:
+            current = mock.Mock()
+            current.tree_root = tree
+            current.srcref_dir.return_value = os.path.join(tree, "data", "srcref")
+            for path in ("/work/h2/src/main", "/work/h2/src/main/java"):
+                with (
+                    mock.patch.object(
+                        self.mod._config,
+                        "source_roots",
+                        return_value=[{"label": "main", "path": path}],
+                    ),
+                    mock.patch.object(self.mod._config, "current", return_value=current),
+                ):
+                    self.assertEqual(self.mod.source_names(), ("h2",), path)
+
+    def test_a_cloned_srcref_root_names_the_repository_not_the_clone_directory(self):
+        with tempfile.TemporaryDirectory() as tree:
+            current = mock.Mock()
+            current.tree_root = tree
+            current.srcref_dir.return_value = os.path.join(tree, "data", "srcref")
+            with (
+                mock.patch.object(
+                    self.mod._config,
+                    "source_roots",
+                    return_value=[{"label": "main", "path": "data/srcref/owner__repo"}],
+                ),
+                mock.patch.object(self.mod._config, "current", return_value=current),
+            ):
+                self.assertEqual(self.mod.source_names(), ("repo",))
+
+    def test_a_generic_src_prefix_does_not_become_a_tree_name(self):
+        with (
+            mock.patch.object(
+                self.mod._config,
+                "source_roots",
+                return_value=[{"label": "main", "path": "src/python"}],
+            ),
+            mock.patch.object(self.mod, "_is_self_source", return_value=False),
+        ):
+            self.assertEqual(self.mod.source_names(), ())
+        with mock.patch.object(self.mod, "source_names", return_value=("src",)):
+            self.assertEqual(
+                self.mod.derived_identifier_problems("lib/x.py", "src_start = 1\n"), []
+            )
+
+    def test_a_source_tree_inside_this_checkout_is_a_self_reference(self):
+        with (
+            mock.patch.object(
+                self.mod._config,
+                "source_roots",
+                return_value=[{"label": "main", "path": "src/python"}],
+            ),
+            mock.patch.object(self.mod, "_is_self_source", return_value=True),
+        ):
+            self.assertEqual(self.mod.source_names(), ())
+
+    def test_a_mixed_tree_is_not_a_self_tree(self):
+        roots = [{"label": "self", "path": "src/python"}, {"label": "ext", "path": "../ext"}]
+        with (
+            mock.patch.object(self.mod._config, "source_roots", return_value=roots),
+            mock.patch.object(self.mod, "_is_self_source", side_effect=[True, False]),
+        ):
+            self.assertFalse(self.mod._self_source_tree())
+        with (
+            mock.patch.object(self.mod._config, "source_roots", return_value=roots),
+            mock.patch.object(self.mod, "_is_self_source", side_effect=[True, True]),
+        ):
+            self.assertTrue(self.mod._self_source_tree())
 
     def test_the_checker_does_not_flag_itself(self):
         source = "h2_version is a shape this rule quotes"
@@ -133,6 +218,22 @@ class SourceFileNameTest(unittest.TestCase):
 
     def test_a_book_that_declares_no_language_forbids_nothing(self):
         self.assertEqual(self.problems("lib/x.py", '"""d"""\n# 见 Widget.java\n', ()), [])
+
+    def test_a_dotted_toolchain_module_is_not_the_analysed_tree(self):
+        with mock.patch.object(
+            self.mod, "toolchain_files", return_value=frozenset({"longform_rounds.py"})
+        ):
+            self.assertEqual(
+                self.problems("core/x.py", '"""d"""\n# see core.longform_rounds.py\n', (".py",)),
+                [],
+            )
+
+    def test_a_self_tree_placeholder_is_not_a_source_file_claim(self):
+        with mock.patch.object(self.mod, "_self_source_tree", return_value=True):
+            self.assertEqual(
+                self.problems("audit/x.py", '"""`src/python/audit/x.py`."""\n', (".py",)),
+                [],
+            )
 
 
 class ToolchainOwnFilesTest(unittest.TestCase):
@@ -601,9 +702,15 @@ class ConfigurationVocabularyTest(unittest.TestCase):
         """`check_config` on one document, with the two authorities spelled out."""
         path = self.write_config("note-probe.json", payload)
         settings = {"BOOK_VOCABULARY": ("MVStore",), **patched}
-        with mock.patch.object(self.arch._bookdecl._config, "BOOK_VOCABULARY", settings["BOOK_VOCABULARY"]):
-            with mock.patch.object(self.arch, "source_names", return_value=settings.get("names", ())):
-                with mock.patch.object(self.arch, "source_prefix", return_value=settings.get("prefix", "")):
+        with mock.patch.object(
+            self.arch._bookdecl._config, "BOOK_VOCABULARY", settings["BOOK_VOCABULARY"]
+        ):
+            with mock.patch.object(
+                self.arch, "source_names", return_value=settings.get("names", ())
+            ):
+                with mock.patch.object(
+                    self.arch, "source_prefix", return_value=settings.get("prefix", "")
+                ):
                     return self.arch.check_config(path)
 
     def test_a_book_term_in_a_shared_value_is_reported_with_its_key_path(self):
@@ -613,7 +720,10 @@ class ConfigurationVocabularyTest(unittest.TestCase):
         self.assertIn("MVStore", problems[0])
 
     def test_a_generic_value_is_not_evidence(self):
-        payload = {"_note": "the floor scales with chapter length", "quality": {"symbol_floor": 0.55}}
+        payload = {
+            "_note": "the floor scales with chapter length",
+            "quality": {"symbol_floor": 0.55},
+        }
         self.assertEqual(self.problems(payload), [])
 
     def test_a_key_is_the_schema_rather_than_a_sentence(self):

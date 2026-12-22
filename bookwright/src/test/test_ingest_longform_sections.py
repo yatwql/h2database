@@ -183,9 +183,7 @@ class LongformSectionsTest(unittest.TestCase):
         self.assertIn("**依赖协作关系**", flow)
         self.assertIn("包级依赖共 1 条，与第1章所列相同，详情见第1章。", flow)
         self.assertNotIn("按引用次数列出", flow)
-        self.assertNotRegex(
-            flow, r"\*\*依赖协作关系\*\*[^\n]*\n+\s*\n?\*\*流程约束与失败点\*\*"
-        )
+        self.assertNotRegex(flow, r"\*\*依赖协作关系\*\*[^\n]*\n+\s*\n?\*\*流程约束与失败点\*\*")
 
     def test_flows_and_tradeoffs_use_their_own_llm_tasks_with_citation_facts(self):
         with mock.patch.object(
@@ -213,6 +211,72 @@ class LongformSectionsTest(unittest.TestCase):
             self.assertIn("org.example.cli", call.kwargs["dependencies"])
             self.assertIn("Engine", call.kwargs["units"])
         self.assertIn("这是综述正文，引用 Engine.start。", text)
+
+    def test_deep_read_renders_step_level_core_mechanism_paragraphs(self):
+        packages = self.packages()
+        core = packages["org.example.core"]
+        core["key_classes"][0]["api"] = ["start", "Commit", "Rollback"]
+        core["key_classes"][0]["api_lines"] = {"start": 8, "Commit": 30, "Rollback": 50}
+        core["paths"] = [
+            {
+                "entry": "Engine.Commit",
+                "entry_rel": "org/example/core/Engine.java",
+                "entry_line": 30,
+                "sink": "Engine.write",
+                "sink_rel": "org/example/core/Engine.java",
+                "sink_line": 70,
+                "hops": 1,
+                "steps": [
+                    {
+                        "call": "Engine.write",
+                        "rel": "org/example/core/Engine.java",
+                        "line": 32,
+                    }
+                ],
+            },
+            {
+                "entry": "Engine.Rollback",
+                "entry_rel": "org/example/core/Engine.java",
+                "entry_line": 50,
+                "sink": "Engine.release",
+                "sink_rel": "org/example/core/Engine.java",
+                "sink_line": 80,
+                "hops": 1,
+                "steps": [
+                    {
+                        "call": "Engine.release",
+                        "rel": "org/example/core/Engine.java",
+                        "line": 52,
+                    }
+                ],
+            },
+        ]
+        bodies = {
+            "Engine.Commit": (
+                "func (e *Engine) Commit() error {\n"
+                "  e.pending = nil\n"
+                "  if err := e.write(); err != nil { e.release(); return err }\n"
+                "  return nil\n"
+                "}\n"
+            ),
+            "Engine.Rollback": (
+                "func (e *Engine) Rollback() {\n  e.pending = nil\n  e.release()\n}\n"
+            ),
+            "Engine.write": "func (e *Engine) write() error { return nil }\n",
+            "Engine.release": "func (e *Engine) release() {}\n",
+        }
+        with mock.patch.object(
+            self.body.design_sections,
+            "_method_excerpt",
+            side_effect=lambda call, _anchor: bodies.get(call, ""),
+        ):
+            text = self.render(packages)
+        deep = text[text.index("深读要点") :]
+        self.assertIn("核心机制步骤", deep)
+        self.assertIn("Engine.Commit", deep)
+        self.assertIn("Engine.Rollback", deep)
+        self.assertIn("状态变化写入", deep)
+        self.assertIn("代价与边界", deep)
 
     def test_empty_chapter_keeps_safe_longform_sections(self):
         text = self.render({})

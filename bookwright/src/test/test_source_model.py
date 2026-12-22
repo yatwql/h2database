@@ -153,6 +153,17 @@ class UnitRankingTest(unittest.TestCase):
         self.assertTrue(source_model.is_test_package("pkg/bolt_test"))
         self.assertFalse(source_model.is_test_package("pkg/bolt"))
 
+    def test_a_test_prefix_in_a_production_path_is_not_a_test_module(self):
+        self.assertFalse(source_model.is_test_unit({"file": "test_report.py", "rel": "test_report.py"}))
+        self.assertFalse(
+            source_model.is_test_unit(
+                {"file": "test_redundancy.py", "rel": "audit/test_redundancy.py"}
+            )
+        )
+        self.assertTrue(
+            source_model.is_test_unit({"file": "test_widget.py", "rel": "tests/test_widget.py"})
+        )
+
     def test_test_example_and_scaffold_packages_are_excluded_by_path_segment(self):
         cases = [
             ("tests.benchmarks", "tests/benchmarks", True),

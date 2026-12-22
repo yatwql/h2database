@@ -67,6 +67,17 @@ class MergedFreshnessTest(unittest.TestCase):
         self.assertIn("合并稿落后于手稿，先 build", out)
         self.assertEqual(self.merged_checks(out), [], out[-600:])
 
+    def test_internal_markers_are_stripped_by_both_sides_of_the_line_count(self):
+        self.append(
+            "data/manuscript/ch1-test.md",
+            "\n<!-- generated:foo -->\n<!-- 围栏 ch1:1 -->\n正文段落。\n",
+        )
+        code, out = _fixture.run_inproc(self.root, "merge.py")
+        self.assertEqual(code, 0, out[-400:])
+        _code, out = self.gate("--json")
+        self.assertEqual([item["ok"] for item in self.merged_checks(out)], [True], out[-600:])
+        self.assertNotIn("MISMATCH", out)
+
     def test_a_current_merge_that_still_differs_fails(self):
         with open(self.merged, "a", encoding="utf-8") as handle:
             handle.write("\n合并稿里多出的一行\n")

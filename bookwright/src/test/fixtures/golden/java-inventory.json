@@ -61,7 +61,19 @@
    "invariants": [],
    "lines": 46,
    "path": "org/example",
-   "paths": [],
+   "paths": [
+    {
+     "broken_at": "String.length",
+     "entry": "size",
+     "entry_line": 17,
+     "entry_rel": "org/example/Widget.java",
+     "hops": 0,
+     "sink": "String.length",
+     "sink_line": 18,
+     "sink_rel": "org/example/Widget.java",
+     "steps": []
+    }
+   ],
    "public_classes": [
     "Widget",
     "Policy"
@@ -102,7 +114,25 @@
    "invariants": [],
    "lines": 22,
    "path": "org/example/core",
-   "paths": [],
+   "paths": [
+    {
+     "broken_at": "",
+     "entry": "run",
+     "entry_line": 9,
+     "entry_rel": "org/example/core/Engine.java",
+     "hops": 1,
+     "sink": "Widget.describe",
+     "sink_line": 13,
+     "sink_rel": "org/example/Widget.java",
+     "steps": [
+      {
+       "call": "Widget.describe",
+       "line": 10,
+       "rel": "org/example/core/Engine.java"
+      }
+     ]
+    }
+   ],
    "public_classes": [
     "Engine"
    ],

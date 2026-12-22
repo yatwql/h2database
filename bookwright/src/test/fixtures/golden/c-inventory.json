@@ -153,7 +153,7 @@
      "steps": [
       {
        "call": "widget_note",
-       "line": 8,
+       "line": 18,
        "rel": "src/widget.c"
       }
      ]
@@ -178,7 +178,7 @@
      "file": "run.c",
      "kind": "function",
      "line": 3,
-     "lines": 5,
+     "lines": 6,
      "name": "main",
      "public": true,
      "public_methods": 1,
@@ -191,11 +191,11 @@
    },
    "failures": [],
    "file_lines": {
-    "tools/run.c": 8
+    "tools/run.c": 9
    },
    "files": 1,
    "invariants": [],
-   "lines": 8,
+   "lines": 9,
    "path": "tools",
    "paths": [
     {
@@ -210,8 +210,8 @@
      "steps": [
       {
        "call": "widget_render",
-       "line": 20,
-       "rel": "src/widget.h"
+       "line": 6,
+       "rel": "tools/run.c"
       }
      ]
     }
@@ -228,7 +228,7 @@
  },
  "totals": {
   "files": 4,
-  "lines": 60,
+  "lines": 61,
   "packages": 3
  }
 }

@@ -392,7 +392,7 @@ class ChapterPlanTest(unittest.TestCase):
         self.assertIn("bolt@Tx", db_group)
         self.assertNotIn("bolt@Bucket", db_group)
 
-    def test_a_small_dependent_package_cluster_stays_in_one_chapter(self):
+    def test_a_small_dependent_package_cluster_splits_for_the_two_chapter_floor(self):
         packages = {
             "bolt": {"files": 2, "lines": 120, "summary": "core", "depends_on": {}},
             "cmd/bolt": {
@@ -403,8 +403,29 @@ class ChapterPlanTest(unittest.TestCase):
             },
         }
         plan = self.mod._deterministic_plan(packages)
-        self.assertEqual(len(plan), 1)
-        self.assertEqual(set(plan[0]["packages"]), {"bolt", "cmd/bolt"})
+        self.assertEqual(len(plan), 2)
+        self.assertEqual({p for item in plan for p in item["packages"]}, {"bolt", "cmd/bolt"})
+
+    def test_a_connected_multi_package_book_never_collapses_to_one_chapter(self):
+        packages = {
+            "core": {
+                "files": 1,
+                "lines": 120,
+                "summary": "core",
+                "depends_on": {"cli": 1},
+                "classes": [{"name": "Engine", "kind": "type", "lines": 120}],
+            },
+            "cli": {
+                "files": 1,
+                "lines": 100,
+                "summary": "cli",
+                "depends_on": {"core": 1},
+                "classes": [{"name": "Main", "kind": "function", "lines": 100}],
+            },
+        }
+        plan = self.mod._deterministic_plan(packages)
+        self.assertGreaterEqual(len(plan), 2)
+        self.assertEqual({p for item in plan for p in item["packages"]}, set(packages))
 
     def test_dependency_star_does_not_collapse_into_one_chapter(self):
         packages = {
@@ -619,13 +640,13 @@ class ChapterPlanTest(unittest.TestCase):
         grouped = {
             "core": {
                 "files": 1,
-                "lines": 100,
+                "lines": 10,
                 "summary": "core",
-                "classes": [{"name": "Engine", "kind": "type", "lines": 100}],
+                "classes": [{"name": "Engine", "kind": "type", "lines": 10}],
             },
             "cli": {
                 "files": 1,
-                "lines": 30,
+                "lines": 10,
                 "summary": "cli",
                 "depends_on": {"core": 2},
                 "classes": [],

@@ -26,6 +26,23 @@ public class Edge {
     public String hint() {
         return """
                 throw new IllegalStateException("inside text block");
+                // must not become a rule row
                 """;
+    }
+
+    /** Builds a builder through a typed local. */
+    public Builder builderStyle() {
+        Builder builder = new Builder();
+        builder.append();
+        return builder;
+    }
+
+    /** A nested type keeps its methods out of the outer API. */
+    public static class Builder {
+        /** Not an Edge method. */
+        public void append() {}
+
+        /** Nested calls belong to the nested method, not Edge. */
+        public void hiddenFromOuter() { Other.go(); }
     }
 }

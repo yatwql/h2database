@@ -572,6 +572,103 @@ class JavaFailureAndInvariantTest(unittest.TestCase):
         self.assertEqual(package["invariants"], [])
 
 
+class JavaBoundaryTest(unittest.TestCase):
+    """Nested/abstract declarations, builder receivers, and text-block masking."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.root = os.path.join(self.tmp.name, "src")
+        self.analyzer = languages.get("java")
+
+    def write(self, body: str) -> str:
+        path = os.path.join(self.root, "a", "A.java")
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path, "w", encoding="utf-8") as fh:
+            fh.write(body)
+        return path
+
+    def test_abstract_and_nested_methods_keep_their_own_boundaries(self):
+        path = self.write(
+            "package a;\n"
+            "public abstract class A {\n"
+            "    public abstract void run();\n"
+            "    public void real() {\n"
+            "        Helper.call();\n"
+            "    }\n"
+            "    public static class Nested {\n"
+            "        public void hiddenFromOuter() { Other.go(); }\n"
+            "    }\n"
+            "}\n"
+        )
+        module = self.analyzer.parse(path)
+        self.assertEqual(module.units[0].api, ["run", "real"])
+        self.assertEqual([(r["entry"], r["call"]) for r in module.calls], [("real", "Helper.call")])
+
+    def test_typed_builder_variables_and_parameters_keep_their_class(self):
+        path = self.write(
+            "package a;\n"
+            "public class A {\n"
+            "    private Builder field;\n"
+            "    public void run(Builder param) {\n"
+            "        Builder local = new Builder();\n"
+            "        local.append();\n"
+            "        field.flush();\n"
+            "        param.close();\n"
+            "    }\n"
+            "}\n"
+        )
+        calls = {row["call"] for row in self.analyzer.parse(path).calls}
+        self.assertEqual(calls, {"Builder.append", "Builder.flush", "Builder.close"})
+
+    def test_a_comment_marker_inside_a_text_block_is_not_a_rule(self):
+        path = self.write(
+            "package a;\npublic class A {\n"
+            "    public String hint() {\n"
+            '        return """\n'
+            "                // must never become a rule row\n"
+            '                """;\n'
+            "    }\n"
+            "}\n"
+        )
+        self.assertEqual(self.analyzer.parse(path).invariants, [])
+
+    def test_an_assert_line_inside_a_text_block_is_not_an_invariant(self):
+        path = self.write(
+            "package a;\npublic class A {\n"
+            "    public String hint() {\n"
+            '        return """\n'
+            '                assert false : "inside text block";\n'
+            "                assert x > 0;\n"
+            '                """;\n'
+            "    }\n"
+            "    public void check(int v) {\n"
+            '        assert v > 0 : "v must be positive";\n'
+            "    }\n"
+            "}\n"
+        )
+        rows = self.analyzer.parse(path).invariants
+        self.assertEqual(
+            [(row["kind"], row["text"], row["line"]) for row in rows],
+            [("assert", 'v > 0 — "v must be positive"', 10)],
+        )
+
+    def test_annotated_qualified_and_this_field_receivers_keep_their_class(self):
+        path = self.write(
+            "package a;\n"
+            "public class A {\n"
+            "    @Inject private Builder field;\n"
+            "    private com.acme.Factory factory;\n"
+            "    public void run() {\n"
+            "        this.field.append();\n"
+            "        factory.make();\n"
+            "    }\n"
+            "}\n"
+        )
+        calls = {row["call"] for row in self.analyzer.parse(path).calls}
+        self.assertEqual(calls, {"Builder.append", "Factory.make"})
+
+
 class PythonSourceTreeTest(unittest.TestCase):
     """Real Python trees: artifact pruning, import resolution and call receivers."""
 
@@ -643,6 +740,34 @@ class PythonSourceTreeTest(unittest.TestCase):
         calls = [row["call"] for row in self.analyzer.parse(path).calls]
         self.assertIn("Engine.run", calls)
         self.assertNotIn("CONFIG_MAP.get", calls)
+
+    def test_conditional_and_nested_imports_resolve_with_a_layout_prefix(self):
+        self.write("src/pkg/__init__.py", "")
+        self.write("src/pkg/util.py", "def helper():\n    return 1\n")
+        self.write("src/pkg/sub/__init__.py", "")
+        self.write(
+            "src/pkg/sub/mod.py",
+            "try:\n"
+            "    from pkg.util import helper\n"
+            "except ImportError:\n"
+            "    import fallback\n"
+            "if True:\n"
+            "    import pkg.util as util2\n"
+            "def load():\n"
+            "    from pkg import util\n",
+        )
+        inventory = self.analyzer.analyze(self.root)
+        deps = inventory["packages"]["src.pkg.sub"]["depends_on"]
+        self.assertEqual(deps.get("src.pkg"), 3)
+        self.assertEqual(deps.get("fallback"), 1)
+        self.assertNotIn("pkg", deps, "a layout prefix must resolve to the project package")
+
+    def test_an_ambiguous_package_suffix_is_not_guessed(self):
+        self.write("a/util/__init__.py", "")
+        self.write("b/util/__init__.py", "")
+        self.write("c/mod.py", "import util\n")
+        deps = self.analyzer.analyze(self.root)["packages"]["c"]["depends_on"]
+        self.assertEqual(deps, {"util": 1})
 
 
 class AnalyzerBaseTest(unittest.TestCase):
@@ -773,6 +898,75 @@ class CSourceTreeTest(unittest.TestCase):
         self.assertEqual(self.package("nolead")["summary"], "")
         self.assertEqual(self.package("lead")["summary"], "Lead module.")
 
+    def test_calls_split_over_lines_are_edges_and_macro_names_are_not(self):
+        self.write(
+            "flow/flow.c",
+            "static int leaf(int x) { return x; }\n"
+            "int middle(int x) {\n"
+            "    return leaf\n"
+            "        (x);\n"
+            "}\n"
+            "#define CALL(x) helper(x)\n"
+            "int top(int x) {\n"
+            "#ifdef OPT\n"
+            "    return CALL(middle(x));\n"
+            "#else\n"
+            "    return 0;\n"
+            "#endif\n"
+            "}\n",
+        )
+        module = languages.get("c").parse(os.path.join(self.srctree, "flow", "flow.c"))
+        calls = [(row["entry"], row["call"], row["line"]) for row in module.calls]
+        self.assertEqual(calls, [("middle", "leaf", 3), ("top", "middle", 9)])
+
+    def test_a_private_type_stays_out_of_the_public_surface_and_an_empty_file_is_a_package(self):
+        self.write(
+            "lib/impl.c",
+            "struct Secret { int id; };\nint api(void) { struct Secret s = {0}; return s.id; }\n",
+        )
+        self.write("empty/empty.c", "")
+        inventory = languages.get("c").analyze(self.srctree)
+        lib = inventory["packages"]["lib"]
+        secret = next(unit for unit in lib["classes"] if unit["name"] == "Secret")
+        self.assertFalse(secret["public"])
+        self.assertNotIn("Secret", lib["public_classes"])
+        self.assertEqual(inventory["packages"]["empty"]["classes"], [])
+        self.assertEqual(inventory["totals"]["files"], 2)
+
+    def test_header_surface_skips_test_and_nonproduction_headers(self):
+        self.write(
+            "src/widget.h",
+            "/* Widget: the production header declares the public surface. */\n"
+            "struct Widget {\n    int id;\n};\n\n"
+            "int widget_render(struct Widget *widget);\n",
+        )
+        self.write(
+            "src/widget.c",
+            '#include "widget.h"\n'
+            "struct Secret {\n    int id;\n};\n"
+            "int widget_render(struct Widget *widget) { return widget->id; }\n"
+            "int widget_extra(void) { return 1; }\n",
+        )
+        self.write(
+            "src/widget_test.h",
+            "/* Test-only header: must not join the production surface. */\n"
+            "struct Secret {\n    int id;\n};\n"
+            "int widget_extra(void);\n",
+        )
+        self.write("docs/guide.h", "/* Non-production docs header. */\nint guide_api(void);\n")
+        analyzer = languages.get("c")
+        surface = analyzer.header_surface(self.srctree)
+        self.assertEqual(set(surface), {"src"})
+        inventory = analyzer.analyze(self.srctree)
+        self.assertEqual(set(inventory["packages"]), {"src"})
+        package = inventory["packages"]["src"]
+        classes = {unit["name"]: unit for unit in package["classes"]}
+        self.assertFalse(classes["Secret"]["public"])
+        self.assertNotIn("Secret", package["public_classes"])
+        self.assertIn("widget_extra", classes)
+        self.assertTrue(classes["widget_extra"]["public"])
+        self.assertNotIn("guide_api", classes)
+
 
 class TestDigestLanguages(unittest.TestCase):
     def setUp(self):
@@ -889,6 +1083,59 @@ class JavaAnalyzerBranchesTest(unittest.TestCase):
         with mock.patch.dict(self.java._config.SOURCES, {"package_prefix": "com.acme"}):
             module = self.analyzer.parse(path)
         self.assertEqual(set(module.depends_on), {"com.acme"})
+
+    def test_an_external_type_that_shares_a_project_name_labels_by_its_receiver(self):
+        """`import java.util.Set` + `names.remove()` must not become `Set.remove`.
+
+        `Set` is also a project class; naming the external call by its simple type made
+        source_refs judge it against the project's `Set.java` and report valid source
+        output as symbol drift.
+        """
+        root = os.path.join(self.tmp.name, "proj")
+        files = {
+            "org/example/Set.java": (
+                "package org.example;\n"
+                "public class Set {\n"
+                "    public void add(String value) {}\n"
+                "}\n"
+            ),
+            "org/example/App.java": (
+                "package org.example;\n"
+                "import java.util.Set;\n"
+                "public class App {\n"
+                "    private Set<String> names;\n"
+                "    public void use(Set<String> other) {\n"
+                '        names.remove("x");\n'
+                '        other.add("y");\n'
+                "    }\n"
+                "}\n"
+            ),
+            "org/example/Use.java": (
+                "package org.example;\n"
+                "public class Use {\n"
+                "    public void run(Set set) {\n"
+                '        set.add("x");\n'
+                "    }\n"
+                "}\n"
+            ),
+        }
+        for rel, body in files.items():
+            target = os.path.join(root, rel)
+            os.makedirs(os.path.dirname(target), exist_ok=True)
+            with open(target, "w", encoding="utf-8") as handle:
+                handle.write(body)
+        with mock.patch.dict(self.java._config.SOURCES, {"package_prefix": "org.example"}):
+            inventory = self.analyzer.analyze(root)
+        paths = inventory["packages"]["org.example"]["paths"]
+        symbols: dict[str, set[str]] = {}
+        for row in paths:
+            bucket = symbols.setdefault(str(row.get("entry") or ""), set())
+            bucket.add(str(row.get("sink") or ""))
+            bucket.update(str(step.get("call") or "") for step in row.get("steps") or [])
+        self.assertIn("names.remove", symbols.get("use", set()))
+        self.assertIn("other.add", symbols.get("use", set()))
+        self.assertNotIn("Set.remove", symbols.get("use", set()))
+        self.assertIn("Set.add", symbols.get("run", set()))
 
     def test_without_a_prefix_every_import_counts(self):
         """No prefix configured: the pattern scopes nothing, which is the only honest
@@ -1044,6 +1291,51 @@ class RustAnalyzerBranchesTest(unittest.TestCase):
             languages.get("rust").tree_context(self.tmp.name),
         )
         self.assertEqual(module.depends_on, {"src": 1, "src::sql::types": 2})
+
+    def test_path_qualified_and_turbofish_calls_become_resolvable_labels(self):
+        path = self.write(
+            "calls.rs",
+            "pub struct W;\n"
+            "pub fn go() {\n"
+            "    crate::core::Engine::<u8>::boot();\n"
+            "    crate::core::run();\n"
+            "    self::helper();\n"
+            "    Self::skip();\n"
+            "}\n",
+        )
+        calls = [row["call"] for row in languages.get("rust").parse(path).calls]
+        self.assertEqual(calls, ["Engine.boot", "run", "helper"])
+
+    def test_trailing_turbofish_and_nested_generic_arguments_keep_call_labels(self):
+        path = self.write(
+            "generic_calls.rs",
+            "pub struct Engine;\n"
+            "pub fn go() {\n"
+            "    Engine::method::<u8>();\n"
+            "    crate::core::run::<u8>();\n"
+            "    Type::<[u8; 4]>::new();\n"
+            "    Type::<fn() -> u8>::method();\n"
+            "}\n",
+        )
+        calls = [row["call"] for row in languages.get("rust").parse(path).calls]
+        self.assertEqual(calls, ["Engine.method", "run", "Type.new", "Type.method"])
+
+    def test_re_export_only_and_empty_packages_keep_their_module_boundary(self):
+        self.write("Cargo.toml", '[package]\nname = "demo"\n')
+        self.write(
+            "src/lib.rs",
+            "use crate::api::Engine;\nuse crate::empty;\npub struct W;\npub fn run() {}\n",
+        )
+        self.write("src/api/mod.rs", "//! Re-export boundary.\npub use crate::core::Engine;\n")
+        self.write("src/core.rs", "pub struct Engine;\n")
+        self.write("src/empty/mod.rs", "")
+        inventory = languages.get("rust").analyze(self.tmp.name)
+        packages = inventory["packages"]
+        self.assertEqual(packages["src"]["depends_on"], {"src::api": 1, "src::empty": 1})
+        self.assertEqual(packages["src::api"]["classes"], [])
+        self.assertEqual(packages["src::api"]["depends_on"], {"src": 1})
+        self.assertEqual(packages["src::empty"]["classes"], [])
+        self.assertEqual(packages["src::empty"]["summary"], "")
 
     def test_package_summary_prefers_mod_and_lib_docs_over_first_file(self):
         self.write("Cargo.toml", '[package]\nname = "demo"\n')

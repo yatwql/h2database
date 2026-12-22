@@ -58,6 +58,11 @@ class CompleteExcerptTest(unittest.TestCase):
         text = _excerpt.complete_text("sample.py", 2, root=self.root)
         self.assertIn("def run(self):", text)
         self.assertNotIn("def stop", text)
+        self.assertEqual(
+            text.splitlines(),
+            ["    def run(self):", "        if True:", "            return 1"],
+        )
+        self.assertNotIn("\n\n", text)
 
     def test_an_unclosed_brace_returns_no_fragment_instead_of_a_partial_body(self):
         broken = os.path.join(self.root, "broken.go")

@@ -13,11 +13,13 @@
    "classes": [
     {
      "api": [
+      "builderStyle",
       "check",
       "hint",
       "read"
      ],
      "api_lines": {
+      "builderStyle": 34,
       "check": 17,
       "hint": 26,
       "read": 11
@@ -25,10 +27,10 @@
      "file": "Edge.java",
      "kind": "type",
      "line": 6,
-     "lines": 32,
+     "lines": 49,
      "name": "Edge",
      "public": true,
-     "public_methods": 3,
+     "public_methods": 4,
      "rel": "org/example/Edge.java",
      "summary": "Edge cases for the Java analyzer: nested types and rule statements."
     }
@@ -51,7 +53,7 @@
     }
    ],
    "file_lines": {
-    "org/example/Edge.java": 32,
+    "org/example/Edge.java": 49,
     "org/example/package-info.java": 5
    },
    "files": 2,
@@ -81,9 +83,27 @@
      "text": "Edge package docs that must speak for the package."
     }
    ],
-   "lines": 37,
+   "lines": 54,
    "path": "org/example",
-   "paths": [],
+   "paths": [
+    {
+     "broken_at": "",
+     "entry": "builderStyle",
+     "entry_line": 34,
+     "entry_rel": "org/example/Edge.java",
+     "hops": 1,
+     "sink": "Builder.append",
+     "sink_line": 43,
+     "sink_rel": "org/example/Edge.java",
+     "steps": [
+      {
+       "call": "Builder.append",
+       "line": 36,
+       "rel": "org/example/Edge.java"
+      }
+     ]
+    }
+   ],
    "public_classes": [
     "Edge"
    ],
@@ -96,7 +116,7 @@
  },
  "totals": {
   "files": 2,
-  "lines": 37,
+  "lines": 54,
   "packages": 1
  }
 }

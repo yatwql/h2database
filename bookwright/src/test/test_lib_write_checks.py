@@ -232,5 +232,53 @@ class GateAgreementTest(unittest.TestCase):
         self.assertTrue(any("table_rows" in problem for problem in gate.failures(gate.measure())))
 
 
+class CoreMethodDemandTest(unittest.TestCase):
+    def test_type_without_verb_named_method_is_still_required(self):
+        packages = {
+            "demo": {
+                "lines": 80,
+                "files": 1,
+                "key_classes": [
+                    {
+                        "name": "Widget",
+                        "kind": "type",
+                        "lines": 50,
+                        "rel": "widget.go",
+                        "line": 1,
+                        "api": ["render"],
+                        "api_lines": {"render": 5},
+                    }
+                ],
+                "paths": [],
+            }
+        }
+        self.assertIn("render", write_checks.core_method_demand(packages))
+
+    def test_demand_and_mechanism_depth_use_the_same_required_set(self):
+        packages = {
+            "demo": {
+                "lines": 80,
+                "files": 1,
+                "key_classes": [
+                    {
+                        "name": "Ledger",
+                        "kind": "type",
+                        "lines": 50,
+                        "rel": "ledger.go",
+                        "line": 1,
+                        "api": ["Commit"],
+                        "api_lines": {"Commit": 5},
+                    }
+                ],
+                "paths": [],
+            }
+        }
+        required = write_checks.core_method_demand(packages)
+        covered, total, _missing = write_checks.mechanism_depth(
+            "Commit 先写入状态，再提交。", required
+        )
+        self.assertEqual((covered, total), (1, 1))
+
+
 if __name__ == "__main__":
     unittest.main()

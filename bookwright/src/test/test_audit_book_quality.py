@@ -102,7 +102,6 @@ class BookQualityTest(unittest.TestCase):
         self.assertEqual(code, 1, output[-300:])
         self.assertIn("未达标", output)
 
-
     def test_duplicate_excerpt_and_mechanism_keyword_readings_feed_the_gate(self):
         module = self.gate()
         block = "```go\nfunc RepeatedExcerptAcrossChapters() { return }\n```\n"
@@ -147,7 +146,11 @@ class BookQualityTest(unittest.TestCase):
         quality = module._config.POLICY.setdefault("quality", {})
         saved = {
             key: quality.get(key)
-            for key in ("max_duplicate_excerpts", "min_mechanism_keyword_pct", "mechanism_sections_min")
+            for key in (
+                "max_duplicate_excerpts",
+                "min_mechanism_keyword_pct",
+                "mechanism_sections_min",
+            )
         }
         try:
             quality["max_duplicate_excerpts"] = 0
@@ -174,10 +177,7 @@ class BookQualityTest(unittest.TestCase):
         self.assertEqual(report["per_file"]["ch1-test.md"]["diagrams"], 2)
         self.assertGreater(report["per_file"]["ch1-test.md"]["title_chars"], 0)
         quality = module._config.POLICY.setdefault("quality", {})
-        saved = {
-            key: quality.get(key)
-            for key in ("min_diagrams_per_chapter", "max_title_chars")
-        }
+        saved = {key: quality.get(key) for key in ("min_diagrams_per_chapter", "max_title_chars")}
         try:
             quality["min_diagrams_per_chapter"] = 99
             quality["max_title_chars"] = 1
@@ -190,7 +190,6 @@ class BookQualityTest(unittest.TestCase):
                     quality[key] = value
         self.assertIn("chapter_diagrams", problems)
         self.assertIn("chapter_title_chars", problems)
-
 
     def test_coordinate_density_and_bare_diagram_readings_feed_the_gate(self):
         module = self.gate()
@@ -549,6 +548,132 @@ class ChapterGrowthRatchetTest(FixtureCase):
         block = "```go\nfunc OpenDatabaseFile() error { return nil }\n```\n"
         self.assertEqual(module._duplicate_fences(block + "\n" + block), 1)
         self.assertEqual(module._duplicate_fences(block), 0)
+
+
+class MechanismDepthGateTest(FixtureCase):
+    """Core mechanism methods need step prose, not just names or call-chain tables."""
+
+    def write_outline(self) -> None:
+        self.write(
+            os.path.join("data", "state", "outline.json"),
+            json.dumps(
+                {
+                    "chapters": [
+                        {
+                            "file": "ch1-test.md",
+                            "packages": {
+                                "pkg": {
+                                    "key_classes": [
+                                        {
+                                            "name": "Tx",
+                                            "kind": "type",
+                                            "api": ["Commit", "Run"],
+                                            "api_lines": {"Commit": 10, "Run": 20},
+                                        }
+                                    ],
+                                    "paths": [
+                                        {
+                                            "entry": "Tx.Commit",
+                                            "entry_rel": "tx.go",
+                                            "entry_line": 10,
+                                            "sink": "Tx.write",
+                                            "sink_rel": "tx.go",
+                                            "sink_line": 30,
+                                            "hops": 1,
+                                            "steps": [
+                                                {
+                                                    "call": "Tx.write",
+                                                    "rel": "tx.go",
+                                                    "line": 12,
+                                                }
+                                            ],
+                                        }
+                                    ],
+                                }
+                            },
+                        }
+                    ]
+                }
+            ),
+        )
+
+    def append(self, text: str) -> None:
+        with open(
+            os.path.join(self.root, "data", "manuscript", "ch1-test.md"),
+            "a",
+            encoding="utf-8",
+        ) as fh:
+            fh.write(text)
+
+    def problems(self) -> list[str]:
+        module = self.module("book_quality")
+        quality = module._config.POLICY.setdefault("quality", {})
+        saved = quality.get("min_mechanism_depth_pct")
+        try:
+            quality["min_mechanism_depth_pct"] = 80
+            return module.failures(module.measure())
+        finally:
+            if saved is None:
+                quality.pop("min_mechanism_depth_pct", None)
+            else:
+                quality["min_mechanism_depth_pct"] = saved
+
+    def test_names_in_tables_or_call_chains_do_not_count_as_depth(self) -> None:
+        self.write_outline()
+        self.append("\n| `Tx.Commit` | `Tx.write` |\n| --- | --- |\n\n`Tx.Commit` → `Tx.write`\n")
+        problems = " ".join(self.problems())
+        self.assertIn("mechanism_depth", problems)
+
+    def test_step_prose_with_state_and_branch_actions_passes(self) -> None:
+        self.write_outline()
+        self.append("\n`Tx.Commit` 先写入状态并回滚失败分支，再调用 `Tx.write` 写入状态并刷新。\n")
+        problems = " ".join(self.problems())
+        self.assertNotIn("mechanism_depth", problems)
+
+
+class ReaderSurfaceGateTest(FixtureCase):
+    """The reader view carries no internal markers and no cross-chapter template lines."""
+
+    def test_reader_view_markers_fail_and_clean_view_passes(self) -> None:
+        self.write(
+            os.path.join("dist", "test-book.md"),
+            "# 测试之书\n\n<!-- generated:paths -->\n正文。\n<!-- 围栏 ch1:1-2 -->\n",
+        )
+        module = self.module("book_quality")
+        report = module.measure()
+        self.assertEqual(report["reader_view"]["count"], 2)
+        problems = module.failures(report)
+        self.assertIn("reader_view_markers", " ".join(problems))
+        self.write(os.path.join("dist", "test-book.md"), "# 测试之书\n\n正文。\n")
+        module = self.module("book_quality")
+        problems = module.failures(module.measure())
+        self.assertNotIn("reader_view_markers", " ".join(problems))
+
+    def test_cross_chapter_template_lines_and_ratio_fail(self) -> None:
+        repeated = "\n本章覆盖 1 个包、240 行实现，主干为示例包，这是逐章复制的模板句。\n"
+        for name in ("ch1-test.md", "ch2-test.md"):
+            with open(
+                os.path.join(self.root, "data", "manuscript", name),
+                "a",
+                encoding="utf-8",
+            ) as fh:
+                fh.write(repeated)
+        module = self.module("book_quality")
+        report = module.measure()
+        self.assertGreaterEqual(report["totals"]["cross_chapter_template_lines"], 1)
+        self.assertGreater(report["totals"]["template_line_ratio"], 0.0)
+        problems = " ".join(module.failures(report))
+        self.assertIn("cross_chapter_template_lines", problems)
+        quality = module._config.POLICY.setdefault("quality", {})
+        saved = quality.get("max_template_line_ratio")
+        try:
+            quality["max_template_line_ratio"] = 0.0
+            self.assertIn("template_line_ratio", " ".join(module.failures(module.measure())))
+        finally:
+            if saved is None:
+                quality.pop("max_template_line_ratio", None)
+            else:
+                quality["max_template_line_ratio"] = saved
 
 
 if __name__ == "__main__":

@@ -2,6 +2,11 @@
 
 from pkg.core.engine import Engine
 
+try:
+    from pkg.core.engine import count
+except ImportError:
+    count = None
+
 
 class Widget:
     """A tiny widget with a name."""

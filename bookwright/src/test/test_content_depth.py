@@ -104,24 +104,48 @@ class TestBaselineIdentity(DepthCase):
         # and arrive as a new one on a content edit that changed nothing else.
         depth = self.module()
         recorded = depth._key(
-            {"file": "(manuscript)", "kind": "GLOSSARY", "detail": "Leaf used 61x, no glossary entry"}
+            {
+                "file": "(manuscript)",
+                "kind": "GLOSSARY",
+                "detail": "Leaf used 61x, no glossary entry",
+            }
         )
         current = depth._key(
-            {"file": "(manuscript)", "kind": "GLOSSARY", "detail": "Leaf used 62x, no glossary entry"}
+            {
+                "file": "(manuscript)",
+                "kind": "GLOSSARY",
+                "detail": "Leaf used 62x, no glossary entry",
+            }
         )
         self.assertEqual(recorded, current)
         self.assertIn("Leaf", current)
 
     def test_a_different_term_is_still_a_different_finding(self):
         depth = self.module()
-        left = depth._key({"file": "(manuscript)", "kind": "GLOSSARY", "detail": "Leaf used 61x, no glossary entry"})
-        right = depth._key({"file": "(manuscript)", "kind": "GLOSSARY", "detail": "Root used 61x, no glossary entry"})
+        left = depth._key(
+            {
+                "file": "(manuscript)",
+                "kind": "GLOSSARY",
+                "detail": "Leaf used 61x, no glossary entry",
+            }
+        )
+        right = depth._key(
+            {
+                "file": "(manuscript)",
+                "kind": "GLOSSARY",
+                "detail": "Root used 61x, no glossary entry",
+            }
+        )
         self.assertNotEqual(left, right)
 
     def test_a_line_number_does_not_take_part_in_the_identity(self):
         depth = self.module()
-        left = depth._key({"file": "ch1.md", "line": 10, "kind": "PREREQ", "detail": "Thing owned by chapter 7"})
-        right = depth._key({"file": "ch1.md", "line": 90, "kind": "PREREQ", "detail": "Thing owned by chapter 7"})
+        left = depth._key(
+            {"file": "ch1.md", "line": 10, "kind": "PREREQ", "detail": "Thing owned by chapter 7"}
+        )
+        right = depth._key(
+            {"file": "ch1.md", "line": 90, "kind": "PREREQ", "detail": "Thing owned by chapter 7"}
+        )
         self.assertEqual(left, right)
 
 
@@ -183,6 +207,71 @@ class DepthSurfacesTest(DepthCase):
             mock.patch.object(depth._config, "chapter_numbering", lambda: {"ch1-test.md": [1]}),
         ):
             self.assertEqual(depth.owner_map(), {"WidgetEngine": [1]})
+
+    def test_a_unit_name_that_collides_with_a_package_name_is_not_owned(self):
+        # Mirrors `_prereq`: the writer that signs a reference and the PREREQ gate must
+        # agree, or the gate reports a forward name the writer could not signpost.
+        self.write(
+            "data/state/source-inventory.json",
+            json.dumps(
+                {
+                    "packages": {
+                        "manuscript": {
+                            "classes": [
+                                {"name": "audit", "rel": "manuscript/audit.py"},
+                                {"name": "WidgetEngine", "rel": "manuscript/widget.py"},
+                            ]
+                        },
+                        "audit": {"classes": [{"name": "EvidenceIndex"}]},
+                    }
+                }
+            ),
+        )
+        depth = self.depth()
+        with (
+            mock.patch.object(
+                depth._config,
+                "chapter_packages",
+                lambda: {"ch1-test.md": ["manuscript"], "ch2-test.md": ["audit"]},
+            ),
+            mock.patch.object(
+                depth._config,
+                "chapter_numbering",
+                lambda: {"ch1-test.md": [1], "ch2-test.md": [2]},
+            ),
+        ):
+            owners = depth.owner_map()
+        self.assertNotIn("audit", owners)
+        self.assertEqual(owners["WidgetEngine"], [1])
+        self.assertEqual(owners["EvidenceIndex"], [2])
+
+    def test_a_unit_owned_by_two_chapters_records_both_owners(self):
+        self.write(
+            "data/state/source-inventory.json",
+            json.dumps(
+                {
+                    "packages": {
+                        "one": {"classes": [{"name": "SharedType"}]},
+                        "two": {"classes": [{"name": "SharedType"}]},
+                    }
+                }
+            ),
+        )
+        depth = self.depth()
+        with (
+            mock.patch.object(
+                depth._config,
+                "chapter_packages",
+                lambda: {"ch1-test.md": ["one"], "ch2-test.md": ["two"]},
+            ),
+            mock.patch.object(
+                depth._config,
+                "chapter_numbering",
+                lambda: {"ch1-test.md": [1], "ch2-test.md": [2]},
+            ),
+        ):
+            owners = depth.owner_map()
+        self.assertEqual(owners["SharedType"], [1, 2])
 
     def test_an_exercise_with_a_forward_anchor_is_exempt(self):
         depth = self.depth()
@@ -276,14 +365,16 @@ class ExcerptSpanTest(unittest.TestCase):
         os.makedirs(os.path.join(self.source, "org", "demo"), exist_ok=True)
         self.java = os.path.join(self.source, "org", "demo", "Thing.java")
         with open(self.java, "w", encoding="utf-8") as fh:
-            fh.write("class Thing {\n"
-                     "    int size;\n"
-                     "    /** doc */\n"
-                     "    int count;\n"
-                     "    void run() {\n"
-                     "        size++;\n"
-                     "    }\n"
-                     "}\n")
+            fh.write(
+                "class Thing {\n"
+                "    int size;\n"
+                "    /** doc */\n"
+                "    int count;\n"
+                "    void run() {\n"
+                "        size++;\n"
+                "    }\n"
+                "}\n"
+            )
         self.chapter = os.path.join(self.root, "data", "manuscript", "ch1-test.md")
 
     def depth(self):
@@ -297,40 +388,35 @@ class ExcerptSpanTest(unittest.TestCase):
         return self.depth().check_excerpts([self.chapter])
 
     def test_a_span_that_matches_line_for_line_passes(self):
-        body = ("// Thing.java:5-7\n"
-                "void run() {\n        size++;\n    }\n")
+        body = "// Thing.java:5-7\nvoid run() {\n        size++;\n    }\n"
         self.assertEqual(self.check(body), [])
 
     def test_a_changed_line_in_the_span_is_drift(self):
-        body = ("// Thing.java:5-7\n"
-                "void run() {\n        size += 2;\n    }\n")
+        body = "// Thing.java:5-7\nvoid run() {\n        size += 2;\n    }\n"
         self.assertTrue(self.check(body))
 
     def test_an_elision_makes_the_body_a_subsequence(self):
-        body = ("// Thing.java:1-8\n"
-                "class Thing {\n    int size;\n// ...\n    int count;\n// ...\n"
-                "    void run() {\n    }\n")
+        body = (
+            "// Thing.java:1-8\n"
+            "class Thing {\n    int size;\n// ...\n    int count;\n// ...\n"
+            "    void run() {\n    }\n"
+        )
         self.assertEqual(self.check(body), [])
 
     def test_skipping_lines_without_an_elision_is_drift(self):
-        body = ("// Thing.java:1-8\n"
-                "class Thing {\n    int size;\n    int count;\n")
+        body = "// Thing.java:1-8\nclass Thing {\n    int size;\n    int count;\n"
         self.assertTrue(self.check(body))
 
     def test_an_appended_annotation_does_not_count_as_a_change(self):
-        body = ("// Thing.java:5-7\n"
-                "void run() {   // 入口\n        size++;  // 自增\n    }\n")
+        body = "// Thing.java:5-7\nvoid run() {   // 入口\n        size++;  // 自增\n    }\n"
         self.assertEqual(self.check(body), [])
 
     def test_a_line_outside_the_span_is_drift(self):
-        body = ("// Thing.java:1-2\n"
-                "class Thing {\n    int size;\n    void run() {\n")
+        body = "// Thing.java:1-2\nclass Thing {\n    int size;\n    void run() {\n"
         self.assertTrue(self.check(body))
 
-
     def test_an_elided_body_with_a_line_outside_the_span_is_drift(self):
-        body = ("// Thing.java:1-8\n"
-                "class Thing {\n// ...\n    void stop() {}\n")
+        body = "// Thing.java:1-8\nclass Thing {\n// ...\n    void stop() {}\n"
         self.assertTrue(self.check(body))
 
     def test_a_line_that_carries_only_an_elision_matches_anything(self):
@@ -339,8 +425,7 @@ class ExcerptSpanTest(unittest.TestCase):
         self.assertTrue(module._mdutil.excerpt_line_matches("int count;", "    int count;"))
 
     def test_a_trailing_blank_line_is_layout_not_source(self):
-        body = ("// Thing.java:1-2\n"
-                "class Thing {\n    int size;\n\n")
+        body = "// Thing.java:1-2\nclass Thing {\n    int size;\n\n"
         self.assertEqual(self.check(body), [])
 
     def test_a_header_without_a_body_yields_no_excerpt(self):
@@ -349,11 +434,15 @@ class ExcerptSpanTest(unittest.TestCase):
 
     def test_a_blank_line_inside_the_span_is_not_drift(self):
         with open(self.java, "w", encoding="utf-8") as fh:
-            fh.write("class Thing {\n    int size;\n\n    void run() {\n"
-                     "        size++;\n    }\n}\n")
-        body = ("// Thing.java:1-7\nclass Thing {\n    int size;\n\n"
-                "    void run() {\n        size++;\n    }\n}\n")
+            fh.write(
+                "class Thing {\n    int size;\n\n    void run() {\n        size++;\n    }\n}\n"
+            )
+        body = (
+            "// Thing.java:1-7\nclass Thing {\n    int size;\n\n"
+            "    void run() {\n        size++;\n    }\n}\n"
+        )
         self.assertEqual(self.check(body), [])
+
 
 if __name__ == "__main__":
     unittest.main()

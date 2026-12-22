@@ -16,11 +16,11 @@
       "describe"
      ],
      "api_lines": {
-      "describe": 12
+      "describe": 17
      },
      "file": "widget.py",
      "kind": "class",
-     "line": 6,
+     "line": 11,
      "lines": 9,
      "name": "Widget",
      "public": true,
@@ -33,11 +33,11 @@
       "build"
      ],
      "api_lines": {
-      "build": 17
+      "build": 22
      },
      "file": "widget.py",
      "kind": "function",
-     "line": 17,
+     "line": 22,
      "lines": 5,
      "name": "build",
      "public": true,
@@ -47,16 +47,16 @@
     }
    ],
    "depends_on": {
-    "pkg.core": 1
+    "pkg.core": 2
    },
    "failures": [],
    "file_lines": {
     "pkg/__init__.py": 2,
-    "pkg/widget.py": 22
+    "pkg/widget.py": 27
    },
    "files": 2,
    "invariants": [],
-   "lines": 24,
+   "lines": 29,
    "path": "pkg",
    "paths": [],
    "public_classes": [
@@ -177,13 +177,13 @@
      "entry_rel": "pkg/core/engine.py",
      "hops": 1,
      "sink": "Widget.describe",
-     "sink_line": 12,
+     "sink_line": 17,
      "sink_rel": "pkg/widget.py",
      "steps": [
       {
        "call": "Widget.describe",
-       "line": 12,
-       "rel": "pkg/widget.py"
+       "line": 22,
+       "rel": "pkg/core/engine.py"
       }
      ]
     }
@@ -203,7 +203,7 @@
  },
  "totals": {
   "files": 4,
-  "lines": 54,
+  "lines": 59,
   "packages": 2
  }
 }

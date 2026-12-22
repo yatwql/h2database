@@ -124,7 +124,72 @@ class DiagramFormTest(unittest.TestCase):
             shipped = json.load(handle)
         self.assertNotIn("diagram_form", shipped.get("toolchain", {}))
         from lib import figurequality
+
         self.assertEqual(figurequality.configured_form(), "ascii")
+
+
+class ReaderViewTest(unittest.TestCase):
+    """A blind-review reader copy carries no internal generator markers."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.root = _fixture.build_book(self.tmp.name)
+        self.mod = _fixture.load_module(self.root, "merge")
+        self.chapter = os.path.join(self.root, "data", "manuscript", "ch1-test.md")
+
+    def marker_text(self) -> str:
+        return (
+            "# 示例 🟢 ①\n\n"
+            "<!-- generated:foo -->\n<!-- 围栏 ch1:1 -->\n"
+            "正文保留。\n"
+            "<!-- /generated -->\n"
+            "<!-- 示意：图一 -->\n"
+            "<!-- 源：a.java:1 -->\n"
+            "<!-- longform:architecture -->\n<!-- type-index -->\n"
+            "<!-- ascii-fallback -->\n"
+        )
+
+    def test_reader_view_strips_markers_and_plainifies_glyphs(self):
+        out = self.mod.reader_view(self.marker_text())
+        for marker in (
+            "generated:",
+            "/generated",
+            "围栏",
+            "示意：",
+            "源：",
+            "longform",
+            "type-index",
+            "ascii-fallback",
+        ):
+            self.assertNotIn(marker, out)
+        self.assertIn("正文保留。", out)
+        self.assertNotIn("🟢", out)
+        self.assertNotIn("①", out)
+        self.assertIn("【理解】", out)
+        self.assertIn("(1)", out)
+
+    def test_reader_copy_writes_every_manuscript_file_without_markers(self):
+        with open(self.chapter, "w", encoding="utf-8") as fh:
+            fh.write(self.marker_text())
+        dest = os.path.join(self.tmp.name, "reader")
+        written = self.mod.write_reader_copy(dest)
+        self.assertIn("ch1-test.md", written)
+        text = open(os.path.join(dest, "ch1-test.md"), encoding="utf-8").read()
+        self.assertNotIn("generated:", text)
+        self.assertNotIn("围栏", text)
+        self.assertIn("正文保留。", text)
+
+    def test_reader_copy_cli_path_exits_without_merging(self):
+        with open(self.chapter, "w", encoding="utf-8") as fh:
+            fh.write(self.marker_text())
+        dest = os.path.join(self.tmp.name, "reader-cli")
+        code, output = _fixture.run_inproc(self.root, "render/merge.py", "--reader-copy", dest)
+        self.assertEqual(code, 0, output)
+        self.assertIn("reader copy", output)
+        text = open(os.path.join(dest, "ch1-test.md"), encoding="utf-8").read()
+        self.assertNotIn("generated:", text)
+        self.assertIn("正文保留。", text)
 
 
 if __name__ == "__main__":

@@ -87,6 +87,22 @@ class PackageMapTest(SectionsCase):
         self.assertNotIn("还有 0 个包", text)
         self.assertNotIn("`—`", text)
 
+    def test_map_intro_renders_the_configured_package_and_topline_facts(self):
+        packages = {"org.example": package(80)}
+        with mock.patch.object(
+            self.body, "_generation", return_value={"max_packages_per_table": 12}
+        ):
+            text = "\n".join(self.body._map_sections(2, packages, self.ctx(2, packages)))
+        self.assertNotIn("{toplines}", text)
+        self.assertIn("第2章覆盖 1 个包", text)
+
+    def test_summary_does_not_repeat_the_same_coverage_sentence(self):
+        packages = {"org.example": package(80)}
+        text = "\n".join(self.body._summary_sections(2, packages, self.ctx(2, packages), 4))
+        self.assertEqual(text.count("本章覆盖"), 1)
+        self.assertNotIn("本章覆盖 1 个包、80 行；", text)
+        self.assertIn("规模上", text)
+
     def test_a_package_without_key_classes_gets_no_type_table(self):
         packages = {
             "org.example.rich": package(300, classes=2),
@@ -323,6 +339,25 @@ class ApiSectionTest(SectionsCase):
         for row in range(8):
             self.assertIn(f"`Widget{row}`", text)
             self.assertIn(f"org/example/Widget{row}.java:{row + 1}", text)
+
+    def test_capped_surface_coordinate_table_lists_remaining_entries(self):
+        package_info = package(80)
+        package_info["api_surface"] = [
+            {
+                "unit": f"Widget{row}",
+                "api": f"call{row}",
+                "kind": "method",
+                "rel": f"org/example/Widget{row}.java",
+                "line": row + 1,
+            }
+            for row in range(4)
+        ]
+        with mock.patch.object(self.body, "MAX_TABLE_ROWS", 2):
+            text = self.api_text({"org.example": package_info})
+        self.assertIn("2 行封顶", text)
+        self.assertIn("其余公开入口与源码坐标：", text)
+        for row in range(4):
+            self.assertIn(f"`Widget{row}.call{row}()`", text)
 
     def test_private_units_never_fall_back_into_the_public_index(self):
         package_info = package(80)
@@ -787,7 +822,6 @@ def figure_packages(lines: int = 120) -> dict:
         },
     }
 
-
     def test_cross_reference_titles_follow_rendered_spacing(self):
         self.assertEqual(
             self.body._cross_target([(1, "TLS 的核心实现"), (2, "Log 的核心实现")], 1),
@@ -1120,6 +1154,32 @@ class ClassicDesignSectionTest(SectionsCase):
             evidence = self.body._evidence_context(packages, ordered)
         self.assertEqual(len(evidence["units"]), 6)
 
+    def test_evidence_paths_keep_distinct_routes_with_same_endpoints(self):
+        packages = self.packages()
+        base = {
+            "entry": "Engine0.start",
+            "entry_rel": "org/example/core/Engine0.java",
+            "entry_line": 8,
+            "sink": "Job.run",
+            "sink_rel": "org/example/core/Job.java",
+            "sink_line": 4,
+            "hops": 2,
+        }
+        packages["org.example.core"]["paths"] = [
+            {
+                **base,
+                "steps": [{"call": "Job.prepare", "rel": "org/example/core/Job.java", "line": 2}],
+            },
+            {
+                **base,
+                "steps": [{"call": "Job.flush", "rel": "org/example/core/Job.java", "line": 3}],
+            },
+        ]
+        ordered = sorted(packages.items(), key=lambda kv: -kv[1]["lines"])
+        evidence = self.body._evidence_context(packages, ordered)
+        # the cli package path plus both core routes that share the same endpoints
+        self.assertEqual(evidence["path_count"], 3)
+
     def test_evidence_context_attaches_source_excerpts_to_top_units(self):
         packages = self.packages()
         ordered = sorted(packages.items(), key=lambda kv: -kv[1]["lines"])
@@ -1191,6 +1251,118 @@ class ClassicDesignSectionTest(SectionsCase):
         text = self.render()
         numbers = re.findall(r"^## 1\.(\d+) ", text, flags=re.MULTILINE)
         self.assertEqual([int(n) for n in numbers], list(range(1, len(numbers) + 1)))
+
+
+class ReaderSurfaceTemplateTest(SectionsCase):
+    """Exercises, checklists and misconceptions follow the chapter's own facts."""
+
+    def rich_package(self, name: str) -> dict:
+        info = package(120, summary=f"{name} 的职责")
+        info["key_classes"] = [
+            {
+                "name": name,
+                "kind": "type",
+                "lines": 90,
+                "public_methods": 2,
+                "summary": f"{name} 负责处理请求",
+                "rel": f"org/example/{name}.java",
+                "line": 5,
+                "api": ["open", "close"],
+                "api_lines": {"open": 10, "close": 20},
+            },
+            {
+                "name": f"{name}State",
+                "kind": "type",
+                "lines": 20,
+                "public_methods": 0,
+                "summary": "",
+                "rel": f"org/example/{name}State.java",
+                "line": 3,
+                "api": [],
+                "api_lines": {},
+            },
+        ]
+        info["failures"] = [
+            {
+                "type": "panic",
+                "mode": "panic",
+                "reason": f"{name} state is invalid",
+                "rel": f"org/example/{name}.java",
+                "line": 30,
+            }
+        ]
+        info["invariants"] = [
+            {
+                "kind": "comment",
+                "text": f"{name} must stay open",
+                "rel": f"org/example/{name}.java",
+                "line": 9,
+            }
+        ]
+        info["paths"] = [
+            {
+                "entry": "open",
+                "entry_rel": f"org/example/{name}.java",
+                "entry_line": 10,
+                "sink": "close",
+                "sink_rel": f"org/example/{name}.java",
+                "sink_line": 20,
+                "hops": 2,
+            }
+        ]
+        return info
+
+    def test_checklist_does_not_demand_examples_when_both_records_are_empty(self):
+        packages = {"org.example": package(80)}
+        ctx = self.ctx(1, packages)
+        ctx["cross"] = ("2", "核心")
+        text = "\n".join(self.body._checklist_sections(1, packages, ctx, 4))
+        self.assertNotIn("各举一例", text)
+        self.assertIn("失败入口与不变量记录都为 0", text)
+
+    def test_checklist_asks_only_for_the_evidence_that_exists(self):
+        info = package(80)
+        info["failures"] = [
+            {
+                "type": "panic",
+                "mode": "panic",
+                "reason": "bad state",
+                "rel": "org/example/Widget0.java",
+                "line": 12,
+            }
+        ]
+        packages = {"org.example": info}
+        ctx = self.ctx(3, packages)
+        ctx["cross"] = ("2", "核心")
+        text = "\n".join(self.body._checklist_sections(3, packages, ctx, 4))
+        self.assertIn("失败入口 1 个", text)
+        self.assertIn("不变量记录为空", text)
+        self.assertNotIn("各举一例", text)
+
+    def test_exercises_and_misconceptions_have_no_cross_chapter_template_lines(self):
+        first = {"org.example.alpha": self.rich_package("Alpha")}
+        second = {"org.example.beta": self.rich_package("Beta")}
+        ex1 = [line for line in self.body.exercise_block(1, list(first.items())) if line.strip()]
+        ex2 = [line for line in self.body.exercise_block(2, list(second.items())) if line.strip()]
+        self.assertFalse(set(ex1) & set(ex2), (set(ex1) & set(ex2)))
+        ctx1 = self.ctx(1, first)
+        ctx2 = self.ctx(2, second)
+        mis1 = [line for line in self.body._pitfalls_sections(1, ctx1, 1) if line.strip()]
+        mis2 = [line for line in self.body._pitfalls_sections(2, ctx2, 2) if line.strip()]
+        self.assertFalse(set(mis1) & set(mis2), (set(mis1) & set(mis2)))
+        self.assertTrue(any("Alpha" in line for line in mis1))
+        self.assertTrue(any("Beta" in line for line in mis2))
+
+    def test_misconceptions_cite_failure_and_invariant_coordinates(self):
+        packages = {"org.example.alpha": self.rich_package("Alpha")}
+        ctx = self.ctx(1, packages)
+        text = "\n".join(self.body._pitfalls_sections(1, ctx, 1))
+        self.assertIn("第1章", text)
+        self.assertTrue(
+            "Alpha state is invalid" in text
+            or "Alpha must stay open" in text
+            or "AlphaState" in text
+        )
 
 
 if __name__ == "__main__":

@@ -119,19 +119,52 @@ class NarrativePlanTest(unittest.TestCase):
         self.assertIn("Engine.flush", plan["mechanisms"][0]["state_effects"])
         self.assertIn("state_changes", plan["mechanisms"][0])
 
-    def test_structure_diagram_draws_interface_implementations(self):
+    def test_structure_edges_come_from_real_call_site_rows_only(self):
         packages = _packages()
-        packages["core"]["interface_impls"] = [
-            {"interface": "State", "methods": ["Flush"], "implementers": ["Engine"]}
+        packages["core"]["paths"] = [
+            {
+                "entry": "Commit",
+                "entry_rel": "engine.go",
+                "entry_anchor": "engine.go:40",
+                "sink": "State.flush",
+                "sink_rel": "state.go",
+                "sink_anchor": "state.go:60",
+                "hops": 2,
+                "steps": [
+                    {"call": "Engine.prepare", "rel": "engine.go", "line": 45},
+                    {"call": "State.flush", "rel": "engine.go", "line": 50},
+                ],
+            }
         ]
         plan = narrative_plan.build_narrative_plan(packages)
         structure = next(row for row in plan["diagrams"] if row["kind"] == "structure")
-        edges = [row for row in structure["edges"] if row["kind"] == "implements"]
-        self.assertEqual(
-            [(edge["from"], edge["to"]) for edge in edges],
-            [("type:core.Engine", "type:core.State")],
+        edges = [row for row in structure["edges"] if row["kind"] == "calls"]
+        self.assertTrue(edges)
+        self.assertTrue(all(edge["anchor"].endswith((":45", ":50")) for edge in edges))
+        self.assertFalse(
+            any(edge["kind"] in ("declares", "implements") for edge in structure["edges"])
         )
-        self.assertTrue(edges[0]["anchor"])
+        self.assertFalse(any(node["kind"] == "method" for node in structure["nodes"]))
+
+    def test_single_package_layers_diagram_keeps_only_package_nodes(self):
+        packages = _packages()
+        packages["core"]["paths"] = [
+            {
+                "entry": "Commit",
+                "entry_rel": "engine.go",
+                "entry_anchor": "engine.go:40",
+                "sink": "State.flush",
+                "sink_rel": "state.go",
+                "sink_anchor": "state.go:60",
+                "hops": 1,
+                "steps": [],
+            }
+        ]
+        plan = narrative_plan.build_narrative_plan({"core": packages["core"]})
+        layers = next(row for row in plan["diagrams"] if row["kind"] == "layers")
+        self.assertEqual([node["id"] for node in layers["nodes"]], ["pkg:core"])
+        self.assertEqual(layers["edges"], [])
+        self.assertTrue(all(node["kind"] == "package" for node in layers["nodes"]))
 
     def test_flow_keeps_conditional_branch_out_of_main_path(self):
         item = {
@@ -162,6 +195,251 @@ class NarrativePlanTest(unittest.TestCase):
         self.assertTrue(branch_edges)
         self.assertEqual(branch_edges[0]["to"], "call:conditional:1:tx.rollback")
 
+    def test_dotted_package_structure_edges_keep_their_real_endpoints(self) -> None:
+        info = {
+            "path": "src/org/example/core",
+            "lines": 80,
+            "files": 2,
+            "key_classes": [
+                {
+                    "name": "Engine",
+                    "kind": "type",
+                    "line": 10,
+                    "rel": "Engine.java",
+                    "lines": 50,
+                    "public_methods": 1,
+                    "api": ["run"],
+                    "api_lines": {"run": 12},
+                    "importance": 2,
+                },
+                {
+                    "name": "State",
+                    "kind": "type",
+                    "line": 20,
+                    "rel": "State.java",
+                    "lines": 30,
+                    "public_methods": 1,
+                    "api": ["flush"],
+                    "api_lines": {"flush": 22},
+                    "importance": 1,
+                },
+            ],
+            "paths": [
+                {
+                    "entry": "Engine.run",
+                    "entry_rel": "Engine.java",
+                    "entry_line": 12,
+                    "sink": "State.flush",
+                    "sink_rel": "State.java",
+                    "sink_line": 22,
+                    "hops": 1,
+                    "steps": [{"call": "State.flush", "rel": "Engine.java", "line": 14}],
+                }
+            ],
+        }
+        plan = narrative_plan.build_narrative_plan({"org.example.core": info})
+        structure = next(row for row in plan["diagrams"] if row["kind"] == "structure")
+        edges = [row for row in structure["edges"] if row["kind"] == "calls"]
+        self.assertTrue(edges)
+        self.assertEqual(
+            (edges[0]["from"], edges[0]["to"]),
+            ("type:org.example.core:Engine", "type:org.example.core:State"),
+        )
+
+    def test_flow_without_body_analysis_does_not_invent_main_sequence(self) -> None:
+        item = {
+            "entry": "Commit",
+            "entry_anchor": "tx.go:144",
+            "path_count": 1,
+            "chains": [
+                [
+                    {"call": "Commit", "anchor": "tx.go:144"},
+                    {"call": "tx.write", "anchor": "tx.go:210"},
+                    {"call": "tx.rollback", "anchor": "tx.go:249"},
+                ]
+            ],
+            "entry_body": "",
+        }
+        diagram = narrative_plan._flow_diagram(item)
+        self.assertIsNotNone(diagram)
+        assert diagram is not None
+        self.assertFalse([n for n in diagram["nodes"] if n["kind"] == "main"])
+        self.assertFalse([e for e in diagram["edges"] if e["kind"] == "main"])
+        self.assertNotIn("tx.go:249", [n.get("anchor") for n in diagram["nodes"]])
+
+    def test_bare_call_body_does_not_become_main_steps(self) -> None:
+        item = {
+            "entry": "render",
+            "entry_anchor": "render.c:10",
+            "path_count": 1,
+            "chains": [],
+            "entry_body": "int render(int x) {\n  helper(x);\n}\n",
+        }
+        diagram = narrative_plan._flow_diagram(item)
+        self.assertIsNotNone(diagram)
+        assert diagram is not None
+        self.assertFalse([node for node in diagram["nodes"] if node["kind"] == "main"])
+
+    def test_structure_edges_require_call_site_line_in_anchor(self) -> None:
+        info = {
+            "lines": 100,
+            "files": 2,
+            "key_classes": [
+                {
+                    "name": "Alpha",
+                    "kind": "type",
+                    "line": 1,
+                    "rel": "alpha.go",
+                    "lines": 50,
+                    "api": ["Do"],
+                    "api_lines": {"Do": 5},
+                    "importance": 2,
+                },
+                {
+                    "name": "Beta",
+                    "kind": "type",
+                    "line": 1,
+                    "rel": "beta.go",
+                    "lines": 50,
+                    "api": ["Close"],
+                    "api_lines": {"Close": 10},
+                    "importance": 1,
+                },
+            ],
+            "paths": [
+                {
+                    "entry": "Alpha.Do",
+                    "entry_rel": "alpha.go",
+                    "entry_line": 5,
+                    "sink": "Beta.Close",
+                    "sink_rel": "beta.go",
+                    "sink_line": 10,
+                    "hops": 1,
+                    "steps": [{"call": "Beta.Close", "rel": "alpha.go", "line": 0}],
+                }
+            ],
+        }
+        plan = narrative_plan.build_narrative_plan({"demo": info})
+        structure = next(row for row in plan["diagrams"] if row["kind"] == "structure")
+        edges = [row for row in structure["edges"] if row["kind"] == "calls"]
+        self.assertEqual(edges, [])
+
+    def test_owner_resolution_uses_file_evidence_not_first_same_named_method(self) -> None:
+        info = {
+            "lines": 100,
+            "files": 2,
+            "key_classes": [
+                {
+                    "name": "Alpha",
+                    "kind": "type",
+                    "line": 1,
+                    "rel": "alpha.go",
+                    "lines": 50,
+                    "api": ["Do", "Close"],
+                    "api_lines": {"Do": 5, "Close": 6},
+                    "importance": 2,
+                },
+                {
+                    "name": "Beta",
+                    "kind": "type",
+                    "line": 1,
+                    "rel": "beta.go",
+                    "lines": 50,
+                    "api": ["Close"],
+                    "api_lines": {"Close": 10},
+                    "importance": 1,
+                },
+            ],
+            "paths": [
+                {
+                    "entry": "Close",
+                    "entry_rel": "beta.go",
+                    "entry_line": 10,
+                    "sink": "Alpha.Do",
+                    "sink_rel": "alpha.go",
+                    "sink_line": 5,
+                    "hops": 1,
+                    "steps": [{"call": "Alpha.Do", "rel": "alpha.go", "line": 12}],
+                }
+            ],
+        }
+        plan = narrative_plan.build_narrative_plan({"demo": info})
+        structure = next(row for row in plan["diagrams"] if row["kind"] == "structure")
+        edges = [row for row in structure["edges"] if row["kind"] == "calls"]
+        self.assertTrue(edges)
+        self.assertEqual((edges[0]["from"], edges[0]["to"]), ("type:demo:Beta", "type:demo:Alpha"))
+
+    def test_package_path_rows_are_not_replayed_under_other_packages(self) -> None:
+        def units(rel: str) -> list[dict]:
+            return [
+                {
+                    "name": "Alpha",
+                    "kind": "type",
+                    "line": 4,
+                    "rel": rel,
+                    "lines": 20,
+                    "public_methods": 1,
+                    "api": ["run"],
+                    "api_lines": {"run": 5},
+                    "importance": 2.0,
+                },
+                {
+                    "name": "Next",
+                    "kind": "type",
+                    "line": 8,
+                    "rel": rel,
+                    "lines": 12,
+                    "public_methods": 1,
+                    "api": ["sink"],
+                    "api_lines": {"sink": 10},
+                    "importance": 1.0,
+                },
+            ]
+
+        packages = {
+            "alpha": {
+                "path": "alpha",
+                "files": 1,
+                "lines": 40,
+                "depends_on": {"beta": 2},
+                "key_classes": units("alpha/alpha.go"),
+                "paths": [
+                    {
+                        "entry": "Alpha.run",
+                        "entry_rel": "alpha/alpha.go",
+                        "entry_line": 5,
+                        "sink": "Next.sink",
+                        "sink_rel": "beta/beta.go",
+                        "sink_line": 10,
+                        "hops": 1,
+                        "steps": [{"call": "Next.sink", "rel": "alpha/alpha.go", "line": 7}],
+                    }
+                ],
+            },
+            "beta": {"path": "beta", "files": 1, "lines": 30, "key_classes": [], "paths": []},
+            "gamma": {
+                "path": "gamma",
+                "files": 1,
+                "lines": 30,
+                "depends_on": {"beta": 1},
+                "key_classes": units("gamma/gamma.go"),
+                "paths": [],
+            },
+        }
+        plan = narrative_plan.build_narrative_plan(packages)
+        layers = next(row for row in plan["diagrams"] if row["kind"] == "layers")
+        layer_edges = {(edge["from"], edge["to"]): edge for edge in layers["edges"]}
+        self.assertEqual(layer_edges[("pkg:alpha", "pkg:beta")]["anchor"], "alpha/alpha.go:7")
+        self.assertIn(("pkg:gamma", "pkg:beta"), layer_edges)
+        self.assertEqual(layer_edges[("pkg:gamma", "pkg:beta")]["anchor"], "gamma")
+        structure = next(row for row in plan["diagrams"] if row["kind"] == "structure")
+        structure_edges = {(edge["from"], edge["to"]): edge for edge in structure["edges"]}
+        self.assertEqual(
+            structure_edges[("type:alpha:Alpha", "type:alpha:Next")]["anchor"],
+            "alpha/alpha.go:7",
+        )
+        self.assertFalse(any(edge["from"].startswith("type:gamma:") for edge in structure["edges"]))
+
 
 class NarrativeFiguresTest(unittest.TestCase):
     def test_three_plan_diagrams_render_with_captions_anchors_and_legends(self):
@@ -181,7 +459,104 @@ class NarrativeFiguresTest(unittest.TestCase):
         self.assertIn("engine.go:10", structure_text)
         self.assertIn("Commit", flow_text)
         self.assertIn("engine.go:40", flow_text)
-        self.assertIn("条件或失败路径", flow_text)
+        self.assertIn("入口：Commit", flow_text)
+
+    def test_mutually_exclusive_conditions_are_not_linear_main_steps(self):
+        item = {
+            "entry": "rebalance",
+            "entry_anchor": "node.go:409",
+            "path_count": 2,
+            "chains": [],
+            "entry_body": (
+                "func (n *node) rebalance() {\n"
+                "  if n.size() > 1 { return }\n"
+                "  if n.parent == nil { n.collapse(); return }\n"
+                "  if useNext { n.nextSibling() } else { n.prevSibling() }\n"
+                "  n.rebalance()\n"
+                "}\n"
+            ),
+        }
+        diagram = narrative_plan._flow_diagram(item)
+        assert diagram is not None
+        main = [node["label"] for node in diagram["nodes"] if node["kind"] == "main"]
+        conditional = [node["label"] for node in diagram["nodes"] if node["kind"] == "conditional"]
+        self.assertEqual(main, ["n.rebalance"])
+        self.assertIn("n.size", conditional)
+        self.assertIn("n.collapse", conditional)
+        self.assertIn("n.nextSibling", conditional)
+        self.assertNotIn("n.size", main)
+        self.assertNotIn("n.nextSibling", main)
+
+    def test_flow_anchors_are_call_sites_and_never_backfilled_to_entry(self):
+        item = {
+            "entry": "Commit",
+            "entry_anchor": "tx.go:144",
+            "path_count": 1,
+            "chains": [],
+            "entry_body": ("func (tx *Tx) Commit() {\n\n  tx.root.rebalance()\n}\n"),
+        }
+        diagram = narrative_plan._flow_diagram(item)
+        assert diagram is not None
+        main = next(node for node in diagram["nodes"] if node["kind"] == "main")
+        self.assertEqual(main["anchor"], "tx.go:146")
+
+    def test_flow_figure_data_flag_is_zero_without_main_or_branches(self) -> None:
+        item = {
+            "entry": "render",
+            "entry_anchor": "render.c:10",
+            "path_count": 1,
+            "chains": [],
+            "entry_body": "int render(int x) {\n  helper(x);\n}\n",
+        }
+        diagram = narrative_plan._flow_diagram(item)
+        assert diagram is not None
+        fig = narrative_figures._render_flow(diagram, 90)
+        self.assertEqual(fig.stats.get("data"), 0)
+
+    def test_flow_with_recorded_paths_renders_path_samples_not_main_steps(self):
+        item = {
+            "entry": "Commit",
+            "entry_anchor": "tx.go:144",
+            "path_count": 1,
+            "chains": [],
+            "paths": [
+                {
+                    "entry": "Commit",
+                    "entry_rel": "tx.go",
+                    "entry_line": 144,
+                    "sink": "db.page",
+                    "sink_rel": "db.go",
+                    "sink_line": 792,
+                    "hops": 4,
+                }
+            ],
+            "entry_body": "",
+        }
+        diagram = narrative_plan._flow_diagram(item)
+        assert diagram is not None
+        self.assertFalse([node for node in diagram["nodes"] if node["kind"] == "main"])
+        self.assertTrue([node for node in diagram["nodes"] if node["kind"] == "path"])
+        fig = narrative_figures._render_flow(diagram, 90)
+        text = "\n".join(fig.ascii)
+        self.assertEqual(fig.stats.get("data"), 1)
+        self.assertIn("路径样本", text)
+        self.assertIn("db.go:792", text)
+
+    def test_long_call_labels_break_at_delimiters_not_mid_token(self):
+        item = {
+            "entry": "Run",
+            "entry_anchor": "bench.go:1",
+            "path_count": 1,
+            "chains": [],
+            "entry_body": "func Run() {\n  stats.BenchResults.ReadOpDuration()\n}\n",
+        }
+        diagram = narrative_plan._flow_diagram(item)
+        assert diagram is not None
+        fig = narrative_figures._render_flow(diagram, 30)
+        text = "\n".join(fig.ascii)
+        self.assertIn("ReadOpDuration", text)
+        self.assertNotIn("ReadOpDuratio\n", text)
+        self.assertNotIn("ReadOpDuratio（", text)
 
     def test_flow_render_separates_conditional_branch_from_main_sequence(self):
         item = {
@@ -196,10 +571,7 @@ class NarrativeFiguresTest(unittest.TestCase):
                 ]
             ],
             "entry_body": (
-                "func (tx *Tx) Commit() {\n"
-                "  tx.write()\n"
-                "  if tx.failed { tx.rollback() }\n"
-                "}\n"
+                "func (tx *Tx) Commit() {\n  tx.write()\n  if tx.failed { tx.rollback() }\n}\n"
             ),
         }
         diagram = narrative_plan._flow_diagram(item)
@@ -211,6 +583,7 @@ class NarrativeFiguresTest(unittest.TestCase):
         self.assertIn("tx.write", main_part)
         self.assertNotIn("tx.rollback", main_part)
         self.assertIn("tx.rollback", branch_part)
+
 
 if __name__ == "__main__":
     unittest.main()

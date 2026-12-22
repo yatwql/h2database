@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+import importlib
 import json
 import os
 import unittest
@@ -297,6 +298,673 @@ class BookConsistencyTest(Base):
         codes = {item["code"] for item in report["violations"]}
         self.assertIn("table-order", codes)
         self.assertIn("fact-claim", codes)
+
+    def _source_book(self, files: dict[str, str]) -> None:
+        inventory_path = os.path.join(self.root, "data", "state", "source-inventory.json")
+        inventory = _inventory()
+        if os.path.isfile(inventory_path):
+            with open(inventory_path, encoding="utf-8") as fh:
+                loaded = json.load(fh)
+            if isinstance(loaded, dict):
+                inventory = loaded
+        root = os.path.join(self.root, "srcdemo")
+        for rel, text in files.items():
+            path = os.path.join(root, rel)
+            os.makedirs(os.path.dirname(path), exist_ok=True)
+            with open(path, "w", encoding="utf-8") as fh:
+                fh.write(text)
+        inventory["root"] = root
+        self.put("data/state/source-inventory.json", json.dumps(inventory))
+
+    @staticmethod
+    def _diagram(lead: str, caption: str, block: str) -> str:
+        return (
+            f"\n\n{lead}\n\n**图 1-9: {caption}**\n\n```text\n<!-- 围栏 ch1:1-9 -->\n{block}\n```\n"
+        )
+
+    def test_fake_self_declaration_method_and_truncated_labels_fail(self) -> None:
+        self.setup_clean()
+        self._source_book({"demo.go": "package demo\n\nfunc Run() {}\n"})
+        block = (
+            "核心类型与协作关系：\n"
+            "demo（2）\n"
+            "┌────────────┐  ┌────────────┐\n"
+            "│ Bucket.Bucket() │  │ Engine     │\n"
+            "│ demo.go:1  │  │ demo.go:1  │\n"
+            "└────────────┘  └────────────┘\n"
+            "│ PageCommand.PrintFreelist( │\n"
+            "  Stats ──调用──▶ DB\n"
+            "  Bucket ──声明──▶ Bucket.Bucket()\n"
+            "  Engine ──调用──▶ DB（missing.go:10）"
+        )
+        text = _chapter_1() + self._diagram(
+            "如图 1-9 所示，2 个核心类型按调用协作关系排列。",
+            "梳理核心类型与协作关系",
+            block,
+        )
+        self.put("data/manuscript/ch1-test.md", text)
+        code, report = self.report()
+        self.assertEqual(code, 1)
+        codes = {item["code"] for item in report["violations"]}
+        for expected in (
+            "diagram-declaration-edge",
+            "diagram-self-edge",
+            "diagram-edge-unanchored",
+            "diagram-method-node",
+            "diagram-label-truncated",
+            "diagram-coordinate-missing",
+        ):
+            self.assertIn(expected, codes)
+
+    def test_diagram_count_zero_edge_and_declaration_step_anchor_fail(self) -> None:
+        self.setup_clean()
+        self._source_book({"demo.go": "func (tx *Tx) Commit() {\n  tx.write()\n}\n"})
+        structure = self._diagram(
+            "如图 1-8 所示，3 个核心类型按调用协作关系排列。",
+            "梳理核心类型与协作关系",
+            "核心类型与协作关系：\n┌────┐  ┌────┐\n│ A  │  │ B  │\n└────┘  └────┘",
+        )
+        flow = self._diagram(
+            "如图 1-7 所示，10 条关键调用路径按起止顺序列出。",
+            "梳理 Commit 主路径与条件分支",
+            "Commit 主路径与条件分支：\n"
+            "入口：Commit（demo.go:1）\n"
+            "  ▼ [第 1 步] tx.write（demo.go:1）",
+        )
+        self.put("data/manuscript/ch1-test.md", _chapter_1() + structure + flow)
+        code, report = self.report()
+        self.assertEqual(code, 1)
+        codes = {item["code"] for item in report["violations"]}
+        self.assertIn("diagram-count-mismatch", codes)
+        self.assertIn("diagram-no-edges", codes)
+        self.assertIn("diagram-anchor-declaration", codes)
+
+    def test_duplicate_diagram_blocks_fail(self) -> None:
+        self.setup_clean()
+        block = self._diagram(
+            "如图 1-6 所示，1 个源码包按职责分层。",
+            "标注模块分层与依赖方向",
+            "模块分层与依赖方向：\n"
+            "demo（1）\n"
+            "┌────────────┐\n"
+            "│ demo       │\n"
+            "└────────────┘\n"
+            "  demo ──1──▶ other",
+        )
+        self.put("data/manuscript/ch1-test.md", _chapter_1() + block + block)
+        code, report = self.report()
+        self.assertEqual(code, 1)
+        self.assertIn("diagram-duplicate", {item["code"] for item in report["violations"]})
+
+    def test_rendered_cross_file_call_edge_passes_call_site_claim_check(self) -> None:
+        self.setup_clean()
+        inventory = _inventory()
+        inventory["packages"]["bolt"]["classes"] = [
+            {**_unit("DB", 60, ["Open", "Close"]), "rel": "db.go", "file": "db.go", "line": 1},
+            {
+                **_unit("Node", 40, ["Split", "Spill"]),
+                "rel": "node.go",
+                "file": "node.go",
+                "line": 1,
+            },
+        ]
+        self.put("data/state/source-inventory.json", json.dumps(inventory))
+        self._source_book(
+            {
+                "db.go": "func (d *DB) Run() {\n  n.Flush()\n}\n",
+                "node.go": "func (n *Node) Flush() {}\n",
+            }
+        )
+        narrative_plan = importlib.import_module("ingest.narrative_plan")
+        narrative_figures = importlib.import_module("ingest.narrative_figures")
+        packages = {
+            "bolt": {
+                "path": ".",
+                "lines": 100,
+                "files": 2,
+                "key_classes": [
+                    {
+                        "name": "DB",
+                        "kind": "type",
+                        "line": 1,
+                        "rel": "db.go",
+                        "lines": 50,
+                        "api": ["Run"],
+                        "api_lines": {"Run": 1},
+                        "importance": 2.0,
+                    },
+                    {
+                        "name": "Node",
+                        "kind": "type",
+                        "line": 1,
+                        "rel": "node.go",
+                        "lines": 50,
+                        "api": ["Flush"],
+                        "api_lines": {"Flush": 1},
+                        "importance": 1.0,
+                    },
+                ],
+                "paths": [
+                    {
+                        "entry": "DB.Run",
+                        "entry_rel": "db.go",
+                        "entry_line": 1,
+                        "sink": "Node.Flush",
+                        "sink_rel": "node.go",
+                        "sink_line": 1,
+                        "hops": 1,
+                        "steps": [{"call": "Node.Flush", "rel": "db.go", "line": 2}],
+                    }
+                ],
+            }
+        }
+        plan = narrative_plan.build_narrative_plan(packages)
+        structure = next(row for row in plan["diagrams"] if row["kind"] == "structure")
+        fig = narrative_figures._render_structure(structure, 90)
+        block = "\n".join(fig.ascii)
+        text = _chapter_1() + self._diagram(
+            "如图 1-9 所示，2 个核心类型按调用协作关系排列。",
+            "梳理核心类型与协作关系",
+            block,
+        )
+        self.put("data/manuscript/ch1-test.md", text)
+        code, report = self.report()
+        self.assertEqual(code, 0, report["violations"])
+        self.assertNotIn(
+            "diagram-coordinate-symbol", {item["code"] for item in report["violations"]}
+        )
+
+    def test_generated_structure_card_wrong_file_fails_and_correct_passes(self) -> None:
+        self.setup_clean()
+        inventory = _inventory()
+        inventory["packages"]["bolt"]["classes"] = [
+            {**_unit("DB", 60, ["Open", "Close"]), "rel": "db.go", "file": "db.go", "line": 1},
+            {
+                **_unit("Node", 40, ["Split", "Spill"]),
+                "rel": "node.go",
+                "file": "node.go",
+                "line": 1,
+            },
+        ]
+        self.put("data/state/source-inventory.json", json.dumps(inventory))
+        self._source_book(
+            {
+                "db.go": "func (d *DB) Run() {\n  n.Flush()\n}\n",
+                "node.go": "func (n *Node) Flush() {}\n",
+            }
+        )
+        narrative_plan = importlib.import_module("ingest.narrative_plan")
+        narrative_figures = importlib.import_module("ingest.narrative_figures")
+        packages = {
+            "bolt": {
+                "path": ".",
+                "lines": 100,
+                "files": 2,
+                "key_classes": [
+                    {
+                        "name": "DB",
+                        "kind": "type",
+                        "line": 1,
+                        "rel": "db.go",
+                        "lines": 50,
+                        "api": ["Run"],
+                        "api_lines": {"Run": 1},
+                        "importance": 2.0,
+                    },
+                    {
+                        "name": "Node",
+                        "kind": "type",
+                        "line": 1,
+                        "rel": "node.go",
+                        "lines": 50,
+                        "api": ["Flush"],
+                        "api_lines": {"Flush": 1},
+                        "importance": 1.0,
+                    },
+                ],
+                "paths": [],
+            }
+        }
+        plan = narrative_plan.build_narrative_plan(packages)
+        structure = next(row for row in plan["diagrams"] if row["kind"] == "structure")
+        fig = narrative_figures._render_structure(structure, 90)
+        block = "\n".join(fig.ascii)
+        self.assertIn("db.go:1", block)
+        correct = _chapter_1() + self._diagram(
+            "如图 1-9 所示，2 个核心类型按调用协作关系排列。",
+            "梳理核心类型与协作关系",
+            block,
+        )
+        self.put("data/manuscript/ch1-test.md", correct)
+        code, report = self.report()
+        self.assertEqual(code, 0, report["violations"])
+        wrong = correct.replace("db.go:1", "node.go:1")
+        self.put("data/manuscript/ch1-test.md", wrong)
+        code, report = self.report()
+        self.assertEqual(code, 1)
+        messages = [
+            item["message"]
+            for item in report["violations"]
+            if item["code"] == "diagram-coordinate-symbol"
+        ]
+        self.assertTrue(any("DB" in message for message in messages), messages)
+
+    def test_overview_layers_child_parent_package_edge_is_not_a_self_edge(self) -> None:
+        self.setup_clean()
+        block = (
+            "模块分层（依赖方向：入口 → 核心 → 基础）：\n"
+            "入口层（2）\n"
+            "┌──────────────────┐  ┌──────────────────┐\n"
+            "│ ingest.languages │  │ ingest           │\n"
+            "└──────────────────┘  └──────────────────┘\n"
+            "项目内包依赖（箭头指向被依赖方，数字为引用次数）：\n"
+            "  ingest.languages ──1──▶ ingest\n"
+            "<!-- 示意：模块分层与包依赖关系（由源码清单生成，示意画法） -->"
+        )
+        text = _chapter_1() + self._diagram(
+            "如图 1-4 所示，全书的 2 个源码包按入口、核心与基础分层。",
+            "展示模块分层与包依赖关系",
+            block,
+        )
+        self.put("data/manuscript/ch1-test.md", text)
+        code, report = self.report()
+        codes = {item["code"] for item in report["violations"]}
+        self.assertNotIn("diagram-self-edge", codes)
+        self.assertEqual(code, 0, report["violations"])
+
+    def test_dotted_subpackage_dependency_is_not_a_self_edge(self) -> None:
+        self.setup_clean()
+        block = (
+            "模块分层与依赖方向：\n"
+            "核心层（2）\n"
+            "┌──────────────────┐  ┌──────────────────┐\n"
+            "│ org.example.core │  │ org.example      │\n"
+            "└──────────────────┘  └──────────────────┘\n"
+            "  org.example.core ──4──▶ org.example"
+        )
+        text = _chapter_1() + self._diagram(
+            "如图 1-8 所示，2 个源码包按职责分层。",
+            "标注模块分层与依赖方向",
+            block,
+        )
+        self.put("data/manuscript/ch1-test.md", text)
+        code, report = self.report()
+        codes = {item["code"] for item in report["violations"]}
+        self.assertNotIn("diagram-self-edge", codes)
+        self.assertEqual(code, 0, report["violations"])
+
+    def test_dotted_package_layers_edge_labels_are_not_call_symbol_claims(self) -> None:
+        self.setup_clean()
+        self._source_book({"demo.go": "package demo\n"})
+        block = (
+            "模块分层与依赖方向：\n"
+            "核心层（2）\n"
+            "┌──────────────────┐  ┌──────────────────┐\n"
+            "│ org.example.core │  │ org.example      │\n"
+            "└──────────────────┘  └──────────────────┘\n"
+            "  org.example.core ──4──▶ org.example（demo.go:1）"
+        )
+        text = _chapter_1() + self._diagram(
+            "如图 1-8 所示，2 个源码包按职责分层。",
+            "标注模块分层与依赖方向",
+            block,
+        )
+        self.put("data/manuscript/ch1-test.md", text)
+        code, report = self.report()
+        self.assertEqual(code, 0, report["violations"])
+        self.assertNotIn(
+            "diagram-coordinate-symbol", {item["code"] for item in report["violations"]}
+        )
+
+    def test_evidence_reference_rows_are_not_declaration_symbol_claims(self) -> None:
+        self.setup_clean()
+        self._source_book({"demo.go": "package demo\n", "node.go": "package node\n"})
+        block = (
+            "模块分层与依赖方向：\n"
+            "核心层（2）\n"
+            "┌──────────────────┐  ┌──────────────────┐\n"
+            "│ org.example.core │  │ org.example      │\n"
+            "└──────────────────┘  └──────────────────┘\n"
+            "  org.example.core ──4──▶ org.example（demo.go:1）\n"
+            "源码参考：demo.go:1、node.go:1"
+        )
+        text = _chapter_1() + self._diagram(
+            "如图 1-8 所示，2 个源码包按职责分层。",
+            "标注模块分层与依赖方向",
+            block,
+        )
+        self.put("data/manuscript/ch1-test.md", text)
+        code, report = self.report()
+        self.assertEqual(code, 0, report["violations"])
+        self.assertNotIn(
+            "diagram-coordinate-symbol", {item["code"] for item in report["violations"]}
+        )
+
+    def test_member_self_edge_without_parentheses_fails(self) -> None:
+        self.setup_clean()
+        self._source_book({"demo.go": "package demo\n"})
+        block = (
+            "核心类型与协作关系：\n"
+            "demo（2）\n"
+            "┌────────────┐  ┌────────────┐\n"
+            "│ Bucket     │  │ Engine     │\n"
+            "└────────────┘  └────────────┘\n"
+            "  Bucket ──调用──▶ Bucket.flush（demo.go:1）"
+        )
+        text = _chapter_1() + self._diagram(
+            "如图 1-9 所示，2 个核心类型按调用协作关系排列。",
+            "梳理核心类型与协作关系",
+            block,
+        )
+        self.put("data/manuscript/ch1-test.md", text)
+        code, report = self.report()
+        self.assertEqual(code, 1)
+        self.assertIn("diagram-self-edge", {item["code"] for item in report["violations"]})
+
+    def test_legacy_honest_empty_structure_note_is_not_zero_edge(self) -> None:
+        self.setup_clean()
+        block = (
+            "核心类型与调用协作（前 2 个单元）：\n"
+            "demo（2）\n"
+            "┌──────┐  ┌──────┐\n"
+            "│ DB   │  │ Node │\n"
+            "└──────┘  └──────┘\n"
+            "类型协作（箭头指向被调用方，数字为调用路径条数）：\n"
+            "（所选单元之间未记录直接调用边；跨单元路径见调用路径图表）"
+        )
+        text = _chapter_1() + self._diagram(
+            "如图 1-9 所示，2 个核心类型按调用协作关系排列。",
+            "梳理核心类型与协作关系",
+            block,
+        )
+        self.put("data/manuscript/ch1-test.md", text)
+        _code, report = self.report()
+        self.assertNotIn("diagram-no-edges", {item["code"] for item in report["violations"]})
+
+    def test_truncated_sentence_fragment_fails(self) -> None:
+        self.setup_clean()
+        self.put(
+            "data/manuscript/ch1-test.md",
+            _chapter_1().replace("## 1.4 本章小结", "## 1.4 本章小结\n\n得到 p."),
+        )
+        code, report = self.report()
+        self.assertEqual(code, 1)
+        self.assertIn("truncated-sentence", {item["code"] for item in report["violations"]})
+
+    def test_short_sentence_starting_with_wei_is_not_truncated(self) -> None:
+        self.setup_clean()
+        self.put(
+            "data/manuscript/ch1-test.md",
+            _chapter_1().replace(
+                "## 1.4 本章小结",
+                "## 1.4 本章小结\n\n为空则返回 ErrPathRequired。",
+            ),
+        )
+        code, report = self.report()
+        self.assertEqual(code, 0, report["violations"])
+        self.assertNotIn("truncated-sentence", {item["code"] for item in report["violations"]})
+
+    def test_complete_sentence_ending_with_return_false_is_not_truncated(self) -> None:
+        self.setup_clean()
+        self.put(
+            "data/manuscript/ch1-test.md",
+            _chapter_1().replace(
+                "## 1.4 本章小结",
+                "## 1.4 本章小结\n\n检查修改标记是否频繁变化或缓存是否返回 false。",
+            ),
+        )
+        code, report = self.report()
+        self.assertEqual(code, 0, report["violations"])
+        self.assertNotIn("truncated-sentence", {item["code"] for item in report["violations"]})
+
+    def test_wrapped_parenthesis_and_inline_code_are_not_unbalanced(self) -> None:
+        self.setup_clean()
+        self.put(
+            "data/manuscript/ch1-test.md",
+            _chapter_1().replace(
+                "## 1.4 本章小结",
+                "## 1.4 本章小结\n\n接口（例如 `Page.read(` 与 TCP、PG）在本章列出。\n"
+                "说明续行（第一行\n第二行）。",
+            ),
+        )
+        code, report = self.report()
+        self.assertEqual(code, 0, report["violations"])
+        self.assertNotIn("unbalanced-delimiter", {item["code"] for item in report["violations"]})
+
+    def test_source_model_and_claims_share_public_api_count(self) -> None:
+        import _fixture
+
+        _fixture.ensure_tools_path()
+        claims = importlib.import_module("lib.book_claims")
+        source_model = importlib.import_module("ingest.source_model")
+        coverage = importlib.import_module("audit.source_coverage")
+        unit = _unit("pgids", 10, ["Len", "Less", "Swap"], public=False)
+        self.assertEqual(claims.public_api_count(unit), 3)
+        self.assertEqual(source_model.public_api_count(unit), 3)
+        self.assertEqual(coverage._public_api_count(unit), 3)
+
+    def test_mechanism_path_count_conflicts_and_outline_total_mismatch_fail(self) -> None:
+        self.setup_clean()
+        outline = {
+            "chapters": [
+                {
+                    "file": "ch1-test.md",
+                    "packages": {"bolt": {"paths": [{"entry": "Commit"}, {"entry": "Open"}]}},
+                },
+                {"file": "ch2-test.md", "packages": {"cmd/bolt": {"paths": [{"entry": "Main"}]}}},
+            ]
+        }
+        self.put("data/state/outline.json", json.dumps(outline))
+        ch1 = _chapter_1().replace(
+            "## 1.4 本章小结",
+            "## 1.4 本章小结\n\n机制 `Commit`（`tx.go:144`）记录 46 条可解析路径。"
+            "清单共记录 3 条可解析调用路径。",
+        )
+        ch2 = _chapter_2() + "\n机制 `Commit`（`tx.go:144`）记录 48 条可解析路径。\n"
+        self.put("data/manuscript/ch1-test.md", ch1)
+        self.put("data/manuscript/ch2-test.md", ch2)
+        code, report = self.report()
+        self.assertEqual(code, 1)
+        codes = {item["code"] for item in report["violations"]}
+        self.assertIn("path-count-conflict", codes)
+        self.assertIn("path-count-mismatch", codes)
+
+    def test_generated_mechanism_group_and_entry_path_counts_do_not_conflict(self) -> None:
+        self.setup_clean()
+        generated = (
+            "机制 `Commit`（`tx.go:144`）记录 5 条可解析路径；同族机制分步："
+            "`Commit` 覆盖 2 条路径、2 跳；`Commit.write` 覆盖 3 条路径、2 跳。"
+        )
+        self.put(
+            "data/manuscript/ch1-test.md",
+            _chapter_1().replace("## 1.4 本章小结", "## 1.4 本章小结\n\n" + generated),
+        )
+        code, report = self.report()
+        self.assertEqual(code, 0, report["violations"])
+        self.assertNotIn("path-count-conflict", {item["code"] for item in report["violations"]})
+
+    def test_capital_sentence_boundary_is_not_broken_token_space(self) -> None:
+        self.setup_clean()
+        self.put(
+            "data/manuscript/ch1-test.md",
+            _chapter_1().replace(
+                "## 1.4 本章小结",
+                "## 1.4 本章小结\n\nCall Close(). Then return.",
+            ),
+        )
+        code, report = self.report()
+        self.assertEqual(code, 0, report["violations"])
+        self.assertNotIn("broken-token-space", {item["code"] for item in report["violations"]})
+
+    def test_private_type_exported_methods_and_prose_public_count_fail(self) -> None:
+        self.setup_clean()
+        inventory = _inventory()
+        inventory["packages"]["bolt"]["classes"].append(
+            _unit("pgids", 10, ["Len", "Less", "Swap"], public=False)
+        )
+        self.put("data/state/source-inventory.json", json.dumps(inventory))
+        text = (
+            _chapter_1()
+            .replace(
+                "| `helper` | 20 | 0 | internal |",
+                "| `helper` | 20 | 0 | internal |\n| `pgids` | 10 | 0 | ids |",
+            )
+            .replace(
+                "## 1.4 本章小结",
+                "## 1.4 本章小结\n\n`pgids` 的公开入口为 0 个。",
+            )
+        )
+        self.put("data/manuscript/ch1-test.md", text)
+        code, report = self.report()
+        self.assertEqual(code, 1)
+        messages = [
+            item["message"] for item in report["violations"] if item["code"] == "unit-public-count"
+        ]
+        self.assertTrue(any("pgids" in message for message in messages), messages)
+
+    def test_cross_chapter_ownership_claim_fails_against_declared_unit_owner(self) -> None:
+        self.setup_clean()
+        outline = {
+            "chapters": [
+                {
+                    "file": "ch1-test.md",
+                    "packages": {"bolt": {"key_classes": [{"name": "DB"}]}},
+                },
+                {
+                    "file": "ch2-test.md",
+                    "packages": {"cmd/bolt": {"key_classes": [{"name": "page"}]}},
+                },
+            ]
+        }
+        self.put("data/state/outline.json", json.dumps(outline))
+        text = _chapter_1().replace(
+            "## 1.4 本章小结",
+            "## 1.4 本章小结\n\n落点 `DB.page`（第2章）与 `page`（第2章）。",
+        )
+        self.put("data/manuscript/ch1-test.md", text)
+        code, report = self.report()
+        self.assertEqual(code, 1)
+        ownership = [
+            item["message"] for item in report["violations"] if item["code"] == "ownership-mismatch"
+        ]
+        self.assertTrue(any("DB.page" in message for message in ownership), ownership)
+
+    def test_self_reference_broken_space_delimiter_and_zero_count_question_fail(self) -> None:
+        self.setup_clean()
+        text = _chapter_1().replace(
+            "## 1.4 本章小结",
+            "## 1.4 本章小结\n\n`NewMain` 是 `NewMain` 的公开入口。\n"
+            "见 `db.meta(). freelist`。\n"
+            "半句（未闭合。\n"
+            "失败入口 0 个、不变量 0 条，请各举一例。",
+        )
+        self.put("data/manuscript/ch1-test.md", text)
+        code, report = self.report()
+        self.assertEqual(code, 1)
+        codes = {item["code"] for item in report["violations"]}
+        for expected in (
+            "self-reference",
+            "broken-token-space",
+            "unbalanced-delimiter",
+            "impossible-exercise",
+        ):
+            self.assertIn(expected, codes)
+
+    def test_diagram_step_symbol_and_type_coordinate_mismatch_fail(self) -> None:
+        self.setup_clean()
+        inventory = _inventory()
+        inventory["packages"]["bolt"]["classes"].append(
+            {**_unit("DB", 60, ["Open"]), "rel": "db.go", "file": "db.go"}
+        )
+        self.put("data/state/source-inventory.json", json.dumps(inventory))
+        self._source_book({"demo.go": "package demo\n\nfunc Stats() {}\n"})
+        block = (
+            "Commit 主路径与条件分支：\n"
+            "入口：Commit（demo.go:1）\n"
+            "  ▼ [第 1 步] s.Add（demo.go:1）\n"
+            "  ▼ [第 2 步] DB.page（demo.go:1）"
+        )
+        text = _chapter_1() + self._diagram(
+            "如图 1-9 所示，1 条关键调用路径按起止顺序列出。",
+            "梳理 Commit 主路径与条件分支",
+            block,
+        )
+        self.put("data/manuscript/ch1-test.md", text)
+        code, report = self.report()
+        self.assertEqual(code, 1)
+        messages = [
+            item["message"]
+            for item in report["violations"]
+            if item["code"] == "diagram-coordinate-symbol"
+        ]
+        self.assertTrue(any("Add" in message for message in messages), messages)
+        self.assertTrue(any("DB.page" in message for message in messages), messages)
+
+    def test_member_name_ending_in_owner_name_is_not_a_self_reference(self) -> None:
+        self.setup_clean()
+        text = _chapter_1().replace(
+            "## 1.4 本章小结",
+            "## 1.4 本章小结\n\n`Node.Split` 是 `Node` 的公开入口，定义于 `Node.go:2`。",
+        )
+        self.put("data/manuscript/ch1-test.md", text)
+        code, report = self.report()
+        self.assertEqual(code, 0, report["violations"])
+        self.assertNotIn("self-reference", {item["code"] for item in report["violations"]})
+
+    def test_total_path_sentence_after_semicolon_is_not_a_mechanism_path_claim(self) -> None:
+        book_claims = importlib.import_module("lib.book_claims")
+        rows = [
+            (
+                "ch1-test.md",
+                1,
+                "关键流程从 `run`（`a.go:1`）经 1 跳到 `deserialize`（`b.rs:27`）；"
+                "清单共记录 31 条可解析调用路径。",
+            ),
+            (
+                "ch2-test.md",
+                2,
+                "关键流程从 `get`（`b.go:2`）经 1 跳到 `deserialize`（`b.rs:27`）；"
+                "清单共记录 10 条可解析调用路径。",
+            ),
+        ]
+        claims = book_claims._chapter_path_counts(rows)
+        keys = [
+            key for key, _name, _count, _line in [row for rows_ in claims.values() for row in rows_]
+        ]
+        self.assertFalse(any(key.startswith("deserialize@") for key in keys), keys)
+
+    def test_bare_entry_symbol_at_its_own_method_is_not_a_type_file_mismatch(self) -> None:
+        self.setup_clean()
+        inventory = _inventory()
+        inventory["packages"]["bolt"]["classes"].append(
+            {**_unit("Stats", 10, ["Add"]), "rel": "db.go", "file": "db.go"}
+        )
+        self.put("data/state/source-inventory.json", json.dumps(inventory))
+        self._source_book(
+            {
+                "bucket.go": (
+                    "package demo\n\n"
+                    "func (b *Bucket) Stats() {\n  b.Add()\n}\n"
+                    "func (b *Bucket) Add() {}\n"
+                ),
+                "db.go": "package demo\n\ntype Stats struct{}\n",
+            }
+        )
+        block = (
+            "Stats 主路径与条件分支：\n"
+            "入口：Stats（bucket.go:3）\n"
+            "  ▼ [第 1 步] Bucket.Add（bucket.go:4）"
+        )
+        text = _chapter_1() + self._diagram(
+            "如图 1-9 所示，1 条关键调用路径按起止顺序列出。",
+            "梳理 Stats 主路径与条件分支",
+            block,
+        )
+        self.put("data/manuscript/ch1-test.md", text)
+        code, report = self.report()
+        self.assertNotIn(
+            "diagram-coordinate-symbol", {item["code"] for item in report["violations"]}
+        )
 
     def test_no_inventory_skips_cleanly(self) -> None:
         code, report = self.report()

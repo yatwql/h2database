@@ -73,8 +73,6 @@ class TestSourceFreshnessHelpers(FixtureCase):
         self.assertNotEqual(a, sfc._claim_key("ch2.md", "MVMap", "open"))
 
 
-
-
 class PrefixFallbackTest(unittest.TestCase):
     """An unconfigured package prefix is named as unknown, not left empty."""
 
@@ -106,7 +104,9 @@ class SourceFreshnessErrorPaths(FixtureCase):
         missing.source_version.return_value = "unknown"
         with mock.patch.object(sfc._config, "current", return_value=missing):
             self.assertEqual(sfc.get_project_version(), "unknown")
-        with mock.patch.object(sfc._config, "current", side_effect=sfc._config.ConfigError("no source")):
+        with mock.patch.object(
+            sfc._config, "current", side_effect=sfc._config.ConfigError("no source")
+        ):
             self.assertEqual(sfc.get_project_version(), "unknown")
 
     def test_an_unreadable_inventory_reads_as_empty(self):
@@ -160,8 +160,10 @@ class SourceFreshnessErrorPaths(FixtureCase):
         index = {"Constants": [body]}
         stale = sfc.MemberClaim("ch1.md", 1, "Constants", "TIMEOUT")
         fresh = sfc.MemberClaim("ch1.md", 2, "Constants", "LIMIT")
-        self.assertEqual([claim.member for claim, _rel in sfc.verify_member_claims([stale, fresh], index)],
-                         ["TIMEOUT"])
+        self.assertEqual(
+            [claim.member for claim, _rel in sfc.verify_member_claims([stale, fresh], index)],
+            ["TIMEOUT"],
+        )
 
     def test_a_member_of_an_unknown_class_is_skipped(self):
         sfc = self.sfc()
@@ -258,23 +260,28 @@ class MemberClaimCoverageTest(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
-        self.mod = _fixture.load_module(_fixture.build_book(self.tmp.name), 'source_refs')
+        self.mod = _fixture.load_module(_fixture.build_book(self.tmp.name), "source_refs")
 
     def test_a_class_with_two_files_is_not_judged(self):
-        claim = self.mod.SymbolClaim('ch1.md', 1, 'Dup', 'run')
-        self.assertEqual(self.mod.verify_symbol_claims([claim], {'Dup': ['a/Dup.java', 'b/Dup.java']}), [])
+        claim = self.mod.SymbolClaim("ch1.md", 1, "Dup", "run")
+        self.assertEqual(
+            self.mod.verify_symbol_claims([claim], {"Dup": ["a/Dup.java", "b/Dup.java"]}), []
+        )
 
     def test_member_claims_are_read_from_prose_not_from_fences(self):
-        path = os.path.join(self.tmp.name, 'ch1.md')
-        with open(path, 'w', encoding='utf-8') as fh:
-            fh.write('`Widget.limit` 是上限。\n\n```java\n`Widget.other`\n```\n')
-        names = [(c.class_name, c.member) for c in self.mod.extract_member_claims(['ch1.md'], docs_dir=self.tmp.name)]
-        self.assertEqual(names, [('Widget', 'limit')])
+        path = os.path.join(self.tmp.name, "ch1.md")
+        with open(path, "w", encoding="utf-8") as fh:
+            fh.write("`Widget.limit` 是上限。\n\n```java\n`Widget.other`\n```\n")
+        names = [
+            (c.class_name, c.member)
+            for c in self.mod.extract_member_claims(["ch1.md"], docs_dir=self.tmp.name)
+        ]
+        self.assertEqual(names, [("Widget", "limit")])
 
     def test_an_unreadable_class_file_is_skipped(self):
-        claim = self.mod.MemberClaim('ch1.md', 1, 'Gone', 'limit')
-        missing = os.path.join(self.tmp.name, 'gone', 'Gone.java')
-        self.assertEqual(self.mod.verify_member_claims([claim], {'Gone': [missing]}), [])
+        claim = self.mod.MemberClaim("ch1.md", 1, "Gone", "limit")
+        missing = os.path.join(self.tmp.name, "gone", "Gone.java")
+        self.assertEqual(self.mod.verify_member_claims([claim], {"Gone": [missing]}), [])
 
 
 class MissingChapterClaimTest(unittest.TestCase):
@@ -283,10 +290,161 @@ class MissingChapterClaimTest(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
-        self.mod = _fixture.load_module(_fixture.build_book(self.tmp.name), 'source_refs')
+        self.mod = _fixture.load_module(_fixture.build_book(self.tmp.name), "source_refs")
 
     def test_a_missing_chapter_is_skipped(self):
-        self.assertEqual(self.mod.extract_member_claims(['nope.md'], docs_dir=self.tmp.name), [])
+        self.assertEqual(self.mod.extract_member_claims(["nope.md"], docs_dir=self.tmp.name), [])
+
+
+class ArtifactClassIndexTest(unittest.TestCase):
+    """Dependency/build trees never enter the source-ref class index."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.root = os.path.join(self.tmp.name, "source")
+        os.makedirs(os.path.join(self.root, ".venv", "lib", "python3.13", "site-packages", "PIL"))
+        with open(
+            os.path.join(
+                self.root, ".venv", "lib", "python3.13", "site-packages", "PIL", "Image.py"
+            ),
+            "w",
+            encoding="utf-8",
+        ) as fh:
+            fh.write("class Image:\n    pass\n")
+        for rel in (
+            "src/Widget.java",
+            "build/lib/src/Widget.java",
+            "node_modules/dep/Widget.java",
+        ):
+            path = os.path.join(self.root, rel)
+            os.makedirs(os.path.dirname(path), exist_ok=True)
+            with open(path, "w", encoding="utf-8") as fh:
+                fh.write("class Widget {}\n")
+        self.mod = _fixture.load_module(_fixture.build_book(self.tmp.name), "source_refs")
+        with mock.patch.object(self.mod, "suffixes", return_value=[".py", ".java"]):
+            self.index = self.mod.build_class_index(self.root)
+
+    def test_virtualenvs_and_build_copies_are_not_indexed(self):
+        self.assertEqual(list(self.index), ["Widget"])
+        self.assertEqual(self.index["Widget"], [os.path.join(self.root, "src", "Widget.java")])
+
+    def test_a_claim_against_a_pruned_dependency_class_is_not_a_failure(self):
+        claim = self.mod.SymbolClaim("ch1.md", 1, "Image", "open")
+        self.assertEqual(self.mod.verify_symbol_claims([claim], self.index), [])
+
+
+class JavaMemberClaimResolutionTest(unittest.TestCase):
+    """Overloaded/static members resolve against the named class's declarations."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.src = os.path.join(self.tmp.name, "src")
+        os.makedirs(self.src, exist_ok=True)
+        path = os.path.join(self.src, "Set.java")
+        with open(path, "w", encoding="utf-8") as fh:
+            fh.write(
+                "public class Set {\n"
+                "    public static final int UNBOUNDED = 1;\n"
+                "    public static void open() {}\n"
+                "    public void open(int value) {}\n"
+                "}\n"
+            )
+        self.mod = _fixture.load_module(_fixture.build_book(self.tmp.name), "source_refs")
+        self.index = {"Set": [path]}
+
+    def test_overloaded_and_static_symbols_resolve(self):
+        fresh = self.mod.SymbolClaim("ch1.md", 1, "Set", "open")
+        stale = self.mod.SymbolClaim("ch1.md", 2, "Set", "remove")
+        broken = self.mod.verify_symbol_claims([fresh, stale], self.index)
+        self.assertEqual([claim.method for claim, _rel in broken], ["remove"])
+
+    def test_static_field_claims_resolve_while_absent_members_fail(self):
+        fresh = self.mod.MemberClaim("ch1.md", 1, "Set", "UNBOUNDED")
+        stale = self.mod.MemberClaim("ch1.md", 2, "Set", "MISSING")
+        broken = self.mod.verify_member_claims([fresh, stale], self.index)
+        self.assertEqual([claim.member for claim, _rel in broken], ["MISSING"])
+
+    def test_java_enum_values_and_record_accessors_are_implicit_members(self):
+        enum_path = os.path.join(self.src, "CompressionType.java")
+        with open(enum_path, "w", encoding="utf-8") as fh:
+            fh.write("public enum CompressionType {\n    NONE,\n    GZIP\n}\n")
+        record_path = os.path.join(self.src, "Point.java")
+        with open(record_path, "w", encoding="utf-8") as fh:
+            fh.write("public record Point(int x, int y) {}\n")
+        index = {"CompressionType": [enum_path], "Point": [record_path]}
+        claims = [
+            self.mod.SymbolClaim("ch1.md", 1, "CompressionType", "values"),
+            self.mod.SymbolClaim("ch1.md", 2, "CompressionType", "stream"),
+            self.mod.SymbolClaim("ch1.md", 3, "Point", "x"),
+            self.mod.SymbolClaim("ch1.md", 4, "Point", "z"),
+        ]
+        broken = self.mod.verify_symbol_claims(claims, index)
+        self.assertEqual(
+            [(claim.class_name, claim.method) for claim, _rel in broken],
+            [("CompressionType", "stream"), ("Point", "z")],
+        )
+
+
+class PythonClassMemberIndexTest(unittest.TestCase):
+    """Python class names resolve to their file and members are judged per class."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.src = os.path.join(self.tmp.name, "src")
+        os.makedirs(self.src, exist_ok=True)
+        self.path = os.path.join(self.src, "widget.py")
+        with open(self.path, "w", encoding="utf-8") as fh:
+            fh.write(
+                "class Widget:\n"
+                "    LIMIT = 2\n"
+                "    def __init__(self):\n"
+                "        self.state = 1\n"
+                "    def run(self):\n"
+                "        return 1\n\n"
+                "class Other:\n"
+                "    def other(self):\n"
+                "        return 2\n"
+            )
+        self.mod = _fixture.load_module(_fixture.build_book(self.tmp.name), "source_refs")
+        with mock.patch.object(self.mod, "suffixes", return_value=[".py"]):
+            self.index = self.mod.build_class_index(self.src)
+
+    def test_the_index_carries_python_class_names_and_file_stems(self):
+        self.assertEqual(self.index["Widget"], [self.path])
+        self.assertEqual(self.index["Other"], [self.path])
+        self.assertEqual(self.index["widget"], [self.path])
+
+    def test_symbol_claims_check_the_named_class_members(self):
+        good = self.mod.SymbolClaim("ch1.md", 1, "Widget", "run")
+        other = self.mod.SymbolClaim("ch1.md", 2, "Widget", "other")
+        broken = self.mod.verify_symbol_claims([good, other], self.index)
+        self.assertEqual([claim.method for claim, _rel in broken], ["other"])
+
+    def test_member_claims_include_attributes_and_methods_of_the_class(self):
+        claims = [
+            self.mod.MemberClaim("ch1.md", 1, "Widget", "LIMIT"),
+            self.mod.MemberClaim("ch1.md", 2, "Widget", "state"),
+            self.mod.MemberClaim("ch1.md", 3, "Widget", "other"),
+        ]
+        broken = self.mod.verify_member_claims(claims, self.index)
+        self.assertEqual([claim.member for claim, _rel in broken], ["other"])
+
+    def test_member_claims_ignore_python_file_suffixes(self):
+        chapter = os.path.join(self.tmp.name, "ch1.md")
+        with open(chapter, "w", encoding="utf-8") as fh:
+            fh.write("`Widget.py` 是文件名。\n")
+        with mock.patch.object(self.mod, "suffixes", return_value=[".py"]):
+            self.assertEqual(self.mod.extract_member_claims(["ch1.md"], docs_dir=self.tmp.name), [])
+
+    def test_member_drift_uses_the_member_key(self):
+        claim = self.mod.MemberClaim("ch1.md", 3, "Widget", "missing")
+        full = self.mod.MemberClaim("ch1.md", 3, "Widget", "missing")
+        baseline = {"accepted": [self.mod._claim_key(full.doc_file, full.class_name, full.member)]}
+        new, known = self.mod.split_drift([(claim, "widget.py")], baseline)
+        self.assertEqual((len(new), len(known)), (0, 1))
 
 
 if __name__ == "__main__":

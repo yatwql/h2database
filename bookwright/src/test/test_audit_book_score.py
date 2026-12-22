@@ -262,6 +262,48 @@ class BookScoreTest(unittest.TestCase):
         self.assertNotIn("test_function_count", findings)
         self.assertIn("src.test", findings)
 
+    def test_a_production_module_named_test_star_is_not_contamination(self):
+        root = self.build("test-module", [], None, {})
+        module = _fixture.load_module(root, "book_score")
+        packages = {
+            "src.pkg": {
+                "path": "src/pkg",
+                "classes": [
+                    {
+                        "name": "run",
+                        "kind": "function",
+                        "public": True,
+                        "file": "test_runner.py",
+                        "rel": "src/pkg/test_runner.py",
+                        "api": ["run"],
+                        "api_lines": {"run": 4},
+                    }
+                ],
+            }
+        }
+        text = (
+            "`src/pkg/test_runner.py:4` 与 `test_runner` 是生产模块；"
+            "另见 `tests/leak.py`。\n"
+            "```python\n# 摘录里的路径：src/test/tools/\n```\n"
+        )
+        findings = module._test_contamination(text, packages)
+        self.assertNotIn("test_runner", findings)
+        self.assertNotIn("test_runner.py", findings)
+        self.assertNotIn("src/pkg/test_runner.py", findings)
+        self.assertNotIn("src/test/tools/", findings)
+        self.assertIn("tests/leak.py", findings)
+
+    def test_contamination_ignores_sql_table_access_comments(self):
+        root = self.build("sql-table", [], None, {})
+        module = _fixture.load_module(root, "book_score")
+        findings = module._test_contamination(
+            "-- /* public.test.tableScan */\n-- /* public.test.idx_name */\n另见 `foo.test.ts`。",
+            {},
+        )
+        self.assertNotIn("public.test.tableScan", findings)
+        self.assertNotIn("public.test.idx", findings)
+        self.assertIn("foo.test.ts", findings)
+
     def test_no_inventory_is_graceful(self):
         entries = [("ch1", "org.example"), ("ch2", "org.example.core")]
         inventory = _inventory(2)

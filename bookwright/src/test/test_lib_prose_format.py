@@ -61,7 +61,9 @@ class ProseFormatTest(unittest.TestCase):
         self.assertGreaterEqual(out.count("。"), 2)
 
     def test_long_paragraph_splits_at_sentences_and_list_endings_are_consistent(self):
-        sentences = "".join(f"第{i}句说明这个机制的状态归属与调用顺序，不能跨越源码边界推断。" for i in range(12))
+        sentences = "".join(
+            f"第{i}句说明这个机制的状态归属与调用顺序，不能跨越源码边界推断。" for i in range(12)
+        )
         out = _prose_format.normalize_markdown(sentences, paragraph_limit=120)
         blocks = [b for b in out.split("\n\n") if b.strip()]
         self.assertGreater(len(blocks), 1)
@@ -95,6 +97,50 @@ class ProseFormatTest(unittest.TestCase):
         text = "跨章衔接详见第2章《示例，标题：子标题》中的说明，以及 `src/a.go:3` 的坐标。"
         out = _prose_format.split_sentences(text)
         self.assertIn("第2章《示例，标题：子标题》", out)
+
+    def test_call_chain_dot_is_not_a_sentence_stop_or_a_space(self):
+        text = (
+            "随后 db.mmap 映射、newFreelist 建表并 db.freelist.read(db.page(db.meta().freelist)) "
+            "读入空闲页，再继续核对页映射与事务状态。"
+        )
+        out = _prose_format.normalize_markdown(text)
+        self.assertIn("db.meta().freelist", out)
+        self.assertNotIn("db.meta(). freelist", out)
+        repaired = _prose_format.normalize_markdown(
+            "随后 db.freelist.read(db.page(db.meta(). freelist)) 读入空闲页，并核对页映射。"
+        )
+        self.assertIn("db.meta().freelist", repaired)
+        self.assertNotIn("db.meta(). freelist", repaired)
+
+    def test_enumeration_and_colon_marks_do_not_become_sentence_periods(self):
+        text = "本章范围包含 `A`、`B`、`C` 三类职责：读取、写入与清理，并在超过阈值时切分、回收与重排。"
+        out = _prose_format.split_sentences(text, limit=14)
+        self.assertIn("`A`、`B`、`C`", out)
+        self.assertIn("职责：读取、写入与清理", out)
+        self.assertNotIn("。`B`", out)
+        self.assertNotIn("。读取", out)
+
+    def test_call_dot_repair_keeps_a_sentence_boundary_before_a_capital(self):
+        text = "Call Close(). Then return."
+        self.assertEqual(_prose_format.repair_call_dots(text), text)
+        self.assertEqual(
+            _prose_format.repair_call_dots("db.meta(). freelist"), "db.meta().freelist"
+        )
+
+    def test_common_sentence_opener_may_start_a_split_sentence(self):
+        text = "说明入口如何读取配置并在超过阈值或超出预算时切分回收，在运行时入口保持不可变。"
+        out = _prose_format.split_sentences(text, limit=20)
+        self.assertNotEqual(out, text)
+        self.assertIn("在运行时入口保持不可变。", out)
+
+    def test_continuation_clause_is_not_split_into_a_dangling_sentence(self):
+        text = (
+            "它调用 c.bucket.pageNode(pgid) 得到 p，再沿 c.stack 回退到父节点并更新遍历位置，"
+            "然后返回下一个键值对。"
+        )
+        out = _prose_format.split_sentences(text, limit=18)
+        self.assertNotIn("得到 p。", out)
+        self.assertIn("再沿 c.stack", out)
 
     def test_prose_sentences_treat_each_list_item_as_its_own_unit(self):
         text = "\n".join(

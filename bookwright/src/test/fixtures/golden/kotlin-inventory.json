@@ -111,7 +111,7 @@
      "steps": [
       {
        "call": "Registry.lookup",
-       "line": 22,
+       "line": 25,
        "rel": "src/main/kotlin/com/example/Widget.kt"
       }
      ]

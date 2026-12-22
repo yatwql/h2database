@@ -993,7 +993,7 @@ class BranchEdgeAuditTest(FixtureCase):
             "source_roots",
             return_value=[{"path": "."}, {"path": "src/pkg"}],
         ):
-            self.assertEqual(module.source_names(), ("src",))
+            self.assertEqual(module.source_names(), ())
 
     def test_duplicate_patterns_ignores_two_copies_in_one_file(self):
         module = importlib.import_module("audit.check_architecture")

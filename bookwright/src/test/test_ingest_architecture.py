@@ -14,7 +14,7 @@ TAGS = ("layer:ingest", "tier:fast")
 _fixture.ensure_tools_path()
 
 from ingest import architecture  # noqa: E402
-from lib import _mdfigures, _mdutil  # noqa: E402
+from lib import _asciilayout, _mdfigures, _mdutil  # noqa: E402
 
 
 def unit(name: str, lines: int, methods: int = 1, rel: str = "", kind: str = "type") -> dict:
@@ -245,6 +245,31 @@ class DeterminismAndWidthTest(unittest.TestCase):
             architecture.call_flow_figure(packages, width=100).ascii,
             architecture.call_flow_figure(shuffled, width=100).ascii,
         )
+
+    def test_a_long_row_never_splits_a_coordinate_or_inline_code_token(self):
+        text = (
+            "  ├─ [仅条件或失败路径进入：row in reversed(rows)] _mdfigures.omission_rows"
+            "（manuscript/figure_provenance.py:463）"
+        )
+        inline = "- **调用主线**：`apply`（第2章）→ `SourceDeclarations.of_book`（第2章）"
+        for width in (60, 80, 100):
+            lines = _asciilayout._wrap(text, width)
+            self.assertTrue(
+                any("manuscript/figure_provenance.py:463" in line for line in lines), lines
+            )
+            self.assertTrue(all(_mdutil.display_width(line) <= width for line in lines), lines)
+            inline_lines = _asciilayout._wrap(inline, width)
+            self.assertTrue(any("`SourceDeclarations.of_book`" in line for line in inline_lines))
+
+    def test_adjacent_protected_tokens_wider_than_the_row_still_wrap(self):
+        # Their union is wider than the row: merging them into one span used to make
+        # `_wrap` break before `start` without moving it, looping forever.
+        self.assertEqual(_asciilayout._wrap("`foo`Bar", 6), ["`foo`", "Bar"])
+        self.assertEqual(_asciilayout._wrap("foo()bar()", 6), ["foo()", "bar()"])
+        for text in ("`foo`Bar", "foo()bar()"):
+            lines = _asciilayout._wrap(text, 6)
+            self.assertEqual("".join(lines), text)
+            self.assertTrue(all(_mdutil.display_width(line) <= 6 for line in lines), lines)
 
     def test_every_line_stays_inside_the_display_column_budget(self):
         long_name = "pkg." + "很长的模块名称" * 6

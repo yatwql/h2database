@@ -204,9 +204,7 @@ class MultiHopMechanismTest(unittest.TestCase):
         for item in plan:
             self.assertNotIn("类型群", item["title"])
             self.assertNotIn("主导的类型群", item["title"])
-        bolt_titles = [
-            item["title"] for item in plan if item["packages"][0].startswith("bolt@")
-        ]
+        bolt_titles = [item["title"] for item in plan if item["packages"][0].startswith("bolt@")]
         self.assertTrue(bolt_titles)
         self.assertTrue(all(len(title) <= 32 for title in bolt_titles))
         self.assertFalse(any("协作的" in title for title in bolt_titles))
@@ -267,7 +265,7 @@ def _state_tree(root: str) -> None:
         "\treturn l\n"
         "}\n\n"
         "func (l *Ledger) release() {\n"
-        "\tif len(l.pending) > 8 { panic(\"pending overflow\") }\n"
+        '\tif len(l.pending) > 8 { panic("pending overflow") }\n'
         "\tl.pending = nil\n"
         "\tl.reindex()\n"
         "}\n\n"
@@ -316,9 +314,7 @@ class MechanismDossierTest(unittest.TestCase):
         starts = [row for row in rows if row["entry"] == "NewLedger"]
         self.assertTrue(starts)
         self.assertTrue(any(len(row.get("steps") or []) >= 2 for row in starts), starts)
-        evidence = design_sections.chapter_evidence(
-            {"demo": package}, [("demo", package)], {}
-        )
+        evidence = design_sections.chapter_evidence({"demo": package}, [("demo", package)], {})
         mechanisms = evidence["mechanisms"]
         self.assertTrue(mechanisms)
         dossier = next(
@@ -352,10 +348,7 @@ class MechanismDossierTest(unittest.TestCase):
                 {"call": "Tx.Check", "anchor": "tx.go:377"},
             ],
             "entry_body": (
-                "func (tx *Tx) Commit() {\n"
-                "  tx.write()\n"
-                "  if tx.db.StrictMode { tx.Check() }\n"
-                "}\n"
+                "func (tx *Tx) Commit() {\n  tx.write()\n  if tx.db.StrictMode { tx.Check() }\n}\n"
             ),
             "sinks": [],
         }
@@ -383,13 +376,9 @@ class MechanismDossierTest(unittest.TestCase):
             ],
             "paths": [],
         }
-        with_external = "\n".join(
-            architecture.architecture_figure({"pkg": info}, width=80).ascii
-        )
+        with_external = "\n".join(architecture.architecture_figure({"pkg": info}, width=80).ascii)
         without_external = "\n".join(
-            architecture.architecture_figure(
-                {"pkg": info}, width=80, include_external=False
-            ).ascii
+            architecture.architecture_figure({"pkg": info}, width=80, include_external=False).ascii
         )
         self.assertNotIn("外部依赖（pkg", without_external)
         self.assertIn("外部依赖（pkg", with_external)
@@ -626,7 +615,6 @@ class GeneratedTextIntegrityTest(unittest.TestCase):
         self.assertIn("§2.2 的候选单元表", api_text)
         self.assertIn("§2.3.3", api_text)
 
-
     def test_state_changes_extract_dotted_and_indexed_writes(self):
         text = (
             "func (tx *Tx) Commit() {\n"
@@ -741,6 +729,284 @@ class CCallPathTest(unittest.TestCase):
         self.assertEqual(by_entry["top"]["sink"], "leaf")
         self.assertGreaterEqual(by_entry["top"]["hops"], 2)
         self.assertIn("middle", [step["call"] for step in by_entry["top"]["steps"]])
+
+
+class MechanismStepNarrativeTest(unittest.TestCase):
+    def test_rule_comments_do_not_promote_a_previous_paragraph(self):
+        rows = _syntax.rule_rows(
+            [
+                (442, "Begin starts a new transaction.", False),
+                (443, "", False),
+                (444, "IMPORTANT: You must close read-only transactions after use.", False),
+            ],
+            _syntax.INVARIANT_WORDS,
+        )
+        self.assertEqual(len(rows), 1)
+        self.assertEqual(rows[0]["line"], 444)
+        self.assertTrue(rows[0]["text"].startswith("IMPORTANT: You must close"))
+        self.assertNotIn("Begin starts", rows[0]["text"])
+
+    def test_body_steps_carry_input_state_branch_and_cost(self):
+        body = (
+            "func (l *Ledger) release() error {\n"
+            "  if l.pending == nil { return nil }\n"
+            "  l.pending = nil\n"
+            "  if err := l.flush(); err != nil { l.rollback(); return err }\n"
+            "  return nil\n"
+            "}\n"
+        )
+        analysis = mechanism_dossier.analyze_body(body, "ledger.go:10", limit=8)
+        self.assertIn("l.pending", [row["target"] for row in analysis["changes"]])
+        self.assertTrue(any(row["call"] == "l.flush" for row in analysis["main"]))
+        self.assertTrue(any(row["call"] == "l.rollback" for row in analysis["conditional"]))
+        paragraph = design_fallbacks.body_step_paragraph(
+            analysis, label="Ledger.release", anchor="ledger.go:10", sinks="`Ledger.flush`"
+        )
+        for marker in ("输入侧", "状态变化写入", "条件", "落点", "代价"):
+            self.assertIn(marker, paragraph)
+        self.assertIn("ledger.go:13", paragraph)
+        self.assertTrue(paragraph.endswith("。"))
+
+    def test_core_mechanism_targets_cover_commit_and_rollback_entries(self):
+        packages = [
+            (
+                "demo",
+                {
+                    "lines": 200,
+                    "files": 1,
+                    "key_classes": [
+                        {
+                            "name": "Ledger",
+                            "kind": "type",
+                            "lines": 120,
+                            "importance": 3.0,
+                            "rel": "ledger.go",
+                            "api": ["Commit", "Rollback"],
+                            "api_lines": {"Commit": 10, "Rollback": 40},
+                        }
+                    ],
+                    "paths": [
+                        {
+                            "entry": "Commit",
+                            "entry_rel": "ledger.go",
+                            "entry_line": 10,
+                            "sink": "Ledger.write",
+                            "sink_rel": "ledger.go",
+                            "sink_line": 30,
+                            "hops": 1,
+                            "steps": [{"call": "Ledger.write", "rel": "ledger.go", "line": 12}],
+                            "broken_at": "",
+                        },
+                        {
+                            "entry": "Rollback",
+                            "entry_rel": "ledger.go",
+                            "entry_line": 40,
+                            "sink": "Ledger.release",
+                            "sink_rel": "ledger.go",
+                            "sink_line": 60,
+                            "hops": 1,
+                            "steps": [{"call": "Ledger.release", "rel": "ledger.go", "line": 42}],
+                            "broken_at": "",
+                        },
+                    ],
+                },
+            )
+        ]
+        bodies = {
+            "Ledger.Commit": ("func (l *Ledger) Commit() {\n  l.pending = nil\n  l.write()\n}\n"),
+            "Ledger.Rollback": (
+                "func (l *Ledger) Rollback() {\n  l.pending = nil\n  if l.err { l.release() }\n}\n"
+            ),
+        }
+        targets = design_sections.core_mechanism_targets(
+            packages,
+            limit=6,
+            excerpt_fn=lambda call, _anchor: bodies.get(call, ""),
+        )
+        symbols = [row["symbol"] for row in targets]
+        self.assertIn("Ledger.Commit", symbols)
+        self.assertIn("Ledger.Rollback", symbols)
+        paragraphs = design_fallbacks.core_mechanism_paragraphs(
+            {"core_mechanisms": targets}, limit=6
+        )
+        joined = "\n".join(paragraphs)
+        self.assertIn("Ledger.Commit", joined)
+        self.assertIn("Ledger.Rollback", joined)
+        self.assertIn("状态变化写入", joined)
+        commit = next(row for row in targets if row["symbol"] == "Ledger.Commit")
+        rollback = next(row for row in targets if row["symbol"] == "Ledger.Rollback")
+        self.assertEqual([step["call"] for step in commit["chain"]], ["Ledger.write"])
+        self.assertEqual([step["call"] for step in rollback["chain"]], ["Ledger.release"])
+
+    def test_core_mechanism_targets_cover_the_quality_demand_methods(self):
+        write_checks = importlib.import_module("lib.write_checks")
+        info = {
+            "lines": 120,
+            "files": 2,
+            "key_classes": [
+                {
+                    "name": "Ledger",
+                    "kind": "type",
+                    "lines": 80,
+                    "importance": 2.0,
+                    "rel": "ledger.go",
+                    "api": ["IsReadOnly", "Sub"],
+                    "api_lines": {"IsReadOnly": 10, "Sub": 20},
+                },
+                {
+                    "name": "Node",
+                    "kind": "type",
+                    "lines": 40,
+                    "importance": 1.0,
+                    "rel": "node.go",
+                    "api": ["validate", "write"],
+                    "api_lines": {"validate": 5, "write": 15},
+                },
+            ],
+            "paths": [],
+        }
+        packages = [("demo", info)]
+        demand = write_checks.core_method_demand({"demo": info})
+        self.assertTrue(demand)
+        targets = design_sections.core_mechanism_targets(
+            packages, limit=len(demand), excerpt_fn=lambda _call, _anchor: ""
+        )
+        covered = {row["method"] for row in targets}
+        for method in demand:
+            self.assertIn(method, covered)
+
+    def test_core_mechanism_targets_include_type_without_verb_named_methods(self):
+        packages = [
+            (
+                "demo",
+                {
+                    "lines": 80,
+                    "files": 1,
+                    "key_classes": [
+                        {
+                            "name": "Widget",
+                            "kind": "type",
+                            "lines": 50,
+                            "importance": 2.0,
+                            "rel": "widget.go",
+                            "api": ["render"],
+                            "api_lines": {"render": 5},
+                        }
+                    ],
+                    "paths": [],
+                },
+            )
+        ]
+        targets = design_sections.core_mechanism_targets(
+            packages, limit=6, excerpt_fn=lambda _call, _anchor: ""
+        )
+        self.assertTrue(
+            any(row["owner"] == "Widget" and row["method"] == "render" for row in targets)
+        )
+
+    def test_state_changes_exclude_equality_and_bare_local_calls(self):
+        self.assertEqual(
+            mechanism_dossier.state_changes("func f() { if tx.pending == nil { return } }"),
+            [],
+        )
+        self.assertEqual(
+            mechanism_dossier.state_changes("func f() { if tx.pending != nil { close(ch) } }"),
+            [],
+        )
+        self.assertEqual(
+            mechanism_dossier.state_changes("func f() { tx.pending = nil }"),
+            [{"target": "tx.pending", "operator": "="}],
+        )
+
+    def test_call_plan_classifies_python_if_else(self):
+        body = (
+            "def commit(self):\n"
+            "    self.write()\n"
+            "    if self.failed:\n"
+            "        self.rollback()\n"
+            "    else:\n"
+            "        self.finish()\n"
+        )
+        plan = mechanism_dossier.call_plan(body, limit=8)
+        self.assertEqual(plan["main"], ["self.write"])
+        self.assertIn("self.rollback", plan["conditional"])
+        self.assertIn("self.finish", plan["conditional"])
+        self.assertNotIn("self.rollback", plan["main"])
+        self.assertNotIn("self.finish", plan["main"])
+
+    def test_call_plan_handles_allman_multiline_signature_and_else(self):
+        go_body = (
+            "func (t *Tx) Commit(\n"
+            "    force bool,\n"
+            ") {\n"
+            "  t.write()\n"
+            "  if force {\n"
+            "    t.rollback()\n"
+            "  } else {\n"
+            "    t.flush()\n"
+            "  }\n"
+            "}\n"
+        )
+        go_plan = mechanism_dossier.call_plan(go_body, limit=8)
+        self.assertEqual(go_plan["main"], ["t.write"])
+        self.assertIn("t.rollback", go_plan["conditional"])
+        self.assertIn("t.flush", go_plan["conditional"])
+        c_body = "int top(int x)\n{\n  return obj.middle(x);\n}\n"
+        self.assertEqual(mechanism_dossier.call_plan(c_body, limit=8)["main"], ["obj.middle"])
+
+    def test_call_plan_keeps_multiline_go_condition_calls_conditional(self):
+        body = (
+            "func (t *Tx) Commit() {\n"
+            "  t.prepare()\n"
+            "  if err != nil &&\n"
+            "      t.dirty() {\n"
+            "    t.write()\n"
+            "  }\n"
+            "  t.finish()\n"
+            "}\n"
+        )
+        steps = mechanism_dossier.call_plan_steps(body, limit=8)
+        main = [row["call"] for row in steps["main"]]
+        conditional = [row["call"] for row in steps["conditional"]]
+        self.assertEqual(main, ["t.prepare", "t.finish"])
+        self.assertIn("t.dirty", conditional)
+        self.assertIn("t.write", conditional)
+        self.assertNotIn("t.dirty", main)
+        condition = next(
+            row["condition"] for row in steps["conditional"] if row["call"] == "t.write"
+        )
+        self.assertEqual(condition, "err != nil && t.dirty()")
+
+    def test_call_plan_keeps_c_unbraced_if_else_from_capturing_following_calls(self):
+        body = (
+            "int handle(int x)\n"
+            "{\n"
+            "  obj.prepare(x);\n"
+            "  if (x < 0) return -1;\n"
+            "  else return 0;\n"
+            "  obj.finish(x);\n"
+            "}\n"
+        )
+        steps = mechanism_dossier.call_plan_steps(body, limit=8)
+        main = [row["call"] for row in steps["main"]]
+        self.assertEqual(main, ["obj.prepare", "obj.finish"])
+
+    def test_path_steps_use_call_site_lines_not_declaration_lines(self):
+        with tempfile.TemporaryDirectory() as root:
+            _write(
+                root,
+                "flow/flow.c",
+                "static int leaf(int x) { return x + 1; }\n"
+                "int middle(int x) { return leaf(x); }\n"
+                "int top(int x) { return middle(x); }\n",
+            )
+            package = languages.get("c").analyze(root)["packages"]["flow"]
+        top = next(row for row in package["paths"] if row["entry"] == "top")
+        self.assertTrue(top["steps"])
+        step = top["steps"][0]
+        self.assertEqual(step["line"], 3)
+        self.assertEqual(top["steps"][1]["line"], 2)
+        self.assertEqual(top["sink_line"], 1)
 
 
 if __name__ == "__main__":

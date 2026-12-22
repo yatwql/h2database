@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import unittest
+from unittest import mock
 
 import _fixture
 
@@ -41,6 +42,45 @@ class SignpostTest(unittest.TestCase):
         owners = {"Widget": [3]}
         text = "第3章已经介绍 `Widget`，这里再引用一次。"
         self.assertEqual(_prereq.signpost_text(text, 1, owners), text)
+
+    def test_a_unit_name_that_collides_with_a_package_name_is_not_signposted(self):
+        inventory = {
+            "packages": {
+                "manuscript": {"classes": [{"name": "audit"}, {"name": "WidgetEngine"}]},
+                "audit": {"classes": [{"name": "EvidenceIndex"}]},
+            }
+        }
+        mapping = {"ch1.md": ["manuscript"], "ch2.md": ["audit"]}
+        numbering = {"ch1.md": [1], "ch2.md": [2]}
+        with (
+            mock.patch.object(_prereq, "inventory", return_value=inventory),
+            mock.patch.object(_prereq._config, "chapter_packages", return_value=mapping),
+            mock.patch.object(_prereq._config, "chapter_numbering", return_value=numbering),
+        ):
+            owners = _prereq.owner_map()
+        self.assertNotIn("audit", owners)
+        self.assertEqual(owners["WidgetEngine"], [1])
+        self.assertEqual(owners["EvidenceIndex"], [2])
+
+    def test_a_unit_owned_by_two_chapters_records_both_owners(self):
+        inventory = {
+            "packages": {
+                "one": {"classes": [{"name": "SharedType"}]},
+                "two": {"classes": [{"name": "SharedType"}]},
+            }
+        }
+        mapping = {"ch1.md": ["one"], "ch2.md": ["two"]}
+        numbering = {"ch1.md": [1], "ch2.md": [2]}
+        with (
+            mock.patch.object(_prereq, "inventory", return_value=inventory),
+            mock.patch.object(_prereq._config, "chapter_packages", return_value=mapping),
+            mock.patch.object(_prereq._config, "chapter_numbering", return_value=numbering),
+        ):
+            owners = _prereq.owner_map()
+        self.assertEqual(owners["SharedType"], [1, 2])
+        self.assertEqual(
+            _prereq.signpost_text("引用 `SharedType`。", 1, owners), "引用 `SharedType`。"
+        )
 
 
 if __name__ == "__main__":

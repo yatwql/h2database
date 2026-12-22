@@ -126,6 +126,25 @@ class CallPathExtraTest(unittest.TestCase):
         entry = next(row for row in rows if row["entry_line"] == 3)
         self.assertEqual((entry["sink"], entry["hops"]), ("Z.finish", 2))
 
+    def test_duplicate_method_in_another_package_prefers_the_caller_package(self):
+        modules = {
+            "bolt": _module(
+                "bolt",
+                [
+                    _unit("node", "node.go", 161),
+                    _unit("page", "page.go", 30, "leafPageElement"),
+                ],
+                [_row("read", 161, "page.leafPageElement", 10, "node.go")],
+            ),
+            "cmd/bolt": _module(
+                "cmd/bolt",
+                [_unit("page", "cmd/bolt/main.go", 1494, "leafPageElement")],
+                [],
+            ),
+        }
+        rows = _base.resolve_paths(modules, "bolt")
+        self.assertEqual(rows[0]["sink_rel"], "page.go")
+
 
 class CoordinatePathExtraTest(unittest.TestCase):
     def test_a_dotdot_prefixed_directory_inside_the_root_stays_relative(self):
@@ -147,6 +166,13 @@ class FirstSentenceExtraTest(unittest.TestCase):
         self.assertEqual(
             _base.first_sentence("e.g. this works. Next sentence."),
             "e.g. this works.",
+        )
+
+    def test_an_abbreviation_dot_inside_parentheses_does_not_end_the_sentence(self):
+        text = "A glossary candidate (vs. heading/noise) for terms. Next sentence."
+        self.assertEqual(
+            _base.first_sentence(text),
+            "A glossary candidate (vs. heading/noise) for terms.",
         )
 
     def test_a_non_positive_limit_returns_nothing(self):
@@ -210,6 +236,25 @@ class LexicalExtraTest(unittest.TestCase):
             _syntax.first_quoted('throw new Error("a \\"b\\" c");'),
             'a \\"b\\" c',
         )
+
+
+class UnitApiCountTest(unittest.TestCase):
+    def test_every_public_entry_and_line_survives_serialisation(self):
+        names = [f"method{index:02d}" for index in range(30)]
+        unit = _base.Unit(
+            name="Wide",
+            file="wide.py",
+            lines=40,
+            public=True,
+            kind="type",
+            api=list(reversed(names)),
+            api_lines={name: index + 2 for index, name in enumerate(names)},
+        )
+        payload = unit.as_dict()
+        self.assertEqual(payload["api"], names)
+        self.assertEqual(len(payload["api_lines"]), 30)
+        self.assertEqual(payload["public_methods"], 30)
+        self.assertEqual(payload["public_methods"], len(payload["api"]))
 
 
 if __name__ == "__main__":

@@ -56,6 +56,17 @@ class ProseDedupeTest(unittest.TestCase):
         self.assertNotIn(sentence, "\n".join(second))
         self.assertIn("## 2.1 模块版图", "\n".join(second))
 
+    def test_unique_trailing_sentence_survives_a_dropped_repeat(self):
+        seen: set[str] = set()
+        repeat = "重复的章节开场句指向 `DB` 的事务入口与数据文件实现。"
+        first = _prose_dedupe.dedupe_markdown_lines([repeat], seen=seen)
+        second = _prose_dedupe.dedupe_markdown_lines(
+            [repeat + "在 `DB` 中，写入先落日志。"], seen=seen
+        )
+        self.assertIn(repeat, "\n".join(first))
+        self.assertNotIn(repeat, "\n".join(second))
+        self.assertIn("在 `DB` 中，写入先落日志。", "\n".join(second))
+
     def test_multiline_fence_blocks_do_not_hide_later_prose(self):
         lines = [
             "```go\nfunc Open() {}\n```",
@@ -126,6 +137,59 @@ class ProseDedupeTest(unittest.TestCase):
         self.assertIn("作为数据结构说明的支撑图", out_first)
         self.assertIn("如图 2-2 所示", out_second)
         self.assertNotIn("作为数据结构说明的支撑图", out_second)
+
+    def test_dropping_a_leading_repeat_does_not_leave_a_dangling_clause(self):
+        line = (
+            "读 `bolt` 的 23 个生产文件时，先看机制叙事里的主调用链，再按项目内依赖与调用坐标下钻。"
+        )
+        seen: set[str] = set()
+        first = _prose_dedupe.dedupe_markdown_lines([line], seen=seen)
+        second = _prose_dedupe.dedupe_markdown_lines([line], seen=seen)
+        self.assertIn("主调用链", "\n".join(first))
+        self.assertNotIn("再按项目内依赖与调用坐标下钻。", "\n".join(second))
+
+    def test_dropped_continuation_fragment_is_not_added_to_seen(self):
+        repeat = "这是前文已经出现过的重复句子用来触发去重逻辑进入集合。"
+        fragment = "再按项目内依赖关系与调用坐标逐层下钻核对实现。"
+        seen: set[str] = set()
+        first = _prose_dedupe.dedupe_markdown_lines([repeat], seen=seen)
+        second = _prose_dedupe.dedupe_markdown_lines([repeat + fragment], seen=seen)
+        self.assertIn(repeat, "\n".join(first))
+        self.assertNotIn(fragment, "\n".join(second))
+        self.assertNotIn(_prose_dedupe.sentence_key(fragment), seen)
+        third = _prose_dedupe.dedupe_markdown_lines([fragment], seen=seen)
+        self.assertIn(fragment, "\n".join(third))
+
+    def test_dropped_repeat_does_not_suppress_later_unique_clauses(self):
+        repeat = "这是前文已经出现过的重复句子用来触发去重逻辑进入集合。"
+        fragment = "再按项目内依赖关系与调用坐标逐层下钻核对实现。"
+        unique_a = "这里记录一个全新的状态机切换规则与失败回退顺序。"
+        unique_b = "并且补充一个新的不变量约束与恢复路径的详细说明。"
+        seen: set[str] = set()
+        first = _prose_dedupe.dedupe_markdown_lines([repeat], seen=seen)
+        second = _prose_dedupe.dedupe_markdown_lines(
+            [repeat + fragment + unique_a + unique_b], seen=seen
+        )
+        joined = "\n".join(second)
+        self.assertIn(repeat, "\n".join(first))
+        self.assertNotIn(repeat, joined)
+        self.assertIn(unique_a, joined)
+        self.assertIn(unique_b, joined)
+
+    def test_short_whole_line_repeat_is_dropped_across_chapters(self):
+        seen: set[str] = set()
+        line = "本章源码清单未记录可解析的生产调用路径。"
+        first = _prose_dedupe.dedupe_markdown_lines([line], seen=seen)
+        second = _prose_dedupe.dedupe_markdown_lines([line], seen=seen)
+        self.assertIn(line, "\n".join(first))
+        self.assertNotIn(line, "\n".join(second))
+
+    def test_protected_coordinate_line_survives_cross_chapter_whole_line_dedupe(self):
+        seen: set[str] = set()
+        line = "`DB.Open`（`db.go:20`）记录的数据文件打开边界。"
+        _prose_dedupe.dedupe_markdown_lines([line], seen=seen)
+        second = _prose_dedupe.dedupe_markdown_lines([line], seen=seen)
+        self.assertIn(line, "\n".join(second))
 
     def test_quoted_source_sentence_is_not_split_or_truncated(self):
         line = (
