@@ -155,13 +155,14 @@ def _collect_pkg_unit_targets(pkg, units, owner_entries, candidates) -> None:
             found_line = api_lines_map[api] if api in api_lines_map else None
             lineno = _int(found_line or unit.get("line"))
             key = (str(pkg), owner, api)
+            declaring = _core_anchor(rel, lineno) if found_line else ""
             if key in candidates:
                 candidates[key]["public"] = True
-                candidates[key]["anchor"] = candidates[key]["anchor"] or _core_anchor(
-                    rel, lineno
-                )
+                if declaring:
+                    candidates[key]["anchor"] = declaring
+                candidates[key]["anchor"] = candidates[key]["anchor"] or _core_anchor(rel, lineno)
                 continue
-            candidates[key] = _new_target(pkg, owner, api, f"{owner}.{api}", _core_anchor(rel, lineno), unit, public=True)
+            candidates[key] = _new_target(pkg, owner, api, f"{owner}.{api}", declaring or _core_anchor(rel, lineno), unit, public=True)
         # Every core type keeps at least one target even when no verb-named method exists.
         if not any(
             pkg_key == str(pkg) and owner_key == owner
@@ -325,7 +326,10 @@ def _method_declaration(info: Mapping, call: str) -> tuple[str, str, str] | None
                 continue
             if owner and owner.lower() not in raw.lower():
                 continue
-            if not any(token in raw for token in ("func ", "def ", "fn ", "class ", "(")):
+            stripped = raw.strip()
+            if not re.search(r"\b(?:func|def|fn)\b", raw) and not (
+                "(" in stripped and stripped.endswith("{")
+            ):
                 continue
             try:
                 body = _excerpt.complete_text(rel, lineno)
@@ -415,7 +419,7 @@ def core_mechanism_targets(
     demand = write_checks.core_method_demand({str(p): i for p, i in pkgs_sorted if isinstance(i, dict)})
     _backfill_demand_targets(pkgs_sorted, demand, candidates)
     selected = _rank_and_select_targets(candidates, path_rows_by_owner, demand, limit, excerpt_fn)
-    return _expand_callee_targets(pkgs_sorted, selected, limit=max(limit, 28))
+    return _expand_callee_targets(pkgs_sorted, selected, limit=max(limit, 40))
 
 def core_mechanism_terms(core_mechanisms: list[dict]) -> tuple[list[str], list[str]]:
     """Symbol and anchor whitelist terms for the chapter's core mechanism targets."""
