@@ -77,6 +77,28 @@
         "excerpts": "func (db *DB) Begin() {}"
       },
       "expect": "truncation ellipsis"
+    },
+    {
+      "id": "r2-numbers-absent-zero",
+      "task": "architecture",
+      "text": "DB.Begin 在事务入口处说明提交边界并给出状态变化。DB.Begin 在事务入口处说明提交边界并给出状态变化。DB.Begin 在事务入口处说明提交边界并给出状态变化。DB.Begin 在事务入口处说明提交边界并给出状态变化。DB.Begin 在事务入口处说明提交边界并给出状态变化。DB.Begin 在事务入口处说明提交边界并给出状态变化。DB.Begin 在事务入口处说明提交边界并给出状态变化。DB.Begin 在事务入口处说明提交边界并给出状态变化。DB.Begin 记录 0 个子步骤。",
+      "facts": {
+        "symbols": "DB.Begin",
+        "anchors": "db.go:103",
+        "excerpts": "func (db *DB) Begin() {}"
+      },
+      "expect": "numbers absent from the facts: 0"
+    },
+    {
+      "id": "r2-absolute-first",
+      "task": "tradeoffs",
+      "text": "DB.Begin 在 db.go:103 说明事务入口与提交边界。DB.Begin 在 db.go:103 说明事务入口与提交边界。DB.Begin 在 db.go:103 说明事务入口与提交边界。DB.Begin 在 db.go:103 说明事务入口与提交边界。DB.Begin 在 db.go:103 说明事务入口与提交边界。DB.Begin 在 db.go:103 说明事务入口与提交边界。DB.Begin 在 db.go:103 说明事务入口与提交边界。DB.Begin 在 db.go:103 说明事务入口与提交边界。DB.Begin 在 db.go:103 说明事务入口与提交边界。DB.Begin 在 db.go:103 说明事务入口与提交边界。DB.Begin 是首位的入口对象。",
+      "facts": {
+        "symbols": "DB.Begin",
+        "anchors": "db.go:103",
+        "excerpts": "func (db *DB) Begin() {}"
+      },
+      "expect": "absolute/ranking claim"
     }
   ]
 }
