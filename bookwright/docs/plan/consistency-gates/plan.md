@@ -1,31 +1,24 @@
 # plan-139：一致性门禁与离线代理分闸门
 
-> **状态：已完成**——前两次盲评反复出现同类硬伤（计数冲突 46/48、30/47、pgids 0/3；图坐标误指；无依据断言；截断句；假边/重复模板），说明缺的不是单点修复而是可复现判红门禁与付费前离线代理分；否则每轮只提 2–4 分就重复付费。
+> **状态：已完成**——计数/图/机制/呈现/模板重复门禁、离线七维代理分与付费闸门、共享契约规则已落地；付费前先过离线门禁与代理分。
 >
 > 版本：v0.10-dev
-> 定位：`plan-135` WP-4/WP-5 的独立实施项；为 `plan-136`/`plan-137`/`plan-138` 提供统一口径与门禁，并定义付费复跑准入。
+> 定位：`plan-135` WP-4/WP-5 的独立实施项；为 `plan-136/137/138` 提供统一口径与门禁，并定义付费复跑准入。
 
-## 现状
+## 当前能力
 
-`book_consistency`/`book_quality`/`book_score` 已能查部分计数/图/质量，但仍有盲评可见硬伤漏过；没有“七维代理分”或付费复跑闸门；LLM 复跑与双盲评缺乏“离线达标才允许花钱”的纪律。
-
-## 动作
-
-1. **单一事实源**：章节内路径数/公开入口数/文件数/行数/跨章归属统一从 `evidence` 计算并写入，禁止手写数字；修 ch6 48/46、Commit 30/47、pgids 0/3、`DB.page` 跨章归属等冲突。
-2. **门禁补齐**：在 `audit/book_consistency.py`/`audit/book_quality.py` 增加（均带能红回归）：计数一致、图边/坐标可回溯、节点类型/标签截断、机制深度、模板/自指/断词/截断/逻辑题、读者视图标记为 0、模板化行占比上限。
-3. **离线代理分**：新增只读评估（无 LLM）：按七维口径输出代理读数（图示真实性、机制步骤覆盖、样板重复率、句长/断句、一致性冲突数），作为付费闸门前置；给出达标阈值与报告路径。
-4. **付费闸门**：只有离线门禁+代理分全达标才允许第一次 LLM 复跑；第一次自动门禁/契约拒收/长文 errors/代理分全部通过才允许第二次 LLM 与两名独立盲评；失败即停止并定位，不重复付费。
+- `audit/book_consistency.py`/`audit/book_quality.py` 校验计数一致、图边/坐标可回溯、节点类型/标签截断、机制深度、模板/自指/断词/截断/逻辑题、读者视图标记为 0、模板化行占比上限。
+- `lib/_prose_rules.py` 统一契约与审计的句级残句规则；`lib/_llm_contract.py` 复用同一事实源并记录接受/拒绝响应。
+- `audit/book_proxy.py` 输出离线七维代理分与离线门禁；`audit/paid_gate.py` 以离线门禁、回放样本与前一轮 draft 拒收为付费闸门。
 
 ## 验收
 
-- 上述每个门禁都有“旧缺陷触发红→修复后绿”的回归用例；确定性五语料 `book_score` 100、覆盖 100%、门禁全过、质量 problems 0。
-- 离线代理分报告可复跑，明确列出各维读数与阈值；未达标时付费闸门拒绝执行并说明缺哪一项。
-- 盲评通过后不再出现同一缺陷跨轮复发；每轮付费记录费用/用时入证据。
+门禁均有能红的回归用例；确定性语料 `book_score` 100、覆盖 100%、质量 `problems=[]`；离线代理报告可复跑并列出各维读数与阈值；未达标时 `paid_gate` 拒绝并说明原因。
 
 ## 前置
 
-`plan-136`、`plan-137`、`plan-138` 的生成改动落地（门禁需对最终格式判红）。
+`plan-136`、`plan-137`、`plan-138` 的生成改动已落地。
 
 ## 事实位
 
-`docs/plan/consistency-gates/`；实现 `src/python/audit/{book_consistency,book_quality,book_score}.py`、`src/python/core/book_benchmark.py`、`src/test/`；证据 `data/tmp/plan135-blind/reviews/`。
+`docs/plan/consistency-gates/`；实现 `src/python/audit/{book_consistency,book_quality,book_score,book_proxy,paid_gate}.py`、`src/python/core/book_benchmark.py`、`src/python/lib/{_prose_rules,_llm_contract,_llm_replay}.py`。

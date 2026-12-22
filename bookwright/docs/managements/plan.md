@@ -31,46 +31,43 @@
 ### P1 — 当前待办（立即执行）
 
 #### `plan-128` 参照标定的机制优先成书方法重置
-**状态**：进行中（已落地：`reference_brief` 机制优先目标与章节骨架、叙事在前/表图在后排版、模板与配置登记、确定性五语料基线与 `book_quality` 快层读数；打包模板版本升至 9（补齐 `proxy.*`、4 项 `quality.*` 与 `baselines/source_coverage.json` 版本号契约），库内已跟踪书 `books/h2-source-code-analysis` 经 `template_sync` 迁至模板版本 9（`--check` 为 `up_to_date: true`、`book_proxy` 不再缺 `[proxy]`）；复用 `plan-135` BoltDB 确定性验证结果（`book_score` 100.0/100、覆盖 100.0%、11/11 门禁、质量 `problems` 0；`narrative_ratio` 0.526，6 章均 ≥0.45）；首轮 BoltDB 付费复跑已执行但未通过（`exit=1`、11/12、`book_consistency` 2 处无主语残句、`rejected=8`；`rf-439/440/441` 已修契约/共享规则与提示词护栏）；后续 BoltDB 受控付费复跑 `paid-corpus-r1` 已达 `outcome ok`/12/12/代分 98.7/`book_score` 100/质量 `problems=[]`/长文 0 errors，但 `llm.rejected=2` 使 `paid_gate --round 2` 仍拒绝；已导出真实语料 78 接受/2 拒绝，后续校准语料 77 接受/3 拒绝；`llm_replay_sim` 两次全链路回放 12/12、`book_score` 100、质量 `problems=[]`、`rejected_drafts=0`；仍开：完成下一次付费校准验证与两名独立盲评 ≥80。）
+**状态**：进行中（已落地：`reference_brief` 机制优先目标与章节骨架、叙事在前/表图在后排版、模板与配置登记、`book_quality`/`book_benchmark` 快层读数与离线全链路 replay 两次通过；仍开：校准 `rf-450` 的 `call.fn` 拒收后完成最终付费复跑与两名独立盲评 ≥80。）
 
 **现状**：机制优先目标由 `reference_brief` 派生，章内叙事小节先于支撑附录，图与表作为证据跟随解释；`book_quality`/`book_benchmark` 采集叙述、结构、图、重复与机制覆盖读数。
 
-**动作**：按 `docs/plan/reference-method/plan.md` 完成参照目标与快层收敛（plan-131 已完成；plan-132 已完成并归档至 `docs/archive/v0.10/rerun-prereq/`）；执行两次 LLM 复跑与两名独立盲评，吸收 plan-119/125/126/127/129 的剩余验收，并在 LLM 复跑中复核生成契约误拒。
+**动作**：按 `docs/plan/reference-method/plan.md` 完成方法收敛；通过 `plan-141` 离线闸门后执行两次完整付费 LLM 复跑与两名独立盲评，并复核生成契约误拒。
 
-**验收**：快层测试、配置、文档与计划门禁绿；确定性主要读数可复跑（需本地工作区语料，干净检出需自备对应语料）；评审节点两次 LLM 复跑 `book_score` 100、门禁 12/12、覆盖 100%，生成契约误拒已在 LLM 复跑中复核，两名独立盲评总分 ≥80、无维度 <2、架构/覆盖/样板 ≥3。
+**验收**：快层测试、配置、文档与计划门禁绿；两次 LLM 复跑 `book_score` 100、门禁 12/12、覆盖 100%，生成契约无误拒；两名独立盲评总分 ≥80、无维度 <2、架构/覆盖/样板 ≥3。
 
-**前置**：无（`plan-132` 已完成、plan-131 已完成），进入最终 LLM 复跑/盲评。
+**前置**：`plan-141` 离线闸门已满足；尚待下一次付费校准与盲评。
 
 **事实位**：`docs/plan/reference-method/`。
 
-
 #### `plan-135` 盲评缺口整改：机制深度、图示与自洽性
-**状态**：进行中（已落地：`plan-136/137/138/139`、离线 QA 阻塞修复、`test_audit_book_consistency` 5 个失败修复、WP-6 核心收口与通用可读性短句重构（`rf-437`/`rf-438` 均已关闭）——BoltDB（Go）`paid_gate --round 1` 为 `allowed: true` / **99.9/100**（`readability` `4.94`、`avg_sentence_chars` `28.5`、`read_violations` `0`、整体 `narrative_ratio` `0.495`、`mechanism_depth_percent` `100.0%`、`boilerplate` `5.00`、`exercises` 默认 floor `18`）；跨仓 SDS（C）`book_score` `100.0`、覆盖 `100.0%`、`readability` `4.22 → 4.67`、`avg_sentence_chars` `34.6 → 30.8`、整体 `narrative_ratio` `0.449 → 0.456`（`ready: true`）；已再落地：`ingest/design_excerpts.py`（16 行摘录起始区间封顶，BoltDB 全 6 章 `narrative_ratio ≥0.45`：`ch-1` 0.477、`ch-6` 0.469、整体 0.526；SDS 整体 0.463、`ch-1` 0.421）与 `core/actions_dispatch.py`（`design_sections.py` `1020→941`、`core/actions.py` `1005→986`）；仍开：SDS `ch-1` 等极少单章叙事比、`file_length` 已清零（0 个超限源码/测试文件、0 个超长函数棘轮告警），`test_audit_check_architecture` 86/86 OK，首轮 BoltDB 付费复跑已执行但未通过（`exit=1`、11/12、`book_consistency` 2 处无主语残句，LLM 80 次/249,006 token/¥3.1903、`rejected=8`），已按 `rf-439/440/441` 落地共享句级规则、付费失败回放与 `lead/summary` 提示词护栏；后续 BoltDB 受控付费复跑 `paid-corpus-r1` 已 12/12 通过（`book_score` 100、质量 `problems=[]`、长文 0 errors、代分 98.7），但 `llm.rejected=2` 仍令 `paid_gate --round 2` 拒绝；已导出真实语料 77 接受/3 拒绝；`llm_replay_sim` 两次全链路回放 12/12、质量 `problems=[]`、`rejected_drafts=0`（`rf-449` 已修）；仍开：下一次付费校准验证、SDS `ch-1` 单章叙事比与最终双盲评验收。）
+**状态**：进行中（已落地：`plan-136/137/138/139`、离线 QA 修复与 WP-6 质量整改（图示/机制深度/读者视图/可读性/共享契约规则/模板与术语行）、逐章叙事比与机制深度门禁、BoltDB 离线全链路 replay 两次通过；仍开：校准 `rf-450` 的 `call.fn` 拒收、SDS `ch-1` 单章叙事比与最终双盲评验收。）
 
-**现状**：既有 QA 修复（`api_sections` 索引 id、`book_claims` 真实单元名、`_prose_format` 题干行、`content_depth` 限定名、一致性夹具 `generated` 标记）已落地；BoltDB 重建样张在代理基线上 6/6 门禁、总分 94.7/100，architecture/diagrams/traceability/boilerplate 满分，但 readability 3.81/5（约 4 条 `READ_CODES` 违规）、逐章 `narrative_ratio` 0.397<0.45（ch-6 0.307、ch-1 0.341、ch-2 0.422、ch-3 0.443）、`mechanism_depth_percent` 90.0%，且 6 章 24 题与默认 `exercises_min_total=50` 冲突、工具链 `file_length` 仍红（8 文件/12 函数）。
+**现状**：机制深度、图示真实性、读者视图、共用的句级/概念/清理断言规则、术语对照章号化与 `cross_chapter_template_lines` 门禁均已落地；BoltDB 确定性重建 `book_score` 100、覆盖 100%、质量 `problems=[]`、离线代理通过。
 
-**动作**：按 `docs/plan/blind-review-remediation/plan.md` 的 WP-1～WP-6 执行：完成既有图示/机制叙事/呈现/门禁整改后，在 WP-6 以 BoltDB 重建样张（TUI `5-5`/`1-1`/`1-2` 重建）收口盲审前离线质量——枚举并清零 `READ_CODES`（rf-437）、重排支撑表/源码围栏与机制叙事使逐章 `narrative_ratio` ≥0.45、机制深度补到 100%、修正小书习题 floor（rf-438）、拆分 `file_length` 超限并两次重建复核；所有整改只落 `src/python/` 工具链代码或 `src/python/lib/_defaults/` 配置/风格/模板/基线种子（不得手改 BoltDB 书配置）；先过离线门禁与代理分，再按付费闸门执行两次 LLM 复跑与两名双盲评。
+**动作**：按 `docs/plan/blind-review-remediation/plan.md` 继续收口残余单章叙事比与盲评项；通过 `plan-141` 闸门并按付费纪律执行校准与双盲评。
 
-**验收**：整改均在工具链或打包模板文件、BoltDB 书无专属配置补丁；重建后的 BoltDB 样张 `READ_CODES` 违规 0、逐章与整体 `narrative_ratio` ≥0.45、`mechanism_depth_percent` 100%（或 ≥95% 且有缺口清单）、离线代理与可读性高于所依据的基线、`audit_exercises` 默认通过、`file_length` 清零、两次重建读数一致；随后两次 LLM 复跑保持 `book_score` 100、覆盖 100%、门禁 12/12、长文 0 errors，两名独立盲评均 ≥80 且无维度 <2、架构/覆盖/样板 ≥3；新增判据与回归测试全绿。
+**验收**：整改落在工具链或打包模板文件；重建 BoltDB 的 `READ_CODES` 0、逐章与整体 `narrative_ratio` ≥0.45、`mechanism_depth_percent` 100%、`audit_exercises` 默认通过、`file_length` 清零；两次付费复跑 `book_score` 100、覆盖 100%、12/12、长文 0 errors，两名独立盲评 ≥80 且无维度 <2、架构/覆盖/样板 ≥3。
 
-**前置**：无（`plan-128` 已完成两次 LLM 复跑与盲评）；与 `rf-435` 同批关闭。
+**前置**：`plan-141` 离线闸门已满足；最终盲评待执行。
 
 **事实位**：`docs/plan/blind-review-remediation/`、`rf-437`、`rf-438`。
 
-
 #### `plan-99` 工具链基础门禁与 CI 稳定性修复
-**状态**：进行中（已落地：`doc_drift` 忽略与 `data/tmp` 路径判定、慢档 `test_timeout_s` 与 Python 3.11 覆盖率基线、`--book` 导入前解析、无源树摘要降级、新建书校验/回滚与模板、纯工具链变更 `gates` 走 toolchain 类别、`check_runner` 行数治理、`requirement_trace` 判据行、`file_length` 清零与架构单测修复；最近 CI 版本门禁失败因 `llm_replay_sim` 硬编码软件名已修并补 `arch_wiring`/`script_contract` 回归；仍开：本地两书完整 p0/p1/p2 与新 GitHub CI 最终确认。）
+**状态**：进行中（已落地：`doc_drift`/`data/tmp` 路径判定、慢档超时与覆盖率基线、`--book` 解析、无源树降级、新建书回滚模板、`check_runner` 行数治理、`requirement_trace` 判据、`file_length` 清零与架构单测修复；仍开：本地两书完整 p0/p1/p2 与新 GitHub CI 最终确认。）
 
-**现状**：门禁修复与测试基线已落地；p0 与两书内容门禁通过，`file_length`、架构/文档/脚本契约/版本门禁在当前工作树清零；最新 CI 的 `versions` 失败（`llm_replay_sim.py` 拼写软件名）已修，待新 CI 复核。
+**现状**：p0 与两书内容门禁通过，架构/文档/脚本契约/版本/`file_length` 门禁清零；新 CI 待确认。
 
-**动作**：持续跑两书容器下完整 p0/p1/p2 与 GitHub CI，清残余乱序/flaky 用例；清除工具链代码/配置中违反架构约束与依赖具体书/源码仓的定义；补测试覆盖新增分支。
+**动作**：持续跑两书容器下完整 p0/p1/p2 与 GitHub CI，清残余乱序/flaky 用例；清除违反架构约束与绑定具体书/源码仓的定义；补测试覆盖新增分支。
 
 **验收**：本地两书与 CI 单书环境全部门禁稳定通过；架构/文档/覆盖率/文件长度无红；无新增技术债与硬编码书籍/源码仓库。
 
-**前置**：无
+**前置**：无。
 
 **事实位**：`docs/plan/toolchain-baseline/`。
-
 
 #### `plan-100` Java 解析保障与共享词法基座
 **状态**：进行中（已落地：Java 黄金锁 `java-rules`/`java-edge`、真实 H2 树 digest 对账、共享 `_syntax.py` 词法扫描/规则注释/不变量行，Java 接入共享不变量词表与规则判定；Go/Kotlin/Python/Rust/C 复用底座；仍开：继续把 Java 的文档块与失败原因抽取沉淀为可配置底座并补真实树/边界回归。）
@@ -115,18 +112,17 @@
 
 
 #### `plan-118` 陌生仓库成书质量基准与迭代打磨
-**状态**：进行中（已落地：通用基准 `core/book_benchmark.py`、语料口径、人工评分表、多语言确定性基准报告与 `book_quality`/`book_score`/`source_coverage` 读数；`plan-131` 的机制事实/读者失败读数并入本协议。仍开：按最新固定语料维护基线报告与对比；本项只产出尺子与读数，最终 LLM/盲评验收归 plan-128，付费前离线回放闸门归 plan-141。）
+**状态**：进行中（已落地：`core/book_benchmark.py`、语料口径、人工评分表、多语言确定性/代理报告与 `book_quality`/`book_score`/`source_coverage` 读数；仍开：按最新固定语料维护基线报告与对比。）
 
-**现状**：评估协议、固定语料、确定性/LLM 报告采集与评分量表已建立；报告采集结构、质量、覆盖、机制事实与耗时数据，供生成改造前后对比。
+**现状**：评估协议、固定语料、确定性/LLM 报告采集与评分量表已建立，机制事实/读者失败读数进入 `metrics.quality`。
 
-**动作**：维护 `docs/plan/quality-benchmark/plan.md` 的协议与语料基线；接收 `plan-131` 的机制事实/读者失败读数；按同一快照与门禁集重跑确定性基准并更新报告。
+**动作**：维护 `docs/plan/quality-benchmark/plan.md` 的协议与语料基线；按同一快照与门禁集重跑确定性基准并更新报告；最终 LLM/盲评验收归 `plan-128`，付费前离线回放闸门归 `plan-141`。
 
-**验收**：评估协议与评分表可复跑、语料只落 `data/tmp/`；多语言报告可对比且重复实验读数稳定；机制事实/读者失败读数进入基准报告。
+**验收**：评估协议与评分表可复跑、语料只落 `data/tmp/`；多语言报告可对比且重复实验读数稳定；机制事实/读者失败读数进入报告。
 
 **前置**：无。
 
 **事实位**：`docs/plan/quality-benchmark/`。
-
 
 #### `plan-12` C 语言源码解析（源码树 → 书）
 **状态**：进行中（已落地：`ingest/languages/c.py` 按目录切包、引号 `#include` 依赖、头文件声明与非 `static` `.c` 顶层函数导出面、声明跨度单元行数、首部注释摘要、`static` 私有函数与黄金锁/夹具；真实 C 树 `data/tmp/c` 确定性基准覆盖 100%/`book_score` 100/门禁 10/10；仍开：C `calls` 抽取（归 plan-91）、单文件内单元跨章分章、私有类型正文展示、空包 `—` 占位行与预处理/宏边界。）
@@ -293,8 +289,8 @@
 | plan-137 | 核心机制步骤叙事与覆盖 | 已完成（`docs/plan/mechanism-narrative/`）：机制证据层方法体分析、核心类型入口覆盖与 per-method 链过滤、步骤级机制/深读正文与机制深度门禁；聚焦测试与确定性门禁通过。 |
 | plan-138 | 读者视图与模板/呈现清理 | 已完成（`docs/plan/reader-surface/`）：读者视图去内部标记、小结重复/占位符/断句/去重修复、练习与检查项按章差异化；聚焦测试通过。 |
 | plan-139 | 一致性门禁与离线代理分闸门 | 已完成（`docs/plan/consistency-gates/`）：计数/图/机制/呈现门禁与回归、离线七维代理分与付费闸门、配置阈值与文件夹登记、长函数拆分；聚焦测试通过。 |
-| plan-140 | 源码更新后的手稿同步刷新（1-2/1-1） | 已完成（`docs/plan/source-sync-refresh/`）：`core/source_sync.py` 接入 `analyze-refresh`/`analyze-llm`（跳过 markers 预览），`_source_root` 用 `_config.source_tree("src_main")` 并修 TUI `1-1` 崩溃（`rf-442`）；`folder.md`/`testplan.md` 已登记，BoltDB 样张 `source_sync` 幂等 ok、`figure_facts/content_depth/source_refs` 全通过。 |
-| plan-141 | 付费复跑前离线仿真与契约闭环 | 已完成（`docs/plan/offline-paid-replay/`）：离线回放硬闸门/原文留存/语料导出/replay provider 落地（`rf-444/445`），长文拒收回退与章号化术语模板收口（`rf-446/447`），真实语料导出 77 接受/3 拒收（`rf-448`），`llm_replay_sim` 两次全链路回放 `12/12`、`book_score` 100、质量 `problems=[]`、`rejected_drafts=0`、长文 0 errors。 |
+| plan-140 | 源码更新后的手稿同步刷新（1-2/1-1） | 已完成（`docs/plan/source-sync-refresh/`）：`core/source_sync.py` 接入 `analyze-refresh`/`analyze-llm`，`_source_root` 用 `_config.source_tree("src_main")`；`folder.md`/`testplan.md` 已登记，BoltDB 样张源同步幂等通过。 |
+| plan-141 | 付费复跑前离线仿真与契约闭环 | 已完成（`docs/plan/offline-paid-replay/`）：离线回放硬闸门、原文留存、真实语料导出与 replay provider 落地；`rf-444/445/446/447/448` 收口，`llm_replay_sim` 两次全链路回放 `12/12`、`book_score` 100、质量 `problems=[]`、`rejected_drafts=0`、长文 0 errors。 |
 
 ## 归档
 - [`archived_plan.0.1.md`](../archive/v0.1/archived_plan.0.1.md) — 0.1
