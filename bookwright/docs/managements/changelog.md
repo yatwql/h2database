@@ -9,6 +9,8 @@
 
 ## [0.10-dev]
 
+- **长文拒收语义与跨章术语模板收口（rf-446/447）**：`core/longform_rounds.py` 将草稿/修复契约拒收改为确定性回退或保留当前稿，只计 `rejected_drafts` 不再记硬 `errors`；`lead_sections.py` 的 `term_line` 加入章号，`templates.toml`（打包默认与树级）同步为 `（第{num}章）`，消除 `cross_chapter_template_lines` 重复源；相关 74 项测试通过。
+
 - **付费复跑前离线仿真立项与首批落地（plan-141、rf-444/445/446/447）**：新增 `lib/_llm_replay.py` 与 `_defaults/llm_replay.json`，将首轮付费失败样本加入 `paid_gate` 离线硬门槛并输出 `replay` 状态；`_llm_contract.record` 保存被拒草稿原文到 `state/llm-rejected/` 并在 ledger 记录 `response_path`，补回放与存储测试；长文拒收 error 语义（`rf-446`）与 `cross_chapter_template_lines` 门禁（`rf-447`）保持待处理，暂不以付费复跑试探；未通过离线回放前不启动付费。
 
 - **摘录尾空行引用修复（rf-443）**：`lib/_excerpt.py` 在生成源码围栏时裁掉尾部空行并按实际末行更新 `来源:start-end`，修复确定性 BoltDB 重建后 `source_sync`/`content_depth` 的 `EXCERPT` 漂移；重建后 `check-book --no-build`、`source_sync`、离线代理 99.9 与 `paid_gate --round 1` 均通过。

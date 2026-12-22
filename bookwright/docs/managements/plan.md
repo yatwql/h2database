@@ -71,7 +71,7 @@
 
 
 #### `plan-141` 付费复跑前离线仿真与契约闭环
-**状态**：进行中（已落地：`lib/_llm_replay.py` 与 `_defaults/llm_replay.json` 纳入 `paid_gate.py` 硬门槛，`_llm_contract.record` 保存被拒草稿原文到 `state/llm-rejected/`；仍开：全链路 mock/replay 覆盖 `analyze-llm → longform_rounds → 全门禁`、长文拒收 error 语义与 `cross_chapter_template_lines` 同步。）
+**状态**：进行中（已落地：离线回放硬闸门与 rejected 原文留存（`rf-444/445`）、长文拒收确定性回退语义（`rf-446`）、章号化术语对照消除 `cross_chapter_template_lines`（`rf-447`）；仍开：用 mock/replay provider 做 BoltDB 全链路 `analyze-llm → longform_rounds → 全门禁` 两次离线一致性仿真，之后才允许经确认进入付费复跑。）
 
 **现状**：首轮付费复跑暴露契约漏拦无主语残句，最近一次暴露长文草稿拒收被记为 error 与 `cross_chapter_template_lines=6`；离线确定性代理不经过 LLM 草稿/长文路径，导致付费成为集成测试。
 
