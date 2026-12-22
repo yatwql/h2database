@@ -27,6 +27,15 @@ class SourceSyncTest(unittest.TestCase):
         self.assertEqual(report["unresolved"], [])
         self.assertIn("已跳过", source_sync.format_summary(report))
 
+    def test_source_root_resolves_configured_tree_without_config_root(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            with (
+                mock.patch.object(source_sync._config, "SOURCES", {"src_main": "srcref/demo"}),
+                mock.patch.object(source_sync._config, "source_tree", return_value=tmp) as source_tree,
+            ):
+                self.assertEqual(source_sync._source_root(), tmp)
+            source_tree.assert_called_once_with("src_main")
+
     def test_format_summary_reports_partial_and_unresolved_items(self):
         report = {
             "status": "partial",
