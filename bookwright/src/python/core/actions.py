@@ -25,7 +25,15 @@ import time
 
 from lib import _config, _errors, _fsutil, _llm, _log
 
-from core import actions_dispatch, archives, ingest_report, progress, rebuild_book, snapshots, source_sync, template_sync
+from core import (
+    actions_dispatch,
+    archives,
+    ingest_report,
+    progress,
+    rebuild_book,
+    snapshots,
+    template_sync,
+)
 from core import snapshot_compare as compare_service
 
 PY_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
