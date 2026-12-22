@@ -11,7 +11,7 @@
 
 ## 概述
 
-在办 19 项：P1 11 项（**plan-128**、**plan-135**、**plan-141**、**plan-99**、**plan-100**、**plan-101**、**plan-102**、**plan-118**、**plan-12**、**plan-121**、**plan-124**）、P2 1 项（**plan-120**）、P3 2 项（**plan-92**、**plan-93**）、P4 5 项（**plan-4**、**plan-6**、**plan-88** Kotlin、**plan-43**、**plan-50** 先决门槛是「`diagram_form` 是否切 `image`」的决定，已决定保持 `ascii`：当前生图丢细节、ascii 保留的信息更全，故两项不排期）
+在办 18 项：P1 10 项（**plan-128**、**plan-135**、**plan-99**、**plan-100**、**plan-101**、**plan-102**、**plan-118**、**plan-12**、**plan-121**、**plan-124**）、P2 1 项（**plan-120**）、P3 2 项（**plan-92**、**plan-93**）、P4 5 项（**plan-4**、**plan-6**、**plan-88** Kotlin、**plan-43**、**plan-50** 先决门槛是「`diagram_form` 是否切 `image`」的决定，已决定保持 `ascii`：当前生图丢细节、ascii 保留的信息更全，故两项不排期）
 单项的范围、验收与事实位只在本文维护；系统怎么搭见 `technical.md`，怎么验证见
 `testplan.md`。
 
@@ -31,7 +31,7 @@
 ### P1 — 当前待办（立即执行）
 
 #### `plan-128` 参照标定的机制优先成书方法重置
-**状态**：进行中（已落地：`reference_brief` 机制优先目标与章节骨架、叙事在前/表图在后排版、模板与配置登记、确定性五语料基线与 `book_quality` 快层读数；打包模板版本升至 9（补齐 `proxy.*`、4 项 `quality.*` 与 `baselines/source_coverage.json` 版本号契约），库内已跟踪书 `books/h2-source-code-analysis` 经 `template_sync` 迁至模板版本 9（`--check` 为 `up_to_date: true`、`book_proxy` 不再缺 `[proxy]`）；复用 `plan-135` BoltDB 确定性验证结果（`book_score` 100.0/100、覆盖 100.0%、11/11 门禁、质量 `problems` 0；`narrative_ratio` 0.526，6 章均 ≥0.45）；首轮 BoltDB 付费复跑已执行但未通过（`exit=1`、11/12、`book_consistency` 2 处无主语残句、`rejected=8`；`rf-439/440/441` 已修契约/共享规则与提示词护栏）；后续 BoltDB 受控付费复跑 `paid-corpus-r1` 已达 `outcome ok`/12/12/代分 98.7/`book_score` 100/质量 `problems=[]`/长文 0 errors，但 `llm.rejected=2` 使 `paid_gate --round 2` 仍拒绝；已导出真实语料 78 接受/2 拒绝；仍开：先处理 2 条契约拒收并完成全链路离线回放与 `plan-118` 基准复核，再完成第二次付费复跑与两名独立盲评 ≥80。）
+**状态**：进行中（已落地：`reference_brief` 机制优先目标与章节骨架、叙事在前/表图在后排版、模板与配置登记、确定性五语料基线与 `book_quality` 快层读数；打包模板版本升至 9（补齐 `proxy.*`、4 项 `quality.*` 与 `baselines/source_coverage.json` 版本号契约），库内已跟踪书 `books/h2-source-code-analysis` 经 `template_sync` 迁至模板版本 9（`--check` 为 `up_to_date: true`、`book_proxy` 不再缺 `[proxy]`）；复用 `plan-135` BoltDB 确定性验证结果（`book_score` 100.0/100、覆盖 100.0%、11/11 门禁、质量 `problems` 0；`narrative_ratio` 0.526，6 章均 ≥0.45）；首轮 BoltDB 付费复跑已执行但未通过（`exit=1`、11/12、`book_consistency` 2 处无主语残句、`rejected=8`；`rf-439/440/441` 已修契约/共享规则与提示词护栏）；后续 BoltDB 受控付费复跑 `paid-corpus-r1` 已达 `outcome ok`/12/12/代分 98.7/`book_score` 100/质量 `problems=[]`/长文 0 errors，但 `llm.rejected=2` 使 `paid_gate --round 2` 仍拒绝；已导出真实语料 78 接受/2 拒绝，后续校准语料 77 接受/3 拒绝；`llm_replay_sim` 两次全链路回放 12/12、`book_score` 100、质量 `problems=[]`、`rejected_drafts=0`；仍开：完成下一次付费校准验证与两名独立盲评 ≥80。）
 
 **现状**：机制优先目标由 `reference_brief` 派生，章内叙事小节先于支撑附录，图与表作为证据跟随解释；`book_quality`/`book_benchmark` 采集叙述、结构、图、重复与机制覆盖读数。
 
@@ -45,7 +45,7 @@
 
 
 #### `plan-135` 盲评缺口整改：机制深度、图示与自洽性
-**状态**：进行中（已落地：`plan-136/137/138/139`、离线 QA 阻塞修复、`test_audit_book_consistency` 5 个失败修复、WP-6 核心收口与通用可读性短句重构（`rf-437`/`rf-438` 均已关闭）——BoltDB（Go）`paid_gate --round 1` 为 `allowed: true` / **99.9/100**（`readability` `4.94`、`avg_sentence_chars` `28.5`、`read_violations` `0`、整体 `narrative_ratio` `0.495`、`mechanism_depth_percent` `100.0%`、`boilerplate` `5.00`、`exercises` 默认 floor `18`）；跨仓 SDS（C）`book_score` `100.0`、覆盖 `100.0%`、`readability` `4.22 → 4.67`、`avg_sentence_chars` `34.6 → 30.8`、整体 `narrative_ratio` `0.449 → 0.456`（`ready: true`）；已再落地：`ingest/design_excerpts.py`（16 行摘录起始区间封顶，BoltDB 全 6 章 `narrative_ratio ≥0.45`：`ch-1` 0.477、`ch-6` 0.469、整体 0.526；SDS 整体 0.463、`ch-1` 0.421）与 `core/actions_dispatch.py`（`design_sections.py` `1020→941`、`core/actions.py` `1005→986`）；仍开：SDS `ch-1` 等极少单章叙事比、`file_length` 已清零（0 个超限源码/测试文件、0 个超长函数棘轮告警），`test_audit_check_architecture` 86/86 OK，首轮 BoltDB 付费复跑已执行但未通过（`exit=1`、11/12、`book_consistency` 2 处无主语残句，LLM 80 次/249,006 token/¥3.1903、`rejected=8`），已按 `rf-439/440/441` 落地共享句级规则、付费失败回放与 `lead/summary` 提示词护栏；后续 BoltDB 受控付费复跑 `paid-corpus-r1` 已 12/12 通过（`book_score` 100、质量 `problems=[]`、长文 0 errors、代分 98.7），但 `llm.rejected=2` 仍令 `paid_gate --round 2` 拒绝；已导出真实语料 78 接受/2 拒绝（`rf-448` 有语料）；仍开：校准 2 条拒收、SDS `ch-1` 单章叙事比与最终双盲评验收。）
+**状态**：进行中（已落地：`plan-136/137/138/139`、离线 QA 阻塞修复、`test_audit_book_consistency` 5 个失败修复、WP-6 核心收口与通用可读性短句重构（`rf-437`/`rf-438` 均已关闭）——BoltDB（Go）`paid_gate --round 1` 为 `allowed: true` / **99.9/100**（`readability` `4.94`、`avg_sentence_chars` `28.5`、`read_violations` `0`、整体 `narrative_ratio` `0.495`、`mechanism_depth_percent` `100.0%`、`boilerplate` `5.00`、`exercises` 默认 floor `18`）；跨仓 SDS（C）`book_score` `100.0`、覆盖 `100.0%`、`readability` `4.22 → 4.67`、`avg_sentence_chars` `34.6 → 30.8`、整体 `narrative_ratio` `0.449 → 0.456`（`ready: true`）；已再落地：`ingest/design_excerpts.py`（16 行摘录起始区间封顶，BoltDB 全 6 章 `narrative_ratio ≥0.45`：`ch-1` 0.477、`ch-6` 0.469、整体 0.526；SDS 整体 0.463、`ch-1` 0.421）与 `core/actions_dispatch.py`（`design_sections.py` `1020→941`、`core/actions.py` `1005→986`）；仍开：SDS `ch-1` 等极少单章叙事比、`file_length` 已清零（0 个超限源码/测试文件、0 个超长函数棘轮告警），`test_audit_check_architecture` 86/86 OK，首轮 BoltDB 付费复跑已执行但未通过（`exit=1`、11/12、`book_consistency` 2 处无主语残句，LLM 80 次/249,006 token/¥3.1903、`rejected=8`），已按 `rf-439/440/441` 落地共享句级规则、付费失败回放与 `lead/summary` 提示词护栏；后续 BoltDB 受控付费复跑 `paid-corpus-r1` 已 12/12 通过（`book_score` 100、质量 `problems=[]`、长文 0 errors、代分 98.7），但 `llm.rejected=2` 仍令 `paid_gate --round 2` 拒绝；已导出真实语料 77 接受/3 拒绝；`llm_replay_sim` 两次全链路回放 12/12、质量 `problems=[]`、`rejected_drafts=0`（`rf-449` 已修）；仍开：下一次付费校准验证、SDS `ch-1` 单章叙事比与最终双盲评验收。）
 
 **现状**：既有 QA 修复（`api_sections` 索引 id、`book_claims` 真实单元名、`_prose_format` 题干行、`content_depth` 限定名、一致性夹具 `generated` 标记）已落地；BoltDB 重建样张在代理基线上 6/6 门禁、总分 94.7/100，architecture/diagrams/traceability/boilerplate 满分，但 readability 3.81/5（约 4 条 `READ_CODES` 违规）、逐章 `narrative_ratio` 0.397<0.45（ch-6 0.307、ch-1 0.341、ch-2 0.422、ch-3 0.443）、`mechanism_depth_percent` 90.0%，且 6 章 24 题与默认 `exercises_min_total=50` 冲突、工具链 `file_length` 仍红（8 文件/12 函数）。
 
@@ -57,19 +57,6 @@
 
 **事实位**：`docs/plan/blind-review-remediation/`、`rf-437`、`rf-438`。
 
-
-#### `plan-141` 付费复跑前离线仿真与契约闭环
-**状态**：进行中（已落地：`llm_replay_sim` 空语料拒绝/回放调用校验回归、r2 拒收样本扩充回放夹具；`lib/_llm_replay.py` 与 `_defaults/llm_replay.json` 纳入 `paid_gate.py` 硬门槛，`_llm_contract.record` 保存接受/拒绝原文，`_llm.py` 支持 replay provider 与 `audit/llm_corpus.py` 语料导出；`rf-444/445/446/447` 已修复；已落地：`paid-corpus-r1` 成功导出真实语料 78 接受/2 拒绝（`rf-448` 语料已取得）；已校准 2 条 LLM 契约拒收（`Cursor.seek` 未在摘录、`s.X, other.X` 占位符：语言包补护栏并加入回放夹具）；`paid-calib-r1b` 仍 11/12（唯一失败为 `，是` 切句产生的无主语残句，已修 `rf-449`；`rejected_drafts=0`、review 丢弃 3 已从 draft 拒收口径分离）；仍开：下一次真实运行复核 `rejected_drafts=0` 与全链路 replay 两次离线仿真（本项为 `plan-128/135` 付费前硬前置，不替代盲评终验）。）
-
-**现状**：离线确定性代理不经过 LLM 草稿/长文路径，付费复跑曾暴露契约漏拦与长文拒收 error；现已有离线回放硬闸门、原始响应留存与语料导出，但 mock/replay 不能模拟真实模型质量与随机拒收。
-
-**动作**：按 `docs/plan/offline-paid-replay/plan.md` 执行：继续积累真实响应语料（`rf-448`），用 `audit/llm_corpus.py` 导出并以 replay provider 跑 BoltDB `analyze-llm → longform_rounds → 全门禁` 两次离线仿真；离线一致通过并经用户确认后才允许付费复跑。
-
-**验收**：`rf-444/445/446/447` 闭合、`rf-448` 有真实语料与缺口清单；全链路仿真两次一致通过 `12/12`、`rejected=0`、`longform errors=0`、`book_consistency=0`、`quality problems=0`；未经确认不启动付费。
-
-**前置**：无。
-
-**事实位**：`docs/plan/offline-paid-replay/`、`rf-444`、`rf-445`、`rf-446`、`rf-447`、`rf-448`。
 
 #### `plan-99` 工具链基础门禁与 CI 稳定性修复
 **状态**：进行中（已落地：`doc_drift` 忽略与 `data/tmp` 路径判定、慢档 `test_timeout_s` 与 Python 3.11 覆盖率基线、`--book` 导入前解析、无源树摘要降级、新建书校验/回滚与模板、纯工具链变更 `gates` 走 toolchain 类别、`check_runner` 行数治理、`requirement_trace` 判据行、`file_length` 清零与架构单测修复；最近 CI 版本门禁失败因 `llm_replay_sim` 硬编码软件名已修并补 `arch_wiring`/`script_contract` 回归；仍开：本地两书完整 p0/p1/p2 与新 GitHub CI 最终确认。）
@@ -307,6 +294,7 @@
 | plan-138 | 读者视图与模板/呈现清理 | 已完成（`docs/plan/reader-surface/`）：读者视图去内部标记、小结重复/占位符/断句/去重修复、练习与检查项按章差异化；聚焦测试通过。 |
 | plan-139 | 一致性门禁与离线代理分闸门 | 已完成（`docs/plan/consistency-gates/`）：计数/图/机制/呈现门禁与回归、离线七维代理分与付费闸门、配置阈值与文件夹登记、长函数拆分；聚焦测试通过。 |
 | plan-140 | 源码更新后的手稿同步刷新（1-2/1-1） | 已完成（`docs/plan/source-sync-refresh/`）：`core/source_sync.py` 接入 `analyze-refresh`/`analyze-llm`（跳过 markers 预览），`_source_root` 用 `_config.source_tree("src_main")` 并修 TUI `1-1` 崩溃（`rf-442`）；`folder.md`/`testplan.md` 已登记，BoltDB 样张 `source_sync` 幂等 ok、`figure_facts/content_depth/source_refs` 全通过。 |
+| plan-141 | 付费复跑前离线仿真与契约闭环 | 已完成（`docs/plan/offline-paid-replay/`）：离线回放硬闸门/原文留存/语料导出/replay provider 落地（`rf-444/445`），长文拒收回退与章号化术语模板收口（`rf-446/447`），真实语料导出 77 接受/3 拒收（`rf-448`），`llm_replay_sim` 两次全链路回放 `12/12`、`book_score` 100、质量 `problems=[]`、`rejected_drafts=0`、长文 0 errors。 |
 
 ## 归档
 - [`archived_plan.0.1.md`](../archive/v0.1/archived_plan.0.1.md) — 0.1
