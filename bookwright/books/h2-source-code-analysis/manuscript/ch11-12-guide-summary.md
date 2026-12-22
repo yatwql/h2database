@@ -2261,7 +2261,7 @@ H2 提供了多层安全防护（详见官方文档 `security.html` 和 `advance
 其余公开入口与源码坐标：
 
 ```text
-<!-- 围栏 ch11-12:DatabaseMetaLocal-29bf74aa -->
+<!-- 围栏 ch-12:DatabaseMetaLocal-29bf74aa -->
 `DatabaseMetaLocal.getTableTypes()` — `org/h2/jdbc/meta/DatabaseMetaLocal.java:509`
 `DatabaseMetaLocal.getTables()` — `org/h2/jdbc/meta/DatabaseMetaLocal.java:414`
 `DatabaseMetaLocal.getTimeDateFunctions()` — `org/h2/jdbc/meta/DatabaseMetaLocal.java:179`

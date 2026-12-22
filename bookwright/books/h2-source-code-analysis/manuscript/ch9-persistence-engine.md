@@ -1117,7 +1117,7 @@ Footer 中的 Fletcher32 校验和用于检测 chunk 是否完整写入。在 `S
 其余公开入口与源码坐标：
 
 ```text
-<!-- 围栏 ch9:FileUtils-9bc90dda -->
+<!-- 围栏 ch-9:FileUtils-9bc90dda -->
 `FileUtils.newOutputStream()` — `org/h2/store/fs/FileUtils.java:305`
 `FileUtils.open()` — `org/h2/store/fs/FileUtils.java:262`
 `FileUtils.readFully()` — `org/h2/store/fs/FileUtils.java:425`

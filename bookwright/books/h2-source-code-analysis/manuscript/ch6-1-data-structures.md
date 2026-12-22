@@ -106,7 +106,7 @@
 其余公开入口与源码坐标：
 
 ```text
-<!-- 围栏 ch6-1:Value-2a4a70b3 -->
+<!-- 围栏 ch-6:Value-2a4a70b3 -->
 `Value.convertToInt()` — `org/h2/value/Value.java:1595`
 `Value.convertToJavaObject()` — `org/h2/value/Value.java:2275`
 `Value.convertToJson()` — `org/h2/value/Value.java:2405`

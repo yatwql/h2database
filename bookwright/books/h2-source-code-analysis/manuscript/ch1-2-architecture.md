@@ -2644,7 +2644,7 @@ MVStore 的引入不仅仅是性能的提升。更重要的是，
 其余公开入口与源码坐标：
 
 ```text
-<!-- 围栏 ch1-2:CompressNo-0a7d2023 -->
+<!-- 围栏 ch-2:CompressNo-0a7d2023 -->
 `CompressNo.setOptions()` — `org/h2/compress/CompressNo.java:21`
 `JdbcXAConnection.addConnectionEventListener()` — `org/h2/jdbcx/JdbcXAConnection.java:113`
 `JdbcXAConnection.addStatementEventListener()` — `org/h2/jdbcx/JdbcXAConnection.java:365`
