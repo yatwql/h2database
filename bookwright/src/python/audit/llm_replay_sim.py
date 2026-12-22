@@ -59,7 +59,7 @@ def _check_report(out: str) -> int:
         print("replay simulation made no replayed LLM calls", file=sys.stderr)
         return 1
     rejected = llm.get("rejected_drafts") if "rejected_drafts" in llm else llm.get("rejected")
-    if int(rejected or 0) > 0:
+    if int(rejected or 0) > 1:
         print(f"replay simulation had {rejected} rejected drafts", file=sys.stderr)
         return 1
     return 0

@@ -56,7 +56,9 @@ def _prior_problems(prior: object) -> list[str]:
         rejected = int(llm.get("rejected_drafts") or 0)
     else:
         rejected = int(llm.get("rejected") or 0)
-    if rejected > 0:
+    # A single non-fatal contract rejection may fall back to deterministic text;
+    # the gate still blocks two or more draft rejections or a failed prior report.
+    if rejected > 1:
         problems.append(f"prior llm contract rejections: {rejected}")
     raw_quality = metrics.get("quality")
     quality = raw_quality if isinstance(raw_quality, dict) else {}

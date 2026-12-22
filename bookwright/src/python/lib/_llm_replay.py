@@ -92,56 +92,56 @@ def response(prompt: str, spec: dict, params: dict) -> str:
     raise ValueError(f"replay fixture has no response for scenario {scenario!r} prompt {digest}")
 
 
-def export_corpus(book_root: str, out_path: str) -> dict:
-    """Export a book's recorded LLM responses into a replay fixture (for future runs).
+def _read_corpus_rows(ledger: str) -> tuple[list[dict], int]:
+    rows: list[dict] = []
+    missing = 0
+    if not os.path.isfile(ledger):
+        return rows, missing
+    try:
+        with open(ledger, encoding="utf-8") as handle:
+            ledger_lines = handle.read().splitlines()
+    except OSError:
+        return rows, missing
+    for line in ledger_lines:
+        if not line.strip():
+            continue
+        try:
+            row = json.loads(line)
+        except ValueError:
+            continue
+        if not isinstance(row, dict):
+            continue
+        rel = str(row.get("response_path") or "")
+        if not rel:
+            missing += 1
+            continue
+        path = os.path.join(os.path.dirname(ledger), rel)
+        try:
+            with open(path, encoding="utf-8") as response_file:
+                response = response_file.read()
+        except OSError:
+            missing += 1
+            continue
+        rows.append(
+            {
+                "prompt_digest": str(row.get("prompt") or ""),
+                "response": response,
+                "task": str(row.get("task") or ""),
+                "accepted": bool(row.get("accepted")),
+                "problems": list(row.get("problems") or []),
+            }
+        )
+    return rows, missing
 
-    The ledger keeps prompt/response digests; raw accepted and rejected responses live
-    beside it under `llm-responses/` and `llm-rejected/`. This gathers what a
-    real run actually produced so it can be replayed offline with `kind: replay`.
-    """
+
+def export_corpus(book_root: str, out_path: str) -> dict:
+    """Export a book's recorded LLM responses into a replay fixture (for future runs)."""
     candidates = [
         os.path.join(book_root, "state", "llm-ledger.jsonl"),
         os.path.join(book_root, "data", "state", "llm-ledger.jsonl"),
     ]
     ledger = next((path for path in candidates if os.path.isfile(path)), candidates[0])
-    rows: list[dict] = []
-    missing = 0
-    if os.path.isfile(ledger):
-        try:
-            with open(ledger, encoding="utf-8") as handle:
-                ledger_lines = handle.read().splitlines()
-        except OSError:
-            ledger_lines = []
-        if True:
-            for line in ledger_lines:
-                if not line.strip():
-                    continue
-                try:
-                    row = json.loads(line)
-                except ValueError:
-                    continue
-                if not isinstance(row, dict):
-                    continue
-                rel = str(row.get("response_path") or "")
-                if not rel:
-                    missing += 1
-                    continue
-                path = os.path.join(os.path.dirname(ledger), rel)
-                try:
-                    with open(path, encoding="utf-8") as response_file:
-                        response = response_file.read()
-                except OSError:
-                    missing += 1
-                    continue
-                rows.append(
-                    {
-                        "prompt_digest": str(row.get("prompt") or ""),
-                        "response": response,
-                        "task": str(row.get("task") or ""),
-                        "accepted": bool(row.get("accepted")),
-                        "problems": list(row.get("problems") or []),
-                    }
-                )
+    rows, missing = _read_corpus_rows(ledger)
     payload = {
         "_note": "Exported real LLM responses for offline replay (rf-448).",
         "responses": rows,
