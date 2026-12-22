@@ -35,7 +35,6 @@
 
 | # | 问题 | 修复方向 | 依据 | 状态 |
 | --- | --- | --- | --- | --- |
-| rf-437 | BoltDB 确定性生成稿 `readability` 3.81/5（现 3.92/5）：经复核 `read_violations` 实为 **0**、`duplicate_ratio` 0.2%（满分），扣分全部来自 `avg_sentence_chars`（`38.1 → 37.2`，高于 `avg_sentence_good=28`） | 已在 `design_fallbacks.py` 去冗余回显并拆短长句；后续继续收敛生成句长并随 `plan-135` 复跑收口 | BoltDB `paid_gate --round 1` 实测（`read_violations: 0`、`avg_sentence_chars: 37.2`） | 进行中 |
 
 
 ### H3 — 持续监控：兼容残留
@@ -67,6 +66,7 @@
 
 本版本的已修复条目已归档：见 [`archived_review-findings.0.9.md`](../archive/v0.9/archived_review-findings.0.9.md)。
 | rf-438 | 通用默认习题 `exercises_min_total=50` 与 6 章 BoltDB 书实际 24 题（每章 4 题）冲突；已改为 `min(configured, chapters_total * PER_CHAPTER_FLOOR)`（`PER_CHAPTER_FLOOR>0` 时生效），大书维持 50 | `audit/exercises.py` 已修复并经 BoltDB（floor `18`、24 题通过）与 `test_audit_exercises`/`test_audit_content_parsers` 验证 | `audit/exercises.py`、`test_audit_content_parsers` | 已修复 |
+| rf-437 | 确定性生成稿 `readability` 原 3.81/5（BoltDB）与 4.22/5（SDS）：复核确认 `read_violations` 实为 0、`duplicate_ratio` 0.2%–0.3%，扣分仅来自 `body_step_paragraph`/调用链的过长复合句；已改为短句拆分与多行可读排布（零书名/仓名特判） | `ingest/design_fallbacks.py` 通用短句重构与 `core_mechanism_section` 多行分段；BoltDB `avg_sentence_chars` `37.2 → 28.5` / `readability` `3.92 → 4.94` / 总分 `97.7 → 99.9`；跨仓 SDS（C）`avg_sentence_chars` `34.6 → 30.8` / `readability` `4.22 → 4.67` / `narrative_ratio` `0.449 → 0.456`（`ready: true`） | `ingest/design_fallbacks.py`、BoltDB/SDS 确定性复核 | 已修复 |
 
 ## 归档
 - [`archived_review-findings.0.1.md`](../archive/v0.1/archived_review-findings.0.1.md) — 0.1

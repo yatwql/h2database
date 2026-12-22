@@ -1,6 +1,6 @@
 # plan-135：盲评缺口整改——从 63–69 分到 ≥80 的系统方案
 
-> **状态：进行中**——子项 `plan-136/137/138/139` 与 WP-6 核心工具链/模板修复已落地（`core_mechanism_paragraphs` `limit=10`、`style.json` `max_section_excerpts=1`、`audit/exercises.py` 按章数推导默认 floor）：BoltDB 确定性重建 `paid_gate --round 1` 通过（代理总分 `94.7 → 97.7/100`、6/6 离线门禁全过、`mechanism_depth_percent` `90.0% → 100.0%`、整体 `narrative_ratio` `0.397 → 0.475` / `ready: true`、`boilerplate` `5.00`、`readability` `3.81 → 3.92` 且确认 `read_violations: 0`、`exercises` 默认 floor `18` 通过 24/24）；仍开：`ch-1`/`ch-6` 逐章 `narrative_ratio` 细化、平均句长进一步下探（`37.2 → 28`）、`file_length` 棘轮拆分、以及在线两次 LLM 复跑与双盲评验收。
+> **状态：进行中**——子项 `plan-136/137/138/139` 与 WP-6 核心工具链/模板修复已落地（`core_mechanism_paragraphs` `limit=10`、`style.json` `max_section_excerpts=1`、`audit/exercises.py` 按章数推导默认 floor）：BoltDB 确定性重建 `paid_gate --round 1` 通过（代理总分 `94.7 → 97.7/100`、6/6 离线门禁全过、`mechanism_depth_percent` `90.0% → 100.0%`、整体 `narrative_ratio` `0.397 → 0.475` / `ready: true`、`boilerplate` `5.00`、`readability` `3.81 → 3.92` 且确认 `read_violations: 0`、`exercises` 默认 floor `18` 通过 24/24）；后续通用短句重构已关闭 `rf-437`（与 `rf-438` 同入已修复）：BoltDB 代理 **99.9/100**（`readability` `4.94`、`avg_sentence_chars` `28.5`、整体 `narrative_ratio` `0.495`），跨仓 SDS（C）`readability` `4.22 → 4.67`、`narrative_ratio` `0.449 → 0.456`（`ready: true`）；仍开：入口/CLI 单章 `narrative_ratio ≥0.45` 细化、`file_length` 棘轮拆分、以及在线两次 LLM 复跑与双盲评验收。
 
 ## 1. 当前验收基线
 
