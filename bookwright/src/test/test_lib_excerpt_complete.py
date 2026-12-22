@@ -52,6 +52,12 @@ class CompleteExcerptTest(unittest.TestCase):
         self.assertIn("// sample.go:4-9", block)
         self.assertTrue(block.rstrip().endswith("```"))
 
+    def test_a_capped_excerpt_does_not_cite_a_trailing_blank_line(self):
+        block = _excerpt.build(self.go, 4, 10)
+        self.assertIn("// sample.go:4-9", block)
+        self.assertEqual(block.splitlines()[-2], "}")
+        self.assertIn("}\n```", block)
+
     def test_python_method_span_follows_indentation(self):
         span = _excerpt.complete_span("sample.py", 2, root=self.root)
         self.assertEqual(span, (2, 5))
