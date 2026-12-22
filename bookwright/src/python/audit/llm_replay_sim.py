@@ -14,6 +14,7 @@ Exit codes: 0 simulation passed, 1 benchmark/gates failed or replay missing, 2 u
 from __future__ import annotations
 
 import argparse
+import json
 import os
 import shutil
 import subprocess
@@ -22,9 +23,10 @@ import tempfile
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from lib import _config, _errors
+from lib import _errors
 
 PY_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+TOOLCHAIN_ROOT = os.path.dirname(os.path.dirname(PY_ROOT))
 BENCHMARK = os.path.join(PY_ROOT, "core", "book_benchmark.py")
 
 
@@ -42,13 +44,28 @@ def main(argv: list[str] | None = None) -> int:
         raise _errors.ToolError(f"error: book root not found: {book}", 2)
     if not os.path.isfile(replay):
         raise _errors.ToolError(f"error: replay fixture not found: {replay}", 2)
-    out = args.out or _config.toolchain_path("data", "tmp", "benchmarks", "llm-replay-sim.json")
-    proxy = args.proxy_report or _config.toolchain_path(
-        "data", "tmp", "benchmarks", "llm-replay-sim-proxy.json"
-    )
+    try:
+        with open(replay, encoding="utf-8") as handle:
+            payload = json.load(handle)
+    except (OSError, ValueError) as exc:
+        raise _errors.ToolError(f"error: replay fixture unreadable: {exc}", 2) from exc
+    responses = payload.get("responses") if isinstance(payload, dict) else None
+    if not isinstance(responses, list) or not responses:
+        raise _errors.ToolError(
+            "error: replay corpus is empty; accumulate real LLM responses before simulation", 1
+        )
+    benchmark_dir = os.path.join(TOOLCHAIN_ROOT, "data", "tmp", "benchmarks")
+    out = args.out or os.path.join(benchmark_dir, "llm-replay-sim.json")
+    proxy = args.proxy_report or os.path.join(benchmark_dir, "llm-replay-sim-proxy.json")
     with tempfile.TemporaryDirectory(prefix="bookwright-replay-") as tmp:
-        copy = os.path.join(tmp, os.path.basename(book.rstrip(os.sep)) or "book")
-        shutil.copytree(book, copy, symlinks=True)
+        copy = os.path.join(tmp, "books", os.path.basename(book.rstrip(os.sep)) or "book")
+        try:
+            os.makedirs(os.path.join(tmp, "books"), exist_ok=True)
+            os.makedirs(os.path.join(tmp, "data", "config"), exist_ok=True)
+            os.makedirs(os.path.join(tmp, "docs"), exist_ok=True)
+            shutil.copytree(book, copy, symlinks=True)
+        except OSError as exc:
+            raise _errors.ToolError(f"error: cannot copy book for replay: {exc}", 2) from exc
         env = os.environ.copy()
         env["BOOKWRIGHT_LLM_REPLAY"] = replay
         env["BOOK_ROOT"] = copy
@@ -69,7 +86,27 @@ def main(argv: list[str] | None = None) -> int:
         ]
         if args.json:
             cmd.append("--json")
-        return subprocess.call(cmd, env=env)
+        code = subprocess.call(cmd, env=env)
+        if code != 0:
+            return code
+        try:
+            with open(out, encoding="utf-8") as handle:
+                raw_report = json.load(handle)
+        except (OSError, ValueError) as exc:
+            print(f"replay simulation produced no readable report: {exc}", file=sys.stderr)
+            return 1
+        report: dict = raw_report if isinstance(raw_report, dict) else {}
+        raw_metrics = report.get("metrics")
+        metrics: dict = raw_metrics if isinstance(raw_metrics, dict) else {}
+        raw_llm = metrics.get("llm")
+        llm: dict = raw_llm if isinstance(raw_llm, dict) else {}
+        if int(llm.get("rows") or 0) <= 0:
+            print("replay simulation made no replayed LLM calls", file=sys.stderr)
+            return 1
+        if int(llm.get("rejected") or 0) > 0:
+            print(f"replay simulation had {llm.get('rejected')} rejected drafts", file=sys.stderr)
+            return 1
+        return 0
 
 
 if __name__ == "__main__":
