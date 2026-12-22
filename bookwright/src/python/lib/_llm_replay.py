@@ -7,6 +7,7 @@ contract regression fails offline instead of spending model calls.
 
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 
@@ -43,3 +44,41 @@ def verify(path: str = "") -> list[str]:
         elif not expected and found:
             problems.append(f"{case_id}: expected accepted, got {found}")
     return problems
+
+
+def response(prompt: str, spec: dict, params: dict) -> str:
+    """Return a scripted provider response for offline replay.
+
+    The provider spec names a local fixture (`replay_file`) or the environment names
+    one (`BOOKWRIGHT_LLM_REPLAY`). Each entry may match a substring (`match`), an
+    exact prompt digest (`prompt_digest`), and a scenario; the first match wins.
+    """
+    path = str(spec.get("replay_file") or os.environ.get("BOOKWRIGHT_LLM_REPLAY") or "")
+    if not path:
+        raise ValueError("replay provider has no replay_file or BOOKWRIGHT_LLM_REPLAY")
+    try:
+        with open(path, encoding="utf-8") as handle:
+            data = json.load(handle)
+    except (OSError, ValueError) as exc:
+        raise ValueError(f"replay fixture unreadable: {exc}") from exc
+    rows = data.get("responses") if isinstance(data, dict) else None
+    if not isinstance(rows, list):
+        raise ValueError("replay fixture has no responses list")
+    scenario = str(params.get("scenario") or "")
+    digest = hashlib.sha256(prompt.encode("utf-8")).hexdigest()[:16]
+    for row in rows:
+        if not isinstance(row, dict):
+            continue
+        wanted = str(row.get("scenario") or "")
+        if wanted and wanted != scenario:
+            continue
+        wanted_digest = str(row.get("prompt_digest") or "")
+        if wanted_digest and wanted_digest != digest:
+            continue
+        needle = str(row.get("match") or "")
+        if needle and needle not in prompt:
+            continue
+        reply = row.get("response")
+        if isinstance(reply, str):
+            return reply
+    raise ValueError(f"replay fixture has no response for scenario {scenario!r} prompt {digest}")

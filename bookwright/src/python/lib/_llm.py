@@ -414,6 +414,13 @@ def _attempt(prompt: str, provider: str, spec: dict, params: dict, model: str | 
     kind = spec.get("kind", "mock")
     if kind == "mock":
         return _mock(prompt, spec, params)
+    if kind == "replay":
+        from lib import _llm_replay
+
+        try:
+            return _llm_replay.response(prompt, spec, params)
+        except ValueError as exc:
+            raise LLMError(str(exc)) from exc
 
     _respect_pacing(provider, spec)
     if kind == "anthropic":
