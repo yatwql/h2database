@@ -419,7 +419,7 @@ bookwright/docs/managements/        # 管理文档；总索引在 bookwright/REA
 
 夹具与工具以 `_` 开头，其余是测试模块；目的取模块 docstring 首行。
 
-共 344 个测试模块、8 个夹具/工具模块。
+共 346 个测试模块、8 个夹具/工具模块。
 
 ### 夹具与工具
 
