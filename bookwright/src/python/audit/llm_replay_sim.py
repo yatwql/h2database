@@ -58,8 +58,9 @@ def _check_report(out: str) -> int:
     if int(llm.get("rows") or 0) <= 0:
         print("replay simulation made no replayed LLM calls", file=sys.stderr)
         return 1
-    if int(llm.get("rejected") or 0) > 0:
-        print(f"replay simulation had {llm.get('rejected')} rejected drafts", file=sys.stderr)
+    rejected = llm.get("rejected_drafts") if "rejected_drafts" in llm else llm.get("rejected")
+    if int(rejected or 0) > 0:
+        print(f"replay simulation had {rejected} rejected drafts", file=sys.stderr)
         return 1
     return 0
 
@@ -88,6 +89,10 @@ def main(argv: list[str] | None = None) -> int:
             os.makedirs(os.path.join(tmp, "books"), exist_ok=True)
             os.makedirs(os.path.join(tmp, "data", "config"), exist_ok=True)
             os.makedirs(os.path.join(tmp, "docs"), exist_ok=True)
+            for name in ("llm_provider.json", "llm_settings.json", "llm_pricing.json"):
+                source = os.path.join(TOOLCHAIN_ROOT, "data", "config", name)
+                if os.path.isfile(source):
+                    shutil.copy2(source, os.path.join(tmp, "data", "config", name))
             shutil.copytree(book, copy, symlinks=True)
         except OSError as exc:
             raise _errors.ToolError(f"error: cannot copy book for replay: {exc}", 2) from exc
