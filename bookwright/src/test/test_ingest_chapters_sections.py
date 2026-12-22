@@ -280,7 +280,7 @@ class ExcerptDedupeTest(SectionsCase):
         unit = {"anchor": "db.go:660", "name": "Batch", "rel": "db.go"}
         block = ["```go", "// db.go:660-663", "func Batch() {}", "```"]
         design = self.body.design_sections
-        with mock.patch.object(design, "excerpt_block", return_value=block):
+        with mock.patch("ingest.design_excerpts.excerpt_block", return_value=block):
             first = design._excerpt_lines(1, 2, 1, [unit], ctx=ctx)
             second = design._excerpt_lines(1, 3, 1, [unit], ctx=ctx)
         self.assertEqual(first.count("```go"), 1)

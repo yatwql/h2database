@@ -270,6 +270,7 @@ class ActionDispatchTest(unittest.TestCase):
                 "chapters.py",
                 "cover.py",
                 "content_volume.py",
+                "source_sync.py",
             ],
         )
         self.assertEqual(calls[1], ("chapter_plan.py", ("--llm",)))
