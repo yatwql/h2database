@@ -250,6 +250,7 @@ bookwright/docs/managements/        # 管理文档；总索引在 bookwright/REA
 
 | 文件 | 作用 |
 | --- | --- |
+| `_prose_rules.py` | 草稿契约与手稿审计共用的句级残句规则（无主语残句、半句动作截断）。 |
 | `_mechanism_depth.py` | 核心机制方法需求清单与正文机制深度判定。 |
 | `__init__.py` | Shared infrastructure for the books toolchain. |
 | `svgfigures.py` | 图的第二个渲染器：把 ASCII 图渲染成自足的 SVG 文本（一行一个 `<text>` 运行，CJK 记两格）。 |

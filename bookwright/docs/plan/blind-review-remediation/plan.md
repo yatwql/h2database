@@ -1,6 +1,6 @@
 # plan-135：盲评缺口整改——从 63–69 分到 ≥80 的系统方案
 
-> **状态：进行中**——子项 `plan-136/137/138/139` 与 WP-6 核心工具链/模板修复已落地（`core_mechanism_paragraphs` `limit=10`、`style.json` `max_section_excerpts=1`、`audit/exercises.py` 按章数推导默认 floor）：BoltDB 确定性重建 `paid_gate --round 1` 通过（代理总分 `94.7 → 97.7/100`、6/6 离线门禁全过、`mechanism_depth_percent` `90.0% → 100.0%`、整体 `narrative_ratio` `0.397 → 0.475` / `ready: true`、`boilerplate` `5.00`、`readability` `3.81 → 3.92` 且确认 `read_violations: 0`、`exercises` 默认 floor `18` 通过 24/24）；后续通用短句重构已关闭 `rf-437`（与 `rf-438` 同入已修复）：BoltDB 代理 **99.9/100**（`readability` `4.94`、`avg_sentence_chars` `28.5`、整体 `narrative_ratio` `0.495`），跨仓 SDS（C）`readability` `4.22 → 4.67`、`narrative_ratio` `0.449 → 0.456`（`ready: true`）；后续拆出 `design_excerpts.py`（16 行摘录封顶，`design_sections.py` `1020→941`）与 `actions_dispatch.py`（`actions.py` `1005→986`）：BoltDB 全 6 章 `narrative_ratio ≥0.45`（`ch-1` 0.477、`ch-6` 0.469、整体 0.526）、`paid_gate --round 1` **99.9/100**；SDS 整体 `0.463`（`ch-1` `0.421`、`ready: true`）；仍开：`file_length` 余下 5 源码/2 测试文件分批拆分，以及在线两次 LLM 复跑与双盲评验收。
+> **状态：进行中**——子项 `plan-136/137/138/139` 与 WP-6 核心工具链/模板修复已落地；BoltDB 确定性重建 `paid_gate --round 1` 通过（代理 99.9/100、6/6 离线门禁、`readability 4.94`、`narrative_ratio 0.526`、`mechanism_depth 100%`、`exercises floor 18`）；首轮 BoltDB 付费复跑已执行但失败（`exit=1`、11/12、`book_consistency` 2 处无主语残句、LLM 80 次/249,006 token/¥3.1903、`rejected=8`）；已落 `rf-439/440/441`（共享 `lib/_prose_rules.py`、付费失败回放测试、`lead/summary` 提示词护栏）；仍开：下一次 BoltDB 付费复跑达到 12/12 且 `rejected=0`、SDS `ch-1` 等极少单章叙事比与最终双盲评验收。
 
 ## 1. 当前验收基线
 
