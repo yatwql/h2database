@@ -1,6 +1,6 @@
 # plan-141：付费复跑前离线仿真与契约闭环
 
-> **状态：进行中**——已落地：`lib/_llm_replay.py` + `_defaults/llm_replay.json` 将首轮付费失败样本纳入 `paid_gate.py` 硬门槛，`_llm_contract.record` 保存被拒草稿原文到本地 `state/llm-rejected/` 供离线回放；`rf-446` 长文拒收确定性回退语义与 `rf-447` 章号化术语对照模板已修复；仍开：全链路 mock/replay 覆盖 `analyze-llm → longform_rounds → 全门禁` 并完成 BoltDB 两次离线一致性仿真。——付费闸门不能只检查确定性代理分；必须先离线证明 LLM 路径的契约、长文和模板质量，否则不花下一次模型费用。
+> **状态：进行中**——已落地：`lib/_llm_replay.py` + `_defaults/llm_replay.json` 将首轮付费失败样本纳入 `paid_gate.py` 硬门槛，`_llm_contract.record` 保存被拒/接受草稿原文供离线回放，`_llm.py` 新增 `replay` provider；`rf-446` 长文拒收确定性回退语义与 `rf-447` 章号化术语对照模板已修复；仍开：真实 LLM 接受稿/评审回复语料不足（`rf-448`），mock 无法模拟实际模型质量与拒收率，需继续采集真实响应并做 BoltDB 全链路两次离线仿真。——付费闸门不能只检查确定性代理分；必须先离线证明 LLM 路径的契约、长文和模板质量，否则不花下一次模型费用。
 >
 > 版本：v0.10-dev
 > 定位：把“付费复跑当集成测试”的反模式关掉；任何付费前先在离线回放中复现并通过。
