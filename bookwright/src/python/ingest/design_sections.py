@@ -658,6 +658,9 @@ def chapter_evidence_for(
         selected_files=selected_unit_files(ctx.get("pkgs_sorted") or [], selectors),
         global_packages=_global_from_overview(ctx),
     )
+    selected_units = sorted({s.split("@", 1)[1] for s in selectors if "@" in s and s.split("@", 1)[1]})
+    if selected_units:
+        evidence["selected_units"] = selected_units
     shared_with = _dependency_owner_chapter(chapter_file, packages)
     if ctx.get("cn"):
         evidence["chapter"] = _int(ctx.get("cn"))

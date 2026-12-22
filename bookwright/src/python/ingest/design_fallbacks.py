@@ -292,7 +292,8 @@ def body_step_paragraph(analysis: Mapping, *, label: str, anchor: str = "", sink
             value = str(row.get("value") or "")
             assignment = f"`{row.get('target')}` {row.get('operator')}"
             if value:
-                assignment += f" {value}"
+                shown = f"`{value}`" if value.isascii() and any(c in value for c in "([{\")") else value
+                assignment += f" {shown}"
             clauses.append(f"{prefix}{assignment}{cite}".rstrip())
     if conditions or conditional:
         clauses.extend(_condition_sentences(conditions, conditional))
@@ -321,9 +322,17 @@ def _phaseless(value: object, limit: int) -> str:
 def core_mechanism_paragraphs(evidence: Mapping, *, limit: int = 10) -> list[str]:
     """Step-level paragraphs for the evidence context's core mechanism methods."""
     targets = evidence.get("core_mechanisms") or []
+    owners = {
+        str(name).lower()
+        for name in (evidence.get("selected_units") or [])
+        if str(name).strip()
+    }
     paragraphs: list[str] = []
     for row in targets[: max(1, int(limit))]:
         if not isinstance(row, Mapping):
+            continue
+        owner = str(row.get("owner") or str(row.get("symbol") or "").split(".", 1)[0]).lower()
+        if owners and owner not in owners:
             continue
         analysis = row.get("body_analysis")
         if not isinstance(analysis, Mapping):
@@ -886,7 +895,7 @@ def _risk_bullets(evidence: dict) -> list[str]:
 
 def core_mechanism_section(cn: int, heading_no: int, evidence: Mapping) -> list[str]:
     """Deep-read subsection listing the step-level core mechanism paragraphs."""
-    paragraphs = core_mechanism_paragraphs(evidence, limit=36)
+    paragraphs = core_mechanism_paragraphs(evidence, limit=9)
     if not paragraphs:
         return []
     out = ["", f"### {cn}.{heading_no}.2 核心机制步骤", ""]
