@@ -15,8 +15,10 @@ H2 Database 的 MVStore 引擎实现了多层次的并发控制机制：表级�
 
 | 包 | 文件数 | 行数 | 职责 |
 | --- | --- | --- | --- |
-| `org.h2.util` | 49 | 14,471 | Internal utility classes. |
+| `org.h2.util` | 49 | 14,457 | Internal utility classes. |
+| `org.h2.util.geometry` | 6 | 2,893 | Internal utility classes for GEOMETRY data type. |
 | `org.h2.store` | 18 | 2,723 | Storage abstractions and helper classes. |
+| `org.h2.util.json` | 20 | 2,234 | Internal utility classes for JSON data type. |
 <!-- /generated -->
 
 ## 10.1 MVTable 表级锁
@@ -297,7 +299,7 @@ unlock() 先还清自己那一份，再问「还有人在等吗」
 ```
 
 ```java
-// MVTable.java:295-306
+// MVTable.java:308-319
     public void unlock(SessionLocal s) {
         if (database != null) {
             int lockType;
@@ -316,30 +318,30 @@ unlock() 先还清自己那一份，再问「还有人在等吗」
 
 <!-- generated:paths -->
 
-本章主责包中，从记录到的入口方法出发能沿本仓代码走通的调用链 45 条（按跳数降序，下表取 20 条）。
+本章主责包中，从记录到的入口方法出发能沿本仓代码走通的调用链 165 条（按跳数降序，下表取 20 条）。
 
 | 入口 | 关键一跳/终点 | 跳数 | 终点坐标 |
 | --- | --- | --- | --- |
-| `load` · `org/h2/store/FileLock.java:256` | `FilePath.get` · `org/h2/store/fs/FilePath.java:76` | 3 | `org/h2/store/fs/FilePath.java:76` |
-| `copyFiles` · `org/h2/util/IOUtils.java:452` | `FilePath.get` · `org/h2/store/fs/FilePath.java:76` | 2 | `org/h2/store/fs/FilePath.java:76` |
-| `deleteFile` · `org/h2/util/TempFileDeleter.java:53` | `FilePath.get` · `org/h2/store/fs/FilePath.java:76` | 2 | `org/h2/store/fs/FilePath.java:76` |
-| `getMillis` · `org/h2/util/LegacyDateTimeUtils.java:218` | 静态解析中断于 `ZoneId.systemDefault` | 2 | — |
-| `getTimeZoneOffsetMillis` · `org/h2/util/LegacyDateTimeUtils.java:235` | 静态解析中断于 `ZoneId.systemDefault` | 2 | — |
-| `loadProperties` · `org/h2/util/SortedProperties.java:92` | `FilePath.get` · `org/h2/store/fs/FilePath.java:76` | 2 | `org/h2/store/fs/FilePath.java:76` |
-| `parseTimestamp` · `org/h2/util/DateTimeUtils.java:307` | 静态解析中断于 `ZoneId.systemDefault` | 2 | — |
-| `store` · `org/h2/util/SortedProperties.java:110` | `FilePath.get` · `org/h2/store/fs/FilePath.java:76` | 2 | `org/h2/store/fs/FilePath.java:76` |
-| `valueToPeriod` · `org/h2/util/JSR310Utils.java:194` | `ValueInteger.get` · `org/h2/value/ValueInteger.java:62` | 2 | `org/h2/value/ValueInteger.java:62` |
-| `getDir` · `org/h2/store/FileLister.java:71` | `FilePath.get` · `org/h2/store/fs/FilePath.java:76` | 2 | `org/h2/store/fs/FilePath.java:76` |
-| `log` · `org/h2/store/RecoverTester.java:58` | `FilePath.get` · `org/h2/store/fs/FilePath.java:76` | 2 | `org/h2/store/fs/FilePath.java:76` |
-| `openFile` · `org/h2/store/FileStore.java:464` | `FilePath.get` · `org/h2/store/fs/FilePath.java:76` | 2 | `org/h2/store/fs/FilePath.java:76` |
-| `run` · `org/h2/store/FileLock.java:477` | `FilePath.get` · `org/h2/store/fs/FilePath.java:76` | 2 | `org/h2/store/fs/FilePath.java:76` |
-| `save` · `org/h2/store/FileLock.java:178` | `FilePath.get` · `org/h2/store/fs/FilePath.java:76` | 2 | `org/h2/store/fs/FilePath.java:76` |
-| `tryUnlockDatabase` · `org/h2/store/FileLister.java:28` | `FilePath.get` · `org/h2/store/fs/FilePath.java:76` | 2 | `org/h2/store/fs/FilePath.java:76` |
-| `unlock` · `org/h2/store/FileLock.java:121` | `FilePath.get` · `org/h2/store/fs/FilePath.java:76` | 2 | `org/h2/store/fs/FilePath.java:76` |
-| `addFile` · `org/h2/util/TempFileDeleter.java:33` | `IOUtils.trace` · `org/h2/util/IOUtils.java:432` | 1 | `org/h2/util/IOUtils.java:432` |
-| `call` · `org/h2/util/SourceCompiler.java:396` | 静态解析中断于 `Math.min` | 1 | — |
-| `createSocket` · `org/h2/util/NetUtils.java:115` | 静态解析中断于 `SSLSocketFactory.getDefault` | 1 | — |
-| `currentTimestamp` · `org/h2/util/DateTimeUtils.java:132` | 静态解析中断于 `Value.cache` | 1 | — |
+| `valueToDuration` · `org/h2/util/JSR310Utils.java:230` | `IntervalQualifier.valueOf` · `org/h2/api/IntervalQualifier.java:87` | 3 | `org/h2/api/IntervalQualifier.java:87` |
+| `copyFiles` · `org/h2/util/IOUtils.java:446` | 静态解析中断于 `String.replace` | 2 | — |
+| `getMetaResultSet` · `org/h2/util/JdbcUtils.java:628` | 静态解析中断于 `String.equalsIgnoreCase` | 2 | — |
+| `intervalToAbsolute` · `org/h2/util/IntervalUtils.java:472` | `IntervalQualifier.valueOf` · `org/h2/api/IntervalQualifier.java:87` | 2 | `org/h2/api/IntervalQualifier.java:87` |
+| `valueToPeriod` · `org/h2/util/JSR310Utils.java:204` | `ValueInteger.get` · `org/h2/value/ValueInteger.java:62` | 2 | `org/h2/value/ValueInteger.java:62` |
+| `valueToPeriod` · `org/h2/util/JSR310Utils.java:204` | `IntervalQualifier.valueOf` · `org/h2/api/IntervalQualifier.java:87` | 2 | `org/h2/api/IntervalQualifier.java:87` |
+| `getEnvelope` · `org/h2/util/geometry/GeometryUtils.java:390` | `EWKBUtils.parseEWKB` · `org/h2/util/geometry/EWKBUtils.java:301` | 2 | `org/h2/util/geometry/EWKBUtils.java:301` |
+| `getDir` · `org/h2/store/FileLister.java:78` | 静态解析中断于 `String.replace` | 2 | — |
+| `log` · `org/h2/store/RecoverTester.java:58` | 静态解析中断于 `String.replace` | 2 | — |
+| `openFile` · `org/h2/store/FileStore.java:470` | 静态解析中断于 `String.replace` | 2 | — |
+| `run` · `org/h2/store/FileLock.java:477` | 静态解析中断于 `String.replace` | 2 | — |
+| `jsonObjectAppend` · `org/h2/util/json/JsonConstructorUtils.java:44` | 静态解析中断于 `Integer.toString` | 2 | — |
+| `addFile` · `org/h2/util/TempFileDeleter.java:42` | `IOUtils.trace` · `org/h2/util/IOUtils.java:418` | 1 | `org/h2/util/IOUtils.java:418` |
+| `clear` · `org/h2/util/CacheSecondLevel.java:26` | `Cache.clear` · `org/h2/util/Cache.java:25` | 1 | `org/h2/util/Cache.java:25` |
+| `clear` · `org/h2/util/CacheTQ.java:38` | `Cache.clear` · `org/h2/util/Cache.java:25` | 1 | `org/h2/util/Cache.java:25` |
+| `compareTo` · `org/h2/util/CacheObject.java:76` | `CacheObject.getPos` · `org/h2/util/CacheObject.java:57` | 1 | `org/h2/util/CacheObject.java:57` |
+| `currentTimestamp` · `org/h2/util/DateTimeUtils.java:143` | `TimeZoneProvider.getTimeZoneOffsetUTC` · `org/h2/util/TimeZoneProvider.java:186` | 1 | `org/h2/util/TimeZoneProvider.java:186` |
+| `dateAndTimeFromValue` · `org/h2/util/DateTimeUtils.java:479` | `ValueTimestamp.getDateValue` · `org/h2/value/ValueTimestamp.java:98` | 1 | `org/h2/value/ValueTimestamp.java:98` |
+| `dateAndTimeFromValue` · `org/h2/util/DateTimeUtils.java:479` | `ValueTimestamp.getTimeNanos` · `org/h2/value/ValueTimestamp.java:107` | 1 | `org/h2/value/ValueTimestamp.java:107` |
+| `dateTimeToValue` · `org/h2/util/DateTimeUtils.java:517` | `Value.getValueType` · `org/h2/value/Value.java:445` | 1 | `org/h2/value/Value.java:445` |
 <!-- /generated -->
 
 ### 10.1.6 调试支持
@@ -732,10 +734,10 @@ MVTable 支持锁升级。同一个 session 可以从共享锁升级为排他锁
 | --- | --- | --- | --- |
 | `StringUtils` | 1,415 | 44 | A few String-related utility functions. |
 | `DateTimeUtils` | 1,171 | 41 | This utility class contains time conversion functions. |
-| `Utils` | 832 | 33 | This utility class contains miscellaneous functions. |
+| `IntervalUtils` | 857 | 12 | This utility class contains interval conversion functions. |
+| `Utils` | 832 | 31 | This utility class contains miscellaneous functions. |
 | `JdbcUtils` | 785 | 14 | This is a utility class with JDBC helper functions. |
-| `SourceCompiler` | 609 | 14 | This class allows to convert source code to a class. |
-| `TimeZoneProvider` | 442 | 12 | Provides access to time zone API. |
+| `TimeZoneProvider` | 442 | 9 | Provides access to time zone API. |
 <!-- /generated -->
 
 ### 10.2.1 VersionedValue 结构
@@ -827,12 +829,11 @@ VersionedValue<V>:
 
 | 类型 | 行数 | 公开方法 | 职责 |
 | --- | --- | --- | --- |
-| `FileLock` | 514 | 8 | The file lock is used to lock a database so that only one process can write to it. |
-| `FileStore` | 513 | 20 | This class is an abstraction of a random access file. |
-| `Data` | 220 | 13 | This class represents a byte buffer that contains persistent data of a page. |
-| `DataHandler` | 106 | 11 | A data handler contains a number of callback methods, mostly related to CLOB and BLOB handling. |
-| `RangeReader` | 104 | 7 | Reader that reads only a specified range from the source reader. |
-| `LobStorageInterface` | 95 | 8 | A mechanism to store and retrieve lob data. |
+| `EWKTUtils` | 889 | 7 | EWKT format support for GEOMETRY data type. |
+| `EWKBUtils` | 567 | 5 | EWKB format support for GEOMETRY data type. |
+| `JTSUtils` | 489 | 4 | Utilities for Geometry data type from JTS library. |
+| `GeometryUtils` | 481 | 3 | Utilities for GEOMETRY data type. |
+| `GeoJsonUtils` | 456 | 2 | GeoJson format support for GEOMETRY data type. |
 <!-- /generated -->
 
 ### 10.2.2 快照隔离 (Snapshot Isolation)
@@ -1180,7 +1181,7 @@ private V set(Object key, TxDecisionMaker<K,V> decisionMaker, int timeoutMillis)
 
 <!-- generated:api -->
 
-本章范围内共 448 个公开入口，分布在 63 个类型或函数中；下面先列 6 项作为阅读起点，完整入口与源码坐标见 §10.8.3。
+本章范围内共 607 个公开入口，分布在 86 个类型或函数中；下面先列 6 项作为阅读起点，完整入口与源码坐标见 §10.8.3。
 
 - `StringUtils.addAsterisk()` — `org/h2/util/StringUtils.java:283`
 - `StringUtils.appendHex()` — `org/h2/util/StringUtils.java:1277`
@@ -1202,8 +1203,10 @@ MVTable 使用 DFS（深度优先搜索）检测表级锁死锁。死锁检测�
 
 | 包 | 类型 | 函数 | 常量 | 公开入口 |
 | --- | --- | --- | --- | --- |
-| `org.h2.util` | 6 | 0 | 0 | 343 |
-| `org.h2.store` | 6 | 0 | 0 | 105 |
+| `org.h2.util` | 6 | 0 | 0 | 375 |
+| `org.h2.util.geometry` | 5 | 0 | 0 | 21 |
+| `org.h2.store` | 6 | 0 | 0 | 104 |
+| `org.h2.util.json` | 6 | 0 | 0 | 107 |
 <!-- /generated -->
 
 ### 10.3.1 算法原理
@@ -1375,7 +1378,7 @@ ASCII 死锁链:
 
 <!-- generated:coords -->
 
-本章范围内共 448 个公开入口，下表按 20 行封顶。先列出前 20 项入口与源码坐标；完整索引按覆盖矩阵核对。
+本章范围内共 607 个公开入口，下表按 20 行封顶。先列出前 20 项入口与源码坐标；完整索引按覆盖矩阵核对。
 
 | 入口 | 源码坐标 |
 | --- | --- |
@@ -1399,6 +1402,626 @@ ASCII 死锁链:
 | `StringUtils.isNumber()` | `org/h2/util/StringUtils.java:1291` |
 | `StringUtils.isWhitespaceOrEmpty()` | `org/h2/util/StringUtils.java:1311` |
 | `StringUtils.javaDecode()` | `org/h2/util/StringUtils.java:303` |
+
+其余公开入口与源码坐标：
+
+```text
+<!-- 围栏 ch10:StringUtils-07d64f41 -->
+`StringUtils.javaEncode()` — `org/h2/util/StringUtils.java:200`
+`StringUtils.pad()` — `org/h2/util/StringUtils.java:853`
+`StringUtils.parseUInt31()` — `org/h2/util/StringUtils.java:1103`
+`StringUtils.quoteIdentifier()` — `org/h2/util/StringUtils.java:782`
+`StringUtils.quoteJavaIntArray()` — `org/h2/util/StringUtils.java:424`
+`StringUtils.quoteJavaString()` — `org/h2/util/StringUtils.java:387`
+`StringUtils.quoteJavaStringArray()` — `org/h2/util/StringUtils.java:403`
+`StringUtils.quoteStringSQL()` — `org/h2/util/StringUtils.java:120`
+`StringUtils.replaceAll()` — `org/h2/util/StringUtils.java:755`
+`StringUtils.startsWith()` — `org/h2/util/StringUtils.java:1394`
+`StringUtils.startsWithIgnoringCase()` — `org/h2/util/StringUtils.java:1405`
+`StringUtils.toLowerEnglish()` — `org/h2/util/StringUtils.java:108`
+`StringUtils.toUpperEnglish()` — `org/h2/util/StringUtils.java:86`
+`StringUtils.trim()` — `org/h2/util/StringUtils.java:912`
+`StringUtils.trimSubstring()` — `org/h2/util/StringUtils.java:991`
+`StringUtils.truncateString()` — `org/h2/util/StringUtils.java:1048`
+`StringUtils.urlDecode()` — `org/h2/util/StringUtils.java:459`
+`StringUtils.urlEncode()` — `org/h2/util/StringUtils.java:444`
+`StringUtils.xmlAttr()` — `org/h2/util/StringUtils.java:554`
+`StringUtils.xmlCData()` — `org/h2/util/StringUtils.java:662`
+`StringUtils.xmlComment()` — `org/h2/util/StringUtils.java:637`
+`StringUtils.xmlNode()` — `org/h2/util/StringUtils.java:567`
+`StringUtils.xmlStartDoc()` — `org/h2/util/StringUtils.java:675`
+`StringUtils.xmlText()` — `org/h2/util/StringUtils.java:685`
+`DateTimeUtils.absoluteDayFromDateValue()` — `org/h2/util/DateTimeUtils.java:873`
+`DateTimeUtils.absoluteDayFromYear()` — `org/h2/util/DateTimeUtils.java:857`
+`DateTimeUtils.appendDate()` — `org/h2/util/DateTimeUtils.java:981`
+`DateTimeUtils.appendTime()` — `org/h2/util/DateTimeUtils.java:1003`
+`DateTimeUtils.appendTimeZone()` — `org/h2/util/DateTimeUtils.java:1063`
+`DateTimeUtils.convertScale()` — `org/h2/util/DateTimeUtils.java:1123`
+`DateTimeUtils.currentTimestamp()` — `org/h2/util/DateTimeUtils.java:129`
+`DateTimeUtils.dateAndTimeFromValue()` — `org/h2/util/DateTimeUtils.java:479`
+`DateTimeUtils.dateTimeToValue()` — `org/h2/util/DateTimeUtils.java:517`
+`DateTimeUtils.dateValue()` — `org/h2/util/DateTimeUtils.java:771`
+`DateTimeUtils.dateValueFromAbsoluteDay()` — `org/h2/util/DateTimeUtils.java:902`
+`DateTimeUtils.dateValueFromDenormalizedDate()` — `org/h2/util/DateTimeUtils.java:788`
+`DateTimeUtils.dateValueFromLocalSeconds()` — `org/h2/util/DateTimeUtils.java:813`
+`DateTimeUtils.dayFromDateValue()` — `org/h2/util/DateTimeUtils.java:759`
+`DateTimeUtils.decrementDateValue()` — `org/h2/util/DateTimeUtils.java:959`
+`DateTimeUtils.getDayOfWeek()` — `org/h2/util/DateTimeUtils.java:544`
+`DateTimeUtils.getDayOfWeekFromAbsolute()` — `org/h2/util/DateTimeUtils.java:555`
+`DateTimeUtils.getDayOfYear()` — `org/h2/util/DateTimeUtils.java:567`
+`DateTimeUtils.getDaysInMonth()` — `org/h2/util/DateTimeUtils.java:710`
+`DateTimeUtils.getEpochSeconds()` — `org/h2/util/DateTimeUtils.java:466`
+`DateTimeUtils.getIsoDayOfWeek()` — `org/h2/util/DateTimeUtils.java:588`
+`DateTimeUtils.getIsoWeekOfYear()` — `org/h2/util/DateTimeUtils.java:601`
+`DateTimeUtils.getIsoWeekYear()` — `org/h2/util/DateTimeUtils.java:614`
+`DateTimeUtils.getSundayDayOfWeek()` — `org/h2/util/DateTimeUtils.java:626`
+`DateTimeUtils.getTimeZone()` — `org/h2/util/DateTimeUtils.java:114`
+`DateTimeUtils.getWeekOfYear()` — `org/h2/util/DateTimeUtils.java:642`
+`DateTimeUtils.getWeekYear()` — `org/h2/util/DateTimeUtils.java:689`
+`DateTimeUtils.getWeekYearAbsoluteStart()` — `org/h2/util/DateTimeUtils.java:667`
+`DateTimeUtils.incrementDateValue()` — `org/h2/util/DateTimeUtils.java:933`
+`DateTimeUtils.isValidDate()` — `org/h2/util/DateTimeUtils.java:729`
+`DateTimeUtils.monthFromDateValue()` — `org/h2/util/DateTimeUtils.java:749`
+`DateTimeUtils.nanosFromLocalSeconds()` — `org/h2/util/DateTimeUtils.java:828`
+`DateTimeUtils.normalizeNanosOfDay()` — `org/h2/util/DateTimeUtils.java:842`
+`DateTimeUtils.parseDateValue()` — `org/h2/util/DateTimeUtils.java:165`
+`DateTimeUtils.parseTime()` — `org/h2/util/DateTimeUtils.java:410`
+`DateTimeUtils.parseTimeNanos()` — `org/h2/util/DateTimeUtils.java:209`
+`DateTimeUtils.parseTimestamp()` — `org/h2/util/DateTimeUtils.java:321`
+`DateTimeUtils.resetCalendar()` — `org/h2/util/DateTimeUtils.java:105`
+`DateTimeUtils.timeZoneNameFromOffsetSeconds()` — `org/h2/util/DateTimeUtils.java:1091`
+`DateTimeUtils.timestampTimeZoneAtOffset()` — `org/h2/util/DateTimeUtils.java:1148`
+`DateTimeUtils.yearFromDateValue()` — `org/h2/util/DateTimeUtils.java:739`
+`DateTimeTemplate.format()` — `org/h2/util/DateTimeTemplate.java:626`
+`DateTimeTemplate.of()` — `org/h2/util/DateTimeTemplate.java:430`
+`DateTimeTemplate.parse()` — `org/h2/util/DateTimeTemplate.java:685`
+`IntervalUtils.appendInterval()` — `org/h2/util/IntervalUtils.java:402`
+`IntervalUtils.daysFromInterval()` — `org/h2/util/IntervalUtils.java:724`
+`IntervalUtils.hoursFromInterval()` — `org/h2/util/IntervalUtils.java:753`
+`IntervalUtils.intervalFromAbsolute()` — `org/h2/util/IntervalUtils.java:540`
+`IntervalUtils.intervalToAbsolute()` — `org/h2/util/IntervalUtils.java:472`
+`IntervalUtils.minutesFromInterval()` — `org/h2/util/IntervalUtils.java:792`
+`IntervalUtils.monthsFromInterval()` — `org/h2/util/IntervalUtils.java:695`
+`IntervalUtils.nanosFromInterval()` — `org/h2/util/IntervalUtils.java:834`
+`IntervalUtils.parseFormattedInterval()` — `org/h2/util/IntervalUtils.java:62`
+`IntervalUtils.parseInterval()` — `org/h2/util/IntervalUtils.java:220`
+`IntervalUtils.validateInterval()` — `org/h2/util/IntervalUtils.java:603`
+`IntervalUtils.yearsFromInterval()` — `org/h2/util/IntervalUtils.java:670`
+`Utils.callMethod()` — `org/h2/util/Utils.java:465`
+`Utils.callStaticMethod()` — `org/h2/util/Utils.java:446`
+`Utils.cloneByteArray()` — `org/h2/util/Utils.java:218`
+`Utils.collectGarbage()` — `org/h2/util/Utils.java:289`
+`Utils.compareSecure()` — `org/h2/util/Utils.java:118`
+`Utils.copy()` — `org/h2/util/Utils.java:146`
+`Utils.copyBytes()` — `org/h2/util/Utils.java:198`
+`Utils.createBackgroundThread()` — `org/h2/util/Utils.java:765`
+`Utils.createSingleThreadExecutor()` — `org/h2/util/Utils.java:756`
+`Utils.currentNanoTime()` — `org/h2/util/Utils.java:714`
+`Utils.currentNanoTimePlusMillis()` — `org/h2/util/Utils.java:731`
+`Utils.flushExecutor()` — `org/h2/util/Utils.java:778`
+`Utils.getByteArrayHash()` — `org/h2/util/Utils.java:89`
+`Utils.getGarbageCollectionCount()` — `org/h2/util/Utils.java:272`
+`Utils.getGarbageCollectionTime()` — `org/h2/util/Utils.java:261`
+`Utils.getMemoryFree()` — `org/h2/util/Utils.java:247`
+`Utils.getMemoryMax()` — `org/h2/util/Utils.java:257`
+`Utils.getMemoryUsed()` — `org/h2/util/Utils.java:235`
+`Utils.getNonPrimitiveClass()` — `org/h2/util/Utils.java:549`
+`Utils.getProperty()` — `org/h2/util/Utils.java:634`
+`Utils.getResource()` — `org/h2/util/Utils.java:389`
+`Utils.indexOf()` — `org/h2/util/Utils.java:62`
+`Utils.isBackgroundThread()` — `org/h2/util/Utils.java:800`
+`Utils.nanoTimePlusMillis()` — `org/h2/util/Utils.java:746`
+`Utils.newBytes()` — `org/h2/util/Utils.java:169`
+`Utils.newInstance()` — `org/h2/util/Utils.java:505`
+`Utils.newSmallArrayList()` — `org/h2/util/Utils.java:304`
+`Utils.parseBoolean()` — `org/h2/util/Utils.java:587`
+`Utils.scaleForAvailableMemory()` — `org/h2/util/Utils.java:682`
+`Utils.shutdownExecutor()` — `org/h2/util/Utils.java:791`
+`Utils.sortTopN()` — `org/h2/util/Utils.java:318`
+`JdbcUtils.addClassFactory()` — `org/h2/util/JdbcUtils.java:114`
+`JdbcUtils.closeSilently()` — `org/h2/util/JdbcUtils.java:222`
+`JdbcUtils.deserialize()` — `org/h2/util/JdbcUtils.java:408`
+`JdbcUtils.deserializeUuid()` — `org/h2/util/JdbcUtils.java:459`
+`JdbcUtils.getConnection()` — `org/h2/util/JdbcUtils.java:272`
+`JdbcUtils.getDriver()` — `org/h2/util/JdbcUtils.java:349`
+`JdbcUtils.getMetaResultSet()` — `org/h2/util/JdbcUtils.java:628`
+`JdbcUtils.isBuiltIn()` — `org/h2/util/JdbcUtils.java:763`
+`JdbcUtils.load()` — `org/h2/util/JdbcUtils.java:367`
+`JdbcUtils.loadUserClass()` — `org/h2/util/JdbcUtils.java:148`
+`JdbcUtils.removeClassFactory()` — `org/h2/util/JdbcUtils.java:123`
+`JdbcUtils.serialize()` — `org/h2/util/JdbcUtils.java:382`
+`JdbcUtils.set()` — `org/h2/util/JdbcUtils.java:475`
+`JdbcUtils.split()` — `org/h2/util/JdbcUtils.java:773`
+`ParserUtil.getTokenType()` — `org/h2/util/ParserUtil.java:678`
+`ParserUtil.isKeyword()` — `org/h2/util/ParserUtil.java:620`
+`ParserUtil.isSimpleIdentifier()` — `org/h2/util/ParserUtil.java:633`
+`ParserUtil.quoteIdentifier()` — `org/h2/util/ParserUtil.java:602`
+`SourceCompiler.getClass()` — `org/h2/util/SourceCompiler.java:130`
+`SourceCompiler.getCompiledScript()` — `org/h2/util/SourceCompiler.java:208`
+`SourceCompiler.getMethod()` — `org/h2/util/SourceCompiler.java:240`
+`SourceCompiler.isJavaxScriptSource()` — `org/h2/util/SourceCompiler.java:197`
+`SourceCompiler.setJavaSystemCompiler()` — `org/h2/util/SourceCompiler.java:119`
+`SourceCompiler.setSource()` — `org/h2/util/SourceCompiler.java:109`
+`Profiler.getInstrumentation()` — `org/h2/util/Profiler.java:116`
+`Profiler.getTop()` — `org/h2/util/Profiler.java:445`
+`Profiler.main()` — `org/h2/util/Profiler.java:127`
+`Profiler.premain()` — `org/h2/util/Profiler.java:107`
+`Profiler.run()` — `org/h2/util/Profiler.java:331`
+`Profiler.startCollecting()` — `org/h2/util/Profiler.java:305`
+`Profiler.stopCollecting()` — `org/h2/util/Profiler.java:317`
+`IOUtils.closeSilently()` — `org/h2/util/IOUtils.java:45`
+`IOUtils.copy()` — `org/h2/util/IOUtils.java:153`
+`IOUtils.copyAndClose()` — `org/h2/util/IOUtils.java:111`
+`IOUtils.copyAndCloseInput()` — `org/h2/util/IOUtils.java:133`
+`IOUtils.copyFiles()` — `org/h2/util/IOUtils.java:446`
+`IOUtils.getAsciiReader()` — `org/h2/util/IOUtils.java:407`
+`IOUtils.getBufferedWriter()` — `org/h2/util/IOUtils.java:395`
+`IOUtils.getInputStreamFromString()` — `org/h2/util/IOUtils.java:432`
+`IOUtils.getReader()` — `org/h2/util/IOUtils.java:382`
+`IOUtils.nameSeparatorsToNative()` — `org/h2/util/IOUtils.java:458`
+`IOUtils.readBytesAndClose()` — `org/h2/util/IOUtils.java:274`
+`IOUtils.readFully()` — `org/h2/util/IOUtils.java:326`
+`IOUtils.readStringAndClose()` — `org/h2/util/IOUtils.java:300`
+`IOUtils.skipFully()` — `org/h2/util/IOUtils.java:65`
+`IOUtils.trace()` — `org/h2/util/IOUtils.java:418`
+`TimeZoneProvider.getDefault()` — `org/h2/util/TimeZoneProvider.java:163`
+`TimeZoneProvider.getEpochSecondsFromLocal()` — `org/h2/util/TimeZoneProvider.java:209`
+`TimeZoneProvider.getId()` — `org/h2/util/TimeZoneProvider.java:216`
+`TimeZoneProvider.getShortId()` — `org/h2/util/TimeZoneProvider.java:226`
+`TimeZoneProvider.getTimeZoneOffsetLocal()` — `org/h2/util/TimeZoneProvider.java:198`
+`TimeZoneProvider.getTimeZoneOffsetUTC()` — `org/h2/util/TimeZoneProvider.java:186`
+`TimeZoneProvider.hasFixedOffset()` — `org/h2/util/TimeZoneProvider.java:235`
+`TimeZoneProvider.ofId()` — `org/h2/util/TimeZoneProvider.java:63`
+`TimeZoneProvider.ofOffset()` — `org/h2/util/TimeZoneProvider.java:44`
+`JSR310Utils.durationToValue()` — `org/h2/util/JSR310Utils.java:412`
+`JSR310Utils.instantToValue()` — `org/h2/util/JSR310Utils.java:286`
+`JSR310Utils.localDateTimeToValue()` — `org/h2/util/JSR310Utils.java:272`
+`JSR310Utils.localDateToValue()` — `org/h2/util/JSR310Utils.java:249`
+`JSR310Utils.localTimeToValue()` — `org/h2/util/JSR310Utils.java:261`
+`JSR310Utils.offsetDateTimeToValue()` — `org/h2/util/JSR310Utils.java:306`
+`JSR310Utils.offsetTimeToValue()` — `org/h2/util/JSR310Utils.java:338`
+`JSR310Utils.periodToValue()` — `org/h2/util/JSR310Utils.java:361`
+`JSR310Utils.valueToDuration()` — `org/h2/util/JSR310Utils.java:230`
+`JSR310Utils.valueToInstant()` — `org/h2/util/JSR310Utils.java:128`
+`JSR310Utils.valueToLocalDate()` — `org/h2/util/JSR310Utils.java:75`
+`JSR310Utils.valueToLocalDateTime()` — `org/h2/util/JSR310Utils.java:112`
+`JSR310Utils.valueToLocalTime()` — `org/h2/util/JSR310Utils.java:97`
+`JSR310Utils.valueToOffsetDateTime()` — `org/h2/util/JSR310Utils.java:155`
+`JSR310Utils.valueToOffsetTime()` — `org/h2/util/JSR310Utils.java:189`
+`JSR310Utils.valueToPeriod()` — `org/h2/util/JSR310Utils.java:204`
+`JSR310Utils.valueToZonedDateTime()` — `org/h2/util/JSR310Utils.java:172`
+`JSR310Utils.zonedDateTimeToValue()` — `org/h2/util/JSR310Utils.java:322`
+`NetUtils.closeSilently()` — `org/h2/util/NetUtils.java:243`
+`NetUtils.createLoopbackSocket()` — `org/h2/util/NetUtils.java:45`
+`NetUtils.createServerSocket()` — `org/h2/util/NetUtils.java:167`
+`NetUtils.createSocket()` — `org/h2/util/NetUtils.java:70`
+`NetUtils.getHostName()` — `org/h2/util/NetUtils.java:311`
+`NetUtils.getLocalAddress()` — `org/h2/util/NetUtils.java:260`
+`NetUtils.ipToShortForm()` — `org/h2/util/NetUtils.java:333`
+`NetUtils.isLocalAddress()` — `org/h2/util/NetUtils.java:220`
+`CacheLRU.clear()` — `org/h2/util/CacheLRU.java:99`
+`CacheLRU.find()` — `org/h2/util/CacheLRU.java:291`
+`CacheLRU.get()` — `org/h2/util/CacheLRU.java:300`
+`CacheLRU.getAllChanged()` — `org/h2/util/CacheLRU.java:341`
+`CacheLRU.getCache()` — `org/h2/util/CacheLRU.java:77`
+`CacheLRU.getMaxMemory()` — `org/h2/util/CacheLRU.java:366`
+`CacheLRU.getMemory()` — `org/h2/util/CacheLRU.java:371`
+`CacheLRU.put()` — `org/h2/util/CacheLRU.java:109`
+`CacheLRU.remove()` — `org/h2/util/CacheLRU.java:258`
+`CacheLRU.setMaxMemory()` — `org/h2/util/CacheLRU.java:357`
+`CacheLRU.update()` — `org/h2/util/CacheLRU.java:127`
+`ScriptReader.close()` — `org/h2/util/ScriptReader.java:80`
+`ScriptReader.isBlockRemark()` — `org/h2/util/ScriptReader.java:323`
+`ScriptReader.isInsideRemark()` — `org/h2/util/ScriptReader.java:313`
+`ScriptReader.readStatement()` — `org/h2/util/ScriptReader.java:94`
+`ScriptReader.setSkipRemarks()` — `org/h2/util/ScriptReader.java:332`
+`LegacyDateTimeUtils.dateValueFromLocalMillis()` — `org/h2/util/LegacyDateTimeUtils.java:127`
+`LegacyDateTimeUtils.fromDate()` — `org/h2/util/LegacyDateTimeUtils.java:58`
+`LegacyDateTimeUtils.fromTime()` — `org/h2/util/LegacyDateTimeUtils.java:75`
+`LegacyDateTimeUtils.fromTimestamp()` — `org/h2/util/LegacyDateTimeUtils.java:92`
+`LegacyDateTimeUtils.getMillis()` — `org/h2/util/LegacyDateTimeUtils.java:230`
+`LegacyDateTimeUtils.getTimeZoneOffsetMillis()` — `org/h2/util/LegacyDateTimeUtils.java:243`
+`LegacyDateTimeUtils.legacyClassToType()` — `org/h2/util/LegacyDateTimeUtils.java:316`
+`LegacyDateTimeUtils.legacyObjectToValue()` — `org/h2/util/LegacyDateTimeUtils.java:262`
+`LegacyDateTimeUtils.nanosFromLocalMillis()` — `org/h2/util/LegacyDateTimeUtils.java:144`
+`LegacyDateTimeUtils.toDate()` — `org/h2/util/LegacyDateTimeUtils.java:160`
+`LegacyDateTimeUtils.toTime()` — `org/h2/util/LegacyDateTimeUtils.java:173`
+`LegacyDateTimeUtils.toTimestamp()` — `org/h2/util/LegacyDateTimeUtils.java:194`
+`LegacyDateTimeUtils.valueToLegacyType()` — `org/h2/util/LegacyDateTimeUtils.java:290`
+`MathUtils.convertIntToShort()` — `org/h2/util/MathUtils.java:255`
+`MathUtils.convertLongToInt()` — `org/h2/util/MathUtils.java:237`
+`MathUtils.generateAlternativeSeed()` — `org/h2/util/MathUtils.java:130`
+`MathUtils.nextPowerOf2()` — `org/h2/util/MathUtils.java:221`
+`MathUtils.randomBytes()` — `org/h2/util/MathUtils.java:279`
+`MathUtils.randomInt()` — `org/h2/util/MathUtils.java:305`
+`MathUtils.roundUpInt()` — `org/h2/util/MathUtils.java:46`
+`MathUtils.roundUpLong()` — `org/h2/util/MathUtils.java:60`
+`MathUtils.secureRandomBytes()` — `org/h2/util/MathUtils.java:289`
+`MathUtils.secureRandomInt()` — `org/h2/util/MathUtils.java:316`
+`MathUtils.secureRandomLong()` — `org/h2/util/MathUtils.java:270`
+`OsgiDataSourceFactory.createConnectionPoolDataSource()`
+`org/h2/util/OsgiDataSourceFactory.java:85`
+`OsgiDataSourceFactory.createDataSource()` — `org/h2/util/OsgiDataSourceFactory.java:55`
+`OsgiDataSourceFactory.createDriver()` — `org/h2/util/OsgiDataSourceFactory.java:144`
+`OsgiDataSourceFactory.createXADataSource()` — `org/h2/util/OsgiDataSourceFactory.java:115`
+`AbbaLockingDetector.reset()` — `org/h2/util/AbbaLockingDetector.java:55`
+`AbbaLockingDetector.run()` — `org/h2/util/AbbaLockingDetector.java:79`
+`AbbaLockingDetector.startCollecting()` — `org/h2/util/AbbaLockingDetector.java:45`
+`AbbaLockingDetector.stopCollecting()` — `org/h2/util/AbbaLockingDetector.java:65`
+`ThreadDeadlockDetector.dumpAllThreadsAndLocks()` — `org/h2/util/ThreadDeadlockDetector.java:77`
+`ThreadDeadlockDetector.init()` — `org/h2/util/ThreadDeadlockDetector.java:53`
+`MemoryEstimator.estimateMemory()` — `org/h2/util/MemoryEstimator.java:61`
+`MemoryEstimator.samplingPct()` — `org/h2/util/MemoryEstimator.java:144`
+`Permutations.create()` — `org/h2/util/Permutations.java:66`
+`Permutations.next()` — `org/h2/util/Permutations.java:162`
+`SortedProperties.fromLines()` — `org/h2/util/SortedProperties.java:161`
+`SortedProperties.getBooleanProperty()` — `org/h2/util/SortedProperties.java:53`
+`SortedProperties.getIntProperty()` — `org/h2/util/SortedProperties.java:71`
+`SortedProperties.getStringProperty()` — `org/h2/util/SortedProperties.java:89`
+`SortedProperties.keys()` — `org/h2/util/SortedProperties.java:36`
+`SortedProperties.loadProperties()` — `org/h2/util/SortedProperties.java:100`
+`SortedProperties.store()` — `org/h2/util/SortedProperties.java:117`
+`SortedProperties.toLines()` — `org/h2/util/SortedProperties.java:147`
+`IntArray.add()` — `org/h2/util/IntArray.java:50`
+`IntArray.ensureCapacity()` — `org/h2/util/IntArray.java:89`
+`IntArray.equals()` — `org/h2/util/IntArray.java:97`
+`IntArray.get()` — `org/h2/util/IntArray.java:63`
+`IntArray.hashCode()` — `org/h2/util/IntArray.java:114`
+`IntArray.remove()` — `org/h2/util/IntArray.java:75`
+`IntArray.removeRange()` — `org/h2/util/IntArray.java:162`
+`IntArray.size()` — `org/h2/util/IntArray.java:131`
+`IntArray.toArray()` — `org/h2/util/IntArray.java:140`
+`IntArray.toString()` — `org/h2/util/IntArray.java:145`
+`Tool.isOption()` — `org/h2/util/Tool.java:139`
+`Tool.runTool()` — `org/h2/util/Tool.java:46`
+`Tool.setOut()` — `org/h2/util/Tool.java:36`
+`TempFileDeleter.addFile()` — `org/h2/util/TempFileDeleter.java:42`
+`TempFileDeleter.deleteAll()` — `org/h2/util/TempFileDeleter.java:97`
+`TempFileDeleter.deleteFile()` — `org/h2/util/TempFileDeleter.java:61`
+`TempFileDeleter.deleteUnused()` — `org/h2/util/TempFileDeleter.java:107`
+`TempFileDeleter.getInstance()` — `org/h2/util/TempFileDeleter.java:30`
+`TempFileDeleter.stopAutoDelete()` — `org/h2/util/TempFileDeleter.java:121`
+`CacheTQ.clear()` — `org/h2/util/CacheTQ.java:38`
+`CacheTQ.find()` — `org/h2/util/CacheTQ.java:46`
+`CacheTQ.get()` — `org/h2/util/CacheTQ.java:55`
+`CacheTQ.getAllChanged()` — `org/h2/util/CacheTQ.java:76`
+`CacheTQ.getMaxMemory()` — `org/h2/util/CacheTQ.java:86`
+`CacheTQ.getMemory()` — `org/h2/util/CacheTQ.java:91`
+`CacheTQ.put()` — `org/h2/util/CacheTQ.java:96`
+`CacheTQ.remove()` — `org/h2/util/CacheTQ.java:108`
+`CacheTQ.setMaxMemory()` — `org/h2/util/CacheTQ.java:118`
+`CacheTQ.update()` — `org/h2/util/CacheTQ.java:126`
+`Task.call()` — `org/h2/util/Task.java:39`
+`Task.execute()` — `org/h2/util/Task.java:56`
+`Task.get()` — `org/h2/util/Task.java:80`
+`Task.getException()` — `org/h2/util/Task.java:102`
+`Task.isFinished()` — `org/h2/util/Task.java:93`
+`Task.join()` — `org/h2/util/Task.java:114`
+`Task.run()` — `org/h2/util/Task.java:42`
+`AbbaDetector.begin()` — `org/h2/util/AbbaDetector.java:43`
+`ByteStack.isEmpty()` — `org/h2/util/ByteStack.java:98`
+`ByteStack.peek()` — `org/h2/util/ByteStack.java:85`
+`ByteStack.poll()` — `org/h2/util/ByteStack.java:69`
+`ByteStack.pop()` — `org/h2/util/ByteStack.java:53`
+`ByteStack.push()` — `org/h2/util/ByteStack.java:36`
+`ByteStack.size()` — `org/h2/util/ByteStack.java:107`
+`CloseWatcher.getCloseable()` — `org/h2/util/CloseWatcher.java:113`
+`CloseWatcher.getOpenStackTrace()` — `org/h2/util/CloseWatcher.java:109`
+`CloseWatcher.pollUnclosed()` — `org/h2/util/CloseWatcher.java:57`
+`CloseWatcher.register()` — `org/h2/util/CloseWatcher.java:82`
+`CloseWatcher.unregister()` — `org/h2/util/CloseWatcher.java:99`
+`SoftValuesHashMap.clear()` — `org/h2/util/SoftValuesHashMap.java:85`
+`SoftValuesHashMap.entrySet()` — `org/h2/util/SoftValuesHashMap.java:91`
+`SoftValuesHashMap.get()` — `org/h2/util/SoftValuesHashMap.java:47`
+`SoftValuesHashMap.put()` — `org/h2/util/SoftValuesHashMap.java:65`
+`SoftValuesHashMap.remove()` — `org/h2/util/SoftValuesHashMap.java:78`
+`NetworkConnectionInfo.getClient()` — `org/h2/util/NetworkConnectionInfo.java:100`
+`NetworkConnectionInfo.getClientAddr()` — `org/h2/util/NetworkConnectionInfo.java:73`
+`NetworkConnectionInfo.getClientInfo()` — `org/h2/util/NetworkConnectionInfo.java:91`
+`NetworkConnectionInfo.getClientPort()` — `org/h2/util/NetworkConnectionInfo.java:82`
+`NetworkConnectionInfo.getServer()` — `org/h2/util/NetworkConnectionInfo.java:64`
+`Cache.clear()` — `org/h2/util/Cache.java:25`
+`Cache.find()` — `org/h2/util/Cache.java:69`
+`Cache.get()` — `org/h2/util/Cache.java:34`
+`Cache.getAllChanged()` — `org/h2/util/Cache.java:20`
+`Cache.getMaxMemory()` — `org/h2/util/Cache.java:83`
+`Cache.getMemory()` — `org/h2/util/Cache.java:90`
+`Cache.put()` — `org/h2/util/Cache.java:42`
+`Cache.remove()` — `org/h2/util/Cache.java:60`
+`Cache.setMaxMemory()` — `org/h2/util/Cache.java:76`
+`Cache.update()` — `org/h2/util/Cache.java:52`
+`MemoryUnmapper.unmap()` — `org/h2/util/MemoryUnmapper.java:65`
+`Bits.uuidToBytes()` — `org/h2/util/Bits.java:70`
+`SmallMap.addObject()` — `org/h2/util/SmallMap.java:42`
+`SmallMap.freeObject()` — `org/h2/util/SmallMap.java:60`
+`SmallMap.getObject()` — `org/h2/util/SmallMap.java:77`
+`CacheObject.canRemove()` — `org/h2/util/CacheObject.java:41`
+`CacheObject.compareTo()` — `org/h2/util/CacheObject.java:76`
+`CacheObject.getMemory()` — `org/h2/util/CacheObject.java:48`
+`CacheObject.getPos()` — `org/h2/util/CacheObject.java:57`
+`CacheObject.isChanged()` — `org/h2/util/CacheObject.java:67`
+`CacheObject.isStream()` — `org/h2/util/CacheObject.java:80`
+`CacheObject.setChanged()` — `org/h2/util/CacheObject.java:71`
+`CacheObject.setPos()` — `org/h2/util/CacheObject.java:50`
+`SimpleColumnInfo.equals()` — `org/h2/util/SimpleColumnInfo.java:65`
+`SimpleColumnInfo.hashCode()` — `org/h2/util/SimpleColumnInfo.java:77`
+`HasSQL.getSQL()` — `org/h2/util/HasSQL.java:61`
+`HasSQL.getTraceSQL()` — `org/h2/util/HasSQL.java:49`
+`Utils10.getTcpQuickack()` — `org/h2/util/Utils10.java:31`
+`Utils10.setTcpQuickack()` — `org/h2/util/Utils10.java:44`
+`DbDriverActivator.start()` — `org/h2/util/DbDriverActivator.java:28`
+`DbDriverActivator.stop()` — `org/h2/util/DbDriverActivator.java:48`
+`SmallLRUCache.newInstance()` — `org/h2/util/SmallLRUCache.java:35`
+`SmallLRUCache.setMaxSize()` — `org/h2/util/SmallLRUCache.java:39`
+`DebuggingThreadLocal.get()` — `org/h2/util/DebuggingThreadLocal.java:32`
+`DebuggingThreadLocal.getSnapshotOfAllThreads()` — `org/h2/util/DebuggingThreadLocal.java:41`
+`DebuggingThreadLocal.remove()` — `org/h2/util/DebuggingThreadLocal.java:28`
+`DebuggingThreadLocal.set()` — `org/h2/util/DebuggingThreadLocal.java:21`
+`Utils21.newVirtualThread()` — `org/h2/util/Utils21.java:31`
+`CacheWriter.flushLog()` — `org/h2/util/CacheWriter.java:29`
+`CacheWriter.getTrace()` — `org/h2/util/CacheWriter.java:36`
+`CacheWriter.writeBack()` — `org/h2/util/CacheWriter.java:21`
+`CacheHead.canRemove()` — `org/h2/util/CacheHead.java:14`
+`CacheHead.getMemory()` — `org/h2/util/CacheHead.java:19`
+`EWKTUtils.ewkb2ewkt()` — `org/h2/util/geometry/EWKTUtils.java:523`
+`EWKTUtils.ewkt2ewkb()` — `org/h2/util/geometry/EWKTUtils.java:549`
+`EWKTUtils.formatGeometryTypeAndDimensionSystem()` — `org/h2/util/geometry/EWKTUtils.java:636`
+`EWKTUtils.getDimensionSystem()` — `org/h2/util/geometry/EWKTUtils.java:878`
+`EWKTUtils.parseDimensionSystem()` — `org/h2/util/geometry/EWKTUtils.java:616`
+`EWKTUtils.parseEWKT()` — `org/h2/util/geometry/EWKTUtils.java:577`
+`EWKTUtils.parseGeometryType()` — `org/h2/util/geometry/EWKTUtils.java:591`
+`EWKBUtils.envelope2wkb()` — `org/h2/util/geometry/EWKBUtils.java:525`
+`EWKBUtils.ewkb2ewkb()` — `org/h2/util/geometry/EWKBUtils.java:271`
+`EWKBUtils.getDimensionSystem()` — `org/h2/util/geometry/EWKBUtils.java:502`
+`EWKBUtils.parseEWKB()` — `org/h2/util/geometry/EWKBUtils.java:301`
+`EWKBUtils.type2dimensionSystem()` — `org/h2/util/geometry/EWKBUtils.java:316`
+`JTSUtils.ewkb2geometry()` — `org/h2/util/geometry/JTSUtils.java:237`
+`JTSUtils.geometry2ewkb()` — `org/h2/util/geometry/JTSUtils.java:263`
+`JTSUtils.getDimensionSystem()` — `org/h2/util/geometry/JTSUtils.java:436`
+`JTSUtils.parseGeometry()` — `org/h2/util/geometry/JTSUtils.java:292`
+`GeometryUtils.getEnvelope()` — `org/h2/util/geometry/GeometryUtils.java:390`
+`GeometryUtils.intersects()` — `org/h2/util/geometry/GeometryUtils.java:405`
+`GeometryUtils.union()` — `org/h2/util/geometry/GeometryUtils.java:423`
+`GeoJsonUtils.ewkbToGeoJson()` — `org/h2/util/geometry/GeoJsonUtils.java:225`
+`GeoJsonUtils.geoJsonToEwkb()` — `org/h2/util/geometry/GeoJsonUtils.java:243`
+`FileLock.getFileLockMethod()` — `org/h2/store/FileLock.java:458`
+`FileLock.getUniqueId()` — `org/h2/store/FileLock.java:472`
+`FileLock.load()` — `org/h2/store/FileLock.java:262`
+`FileLock.lock()` — `org/h2/store/FileLock.java:103`
+`FileLock.run()` — `org/h2/store/FileLock.java:477`
+`FileLock.save()` — `org/h2/store/FileLock.java:184`
+`FileLock.setProperty()` — `org/h2/store/FileLock.java:171`
+`FileLock.unlock()` — `org/h2/store/FileLock.java:126`
+`FileStore.autoDelete()` — `org/h2/store/FileStore.java:429`
+`FileStore.close()` — `org/h2/store/FileStore.java:221`
+`FileStore.closeAndDeleteSilently()` — `org/h2/store/FileStore.java:249`
+`FileStore.closeFile()` — `org/h2/store/FileStore.java:447`
+`FileStore.closeSilently()` — `org/h2/store/FileStore.java:238`
+`FileStore.getFilePointer()` — `org/h2/store/FileStore.java:400`
+`FileStore.init()` — `org/h2/store/FileStore.java:185`
+`FileStore.length()` — `org/h2/store/FileStore.java:373`
+`FileStore.open()` — `org/h2/store/FileStore.java:103`
+`FileStore.openFile()` — `org/h2/store/FileStore.java:470`
+`FileStore.readFully()` — `org/h2/store/FileStore.java:275`
+`FileStore.readFullyDirect()` — `org/h2/store/FileStore.java:264`
+`FileStore.releaseLock()` — `org/h2/store/FileStore.java:501`
+`FileStore.seek()` — `org/h2/store/FileStore.java:293`
+`FileStore.setCheckedWriting()` — `org/h2/store/FileStore.java:165`
+`FileStore.setLength()` — `org/h2/store/FileStore.java:346`
+`FileStore.stopAutoDelete()` — `org/h2/store/FileStore.java:438`
+`FileStore.sync()` — `org/h2/store/FileStore.java:417`
+`FileStore.tryLock()` — `org/h2/store/FileStore.java:488`
+`FileStore.write()` — `org/h2/store/FileStore.java:325`
+`Data.checkCapacity()` — `org/h2/store/Data.java:171`
+`Data.copyString()` — `org/h2/store/Data.java:204`
+`Data.create()` — `org/h2/store/Data.java:92`
+`Data.fillAligned()` — `org/h2/store/Data.java:188`
+`Data.getBytes()` — `org/h2/store/Data.java:111`
+`Data.length()` — `org/h2/store/Data.java:102`
+`Data.read()` — `org/h2/store/Data.java:142`
+`Data.readByte()` — `org/h2/store/Data.java:161`
+`Data.readInt()` — `org/h2/store/Data.java:61`
+`Data.reset()` — `org/h2/store/Data.java:118`
+`Data.setPos()` — `org/h2/store/Data.java:152`
+`Data.write()` — `org/h2/store/Data.java:129`
+`Data.writeInt()` — `org/h2/store/Data.java:50`
+`RecoverTester.init()` — `org/h2/store/RecoverTester.java:50`
+`RecoverTester.log()` — `org/h2/store/RecoverTester.java:58`
+`RecoverTester.setTestEvery()` — `org/h2/store/RecoverTester.java:172`
+`FileStoreInputStream.available()` — `org/h2/store/FileStoreInputStream.java:48`
+`FileStoreInputStream.close()` — `org/h2/store/FileStoreInputStream.java:132`
+`FileStoreInputStream.read()` — `org/h2/store/FileStoreInputStream.java:53`
+`DataReader.close()` — `org/h2/store/DataReader.java:93`
+`DataReader.read()` — `org/h2/store/DataReader.java:98`
+`DataReader.readByte()` — `org/h2/store/DataReader.java:36`
+`DataReader.readVarInt()` — `org/h2/store/DataReader.java:50`
+`FileLister.getDatabaseFiles()` — `org/h2/store/FileLister.java:95`
+`FileLister.getDir()` — `org/h2/store/FileLister.java:78`
+`FileLister.tryUnlockDatabase()` — `org/h2/store/FileLister.java:37`
+`CountingReaderInputStream.close()` — `org/h2/store/CountingReaderInputStream.java:108`
+`CountingReaderInputStream.getLength()` — `org/h2/store/CountingReaderInputStream.java:103`
+`CountingReaderInputStream.read()` — `org/h2/store/CountingReaderInputStream.java:44`
+`DataHandler.checkPowerOff()` — `org/h2/store/DataHandler.java:42`
+`DataHandler.checkWritingAllowed()` — `org/h2/store/DataHandler.java:49`
+`DataHandler.getCompareMode()` — `org/h2/store/DataHandler.java:104`
+`DataHandler.getDatabasePath()` — `org/h2/store/DataHandler.java:24`
+`DataHandler.getLobFileListCache()` — `org/h2/store/DataHandler.java:77`
+`DataHandler.getLobStorage()` — `org/h2/store/DataHandler.java:84`
+`DataHandler.getLobSyncObject()` — `org/h2/store/DataHandler.java:70`
+`DataHandler.getMaxLengthInplaceLob()` — `org/h2/store/DataHandler.java:56`
+`DataHandler.getTempFileDeleter()` — `org/h2/store/DataHandler.java:63`
+`DataHandler.openFile()` — `org/h2/store/DataHandler.java:34`
+`DataHandler.readLob()` — `org/h2/store/DataHandler.java:97`
+`RangeReader.close()` — `org/h2/store/RangeReader.java:100`
+`RangeReader.mark()` — `org/h2/store/RangeReader.java:90`
+`RangeReader.markSupported()` — `org/h2/store/RangeReader.java:85`
+`RangeReader.read()` — `org/h2/store/RangeReader.java:40`
+`RangeReader.ready()` — `org/h2/store/RangeReader.java:77`
+`RangeReader.reset()` — `org/h2/store/RangeReader.java:95`
+`RangeReader.skip()` — `org/h2/store/RangeReader.java:67`
+`RangeInputStream.available()` — `org/h2/store/RangeInputStream.java:76`
+`RangeInputStream.close()` — `org/h2/store/RangeInputStream.java:85`
+`RangeInputStream.mark()` — `org/h2/store/RangeInputStream.java:90`
+`RangeInputStream.markSupported()` — `org/h2/store/RangeInputStream.java:99`
+`RangeInputStream.read()` — `org/h2/store/RangeInputStream.java:39`
+`RangeInputStream.reset()` — `org/h2/store/RangeInputStream.java:94`
+`RangeInputStream.skip()` — `org/h2/store/RangeInputStream.java:66`
+`LobStorageFrontend.copyLob()` — `org/h2/store/LobStorageFrontend.java:68`
+`LobStorageFrontend.createBlob()` — `org/h2/store/LobStorageFrontend.java:78`
+`LobStorageFrontend.createClob()` — `org/h2/store/LobStorageFrontend.java:93`
+`LobStorageFrontend.getInputStream()` — `org/h2/store/LobStorageFrontend.java:49`
+`LobStorageFrontend.isReadOnly()` — `org/h2/store/LobStorageFrontend.java:63`
+`LobStorageFrontend.removeAllForTable()` — `org/h2/store/LobStorageFrontend.java:73`
+`LobStorageFrontend.removeLob()` — `org/h2/store/LobStorageFrontend.java:44`
+`LobStorageInterface.close()` — `org/h2/store/LobStorageInterface.java:93`
+`LobStorageInterface.copyLob()` — `org/h2/store/LobStorageInterface.java:46`
+`LobStorageInterface.createBlob()` — `org/h2/store/LobStorageInterface.java:37`
+`LobStorageInterface.createClob()` — `org/h2/store/LobStorageInterface.java:28`
+`LobStorageInterface.getInputStream()` — `org/h2/store/LobStorageInterface.java:56`
+`LobStorageInterface.isReadOnly()` — `org/h2/store/LobStorageInterface.java:88`
+`LobStorageInterface.removeAllForTable()` — `org/h2/store/LobStorageInterface.java:81`
+`LobStorageInterface.removeLob()` — `org/h2/store/LobStorageInterface.java:74`
+`FileStoreOutputStream.close()` — `org/h2/store/FileStoreOutputStream.java:74`
+`FileStoreOutputStream.write()` — `org/h2/store/FileStoreOutputStream.java:37`
+`InDoubtTransaction.getState()` — `org/h2/store/InDoubtTransaction.java:44`
+`InDoubtTransaction.getStateDescription()` — `org/h2/store/InDoubtTransaction.java:51`
+`InDoubtTransaction.getTransactionName()` — `org/h2/store/InDoubtTransaction.java:70`
+`InDoubtTransaction.setState()` — `org/h2/store/InDoubtTransaction.java:37`
+`LobStorageRemoteInputStream.read()` — `org/h2/store/LobStorageRemoteInputStream.java:41`
+`JSONBytesSource.normalize()` — `org/h2/util/json/JSONBytesSource.java:91`
+`JSONBytesSource.parse()` — `org/h2/util/json/JSONBytesSource.java:28`
+`JSONBytesSource.toString()` — `org/h2/util/json/JSONBytesSource.java:254`
+`JSONByteArrayTarget.encodeString()` — `org/h2/util/json/JSONByteArrayTarget.java:46`
+`JSONByteArrayTarget.endArray()` — `org/h2/util/json/JSONByteArrayTarget.java:156`
+`JSONByteArrayTarget.endObject()` — `org/h2/util/json/JSONByteArrayTarget.java:139`
+`JSONByteArrayTarget.getResult()` — `org/h2/util/json/JSONByteArrayTarget.java:246`
+`JSONByteArrayTarget.isPropertyExpected()` — `org/h2/util/json/JSONByteArrayTarget.java:236`
+`JSONByteArrayTarget.isValueSeparatorExpected()` — `org/h2/util/json/JSONByteArrayTarget.java:241`
+`JSONByteArrayTarget.member()` — `org/h2/util/json/JSONByteArrayTarget.java:165`
+`JSONByteArrayTarget.startArray()` — `org/h2/util/json/JSONByteArrayTarget.java:148`
+`JSONByteArrayTarget.startObject()` — `org/h2/util/json/JSONByteArrayTarget.java:131`
+`JSONByteArrayTarget.valueFalse()` — `org/h2/util/json/JSONByteArrayTarget.java:182`
+`JSONByteArrayTarget.valueNull()` — `org/h2/util/json/JSONByteArrayTarget.java:175`
+`JSONByteArrayTarget.valueNumber()` — `org/h2/util/json/JSONByteArrayTarget.java:196`
+`JSONByteArrayTarget.valueString()` — `org/h2/util/json/JSONByteArrayTarget.java:211`
+`JSONByteArrayTarget.valueTrue()` — `org/h2/util/json/JSONByteArrayTarget.java:189`
+`JSONStringTarget.encodeString()` — `org/h2/util/json/JSONStringTarget.java:44`
+`JSONStringTarget.endArray()` — `org/h2/util/json/JSONStringTarget.java:152`
+`JSONStringTarget.endObject()` — `org/h2/util/json/JSONStringTarget.java:135`
+`JSONStringTarget.getResult()` — `org/h2/util/json/JSONStringTarget.java:240`
+`JSONStringTarget.isPropertyExpected()` — `org/h2/util/json/JSONStringTarget.java:230`
+`JSONStringTarget.isValueSeparatorExpected()` — `org/h2/util/json/JSONStringTarget.java:235`
+`JSONStringTarget.member()` — `org/h2/util/json/JSONStringTarget.java:161`
+`JSONStringTarget.startArray()` — `org/h2/util/json/JSONStringTarget.java:144`
+`JSONStringTarget.startObject()` — `org/h2/util/json/JSONStringTarget.java:127`
+`JSONStringTarget.valueFalse()` — `org/h2/util/json/JSONStringTarget.java:178`
+`JSONStringTarget.valueNull()` — `org/h2/util/json/JSONStringTarget.java:171`
+`JSONStringTarget.valueNumber()` — `org/h2/util/json/JSONStringTarget.java:192`
+`JSONStringTarget.valueString()` — `org/h2/util/json/JSONStringTarget.java:205`
+`JSONStringTarget.valueTrue()` — `org/h2/util/json/JSONStringTarget.java:185`
+`JSONStringSource.normalize()` — `org/h2/util/json/JSONStringSource.java:40`
+`JSONStringSource.parse()` — `org/h2/util/json/JSONStringSource.java:28`
+`JSONStringSource.toString()` — `org/h2/util/json/JSONStringSource.java:157`
+`JSONValidationTargetWithUniqueKeys.endArray()`
+`org/h2/util/json/JSONValidationTargetWithUniqueKeys.java:66`
+`JSONValidationTargetWithUniqueKeys.endObject()`
+`org/h2/util/json/JSONValidationTargetWithUniqueKeys.java:46`
+`JSONValidationTargetWithUniqueKeys.getResult()`
+`org/h2/util/json/JSONValidationTargetWithUniqueKeys.java:150`
+`JSONValidationTargetWithUniqueKeys.isPropertyExpected()`
+`org/h2/util/json/JSONValidationTargetWithUniqueKeys.java:140`
+`JSONValidationTargetWithUniqueKeys.isValueSeparatorExpected()`
+`org/h2/util/json/JSONValidationTargetWithUniqueKeys.java:145`
+`JSONValidationTargetWithUniqueKeys.member()`
+`org/h2/util/json/JSONValidationTargetWithUniqueKeys.java:75`
+`JSONValidationTargetWithUniqueKeys.startArray()`
+`org/h2/util/json/JSONValidationTargetWithUniqueKeys.java:58`
+`JSONValidationTargetWithUniqueKeys.startObject()`
+`org/h2/util/json/JSONValidationTargetWithUniqueKeys.java:38`
+`JSONValidationTargetWithUniqueKeys.valueFalse()`
+`org/h2/util/json/JSONValidationTargetWithUniqueKeys.java:90`
+`JSONValidationTargetWithUniqueKeys.valueNull()`
+`org/h2/util/json/JSONValidationTargetWithUniqueKeys.java:84`
+`JSONValidationTargetWithUniqueKeys.valueNumber()`
+`org/h2/util/json/JSONValidationTargetWithUniqueKeys.java:102`
+`JSONValidationTargetWithUniqueKeys.valueString()`
+`org/h2/util/json/JSONValidationTargetWithUniqueKeys.java:108`
+`JSONValidationTargetWithUniqueKeys.valueTrue()`
+`org/h2/util/json/JSONValidationTargetWithUniqueKeys.java:96`
+`JSONValueTarget.endArray()` — `org/h2/util/json/JSONValueTarget.java:64`
+`JSONValueTarget.endObject()` — `org/h2/util/json/JSONValueTarget.java:43`
+`JSONValueTarget.getResult()` — `org/h2/util/json/JSONValueTarget.java:148`
+`JSONValueTarget.isPropertyExpected()` — `org/h2/util/json/JSONValueTarget.java:138`
+`JSONValueTarget.isValueSeparatorExpected()` — `org/h2/util/json/JSONValueTarget.java:143`
+`JSONValueTarget.member()` — `org/h2/util/json/JSONValueTarget.java:74`
+`JSONValueTarget.startArray()` — `org/h2/util/json/JSONValueTarget.java:56`
+`JSONValueTarget.startObject()` — `org/h2/util/json/JSONValueTarget.java:35`
+`JSONValueTarget.valueFalse()` — `org/h2/util/json/JSONValueTarget.java:89`
+`JSONValueTarget.valueNull()` — `org/h2/util/json/JSONValueTarget.java:83`
+`JSONValueTarget.valueNumber()` — `org/h2/util/json/JSONValueTarget.java:101`
+`JSONValueTarget.valueString()` — `org/h2/util/json/JSONValueTarget.java:107`
+`JSONValueTarget.valueTrue()` — `org/h2/util/json/JSONValueTarget.java:95`
+`JSONValidationTargetWithoutUniqueKeys.endArray()`
+`org/h2/util/json/JSONValidationTargetWithoutUniqueKeys.java:59`
+`JSONValidationTargetWithoutUniqueKeys.endObject()`
+`org/h2/util/json/JSONValidationTargetWithoutUniqueKeys.java:44`
+`JSONValidationTargetWithoutUniqueKeys.getResult()`
+`org/h2/util/json/JSONValidationTargetWithoutUniqueKeys.java:136`
+`JSONValidationTargetWithoutUniqueKeys.isPropertyExpected()`
+`org/h2/util/json/JSONValidationTargetWithoutUniqueKeys.java:126`
+`JSONValidationTargetWithoutUniqueKeys.isValueSeparatorExpected()`
+`org/h2/util/json/JSONValidationTargetWithoutUniqueKeys.java:131`
+`JSONValidationTargetWithoutUniqueKeys.member()`
+`org/h2/util/json/JSONValidationTargetWithoutUniqueKeys.java:67`
+`JSONValidationTargetWithoutUniqueKeys.startArray()`
+`org/h2/util/json/JSONValidationTargetWithoutUniqueKeys.java:52`
+`JSONValidationTargetWithoutUniqueKeys.startObject()`
+`org/h2/util/json/JSONValidationTargetWithoutUniqueKeys.java:37`
+`JSONValidationTargetWithoutUniqueKeys.valueFalse()`
+`org/h2/util/json/JSONValidationTargetWithoutUniqueKeys.java:82`
+`JSONValidationTargetWithoutUniqueKeys.valueNull()`
+`org/h2/util/json/JSONValidationTargetWithoutUniqueKeys.java:76`
+`JSONValidationTargetWithoutUniqueKeys.valueNumber()`
+`org/h2/util/json/JSONValidationTargetWithoutUniqueKeys.java:94`
+`JSONValidationTargetWithoutUniqueKeys.valueString()`
+`org/h2/util/json/JSONValidationTargetWithoutUniqueKeys.java:100`
+`JSONValidationTargetWithoutUniqueKeys.valueTrue()`
+`org/h2/util/json/JSONValidationTargetWithoutUniqueKeys.java:88`
+`JSONTarget.endArray()` — `org/h2/util/json/JSONTarget.java:36`
+`JSONTarget.endObject()` — `org/h2/util/json/JSONTarget.java:26`
+`JSONTarget.getResult()` — `org/h2/util/json/JSONTarget.java:103`
+`JSONTarget.isPropertyExpected()` — `org/h2/util/json/JSONTarget.java:89`
+`JSONTarget.isValueSeparatorExpected()` — `org/h2/util/json/JSONTarget.java:96`
+`JSONTarget.member()` — `org/h2/util/json/JSONTarget.java:44`
+`JSONTarget.startArray()` — `org/h2/util/json/JSONTarget.java:31`
+`JSONTarget.startObject()` — `org/h2/util/json/JSONTarget.java:21`
+`JSONTarget.valueFalse()` — `org/h2/util/json/JSONTarget.java:58`
+`JSONTarget.valueNull()` — `org/h2/util/json/JSONTarget.java:51`
+`JSONTarget.valueNumber()` — `org/h2/util/json/JSONTarget.java:73`
+`JSONTarget.valueString()` — `org/h2/util/json/JSONTarget.java:81`
+`JSONTarget.valueTrue()` — `org/h2/util/json/JSONTarget.java:65`
+`JsonConstructorUtils.jsonArrayAppend()` — `org/h2/util/json/JsonConstructorUtils.java:91`
+`JsonConstructorUtils.jsonObjectAppend()` — `org/h2/util/json/JsonConstructorUtils.java:44`
+`JsonConstructorUtils.jsonObjectFinish()` — `org/h2/util/json/JsonConstructorUtils.java:66`
+`JSONArray.addTo()` — `org/h2/util/json/JSONArray.java:33`
+`JSONArray.getArray()` — `org/h2/util/json/JSONArray.java:55`
+`JSONArray.getElement()` — `org/h2/util/json/JSONArray.java:87`
+`JSONArray.length()` — `org/h2/util/json/JSONArray.java:46`
+`JSONObject.addTo()` — `org/h2/util/json/JSONObject.java:33`
+`JSONObject.getFirst()` — `org/h2/util/json/JSONObject.java:60`
+`JSONObject.getMembers()` — `org/h2/util/json/JSONObject.java:48`
+`JSONItemType.includes()` — `org/h2/util/json/JSONItemType.java:41`
+`JSONBoolean.addTo()` — `org/h2/util/json/JSONBoolean.java:30`
+`JSONBoolean.getBoolean()` — `org/h2/util/json/JSONBoolean.java:43`
+`JSONNumber.addTo()` — `org/h2/util/json/JSONNumber.java:22`
+`JSONNumber.getBigDecimal()` — `org/h2/util/json/JSONNumber.java:31`
+`JSONString.addTo()` — `org/h2/util/json/JSONString.java:20`
+`JSONString.getString()` — `org/h2/util/json/JSONString.java:29`
+`JSONValue.addTo()` — `org/h2/util/json/JSONValue.java:22`
+`JSONValue.toString()` — `org/h2/util/json/JSONValue.java:25`
+`JSONNull.addTo()` — `org/h2/util/json/JSONNull.java:22`
+`JSONValidationTarget.getResult()` — `org/h2/util/json/JSONValidationTarget.java:18`
+```
 <!-- /generated -->
 
 ### 10.3.3 死锁解除
@@ -1429,7 +2052,7 @@ ASCII 死锁链:
 当检测到死锁时，当前等待的 session 会抛出 `DbException.get(ErrorCode.DEADLOCK_1)`：
 
 ```java
-// MVTable.java:215-221
+// MVTable.java:228-234
             if (checkDeadlock) {
                 ArrayList<SessionLocal> sessions = checkDeadlock(session, null, null);
                 if (sessions != null) {
@@ -1443,31 +2066,32 @@ ASCII 死锁链:
 
 <!-- generated:failure -->
 
-本章源码切片来自 `org.h2.util`、`org.h2.store` 2 个包共 301 条失败入口（`throw` 193 条、声明 `throws` 108 条）。`org.h2.util`（10 条）、
-`org.h2.store`（10 条）；其余 281 条不在表内。
+本章源码切片来自 `org.h2.util`、`org.h2.util.geometry`、`org.h2.store`、
+`org.h2.util.json` 4 个包共 443 条失败入口（`throw` 336 条、声明 `throws` 107 条）。`org.h2.util`（5 条）、`org.h2.util.geometry`（5 条）、
+`org.h2.store`（5 条）、`org.h2.util.json`（5 条）；其余 423 条不在表内。
 
 | 类型 | 抛出方式 | 触发点 | 源码坐标 |
 | --- | --- | --- | --- |
 | `NoSuchElementException` | `throw` | — | `org/h2/util/ByteStack.java:56` |
+| `IllegalArgumentException` | `throw` | — | `org/h2/util/geometry/EWKBUtils.java:161` |
 | `IOException` | 声明 `throws` | — | `org/h2/store/CountingReaderInputStream.java:44` |
+| `DbException` | `throw` | DATA_CONVERSION_ERROR_1 | `org/h2/util/json/JSONByteArrayTarget.java:94` |
 | `OutOfMemoryError` | `throw` | — | `org/h2/util/ByteStack.java:115` |
+| `IllegalArgumentException` | `throw` | — | `org/h2/util/geometry/EWKBUtils.java:166` |
 | `IOException` | 声明 `throws` | — | `org/h2/store/CountingReaderInputStream.java:54` |
+| `IllegalStateException` | `throw` | — | `org/h2/util/json/JSONByteArrayTarget.java:141` |
 | `IllegalArgumentException` | `throw` | — | `org/h2/util/CacheLRU.java:59` |
+| `IllegalArgumentException` | `throw` | — | `org/h2/util/geometry/EWKBUtils.java:305` |
 | `IOException` | 声明 `throws` | — | `org/h2/store/CountingReaderInputStream.java:61` |
+| `IllegalStateException` | `throw` | — | `org/h2/util/json/JSONByteArrayTarget.java:158` |
 | `IllegalStateException` | `throw` | This much cache memory is not supported: | `org/h2/util/CacheLRU.java:63` |
+| `IllegalArgumentException` | `throw` | — | `org/h2/util/geometry/EWKBUtils.java:355` |
 | `IOException` | 声明 `throws` | — | `org/h2/store/CountingReaderInputStream.java:68` |
+| `IllegalStateException` | `throw` | — | `org/h2/util/json/JSONByteArrayTarget.java:167` |
 | `DbException` | `throw` | getInvalidValueException | `org/h2/util/CacheLRU.java:90` |
+| `IllegalArgumentException` | `throw` | — | `org/h2/util/geometry/EWKBUtils.java:384` |
 | `IOException` | 声明 `throws` | — | `org/h2/store/CountingReaderInputStream.java:108` |
-| `DbException` | `throw` | getInternalError | `org/h2/util/CacheLRU.java:114` |
-| `IOException` | 声明 `throws` | — | `org/h2/store/Data.java:205` |
-| `DbException` | `throw` | getInternalError | `org/h2/util/CacheLRU.java:133` |
-| `DbException` | 声明 `throws` | — | `org/h2/store/DataHandler.java:42` |
-| `DbException` | `throw` | getInternalError | `org/h2/util/CacheLRU.java:189` |
-| `DbException` | 声明 `throws` | — | `org/h2/store/DataHandler.java:49` |
-| `DbException` | `throw` | getInternalError | `org/h2/util/CacheLRU.java:229` |
-| `IOException` | 声明 `throws` | — | `org/h2/store/DataReader.java:36` |
-| `DbException` | `throw` | getInternalError | `org/h2/util/CacheLRU.java:237` |
-| `FastEOFException` | `throw` | — | `org/h2/store/DataReader.java:39` |
+| `IllegalStateException` | `throw` | — | `org/h2/util/json/JSONByteArrayTarget.java:219` |
 <!-- /generated -->
 
 ### 10.3.4 DFS 锁等待图遍历
@@ -1535,22 +2159,24 @@ MVTable 的死锁检测算法是 DFS 在锁等待图上的遍历。等待图的�
 
 <!-- generated:invariants -->
 
-本章源码切片来自 `org.h2.util`、`org.h2.store` 2 个包共 26 条不变量（`assert` 2 条、注释 24 条）。
-注释一项由 never / always / must / 必须 / 绝不 / 只会 这组词匹配而来（`org/h2/util/CacheTQ.java:10` 是命中的一例）。表里是扫描命中的行，不是源码里全部的不变量。
-`org.h2.util`（15 条）、`org.h2.store`（5 条）；其余 6 条不在表内。
+注释一项由 never / always / must / 必须 / 绝不 / 只会 这组词匹配而来（`org/h2/util/CacheTQ.java:10` 是命中的一例）：第10章扫描命中行只列检测到的条目而不是源码里全部的不变量。
+`org.h2.util`（13 条）、`org.h2.util.geometry`（2 条）、`org.h2.store`（5 条）；其余 9 条不在表内。
 
 | 类型 | 内容 | 源码坐标 |
 | --- | --- | --- |
 | 注释 | `An alternative cache implementation. This implementation uses two caches: an LRU cache and a FIFO cache. Entries are…` | `org/h2/util/CacheTQ.java:10` |
+| 注释 | `EWKB format support for GEOMETRY data type. <p> This class provides limited support of EWKB. EWKB is based on…` | `org/h2/util/geometry/EWKBUtils.java:34` |
 | 注释 | `must copy everything, because pos could be 0 and data may be still required` | `org/h2/store/Data.java:179` |
 | 注释 | `The reference set. Must keep it, otherwise the references are garbage collected first and thus never enqueued.` | `org/h2/util/CloseWatcher.java:28` |
+| 注释 | `Never write SRID in inner objects` | `org/h2/util/geometry/EWKBUtils.java:138` |
 | 注释 | `Open a file at the given location. @param name: the file name @param mode: the mode @param mustExist: whether the file…` | `org/h2/store/DataHandler.java:26` |
 | 注释 | `Returns current timestamp using the specified instant for its value. @param timeZone: the time zone @param now…` | `org/h2/util/DateTimeUtils.java:133` |
 | 注释 | `Get the list of database files. @param dir: the directory (must be normalized) @param db: the database name (null for…` | `org/h2/store/FileLister.java:85` |
 | 注释 | `Get the SQL statement of this expression. This may not always be the original SQL statement, specially after…` | `org/h2/util/HasSQL.java:53` |
 | `assert` | `a = true` | `org/h2/store/FileStore.java:44` |
-| 注释 | `Convert this list to an array. The target array must be big enough. @param array: the target array` | `org/h2/util/IntArray.java:135` |
+| 注释 | `Copy data from the input FileChannel to the output stream. Both source and destination are kept open. @param in: the…` | `org/h2/util/IOUtils.java:192` |
 | `assert` | `(length >= 0)` | `org/h2/store/LobStorageRemoteInputStream.java:54` |
+| 注释 | `Convert this list to an array. The target array must be big enough. @param array: the target array` | `org/h2/util/IntArray.java:135` |
 | 注释 | `Round the value up to the next block size. The block size must be a power of two. As an example, using the block size…` | `org/h2/util/MathUtils.java:36` |
 | 注释 | `Round the value up to the next block size. The block size must be a power of two. As an example, using the block size…` | `org/h2/util/MathUtils.java:50` |
 | 注释 | `this never reduces randomness` | `org/h2/util/MathUtils.java:106` |
@@ -1558,9 +2184,6 @@ MVTable 的死锁检测算法是 DFS 在锁等待图上的遍历。等待图的�
 | 注释 | `Constants below must be sorted` | `org/h2/util/ParserUtil.java:22` |
 | 注释 | `Constants above must be sorted` | `org/h2/util/ParserUtil.java:469` |
 | 注释 | `The elements from m to n are always kept ascending right to left. This keeps the dip in the interesting region.` | `org/h2/util/Permutations.java:53` |
-| 注释 | `a private directory, other users must not be able to replace the source or class file during compilation` | `org/h2/util/SourceCompiler.java:266` |
-| 注释 | `must have a space at the beginning and at the end, otherwise the data must not contain '-' as the first/last character` | `org/h2/util/StringUtils.java:646` |
-| 注释 | `Throw a SQLException saying this command line option is not supported. @param option: the unsupported option @return…` | `org/h2/util/Tool.java:48` |
 <!-- /generated -->
 
 ### 10.3.5 死锁解除流程
@@ -2099,12 +2722,14 @@ TransactionMap 根据隔离级别选择不同的迭代器类型。以下决策�
 
 <!-- generated:deps -->
 
-括号内数字为 import 出现次数。
+下表把第10章所在包的项目内包依赖与标准库/第三方导入分开列出：项目内依赖参与反向依赖与改动传播判断。外部导入只说明运行依赖；括号内数字为 import 出现次数。
 
 | 包 | 项目内依赖（前 4） | 外部依赖（前 4，标准库/第三方） |
 | --- | --- | --- |
 | `org.h2.util` | `org.h2`, `org.h2.store`, `org.h2.mvstore`, `org.h2.engine` | `org.h2.util.DateTimeTemplate` |
+| `org.h2.util.geometry` | `org.h2.util`, `org.h2` | — |
 | `org.h2.store` | `org.h2`, `org.h2.store.fs`, `org.h2.util` | — |
+| `org.h2.util.json` | `org.h2` | — |
 <!-- /generated -->
 
 ## 10.5 RootReference CAS 无锁读

@@ -23,30 +23,30 @@ JDBC 层是整条执行链的入口：这一节把入口到存储的每一跳都
 
 <!-- generated:paths -->
 
-本章主责包中，从记录到的入口方法出发能沿本仓代码走通的调用链 137 条（按跳数降序，下表取 20 条）。
+本章主责包中，从记录到的入口方法出发能沿本仓代码走通的调用链 969 条（按跳数降序，下表取 20 条）。
 
 | 入口 | 关键一跳/终点 | 跳数 | 终点坐标 |
 | --- | --- | --- | --- |
-| `applyJSON` · `org/h2/expression/Format.java:51` | `JSONStringSource.normalize` · `org/h2/util/json/JSONStringSource.java:40` | 2 | `org/h2/util/json/JSONStringSource.java:40` |
+| `getValue` · `org/h2/expression/function/ArrayFunction.java:56` | `TypeInfo.getValueType` · `org/h2/value/TypeInfo.java:998` | 4 | `org/h2/value/TypeInfo.java:998` |
+| `getValue` · `org/h2/expression/ExpressionList.java:34` | `TypeInfo.getValueType` · `org/h2/value/TypeInfo.java:998` | 3 | `org/h2/value/TypeInfo.java:998` |
+| `getValue` · `org/h2/expression/ArrayConstructorByQuery.java:50` | `TypeInfo.getValueType` · `org/h2/value/TypeInfo.java:998` | 3 | `org/h2/value/TypeInfo.java:998` |
+| `getValue` · `org/h2/expression/IntervalOperation.java:199` | `IntervalQualifier.valueOf` · `org/h2/api/IntervalQualifier.java:87` | 3 | `org/h2/api/IntervalQualifier.java:87` |
+| `optimize` · `org/h2/expression/SimpleCase.java:74` | `Value.compareWithNull` · `org/h2/value/Value.java:2717` | 3 | `org/h2/value/Value.java:2717` |
+| `getAggregatedValue` · `org/h2/expression/aggregate/Aggregate.java:571` | `TypeInfo.getValueType` · `org/h2/value/TypeInfo.java:998` | 3 | `org/h2/value/TypeInfo.java:998` |
+| `update` · `org/h2/command/dml/MergeUsing.java:82` | `Index.find` · `org/h2/index/Index.java:253` | 3 | `org/h2/index/Index.java:253` |
+| `update` · `org/h2/command/dml/MergeUsing.java:82` | `Cursor.get` · `org/h2/index/Cursor.java:28` | 3 | `org/h2/index/Cursor.java:28` |
+| `applyJSON` · `org/h2/expression/Format.java:59` | `JSONStringSource.normalize` · `org/h2/util/json/JSONStringSource.java:40` | 2 | `org/h2/util/json/JSONStringSource.java:40` |
+| `getAllRows` · `org/h2/expression/Subquery.java:78` | `SortOrder.setSession` · `org/h2/result/SortOrder.java:118` | 2 | `org/h2/result/SortOrder.java:118` |
+| `getAllRows` · `org/h2/expression/Subquery.java:78` | `ResultInterface.isClosed` · `org/h2/result/ResultInterface.java:171` | 2 | `org/h2/result/ResultInterface.java:171` |
+| `getNotIfPossible` · `org/h2/expression/ExpressionColumn.java:545` | `Value.getValueType` · `org/h2/value/Value.java:445` | 2 | `org/h2/value/Value.java:445` |
+| `getType` · `org/h2/expression/DomainValueExpression.java:33` | `Column.getType` · `org/h2/table/Column.java:338` | 2 | `org/h2/table/Column.java:338` |
+| `getTypeIfStaticallyKnown` · `org/h2/expression/ExpressionList.java:118` | `TypeInfo.getValueType` · `org/h2/value/TypeInfo.java:998` | 2 | `org/h2/value/TypeInfo.java:998` |
+| `getTypeIfStaticallyKnown` · `org/h2/expression/Subquery.java:178` | `Expression.isConstant` · `org/h2/expression/Expression.java:304` | 2 | `org/h2/expression/Expression.java:304` |
+| `getUnenclosedSQL` · `org/h2/expression/TypedValueExpression.java:88` | `Value.getTypeName` · `org/h2/value/Value.java:417` | 2 | `org/h2/value/Value.java:417` |
+| `getUnenclosedSQL` · `org/h2/expression/ExpressionColumn.java:142` | `Database.getMode` · `org/h2/engine/Database.java:2180` | 2 | `org/h2/engine/Database.java:2180` |
 | `getValue` · `org/h2/expression/ArrayElementReference.java:36` | `JSONStringSource.normalize` · `org/h2/util/json/JSONStringSource.java:40` | 2 | `org/h2/util/json/JSONStringSource.java:40` |
 | `getValue` · `org/h2/expression/TimeZoneOperation.java:42` | `DateTimeUtils.decrementDateValue` · `org/h2/util/DateTimeUtils.java:959` | 2 | `org/h2/util/DateTimeUtils.java:959` |
 | `getValue` · `org/h2/expression/FieldReference.java:44` | `JSONStringSource.normalize` · `org/h2/util/json/JSONStringSource.java:40` | 2 | `org/h2/util/json/JSONStringSource.java:40` |
-| `getValue` · `org/h2/expression/function/FileFunction.java:56` | `FilePath.get` · `org/h2/store/fs/FilePath.java:76` | 2 | `org/h2/store/fs/FilePath.java:76` |
-| `allColumnsForTableFilters` · `org/h2/expression/ExpressionVisitor.java:401` | `ExpressionVisitor.getColumnsVisitor` · `org/h2/expression/ExpressionVisitor.java:234` | 1 | `org/h2/expression/ExpressionVisitor.java:234` |
-| `createIndexConditions` · `org/h2/expression/ValueExpression.java:103` | `IndexCondition.get` · `org/h2/index/IndexCondition.java:122` | 1 | `org/h2/index/IndexCondition.java:122` |
-| `createIndexConditions` · `org/h2/expression/ExpressionColumn.java:526` | `IndexCondition.get` · `org/h2/index/IndexCondition.java:122` | 1 | `org/h2/index/IndexCondition.java:122` |
-| `getNotIfPossible` · `org/h2/expression/ExpressionColumn.java:534` | `ValueTinyint.get` · `org/h2/value/ValueTinyint.java:196` | 1 | `org/h2/value/ValueTinyint.java:196` |
-| `getNotIfPossible` · `org/h2/expression/ExpressionColumn.java:534` | `ValueInteger.get` · `org/h2/value/ValueInteger.java:62` | 1 | `org/h2/value/ValueInteger.java:62` |
-| `getNotIfPossible` · `org/h2/expression/ExpressionColumn.java:534` | `ValueExpression.get` · `org/h2/expression/ValueExpression.java:59` | 1 | `org/h2/expression/ValueExpression.java:59` |
-| `getValue` · `org/h2/expression/Rownum.java:32` | 静态解析中断于 `Value.cache` | 1 | — |
-| `getValue` · `org/h2/expression/ExpressionList.java:34` | `ValueRow.get` · `org/h2/value/ValueRow.java:50` | 1 | `org/h2/value/ValueRow.java:50` |
-| `getValue` · `org/h2/expression/TimeZoneOperation.java:42` | `DateTimeUtils.getEpochSeconds` · `org/h2/util/DateTimeUtils.java:466` | 1 | `org/h2/util/DateTimeUtils.java:466` |
-| `getValue` · `org/h2/expression/TimeZoneOperation.java:42` | `DateTimeUtils.normalizeNanosOfDay` · `org/h2/util/DateTimeUtils.java:842` | 1 | `org/h2/util/DateTimeUtils.java:842` |
-| `getValue` · `org/h2/expression/CompatibilityDatePlusTimeOperation.java:68` | `DateTimeUtils.dateAndTimeFromValue` · `org/h2/util/DateTimeUtils.java:479` | 1 | `org/h2/util/DateTimeUtils.java:479` |
-| `getValue` · `org/h2/expression/CompatibilityDatePlusTimeOperation.java:68` | `DateTimeUtils.incrementDateValue` · `org/h2/util/DateTimeUtils.java:933` | 1 | `org/h2/util/DateTimeUtils.java:933` |
-| `getValue` · `org/h2/expression/IntervalOperation.java:199` | `IntervalQualifier.valueOf` · `org/h2/api/IntervalQualifier.java:87` | 1 | `org/h2/api/IntervalQualifier.java:87` |
-| `getValue` · `org/h2/expression/IntervalOperation.java:199` | `DataType.isYearMonthIntervalType` · `org/h2/value/DataType.java:657` | 1 | `org/h2/value/DataType.java:657` |
-| `getValue` · `org/h2/expression/IntervalOperation.java:199` | `DateTimeUtils.yearFromDateValue` · `org/h2/util/DateTimeUtils.java:739` | 1 | `org/h2/util/DateTimeUtils.java:739` |
 <!-- /generated -->
 
 本章主责的四个包在解析、类型转换与 I/O 等各类路径上都可能抛出异常。下表是本章的失败入口清单：类型一列是语句点名的类——`DbException` 是异常本身。`Store` 这类是提供 `*Exception` 工厂的类型。声明行的类型则是方法签名里 `throws` 的异常。
@@ -55,32 +55,34 @@ JDBC 层是整条执行链的入口：这一节把入口到存储的每一跳都
 
 <!-- generated:failure -->
 
-本章源码切片来自 `org.h2.expression`。`org.h2.expression.function`。`org.h2.command.ddl`、
-`org.h2.command.dml` 4 个包共 403 条失败入口（`throw` 383 条、声明 `throws` 20 条）。`org.h2.expression`（5 条）。
-`org.h2.expression.function`（5 条）。`org.h2.command.ddl`（5 条）。`org.h2.command.dml`（5 条）；其余 383 条不在表内。
+本章源码切片来自 `org.h2.expression`、`org.h2.expression.function`、`org.h2.command.ddl`、`org.h2.expression.aggregate`、
+`org.h2.expression.condition`、`org.h2.command.dml`、
+`org.h2.expression.function.table` 7 个包共 468 条失败入口（`throw` 447 条、声明 `throws` 21 条）。`org.h2.expression`（3 条）、
+`org.h2.expression.function`（3 条）、`org.h2.command.ddl`（3 条）、`org.h2.expression.aggregate`（3 条）、
+`org.h2.expression.condition`（3 条）、`org.h2.command.dml`（3 条）、`org.h2.expression.function.table`（2 条）；其余 448 条不在表内。
 
 | 类型 | 抛出方式 | 触发点 | 源码坐标 |
 | --- | --- | --- | --- |
 | `DbException` | `throw` | SUBQUERY_IS_NOT_SINGLE_COLUMN | `org/h2/expression/ArrayConstructorByQuery.java:75` |
 | `DbException` | `throw` | ARRAY_ELEMENT_ERROR_2 | `org/h2/expression/function/ArrayFunction.java:67` |
 | `DbException` | `throw` | DOMAIN_NOT_FOUND_1 | `org/h2/command/ddl/AlterDomain.java:104` |
+| `DbException` | `throw` | getInternalError | `org/h2/expression/aggregate/Aggregate.java:107` |
+| `IndexOutOfBoundsException` | `throw` | — | `org/h2/expression/condition/BetweenPredicate.java:203` |
 | `DbException` | `throw` | TABLE_OR_VIEW_NOT_FOUND_1 | `org/h2/command/dml/AlterTableSet.java:60` |
+| `DbException` | `throw` | INVALID_PARAMETER_COUNT_2 | `org/h2/expression/function/table/ArrayTableFunction.java:69` |
 | `DbException` | `throw` | ARRAY_ELEMENT_ERROR_2 | `org/h2/expression/ArrayElementReference.java:47` |
 | `DbException` | `throw` | ARRAY_ELEMENT_ERROR_2 | `org/h2/expression/function/ArrayFunction.java:77` |
 | `DbException` | `throw` | CONSTRAINT_ALREADY_EXISTS_1 | `org/h2/command/ddl/AlterDomainAddConstraint.java:62` |
+| `DbException` | `throw` | getInvalidValueException | `org/h2/expression/aggregate/Aggregate.java:340` |
+| `DbException` | `throw` | getUnsupportedException | `org/h2/expression/condition/CompareLike.java:142` |
 | `DbException` | `throw` | getInternalError | `org/h2/command/dml/AlterTableSet.java:70` |
+| `DbException` | `throw` | convert | `org/h2/expression/function/table/CSVReadFunction.java:55` |
 | `Store` | `throw` | getInvalidExpressionTypeException | `org/h2/expression/ArrayElementReference.java:82` |
 | `DbException` | `throw` | getInternalError | `org/h2/expression/function/ArrayFunction.java:141` |
 | `DbException` | `throw` | CONSTRAINT_NOT_FOUND_1 | `org/h2/command/ddl/AlterDomainDropConstraint.java:41` |
+| `DbException` | `throw` | getInternalError | `org/h2/expression/aggregate/Aggregate.java:512` |
+| `DbException` | `throw` | LIKE_ESCAPE_ERROR_1 | `org/h2/expression/condition/CompareLike.java:213` |
 | `DbException` | `throw` | DATABASE_IS_NOT_PERSISTENT | `org/h2/command/dml/BackupCommand.java:52` |
-| `DbException` | `throw` | getInternalError | `org/h2/expression/BinaryOperation.java:92` |
-| `Store` | `throw` | getInvalidExpressionTypeException | `org/h2/expression/function/ArrayFunction.java:156` |
-| `DbException` | `throw` | getInternalError | `org/h2/command/ddl/AlterDomainExpressions.java:49` |
-| `DbException` | `throw` | convertIOException | `org/h2/command/dml/BackupCommand.java:78` |
-| `DbException` | `throw` | getInternalError | `org/h2/expression/BinaryOperation.java:125` |
-| `DbException` | `throw` | getInternalError | `org/h2/expression/function/ArrayFunction.java:164` |
-| `DbException` | `throw` | DOMAIN_ALREADY_EXISTS_1 | `org/h2/command/ddl/AlterDomainRename.java:36` |
-| `DbException` | `throw` | getInvalidValueException | `org/h2/command/dml/Delete.java:52` |
 <!-- /generated -->
 
 表里 `org.h2.expression.function`、`org.h2.command.ddl`、`org.h2.expression`、`org.h2.command.dml` 四个包都有几行。抛出点落在 §7.4 与 §7.6 要读的那些语句实现里，坐标形状一致，可以互相对照。下面先看四个包的规模。
@@ -91,10 +93,13 @@ JDBC 层是整条执行链的入口：这一节把入口到存储的每一跳都
 
 | 包 | 文件数 | 行数 | 职责 |
 | --- | --- | --- | --- |
-| `org.h2.expression` | 36 | 5,870 | Expressions include mathematical operations, simple values, and others. |
-| `org.h2.expression.function` | 51 | 9,527 | Functions. |
-| `org.h2.command.ddl` | 64 | 7,273 | Contains DDL (data definition language) and related SQL statements. |
-| `org.h2.command.dml` | 25 | 5,760 | Contains DML (data manipulation language) and related SQL statements. |
+| `org.h2.expression` | 36 | 5,881 | Expressions include mathematical operations, simple values, and others. |
+| `org.h2.expression.function` | 51 | 9,531 | Functions. |
+| `org.h2.command.ddl` | 64 | 7,423 | Contains DDL (data definition language) and related SQL statements. |
+| `org.h2.expression.aggregate` | 21 | 3,796 | Aggregate functions. |
+| `org.h2.expression.condition` | 21 | 4,519 | Condition expressions. |
+| `org.h2.command.dml` | 25 | 5,759 | Contains DML (data manipulation language) and related SQL statements. |
+| `org.h2.expression.function.table` | 6 | 609 | Table value functions. |
 <!-- /generated -->
 
 四个包里，`command.ddl` 与 `command.dml` 的语句实现在 §7.4 展开。`expression` 与 `expression.function` 的求值机制在 §7.6 展开。
@@ -751,7 +756,7 @@ public CommandInterface prepareCommand(String sql) {
 ```text
 <!-- 围栏 ch7:7-14 -->
 <!-- 源：org/h2/engine/SessionLocal.java:590-692 -->
-省略：prepare 的两个重载、prepareQueryExpression、newModificationMetaID
+省略：prepare 的两个重载、prepareQueryExpression、newModificationMetaID、getLockTimeout、lockTimeout、setLockTimeout、tx
 （图只画 prepareCommand 与 prepareLocal 两条）
 锁在 Session 方法调用链中的传递路径
                         │
@@ -1037,7 +1042,7 @@ Parser.parse(sql)
 ```text
 <!-- 围栏 ch7:7-20 -->
 <!-- 源：org/h2/command/Parser.java:2911-2931 -->
-省略：command、oldSelect、oldPrepared、outerUsedParameters、filter
+省略：command、oldSelect、oldPrepared、outerUsedParameters、filter、distinctExpressions、temp
 parseQuery() 内部的调用与对象创建
 Parser.prepareCommand(sql)                                   :487
   │
@@ -1088,7 +1093,7 @@ Parser.prepareCommand(sql)                                   :487
 ```text
 <!-- 围栏 ch7:7-21 -->
 <!-- 源：org/h2/command/Parser.java:3109-3155 -->
-省略：ConditionAndOr/ConditionAndOrN 的构造，局部变量 expr2、r1、r2、expressions
+省略：ConditionAndOr/ConditionAndOrN 的构造，局部变量 expr2、r1、r2、expressions、beginIndex、commandTokens、endIndex、old、readExpressionOrDefault、setSQL、subList
 递归下降的调用深度（第 0 层 = Parser.prepareCommand）
 
  0  Parser.prepareCommand(sql)                                Parser.java:487
@@ -1458,24 +1463,24 @@ SQL 到执行计划的对象变换链
 
 
 ```java
-// SessionLocal.java:658-674
-if (queryCacheSize > 0) {
-    if (queryCache == null) {
-        queryCache = SmallLRUCache.newInstance(queryCacheSize);
-        modificationMetaID = getDatabase().getModificationMetaId();
-    } else {
-        long newModificationMetaID = getDatabase().getModificationMetaId();
-        if (newModificationMetaID != modificationMetaID) {
-            queryCache.clear();      // DDL 后清空缓存
-            modificationMetaID = newModificationMetaID;
+// SessionLocal.java:672-688
+        if (queryCacheSize > 0) {
+            if (queryCache == null) {
+                queryCache = SmallLRUCache.newInstance(queryCacheSize);
+                modificationMetaID = getDatabase().getModificationMetaId();
+            } else {
+                long newModificationMetaID = getDatabase().getModificationMetaId();
+                if (newModificationMetaID != modificationMetaID) {
+                    queryCache.clear();
+                    modificationMetaID = newModificationMetaID;
+                }
+                command = queryCache.get(sql);
+                if (command != null && command.canReuse()) {
+                    command.reuse();
+                    return command;
+                }
+            }
         }
-        command = queryCache.get(sql);      // 精确匹配 SQL 文本
-        if (command != null && command.canReuse()) {
-            command.reuse();
-            return command;                 // 缓存命中
-        }
-    }
-}
 ```
 
 缓存在整个 Session 中的位置和与周边组件的关系如下：

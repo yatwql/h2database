@@ -526,11 +526,17 @@ H2 在极小的体积内提供了完整的关系数据库能力：全面 SQL 支
 
 <!-- generated:deps -->
 
-下表把本仓项目内包依赖与标准库/第三方导入分开列出。项目内依赖参与反向依赖与改动传播判断，外部导入只说明运行依赖；括号内数字为 import 出现次数。
+下表把第2章所在包的项目内包依赖与标准库/第三方导入分开列出：项目内依赖参与反向依赖与改动传播判断。外部导入只说明运行依赖；括号内数字为 import 出现次数。
 
 | 包 | 项目内依赖（前 4） | 外部依赖（前 4，标准库/第三方） |
 | --- | --- | --- |
-| `org.h2.engine` | `org.h2`, `org.h2.command`, `org.h2.mvstore`, `org.h2.jdbc` | — |
+| `org.h2.compress` | `org.h2` | — |
+| `org.h2.jdbcx` | `org.h2` | — |
+| `org.h2.server` | `org.h2`, `org.h2.jdbc` | — |
+| `org.h2.mode` | `org.h2`, `org.h2.expression`, `org.h2.result`, `org.h2.server` | — |
+| `org.h2.server.pg` | `org.h2` | — |
+| `org.h2.jmx` | `org.h2` | — |
+| `org.h2.security.auth.impl` | `org.h2.security`, `org.h2` | — |
 <!-- /generated -->
 
 ## 1.5 常见误区
@@ -595,7 +601,14 @@ H2 在极小的体积内提供了完整的关系数据库能力：全面 SQL 支
 
 | 包 | 文件数 | 行数 | 职责 |
 | --- | --- | --- | --- |
+| `org.h2.compress` | 7 | 924 | Lossless data compression classes. |
+| `org.h2.jdbcx` | 8 | 1,499 | Implementation of the extended JDBC API (package {@code javax.sql}). |
 | `org.h2` | 2 | 216 | Implementation of the JDBC driver. |
+| `org.h2.server` | 5 | 1,388 | A TCP server. |
+| `org.h2.mode` | 17 | 3,613 | Utility classes for compatibility with other database, for example MySQL. |
+| `org.h2.server.pg` | 3 | 2,308 | PostgreSQL server implementation of this database. |
+| `org.h2.jmx` | 4 | 442 | Implementation of the Java Management Extension (JMX) features. |
+| `org.h2.security.auth.impl` | 6 | 372 | Authentication classes. |
 <!-- /generated -->
 
 ## 2.1 八层架构详解
@@ -2104,14 +2117,14 @@ JDBC  ──→ Engine ──→ Command ──→ Expression
 
 <!-- generated:api -->
 
-本章范围内共 11 个公开入口，分布在 1 个类型或函数中；下面先列 6 项作为阅读起点，完整入口与源码坐标见 §2.8.3。
+本章范围内共 224 个公开入口，分布在 38 个类型或函数中；下面先列 6 项作为阅读起点，完整入口与源码坐标见 §2.8.3。
 
-- `Driver.acceptsURL()` — `org/h2/Driver.java:76`
-- `Driver.connect()` — `org/h2/Driver.java:55`
-- `Driver.getMajorVersion()` — `org/h2/Driver.java:95`
-- `Driver.getMinorVersion()` — `org/h2/Driver.java:106`
-- `Driver.getParentLogger()` — `org/h2/Driver.java:138`
-- `Driver.getPropertyInfo()` — `org/h2/Driver.java:119`
+- `CompressLZF.compress()` — `org/h2/compress/CompressLZF.java:158`
+- `CompressLZF.expand()` — `org/h2/compress/CompressLZF.java:370`
+- `CompressLZF.getAlgorithm()` — `org/h2/compress/CompressLZF.java:469`
+- `CompressLZF.setOptions()` — `org/h2/compress/CompressLZF.java:116`
+- `LZFInputStream.close()` — `org/h2/compress/LZFInputStream.java:129`
+- `LZFInputStream.read()` — `org/h2/compress/LZFInputStream.java:85`
 <!-- /generated -->
 
 ## 2.3 各层关键接口
@@ -2147,7 +2160,7 @@ Server 层不在表内：`Service`（`org.h2.server`）是网络服务的生命�
 `Table` 与 `Index` 两个抽象基类就是这套映射的接缝。表只承诺“给我一个能遍历所有行的索引”，索引只承诺“给我一个游标”。
 
 ```java
-// Table.java:277-283
+// Table.java:282-288
     /**
      * Get the scan index to iterate through all rows.
      *
@@ -2577,7 +2590,12 @@ MVStore 的引入不仅仅是性能的提升。更重要的是，
 
 | 类型 | 行数 | 公开方法 | 职责 |
 | --- | --- | --- | --- |
-| `Driver` | 205 | 11 | The database driver. |
+| `CompressLZF` | 473 | 4 | This class implements the LZF lossless data compression algorithm. |
+| `LZFInputStream` | 134 | 2 | An input stream to read from an LZF stream. |
+| `LZFOutputStream` | 103 | 3 | An output stream to write an LZF stream. |
+| `CompressDeflate` | 96 | 4 | This is a wrapper class for the Deflater class. |
+| `Compressor` | 69 | 4 | Each data compression algorithm must implement this interface. |
+| `CompressNo` | 38 | 4 | This class implements a data compression algorithm that does in fact not compress. |
 <!-- /generated -->
 
 <!-- generated:type-list -->
@@ -2586,55 +2604,337 @@ MVStore 的引入不仅仅是性能的提升。更重要的是，
 
 | 包 | 类型 | 函数 | 常量 | 公开入口 |
 | --- | --- | --- | --- | --- |
+| `org.h2.compress` | 6 | 0 | 0 | 21 |
+| `org.h2.jdbcx` | 6 | 0 | 0 | 61 |
 | `org.h2` | 1 | 0 | 0 | 11 |
+| `org.h2.server` | 4 | 0 | 0 | 30 |
+| `org.h2.mode` | 6 | 0 | 0 | 44 |
+| `org.h2.server.pg` | 2 | 0 | 0 | 15 |
+| `org.h2.jmx` | 3 | 0 | 0 | 31 |
+| `org.h2.security.auth.impl` | 5 | 0 | 0 | 11 |
 <!-- /generated -->
 
 <!-- generated:coords -->
 
-本章范围内共 11 个公开入口，下表按 20 行封顶。先列出前 11 项入口与源码坐标；完整索引按覆盖矩阵核对。
+本章范围内共 224 个公开入口，下表按 20 行封顶。先列出前 20 项入口与源码坐标；完整索引按覆盖矩阵核对。
 
 | 入口 | 源码坐标 |
 | --- | --- |
-| `Driver.acceptsURL()` | `org/h2/Driver.java:76` |
-| `Driver.connect()` | `org/h2/Driver.java:55` |
-| `Driver.getMajorVersion()` | `org/h2/Driver.java:95` |
-| `Driver.getMinorVersion()` | `org/h2/Driver.java:106` |
-| `Driver.getParentLogger()` | `org/h2/Driver.java:138` |
-| `Driver.getPropertyInfo()` | `org/h2/Driver.java:119` |
-| `Driver.jdbcCompliant()` | `org/h2/Driver.java:130` |
-| `Driver.load()` | `org/h2/Driver.java:146` |
-| `Driver.setDefaultConnection()` | `org/h2/Driver.java:178` |
-| `Driver.setThreadContextClassLoader()` | `org/h2/Driver.java:190` |
-| `Driver.unload()` | `org/h2/Driver.java:161` |
+| `CompressLZF.compress()` | `org/h2/compress/CompressLZF.java:158` |
+| `CompressLZF.expand()` | `org/h2/compress/CompressLZF.java:370` |
+| `CompressLZF.getAlgorithm()` | `org/h2/compress/CompressLZF.java:469` |
+| `CompressLZF.setOptions()` | `org/h2/compress/CompressLZF.java:116` |
+| `LZFInputStream.close()` | `org/h2/compress/LZFInputStream.java:129` |
+| `LZFInputStream.read()` | `org/h2/compress/LZFInputStream.java:85` |
+| `LZFOutputStream.close()` | `org/h2/compress/LZFOutputStream.java:97` |
+| `LZFOutputStream.flush()` | `org/h2/compress/LZFOutputStream.java:91` |
+| `LZFOutputStream.write()` | `org/h2/compress/LZFOutputStream.java:47` |
+| `CompressDeflate.compress()` | `org/h2/compress/CompressDeflate.java:55` |
+| `CompressDeflate.expand()` | `org/h2/compress/CompressDeflate.java:79` |
+| `CompressDeflate.getAlgorithm()` | `org/h2/compress/CompressDeflate.java:74` |
+| `CompressDeflate.setOptions()` | `org/h2/compress/CompressDeflate.java:33` |
+| `Compressor.compress()` | `org/h2/compress/Compressor.java:46` |
+| `Compressor.expand()` | `org/h2/compress/Compressor.java:58` |
+| `Compressor.getAlgorithm()` | `org/h2/compress/Compressor.java:34` |
+| `Compressor.setOptions()` | `org/h2/compress/Compressor.java:67` |
+| `CompressNo.compress()` | `org/h2/compress/CompressNo.java:26` |
+| `CompressNo.expand()` | `org/h2/compress/CompressNo.java:32` |
+| `CompressNo.getAlgorithm()` | `org/h2/compress/CompressNo.java:16` |
+
+其余公开入口与源码坐标：
+
+```text
+<!-- 围栏 ch1-2:CompressNo-0a7d2023 -->
+`CompressNo.setOptions()` — `org/h2/compress/CompressNo.java:21`
+`JdbcXAConnection.addConnectionEventListener()` — `org/h2/jdbcx/JdbcXAConnection.java:113`
+`JdbcXAConnection.addStatementEventListener()` — `org/h2/jdbcx/JdbcXAConnection.java:365`
+`JdbcXAConnection.close()` — `org/h2/jdbcx/JdbcXAConnection.java:71`
+`JdbcXAConnection.commit()` — `org/h2/jdbcx/JdbcXAConnection.java:337`
+`JdbcXAConnection.end()` — `org/h2/jdbcx/JdbcXAConnection.java:286`
+`JdbcXAConnection.forget()` — `org/h2/jdbcx/JdbcXAConnection.java:245`
+`JdbcXAConnection.getConnection()` — `org/h2/jdbcx/JdbcXAConnection.java:95`
+`JdbcXAConnection.getTransactionTimeout()` — `org/h2/jdbcx/JdbcXAConnection.java:150`
+`JdbcXAConnection.getXAResource()` — `org/h2/jdbcx/JdbcXAConnection.java:61`
+`JdbcXAConnection.isSameRM()` — `org/h2/jdbcx/JdbcXAConnection.java:174`
+`JdbcXAConnection.prepare()` — `org/h2/jdbcx/JdbcXAConnection.java:220`
+`JdbcXAConnection.recover()` — `org/h2/jdbcx/JdbcXAConnection.java:188`
+`JdbcXAConnection.removeConnectionEventListener()` — `org/h2/jdbcx/JdbcXAConnection.java:124`
+`JdbcXAConnection.removeStatementEventListener()` — `org/h2/jdbcx/JdbcXAConnection.java:375`
+`JdbcXAConnection.rollback()` — `org/h2/jdbcx/JdbcXAConnection.java:258`
+`JdbcXAConnection.setTransactionTimeout()` — `org/h2/jdbcx/JdbcXAConnection.java:162`
+`JdbcXAConnection.start()` — `org/h2/jdbcx/JdbcXAConnection.java:307`
+`JdbcXAConnection.toString()` — `org/h2/jdbcx/JdbcXAConnection.java:383`
+`JdbcDataSource.getConnection()` — `org/h2/jdbcx/JdbcDataSource.java:154`
+`JdbcDataSource.getDescription()` — `org/h2/jdbcx/JdbcDataSource.java:281`
+`JdbcDataSource.getLogWriter()` — `org/h2/jdbcx/JdbcDataSource.java:131`
+`JdbcDataSource.getLoginTimeout()` — `org/h2/jdbcx/JdbcDataSource.java:107`
+`JdbcDataSource.getParentLogger()` — `org/h2/jdbcx/JdbcDataSource.java:407`
+`JdbcDataSource.getPassword()` — `org/h2/jdbcx/JdbcDataSource.java:251`
+`JdbcDataSource.getPooledConnection()` — `org/h2/jdbcx/JdbcDataSource.java:351`
+`JdbcDataSource.getReference()` — `org/h2/jdbcx/JdbcDataSource.java:302`
+`JdbcDataSource.getURL()` — `org/h2/jdbcx/JdbcDataSource.java:181`
+`JdbcDataSource.getUrl()` — `org/h2/jdbcx/JdbcDataSource.java:203`
+`JdbcDataSource.getUser()` — `org/h2/jdbcx/JdbcDataSource.java:261`
+`JdbcDataSource.getXAConnection()` — `org/h2/jdbcx/JdbcDataSource.java:320`
+`JdbcDataSource.isWrapperFor()` — `org/h2/jdbcx/JdbcDataSource.java:399`
+`JdbcDataSource.setDescription()` — `org/h2/jdbcx/JdbcDataSource.java:291`
+`JdbcDataSource.setLogWriter()` — `org/h2/jdbcx/JdbcDataSource.java:143`
+`JdbcDataSource.setLoginTimeout()` — `org/h2/jdbcx/JdbcDataSource.java:120`
+`JdbcDataSource.setPassword()` — `org/h2/jdbcx/JdbcDataSource.java:225`
+`JdbcDataSource.setPasswordChars()` — `org/h2/jdbcx/JdbcDataSource.java:235`
+`JdbcDataSource.setURL()` — `org/h2/jdbcx/JdbcDataSource.java:191`
+`JdbcDataSource.setUrl()` — `org/h2/jdbcx/JdbcDataSource.java:215`
+`JdbcDataSource.setUser()` — `org/h2/jdbcx/JdbcDataSource.java:271`
+`JdbcDataSource.toString()` — `org/h2/jdbcx/JdbcDataSource.java:415`
+`JdbcDataSource.unwrap()` — `org/h2/jdbcx/JdbcDataSource.java:381`
+`JdbcConnectionPool.connectionClosed()` — `org/h2/jdbcx/JdbcConnectionPool.java:277`
+`JdbcConnectionPool.connectionErrorOccurred()` — `org/h2/jdbcx/JdbcConnectionPool.java:287`
+`JdbcConnectionPool.create()` — `org/h2/jdbcx/JdbcConnectionPool.java:97`
+`JdbcConnectionPool.dispose()` — `org/h2/jdbcx/JdbcConnectionPool.java:169`
+`JdbcConnectionPool.getActiveConnections()` — `org/h2/jdbcx/JdbcConnectionPool.java:299`
+`JdbcConnectionPool.getConnection()` — `org/h2/jdbcx/JdbcConnectionPool.java:192`
+`JdbcConnectionPool.getLogWriter()` — `org/h2/jdbcx/JdbcConnectionPool.java:307`
+`JdbcConnectionPool.getLoginTimeout()` — `org/h2/jdbcx/JdbcConnectionPool.java:146`
+`JdbcConnectionPool.getMaxConnections()` — `org/h2/jdbcx/JdbcConnectionPool.java:136`
+`JdbcConnectionPool.getParentLogger()` — `org/h2/jdbcx/JdbcConnectionPool.java:353`
+`JdbcConnectionPool.isWrapperFor()` — `org/h2/jdbcx/JdbcConnectionPool.java:345`
+`JdbcConnectionPool.setLogWriter()` — `org/h2/jdbcx/JdbcConnectionPool.java:315`
+`JdbcConnectionPool.setLoginTimeout()` — `org/h2/jdbcx/JdbcConnectionPool.java:158`
+`JdbcConnectionPool.setMaxConnections()` — `org/h2/jdbcx/JdbcConnectionPool.java:124`
+`JdbcConnectionPool.unwrap()` — `org/h2/jdbcx/JdbcConnectionPool.java:327`
+`JdbcDataSourceFactory.getObjectInstance()` — `org/h2/jdbcx/JdbcDataSourceFactory.java:56`
+`JdbcDataSourceFactory.getTraceSystem()` — `org/h2/jdbcx/JdbcDataSourceFactory.java:82`
+`JdbcXid.getBranchQualifier()` — `org/h2/jdbcx/JdbcXid.java:73`
+`JdbcXid.getFormatId()` — `org/h2/jdbcx/JdbcXid.java:62`
+`JdbcXid.getGlobalTransactionId()` — `org/h2/jdbcx/JdbcXid.java:84`
+`Driver.acceptsURL()` — `org/h2/Driver.java:76`
+`Driver.connect()` — `org/h2/Driver.java:55`
+`Driver.getMajorVersion()` — `org/h2/Driver.java:95`
+`Driver.getMinorVersion()` — `org/h2/Driver.java:106`
+`Driver.getParentLogger()` — `org/h2/Driver.java:138`
+`Driver.getPropertyInfo()` — `org/h2/Driver.java:119`
+`Driver.jdbcCompliant()` — `org/h2/Driver.java:130`
+`Driver.load()` — `org/h2/Driver.java:146`
+`Driver.setDefaultConnection()` — `org/h2/Driver.java:178`
+`Driver.setThreadContextClassLoader()` — `org/h2/Driver.java:190`
+`Driver.unload()` — `org/h2/Driver.java:161`
+`TcpServerThread.run()` — `org/h2/server/TcpServerThread.java:84`
+`TcpServer.checkKeyAndGetDatabaseName()` — `org/h2/server/TcpServer.java:512`
+`TcpServer.getAllowOthers()` — `org/h2/server/TcpServer.java:420`
+`TcpServer.getManagementDbName()` — `org/h2/server/TcpServer.java:83`
+`TcpServer.getName()` — `org/h2/server/TcpServer.java:430`
+`TcpServer.getPort()` — `org/h2/server/TcpServer.java:204`
+`TcpServer.getSSL()` — `org/h2/server/TcpServer.java:214`
+`TcpServer.getType()` — `org/h2/server/TcpServer.java:425`
+`TcpServer.getURL()` — `org/h2/server/TcpServer.java:199`
+`TcpServer.init()` — `org/h2/server/TcpServer.java:166`
+`TcpServer.isDaemon()` — `org/h2/server/TcpServer.java:523`
+`TcpServer.isRunning()` — `org/h2/server/TcpServer.java:285`
+`TcpServer.listen()` — `org/h2/server/TcpServer.java:254`
+`TcpServer.setShutdownHandler()` — `org/h2/server/TcpServer.java:118`
+`TcpServer.shutdown()` — `org/h2/server/TcpServer.java:448`
+`TcpServer.start()` — `org/h2/server/TcpServer.java:238`
+`TcpServer.stop()` — `org/h2/server/TcpServer.java:302`
+`TcpServer.stopServer()` — `org/h2/server/TcpServer.java:349`
+`Service.getAllowOthers()` — `org/h2/server/Service.java:64`
+`Service.getName()` — `org/h2/server/Service.java:71`
+`Service.getPort()` — `org/h2/server/Service.java:85`
+`Service.getType()` — `org/h2/server/Service.java:78`
+`Service.getURL()` — `org/h2/server/Service.java:31`
+`Service.init()` — `org/h2/server/Service.java:24`
+`Service.isDaemon()` — `org/h2/server/Service.java:92`
+`Service.isRunning()` — `org/h2/server/Service.java:57`
+`Service.listen()` — `org/h2/server/Service.java:44`
+`Service.start()` — `org/h2/server/Service.java:38`
+`Service.stop()` — `org/h2/server/Service.java:49`
+`ShutdownHandler.shutdown()` — `org/h2/server/ShutdownHandler.java:16`
+`PgCatalogTable.generateRows()` — `org/h2/mode/PgCatalogTable.java:336`
+`PgCatalogTable.getMaxDataModificationId()` — `org/h2/mode/PgCatalogTable.java:680`
+`FunctionsPostgreSQL.getFunction()` — `org/h2/mode/FunctionsPostgreSQL.java:142`
+`FunctionsPostgreSQL.getValue()` — `org/h2/mode/FunctionsPostgreSQL.java:211`
+`FunctionsPostgreSQL.optimize()` — `org/h2/mode/FunctionsPostgreSQL.java:189`
+`ToDateParser.toDate()` — `org/h2/mode/ToDateParser.java:353`
+`ToDateParser.toString()` — `org/h2/mode/ToDateParser.java:303`
+`ToDateParser.toTimestamp()` — `org/h2/mode/ToDateParser.java:327`
+`ToDateParser.toTimestampTz()` — `org/h2/mode/ToDateParser.java:340`
+`FunctionsMySQL.fromUnixTime()` — `org/h2/mode/FunctionsMySQL.java:120`
+`FunctionsMySQL.getFunction()` — `org/h2/mode/FunctionsMySQL.java:155`
+`FunctionsMySQL.getValue()` — `org/h2/mode/FunctionsMySQL.java:203`
+`FunctionsMySQL.optimize()` — `org/h2/mode/FunctionsMySQL.java:193`
+`FunctionsMySQL.unixTimestamp()` — `org/h2/mode/FunctionsMySQL.java:98`
+`ModeFunction.doneWithParameters()` — `org/h2/mode/ModeFunction.java:182`
+`ModeFunction.getCompatibilityDateTimeValueFunction()` — `org/h2/mode/ModeFunction.java:82`
+`ModeFunction.getFunction()` — `org/h2/mode/ModeFunction.java:43`
+`ModeFunction.getName()` — `org/h2/mode/ModeFunction.java:204`
+`ModeFunction.isEverything()` — `org/h2/mode/ModeFunction.java:209`
+`FunctionsMSSQLServer.getFunction()` — `org/h2/mode/FunctionsMSSQLServer.java:69`
+`FunctionsMSSQLServer.getValue()` — `org/h2/mode/FunctionsMSSQLServer.java:98`
+`FunctionsMSSQLServer.optimize()` — `org/h2/mode/FunctionsMSSQLServer.java:127`
+`FunctionsOracle.getFunction()` — `org/h2/mode/FunctionsOracle.java:55`
+`FunctionsOracle.getValue()` — `org/h2/mode/FunctionsOracle.java:102`
+`FunctionsOracle.optimize()` — `org/h2/mode/FunctionsOracle.java:86`
+`DefaultNullOrdering.addExplicitNullOrdering()` — `org/h2/mode/DefaultNullOrdering.java:73`
+`DefaultNullOrdering.compareNull()` — `org/h2/mode/DefaultNullOrdering.java:90`
+`DefaultNullOrdering.valueOf()` — `org/h2/mode/DefaultNullOrdering.java:49`
+`Regclass.getCost()` — `org/h2/mode/Regclass.java:78`
+`Regclass.getType()` — `org/h2/mode/Regclass.java:59`
+`Regclass.getUnenclosedSQL()` — `org/h2/mode/Regclass.java:73`
+`Regclass.getValue()` — `org/h2/mode/Regclass.java:32`
+`Regclass.optimize()` — `org/h2/mode/Regclass.java:64`
+`FunctionsDB2Derby.getFunction()` — `org/h2/mode/FunctionsDB2Derby.java:42`
+`FunctionsDB2Derby.getValue()` — `org/h2/mode/FunctionsDB2Derby.java:52`
+`FunctionsDB2Derby.optimize()` — `org/h2/mode/FunctionsDB2Derby.java:62`
+`FunctionsLegacy.getFunction()` — `org/h2/mode/FunctionsLegacy.java:40`
+`FunctionsLegacy.getValue()` — `org/h2/mode/FunctionsLegacy.java:53`
+`FunctionsLegacy.optimize()` — `org/h2/mode/FunctionsLegacy.java:64`
+`OnDuplicateKeyValues.getCost()` — `org/h2/mode/OnDuplicateKeyValues.java:60`
+`OnDuplicateKeyValues.getType()` — `org/h2/mode/OnDuplicateKeyValues.java:55`
+`OnDuplicateKeyValues.getUnenclosedSQL()` — `org/h2/mode/OnDuplicateKeyValues.java:41`
+`OnDuplicateKeyValues.getValue()` — `org/h2/mode/OnDuplicateKeyValues.java:32`
+`OnDuplicateKeyValues.isEverything()` — `org/h2/mode/OnDuplicateKeyValues.java:46`
+`PgServerThread.run()` — `org/h2/server/pg/PgServerThread.java:195`
+`PgServer.checkKeyAndGetDatabaseName()` — `org/h2/server/pg/PgServer.java:495`
+`PgServer.convertType()` — `org/h2/server/pg/PgServer.java:403`
+`PgServer.formatType()` — `org/h2/server/pg/PgServer.java:318`
+`PgServer.getAllowOthers()` — `org/h2/server/pg/PgServer.java:294`
+`PgServer.getName()` — `org/h2/server/pg/PgServer.java:304`
+`PgServer.getPort()` — `org/h2/server/pg/PgServer.java:162`
+`PgServer.getType()` — `org/h2/server/pg/PgServer.java:299`
+`PgServer.getURL()` — `org/h2/server/pg/PgServer.java:157`
+`PgServer.init()` — `org/h2/server/pg/PgServer.java:91`
+`PgServer.isDaemon()` — `org/h2/server/pg/PgServer.java:506`
+`PgServer.isRunning()` — `org/h2/server/pg/PgServer.java:258`
+`PgServer.listen()` — `org/h2/server/pg/PgServer.java:194`
+`PgServer.start()` — `org/h2/server/pg/PgServer.java:179`
+`PgServer.stop()` — `org/h2/server/pg/PgServer.java:228`
+`DatabaseInfo.getCacheSize()` — `org/h2/jmx/DatabaseInfo.java:163`
+`DatabaseInfo.getCacheSizeMax()` — `org/h2/jmx/DatabaseInfo.java:148`
+`DatabaseInfo.getFileReadCount()` — `org/h2/jmx/DatabaseInfo.java:131`
+`DatabaseInfo.getFileSize()` — `org/h2/jmx/DatabaseInfo.java:139`
+`DatabaseInfo.getFileWriteCount()` — `org/h2/jmx/DatabaseInfo.java:123`
+`DatabaseInfo.getMode()` — `org/h2/jmx/DatabaseInfo.java:108`
+`DatabaseInfo.getTraceLevel()` — `org/h2/jmx/DatabaseInfo.java:113`
+`DatabaseInfo.getVersion()` — `org/h2/jmx/DatabaseInfo.java:171`
+`DatabaseInfo.isExclusive()` — `org/h2/jmx/DatabaseInfo.java:98`
+`DatabaseInfo.isReadOnly()` — `org/h2/jmx/DatabaseInfo.java:103`
+`DatabaseInfo.listSessions()` — `org/h2/jmx/DatabaseInfo.java:185`
+`DatabaseInfo.listSettings()` — `org/h2/jmx/DatabaseInfo.java:176`
+`DatabaseInfo.registerMBean()` — `org/h2/jmx/DatabaseInfo.java:69`
+`DatabaseInfo.setCacheSizeMax()` — `org/h2/jmx/DatabaseInfo.java:156`
+`DatabaseInfo.setTraceLevel()` — `org/h2/jmx/DatabaseInfo.java:118`
+`DatabaseInfo.unregisterMBean()` — `org/h2/jmx/DatabaseInfo.java:89`
+`DatabaseInfoMBean.getCacheSize()` — `org/h2/jmx/DatabaseInfoMBean.java:78`
+`DatabaseInfoMBean.getCacheSizeMax()` — `org/h2/jmx/DatabaseInfoMBean.java:64`
+`DatabaseInfoMBean.getFileReadCount()` — `org/h2/jmx/DatabaseInfoMBean.java:50`
+`DatabaseInfoMBean.getFileSize()` — `org/h2/jmx/DatabaseInfoMBean.java:57`
+`DatabaseInfoMBean.getFileWriteCount()` — `org/h2/jmx/DatabaseInfoMBean.java:43`
+`DatabaseInfoMBean.getMode()` — `org/h2/jmx/DatabaseInfoMBean.java:36`
+`DatabaseInfoMBean.getTraceLevel()` — `org/h2/jmx/DatabaseInfoMBean.java:92`
+`DatabaseInfoMBean.getVersion()` — `org/h2/jmx/DatabaseInfoMBean.java:85`
+`DatabaseInfoMBean.isExclusive()` — `org/h2/jmx/DatabaseInfoMBean.java:21`
+`DatabaseInfoMBean.isReadOnly()` — `org/h2/jmx/DatabaseInfoMBean.java:28`
+`DatabaseInfoMBean.listSessions()` — `org/h2/jmx/DatabaseInfoMBean.java:114`
+`DatabaseInfoMBean.listSettings()` — `org/h2/jmx/DatabaseInfoMBean.java:106`
+`DatabaseInfoMBean.setCacheSizeMax()` — `org/h2/jmx/DatabaseInfoMBean.java:71`
+`DatabaseInfoMBean.setTraceLevel()` — `org/h2/jmx/DatabaseInfoMBean.java:99`
+`DocumentedMBean.DocumentedMBean()` — `org/h2/jmx/DocumentedMBean.java:34`
+`LdapCredentialsValidator.buildBindDn()`
+`org/h2/security/auth/impl/LdapCredentialsValidator.java:92`
+`LdapCredentialsValidator.configure()`
+`org/h2/security/auth/impl/LdapCredentialsValidator.java:41`
+`LdapCredentialsValidator.validateCredentials()`
+`org/h2/security/auth/impl/LdapCredentialsValidator.java:50`
+`JaasCredentialsValidator.configure()`
+`org/h2/security/auth/impl/JaasCredentialsValidator.java:51`
+`JaasCredentialsValidator.validateCredentials()`
+`org/h2/security/auth/impl/JaasCredentialsValidator.java:77`
+`StaticUserCredentialsValidator.configure()`
+`org/h2/security/auth/impl/StaticUserCredentialsValidator.java:60`
+`StaticUserCredentialsValidator.validateCredentials()`
+`org/h2/security/auth/impl/StaticUserCredentialsValidator.java:44`
+`StaticRolesMapper.configure()` — `org/h2/security/auth/impl/StaticRolesMapper.java:39`
+`StaticRolesMapper.mapUserToRoles()` — `org/h2/security/auth/impl/StaticRolesMapper.java:47`
+`AssignRealmNameRole.configure()` — `org/h2/security/auth/impl/AssignRealmNameRole.java:39`
+`AssignRealmNameRole.mapUserToRoles()` — `org/h2/security/auth/impl/AssignRealmNameRole.java:44`
+```
 <!-- /generated -->
 
 <!-- generated:failure -->
 
-本章源码切片来自 `org.h2` 1 个包共 4 条失败入口（`throw` 2 条、声明 `throws` 2 条）。下表全部列出。
+本章源码切片来自 `org.h2.compress`、`org.h2.jdbcx`、`org.h2`、`org.h2.server`、`org.h2.mode`、`org.h2.server.pg`、`org.h2.jmx`、
+`org.h2.security.auth.impl` 8 个包共 197 条失败入口（`throw` 89 条、声明 `throws` 108 条）。`org.h2.compress`（3 条）、`org.h2.jdbcx`（3 条）、
+`org.h2`（3 条）、`org.h2.server`（3 条）、`org.h2.mode`（2 条）、`org.h2.server.pg`（2 条）、`org.h2.jmx`（2 条）、
+`org.h2.security.auth.impl`（2 条）；其余 177 条不在表内。
 
 | 类型 | 抛出方式 | 触发点 | 源码坐标 |
 | --- | --- | --- | --- |
+| `DataUtils` | `throw` | UNSUPPORTED_COMPRESSION_OPTIONS_1 | `org/h2/compress/CompressDeflate.java:50` |
+| `IllegalArgumentException` | `throw` | Invalid maxConnections value: | `org/h2/jdbcx/JdbcConnectionPool.java:126` |
 | `SQLException` | 声明 `throws` | — | `org/h2/Driver.java:55` |
+| `Exception` | 声明 `throws` | — | `org/h2/server/Service.java:24` |
+| `DbException` | `throw` | getInternalError | `org/h2/mode/FunctionsDB2Derby.java:57` |
+| `DbException` | `throw` | WRONG_USER_OR_PASSWORD | `org/h2/server/pg/PgServer.java:502` |
+| `IllegalArgumentException` | `throw` | Argument 'database' must not be null | `org/h2/jmx/DatabaseInfo.java:39` |
+| `AuthenticationException` | 声明 `throws` | — | `org/h2/security/auth/impl/AssignRealmNameRole.java:44` |
+| `DataFormatException` | `throw` | — | `org/h2/compress/CompressDeflate.java:87` |
+| `SQLException` | 声明 `throws` | — | `org/h2/jdbcx/JdbcConnectionPool.java:192` |
 | `DbException` | `throw` | URL_FORMAT_ERROR_2 | `org/h2/Driver.java:57` |
+| `SQLException` | 声明 `throws` | — | `org/h2/server/Service.java:38` |
+| `DbException` | `throw` | getInternalError | `org/h2/mode/FunctionsDB2Derby.java:68` |
+| `IOException` | 声明 `throws` | — | `org/h2/server/pg/PgServerThread.java:215` |
+| `JMException` | 声明 `throws` | — | `org/h2/jmx/DatabaseInfo.java:53` |
+| `IOException` | 声明 `throws` | — | `org/h2/security/auth/impl/JaasCredentialsValidator.java:64` |
+| `DataUtils` | `throw` | COMPRESSION_ERROR | `org/h2/compress/CompressDeflate.java:90` |
+| `SQLException` | `throw` | Login timeout | `org/h2/jdbcx/JdbcConnectionPool.java:216` |
 | `SQLException` | 声明 `throws` | — | `org/h2/Driver.java:76` |
-| `DbException` | `throw` | URL_FORMAT_ERROR_2 | `org/h2/Driver.java:78` |
+| `SQLException` | 声明 `throws` | — | `org/h2/server/TcpServer.java:87` |
 <!-- /generated -->
 
 <!-- generated:paths -->
 
-本章主责包中，从记录到的入口方法出发能沿本仓代码走通的调用链 4 条（按跳数降序，下表取 4 条）。
+本章主责包中，从记录到的入口方法出发能沿本仓代码走通的调用链 149 条（按跳数降序，下表取 20 条）。
 
 | 入口 | 关键一跳/终点 | 跳数 | 终点坐标 |
 | --- | --- | --- | --- |
-| `load` · `org/h2/Driver.java:141` | 静态解析中断于 `DriverManager.registerDriver` | 0 | — |
-| `setDefaultConnection` · `org/h2/Driver.java:171` | 静态解析中断于 `DEFAULT_CONNECTION.remove` | 0 | — |
-| `setDefaultConnection` · `org/h2/Driver.java:171` | 静态解析中断于 `DEFAULT_CONNECTION.set` | 0 | — |
-| `unload` · `org/h2/Driver.java:157` | 静态解析中断于 `DriverManager.deregisterDriver` | 0 | — |
+| `getUnenclosedSQL` · `org/h2/mode/OnDuplicateKeyValues.java:41` | 静态解析中断于 `String.length` | 3 | — |
+| `close` · `org/h2/jdbcx/JdbcXAConnection.java:71` | 静态解析中断于 `refs.remove` | 2 | — |
+| `start` · `org/h2/jdbcx/JdbcXAConnection.java:307` | 静态解析中断于 `ReentrantLock.lock` | 2 | — |
+| `generateRows` · `org/h2/mode/PgCatalogTable.java:336` | `TypeInfo.getValueType` · `org/h2/value/TypeInfo.java:998` | 2 | `org/h2/value/TypeInfo.java:998` |
+| `getValue` · `org/h2/mode/Regclass.java:32` | `ValueInteger.get` · `org/h2/value/ValueInteger.java:62` | 2 | `org/h2/value/ValueInteger.java:62` |
+| `getValue` · `org/h2/mode/CompatibilityDateTimeValueFunction.java:51` | `DateTimeUtils.decrementDateValue` · `org/h2/util/DateTimeUtils.java:959` | 2 | `org/h2/util/DateTimeUtils.java:959` |
+| `getValue` · `org/h2/mode/FunctionsPostgreSQL.java:211` | `Value.getTypeName` · `org/h2/value/Value.java:417` | 2 | `org/h2/value/Value.java:417` |
+| `optimize` · `org/h2/mode/Regclass.java:64` | `Value.getValueType` · `org/h2/value/Value.java:445` | 2 | `org/h2/value/Value.java:445` |
+| `optimize` · `org/h2/mode/FunctionsOracle.java:86` | `Value.getValueType` · `org/h2/value/Value.java:445` | 2 | `org/h2/value/Value.java:445` |
+| `optimize` · `org/h2/mode/FunctionsMSSQLServer.java:127` | `Value.getValueType` · `org/h2/value/Value.java:445` | 2 | `org/h2/value/Value.java:445` |
+| `optimize` · `org/h2/mode/FunctionsPostgreSQL.java:189` | `Value.getValueType` · `org/h2/value/Value.java:445` | 2 | `org/h2/value/Value.java:445` |
+| `optimize` · `org/h2/mode/FunctionsMySQL.java:193` | `Value.getValueType` · `org/h2/value/Value.java:445` | 2 | `org/h2/value/Value.java:445` |
+| `validateCredentials` · `org/h2/security/auth/impl/StaticUserCredentialsValidator.java:44` | `ConnectionInfo.getUserName` · `org/h2/engine/ConnectionInfo.java:499` | 2 | `org/h2/engine/ConnectionInfo.java:499` |
+| `validateCredentials` · `org/h2/security/auth/impl/LdapCredentialsValidator.java:50` | `ConnectionInfo.getUserName` · `org/h2/engine/ConnectionInfo.java:499` | 2 | `org/h2/engine/ConnectionInfo.java:499` |
+| `commit` · `org/h2/jdbcx/JdbcXAConnection.java:337` | `JdbcConnection.createStatement` · `org/h2/jdbc/JdbcConnection.java:229` | 1 | `org/h2/jdbc/JdbcConnection.java:229` |
+| `create` · `org/h2/jdbcx/JdbcConnectionPool.java:109` | `JdbcDataSource.setUser` · `org/h2/jdbcx/JdbcDataSource.java:271` | 1 | `org/h2/jdbcx/JdbcDataSource.java:271` |
+| `getObjectInstance` · `org/h2/jdbcx/JdbcDataSourceFactory.java:56` | `JdbcDataSource.setUser` · `org/h2/jdbcx/JdbcDataSource.java:271` | 1 | `org/h2/jdbcx/JdbcDataSource.java:271` |
+| `getObjectInstance` · `org/h2/jdbcx/JdbcDataSourceFactory.java:56` | `JdbcDataSource.setDescription` · `org/h2/jdbcx/JdbcDataSource.java:291` | 1 | `org/h2/jdbcx/JdbcDataSource.java:291` |
+| `getObjectInstance` · `org/h2/jdbcx/JdbcDataSourceFactory.java:56` | `JdbcDataSource.setLoginTimeout` · `org/h2/jdbcx/JdbcDataSource.java:120` | 1 | `org/h2/jdbcx/JdbcDataSource.java:120` |
+| `getObjectInstance` · `org/h2/jdbcx/JdbcDataSourceFactory.java:56` | `Trace.isDebugEnabled` · `org/h2/message/Trace.java:161` | 1 | `org/h2/message/Trace.java:161` |
 <!-- /generated -->
 
 <!-- generated:invariants -->
 
-本章主责包没有记录不变量：适配器未抽取该语言的断言与注释，或源码里没有。
+本章源码切片来自 `org.h2.compress`、`org.h2.jdbcx`、`org.h2.server`、`org.h2.mode`、`org.h2.server.pg` 5 个包共 9 条不变量（注释 9 条）。
+注释一项由 never / always / must / 必须 / 绝不 / 只会 这组词匹配而来（`org/h2/compress/CompressLZF.java:1` 是命中的一例）：
+第2章扫描命中行只列检测到的条目而不是源码里全部的不变量。下表全部列出。
+
+| 类型 | 内容 | 源码坐标 |
+| --- | --- | --- |
+| 注释 | `Copyright 2004-2026 H2 Group. Multiple-Licensed under the MPL 2.0, and the EPL 1.0…` | `org/h2/compress/CompressLZF.java:1` |
+| 注释 | `Each data compression algorithm must implement this interface.` | `org/h2/compress/Compressor.java:9` |
+| 注释 | `Retrieves a connection from the connection pool. If <code>maxConnections</code> connections are already in use, the…` | `org/h2/jdbcx/JdbcConnectionPool.java:178` |
+| 注释 | `Get the list of prepared transaction branches. This method is called by the transaction manager during recovery.…` | `org/h2/jdbcx/JdbcXAConnection.java:179` |
+| 注释 | `Start the service. This usually means create the server socket. This method must not block. @throws SQLException: on…` | `org/h2/server/Service.java:33` |
+| 注释 | `catch this separately otherwise such errors will never hit the console` | `org/h2/server/TcpServerThread.java:183` |
+| 注释 | `If this function always returns the same value for the same parameters.` | `org/h2/mode/FunctionInfo.java:38` |
+| 注释 | `Creates new instance of built-in function information. @param name: the name of the function @param type: the function…` | `org/h2/mode/FunctionInfo.java:43` |
+| 注释 | `An array element must be quoted when it is empty, contains a delimiter, a brace, a double quote, a backslash or white…` | `org/h2/server/pg/PgServerThread.java:92` |
 <!-- /generated -->
 
 <!-- generated:knowledge -->
@@ -2663,7 +2963,14 @@ MVStore 的引入不仅仅是性能的提升。更重要的是，
 
 | 包 | 主责章节 |
 | --- | --- |
+| `org.h2.compress` | 第1章《H2 总体架构》 |
+| `org.h2.jdbcx` | 第1章《H2 总体架构》 |
 | `org.h2` | 第1章《H2 总体架构》 |
+| `org.h2.server` | 第1章《H2 总体架构》 |
+| `org.h2.mode` | 第1章《H2 总体架构》 |
+| `org.h2.server.pg` | 第1章《H2 总体架构》 |
+| `org.h2.jmx` | 第1章《H2 总体架构》 |
+| `org.h2.security.auth.impl` | 第1章《H2 总体架构》 |
 <!-- /generated -->
 
 <!-- type-index:start -->

@@ -1766,7 +1766,7 @@ void rollbackTo(Transaction t, long maxLogId, long toLogId) {
 ```text
 <!-- 围栏 ch4-5:4-44 -->
 <!-- 源：org/h2/mvstore/tx/TransactionMap.java:564-580 -->
-省略：useSnapshot 自身与方法内的局部变量 holder、prevCommittingTransactions（画中记作 prev、cur）
+省略：useSnapshot 自身与方法内的局部变量 holder、prevCommittingTransactions（画中记作 prev、cur）、createSnapshot
   while (true) {
       prev = committingTransactions  // 读 A
       root = map.getRoot()           // 读 B
@@ -1943,7 +1943,7 @@ MVTable 的锁模型由本组图覆盖。结构、流程与冲突三种观察角
 ```text
 <!-- 围栏 ch4-5:4-49 -->
 <!-- 源：org/h2/mvstore/db/MVTable.java:867-913 -->
-省略：方法内的局部变量 copyOfLockExclusiveSession、error，以及直接返回的 null
+省略：方法内的局部变量 copyOfLockExclusiveSession、error，以及直接返回的 null、canGetRowCount、canTruncate、false、ref、true
   输入: 当前会话 session, 等待的表 table
   输出: 是否检测到死锁
 
@@ -2229,7 +2229,7 @@ public void removeRow(SessionLocal session, Row row) {
 
 | 包 | 文件数 | 行数 | 职责 |
 | --- | --- | --- | --- |
-| `org.h2.command` | 12 | 15,032 | This package contains the parser and the base classes for prepared SQL statements. |
+| `org.h2.command` | 12 | 15,107 | This package contains the parser and the base classes for prepared SQL statements. |
 <!-- /generated -->
 
 包内的 `Parser` 与 `CommandContainer` 是下面流程图的入口：前者把 SQL 文本编译成 `Command` 子类，后者缓存编译结果。
@@ -4327,7 +4327,7 @@ Chunk 压缩整理是 MVStore 在 Chunk 层面执行的碎片回收流程。
 ```text
 <!-- 围栏 ch4-5:5-41 -->
 <!-- 源：org/h2/mvstore/tx/TransactionMap.java:564-580 -->
-省略：方法内的局部变量 prevCommittingTransactions（画中记作 prev）
+省略：方法内的局部变量 prevCommittingTransactions（画中记作 prev）、createSnapshot
 TransactionMap.get(key)
   [TransactionMap.java:511-520]
        │

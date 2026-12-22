@@ -23,7 +23,7 @@
 
 | 包 | 文件数 | 行数 | 职责 |
 | --- | --- | --- | --- |
-| `org.h2.table` | 32 | 13,458 | Classes related to a table and table meta data. |
+| `org.h2.table` | 32 | 13,519 | Classes related to a table and table meta data. |
 | `org.h2.expression.analysis` | 11 | 2,881 | Base classes for data analysis operations and implementations of window functions. |
 <!-- /generated -->
 
@@ -142,7 +142,7 @@ Optimizer(TableFilter[] filters, Expression condition, SessionLocal session)
 如图 8-1 所示，在 `Select.preparePlan()` 中创建并调用：
 
 ```java
-// Select.java:1416-1418
+// Select.java:1441-1443
         Optimizer optimizer = new Optimizer(topArray, condition, session);
         optimizer.optimize(parse, /*isSelectCommand*/true);
         topTableFilter = optimizer.getTopFilter();
@@ -3483,7 +3483,7 @@ TableFilter 链:
 **外连接处理（`TableFilter.next()`，`TableFilter.java:492-499`）：**
 
 ```java
-// TableFilter.java:500-507
+// TableFilter.java:507-514
             // if no more rows found, try the null row (for outer joins only)
             if (state == AFTER_LAST) {
                 if (joinOuter && !foundOne) {

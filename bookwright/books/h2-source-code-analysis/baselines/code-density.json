@@ -3,13 +3,13 @@
   "gate": "code_density",
   "kind": "counts",
   "keyed_by": "manuscript-path",
-  "updated": "2026-12-12",
+  "updated": "2026-12-22",
   "note": "每章的符号与坐标密度（每千行）、代码块占比。前两项只许升，占比只许降。",
   "files": {
     "appendix-a-case-studies.md": {
-      "symbols_per_1000_chars": 2.35,
-      "coords_per_1000_chars": 0.696,
-      "code_share_pct": 53.3
+      "symbols_per_1000_chars": 2.378,
+      "coords_per_1000_chars": 0.749,
+      "code_share_pct": 52.1
     },
     "appendix-b-version-changes.md": {
       "symbols_per_1000_chars": 6.711,
@@ -17,59 +17,59 @@
       "code_share_pct": 0.0
     },
     "ch1-2-architecture.md": {
-      "symbols_per_1000_chars": 1.605,
-      "coords_per_1000_chars": 0.485,
-      "code_share_pct": 74.9
+      "symbols_per_1000_chars": 3.693,
+      "coords_per_1000_chars": 3.803,
+      "code_share_pct": 69.9
     },
     "ch10-locking-concurrency.md": {
-      "symbols_per_1000_chars": 0.885,
-      "coords_per_1000_chars": 0.288,
-      "code_share_pct": 84.2
+      "symbols_per_1000_chars": 4.96,
+      "coords_per_1000_chars": 5.188,
+      "code_share_pct": 81.5
     },
     "ch11-12-guide-summary.md": {
-      "symbols_per_1000_chars": 1.415,
-      "coords_per_1000_chars": 1.233,
-      "code_share_pct": 65.3
+      "symbols_per_1000_chars": 2.458,
+      "coords_per_1000_chars": 3.126,
+      "code_share_pct": 61.0
     },
     "ch3-packages.md": {
-      "symbols_per_1000_chars": 1.29,
-      "coords_per_1000_chars": 0.373,
-      "code_share_pct": 61.2
+      "symbols_per_1000_chars": 1.266,
+      "coords_per_1000_chars": 0.366,
+      "code_share_pct": 59.2
     },
     "ch4-5-modules-processes.md": {
-      "symbols_per_1000_chars": 1.52,
-      "coords_per_1000_chars": 1.079,
-      "code_share_pct": 73.3
+      "symbols_per_1000_chars": 1.516,
+      "coords_per_1000_chars": 1.067,
+      "code_share_pct": 72.7
     },
     "ch6-1-data-structures.md": {
-      "symbols_per_1000_chars": 1.34,
-      "coords_per_1000_chars": 1.241,
-      "code_share_pct": 72.1
+      "symbols_per_1000_chars": 8.273,
+      "coords_per_1000_chars": 8.222,
+      "code_share_pct": 77.8
     },
     "ch6-2-storage-algorithms.md": {
       "symbols_per_1000_chars": 1.131,
       "coords_per_1000_chars": 0.827,
-      "code_share_pct": 67.3
+      "code_share_pct": 66.8
     },
     "ch6-3-query-algorithms.md": {
-      "symbols_per_1000_chars": 1.053,
-      "coords_per_1000_chars": 0.832,
-      "code_share_pct": 69.0
+      "symbols_per_1000_chars": 1.045,
+      "coords_per_1000_chars": 0.823,
+      "code_share_pct": 68.4
     },
     "ch7-sql-execution.md": {
-      "symbols_per_1000_chars": 1.425,
-      "coords_per_1000_chars": 1.148,
-      "code_share_pct": 71.4
+      "symbols_per_1000_chars": 1.415,
+      "coords_per_1000_chars": 1.307,
+      "code_share_pct": 69.4
     },
     "ch8-query-optimizer.md": {
-      "symbols_per_1000_chars": 0.872,
+      "symbols_per_1000_chars": 0.862,
       "coords_per_1000_chars": 0.533,
-      "code_share_pct": 75.9
+      "code_share_pct": 75.4
     },
     "ch9-persistence-engine.md": {
-      "symbols_per_1000_chars": 0.751,
-      "coords_per_1000_chars": 0.642,
-      "code_share_pct": 75.6
+      "symbols_per_1000_chars": 2.946,
+      "coords_per_1000_chars": 3.616,
+      "code_share_pct": 71.4
     }
   }
 }

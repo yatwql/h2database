@@ -9,19 +9,19 @@
   "files": [
     {
       "file": "ch1-2-architecture.md",
-      "lines": 2667,
+      "lines": 2995,
       "learning_goals": 8,
       "key_points": 13,
       "pitfalls": 4,
-      "code_listings": 5,
+      "code_listings": 6,
       "term_pairs": 17,
       "callouts": 9,
-      "tables": 14,
-      "table_density": 5.25
+      "tables": 15,
+      "table_density": 5.01
     },
     {
       "file": "ch3-packages.md",
-      "lines": 2676,
+      "lines": 2683,
       "learning_goals": 4,
       "key_points": 5,
       "pitfalls": 1,
@@ -29,11 +29,11 @@
       "term_pairs": 25,
       "callouts": 4,
       "tables": 24,
-      "table_density": 8.97
+      "table_density": 8.95
     },
     {
       "file": "ch4-5-modules-processes.md",
-      "lines": 4840,
+      "lines": 4847,
       "learning_goals": 8,
       "key_points": 10,
       "pitfalls": 2,
@@ -45,19 +45,19 @@
     },
     {
       "file": "ch6-1-data-structures.md",
-      "lines": 3194,
+      "lines": 4094,
       "learning_goals": 4,
       "key_points": 5,
       "pitfalls": 3,
-      "code_listings": 5,
+      "code_listings": 6,
       "term_pairs": 10,
       "callouts": 4,
       "tables": 10,
-      "table_density": 3.13
+      "table_density": 2.44
     },
     {
       "file": "ch6-2-storage-algorithms.md",
-      "lines": 5057,
+      "lines": 5068,
       "learning_goals": 4,
       "key_points": 4,
       "pitfalls": 3,
@@ -65,23 +65,23 @@
       "term_pairs": 12,
       "callouts": 4,
       "tables": 15,
-      "table_density": 2.97
+      "table_density": 2.96
     },
     {
       "file": "ch6-3-query-algorithms.md",
-      "lines": 3742,
+      "lines": 3747,
       "learning_goals": 4,
       "key_points": 4,
       "pitfalls": 2,
       "code_listings": 13,
-      "term_pairs": 12,
+      "term_pairs": 13,
       "callouts": 4,
       "tables": 21,
-      "table_density": 5.61
+      "table_density": 5.6
     },
     {
       "file": "ch7-sql-execution.md",
-      "lines": 4115,
+      "lines": 4131,
       "learning_goals": 4,
       "key_points": 5,
       "pitfalls": 2,
@@ -89,11 +89,11 @@
       "term_pairs": 10,
       "callouts": 4,
       "tables": 9,
-      "table_density": 2.19
+      "table_density": 2.18
     },
     {
       "file": "ch8-query-optimizer.md",
-      "lines": 5117,
+      "lines": 5124,
       "learning_goals": 4,
       "key_points": 6,
       "pitfalls": 2,
@@ -105,39 +105,39 @@
     },
     {
       "file": "ch9-persistence-engine.md",
-      "lines": 3051,
+      "lines": 3319,
       "learning_goals": 5,
       "key_points": 7,
       "pitfalls": 2,
-      "code_listings": 10,
+      "code_listings": 11,
       "term_pairs": 15,
       "callouts": 4,
       "tables": 19,
-      "table_density": 6.23
+      "table_density": 5.72
     },
     {
       "file": "ch10-locking-concurrency.md",
-      "lines": 3636,
+      "lines": 4270,
       "learning_goals": 4,
       "key_points": 7,
       "pitfalls": 2,
-      "code_listings": 21,
+      "code_listings": 22,
       "term_pairs": 16,
       "callouts": 4,
       "tables": 14,
-      "table_density": 3.85
+      "table_density": 3.28
     },
     {
       "file": "ch11-12-guide-summary.md",
-      "lines": 2936,
+      "lines": 3028,
       "learning_goals": 8,
       "key_points": 7,
       "pitfalls": 2,
-      "code_listings": 5,
-      "term_pairs": 32,
+      "code_listings": 6,
+      "term_pairs": 31,
       "callouts": 8,
       "tables": 25,
-      "table_density": 8.51
+      "table_density": 8.26
     }
   ],
   "accepted_shrinks": [
@@ -153,6 +153,12 @@
       "reason": "去除重复 Optimizer 源码摘录（rf-433），ch6-3 代码清单 14→13 属有意去重",
       "drops": [
         "ch6-3-query-algorithms.md: code_listings fell from 14 to 13"
+      ]
+    },
+    {
+      "reason": "上游 H2 源码更新后 1-2 刷新事实块，术语对来源数据变化",
+      "drops": [
+        "ch11-12-guide-summary.md: term_pairs fell from 32 to 31"
       ]
     }
   ]

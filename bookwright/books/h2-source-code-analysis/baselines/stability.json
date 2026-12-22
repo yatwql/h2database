@@ -7,9 +7,9 @@
   "note": "Artifact shapes (pages/bytes/chars/cjk) of the last accepted build. `chars` and `cjk` count the rendered text character by character with fenced blocks (figures and code) included, so a batch of figures moves them and the volume genuinely grows; to judge whether the prose itself grew, read the prose-only `prose_chars` of the `.md` measurement instead. A metric that leaves its band is reported; `--update-baseline --reason ...` accepts a new shape and records why.",
   "artifacts": {
     "pdf-print": {
-      "pages": 852,
-      "bytes": 7062952,
-      "chars": 2009868,
+      "pages": 885,
+      "bytes": 7241469,
+      "chars": 2158515,
       "cjk": 0,
       "lines": 53.0,
       "prose_pt": 9.7,
@@ -17,45 +17,45 @@
     },
     "epub": {
       "pages": 0.0,
-      "bytes": 780951.0,
-      "chars": 1056092.0,
-      "cjk": 231820.0,
+      "bytes": 804330.0,
+      "chars": 1196950.0,
+      "cjk": 232221.0,
       "lines": 0.0,
       "prose_pt": 0.0,
       "pitch": 0.0
     },
     "html": {
       "pages": 0.0,
-      "bytes": 3187813.0,
-      "chars": 1029962.0,
-      "cjk": 234790.0,
+      "bytes": 3322933.0,
+      "chars": 1167969.0,
+      "cjk": 235187.0,
       "lines": 0.0,
       "prose_pt": 0.0,
       "pitch": 0.0
     },
     "md": {
       "pages": 0.0,
-      "bytes": 2723215.0,
+      "bytes": 2873906.0,
       "chars": 0.0,
-      "cjk": 228717.0,
-      "lines": 42718.0,
+      "cjk": 228995.0,
+      "lines": 44745.0,
       "prose_pt": 0.0,
       "pitch": 0.0
     },
     "pdf": {
-      "pages": 1006,
-      "bytes": 7534076,
-      "chars": 2024072,
+      "pages": 1044,
+      "bytes": 7728568,
+      "chars": 2166300,
       "cjk": 0,
-      "lines": 44.0,
+      "lines": 42.0,
       "prose_pt": 12.0,
       "pitch": 1.62
     }
   },
   "reviewed": {
     "by": "评审人",
-    "at": "2026-12-21T17:29:48Z",
-    "commit": "c64b628954",
-    "reason": "rf-434：各章补充公开类型源码范围索引（按章节归属列出类型名与精确源码范围，不列 API 清单），仅增加 26 页（826→852，+3.1%）用于覆盖证据；非公式化 API 导出"
+    "at": "2026-12-22T08:25:30Z",
+    "commit": "e321d163ca",
+    "reason": "H2 上游源码更新后经 1-2 刷新事实块与手写摘录/术语"
   }
 }

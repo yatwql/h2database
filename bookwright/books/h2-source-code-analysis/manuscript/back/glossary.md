@@ -771,3 +771,22 @@
   三值逻辑因此是表达式求值、索引匹配与约束检查都要单独走一遍的分支。
   **章节**：第3章 §3.10.1（value 包的值类型系统）、第7章 §7.6.3（`Comparison.evaluate()`）
   **相关**：[[Value]]、[[Expression]]、[[Comparison]]
+
+## 补充术语
+
+- **DatabaseMetaLocal**: Local implementation of database meta information.。
+  **章节**：第11章
+- **ResultInterface**: The result interface is used by the LocalResult and ResultRemote class.。
+  **章节**：第6章
+- **DatabaseMetaRemote**: Remote implementation of database meta information.。
+  **章节**：第11章
+- **ValueInteger**: Implementation of the INTEGER data type.。
+  **章节**：第6章
+- **DatabaseMeta**: Database meta information.。
+  **章节**：第11章
+- **Utils**: This utility class contains miscellaneous functions.。
+  **章节**：第10章
+- **JdbcDataSource**: A data source for H2 database connections.。
+  **章节**：第1章
+- **DataType**: A data type.。
+  **章节**：第6章

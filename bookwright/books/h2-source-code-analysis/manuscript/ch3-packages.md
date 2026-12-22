@@ -20,7 +20,7 @@
 | 包 | 文件数 | 行数 | 职责 |
 | --- | --- | --- | --- |
 | `org.h2.api` | 13 | 4,162 | Contains interfaces for user-defined extensions, such as triggers and user-defined aggregate functions. |
-| `org.h2.schema` | 12 | 3,225 | Schema implementation and objects that are stored in a schema (for example, sequences and constants). |
+| `org.h2.schema` | 12 | 3,230 | Schema implementation and objects that are stored in a schema (for example, sequences and constants). |
 <!-- /generated -->
 Schema 即一组表、视图、序列等数据库对象的命名空间。
 
@@ -440,7 +440,7 @@ SessionLocal 同时负责锁管理，但锁有两级。表级锁归 `MVTable`：
 编译入口把整段准备过程包在会话锁里。锁的粒度是会话而不是表：
 
 ```java
-// SessionLocal.java:589-597
+// SessionLocal.java:603-611
     @Override
     public CommandInterface prepareCommand(String sql) {
         lock();
