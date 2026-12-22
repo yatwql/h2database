@@ -23,7 +23,7 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from audit import book_proxy
-from lib import _errors, _fsutil
+from lib import _errors, _fsutil, _llm_replay
 from lib._version import TOOL_VERSION
 
 
@@ -77,8 +77,10 @@ def _prior_problems(prior: object) -> list[str]:
 def evaluate(round_no: int = 1, prior_path: str = "", out_path: str | None = None) -> dict:
     """Return the paid-gate decision for one round without calling any provider."""
     proxy = book_proxy.build_report(out_path)
-    allowed = bool(proxy.get("passed"))
+    replay_problems = _llm_replay.verify()
+    allowed = bool(proxy.get("passed")) and not replay_problems
     missing = list(proxy.get("missing") or [])
+    missing.extend(f"offline LLM replay: {item}" for item in replay_problems)
     prior_checks: dict = {"checked": False, "problems": []}
     if round_no == 2:
         prior_checks["checked"] = True
@@ -112,6 +114,7 @@ def evaluate(round_no: int = 1, prior_path: str = "", out_path: str | None = Non
             "thresholds": proxy.get("thresholds"),
         },
         "prior": prior_checks,
+        "replay": {"ok": not replay_problems, "problems": replay_problems},
     }
 
 

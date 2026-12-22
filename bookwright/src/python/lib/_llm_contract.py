@@ -592,16 +592,27 @@ def verify_quotes(findings: list[dict], text: str) -> tuple[list[dict], int]:
 
 def record(task: str, prompt: str, response: str, model: str, problems: list[str]) -> None:
     """Append one attempt to the ledger; a ledger failure never breaks the ingest."""
+    response_digest = digest(response)
     entry = {
         "task": task,
         "prompt": digest(prompt),
-        "response": digest(response),
+        "response": response_digest,
         "model": model,
         "accepted": not problems,
         "problems": problems,
         "config": _config.fingerprint(),
     }
     path = ledger_path()
+    if problems:
+        rejected_dir = os.path.join(os.path.dirname(path), "llm-rejected")
+        rejected_path = os.path.join(rejected_dir, f"{response_digest}.txt")
+        try:
+            os.makedirs(rejected_dir, exist_ok=True)
+            with open(rejected_path, "w", encoding="utf-8") as fh:
+                fh.write(response)
+            entry["response_path"] = os.path.join("llm-rejected", f"{response_digest}.txt")
+        except OSError as exc:
+            print(f"  [warn] cannot write rejected LLM response ({exc})")
     try:
         os.makedirs(os.path.dirname(path), exist_ok=True)
         with open(path, "a", encoding="utf-8") as fh:
