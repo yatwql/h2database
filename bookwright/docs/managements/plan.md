@@ -43,7 +43,7 @@
 
 
 #### `plan-135` 盲评缺口整改：机制深度、图示与自洽性
-**状态**：进行中（已落地：`plan-136` 图示真实性、`plan-137` 机制步骤叙事、`plan-138` 读者视图与模板清理、`plan-139` 一致性门禁与离线代理分闸门已完成；离线 QA 阻塞修复已完成并经新书脚手架 `BoltDB 源代码解析`（Go，`https://github.com/boltdb/bolt.git`）确定性验证通过（`book_score` 100.0/100、覆盖 100.0%、基准门禁 11/11、`book_consistency` 0 违例、`book_proxy` 通过、单测 120/120）；仍开：最终两次付费 LLM 复跑与双盲评验收。）
+**状态**：进行中（已落地：`plan-136` 图示真实性、`plan-137` 机制步骤叙事、`plan-138` 读者视图与模板清理、`plan-139` 一致性门禁与离线代理分闸门已完成；离线 QA 阻塞修复已完成并经新书脚手架 `BoltDB 源代码解析`（Go，`https://github.com/boltdb/bolt.git`）确定性验证通过（`book_score` 100.0/100、覆盖 100.0%、基准门禁 11/11、`book_consistency` 0 违例、`book_proxy` 通过、单测 120/120）；仍开：工具链 `file_length` 棘轮拆分与最终两次付费 LLM 复跑、双盲评验收。）
 
 **现状**：`api_sections._index_listing` 补齐 `<!-- 围栏 ... -->` id，`book_claims` 单元索引行改为校验真实单元名而非 `function` 类别词，`_prose_format.normalize_markdown` 保留练习题加粗题干单行不误断，`content_depth.check_glossary` 认可带前缀成员术语（如 `Tx.Commit` 覆盖 `Commit`）；BoltDB 确定性验证 `book_score` 100.0/100、覆盖 100.0%（2 包 / 26 单元 / 90 入口 / 308 机制路径全解析）、基准门禁 11/11、质量 `problems` 0、读者视图标记 0、`audit_exercises` 6/6 章合格（每章 4 题，全书 24 题；默认 `floor=50` 为大书口径）。
 
@@ -73,7 +73,7 @@
 #### `plan-99` 工具链基础门禁与 CI 稳定性修复
 **状态**：进行中（已落地：`doc_drift` 忽略与 `data/tmp` 路径判定、慢档 `test_timeout_s` 与 Python 3.11 覆盖率基线、`--book` 导入前解析、无源树摘要降级、新建书校验/回滚与模板、纯工具链变更 `gates` 走 toolchain 类别、`check_runner` 行数治理、`requirement_trace` 判据行；仍开：持续跑两书容器下完整 p0/p1/p2 与 GitHub CI，清残余乱序/flaky 用例；清除工具链代码/配置中违反架构约束与依赖具体书/源码仓的定义；补测试覆盖新增分支。）
 
-**现状**：上述门禁修复与测试基线已落地；两书容器下 p0/p1 通过。
+**现状**：上述门禁修复与测试基线已落地；p0 与两书内容门禁通过；p1 的 `file_length` 棘轮仍红（超限文件/超长函数待拆分），需与新增代码一并收口。
 
 **动作**：持续跑两书容器下完整 p0/p1/p2 与 GitHub CI，清残余乱序/flaky 用例；清除工具链代码/配置中违反架构约束与依赖具体书/源码仓的定义；补测试覆盖新增分支。
 
