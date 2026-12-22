@@ -9,6 +9,8 @@
 
 ## [0.10-dev]
 
+- **rf-451 离线校准与 plan-99 收口**：六类生成提示词补“坐标只能来自事实/摘录、不得全称失败清理断言”，回放夹具补清理断言样本，长文补未知坐标拒收回归（64 项测试通过）；`plan-99` 移入已完成（本地门禁与 GitHub CI 通过）。
+
 - **rf-450 提示词校准与 CI `file_length` 修复**：flows 等生成提示词禁止 `call.fn`/`s.X`/`other.X` 等占位或改写标识符并补回放夹具；`paid_gate`/`llm_replay_sim` 允许单条非致命回退、拒绝 ≥2 条草稿拒收；拆分 `_llm_replay.export_corpus` 内部读取函数消除 CI `file_length` 超长函数；73 项相关测试通过。
 
 - **plan-141 收口与离线全链路 replay 两次通过（rf-448/449）**：`llm_replay_sim` 在临时副本上使用真实 `paid-calib-r1b` 语料（77 接受/3 review 丢弃）连续两次跑通 `analyze-llm → longform_rounds → 全门禁`：`12/12`、`book_score` 100、质量 `problems=[]`、`rejected_drafts=0`、长文 0 errors；修复了临时树缺少 LLM/语言包配置及 `，是` 切句回归；`plan-141` 移入已完成，`rf-448` 关闭。

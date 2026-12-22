@@ -4,7 +4,7 @@
 > 版本：v0.10-dev
 > 定位：**问题台账**——发现了什么、怎么修、修到哪；不记设计决策（看
 > `technical.md`），不复述变更清单（看 `changelog.md`）。
-> **编号源**：`rf-next = 451`（新增问题提出后取此编号，写入后更新为 +1；已用最大 rf-450，
+> **编号源**：`rf-next = 452`（新增问题提出后取此编号，写入后更新为 +1；已用最大 rf-451，
 > 递增保证唯一，归档不回收。编号与 `plan.md` 的 `plan-N` 是两套，互不占用）
 
 **状态词只有四个**：`待处理`（未开工；含 H1/H2/H3 分档与文件膨胀登记）、`进行中`（已有
@@ -77,6 +77,7 @@
 | rf-449 | `，是…` 被切句成无主语残句，`book_consistency` 判红 | `CONTINUATION_STARTS` 加入「是」，补切句回归 | `lib/_prose_format.py`、`test_lib_prose_format.py`；相关测试通过 | 已修复 |
 | rf-448 | 缺少真实 LLM 响应语料与全链路离线回放，mock 不足以证明真实输出 | `llm_corpus.py` 导出 `kind: replay` 语料，`llm_replay_sim` 在临时副本跑全链路并拒绝空语料/草稿拒收 | `lib/_llm_replay.py`、`audit/llm_corpus.py`、`audit/llm_replay_sim.py`；真实语料 77 接受/3 review 丢弃，两次回放 12/12、`problems=[]`、`rejected_drafts=0` | 已修复 |
 | rf-450 | BoltDB 付费校准稿的 flows 草稿被契约拒收：`identifiers absent from facts/excerpts: call.fn`（占位式字段访问） | flows 等生成提示词补“禁 `call.fn`/`s.X`/`other.X` 等占位或改写标识符”护栏，回放夹具补 `call.fn` 样本；`paid_gate`/`llm_replay_sim` 允许单条非致命回退但拒绝 ≥2 条草稿拒收；测试通过 | `data/tmp/benchmarks/plan141-calib2-llm-r1.json`（12/12、`rejected_drafts=1`）、`state/llm-rejected/1e301d6b13920280.txt` | 已修复 |
+| rf-451 | 终轮付费草稿出现未证实清理断言（`任一步失败即经 db.close`）与未在证据中的坐标（`tx.go:488`），虽被契约正确拦截但提示词未禁具体写法 | 六类提示词补“坐标只能用事实/摘录给出的坐标、不得全称失败清理断言”；回放夹具补清理断言样本，长文补未知坐标拒收回归 | `data/language/zh.json`、`_defaults/language/zh.json`、`_defaults/llm_replay.json`、`test_lib_llm_contract.py`、`test_core_longform_rounds.py`；64 项测试通过 | 已修复 |
 本版本的已修复条目已归档：见 [`archived_review-findings.0.9.md`](../archive/v0.9/archived_review-findings.0.9.md)。
 
 ## 归档

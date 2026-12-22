@@ -11,7 +11,7 @@
 
 ## 概述
 
-在办 18 项：P1 10 项（**plan-128**、**plan-135**、**plan-99**、**plan-100**、**plan-101**、**plan-102**、**plan-118**、**plan-12**、**plan-121**、**plan-124**）、P2 1 项（**plan-120**）、P3 2 项（**plan-92**、**plan-93**）、P4 5 项（**plan-4**、**plan-6**、**plan-88** Kotlin、**plan-43**、**plan-50** 先决门槛是「`diagram_form` 是否切 `image`」的决定，已决定保持 `ascii`：当前生图丢细节、ascii 保留的信息更全，故两项不排期）
+在办 17 项：P1 9 项（**plan-128**、**plan-135**、**plan-100**、**plan-101**、**plan-102**、**plan-118**、**plan-12**、**plan-121**、**plan-124**）、P2 1 项（**plan-120**）、P3 2 项（**plan-92**、**plan-93**）、P4 5 项（**plan-4**、**plan-6**、**plan-88** Kotlin、**plan-43**、**plan-50** 先决门槛是「`diagram_form` 是否切 `image`」的决定，已决定保持 `ascii`：当前生图丢细节、ascii 保留的信息更全，故两项不排期）
 单项的范围、验收与事实位只在本文维护；系统怎么搭见 `technical.md`，怎么验证见
 `testplan.md`。
 
@@ -31,7 +31,7 @@
 ### P1 — 当前待办（立即执行）
 
 #### `plan-128` 参照标定的机制优先成书方法重置
-**状态**：进行中（已落地：`reference_brief` 机制优先目标与章节骨架、叙事在前/表图在后排版、模板与配置登记、`book_quality`/`book_benchmark` 快层读数与离线全链路 replay 两次通过；`rf-450` 校准已修复；仍开：最终付费复跑与两名独立盲评 ≥80。）
+**状态**：进行中（已落地：`reference_brief` 机制优先目标与章节骨架、叙事在前/表图在后排版、模板与配置登记、`book_quality`/`book_benchmark` 快层读数、离线全链路 replay 两次通过；终轮付费复跑 `outcome ok`/12/12/100/质量 `problems=[]`/长文 0 errors，2 条草稿拒收已按 `rf-451` 离线校准；仍开：两名独立盲评 ≥80。）
 
 **现状**：机制优先目标由 `reference_brief` 派生，章内叙事小节先于支撑附录，图与表作为证据跟随解释；`book_quality`/`book_benchmark` 采集叙述、结构、图、重复与机制覆盖读数。
 
@@ -44,7 +44,7 @@
 **事实位**：`docs/plan/reference-method/`。
 
 #### `plan-135` 盲评缺口整改：机制深度、图示与自洽性
-**状态**：进行中（已落地：`plan-136/137/138/139`、离线 QA 修复与 WP-6 质量整改（图示/机制深度/读者视图/可读性/共享契约规则/模板与术语行）、逐章叙事比与机制深度门禁、BoltDB 离线全链路 replay 两次通过；`rf-450` 已修复；仍开：最终付费复跑、SDS `ch-1` 单章叙事比与双盲评验收。）
+**状态**：进行中（已落地：`plan-136/137/138/139`、离线 QA 修复与 WP-6 质量整改（图示/机制深度/读者视图/可读性/共享契约规则/模板与术语行）、逐章叙事比与机制深度门禁、离线全链路 replay 两次通过、终轮付费 12/12；仍开：`rf-451` 离线复核、SDS `ch-1` 单章叙事比与最终双盲评验收。）
 
 **现状**：机制深度、图示真实性、读者视图、共用的句级/概念/清理断言规则、术语对照章号化与 `cross_chapter_template_lines` 门禁均已落地；BoltDB 确定性重建 `book_score` 100、覆盖 100%、质量 `problems=[]`、离线代理通过。
 
@@ -55,19 +55,6 @@
 **前置**：`plan-141` 离线闸门已满足；最终盲评待执行。
 
 **事实位**：`docs/plan/blind-review-remediation/`、`rf-437`、`rf-438`。
-
-#### `plan-99` 工具链基础门禁与 CI 稳定性修复
-**状态**：进行中（已落地：`doc_drift`/`data/tmp` 路径判定、慢档超时与覆盖率基线、`--book` 解析、无源树降级、新建书回滚模板、`check_runner` 行数治理、`requirement_trace` 判据、`file_length` 清零与架构单测修复；仍开：本地两书完整 p0/p1/p2 与新 GitHub CI 最终确认。）
-
-**现状**：p0 与两书内容门禁通过，架构/文档/脚本契约/版本/`file_length` 门禁清零；新 CI 待确认。
-
-**动作**：持续跑两书容器下完整 p0/p1/p2 与 GitHub CI，清残余乱序/flaky 用例；清除违反架构约束与绑定具体书/源码仓的定义；补测试覆盖新增分支。
-
-**验收**：本地两书与 CI 单书环境全部门禁稳定通过；架构/文档/覆盖率/文件长度无红；无新增技术债与硬编码书籍/源码仓库。
-
-**前置**：无。
-
-**事实位**：`docs/plan/toolchain-baseline/`。
 
 #### `plan-100` Java 解析保障与共享词法基座
 **状态**：进行中（已落地：Java 黄金锁 `java-rules`/`java-edge`、真实 H2 树 digest 对账、共享 `_syntax.py` 词法扫描/规则注释/不变量行，Java 接入共享不变量词表与规则判定；Go/Kotlin/Python/Rust/C 复用底座；仍开：继续把 Java 的文档块与失败原因抽取沉淀为可配置底座并补真实树/边界回归。）
@@ -291,6 +278,7 @@
 | plan-139 | 一致性门禁与离线代理分闸门 | 已完成（`docs/plan/consistency-gates/`）：计数/图/机制/呈现门禁与回归、离线七维代理分与付费闸门、配置阈值与文件夹登记、长函数拆分；聚焦测试通过。 |
 | plan-140 | 源码更新后的手稿同步刷新（1-2/1-1） | 已完成（`docs/plan/source-sync-refresh/`）：`core/source_sync.py` 接入 `analyze-refresh`/`analyze-llm`，`_source_root` 用 `_config.source_tree("src_main")`；`folder.md`/`testplan.md` 已登记，BoltDB 样张源同步幂等通过。 |
 | plan-141 | 付费复跑前离线仿真与契约闭环 | 已完成（`docs/plan/offline-paid-replay/`）：离线回放硬闸门、原文留存、真实语料导出与 replay provider 落地；`rf-444/445/446/447/448` 收口，`llm_replay_sim` 两次全链路回放 `12/12`、`book_score` 100、质量 `problems=[]`、`rejected_drafts=0`、长文 0 errors。 |
+| plan-99 | 工具链基础门禁与 CI 稳定性修复 | 已完成（`docs/plan/toolchain-baseline/`）：基础门禁与测试基线修复落地；本地架构/文档/脚本契约/版本/`file_length` 清零，GitHub `bookwright` 与 H2 content CI 通过。 |
 
 ## 归档
 - [`archived_plan.0.1.md`](../archive/v0.1/archived_plan.0.1.md) — 0.1
