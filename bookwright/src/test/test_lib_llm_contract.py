@@ -386,6 +386,32 @@ class EvidenceFaithfulnessTest(FixtureCase):
         unbounded = "Engine.Start " + "没有句读的超长片段" * 400
         self.assertEqual(contract.clean_reply(unbounded, "section", facts), "")
 
+    def test_a_subjectless_sentence_fragment_is_rejected(self):
+        contract = self.module("_llm_contract")
+        facts = {
+            "symbols": "Engine.Start",
+            "anchors": "src/Engine.java:8",
+            "excerpts": "void start() {}",
+        }
+        text = (
+            "Engine.Start 说明入口对象。是调用方进入读写路径的入口对象。"
+            "Engine.Start 取自 src/Engine.java:8，负责启动流程。" * 5
+        )
+        problems = contract.check("architecture", text, facts)
+        self.assertTrue(any("subjectless" in p for p in problems), problems)
+        # Paid-run replay: the exact fragments that escaped the contract before rf-439.
+        for fragment in (
+            "是键值存储层级中的容器单位。",
+            "是调用方进入数据库读写路径的入口对象。",
+        ):
+            self.assertEqual(contract._fragment_problems(fragment), ["contains a subjectless sentence fragment"])
+        action = contract.check(
+            "architecture",
+            "Engine.Start 打开入口并检查参数，随后执行调度。" * 4 + "得到 p。",
+            facts,
+        )
+        self.assertTrue(any("truncated action" in p for p in action), action)
+
     def test_a_closing_sentence_boundary_is_required(self):
         contract = self.module("_llm_contract")
         facts = {

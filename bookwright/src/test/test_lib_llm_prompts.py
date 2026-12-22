@@ -200,5 +200,13 @@ class ShippedReviewPromptTest(FixtureCase):
         self.assertIn('{"slug":"chap1"', plan)
 
 
+    def test_generation_prompts_share_contract_guardrails(self):
+        root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+        with open(os.path.join(root, "data", "language", "zh.json"), encoding="utf-8") as handle:
+            lang = json.load(handle)
+        for key in ("lead", "summary", "section", "architecture", "flows", "tradeoffs"):
+            self.assertIn("不得写无主语残句", lang["prompts"][key], key)
+
+
 if __name__ == "__main__":
     unittest.main()
