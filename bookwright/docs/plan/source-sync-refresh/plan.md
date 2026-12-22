@@ -1,6 +1,6 @@
 # plan-140：源码更新后的手稿同步刷新（1-2/1-1）
 
-> **状态：待办**——源码树更新后，普通用户按 `1-2`（更新书稿）应同步刷新所有依赖源码的手稿内容；当前只刷新 `<!-- generated:... -->` 事实块，手写源码摘录、图的 `源：/省略：` 与正文坐标、术语表未同步，导致上游 H2 更新后仍残留 `figure_facts`/`content_depth` 等失败。
+> **状态：进行中**——`core/source_sync.py` 已落地并接入 `core/actions.py`（`analyze-refresh`/`analyze-llm` 后置阶段），`check_architecture`、`test_core_source_sync` 与 BoltDB 两次幂等验证通过；待补 `folder.md`/`testplan.md` 登记及 H2 上游样张实跑复核。——源码树更新后，普通用户按 `1-2`（更新书稿）应同步刷新所有依赖源码的手稿内容；当前只刷新 `<!-- generated:... -->` 事实块，手写源码摘录、图的 `源：/省略：` 与正文坐标、术语表未同步，导致上游 H2 更新后仍残留 `figure_facts`/`content_depth` 等失败。
 >
 > 版本：v0.10-dev
 > 定位：把“源码更新 → 手稿同步”做成 `1-2`（及 `1-1` 后置）的完整动作，而不是要求用户手动跑多个工具。

@@ -57,7 +57,7 @@
 
 
 #### `plan-140` 源码更新后的手稿同步刷新（1-2/1-1）
-**状态**：待办。
+**状态**：进行中（已落地：新增子进程分层合规的 `core/source_sync.py` 并在 `core/actions.py` 的 `analyze-refresh`/`analyze-llm` 后置链路接入（跳过 `markers` 预览模式），按序执行摘录重定位、图 `源：/省略：` 应用、自动术语表刷新与 `figure_facts`/`content_depth`/`source_refs` 汇总，无源码树自动跳过、未决项统一列出；`check_architecture.py` 通过，`test_core_source_sync` 5/5 通过，BoltDB 确定性新书两次连跑 `source_sync` 幂等全绿（`figure_facts=ok、content_depth=ok、source_refs=ok`）；仍开：登记 `folder.md`/`testplan.md` 判据行并在完整 H2 上游源码树样张上实跑 `1-2` 验证。）
 
 **现状**：TUI `1-2` 只刷新生成标记事实块，手写源码摘录、图的 `源：/省略：` 与正文坐标、术语表未随源码更新同步，导致上游 H2 源码更新后 `figure_facts`/`content_depth` 等门禁仍失败；直接运行摘录修复工具可能改坏引用区间。
 
