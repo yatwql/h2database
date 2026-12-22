@@ -29,7 +29,7 @@ def referenced_modules(*, make_py: str | None = None) -> set[str]:
     A mention in a message or a docstring is not a wiring; only an import or a
     process spawn proves the file is reachable without a step-table entry.
     """
-    root = os.path.join(_config.TOOLCHAIN_ROOT, "src", "python")
+    root = PY_ROOT
     mentioned: set[str] = set()
     for path in glob.glob(os.path.join(root, "**", "*.py"), recursive=True):
         if os.path.normpath(path) == os.path.normpath(target_make):

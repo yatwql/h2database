@@ -25,54 +25,7 @@ def is_core_mechanism(symbol: str) -> bool:
     return bool(mechanism_name_parts(symbol) & CORE_MECHANISM_VERBS)
 
 
-def core_method_demand(packages: dict) -> list[str]:
-    """Core mechanism methods a chapter is expected to explain, one+ per core type."""
-    unit_methods: dict[tuple[str, str], dict[str, int]] = {}
-    method_owner_candidates: dict[tuple[str, str], set[str]] = {}
-    file_units: dict[tuple[str, str], set[str]] = {}
-    file_spans: dict[tuple[str, str], list[tuple[str, int, int]]] = {}
-    owner_entries: dict[tuple[str, str], list[str]] = {}
-    unit_names: dict[str, set[str]] = {}
-    unit_meta: dict[tuple[str, str], dict] = {}
-    for pkg, info in packages.items():
-        if not isinstance(info, dict):
-            continue
-        names = unit_names.setdefault(pkg, set())
-        for unit in info.get("key_classes") or info.get("classes") or []:
-            if not isinstance(unit, dict) or not unit.get("name"):
-                continue
-            name = str(unit["name"])
-            names.add(name)
-            kind = str(unit.get("kind") or "").lower()
-            if kind in ("const", "constant", "var", "variable"):
-                continue
-            rel = str(unit.get("rel") or unit.get("file") or "").replace("\\", "/")
-            if rel:
-                base = os.path.basename(rel)
-                file_units.setdefault((pkg, base), set()).add(name)
-                try:
-                    start = int(unit.get("line") or 0)
-                    span = int(unit.get("lines") or 0)
-                except (TypeError, ValueError):
-                    start, span = 0, 0
-                file_spans.setdefault((pkg, base), []).append((name, start, span))
-            bucket = unit_methods.setdefault((pkg, name), {})
-            apis = [str(item) for item in (unit.get("api") or [])]
-            raw_lines = unit.get("api_lines")
-            if isinstance(raw_lines, dict):
-                apis.extend(str(item) for item in raw_lines)
-            if kind in ("function", "func", "fn") and is_core_mechanism(name):
-                apis.append(name)
-            unique_apis: list[str] = []
-            for api in apis:
-                short = api.rsplit(".", 1)[-1]
-                if short and short not in unique_apis:
-                    unique_apis.append(short)
-            unit_meta[(pkg, name)] = {"apis": unique_apis, "kind": kind}
-            for short in unique_apis:
-                method_owner_candidates.setdefault((pkg, short), set()).add(name)
-                if is_core_mechanism(short):
-                    bucket[short] = bucket.get(short, 0) + 1
+def _scan_path_demand(packages, unit_names, method_owner_candidates, file_units, file_spans, owner_entries, unit_methods) -> None:
     for pkg, info in packages.items():
         if not isinstance(info, dict):
             continue
@@ -124,6 +77,9 @@ def core_method_demand(packages: dict) -> list[str]:
                 if is_core_mechanism(short):
                     bucket = unit_methods.setdefault((pkg, owner), {})
                     bucket[short] = bucket.get(short, 0) + 1
+
+
+def _select_required_methods(unit_meta, owner_entries, unit_methods) -> list[str]:
     for (pkg, owner), meta in unit_meta.items():
         if unit_methods.get((pkg, owner)):
             continue
@@ -169,6 +125,59 @@ def core_method_demand(packages: dict) -> list[str]:
         if name not in required:
             required.append(name)
     return required[:10]
+
+
+
+def core_method_demand(packages: dict) -> list[str]:
+    """Core mechanism methods a chapter is expected to explain, one+ per core type."""
+    unit_methods: dict[tuple[str, str], dict[str, int]] = {}
+    method_owner_candidates: dict[tuple[str, str], set[str]] = {}
+    file_units: dict[tuple[str, str], set[str]] = {}
+    file_spans: dict[tuple[str, str], list[tuple[str, int, int]]] = {}
+    owner_entries: dict[tuple[str, str], list[str]] = {}
+    unit_names: dict[str, set[str]] = {}
+    unit_meta: dict[tuple[str, str], dict] = {}
+    for pkg, info in packages.items():
+        if not isinstance(info, dict):
+            continue
+        names = unit_names.setdefault(pkg, set())
+        for unit in info.get("key_classes") or info.get("classes") or []:
+            if not isinstance(unit, dict) or not unit.get("name"):
+                continue
+            name = str(unit["name"])
+            names.add(name)
+            kind = str(unit.get("kind") or "").lower()
+            if kind in ("const", "constant", "var", "variable"):
+                continue
+            rel = str(unit.get("rel") or unit.get("file") or "").replace("\\", "/")
+            if rel:
+                base = os.path.basename(rel)
+                file_units.setdefault((pkg, base), set()).add(name)
+                try:
+                    start = int(unit.get("line") or 0)
+                    span = int(unit.get("lines") or 0)
+                except (TypeError, ValueError):
+                    start, span = 0, 0
+                file_spans.setdefault((pkg, base), []).append((name, start, span))
+            bucket = unit_methods.setdefault((pkg, name), {})
+            apis = [str(item) for item in (unit.get("api") or [])]
+            raw_lines = unit.get("api_lines")
+            if isinstance(raw_lines, dict):
+                apis.extend(str(item) for item in raw_lines)
+            if kind in ("function", "func", "fn") and is_core_mechanism(name):
+                apis.append(name)
+            unique_apis: list[str] = []
+            for api in apis:
+                short = api.rsplit(".", 1)[-1]
+                if short and short not in unique_apis:
+                    unique_apis.append(short)
+            unit_meta[(pkg, name)] = {"apis": unique_apis, "kind": kind}
+            for short in unique_apis:
+                method_owner_candidates.setdefault((pkg, short), set()).add(name)
+                if is_core_mechanism(short):
+                    bucket[short] = bucket.get(short, 0) + 1
+    _scan_path_demand(packages, unit_names, method_owner_candidates, file_units, file_spans, owner_entries, unit_methods)
+    return _select_required_methods(unit_meta, owner_entries, unit_methods)
 
 
 def mechanism_depth(text: str, required: list[str]) -> tuple[int, int, list[str]]:

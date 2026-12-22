@@ -275,6 +275,17 @@ def _path_in_files(rel: object, files: set[str] | None) -> bool:
     return bool(path) and (path in files or os.path.basename(path) in files)
 
 
+def _evidence_path_steps(raw: Mapping) -> list[dict]:
+    steps: list[dict] = []
+    for item in raw.get("steps") or []:
+        if not isinstance(item, Mapping):
+            continue
+        call = str(item.get("call") or "").strip()
+        if call:
+            steps.append({"call": call, "anchor": _anchor(item.get("rel"), item.get("line"))})
+    return steps
+
+
 def _evidence_paths(
     pkgs_sorted: list, limit: int, selected_files: set[str] | None = None
 ) -> list[dict]:
@@ -299,24 +310,9 @@ def _evidence_paths(
                 continue
             entry_anchor = _anchor(raw.get("entry_rel"), raw.get("entry_line")) or "无源码坐标"
             sink_anchor = _anchor(raw.get("sink_rel"), raw.get("sink_line")) or "无源码坐标"
-            steps = []
-            for item in raw.get("steps") or []:
-                if not isinstance(item, Mapping):
-                    continue
-                step_anchor = _anchor(item.get("rel"), item.get("line"))
-                call = str(item.get("call") or "").strip()
-                if call:
-                    steps.append({"call": call, "anchor": step_anchor})
+            steps = _evidence_path_steps(raw)
             hops = max(0, _int(raw.get("hops")))
-            key = (
-                pkg,
-                entry,
-                entry_anchor,
-                sink,
-                sink_anchor,
-                hops,
-                tuple((step["call"], step["anchor"]) for step in steps),
-            )
+            key = (pkg, entry, entry_anchor, sink, sink_anchor, hops, tuple((s["call"], s["anchor"]) for s in steps))
             if key in seen:
                 continue
             seen.add(key)

@@ -443,6 +443,50 @@ def _evidence_checklist(cn: int, ctx: dict) -> str:
     )
 
 
+def _checklist_tail(
+    cn: int, ctx: dict, top_pkg: str, top_info: dict, big: dict, big_name: str,
+    units: list, numbered: str, entry_phrase: str, file_name: str, file_lines: int,
+    path: dict | None, gaps: list, silent: list, api_ref: str, types_ref: str,
+) -> list[str]:
+    items: list[str] = []
+    if file_name:
+        base = os.path.basename(file_name)
+        items.append(
+            f"在 `{top_pkg}` 的 {top_info.get('files', 0)} 个生产文件中定位 `{big_name}`"
+            f"（{int(big.get('lines') or 0):,} 行）的声明处，并说明它和最大文件 `{base}`"
+            f"（{file_lines:,} 行）的分工。"
+        )
+    if units:
+        items.append(
+            f"对照 {numbered}：说明 `{big_name}` 的{entry_phrase}哪些属于公开 API、哪些只是内部实现。"
+        )
+    if gaps:
+        gap = gaps[0]
+        gap_name = str(gap.get("name") or "")
+        items.append(
+            f"`{gap_name}` 有 {int(gap.get('lines') or 0):,} 行、0 个公开入口；"
+            f"它为什么仍出现在第{cn}章的调用路径里，承担了哪些内部协作？"
+        )
+    if path:
+        items.append(
+            f"沿 `{path['entry']}`（{path['entry_coord']}）到 `{path['sink']}`"
+            f"（{path['sink_coord']}）的 {path['hops']} 跳调用：指出哪一跳最容易越过"
+            f" {api_ref} 的入口边界？"
+        )
+    if silent:
+        name = str(silent[0].get("name") or "")
+        items.append(
+            f"`{name}` 没有源码注释：{types_ref} 的职责列标为 —；请从声明与入口清单中读出它的职责。"
+        )
+    if len(ctx["pkgs_sorted"]) > 1:
+        second_pkg = ctx["second_pkg"]
+        items.append(
+            f"`{top_pkg}` 与 `{second_pkg}` 同在第{cn}章：把 `{big_name}` 的{entry_phrase}放进"
+            "跨包调用时，哪一条依赖方向决定了改动传播范围？"
+        )
+    return items
+
+
 def _checklist_candidates(
     cn: int,
     ctx: dict,
@@ -495,41 +539,7 @@ def _checklist_candidates(
             f"改动 `{big_name}` 的{entry_phrase}时，为什么外部导入仍要单列核对？"
         )
     items.append(_evidence_checklist(cn, ctx))
-    if file_name:
-        base = os.path.basename(file_name)
-        items.append(
-            f"在 `{top_pkg}` 的 {top_info.get('files', 0)} 个生产文件中定位 `{big_name}`"
-            f"（{int(big.get('lines') or 0):,} 行）的声明处，并说明它和最大文件 `{base}`"
-            f"（{file_lines:,} 行）的分工。"
-        )
-    if units:
-        items.append(
-            f"对照 {numbered}：说明 `{big_name}` 的{entry_phrase}哪些属于公开 API、哪些只是内部实现。"
-        )
-    if gaps:
-        gap = gaps[0]
-        gap_name = str(gap.get("name") or "")
-        items.append(
-            f"`{gap_name}` 有 {int(gap.get('lines') or 0):,} 行、0 个公开入口；"
-            f"它为什么仍出现在第{cn}章的调用路径里，承担了哪些内部协作？"
-        )
-    if path:
-        items.append(
-            f"沿 `{path['entry']}`（{path['entry_coord']}）到 `{path['sink']}`"
-            f"（{path['sink_coord']}）的 {path['hops']} 跳调用：指出哪一跳最容易越过"
-            f" {api_ref} 的入口边界？"
-        )
-    if silent:
-        name = str(silent[0].get("name") or "")
-        items.append(
-            f"`{name}` 没有源码注释：{types_ref} 的职责列标为 —；请从声明与入口清单中读出它的职责。"
-        )
-    if len(ctx["pkgs_sorted"]) > 1:
-        second_pkg = ctx["second_pkg"]
-        items.append(
-            f"`{top_pkg}` 与 `{second_pkg}` 同在第{cn}章：把 `{big_name}` 的{entry_phrase}放进"
-            "跨包调用时，哪一条依赖方向决定了改动传播范围？"
-        )
+    items.extend(_checklist_tail(cn, ctx, top_pkg, top_info, big, big_name, units, numbered, entry_phrase, file_name, file_lines, path, gaps, silent, api_ref, types_ref))
     return items
 
 
@@ -602,38 +612,107 @@ def _checklist_sections(
     return L
 
 
+def _empty_pkg_exercises(cn: int, pkg: str, info: dict, api_ref: str, types_ref: str) -> list[tuple[str, str, str]]:
+    files, lines = info.get("files", 0), int(info.get("lines") or 0)
+    deps, external = len(internal_dependencies(info)), len(external_dependencies(info))
+    return [
+        (f"以包 `{pkg}` 为入口，说明它的 {files} 个生产文件、{lines:,} 行实现的职责边界与项目内依赖方向。", f"> 提示：第{cn}章 {types_ref} 列出 `{pkg}` 的 {files} 个文件与职责，先定位包入口再进源码。", f"> 回顾：{types_ref} 的 `{pkg}` 行"),
+        (f"包 `{pkg}` 没有独立类型或函数：结合其 {files} 个文件与 {lines:,} 行说明它在相邻包之间承担的边界。", f"> 提示：{types_ref} 的候选单元为空时，改从包文件与 {api_ref} 的调用路径核对 `{pkg}`。", f"> 回顾：{types_ref} 的 `{pkg}` 行"),
+        (f"从包 `{pkg}` 出发，列出它记录的项目内依赖 {deps} 个与外部/标准库导入 {external} 个，并指出哪一侧决定运行前提。", f"> 提示：核对 `{pkg}` 的项目内依赖与外部导入分别列在依赖表哪一侧，再对照 {api_ref} 的入口。", f"> 回顾：{api_ref} 的 {pkg} 入口"),
+        (f"若把包 `{pkg}`（{lines:,} 行）合并进相邻包，会带来什么边界与耦合代价？", f"> 提示：把 `{pkg}` 的 {lines:,} 行与相邻包规模对照，再判断合并边界代价。", f"> 回顾：{types_ref} 的 `{pkg}` 行"),
+    ]
+
+
+def _fi_exercises(pkg: str, info: dict, first_name: str, methods: int, api_ref: str) -> list[tuple[str, str, str]]:
+    rows: list[tuple[str, str, str]] = []
+    failure = _failure_sample(info)
+    if failure:
+        rows.append(
+            (
+                f"在 `{pkg}` 的失败入口 {failure['coord']}（{failure['kind']}：{failure['reason']}）上："
+                "说明触发条件与调用方如何得到失败结果。",
+                f"> 提示：失败路径表在 {api_ref}；对照 {failure['coord']} 所在方法的分支，确认失败前哪些状态已经改变。",
+                f"> 回顾：{api_ref} 的失败路径表",
+            )
+        )
+    else:
+        entry_word = "公开入口" if methods else "内部方法"
+        rows.append(
+            (
+                f"`{pkg}` 的失败入口表为空：挑 `{first_name}` 的一个{entry_word}，从源码确认它是否真的没有"
+                " panic/throw，并说明清单可能漏掉的失败返回。",
+                f"> 提示：先看 {api_ref} 的入口表，再在 `{first_name}` 的方法体里核对条件返回与错误传递。",
+                f"> 回顾：{api_ref} 的失败路径表",
+            )
+        )
+    invariant = _invariant_sample(info)
+    if invariant:
+        rows.append(
+            (
+                f"围绕 {invariant['coord']} 记录的{invariant['kind']}「{invariant['text']}」："
+                f"`{first_name}` 的哪个入口维持该约束、破坏时会怎样。",
+                f"> 提示：不变量表在 {api_ref}；对照该坐标附近的判断与清理分支，确认前置条件是否总成立。",
+                f"> 回顾：{api_ref} 的不变量表",
+            )
+        )
+    else:
+        entry_word = "公开入口" if methods else "内部方法"
+        rows.append(
+            (
+                f"`{pkg}` 的不变量表为空：选 `{first_name}` 的一个{entry_word}，从源码找出至少一条调用前置条件并说明为什么没有被记录。",
+                f"> 提示：先读 {api_ref} 的入口坐标，再检查 `{first_name}` 入口首部的分支与断言。",
+                f"> 回顾：{api_ref} 的不变量表",
+            )
+        )
+    return rows
+
+
+def _pg_exercises(pkg: str, info: dict, first_name: str, lines1: int, api_ref: str, types_ref: str) -> list[tuple[str, str, str]]:
+    rows: list[tuple[str, str, str]] = []
+    path = _path_sample(info)
+    if path:
+        rows.append(
+            (
+                f"沿 `{path['entry']}`（{path['entry_coord']}）到 `{path['sink']}`（{path['sink_coord']}）的"
+                f" {path['hops']} 跳调用：标出每一跳改变了哪个状态。",
+                f"> 提示：调用路径表在 {api_ref}；从 `{path['entry_coord']}` 出发逐步核对调用点与落点坐标。",
+                f"> 回顾：{api_ref} 的调用路径表",
+            )
+        )
+    gaps = [u for u in _zero_entry_units(info) if str(u.get("name") or "") != first_name]
+    if gaps:
+        gap = gaps[0]
+        gap_name = str(gap.get("name") or "")
+        gap_anchor = _top_unit_anchor(gap) or "声明位置"
+        rows.append(
+            (
+                f"`{gap_name}` 有 {int(gap.get('lines') or 0):,} 行、0 个公开入口（{gap_anchor}）："
+                f"它从 `{first_name}` 的哪些路径被调用，又为什么不算公开 API？",
+                f"> 提示：先在 {types_ref} 找到 `{gap_name}` 的声明行，再到 {api_ref} 对照调用路径，确认它在 `{pkg}` 内的位置。",
+                f"> 回顾：{types_ref} 的 `{gap_name}` 行",
+            )
+        )
+    file_name, file_lines = _largest_file(info)
+    if file_name:
+        base = os.path.basename(file_name)
+        rows.append(
+            (
+                f"最大文件 `{base}` 有 {file_lines:,} 行，而 `{first_name}` 为 {lines1:,} 行："
+                f"说明两者在 `{pkg}` 中各自承担的实现量。",
+                f"> 提示：对照 {types_ref} 的单元规模，再打开 `{base}` 确认它对应的单元与 `{first_name}` 是否一致。",
+                f"> 回顾：{types_ref} 的规模列",
+            )
+        )
+    return rows
+
+
 def _unit_exercises(
     cn: int, pkg: str, info: dict, api_ref: str, types_ref: str
 ) -> list[tuple[str, str, str]]:
     """(stem, hint, review) triples for one package, each quoting its own facts."""
     classes = _unit_rows(info)
     if not classes:
-        files = info.get("files", 0)
-        lines = int(info.get("lines") or 0)
-        deps = len(internal_dependencies(info))
-        external = len(external_dependencies(info))
-        return [
-            (
-                f"以包 `{pkg}` 为入口，说明它的 {files} 个生产文件、{lines:,} 行实现的职责边界与项目内依赖方向。",
-                f"> 提示：第{cn}章 {types_ref} 列出 `{pkg}` 的 {files} 个文件与职责，先定位包入口再进源码。",
-                f"> 回顾：{types_ref} 的 `{pkg}` 行",
-            ),
-            (
-                f"包 `{pkg}` 没有独立类型或函数：结合其 {files} 个文件与 {lines:,} 行说明它在相邻包之间承担的边界。",
-                f"> 提示：{types_ref} 的候选单元为空时，改从包文件与 {api_ref} 的调用路径核对 `{pkg}`。",
-                f"> 回顾：{types_ref} 的 `{pkg}` 行",
-            ),
-            (
-                f"从包 `{pkg}` 出发，列出它记录的项目内依赖 {deps} 个与外部/标准库导入 {external} 个，并指出哪一侧决定运行前提。",
-                f"> 提示：核对 `{pkg}` 的项目内依赖与外部导入分别列在依赖表哪一侧，再对照 {api_ref} 的入口。",
-                f"> 回顾：{api_ref} 的 {pkg} 入口",
-            ),
-            (
-                f"若把包 `{pkg}`（{lines:,} 行）合并进相邻包，会带来什么边界与耦合代价？",
-                f"> 提示：把 `{pkg}` 的 {lines:,} 行与相邻包规模对照，再判断合并边界代价。",
-                f"> 回顾：{types_ref} 的 `{pkg}` 行",
-            ),
-        ]
+        return _empty_pkg_exercises(cn, pkg, info, api_ref, types_ref)
     first = classes[0]
     first_name = str(first.get("name") or "")
     anchor = _top_unit_anchor(first) or "声明位置"
@@ -677,79 +756,8 @@ def _unit_exercises(
                 f"> 回顾：{api_ref} 的 `{first_name}` 入口",
             )
         )
-    failure = _failure_sample(info)
-    if failure:
-        rows.append(
-            (
-                f"在 `{pkg}` 的失败入口 {failure['coord']}（{failure['kind']}：{failure['reason']}）上："
-                "说明触发条件与调用方如何得到失败结果。",
-                f"> 提示：失败路径表在 {api_ref}；对照 {failure['coord']} 所在方法的分支，确认失败前哪些状态已经改变。",
-                f"> 回顾：{api_ref} 的失败路径表",
-            )
-        )
-    else:
-        entry_word = "公开入口" if methods else "内部方法"
-        rows.append(
-            (
-                f"`{pkg}` 的失败入口表为空：挑 `{first_name}` 的一个{entry_word}，从源码确认它是否真的没有"
-                " panic/throw，并说明清单可能漏掉的失败返回。",
-                f"> 提示：先看 {api_ref} 的入口表，再在 `{first_name}` 的方法体里核对条件返回与错误传递。",
-                f"> 回顾：{api_ref} 的失败路径表",
-            )
-        )
-    invariant = _invariant_sample(info)
-    if invariant:
-        rows.append(
-            (
-                f"围绕 {invariant['coord']} 记录的{invariant['kind']}「{invariant['text']}」："
-                f"`{first_name}` 的哪个入口维持该约束、破坏时会怎样。",
-                f"> 提示：不变量表在 {api_ref}；对照该坐标附近的判断与清理分支，确认前置条件是否总成立。",
-                f"> 回顾：{api_ref} 的不变量表",
-            )
-        )
-    else:
-        entry_word = "公开入口" if methods else "内部方法"
-        rows.append(
-            (
-                f"`{pkg}` 的不变量表为空：选 `{first_name}` 的一个{entry_word}，从源码找出至少一条调用前置条件并说明为什么没有被记录。",
-                f"> 提示：先读 {api_ref} 的入口坐标，再检查 `{first_name}` 入口首部的分支与断言。",
-                f"> 回顾：{api_ref} 的不变量表",
-            )
-        )
-    path = _path_sample(info)
-    if path:
-        rows.append(
-            (
-                f"沿 `{path['entry']}`（{path['entry_coord']}）到 `{path['sink']}`（{path['sink_coord']}）的"
-                f" {path['hops']} 跳调用：标出每一跳改变了哪个状态。",
-                f"> 提示：调用路径表在 {api_ref}；从 `{path['entry_coord']}` 出发逐步核对调用点与落点坐标。",
-                f"> 回顾：{api_ref} 的调用路径表",
-            )
-        )
-    gaps = [u for u in _zero_entry_units(info) if str(u.get("name") or "") != first_name]
-    if gaps:
-        gap = gaps[0]
-        gap_name = str(gap.get("name") or "")
-        gap_anchor = _top_unit_anchor(gap) or "声明位置"
-        rows.append(
-            (
-                f"`{gap_name}` 有 {int(gap.get('lines') or 0):,} 行、0 个公开入口（{gap_anchor}）："
-                f"它从 `{first_name}` 的哪些路径被调用，又为什么不算公开 API？",
-                f"> 提示：先在 {types_ref} 找到 `{gap_name}` 的声明行，再到 {api_ref} 对照调用路径，确认它在 `{pkg}` 内的位置。",
-                f"> 回顾：{types_ref} 的 `{gap_name}` 行",
-            )
-        )
-    file_name, file_lines = _largest_file(info)
-    if file_name:
-        base = os.path.basename(file_name)
-        rows.append(
-            (
-                f"最大文件 `{base}` 有 {file_lines:,} 行，而 `{first_name}` 为 {lines1:,} 行："
-                f"说明两者在 `{pkg}` 中各自承担的实现量。",
-                f"> 提示：对照 {types_ref} 的单元规模，再打开 `{base}` 确认它对应的单元与 `{first_name}` 是否一致。",
-                f"> 回顾：{types_ref} 的规模列",
-            )
-        )
+    rows.extend(_fi_exercises(pkg, info, first_name, methods, api_ref))
+    rows.extend(_pg_exercises(pkg, info, first_name, lines1, api_ref, types_ref))
     return rows
 
 

@@ -234,6 +234,18 @@ def _api_surface_rows(classes: list[dict]) -> list[dict]:
     return rows
 
 
+def _init_merged_entry(target: dict, source: dict) -> None:
+    # Keep package's real size even for unit-split chapters.
+    target.update({
+        "lines": source.get("lines", 0), "files": source.get("files", 0),
+        "selected_lines": 0, "path": source.get("path", ""),
+        "file_lines": dict(source.get("file_lines") or {}),
+        "summary": source.get("summary", ""), "depends_on": source.get("depends_on") or {},
+        "failures": [], "invariants": [], "paths": [], "key_classes": [],
+        "unit_surface": [], "api_surface": [], "selected_files": [],
+    })
+
+
 def _merged_entry(
     target: dict,
     source: dict,
@@ -246,27 +258,7 @@ def _merged_entry(
     paths = _relevant_paths(source.get("paths"), selected)
     selected_classes = list(source.get("classes") or []) if classes is None else list(classes)
     if not target:
-        target.update(
-            {
-                # A chapter entry always states the package's real size. A unit-split
-                # chapter narrows which units it covers; it must not turn the sum of
-                # their declaration spans into a different package line count.
-                "lines": source.get("lines", 0),
-                "files": source.get("files", 0),
-                "selected_lines": 0,
-                "path": source.get("path", ""),
-                "file_lines": dict(source.get("file_lines") or {}),
-                "summary": source.get("summary", ""),
-                "depends_on": source.get("depends_on") or {},
-                "failures": [],
-                "invariants": [],
-                "paths": [],
-                "key_classes": [],
-                "unit_surface": [],
-                "api_surface": [],
-                "selected_files": [],
-            }
-        )
+        _init_merged_entry(target, source)
     _extend_unique(
         target, "failures", _fact_rows(source.get("failures"), selected, include_unscoped)
     )
@@ -619,6 +611,21 @@ def _resolve_chapter(wanted: list[str], packages: dict) -> tuple[dict, list[str]
     return resolved, missing
 
 
+def _attach_profiles(chapters: list[dict], packages: dict) -> None:
+    profiles = source_model.dependency_profiles(packages)
+    for chapter in chapters:
+        for package, entry in (chapter.get("packages") or {}).items():
+            profile = profiles.get(str(package))
+            if not profile:
+                continue
+            entry["role"] = profile["role"]
+            entry["role_label"] = profile["role_label"]
+            entry["fan_in"] = profile["fan_in"]
+            entry["reverse_dependencies"] = profile["reverse_dependencies"]
+            entry["internal_depends_on"] = {row["target"]: row["weight"] for row in profile["internal_dependencies"]}
+            entry["external_depends_on"] = {row["target"]: row["weight"] for row in profile["external_dependencies"]}
+
+
 def build_outline() -> dict:
     try:
         inventory = json.loads(_fsutil.read_text(inventory_path()))
@@ -652,22 +659,7 @@ def build_outline() -> dict:
                 "invariant_words": words,
             }
         )
-    profiles = source_model.dependency_profiles(packages)
-    for chapter in chapters:
-        for package, entry in (chapter.get("packages") or {}).items():
-            profile = profiles.get(str(package))
-            if not profile:
-                continue
-            entry["role"] = profile["role"]
-            entry["role_label"] = profile["role_label"]
-            entry["fan_in"] = profile["fan_in"]
-            entry["reverse_dependencies"] = profile["reverse_dependencies"]
-            entry["internal_depends_on"] = {
-                row["target"]: row["weight"] for row in profile["internal_dependencies"]
-            }
-            entry["external_depends_on"] = {
-                row["target"]: row["weight"] for row in profile["external_dependencies"]
-            }
+    _attach_profiles(chapters, packages)
     conflicts = ownership_conflicts(mapping)
     overview = overview_of(packages)
     _annotate_overview(overview, _chapter_owners(mapping, _config.chapter_numbering(), packages))

@@ -224,30 +224,40 @@ def _call_sentence(row: Mapping, label: str = "", *, cite: bool = True) -> str:
     return f"`{call}`{_ref(row.get('anchor')) if cite else ''}"
 
 
-def body_step_paragraph(
-    analysis: Mapping,
-    *,
-    label: str,
-    anchor: str = "",
-    sinks: str = "",
-    extras: list[str] | None = None,
-) -> str:
+def _condition_sentences(conditions: list[dict], conditional: list[dict]) -> list[str]:
+    out: list[str] = []
+    lead_cond = ""
+    for index, row in enumerate(conditions[:1]):
+        cite = _ref(row.get("anchor")) if index < 2 else ""
+        lead_cond = _phaseless(row.get("condition"), 20)
+        out.append(f"条件 `{lead_cond}`")
+        if cite:
+            out.append(f"见 {cite.strip('（）')}")
+    for index, row in enumerate(conditional[:2]):
+        cond_short = _phaseless(row.get("condition"), 18)
+        call_txt = _call_sentence(row, cite=False)
+        cite_txt = _ref(row.get("anchor")).strip("（）") if index < 2 else ""
+        if cond_short and lead_cond and (cond_short == lead_cond or lead_cond.startswith(cond_short) or cond_short.startswith(lead_cond[:12])):
+            out.append(f"则调 {call_txt}")
+        elif cond_short:
+            out.extend([f"分支 `{cond_short}`", f"调 {call_txt}"])
+        else:
+            out.append(f"分支调 {call_txt}")
+        if cite_txt:
+            out.append(f"位于 {cite_txt}")
+    return out
+
+
+def body_step_paragraph(analysis: Mapping, *, label: str, anchor: str = "", sinks: str = "", extras: list[str] | None = None) -> str:
     """Deterministic step-level narrative: input → state change → branch → sink → cost.
 
     Every step cites the call-site/fact coordinate carried by ``analysis``; a missing
     coordinate is omitted rather than backfilled to the entry line.
     """
-    main = [dict(row) for row in (analysis.get("main") or []) if isinstance(row, Mapping)]
-    conditional = [
-        dict(row) for row in (analysis.get("conditional") or []) if isinstance(row, Mapping)
-    ]
-    changes = [dict(row) for row in (analysis.get("changes") or []) if isinstance(row, Mapping)]
-    conditions = [
-        dict(row) for row in (analysis.get("conditions") or []) if isinstance(row, Mapping)
-    ]
-    loops = [dict(row) for row in (analysis.get("loops") or []) if isinstance(row, Mapping)]
-    inputs = [str(item) for item in (analysis.get("inputs") or []) if str(item)]
-    fields = [str(item) for item in (analysis.get("fields_read") or []) if str(item)]
+    rows_of = lambda k: [dict(r) for r in (analysis.get(k) or []) if isinstance(r, Mapping)]
+    main, conditional, changes, conditions, loops = (rows_of(k) for k in ("main", "conditional", "changes", "conditions", "loops"))
+    inputs = [str(x) for x in (analysis.get("inputs") or []) if str(x)]
+    fields = [str(x) for x in (analysis.get("fields_read") or []) if str(x)]
     sentences: list[str] = []
     if inputs:
         cite_in = _ref(anchor).strip("（）")
@@ -275,33 +285,7 @@ def body_step_paragraph(
             prefix = "状态变化写入 " if index == 0 else "再写 "
             sentences.append(f"{prefix}`{row.get('target')}` {row.get('operator')}{cite}")
     if conditions or conditional:
-        lead_cond = ""
-        for index, row in enumerate(conditions[:1]):
-            cite = _ref(row.get("anchor")) if index < 2 else ""
-            lead_cond = _phaseless(row.get("condition"), 20)
-            if cite:
-                sentences.append(f"条件 `{lead_cond}`")
-                sentences.append(f"见 {cite.strip('（）')}")
-            else:
-                sentences.append(f"条件 `{lead_cond}`")
-        for index, row in enumerate(conditional[:2]):
-            cond_raw = str(row.get("condition") or "")
-            cond_short = _phaseless(cond_raw, 18)
-            call_txt = _call_sentence(row, cite=False)
-            cite_txt = _ref(row.get("anchor")).strip("（）") if index < 2 else ""
-            if cond_short and lead_cond and (
-                cond_short == lead_cond
-                or lead_cond.startswith(cond_short)
-                or cond_short.startswith(lead_cond[:12])
-            ):
-                sentences.append(f"则调 {call_txt}")
-            elif cond_short:
-                sentences.append(f"分支 `{cond_short}`")
-                sentences.append(f"调 {call_txt}")
-            else:
-                sentences.append(f"分支调 {call_txt}")
-            if cite_txt:
-                sentences.append(f"位于 {cite_txt}")
+        sentences.extend(_condition_sentences(conditions, conditional))
     if sinks:
         sink_parts = [s.strip() for s in sinks.split("、") if s.strip()]
         if len(sink_parts) > 1:

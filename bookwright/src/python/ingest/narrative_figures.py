@@ -128,6 +128,18 @@ def _render_structure(diagram: Mapping, width: int) -> architecture.Figure:
     )
 
 
+def _append_flow_edges(
+    lines: list[str], edges: list[dict], nodes: dict[str, dict], width: int,
+    *, default_label: str, default_detail: str = "",
+) -> None:
+    for edge in edges:
+        node = nodes.get(str(edge.get("to") or "")) or {}
+        _wrapped(lines, f"  │ {edge.get('label') or default_label}", width)
+        anchor = str(node.get("anchor") or "")
+        slot = f"（{anchor}）" if anchor else "（无源码坐标）"
+        _wrapped(lines, f"  ▼ [{node.get('detail') or default_detail}] {node.get('label')}{slot}", width)
+
+
 def _render_flow(diagram: Mapping, width: int) -> architecture.Figure:
     nodes = {
         str(node.get("id") or ""): dict(node)
@@ -147,38 +159,12 @@ def _render_flow(diagram: Mapping, width: int) -> architecture.Figure:
         for edge in (diagram.get("edges") or [])
         if isinstance(edge, Mapping) and edge.get("kind") == "main"
     ]
-    for edge in main_edges:
-        node = nodes.get(str(edge.get("to") or "")) or {}
-        _wrapped(
-            lines,
-            f"  │ {edge.get('label') or '顺序调用'}",
-            width,
-        )
-        anchor = str(node.get("anchor") or "")
-        slot = f"（{anchor}）" if anchor else "（无源码坐标）"
-        _wrapped(
-            lines,
-            f"  ▼ [{node.get('detail') or ''}] {node.get('label')}{slot}",
-            width,
-        )
-    path_edges = [
-        dict(edge)
-        for edge in (diagram.get("edges") or [])
-        if isinstance(edge, Mapping) and edge.get("kind") == "path"
-    ]
+    _append_flow_edges(lines, main_edges, nodes, width, default_label="顺序调用")
+    path_edges = [dict(e) for e in (diagram.get("edges") or []) if isinstance(e, Mapping) and e.get("kind") == "path"]
     if path_edges:
         lines.append("")
         _wrapped(lines, "路径样本（入口 → 落点）：", width)
-        for edge in path_edges[:8]:
-            node = nodes.get(str(edge.get("to") or "")) or {}
-            _wrapped(lines, f"  │ {edge.get('label') or '调用路径'}", width)
-            anchor = str(node.get("anchor") or "")
-            slot = f"（{anchor}）" if anchor else "（无源码坐标）"
-            _wrapped(
-                lines,
-                f"  ▼ [{node.get('detail') or '路径样本'}] {node.get('label')}{slot}",
-                width,
-            )
+        _append_flow_edges(lines, path_edges[:8], nodes, width, default_label="调用路径", default_detail="路径样本")
     branches = [
         dict(node)
         for node in (diagram.get("nodes") or [])

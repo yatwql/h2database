@@ -7,6 +7,36 @@ import contextlib
 from ingest import chapter_sections, design_sections, reference_brief, source_model
 
 
+def _deep_dive_lines(
+    mod, facts: dict, top_info: dict, big: dict, dep_head: str,
+    share: int, internal: list, external: list, api_ref: str,
+) -> list[str]:
+    items = mod._templates().get("deep_dive")
+    if not isinstance(items, list):
+        items = [
+            "- `{top}` 占本章 {share}% 的包实现行数，公开单元 {units} 个；坐标见 {api_ref}。",
+            "- 项目内依赖 {deps} 个、外部/标准库导入 {external} 个；反向依赖只按项目内包图统计。",
+            "- 主单元 `{big}` 有 {methods} 个公开入口、调用关联 {degree} 条。",
+        ]
+    prefix = mod._pkg_prefix()
+    scope = f" `{prefix}` " if prefix != "unknown" else "外部依赖"
+    units = sum(1 for u in (top_info.get("key_classes") or []) if isinstance(u, dict) and source_model.is_substantive_unit(u) and u.get("public") is not False)
+    deep = {
+        "num": facts["num"], "top": facts["top"], "share": share, "deps": len(internal),
+        "external": len(external), "units": units, "dep": dep_head, "big": big["name"],
+        "methods": source_model.public_api_count(big), "degree": big.get("call_degree", 0),
+        "files": top_info.get("files", 0), "prefix": prefix if prefix != "unknown" else "外部依赖",
+        "scope": scope, "api_ref": api_ref,
+    }
+    out: list[str] = []
+    for item in items:
+        line = str(item)
+        with contextlib.suppress(KeyError, IndexError):
+            line = line.format(**deep)
+        out.append(line)
+    return out
+
+
 def _deep_dive_sections(
     cn: int, ctx: dict, cn_tradeoff: int, *, number: int | None = None, mod=None
 ) -> list[str]:
@@ -26,42 +56,7 @@ def _deep_dive_sections(
     L: list[str] = []
     share = round(100 * top_info.get("lines", 0) / max(1, total_lines))
     L += [f"## {cn}.{heading_no} 深读要点", ""]
-    deep_items = mod._templates().get("deep_dive")
-    if not isinstance(deep_items, list):
-        deep_items = [
-            "- `{top}` 占本章 {share}% 的包实现行数，公开单元 {units} 个；坐标见 {api_ref}。",
-            "- 项目内依赖 {deps} 个、外部/标准库导入 {external} 个；反向依赖只按项目内包图统计。",
-            "- 主单元 `{big}` 有 {methods} 个公开入口、调用关联 {degree} 条。",
-        ]
-    prefix = mod._pkg_prefix()
-    scope = f" `{prefix}` " if prefix != "unknown" else "外部依赖"
-    for item in deep_items:
-        deep = {
-            "num": facts["num"],
-            "top": facts["top"],
-            "share": share,
-            "deps": len(internal),
-            "external": len(external),
-            "units": sum(
-                1
-                for unit in (top_info.get("key_classes") or [])
-                if isinstance(unit, dict)
-                and source_model.is_substantive_unit(unit)
-                and unit.get("public") is not False
-            ),
-            "dep": dep_head,
-            "big": big["name"],
-            "methods": source_model.public_api_count(big),
-            "degree": big.get("call_degree", 0),
-            "files": top_info.get("files", 0),
-            "prefix": prefix if prefix != "unknown" else "外部依赖",
-            "scope": scope,
-            "api_ref": api_ref,
-        }
-        line = str(item)
-        with contextlib.suppress(KeyError, IndexError):
-            line = line.format(**deep)  # a template naming a fact it was not given stays literal
-        L += [line]
+    L += _deep_dive_lines(mod, facts, top_info, big, dep_head, share, internal, external, api_ref)
     limit = int(mod._generation().get("max_walkthrough_units", 6))
     walkthrough = mod._walkthrough_paragraphs(cn, pkgs_sorted)
     candidates = design_sections._ranked_walkthrough_units(pkgs_sorted)

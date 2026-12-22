@@ -311,14 +311,7 @@ def _excerpts_for(
     owner_counts: dict[str, int] = defaultdict(int)
     for sink in sinks:
         owner_counts[_owner(str(sink.get("name") or ""))] += 1
-    ordered_sinks = sorted(
-        sinks,
-        key=lambda row: (
-            -owner_counts.get(_owner(str(row.get("name") or "")), 0),
-            -int(row.get("paths") or 0),
-            str(row.get("name") or ""),
-        ),
-    )
+    ordered_sinks = sorted(sinks, key=lambda r: (-owner_counts.get(_owner(str(r.get("name") or "")), 0), -int(r.get("paths") or 0), str(r.get("name") or "")))
     candidates.extend(rare_entries)
     for sink in ordered_sinks:
         candidates.append((str(sink.get("name") or ""), str(sink.get("anchor") or "")))
@@ -379,12 +372,7 @@ def _dossier_for_group(
     files = _component_files(group)
     related_invariants = _related(invariants or [], "invariant", files)
     related_failures = _related(failures or [], "failure", files)
-    score = (
-        top["score"]
-        + 0.5 * min(len(entries), MAX_ENTRIES)
-        + 1.5 * (1 if related_invariants else 0)
-        + 1.5 * (1 if related_failures else 0)
-    )
+    score = top["score"] + 0.5 * min(len(entries), MAX_ENTRIES) + 1.5 * bool(related_invariants) + 1.5 * bool(related_failures)
     entry_body = excerpt_fn(top["name"], top["anchor"]) or "" if excerpt_fn is not None else ""
     return {
         "score": score,
@@ -395,15 +383,7 @@ def _dossier_for_group(
         "entry_body": entry_body,
         "body_analysis": analyze_body(entry_body, top["anchor"], limit=10),
         "state_changes": state_changes(entry_body),
-        "entries": [
-            {
-                "name": item["name"],
-                "anchor": item["anchor"],
-                "paths": item["paths"],
-                "hops": item["hops"],
-            }
-            for item in entries[:MAX_ENTRIES]
-        ],
+        "entries": [{"name": i["name"], "anchor": i["anchor"], "paths": i["paths"], "hops": i["hops"]} for i in entries[:MAX_ENTRIES]],
         "path_count": len(group),
         "flow": chains[0] if chains else [],
         "chains": chains,
@@ -632,6 +612,93 @@ def _call_plan_python(
     return conditions
 
 
+def _advance_pending(pending: str, pending_row: dict | None, rest: str, lineno: int, depth: int, base_depth: int, active: list, record) -> tuple[str, dict | None, int]:
+    if rest.count("{"):
+        cont, _sep, body = rest.partition("{")
+        condition = " ".join(p for p in (pending, cont.strip()) if p)
+        if pending_row is not None:
+            pending_row["condition"] = condition
+        record(cont, "conditional", lineno, condition=condition)
+        if body:
+            record(body, "conditional", lineno, condition=condition)
+        depth += rest.count("{") - rest.count("}")
+        if depth > base_depth:
+            active.append((depth, condition))
+        return "", None, depth
+    condition = " ".join(p for p in (pending, rest.strip()) if p)
+    if pending_row is not None:
+        pending_row["condition"] = condition
+    record(rest, "conditional", lineno, condition=condition)
+    return ("", None, depth) if rest.rstrip().endswith(";") else (condition, pending_row, depth)
+
+
+def _advance_control(head: str, rest: str, lineno: int, depth: int, base_depth: int, active: list, conditions: list, record) -> tuple[str, dict | None, int]:
+    m = re.match(r"^(else\s+if|else|if|switch|for|while)\b", head)
+    kw = (m.group(1) if m else head.split(None, 1)[0]).strip()
+    header, opens_brace, body = rest.partition("{")
+    raw = re.sub(r"^(?:else\s+if|else|if|switch|for|while)\b", "", header.strip()).strip()
+    cond = raw or kw
+    if kw in ("if", "else if", "switch"):
+        init_p, semi, cond_p = raw.rpartition(";")
+        if semi:
+            record(init_p, "main", lineno)
+            cond = cond_p.strip() or kw
+        record(cond, "conditional", lineno, condition=cond)
+    else:
+        record(raw, "conditional", lineno, condition=cond)
+    crow = {"line": lineno, "condition": cond, "keyword": kw} if cond else None
+    if crow:
+        conditions.append(crow)
+    if opens_brace:
+        if body:
+            record(body, "conditional", lineno, condition=cond)
+        depth += rest.count("{") - rest.count("}")
+        if depth > base_depth and cond:
+            active.append((depth, cond))
+        return "", None, depth
+    return ("", None, depth) if rest.rstrip().endswith(";") else (cond, crow, depth)
+
+
+def _scan_braced_call_plan(lines: list[str], conditions: list[dict], record) -> None:
+    depth = 0
+    base_depth = 0
+    inner = False
+    in_header = False
+    active: list[tuple[int, str]] = []
+    pending = ""
+    pending_row: dict | None = None
+    for lineno, line in enumerate(lines):
+        if not line.strip():
+            continue
+        index = 0
+        while index < len(line) and line[index] in " \t}":
+            if line[index] == "}":
+                depth = max(base_depth - 1 if inner else 0, depth - 1)
+            index += 1
+        active = [(level, cond) for level, cond in active if level <= depth]
+        rest = line[index:]
+        head = rest.strip()
+        if not inner:
+            if not in_header:
+                in_header = True
+            opens = rest.count("{")
+            if opens:
+                depth += opens - rest.count("}")
+                base_depth = depth
+                inner = True
+            continue
+        top = depth <= base_depth
+        if pending:
+            pending, pending_row, depth = _advance_pending(pending, pending_row, rest, lineno, depth, base_depth, active, record)
+            continue
+        if top and CONTROL_RE.match(head):
+            pending, pending_row, depth = _advance_control(head, rest, lineno, depth, base_depth, active, conditions, record)
+            continue
+        current = active[-1][1] if active else ""
+        record(rest, "main" if top else "conditional", lineno, condition=current)
+        depth += rest.count("{") - rest.count("}")
+
+
 def call_plan_steps(text: str, *, limit: int = 8) -> dict:
     """Method-body calls with their line offset and control context.
 
@@ -673,97 +740,7 @@ def call_plan_steps(text: str, *, limit: int = 8) -> dict:
         conditions.extend(_call_plan_python(lines, limit, record))
         return {"main": main, "conditional": conditional, "conditions": conditions}
 
-    depth = 0
-    base_depth = 0
-    inner = False
-    in_header = False
-    active: list[tuple[int, str]] = []
-    pending = ""
-    pending_row: dict | None = None
-    for lineno, line in enumerate(lines):
-        if not line.strip():
-            continue
-        index = 0
-        while index < len(line) and line[index] in " \t}":
-            if line[index] == "}":
-                depth = max(base_depth - 1 if inner else 0, depth - 1)
-            index += 1
-        active = [(level, cond) for level, cond in active if level <= depth]
-        rest = line[index:]
-        head = rest.strip()
-        if not inner:
-            if not in_header:
-                in_header = True
-            opens = rest.count("{")
-            if opens:
-                depth += opens - rest.count("}")
-                base_depth = depth
-                inner = True
-            continue
-        top = depth <= base_depth
-        if pending:
-            opens = rest.count("{")
-            if opens:
-                continuation, _sep, body = rest.partition("{")
-                condition = " ".join(part for part in (pending, continuation.strip()) if part)
-                if pending_row is not None:
-                    pending_row["condition"] = condition
-                record(continuation, "conditional", lineno, condition=condition)
-                if body:
-                    record(body, "conditional", lineno, condition=condition)
-                depth += rest.count("{") - rest.count("}")
-                if depth > base_depth:
-                    active.append((depth, condition))
-                pending = ""
-                pending_row = None
-            else:
-                continuation = rest.strip()
-                condition = " ".join(part for part in (pending, continuation) if part)
-                if pending_row is not None:
-                    pending_row["condition"] = condition
-                record(rest, "conditional", lineno, condition=condition)
-                if rest.rstrip().endswith(";"):
-                    pending = ""
-                    pending_row = None
-                else:
-                    pending = condition
-            continue
-        if top and CONTROL_RE.match(head):
-            match_kw = re.match(r"^(else\s+if|else|if|switch|for|while)\b", head)
-            keyword = (match_kw.group(1) if match_kw else head.split(None, 1)[0]).strip()
-            header, opens_brace, body = rest.partition("{")
-            raw = re.sub(r"^(?:else\s+if|else|if|switch|for|while)\b", "", header.strip()).strip()
-            condition = raw or keyword
-            if keyword in ("if", "else if", "switch"):
-                init_part, semi, cond_part = raw.rpartition(";")
-                if semi:
-                    record(init_part, "main", lineno)
-                    condition = cond_part.strip() or keyword
-                else:
-                    condition = raw or keyword
-                record(condition, "conditional", lineno, condition=condition)
-            else:
-                record(raw, "conditional", lineno, condition=condition)
-            condition_row = None
-            if condition:
-                condition_row = {"line": lineno, "condition": condition, "keyword": keyword}
-                conditions.append(condition_row)
-            if opens_brace:
-                if body:
-                    record(body, "conditional", lineno, condition=condition)
-                depth += rest.count("{") - rest.count("}")
-                if depth > base_depth and condition:
-                    active.append((depth, condition))
-            elif rest.rstrip().endswith(";"):
-                pending = ""
-                pending_row = None
-            else:
-                pending = condition
-                pending_row = condition_row
-            continue
-        current = active[-1][1] if active else ""
-        record(rest, "main" if top else "conditional", lineno, condition=current)
-        depth += rest.count("{") - rest.count("}")
+    _scan_braced_call_plan(lines, conditions, record)
     return {"main": main, "conditional": conditional, "conditions": conditions}
 
 

@@ -72,6 +72,13 @@ def _protected_spans(text: str, width: int) -> list[tuple[int, int]]:
     return merged
 
 
+def _find_break_pos(text: str, start: int, index: int, protected: list[tuple[int, int]]) -> int:
+    for pos in range(index - 1, start - 1, -1):
+        if text[pos] in BREAK_CHARS and not any(s <= pos < e - 1 for s, e in protected):
+            return pos + 1
+    return -1
+
+
 def _wrap(text: str, width: int) -> list[str]:
     """Wrap one text row to the display-column budget without cutting it.
 
@@ -105,18 +112,7 @@ def _wrap(text: str, width: int) -> list[str]:
             while start < length and text[start] in " \t":
                 start += 1
             continue
-        split_at = -1
-        # Break at a clause/identifier delimiter before hard-cutting a token: a method
-        # signature such as `BenchResults.ReadOpDuration()` must wrap at `.` or `(`,
-        # never in the middle of the identifier (`ReadOpDuratio` / `n()`), and a
-        # protected token's internal delimiters are not break points.
-        for pos in range(index - 1, start - 1, -1):
-            if text[pos] not in BREAK_CHARS:
-                continue
-            if any(s <= pos < e - 1 for s, e in protected):
-                continue
-            split_at = pos + 1
-            break
+        split_at = _find_break_pos(text, start, index, protected)
         if split_at > start:
             line = text[start:split_at].rstrip()
             if line:

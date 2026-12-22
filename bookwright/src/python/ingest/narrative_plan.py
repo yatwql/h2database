@@ -149,6 +149,28 @@ def _package_of_file(rel: object, packages: Mapping[str, Mapping]) -> str:
     return best
 
 
+def _cross_package_anchors(packages: Mapping[str, Mapping], paths: list[dict] | None) -> dict[tuple[str, str], str]:
+    cross_anchors: dict[tuple[str, str], str] = {}
+    extra = list(paths or [])
+    package_paths: list[tuple[str, Mapping]] = []
+    for pkg, info in sorted(packages.items()):
+        clean = info if isinstance(info, Mapping) else {}
+        package_paths.extend((str(pkg), r) for r in (clean.get("paths") or []) if isinstance(r, Mapping))
+        package_paths.extend((str(pkg), r) for r in extra if isinstance(r, Mapping) and str(r.get("package") or "") == str(pkg))
+    for source, row in package_paths:
+        if str(row.get("broken_at") or "").strip():
+            continue
+        target = _package_of_file(row.get("sink_rel"), packages)
+        if not target or target == source or target not in packages:
+            continue
+        for step in reversed([dict(s) for s in (row.get("steps") or []) if isinstance(s, Mapping)]):
+            anchor = _path_anchor(step, "anchor")
+            if anchor:
+                cross_anchors.setdefault((source, target), anchor)
+                break
+    return cross_anchors
+
+
 def _layers_diagram(
     packages: Mapping[str, Mapping], paths: list[dict] | None = None
 ) -> dict | None:
@@ -158,29 +180,7 @@ def _layers_diagram(
     node_anchors = {
         str(node["id"]).split(":", 1)[-1]: str(node.get("anchor") or "") for node in nodes
     }
-    cross_anchors: dict[tuple[str, str], str] = {}
-    extra = list(paths or [])
-    package_paths: list[tuple[str, Mapping]] = []
-    for package, info in sorted(packages.items()):
-        clean = info if isinstance(info, Mapping) else {}
-        for row in clean.get("paths") or []:
-            if isinstance(row, Mapping):
-                package_paths.append((str(package), row))
-        for row in extra:
-            if isinstance(row, Mapping) and str(row.get("package") or "") == str(package):
-                package_paths.append((str(package), row))
-    for source, row in package_paths:
-        if str(row.get("broken_at") or "").strip():
-            continue
-        target = _package_of_file(row.get("sink_rel"), packages)
-        if not target or target == source or target not in packages:
-            continue
-        steps = [dict(step) for step in (row.get("steps") or []) if isinstance(step, Mapping)]
-        for step in reversed(steps):
-            anchor = _path_anchor(step, "anchor")
-            if anchor:
-                cross_anchors.setdefault((source, target), anchor)
-                break
+    cross_anchors = _cross_package_anchors(packages, paths)
     profiles = source_model.dependency_profiles(dict(packages))
     edges: list[dict] = []
     for source in sorted(packages):
@@ -266,6 +266,20 @@ def _owner_of_symbol(
     return method_owners.get(text, "")
 
 
+def _unique_method_owners(units: list[dict]) -> dict[str, str]:
+    cands: dict[str, set[str]] = {}
+    for unit in units:
+        name = str(unit.get("name") or "")
+        if not name:
+            continue
+        if source_model.unit_kind(unit) == "function":
+            cands.setdefault(name, set()).add(name)
+        api_lines = unit.get("api_lines") if isinstance(unit.get("api_lines"), dict) else {}
+        for api in [str(x) for x in (unit.get("api") or [])] + [str(x) for x in api_lines]:
+            cands.setdefault(api, set()).add(name)
+    return {k: next(iter(v)) for k, v in cands.items() if len(v) == 1}
+
+
 def _structure_edges(
     package: str,
     clean: Mapping,
@@ -273,22 +287,7 @@ def _structure_edges(
     units: list[dict],
 ) -> list[dict]:
     names = {str(unit.get("name") or "") for unit in units if str(unit.get("name") or "")}
-    owner_candidates: dict[str, set[str]] = {}
-    for unit in units:
-        name = str(unit.get("name") or "")
-        if not name:
-            continue
-        if source_model.unit_kind(unit) == "function":
-            owner_candidates.setdefault(name, set()).add(name)
-        raw_api_lines = unit.get("api_lines")
-        api_lines: dict = raw_api_lines if isinstance(raw_api_lines, dict) else {}
-        api_names = [str(item) for item in (unit.get("api") or [])]
-        api_names.extend(str(item) for item in api_lines)
-        for api in api_names:
-            owner_candidates.setdefault(api, set()).add(name)
-    method_owners = {
-        short: next(iter(owners)) for short, owners in owner_candidates.items() if len(owners) == 1
-    }
+    method_owners = _unique_method_owners(units)
     rows = [_normalise_path(row) for row in (clean.get("paths") or []) if isinstance(row, Mapping)]
     rows.extend(
         row
@@ -302,14 +301,7 @@ def _structure_edges(
         entry = str(row.get("entry") or "").strip()
         if not entry:
             continue
-        owner = _owner_of_symbol(
-            entry,
-            units,
-            names,
-            method_owners,
-            rel=row.get("entry_rel"),
-            line=row.get("entry_line"),
-        )
+        owner = _owner_of_symbol(entry, units, names, method_owners, rel=row.get("entry_rel"), line=row.get("entry_line"))
         if not owner:
             continue
         steps = [dict(step) for step in (row.get("steps") or []) if isinstance(step, Mapping)]
@@ -317,23 +309,9 @@ def _structure_edges(
             call = _step_call(step)
             if not call:
                 continue
-            callee = _owner_of_symbol(
-                call,
-                units,
-                names,
-                method_owners,
-                rel=step.get("rel"),
-                line=step.get("line"),
-            )
+            callee = _owner_of_symbol(call, units, names, method_owners, rel=step.get("rel"), line=step.get("line"))
             if not callee and index == len(steps) - 1:
-                callee = _owner_of_symbol(
-                    str(row.get("sink") or call),
-                    units,
-                    names,
-                    method_owners,
-                    rel=row.get("sink_rel"),
-                    line=row.get("sink_line"),
-                )
+                callee = _owner_of_symbol(str(row.get("sink") or call), units, names, method_owners, rel=row.get("sink_rel"), line=row.get("sink_line"))
             anchor = _path_anchor(step, "anchor")
             if owner and callee and owner != callee and ":" in anchor:
                 key = (owner, callee)
@@ -709,6 +687,23 @@ def _flow_from_core_targets(packages: Mapping[str, Mapping]) -> dict | None:
     return None
 
 
+def _collect_chapter_facts(clean: Mapping[str, Mapping], paths, invariants, failures) -> tuple[list[dict], list[dict], list[dict]]:
+    all_paths = [_normalise_path(r) for r in (paths or []) if isinstance(r, Mapping)]
+    all_inv, all_fail = list(invariants or []), list(failures or [])
+    for name, info in clean.items():
+        scoped = {str(r).replace("\\", "/") for r in (info.get("selected_files") or []) if str(r).strip()}
+        bases = {r.rsplit("/", 1)[-1] for r in scoped}
+        for row in info.get("paths") or []:
+            if not isinstance(row, Mapping):
+                continue
+            if scoped and (er := str(row.get("entry_rel") or row.get("entry_file") or "").replace("\\", "/")) not in scoped and er.rsplit("/", 1)[-1] not in bases:
+                continue
+            all_paths.append({**_normalise_path(row), "package": name})
+        all_inv.extend(dict(r) for r in (info.get("invariants") or []) if isinstance(r, Mapping))
+        all_fail.extend(dict(r) for r in (info.get("failures") or []) if isinstance(r, Mapping))
+    return all_paths, all_inv, all_fail
+
+
 def build_narrative_plan(
     packages: Mapping | None,
     *,
@@ -723,32 +718,7 @@ def build_narrative_plan(
     clean = {
         str(name): info for name, info in (packages or {}).items() if isinstance(info, Mapping)
     }
-    all_paths = [_normalise_path(row) for row in (paths or []) if isinstance(row, Mapping)]
-    all_invariants = list(invariants or [])
-    all_failures = list(failures or [])
-    for name, info in clean.items():
-        scoped = {
-            str(rel).replace("\\", "/")
-            for rel in (info.get("selected_files") or [])
-            if str(rel).strip()
-        }
-        scoped_bases = {rel.rsplit("/", 1)[-1] for rel in scoped}
-        for row in info.get("paths") or []:
-            if not isinstance(row, Mapping):
-                continue
-            if scoped:
-                entry_rel = str(row.get("entry_rel") or row.get("entry_file") or "").replace(
-                    "\\", "/"
-                )
-                if entry_rel not in scoped and entry_rel.rsplit("/", 1)[-1] not in scoped_bases:
-                    continue
-            all_paths.append({**_normalise_path(row), "package": name})
-        all_invariants.extend(
-            dict(row) for row in (info.get("invariants") or []) if isinstance(row, Mapping)
-        )
-        all_failures.extend(
-            dict(row) for row in (info.get("failures") or []) if isinstance(row, Mapping)
-        )
+    all_paths, all_invariants, all_failures = _collect_chapter_facts(clean, paths, invariants, failures)
     preferred = {
         str(api)
         for info in clean.values()

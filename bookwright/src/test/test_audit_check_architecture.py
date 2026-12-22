@@ -462,7 +462,9 @@ class ArchitectureRulesTest(unittest.TestCase):
 
     # -- the real tree ----------------------------------------------------
     def test_the_real_toolchain_satisfies_every_rule(self):
-        code, out = _fixture.run_inproc(_fixture.BOOK_ROOT, "check_architecture.py")
+        with tempfile.TemporaryDirectory() as tmp:
+            book_root = _fixture.build_book(tmp)
+            code, out = _fixture.run_inproc(book_root, "check_architecture.py")
         self.assertEqual(code, 0, out[-600:])
 
 

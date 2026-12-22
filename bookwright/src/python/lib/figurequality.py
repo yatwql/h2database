@@ -525,6 +525,16 @@ METHOD_NODE_RE = re.compile(r"\b[A-Za-z_]\w*\.[A-Za-z_]\w*\(\)")
 BOX_CHARS = frozenset("─│┌┐└┘├┤┬┴┼▶ ")
 
 
+_HONEST_EMPTY_NOTES = (
+    "未记录直接源码调用点",
+    "未记录到项目内跨包调用",
+    "未记录到项目内包依赖",
+    "未记录到项目内包间依赖",
+    "未记录直接调用边",
+    "未记录到可解析的生产调用路径",
+)
+
+
 def _diagram_edges_violations(chapter: str, block: str) -> list[dict]:
     out: list[dict] = []
     is_flow = "主路径与条件分支" in block or "条件/失败分支" in block
@@ -570,17 +580,7 @@ def _diagram_edges_violations(chapter: str, block: str) -> list[dict]:
         r"│[^│\n]*[A-Za-z0-9_]\s*│[^\n]*\n[^\n]*│\s*[a-z][A-Za-z0-9_]*\(\)\s*│", block
     ):
         add("diagram-label-truncated", "节点标签在词中断行/截断")
-    honest_empty = any(
-        note in block
-        for note in (
-            "未记录直接源码调用点",
-            "未记录到项目内跨包调用",
-            "未记录到项目内包依赖",
-            "未记录到项目内包间依赖",
-            "未记录直接调用边",
-            "未记录到可解析的生产调用路径",
-        )
-    )
+    honest_empty = any(note in block for note in _HONEST_EMPTY_NOTES)
     if (
         "▶" not in block
         and block.count("┌") >= 2

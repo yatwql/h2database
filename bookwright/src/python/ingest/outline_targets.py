@@ -64,166 +64,118 @@ def _core_unit_owner_for(pkg_info: Mapping, symbol: str, rel: str, line: int) ->
     return head if head in names else ""
 
 
-def core_mechanism_targets(
-    pkgs_sorted: list,
-    *,
-    limit: int = 10,
-    excerpt_fn: Callable[[str, str], str] | None = None,
-) -> list[dict]:
-    """Core mechanism methods a chapter must explain step by step.
+def _new_target(pkg, owner, method, symbol, anchor, unit, *, public: bool, fallback: bool = False) -> dict:
+    row = {
+        "package": str(pkg), "owner": owner, "method": method, "symbol": symbol,
+        "anchor": anchor, "paths": 0, "sinks": [],
+        "importance": float(unit.get("importance") or 0.0), "lines": int(unit.get("lines") or 0),
+        "public": public,
+    }
+    if fallback:
+        row["fallback"] = True
+    return row
 
-    Derived from the chapter's selected units, their public methods and the resolved
-    call-path endpoints/steps: allocation, release, read/write, split/rebalance/spill,
-    commit/rollback and other verbs in the shared vocabulary. Each core type keeps at
-    least one entry before the remaining slots are filled by rank.
-    """
-    candidates: dict[tuple[str, str, str], dict] = {}
-    path_rows_by_owner: dict[tuple[str, str, str], list[dict]] = {}
-    seen_path_rows: dict[tuple[str, str, str], set[tuple]] = {}
-    owner_entries: dict[tuple[str, str], list[str]] = {}
-    for pkg, info in pkgs_sorted:
-        if not isinstance(info, Mapping):
+
+def _collect_pkg_path_targets(pkg, info, units, unit_names, owner_entries, seen_path_rows, path_rows_by_owner, candidates) -> None:
+    for raw in info.get("paths") or []:
+        if not isinstance(raw, Mapping) or _core_is_test_rel(raw.get("entry_rel")):
             continue
-        units = source_model.substantive_units(dict(info), units_key="key_classes")
-        unit_names = {str(unit.get("name") or "") for unit in units}
-        for raw in info.get("paths") or []:
-            if not isinstance(raw, Mapping) or _core_is_test_rel(raw.get("entry_rel")):
+        if str(raw.get("broken_at") or "").strip():
+            continue
+        for field in ("entry", "sink"):
+            symbol = str(raw.get(field) or "").strip()
+            if not symbol:
                 continue
-            if str(raw.get("broken_at") or "").strip():
+            short = symbol.rsplit(".", 1)[-1]
+            rel = _core_norm_rel(raw.get(f"{field}_rel"))
+            try:
+                lineno = int(raw.get(f"{field}_line") or 0)
+            except (TypeError, ValueError):
+                lineno = 0
+            owner = _core_unit_owner_for(info, symbol, rel, lineno)
+            if not owner or owner not in unit_names:
                 continue
-            for field in ("entry", "sink"):
-                symbol = str(raw.get(field) or "").strip()
-                if not symbol:
-                    continue
-                short = symbol.rsplit(".", 1)[-1]
-                rel = _core_norm_rel(raw.get(f"{field}_rel"))
-                try:
-                    lineno = int(raw.get(f"{field}_line") or 0)
-                except (TypeError, ValueError):
-                    lineno = 0
-                owner = _core_unit_owner_for(info, symbol, rel, lineno)
-                if not owner or owner not in unit_names:
-                    continue
-                owner_key = (str(pkg), owner)
-                if field == "entry":
-                    entries = owner_entries.setdefault(owner_key, [])
-                    if short and short not in entries:
-                        entries.append(short)
-                path_key = (str(pkg), owner, short)
-                signature = (
-                    raw.get("entry"),
-                    raw.get("entry_line"),
-                    raw.get("sink"),
-                    raw.get("sink_line"),
+            owner_key = (str(pkg), owner)
+            if field == "entry":
+                entries = owner_entries.setdefault(owner_key, [])
+                if short and short not in entries:
+                    entries.append(short)
+            path_key = (str(pkg), owner, short)
+            signature = (
+                raw.get("entry"),
+                raw.get("entry_line"),
+                raw.get("sink"),
+                raw.get("sink_line"),
+            )
+            if signature not in seen_path_rows.setdefault(path_key, set()):
+                seen_path_rows[path_key].add(signature)
+                path_rows_by_owner.setdefault(path_key, []).append(dict(raw))
+            if not mechanism_dossier.is_core_mechanism(short):
+                continue
+            anchor = _core_anchor(rel, lineno)
+            full = symbol if "." in symbol else (f"{owner}.{short}" if owner else short)
+            key = (str(pkg), owner, short)
+            row = candidates.get(key)
+            if row is None:
+                unit = next(
+                    (u for u in units if str(u.get("name") or "") == owner),
+                    {},
                 )
-                if signature not in seen_path_rows.setdefault(path_key, set()):
-                    seen_path_rows[path_key].add(signature)
-                    path_rows_by_owner.setdefault(path_key, []).append(dict(raw))
-                if not mechanism_dossier.is_core_mechanism(short):
-                    continue
-                anchor = _core_anchor(rel, lineno)
-                full = symbol if "." in symbol else (f"{owner}.{short}" if owner else short)
-                key = (str(pkg), owner, short)
-                row = candidates.get(key)
-                if row is None:
-                    unit = next(
-                        (u for u in units if str(u.get("name") or "") == owner),
-                        {},
-                    )
-                    row = {
-                        "package": str(pkg),
-                        "owner": owner,
-                        "method": short,
-                        "symbol": full,
-                        "anchor": anchor,
-                        "paths": 0,
-                        "sinks": [],
-                        "importance": float(unit.get("importance") or 0.0),
-                        "lines": int(unit.get("lines") or 0),
-                        "public": bool(
-                            short in (unit.get("api") or [])
-                            or short in (unit.get("api_lines") or {})
-                        ),
-                    }
-                    candidates[key] = row
-                if raw.get("entry") and str(raw.get("entry")).rsplit(".", 1)[-1] == short:
-                    row["anchor"] = row["anchor"] or anchor
-                row["paths"] += 1
-                sink = str(raw.get("sink") or "")
-                if sink and sink not in row["sinks"]:
-                    row["sinks"].append(sink)
-        for unit in units:
-            owner = str(unit.get("name") or "")
-            if not owner:
+                row = _new_target(pkg, owner, short, full, anchor, unit, public=bool(short in (unit.get("api") or []) or short in (unit.get("api_lines") or {})))
+                candidates[key] = row
+            if raw.get("entry") and str(raw.get("entry")).rsplit(".", 1)[-1] == short:
+                row["anchor"] = row["anchor"] or anchor
+            row["paths"] += 1
+            sink = str(raw.get("sink") or "")
+            if sink and sink not in row["sinks"]:
+                row["sinks"].append(sink)
+
+
+def _collect_pkg_unit_targets(pkg, units, owner_entries, candidates) -> None:
+    for unit in units:
+        owner = str(unit.get("name") or "")
+        if not owner:
+            continue
+        raw_api_lines = unit.get("api_lines")
+        api_lines_map: dict = dict(raw_api_lines) if isinstance(raw_api_lines, dict) else {}
+        all_apis = [str(item) for item in (unit.get("api") or [])]
+        all_apis.extend(str(item) for item in api_lines_map)
+        for api in all_apis:
+            if not mechanism_dossier.is_core_mechanism(api):
                 continue
-            raw_api_lines = unit.get("api_lines")
-            api_lines_map: dict = dict(raw_api_lines) if isinstance(raw_api_lines, dict) else {}
-            all_apis = [str(item) for item in (unit.get("api") or [])]
-            all_apis.extend(str(item) for item in api_lines_map)
-            for api in all_apis:
-                if not mechanism_dossier.is_core_mechanism(api):
-                    continue
+            rel = _core_norm_rel(unit.get("rel") or unit.get("file"))
+            found_line = api_lines_map[api] if api in api_lines_map else None
+            lineno = _int(found_line or unit.get("line"))
+            key = (str(pkg), owner, api)
+            if key in candidates:
+                candidates[key]["public"] = True
+                candidates[key]["anchor"] = candidates[key]["anchor"] or _core_anchor(
+                    rel, lineno
+                )
+                continue
+            candidates[key] = _new_target(pkg, owner, api, f"{owner}.{api}", _core_anchor(rel, lineno), unit, public=True)
+        # Every core type keeps at least one target even when no verb-named method exists.
+        if not any(
+            pkg_key == str(pkg) and owner_key == owner
+            for pkg_key, owner_key, _method in candidates
+        ):
+            fallback = next(iter(owner_entries.get((str(pkg), owner)) or []), "")
+            if not fallback:
+                apis = all_apis
+                fallback = (
+                    apis[0]
+                    if apis
+                    else (owner if str(unit.get("kind") or "") == "function" else "")
+                )
+            if fallback:
                 rel = _core_norm_rel(unit.get("rel") or unit.get("file"))
-                found_line = api_lines_map[api] if api in api_lines_map else None
-                try:
-                    decl_line = unit["line"] if "line" in unit else 0
-                    lineno = int(found_line or decl_line or 0)
-                except (TypeError, ValueError):
-                    lineno = 0
-                key = (str(pkg), owner, api)
-                if key in candidates:
-                    candidates[key]["public"] = True
-                    candidates[key]["anchor"] = candidates[key]["anchor"] or _core_anchor(
-                        rel, lineno
-                    )
-                    continue
-                candidates[key] = {
-                    "package": str(pkg),
-                    "owner": owner,
-                    "method": api,
-                    "symbol": f"{owner}.{api}",
-                    "anchor": _core_anchor(rel, lineno),
-                    "paths": 0,
-                    "sinks": [],
-                    "importance": float(unit.get("importance") or 0.0),
-                    "lines": int(unit.get("lines") or 0),
-                    "public": True,
-                }
-            # Every core type keeps at least one target even when no verb-named method exists.
-            if not any(
-                pkg_key == str(pkg) and owner_key == owner
-                for pkg_key, owner_key, _method in candidates
-            ):
-                fallback = next(iter(owner_entries.get((str(pkg), owner)) or []), "")
-                if not fallback:
-                    apis = all_apis
-                    fallback = (
-                        apis[0]
-                        if apis
-                        else (owner if str(unit.get("kind") or "") == "function" else "")
-                    )
-                if fallback:
-                    rel = _core_norm_rel(unit.get("rel") or unit.get("file"))
-                    found_line = api_lines_map.get(fallback)
-                    try:
-                        decl_line = unit["line"] if "line" in unit else 0
-                        lineno = int(found_line or decl_line or 0)
-                    except (TypeError, ValueError):
-                        lineno = 0
-                    symbol = fallback if fallback == owner else f"{owner}.{fallback}"
-                    candidates[(str(pkg), owner, fallback)] = {
-                        "package": str(pkg),
-                        "owner": owner,
-                        "method": fallback,
-                        "symbol": symbol,
-                        "anchor": _core_anchor(rel, lineno),
-                        "paths": 0,
-                        "sinks": [],
-                        "importance": float(unit.get("importance") or 0.0),
-                        "lines": int(unit.get("lines") or 0),
-                        "public": fallback in all_apis,
-                        "fallback": True,
-                    }
+                found_line = api_lines_map.get(fallback)
+                lineno = _int(found_line or unit.get("line"))
+                symbol = fallback if fallback == owner else f"{owner}.{fallback}"
+                candidates[(str(pkg), owner, fallback)] = _new_target(pkg, owner, fallback, symbol, _core_anchor(rel, lineno), unit, public=fallback in all_apis, fallback=True)
+
+
+def _backfill_demand_targets(pkgs_sorted, demand, candidates) -> None:
     demand = write_checks.core_method_demand(
         {str(pkg): info for pkg, info in pkgs_sorted if isinstance(info, dict)}
     )
@@ -236,16 +188,7 @@ def core_mechanism_targets(
         for method in demand:
             if any(row["method"] == method for row in candidates.values()):
                 continue
-            unit = next(
-                (
-                    item
-                    for item in units
-                    if item.get("name") == method
-                    or method in (item.get("api") or [])
-                    or method in (item.get("api_lines") or {})
-                ),
-                None,
-            )
+            unit = next((i for i in units if i.get("name") == method or method in (i.get("api") or []) or method in (i.get("api_lines") or {})), None)
             entry_line = 0
             entry_rel = ""
             if unit is None:
@@ -276,21 +219,15 @@ def core_mechanism_targets(
             api_map: dict = dict(raw_lines) if isinstance(raw_lines, dict) else {}
             lineno = entry_line or _int(api_map.get(method)) or _int(unit.get("line"))
             symbol = method if method == owner else f"{owner}.{method}"
-            candidates.setdefault(
-                (str(pkg), owner, method),
-                {
-                    "package": str(pkg),
-                    "owner": owner,
-                    "method": method,
-                    "symbol": symbol,
-                    "anchor": _core_anchor(rel, lineno),
-                    "paths": 0,
-                    "sinks": [],
-                    "importance": float(unit.get("importance") or 0.0),
-                    "lines": _int(unit.get("lines")),
-                    "public": method in (unit.get("api") or []) or method in api_map,
-                },
-            )
+            candidates.setdefault((str(pkg), owner, method), {
+                "package": str(pkg), "owner": owner, "method": method, "symbol": symbol,
+                "anchor": _core_anchor(rel, lineno), "paths": 0, "sinks": [],
+                "importance": float(unit.get("importance") or 0.0), "lines": _int(unit.get("lines")),
+                "public": method in (unit.get("api") or []) or method in api_map,
+            })
+
+
+def _rank_and_select_targets(candidates, path_rows_by_owner, demand, limit, excerpt_fn) -> list[dict]:
     rows = list(candidates.values())
     for row in rows:
         paths = path_rows_by_owner.get((row["package"], row["owner"], row["method"])) or []
@@ -321,16 +258,7 @@ def core_mechanism_targets(
         lookup = excerpt_fn or _core_method_excerpt
         body = lookup(row["symbol"], row["anchor"]) or ""
         row["body_analysis"] = mechanism_dossier.analyze_body(body, row["anchor"], limit=10)
-    rows.sort(
-        key=lambda row: (
-            -int(row.get("rank") or 0),
-            -float(row.get("importance") or 0.0),
-            -int(row.get("paths") or 0),
-            -int(row.get("lines") or 0),
-            str(row.get("owner") or ""),
-            str(row.get("method") or ""),
-        )
-    )
+    rows.sort(key=lambda r: (-int(r.get("rank") or 0), -float(r.get("importance") or 0.0), -int(r.get("paths") or 0), -int(r.get("lines") or 0), str(r.get("owner") or ""), str(r.get("method") or "")))
     cap = max(1, int(limit))
     selected: list[dict] = []
     seen_owners: set[tuple[str, str]] = set()
@@ -357,6 +285,29 @@ def core_mechanism_targets(
             break
     return selected
 
+
+
+def core_mechanism_targets(
+    pkgs_sorted: list,
+    *,
+    limit: int = 10,
+    excerpt_fn: Callable[[str, str], str] | None = None,
+) -> list[dict]:
+    """Core mechanism methods a chapter must explain step by step."""
+    candidates: dict[tuple[str, str, str], dict] = {}
+    path_rows_by_owner: dict[tuple[str, str, str], list[dict]] = {}
+    seen_path_rows: dict[tuple[str, str, str], set[tuple]] = {}
+    owner_entries: dict[tuple[str, str], list[str]] = {}
+    for pkg, info in pkgs_sorted:
+        if not isinstance(info, Mapping):
+            continue
+        units = source_model.substantive_units(dict(info), units_key="key_classes")
+        unit_names = {str(unit.get("name") or "") for unit in units}
+        _collect_pkg_path_targets(pkg, info, units, unit_names, owner_entries, seen_path_rows, path_rows_by_owner, candidates)
+        _collect_pkg_unit_targets(pkg, units, owner_entries, candidates)
+    demand = write_checks.core_method_demand({str(p): i for p, i in pkgs_sorted if isinstance(i, dict)})
+    _backfill_demand_targets(pkgs_sorted, demand, candidates)
+    return _rank_and_select_targets(candidates, path_rows_by_owner, demand, limit, excerpt_fn)
 
 def core_mechanism_terms(core_mechanisms: list[dict]) -> tuple[list[str], list[str]]:
     """Symbol and anchor whitelist terms for the chapter's core mechanism targets."""

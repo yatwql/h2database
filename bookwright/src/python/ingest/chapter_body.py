@@ -393,6 +393,24 @@ def _chapter_figures(cn: int, ctx: dict) -> list[str]:
     return out
 
 
+def _chapter_facts(
+    cn: int, packages: dict, top_pkg: str, top_info: dict,
+    total_lines: int, dep_head: str, dep_is_internal: bool,
+) -> tuple[dict, dict]:
+    sig = "、".join(list(packages)[:3]) or "—"
+    toplines = f"{top_info.get('lines', 0):,}"
+    facts = {
+        "num": cn, "pkgs": len(packages), "lines": f"{total_lines:,}",
+        "top": top_pkg, "toplines": toplines, "sig": sig,
+        "pkgcount": len(packages), "rows": min(len(packages) * 3, 20),
+        "take": int(_generation().get("max_classes_per_package", 6)),
+        "others": max(0, len(packages) - 1), "files": top_info.get("files", 0),
+        "dep": dep_head, "dep_scope": "项目内" if dep_is_internal else "外部/标准库",
+    }
+    intro = {"num": cn, "pkgs": len(packages), "lines": f"{total_lines:,}", "toplines": toplines, "sig": sig, "top": next(iter(packages), "—")}
+    return facts, intro
+
+
 def _chapter_context(
     cn: int,
     packages: dict,
@@ -413,29 +431,7 @@ def _chapter_context(
     internal_deps = internal_dependencies(top_info)
     dep_head = next(iter(internal_deps), "—")
     dep_is_internal = bool(internal_deps)
-    facts = {
-        "num": cn,
-        "pkgs": len(packages),
-        "lines": f"{total_lines:,}",
-        "top": top_pkg,
-        "toplines": f"{top_info.get('lines', 0):,}",
-        "sig": "、".join(list(packages)[:3]) or "—",
-        "pkgcount": len(packages),
-        "rows": min(len(packages) * 3, 20),
-        "take": int(_generation().get("max_classes_per_package", 6)),
-        "others": max(0, len(packages) - 1),
-        "files": top_info.get("files", 0),
-        "dep": dep_head,
-        "dep_scope": "项目内" if dep_is_internal else "外部/标准库",
-    }
-    facts_intro = {
-        "num": cn,
-        "pkgs": len(packages),
-        "lines": f"{total_lines:,}",
-        "toplines": f"{top_info.get('lines', 0):,}",
-        "sig": "、".join(list(packages)[:3]) or "—",
-        "top": next(iter(packages), "—"),
-    }
+    facts, facts_intro = _chapter_facts(cn, packages, top_pkg, top_info, total_lines, dep_head, dep_is_internal)
     return {
         "cn": cn,
         "packages": packages,

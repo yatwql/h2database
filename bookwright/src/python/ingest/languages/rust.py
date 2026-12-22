@@ -521,6 +521,29 @@ def _call_label(path: str, name: str) -> str:
     return name
 
 
+def _collect_calls(code: str, declarations: list[tuple[int, str]], rel: str) -> list[dict]:
+    starts = _line_starts(code)
+    seen: set[tuple[str, int, str]] = set()
+    out: list[dict] = []
+    for call in CALL_RE.finditer(code):
+        label = _call_label(call.group(1), call.group("name"))
+        if not label:
+            continue
+        lineno = _line_of(starts, call.start("name"))
+        entry, entry_line = "", 0
+        for decl_line, decl_name in declarations:
+            if decl_line > lineno:
+                break
+            entry, entry_line = decl_name, decl_line
+        if not entry or label == entry or ("." in label and label.split(".", 1)[0] == entry):
+            continue
+        key = (entry, lineno, label)
+        if key not in seen:
+            seen.add(key)
+            out.append({"entry": entry, "entry_line": entry_line, "call": label, "line": lineno, "rel": rel})
+    return out
+
+
 def _facts(
     text: str, code: str, comments: list, rel: str
 ) -> tuple[list[dict], list[dict], list[dict]]:
@@ -555,37 +578,7 @@ def _facts(
                     "line": lineno,
                 }
             )
-    starts = _line_starts(code)
-    seen_calls: set[tuple[str, int, str]] = set()
-    for call in CALL_RE.finditer(code):
-        path = call.group(1)
-        name = call.group("name")
-        label = _call_label(path, name)
-        if not label:
-            continue
-        lineno = _line_of(starts, call.start("name"))
-        entry, entry_line = "", 0
-        for declared_line, declared_name in declarations:
-            if declared_line > lineno:
-                break
-            entry, entry_line = declared_name, declared_line
-        if not entry or label == entry:
-            continue
-        if "." in label and label.split(".", 1)[0] == entry:
-            continue
-        key = (entry, lineno, label)
-        if key in seen_calls:
-            continue
-        seen_calls.add(key)
-        calls.append(
-            {
-                "entry": entry,
-                "entry_line": entry_line,
-                "call": label,
-                "line": lineno,
-                "rel": rel,
-            }
-        )
+    calls = _collect_calls(code, declarations, rel)
     invariants.extend(comment_invariants(comments, rel, INVARIANT_WORDS))
     invariants.sort(key=lambda row: row["line"])
     return failures, invariants, calls
