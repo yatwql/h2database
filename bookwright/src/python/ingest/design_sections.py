@@ -286,6 +286,38 @@ def _evidence_path_steps(raw: Mapping) -> list[dict]:
     return steps
 
 
+def _evidence_path_record(pkg: str, raw: Mapping) -> tuple[tuple, dict] | None:
+    entry = str(raw.get("entry") or "").strip()
+    sink = str(raw.get("sink") or "").strip()
+    if not entry or not sink:
+        return None
+    entry_anchor = _anchor(raw.get("entry_rel"), raw.get("entry_line")) or "无源码坐标"
+    sink_anchor = _anchor(raw.get("sink_rel"), raw.get("sink_line")) or "无源码坐标"
+    steps = _evidence_path_steps(raw)
+    hops = max(0, _int(raw.get("hops")))
+    key = (
+        pkg,
+        entry,
+        entry_anchor,
+        sink,
+        sink_anchor,
+        hops,
+        tuple((s["call"], s["anchor"]) for s in steps),
+    )
+    row = {
+        "package": pkg,
+        "entry": entry,
+        "entry_rel": raw.get("entry_rel"),
+        "entry_anchor": entry_anchor,
+        "sink": sink,
+        "sink_rel": raw.get("sink_rel"),
+        "sink_anchor": sink_anchor,
+        "hops": hops,
+        "steps": steps,
+    }
+    return key, row
+
+
 def _evidence_paths(
     pkgs_sorted: list, limit: int, selected_files: set[str] | None = None
 ) -> list[dict]:
@@ -304,31 +336,14 @@ def _evidence_paths(
                 or _path_in_files(raw.get("sink_rel"), selected_files)
             ):
                 continue
-            entry = str(raw.get("entry") or "").strip()
-            sink = str(raw.get("sink") or "").strip()
-            if not entry or not sink:
+            record = _evidence_path_record(pkg, raw)
+            if record is None:
                 continue
-            entry_anchor = _anchor(raw.get("entry_rel"), raw.get("entry_line")) or "无源码坐标"
-            sink_anchor = _anchor(raw.get("sink_rel"), raw.get("sink_line")) or "无源码坐标"
-            steps = _evidence_path_steps(raw)
-            hops = max(0, _int(raw.get("hops")))
-            key = (pkg, entry, entry_anchor, sink, sink_anchor, hops, tuple((s["call"], s["anchor"]) for s in steps))
+            key, row = record
             if key in seen:
                 continue
             seen.add(key)
-            rows.append(
-                {
-                    "package": pkg,
-                    "entry": entry,
-                    "entry_rel": raw.get("entry_rel"),
-                    "entry_anchor": entry_anchor,
-                    "sink": sink,
-                    "sink_rel": raw.get("sink_rel"),
-                    "sink_anchor": sink_anchor,
-                    "hops": hops,
-                    "steps": steps,
-                }
-            )
+            rows.append(row)
     rows.sort(
         key=lambda row: (
             -row["hops"],

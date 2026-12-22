@@ -30,7 +30,17 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from lib import _config, _deps, _errors, _fsutil, _mdutil, _sourceclass, book_claims, figurequality
+from lib import (
+    _config,
+    _deps,
+    _errors,
+    _fsutil,
+    _mdutil,
+    _prose_rules,
+    _sourceclass,
+    book_claims,
+    figurequality,
+)
 from lib._llm_contract import BOILERPLATE_PATTERNS, UNIVERSAL_CLEANUP_RE
 
 DATA_KINDS = frozenset({"const", "constant", "var", "variable", "val", "static", "field"})
@@ -652,10 +662,11 @@ def _flush_paragraph(paragraphs: list[str], chapter: str, violations: list[dict]
         piece = sentence.strip()
         if not piece:
             continue
-        if re.fullmatch(r"(?:得到|返回|传入|指向|调用|落入|转为)\s+[A-Za-z_]\w*[.。]", piece):
+        fragment = _prose_rules.sentence_fragment_code(piece)
+        if fragment == "action":
             _add(violations, "truncated-sentence", chapter, f"半句截断：{piece[:60]}")
             return True
-        if len(piece) <= 24 and re.match(r"^是[^，。；]{1,20}[。]$", piece):
+        if fragment == "subjectless":
             _add(violations, "truncated-sentence", chapter, f"无主语残句：{piece[:60]}")
             return True
     return False
