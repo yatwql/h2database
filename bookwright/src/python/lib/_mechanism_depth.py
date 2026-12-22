@@ -112,18 +112,20 @@ def _select_required_methods(unit_meta, owner_entries, unit_methods) -> list[str
         weight = 3 if parts & strong else 2
         return (-weight, -count, method)
 
-    first: list[str] = []
-    second: list[str] = []
+    ranked_groups: list[list[str]] = []
     for _key, methods in sorted(unit_methods.items()):
         ranked = sorted(methods, key=lambda name: rank(name, methods[name]))
-        if not ranked:
-            continue
-        first.append(ranked[0])
-        second.extend(ranked[1:2])
+        if ranked:
+            ranked_groups.append(ranked)
     required: list[str] = []
-    for name in [*first, *second]:
-        if name not in required:
-            required.append(name)
+    depth = 0
+    while len(required) < 10 and any(depth < len(group) for group in ranked_groups):
+        for group in ranked_groups:
+            if depth < len(group) and group[depth] not in required:
+                required.append(group[depth])
+                if len(required) >= 10:
+                    break
+        depth += 1
     return required[:10]
 
 
@@ -164,6 +166,9 @@ def core_method_demand(packages: dict) -> list[str]:
             raw_lines = unit.get("api_lines")
             if isinstance(raw_lines, dict):
                 apis.extend(str(item) for item in raw_lines)
+            raw_methods = unit.get("method_lines")
+            if isinstance(raw_methods, dict):
+                apis.extend(str(item) for item in raw_methods)
             if kind in ("function", "func", "fn") and is_core_mechanism(name):
                 apis.append(name)
             unique_apis: list[str] = []

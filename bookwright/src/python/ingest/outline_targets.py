@@ -138,8 +138,15 @@ def _collect_pkg_unit_targets(pkg, units, owner_entries, candidates) -> None:
             continue
         raw_api_lines = unit.get("api_lines")
         api_lines_map: dict = dict(raw_api_lines) if isinstance(raw_api_lines, dict) else {}
+        raw_methods = unit.get("method_lines")
+        if isinstance(raw_methods, dict):
+            for method_name, method_line in raw_methods.items():
+                api_lines_map.setdefault(str(method_name), method_line)
         all_apis = [str(item) for item in (unit.get("api") or [])]
-        all_apis.extend(str(item) for item in api_lines_map)
+        if isinstance(raw_api_lines, dict):
+            all_apis.extend(str(item) for item in raw_api_lines)
+        if isinstance(raw_methods, dict):
+            all_apis.extend(str(item) for item in raw_methods)
         for api in all_apis:
             if not mechanism_dossier.is_core_mechanism(api):
                 continue
@@ -188,7 +195,17 @@ def _backfill_demand_targets(pkgs_sorted, demand, candidates) -> None:
         for method in demand:
             if any(row["method"] == method for row in candidates.values()):
                 continue
-            unit = next((i for i in units if i.get("name") == method or method in (i.get("api") or []) or method in (i.get("api_lines") or {})), None)
+            unit = next(
+                (
+                    i
+                    for i in units
+                    if i.get("name") == method
+                    or method in (i.get("api") or [])
+                    or method in (i.get("api_lines") or {})
+                    or method in (i.get("method_lines") or {})
+                ),
+                None,
+            )
             entry_line = 0
             entry_rel = ""
             if unit is None:
@@ -217,6 +234,9 @@ def _backfill_demand_targets(pkgs_sorted, demand, candidates) -> None:
             rel = entry_rel or _core_norm_rel(unit.get("rel") or unit.get("file"))
             raw_lines = unit.get("api_lines")
             api_map: dict = dict(raw_lines) if isinstance(raw_lines, dict) else {}
+            raw_methods = unit.get("method_lines")
+            if isinstance(raw_methods, dict):
+                api_map.setdefault(str(method), raw_methods.get(method))
             lineno = entry_line or _int(api_map.get(method)) or _int(unit.get("line"))
             symbol = method if method == owner else f"{owner}.{method}"
             candidates.setdefault((str(pkg), owner, method), {

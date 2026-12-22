@@ -293,6 +293,7 @@ def _go_units(
                 summary=_doc_summary(text, comments, lineno, summary),
                 api=sorted(exported_methods) if kind == "type" else [],
                 api_lines=dict(sorted(exported_methods.items())) if kind == "type" else {},
+                method_lines=dict(sorted(package_methods.items())) if kind == "type" else {},
                 rel=rel,
                 line=lineno,
             )

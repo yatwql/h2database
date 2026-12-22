@@ -72,6 +72,7 @@ class Unit:
     summary: str = ""
     api: list[str] = field(default_factory=list)
     api_lines: dict[str, int] = field(default_factory=dict)
+    method_lines: dict[str, int] = field(default_factory=dict)
     rel: str = ""
     line: int = 0
 
@@ -89,6 +90,11 @@ class Unit:
             "public_methods": len(api),
             "api": api,
             "api_lines": dict(sorted(self.api_lines.items())),
+            **(
+                {"method_lines": dict(sorted(self.method_lines.items()))}
+                if self.method_lines
+                else {}
+            ),
         }
 
 

@@ -304,6 +304,11 @@ def _class_rows(classes: list[dict], paths: list[dict] | None = None) -> list[di
             "rel": c.get("rel", ""),
             "api": c.get("api", []),
             "api_lines": c.get("api_lines", {}),
+            **(
+                {"method_lines": dict(c.get("method_lines") or {})}
+                if c.get("method_lines")
+                else {}
+            ),
         }
         for c in ranked[:8]
     ]
@@ -336,6 +341,11 @@ def _overview_unit(unit: dict, package: str) -> dict:
         "file": _norm_path(unit.get("file")),
         "api": [str(item) for item in (unit.get("api") or [])],
         "api_lines": dict(unit.get("api_lines") or {}),
+        **(
+            {"method_lines": dict(unit.get("method_lines") or {})}
+            if unit.get("method_lines")
+            else {}
+        ),
         "importance": round(float(unit.get("importance") or 0.0), 4),
     }
 
