@@ -88,6 +88,7 @@ bookwright/docs/managements/        # 管理文档；总索引在 bookwright/REA
 
 | 文件 | 作用 |
 | --- | --- |
+| `arch_wiring.py` | Wiring and script-name checks for `check_architecture`. |
 | `balance.py` | Balance metrics for the manuscript: how evenly the body files divide. |
 | `asset_orphans.py` | 孤儿图片资产：资产目录里没有任何图片行认领的文件。 |
 | `book_quality.py` | Book-level quality metrics for a generated manuscript. |
@@ -161,6 +162,7 @@ bookwright/docs/managements/        # 管理文档；总索引在 bookwright/REA
 
 | 文件 | 作用 |
 | --- | --- |
+| `actions_dispatch.py` | `core.actions` 内部动作分发助手（build/snapshot 路由），拆出以守住 `file_length`。 |
 | `__init__.py` |  |
 | `actions.py` | Shared actions for the CLI, TUI and Web entry points; LLM ingest modes end with the bounded longform review pass and expose `longform-review`. |
 | `source_sync.py` | 源码更新后的手稿同步后置阶段：摘录重定位、图 `源：/省略：` 应用、术语表刷新与 `figure_facts`/`content_depth`/`source_refs` 汇总，无源码树跳过，未决项统一报告。 |
@@ -198,6 +200,9 @@ bookwright/docs/managements/        # 管理文档；总索引在 bookwright/REA
 
 | 文件 | 作用 |
 | --- | --- |
+| `chapter_body_tail.py` | `chapter_body` 拆出的深读与本章小结/Tail 小节构造器。 |
+| `design_excerpts.py` | `design_sections` 与章节渲染共用的有界源码摘录（16 行封顶、去重键与摘录块）。 |
+| `outline_targets.py` | 提纲章节的核心机制目标选择与白名单派生。 |
 | `api_sections.py` | §3 of a chapter body: the API table, the type list, the per-class guide, the complete public-API coordinate index from `api_surface` and the complete public substantive unit index from `unit_surface`. |
 | `back_glossary.py` | Deterministic bounded glossary generation from outline package/unit/API evidence and chapter text: Chinese factual definitions (kind/declaration/span/public entries/summary), `Type.method` terms, per-chapter floor satisfied from `glossary_min_entries`, merging without clobbering user-authored entries. |
 | `back_index.py` | Deterministic hierarchical `back/index.md` generation from chapter headings and outline packages/units/APIs: letter-grouped main entries, API sub-entries, resolving `参见：` links, idempotent marker block preserving user-authored entries. |
@@ -230,6 +235,7 @@ bookwright/docs/managements/        # 管理文档；总索引在 bookwright/REA
 
 | 文件 | 作用 |
 | --- | --- |
+| `_java_lex.py` | Java 源码词法扫描、注释/javadoc 与断言提取助手。 |
 | `__init__.py` | Language analyzers: one module per supported source language. |
 | `_base.py` | Language-agnostic contract for source digests. |
 | `_syntax.py` | Shared lexical building blocks for the language analyzers. |
@@ -244,6 +250,7 @@ bookwright/docs/managements/        # 管理文档；总索引在 bookwright/REA
 
 | 文件 | 作用 |
 | --- | --- |
+| `_mechanism_depth.py` | 核心机制方法需求清单与正文机制深度判定。 |
 | `__init__.py` | Shared infrastructure for the books toolchain. |
 | `svgfigures.py` | 图的第二个渲染器：把 ASCII 图渲染成自足的 SVG 文本（一行一个 `<text>` 运行，CJK 记两格）。 |
 | `_paths.py` | `[paths]` 的解析与越界判定（书根内或树内），`PathPlan` 由 `Config` 继承。 |
