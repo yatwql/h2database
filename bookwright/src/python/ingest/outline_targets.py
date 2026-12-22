@@ -182,6 +182,25 @@ def _collect_pkg_unit_targets(pkg, units, owner_entries, candidates) -> None:
                 candidates[(str(pkg), owner, fallback)] = _new_target(pkg, owner, fallback, symbol, _core_anchor(rel, lineno), unit, public=fallback in all_apis, fallback=True)
 
 
+def _path_unit_for_method(info, units, method):
+    for raw in info.get("paths") or []:
+        if not isinstance(raw, Mapping):
+            continue
+        for field in ("entry", "sink"):
+            if str(raw.get(field) or "").rsplit(".", 1)[-1] != method:
+                continue
+            symbol = str(raw.get(field) or "")
+            rel = _core_norm_rel(raw.get(f"{field}_rel"))
+            line = _int(raw.get(f"{field}_line"))
+            owner = _core_unit_owner_for(info, symbol, rel, line)
+            unit = next(
+                (item for item in units if str(item.get("name") or "") == owner), None
+            )
+            if unit is not None:
+                return unit, rel, line
+    return None, "", 0
+
+
 def _backfill_demand_targets(pkgs_sorted, demand, candidates) -> None:
     demand = write_checks.core_method_demand(
         {str(pkg): info for pkg, info in pkgs_sorted if isinstance(info, dict)}
@@ -206,34 +225,14 @@ def _backfill_demand_targets(pkgs_sorted, demand, candidates) -> None:
                 ),
                 None,
             )
-            entry_line = 0
-            entry_rel = ""
+            entry_rel, entry_line = "", 0
             if unit is None:
-                for raw in info.get("paths") or []:
-                    if not isinstance(raw, Mapping):
-                        continue
-                    for field in ("entry", "sink"):
-                        if str(raw.get(field) or "").rsplit(".", 1)[-1] != method:
-                            continue
-                        symbol = str(raw.get(field) or "")
-                        rel = _core_norm_rel(raw.get(f"{field}_rel"))
-                        line = _int(raw.get(f"{field}_line"))
-                        owner = _core_unit_owner_for(info, symbol, rel, line)
-                        unit = next(
-                            (item for item in units if str(item.get("name") or "") == owner),
-                            None,
-                        )
-                        if unit is not None:
-                            entry_rel, entry_line = rel, line
-                            break
-                    if unit is not None:
-                        break
+                unit, entry_rel, entry_line = _path_unit_for_method(info, units, method)
             if unit is None:
                 continue
             owner = str(unit.get("name") or "")
             rel = entry_rel or _core_norm_rel(unit.get("rel") or unit.get("file"))
-            raw_lines = unit.get("api_lines")
-            api_map: dict = dict(raw_lines) if isinstance(raw_lines, dict) else {}
+            api_map: dict = dict(unit.get("api_lines") or {})
             raw_methods = unit.get("method_lines")
             if isinstance(raw_methods, dict):
                 api_map.setdefault(str(method), raw_methods.get(method))
