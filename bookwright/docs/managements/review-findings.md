@@ -35,7 +35,7 @@
 
 | # | 问题 | 修复方向 | 依据 | 状态 |
 | --- | --- | --- | --- | --- |
-| rf-448 | 离线 mock/replay 目前只有脚本化响应与少量失败样本，缺少真实 LLM 的接受稿、评审回复与随机失败语料；mock 只能验证管线/契约，不能证明实际模型输出质量与拒收率 | 后续允许的真实运行继续通过 `response_path` 积累本地响应语料，扩充 `_defaults/llm_replay.json` 与全链路回放；明确 mock 不作为盲审质量证明，真实样本仍必须经离线回放复核后才允许付费 | `lib/_llm_replay.py`、`lib/_defaults/llm_replay.json`、`lib/_llm_contract.py`（已保存接受/拒绝原文） | 待处理 |
+| rf-448 | 离线 mock/replay 目前只有脚本化响应与少量失败样本，缺少真实 LLM 的接受稿、评审回复与随机失败语料；mock 只能验证管线/契约，不能证明实际模型输出质量与拒收率 | 已落 `audit/llm_corpus.py` + `lib/_llm_replay.export_corpus`，从真实运行 ledger/保留响应导出 `kind: replay` fixture；后续允许的真实运行持续积累接受/拒绝语料并扩充回放，mock 不作为盲审质量证明，真实样本仍需离线复核后才允许付费 | `lib/_llm_replay.py`、`audit/llm_corpus.py`、`folder.md`；导出与 provider 单测通过，真实语料仍待后续运行采集 | 进行中 |
 
 
 ### H3 — 持续监控：兼容残留

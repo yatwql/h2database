@@ -9,6 +9,8 @@
 
 ## [0.10-dev]
 
+- **LLM 响应语料导出（rf-448/plan-141）**：新增 `audit/llm_corpus.py` 与 `lib/_llm_replay.export_corpus`，从 `state/llm-ledger.jsonl` 与 `state/llm-responses`/`llm-rejected` 导出可被 `kind: replay` 消费的 fixture，并登记真实响应语料仍需后续运行继续积累，mock 不作为盲审质量证明。
+
 - **离线回放 provider 与全部响应留存（plan-141、rf-445/448）**：`_llm.py` 支持 `kind: replay` 按 fixture 匹配返回脚本响应（子进程可通过 `BOOKWRIGHT_LLM_REPLAY` 注入）；`_llm_contract.record` 除 rejected 原文外也保存接受稿到 `state/llm-responses/` 并在 ledger 记录 `response_path`，为后续真实语料回放积累数据；登记 `rf-448`：mock 不能模拟真实 LLM 的质量/随机拒收，仍需真实语料与全链路离线复核。
 
 - **长文拒收语义与跨章术语模板收口（rf-446/447）**：`core/longform_rounds.py` 将草稿/修复契约拒收改为确定性回退或保留当前稿，只计 `rejected_drafts` 不再记硬 `errors`；`lead_sections.py` 的 `term_line` 加入章号，`templates.toml`（打包默认与树级）同步为 `（第{num}章）`，消除 `cross_chapter_template_lines` 重复源；相关 74 项测试通过。

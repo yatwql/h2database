@@ -88,6 +88,7 @@ bookwright/docs/managements/        # 管理文档；总索引在 bookwright/REA
 
 | 文件 | 作用 |
 | --- | --- |
+| `llm_corpus.py` | 从书的 `state/llm-ledger.jsonl` 与已保存响应导出离线 replay 语料。 |
 | `arch_wiring.py` | Wiring and script-name checks for `check_architecture`. |
 | `balance.py` | Balance metrics for the manuscript: how evenly the body files divide. |
 | `asset_orphans.py` | 孤儿图片资产：资产目录里没有任何图片行认领的文件。 |
@@ -610,6 +611,7 @@ bookwright/docs/managements/        # 管理文档；总索引在 bookwright/REA
 | `test_ingest_chapters_refresh.py` | Fact-block refresh: only the marked blocks move, prose stays byte-identical. |
 | `test_ingest_chapter_consistency.py` | Chapter consistency: separate type/function/constant tables, no placeholder wording, chapter-specific misreading text, global dependency roles/reverse deps in evidence and generated chapters. |
 | `test_ingest_go_scale.py` | Go inventory scale: `*_test.go` exclusion into `test_totals`, real `file_lines` in figures, method vs declaration anchors, and global dependency roles/reverse edges. |
+| `test_ingest_chapters_figures_surface.py` | Chapter body/figure surface splits: rendered figures, surface rows and template interactions. |
 | `test_ingest_chapters_sections.py` | Section rendering above the single-package case: truncated maps, empty type |
 | `test_ingest_longform_evidence.py` | Longform evidence carries mechanism dossier anchors and symbols into its tasks and keeps citations inside the evidence whitelist. |
 | `test_ingest_longform_sections.py` | Longform evidence sections: deterministic flows/collaboration and classic-design/trade-off sections, generated blocks, citation facts and empty-chapter fallbacks. |
@@ -635,6 +637,7 @@ bookwright/docs/managements/        # 管理文档；总索引在 bookwright/REA
 | `test_language_extra.py` | Declaration coverage and per-declaration doc attribution for language extras. |
 | `test_language_inventory_golden.py` | Golden lock for every language analyzer's inventory. |
 | `test_language_syntax.py` | Shared lexical scanner and rule-comment helpers used by the analyzers. |
+| `test_languages_branches.py` | Multi-language adapter branch coverage: Java/Rust/Go/Python/C edge paths. |
 | `test_languages.py` | Tests for the language analyzers and multi-language digest. |
 | `test_lib_artifacts.py` | 产物种类只有一个答案：两个 lib 读者、对比报告与稳定性门禁对同一批名字给出同一结论，含「名字里带 print 但不是印刷版」。 |
 | `test_lib_baseline.py` | Baseline plumbing: path resolution, tolerant loading, save and split. |

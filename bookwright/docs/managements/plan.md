@@ -71,7 +71,7 @@
 
 
 #### `plan-141` 付费复跑前离线仿真与契约闭环
-**状态**：进行中（已落地：离线回放硬闸门与接受/拒绝原文留存（`rf-444/445`）、长文拒收确定性回退（`rf-446`）、章号化术语对照消除 `cross_chapter_template_lines`（`rf-447`）与 replay provider；仍开：真实 LLM 响应语料不足（`rf-448`），无法用 mock 证明实际模型质量/拒收率，需继续积累样本并完成 BoltDB 全链路离线仿真两次一致后才允许经确认付费。）
+**状态**：进行中（已落地：离线回放硬闸门与接受/拒绝原文留存（`rf-444/445`）、长文拒收确定性回退（`rf-446`）、章号化术语对照消除 `cross_chapter_template_lines`（`rf-447`）与 replay provider；已新增 `audit/llm_corpus.py`/`_llm_replay.export_corpus` 导出真实响应语料；仍开：真实 LLM 响应语料仍待后续运行积累（`rf-448`），mock 无法证明实际模型质量/拒收率，需完成 BoltDB 全链路离线仿真两次一致后才允许经确认付费。）
 
 **现状**：首轮付费复跑暴露契约漏拦无主语残句，最近一次暴露长文草稿拒收被记为 error 与 `cross_chapter_template_lines=6`；离线确定性代理不经过 LLM 草稿/长文路径，导致付费成为集成测试。
 
