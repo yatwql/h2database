@@ -217,19 +217,20 @@ class LongformRoundsTest(unittest.TestCase):
             "--json",
             replies=[_draft("org/example/core/Engine.java:999")],
         )
-        self.assertEqual(code, 1, out[-400:])
+        self.assertEqual(code, 0, out[-400:])
         self.assertEqual(len(calls), 1)
         report = self.read_report()
         self.assertEqual(json.loads(out), report)
         self.assertEqual(report["counts"]["draft_calls"], 1)
         self.assertEqual(report["counts"]["review_calls"], 0)
         self.assertEqual(report["counts"]["rejected_drafts"], 1)
-        self.assertEqual(report["counts"]["errors"], 1)
+        self.assertEqual(report["counts"]["errors"], 0)
         self.assertEqual(report["findings"], [])
+        self.assertEqual(report["errors"], [])
         task = report["tasks"][0]
         self.assertEqual(task["status"], "rejected")
         self.assertEqual(task["source"], "deterministic")
-        self.assertIn("citations absent from the evidence", report["errors"][0]["reason"])
+        self.assertTrue(any("citations absent from the evidence" in p for p in task["problems"]))
         self.assertNotIn("Engine.java:999", task["draft"])
         self.assertFalse(self.ledger()[-1]["accepted"])
         self.assertEqual(_fixture.digest(self.ch1), before)
@@ -322,16 +323,17 @@ class LongformRoundsTest(unittest.TestCase):
             "--json",
             replies=replies,
         )
-        self.assertEqual(code, 1, out[-400:])
+        self.assertEqual(code, 0, out[-400:])
         self.assertEqual(len(calls), 5)
         report = self.read_report()
         self.assertEqual(report["counts"]["repair_calls"], 1)
         self.assertEqual(report["counts"]["rejected_drafts"], 1)
-        self.assertEqual(report["counts"]["errors"], 1)
+        self.assertEqual(report["counts"]["errors"], 0)
         task = report["tasks"][0]
         self.assertEqual(task["status"], "accepted")
         self.assertEqual(task["draft"], _draft())
-        self.assertEqual(report["errors"][0]["stage"], "repair")
+        self.assertEqual(task["history"][-1]["stage"], "repair")
+        self.assertTrue(any("citations absent" in p for p in task["history"][-1]["problems"]))
 
     def test_section_task_uses_the_walkthrough_prompt_and_contract(self):
         draft = _draft(length=90)
@@ -510,12 +512,12 @@ class LongformRoundsTest(unittest.TestCase):
                 "--json",
                 replies=[_draft("org/example/core/Engine.java:999")],
             )
-        self.assertEqual(code, 1)
+        self.assertEqual(code, 0)
         report = self.read_report()
         self.assertEqual(report["apply"]["applied"], [])
         self.assertEqual(report["apply"]["backups"], [])
         self.assertEqual(_fixture.digest(self.ch1), before)
-        self.assertIn("citations absent from the evidence", report["errors"][0]["reason"])
+        self.assertEqual(report["counts"]["rejected_drafts"], 1)
 
     def test_apply_rolls_back_and_records_gate_failure(self):
         self._write_marked_chapter()

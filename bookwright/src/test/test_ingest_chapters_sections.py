@@ -127,6 +127,7 @@ class TermBlockTest(SectionsCase):
         terms, cn_summary = self.terms(1, packages, 4)
         bullets = [line for line in terms if line.startswith("- **ACID**")]
         self.assertEqual(len(bullets), 1)
+        self.assertIn("第1章", bullets[0])
         self.assertEqual(cn_summary, 5)
 
 
