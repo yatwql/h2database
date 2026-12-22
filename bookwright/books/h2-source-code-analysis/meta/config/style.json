@@ -86,7 +86,11 @@
     "max_title_chars": 32,
     "min_diagrams_per_chapter": 3,
     "max_coordinates_per_prose_section": 50,
-    "max_bare_diagrams": 0
+    "max_bare_diagrams": 0,
+    "min_mechanism_depth_pct": 80,
+    "max_template_line_ratio": 20.0,
+    "max_cross_chapter_template_lines": 0,
+    "max_reader_markers": 0
   },
   "generation": {
     "max_packages_per_table": 12,
@@ -278,5 +282,25 @@
       "▲",
       "→"
     ]
+  },
+  "proxy": {
+    "overall_min": 80.0,
+    "dimension_min": 2.0,
+    "architecture_min": 3.0,
+    "coverage_min": 3.0,
+    "boilerplate_min": 3.0,
+    "consistency_violations_max": 0,
+    "quality_problems_max": 0,
+    "placeholders_max": 0,
+    "reader_markers_max": 0,
+    "coverage_percent_min": 100.0,
+    "book_score_min": 80.0,
+    "weight_architecture": 20.0,
+    "weight_coverage": 20.0,
+    "weight_diagrams": 15.0,
+    "weight_traceability": 15.0,
+    "weight_depth": 10.0,
+    "weight_readability": 10.0,
+    "weight_boilerplate": 5.0
   }
 }
