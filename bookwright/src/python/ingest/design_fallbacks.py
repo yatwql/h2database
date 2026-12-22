@@ -249,71 +249,75 @@ def body_step_paragraph(
     inputs = [str(item) for item in (analysis.get("inputs") or []) if str(item)]
     fields = [str(item) for item in (analysis.get("fields_read") or []) if str(item)]
     sentences: list[str] = []
-    parts = []
     if inputs:
-        parts.append("参数 " + "、".join(f"`{name}`" for name in inputs[:4]))
-    if fields:
-        parts.append("字段 " + "、".join(f"`{name}`" for name in fields[:4]))
-    if parts:
-        sentences.append(f"读取 `{label}`{_ref(anchor)}的输入侧：" + "，".join(parts))
+        cite_in = _ref(anchor).strip("（）")
+        sentences.append(f"`{label}` 输入侧")
+        if cite_in:
+            sentences.append(f"起于 {cite_in}")
+        for i in range(0, min(len(inputs), 4), 2):
+            sentences.append("参数 " + "、".join(f"`{name}`" for name in inputs[i : i + 2]))
     else:
-        sentences.append(f"读取 `{label}`{_ref(anchor)}的输入侧：未记录参数或字段")
+        sentences.append(f"`{label}`{_ref(anchor)}的输入侧无参数")
+    for i in range(0, min(len(fields), 4), 2):
+        sentences.append("读字段 " + "、".join(f"`{name}`" for name in fields[i : i + 2]))
     if main:
-        steps = "；".join(
-            f"第 {index} 步调用 {_call_sentence(row, cite=index <= 2)}"
-            for index, row in enumerate(main[:3], start=1)
-        )
-        sentences.append(f"入口方法体的可证主干顺序为：{steps}")
+        for index, row in enumerate(main[:3], start=1):
+            call_only = _call_sentence(row, cite=False)
+            cite_txt = _ref(row.get("anchor")).strip("（）") if index <= 2 else ""
+            sentences.append(f"步骤 {index} 调 {call_only}")
+            if cite_txt:
+                sentences.append(f"见 {cite_txt}")
     elif anchor and not conditional:
-        sentences.append(
-            f"`{label}`{_ref(anchor)}的方法体未记录主干调用，`{label}` 的步骤按路径证据核对"
-        )
+        sentences.append(f"`{label}`{_ref(anchor)}无主干调用")
     if changes:
-        sentences.append(
-            "状态变化写入 "
-            + "、".join(
-                f"`{row.get('target')}` {row.get('operator')}"
-                + (_ref(row.get("anchor")) if index == 0 else "")
-                for index, row in enumerate(changes[:3])
-            )
-        )
+        for index, row in enumerate(changes[:3]):
+            cite = _ref(row.get("anchor")) if index == 0 else ""
+            prefix = "状态变化写入 " if index == 0 else "再写 "
+            sentences.append(f"{prefix}`{row.get('target')}` {row.get('operator')}{cite}")
     if conditions or conditional:
         lead_cond = ""
-        branch_bits: list[str] = []
         for index, row in enumerate(conditions[:1]):
             cite = _ref(row.get("anchor")) if index < 2 else ""
-            lead_cond = _phaseless(row.get("condition"), 36)
-            branch_bits.append(f"当条件 `{lead_cond}`{cite}成立时")
-        calls = []
+            lead_cond = _phaseless(row.get("condition"), 20)
+            if cite:
+                sentences.append(f"条件 `{lead_cond}`")
+                sentences.append(f"见 {cite.strip('（）')}")
+            else:
+                sentences.append(f"条件 `{lead_cond}`")
         for index, row in enumerate(conditional[:2]):
             cond_raw = str(row.get("condition") or "")
-            cond_short = _phaseless(cond_raw, 24)
+            cond_short = _phaseless(cond_raw, 18)
+            call_txt = _call_sentence(row, cite=False)
+            cite_txt = _ref(row.get("anchor")).strip("（）") if index < 2 else ""
             if cond_short and lead_cond and (
-                cond_short == lead_cond or lead_cond.startswith(cond_short) or cond_short.startswith(lead_cond[:16])
+                cond_short == lead_cond
+                or lead_cond.startswith(cond_short)
+                or cond_short.startswith(lead_cond[:12])
             ):
-                calls.append(f"调用 {_call_sentence(row, cite=index < 2)}")
+                sentences.append(f"则调 {call_txt}")
             elif cond_short:
-                calls.append(f"在 `{cond_short}` 分支内调用 {_call_sentence(row, cite=index < 2)}")
+                sentences.append(f"分支 `{cond_short}`")
+                sentences.append(f"调 {call_txt}")
             else:
-                calls.append(f"在条件/失败分支内调用 {_call_sentence(row, cite=index < 2)}")
-        if branch_bits and calls:
-            sentences.append("，".join(branch_bits) + "，" + "；".join(calls))
-        elif branch_bits:
-            sentences.append("、".join(branch_bits) + "进入条件或失败路径")
-        elif calls:
-            sentences.append("条件与失败路径中" + "；".join(calls))
+                sentences.append(f"分支调 {call_txt}")
+            if cite_txt:
+                sentences.append(f"位于 {cite_txt}")
     if sinks:
-        sentences.append(f"落点收敛到 {sinks}")
+        sink_parts = [s.strip() for s in sinks.split("、") if s.strip()]
+        if len(sink_parts) > 1:
+            sentences.append(f"落点为 {sink_parts[0]}")
+            for sp in sink_parts[1:3]:
+                sentences.append(f"另及 {sp}")
+        else:
+            sentences.append(f"落点为 {sinks}")
     if extras:
         sentences.extend(item for item in extras if item)
     write_count = len(changes)
     branch_count = len(conditional) + len(conditions)
-    sentences.append(
-        f"`{label}` 代价与边界：共 {len(main)} 个主干调用、{branch_count} 个条件/失败分支"
-    )
-    loop_note = f"{len(loops)} 个循环（随输入增长）" if loops else "无循环（常数级）"
-    sentences.append(f"`{label}` 含 {write_count} 处写入、{loop_note}")
-    return "；".join(sentences) + "。"
+    sentences.append(f"`{label}` 代价与边界：{len(main)} 步主干、{branch_count} 分支")
+    loop_note = f"{len(loops)} 循环" if loops else "无循环"
+    sentences.append(f"`{label}` 含 {write_count} 写入、{loop_note}")
+    return "。".join(s.rstrip("。；") for s in sentences if s.strip()) + "。"
 
 
 def _phaseless(value: object, limit: int) -> str:
@@ -337,12 +341,9 @@ def core_mechanism_paragraphs(evidence: Mapping, *, limit: int = 10) -> list[str
         extras: list[str] = []
         chain = [step for step in (row.get("chain") or []) if isinstance(step, Mapping)]
         if chain:
-            steps = [f"`{step.get('call')}`" for step in chain[:6]]
-            if len(steps) > 3:
-                extras.append("路径前段为 " + " → ".join(steps[:3]))
-                extras.append("后续步骤为 " + " → ".join(steps[3:]))
-            else:
-                extras.append("路径步骤链为 " + " → ".join(steps))
+            for i, step in enumerate(chain[:6]):
+                tag = "路径起于 " if i == 0 else "接 "
+                extras.append(f"{tag}`{step.get('call')}`")
         paths = int(row.get("paths") or 0)
         if paths:
             extras.append(f"本章解析路径中有 {paths} 条经过该入口或落点")
@@ -896,5 +897,12 @@ def core_mechanism_section(cn: int, heading_no: int, evidence: Mapping) -> list[
         return []
     out = ["", f"### {cn}.{heading_no}.2 核心机制步骤", ""]
     for paragraph in paragraphs:
-        out += [paragraph, ""]
+        chunks = [c.strip() for c in paragraph.split("。") if c.strip()]
+        if len(chunks) <= 4:
+            out += [paragraph, ""]
+            continue
+        # Break dense step-level walls into scannable short prose lines (max 3 clauses/line).
+        for idx in range(0, len(chunks), 3):
+            out.append("。".join(chunks[idx : idx + 3]) + "。")
+        out.append("")
     return out
