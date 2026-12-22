@@ -9,6 +9,8 @@
 
 ## [0.10-dev]
 
+- **盲审前离线质量立项（plan-141、rf-437/rf-438）**：以《BoltDB 源代码解析》为付费复跑与盲评固定样张（支持 TUI `5-5`/`1-1`/`1-2` 随时重建），将外部报告的可读性 `READ_CODES`、逐章 `narrative_ratio` 0.397<0.45、`mechanism_depth_percent` 90%、小书习题 floor=50 与 `file_length` 棘轮列入同一整改项；已先修复 5 个 `test_audit_book_consistency` 失败（36 passed）。
+
 - **源同步后置阶段接入（plan-140）**：新增 `src/python/core/source_sync.py`（严格遵守 `core -> lib` 分层，通过子进程调用 `manuscript/excerpt.py --repair`、`manuscript/figure_provenance.py --apply`、`ingest/back_glossary.py` 与 `audit/{figure_facts,content_depth,source_refs}.py`），并接入 `core/actions.py` 的 `analyze-refresh`/`analyze-llm` 后置链路（跳过 `markers` 预览模式）；无源码树自动跳过并输出统一待人工核对清单。新增 `src/test/test_core_source_sync.py`（5/5 OK），`check_architecture.py` 通过，BoltDB（`BoltDB 源代码解析`，Go）确定性新书 `book_score` 100.0/100、11/11 门禁通过，连跑两次 `source_sync` 均返回 `ok`（`figure_facts=ok、content_depth=ok、source_refs=ok`）。
 - **H2 上游源码更新后的手稿同步修复**：按当前 H2 源码重定位 8 处手写源码摘录区间与图内声明省略项（`figure_facts`/`content_depth` 0 失败），修正过期坐标、术语表补充条目与章节引用、5 处围栏 id 及 ch11 括号笔误；`book_consistency` 的生成图声明/坐标检查限定到当前生成器图块，避免误报既有人工图；同步 `stability`/`code_density`/`comprehension`/`editorial` 形状基线，归档列表按版本号自然排序。
 - **模板包版本升至 9 与 H2 存量书同步（plan-128）**：`src/python/lib/_defaults/template-version.json` 从 `8` 升至 `9`，与此前已新增的 `proxy.*`、`quality.{min_mechanism_depth_pct,max_template_line_ratio,max_cross_chapter_template_lines,max_reader_markers}` 及 `baselines/source_coverage.json` 种子对齐；更新 `test_core_scaffold_branches.py` 与 `test_core_template_sync.py` 断言；库内已跟踪书 `books/h2-source-code-analysis` 经 `template_sync.py` 迁至模板版本 9（`--check` 为 `up_to_date: true`，`book_proxy` 不再因缺 `[proxy]` 报错）；新脚手架 BoltDB（`BoltDB 源代码解析`，Go）确定性基准复核 `book_score` 100.0/100、覆盖 100.0%、11/11 门禁通过。付费 `--generate llm` 复跑与双盲评仍待在有模型凭证环境下执行。
