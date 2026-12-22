@@ -206,6 +206,7 @@ class ShippedReviewPromptTest(FixtureCase):
             lang = json.load(handle)
         for key in ("lead", "summary", "section", "architecture", "flows", "tradeoffs"):
             self.assertIn("不得写无主语残句", lang["prompts"][key], key)
+            self.assertIn("占位标识符", lang["prompts"][key], key)
 
 
 if __name__ == "__main__":
