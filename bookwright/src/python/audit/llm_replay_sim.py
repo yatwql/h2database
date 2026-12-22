@@ -30,6 +30,40 @@ TOOLCHAIN_ROOT = os.path.dirname(os.path.dirname(PY_ROOT))
 BENCHMARK = os.path.join(PY_ROOT, "core", "book_benchmark.py")
 
 
+def _validate_replay(replay: str) -> None:
+    try:
+        with open(replay, encoding="utf-8") as handle:
+            payload = json.load(handle)
+    except (OSError, ValueError) as exc:
+        raise _errors.ToolError(f"error: replay fixture unreadable: {exc}", 2) from exc
+    responses = payload.get("responses") if isinstance(payload, dict) else None
+    if not isinstance(responses, list) or not responses:
+        raise _errors.ToolError(
+            "error: replay corpus is empty; accumulate real LLM responses before simulation", 1
+        )
+
+
+def _check_report(out: str) -> int:
+    try:
+        with open(out, encoding="utf-8") as handle:
+            raw_report = json.load(handle)
+    except (OSError, ValueError) as exc:
+        print(f"replay simulation produced no readable report: {exc}", file=sys.stderr)
+        return 1
+    report: dict = raw_report if isinstance(raw_report, dict) else {}
+    raw_metrics = report.get("metrics")
+    metrics: dict = raw_metrics if isinstance(raw_metrics, dict) else {}
+    raw_llm = metrics.get("llm")
+    llm: dict = raw_llm if isinstance(raw_llm, dict) else {}
+    if int(llm.get("rows") or 0) <= 0:
+        print("replay simulation made no replayed LLM calls", file=sys.stderr)
+        return 1
+    if int(llm.get("rejected") or 0) > 0:
+        print(f"replay simulation had {llm.get('rejected')} rejected drafts", file=sys.stderr)
+        return 1
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=(__doc__ or "").splitlines()[0])
     parser.add_argument("--book", required=True, help="source book root; copied before simulation")
@@ -44,20 +78,11 @@ def main(argv: list[str] | None = None) -> int:
         raise _errors.ToolError(f"error: book root not found: {book}", 2)
     if not os.path.isfile(replay):
         raise _errors.ToolError(f"error: replay fixture not found: {replay}", 2)
-    try:
-        with open(replay, encoding="utf-8") as handle:
-            payload = json.load(handle)
-    except (OSError, ValueError) as exc:
-        raise _errors.ToolError(f"error: replay fixture unreadable: {exc}", 2) from exc
-    responses = payload.get("responses") if isinstance(payload, dict) else None
-    if not isinstance(responses, list) or not responses:
-        raise _errors.ToolError(
-            "error: replay corpus is empty; accumulate real LLM responses before simulation", 1
-        )
+    _validate_replay(replay)
     benchmark_dir = os.path.join(TOOLCHAIN_ROOT, "data", "tmp", "benchmarks")
     out = args.out or os.path.join(benchmark_dir, "llm-replay-sim.json")
     proxy = args.proxy_report or os.path.join(benchmark_dir, "llm-replay-sim-proxy.json")
-    with tempfile.TemporaryDirectory(prefix="bookwright-replay-") as tmp:
+    with tempfile.TemporaryDirectory(prefix="llm-replay-") as tmp:
         copy = os.path.join(tmp, "books", os.path.basename(book.rstrip(os.sep)) or "book")
         try:
             os.makedirs(os.path.join(tmp, "books"), exist_ok=True)
@@ -87,26 +112,7 @@ def main(argv: list[str] | None = None) -> int:
         if args.json:
             cmd.append("--json")
         code = subprocess.call(cmd, env=env)
-        if code != 0:
-            return code
-        try:
-            with open(out, encoding="utf-8") as handle:
-                raw_report = json.load(handle)
-        except (OSError, ValueError) as exc:
-            print(f"replay simulation produced no readable report: {exc}", file=sys.stderr)
-            return 1
-        report: dict = raw_report if isinstance(raw_report, dict) else {}
-        raw_metrics = report.get("metrics")
-        metrics: dict = raw_metrics if isinstance(raw_metrics, dict) else {}
-        raw_llm = metrics.get("llm")
-        llm: dict = raw_llm if isinstance(raw_llm, dict) else {}
-        if int(llm.get("rows") or 0) <= 0:
-            print("replay simulation made no replayed LLM calls", file=sys.stderr)
-            return 1
-        if int(llm.get("rejected") or 0) > 0:
-            print(f"replay simulation had {llm.get('rejected')} rejected drafts", file=sys.stderr)
-            return 1
-        return 0
+        return code if code != 0 else _check_report(out)
 
 
 if __name__ == "__main__":

@@ -409,8 +409,18 @@ def _complete_anthropic(
     return text
 
 
+def _attempt_replay(prompt: str, spec: dict, params: dict) -> str:
+    """One scripted replay-provider attempt (offline fixture, no network)."""
+    from lib import _llm_replay
+
+    try:
+        return _llm_replay.response(prompt, spec, params)
+    except ValueError as exc:
+        raise LLMError(str(exc)) from exc
+
+
 def _attempt(prompt: str, provider: str, spec: dict, params: dict, model: str | None) -> str:
-    """One provider attempt (mock / anthropic / openai-compatible)."""
+    """One provider attempt (mock / replay / anthropic / openai-compatible)."""
     replay_env = os.environ.get("BOOKWRIGHT_LLM_REPLAY", "")
     if replay_env:
         spec = {**spec, "kind": "replay", "replay_file": replay_env}
@@ -418,12 +428,7 @@ def _attempt(prompt: str, provider: str, spec: dict, params: dict, model: str | 
     if kind == "mock":
         return _mock(prompt, spec, params)
     if kind == "replay":
-        from lib import _llm_replay
-
-        try:
-            return _llm_replay.response(prompt, spec, params)
-        except ValueError as exc:
-            raise LLMError(str(exc)) from exc
+        return _attempt_replay(prompt, spec, params)
 
     _respect_pacing(provider, spec)
     if kind == "anthropic":
