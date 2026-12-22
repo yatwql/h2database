@@ -9,6 +9,8 @@
 
 ## [0.10-dev]
 
+- **rf-448 真实拒收校准**：针对 `paid-corpus-r1` 的 2 条 LLM 契约拒收（`Cursor.seek` 未出现在给定摘录、`s.X/other.X` 占位标识符），在树级与打包语言包六类生成提示词补“禁占位标识符、不得提及未在事实/摘录出现的符号”护栏，并把两条样本加入 `_defaults/llm_replay.json` 回放夹具；`test_lib_llm_prompts`/`test_lib_llm_contract` 48 项通过，待下一次真实运行复核 `rejected=0`。
+
 - **受控付费复跑成功与真实语料导出（plan-141/rf-448）**：BoltDB `paid-corpus-r1` 完成 `outcome ok`、12/12、`book_score` 100、覆盖 100%、质量 problems 0、长文 0 errors、代分 98.7（80 次/90,193 token/¥2.00521）；仍有 2 次 LLM 契约拒收（`Cursor.seek`、`s.X, other.X`），`paid_gate --round 2` 因 `rejected=2` 拒绝；已导出 78 接受/2 拒绝语料到 `data/tmp/llm-replay-corpus-r1.json`。同时修复 `llm_replay_sim` 软件名硬编码导致的 CI `versions` 失败并更新 plan-99 现状。
 
 - **rf-448 离线仿真回归与拒收样本校准**：补充 r2 `numbers absent from facts: 0`/绝对措辞回放夹具，新增 `ReplaySimulatorTest` 覆盖空语料拒绝、临时书副本与 `BOOKWRIGHT_LLM_REPLAY` 注入、`rows=0`/`rejected>0` 拒绝；真实 LLM 响应语料仍为 0，等待受控真实运行采集。

@@ -35,7 +35,7 @@
 
 | # | 问题 | 修复方向 | 依据 | 状态 |
 | --- | --- | --- | --- | --- |
-| rf-448 | 离线 mock/replay 目前只有脚本化响应与少量失败样本，缺少真实 LLM 的接受稿、评审回复与随机失败语料；mock 只能验证管线/契约，不能证明实际模型输出质量与拒收率 | 已落 `audit/llm_corpus.py` + `lib/_llm_replay.export_corpus`，从真实运行 ledger/保留响应导出 `kind: replay` fixture；后续允许的真实运行持续积累接受/拒绝语料并扩充回放，mock 不作为盲审质量证明，真实样本仍需离线复核后才允许付费 | `lib/_llm_replay.py`、`audit/llm_corpus.py`、`audit/llm_replay_sim.py`；`paid-corpus-r1` 导出真实语料 78 接受/2 拒绝（`data/tmp/llm-replay-corpus-r1.json`）；空语料拒绝、临时副本/env 回放与 `rows=0`/`rejected` 校验已补测试；仍需校准 2 条真实契约拒收并完成全链路回放 | 进行中 |
+| rf-448 | 离线 mock/replay 目前只有脚本化响应与少量失败样本，缺少真实 LLM 的接受稿、评审回复与随机失败语料；mock 只能验证管线/契约，不能证明实际模型输出质量与拒收率 | 已落 `audit/llm_corpus.py` + `lib/_llm_replay.export_corpus`，从真实运行 ledger/保留响应导出 `kind: replay` fixture；后续允许的真实运行持续积累接受/拒绝语料并扩充回放，mock 不作为盲审质量证明，真实样本仍需离线复核后才允许付费 | `lib/_llm_replay.py`、`audit/llm_corpus.py`、`audit/llm_replay_sim.py`；`paid-corpus-r1` 导出真实语料 78 接受/2 拒绝（`data/tmp/llm-replay-corpus-r1.json`）；空语料拒绝、临时副本/env 回放与 `rows=0`/`rejected` 校验已补测试；已校准 2 条真实拒收（`Cursor.seek` 未在摘录、`s.X/other.X` 占位符）：语言包补“禁占位符/不得提及未出现符号”护栏并加入回放夹具；仍需下一次真实运行复核 `rejected=0` 与全链路回放 | 进行中 |
 
 
 ### H3 — 持续监控：兼容残留
