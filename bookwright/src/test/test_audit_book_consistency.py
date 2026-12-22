@@ -318,9 +318,7 @@ class BookConsistencyTest(Base):
 
     @staticmethod
     def _diagram(lead: str, caption: str, block: str) -> str:
-        return (
-            f"\n\n{lead}\n\n**图 1-9: {caption}**\n\n<!-- generated:diagram -->\n```text\n<!-- 围栏 ch1:1-9 -->\n{block}\n```\n<!-- /generated -->\n"
-        )
+        return f"\n\n{lead}\n\n**图 1-9: {caption}**\n\n<!-- generated:diagram -->\n```text\n<!-- 围栏 ch1:1-9 -->\n{block}\n```\n<!-- /generated -->\n"
 
     def test_fake_self_declaration_method_and_truncated_labels_fail(self) -> None:
         self.setup_clean()
