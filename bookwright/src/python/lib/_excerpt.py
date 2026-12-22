@@ -87,6 +87,11 @@ def build(path: str, start: int, end: int | None = None) -> str:
     if start < 1 or last < start or last > len(lines):
         return ""
     body = [line.rstrip() for line in lines[start - 1 : last]]
+    while body and not body[-1].strip():
+        body.pop()
+    if not body:
+        return ""
+    last = start + len(body) - 1
     language = lang_of(path)
     mark = COMMENT_PREFIX.get(language, "//")
     head = f"{mark} {os.path.basename(path)}:{start}-{last}"
@@ -246,7 +251,12 @@ def complete_block(
     if span is None:
         return ""
     body = [line.rstrip() for line in lines[span[0] - 1 : span[1]]]
+    while body and not body[-1].strip():
+        body.pop()
+    if not body:
+        return ""
+    last = span[0] + len(body) - 1
     language = lang_of(path)
     mark = COMMENT_PREFIX.get(language, "//")
-    head = f"{mark} {os.path.basename(path)}:{span[0]}-{span[1]}"
+    head = f"{mark} {os.path.basename(path)}:{span[0]}-{last}"
     return "\n".join([f"```{language}", head, *body, "```"])
