@@ -36,7 +36,10 @@ def _source_root() -> str:
     raw = str((_config.SOURCES or {}).get("src_main") or "").strip()
     if not raw:
         return ""
-    candidate = raw if os.path.isabs(raw) else os.path.normpath(os.path.join(_config.ROOT, raw))
+    try:
+        candidate = _config.source_tree("src_main")
+    except Exception:
+        return ""
     return candidate if os.path.isdir(candidate) else ""
 
 
