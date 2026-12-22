@@ -91,6 +91,7 @@ bookwright/docs/managements/        # 管理文档；总索引在 bookwright/REA
 | `balance.py` | Balance metrics for the manuscript: how evenly the body files divide. |
 | `asset_orphans.py` | 孤儿图片资产：资产目录里没有任何图片行认领的文件。 |
 | `book_quality.py` | Book-level quality metrics for a generated manuscript. |
+| `book_proxy.py` | 离线七维代理分：无 LLM 计算架构/覆盖/图示/引用/深度/可读/样板读数、阈值与离线门禁，供付费复跑闸门使用。 |
 | `book_layout.py` | 一本书的目录只放这本书自己的文件，别的东西一律点名。 |
 | `captions.py` | Figure caption audit. |
 | `check_architecture.py` | Enforce the toolchain architecture constraints from docs/managements/technical.md. |
@@ -142,6 +143,7 @@ bookwright/docs/managements/        # 管理文档；总索引在 bookwright/REA
 | `source_refs.py` | Source freshness check — detect stale `ClassName.java:lineno` references; exact root-relative paths and path suffixes disambiguate duplicate stems, and ambiguous/missing/offset issues fail the gate. |
 | `source_coverage.py` | Coverage matrix: public packages, substantive units and key APIs against chapters and prose. |
 | `book_consistency.py` | Cross-section consistency gate: stats, dependency split, public counts, ownership, § refs, glossary and index. |
+| `paid_gate.py` | 付费复跑闸门：离线门禁与七维代理分未达标时拒绝 LLM 复跑，并检查已有报告的自动门禁、契约拒收与长文错误。 |
 | `book_score.py` | Deterministic 0-100 book quality score from coverage, crossrefs, placeholders, test contamination and chapter depth. |
 | `stability.py` | Artifact stability: did any output move without the content explaining it? |
 | `structure.py` | Comprehensive final delivery check for the manuscript in this book. |
@@ -179,6 +181,7 @@ bookwright/docs/managements/        # 管理文档；总索引在 bookwright/REA
 | `review_paragraph.py` | Cross-review one written section with the model, and keep only findings it can prove. |
 | `review_rounds.py` | Multi-round manuscript review over technical, structural and reader lenses. |
 | `longform_rounds.py` | Longform draft→review→repair orchestration: evidence contexts via `ingest/longform_evidence.py`, contract-checked drafts, three review lenses, bounded repair with findings, deduped report; bounded post-generation pass capped by chapters/tasks/rounds; `--apply` delegates to `longform_apply.py`. |
+| `proxy_report.py` | 运行离线七维代理分并把报告写到声明路径（`book_proxy.build_report` 只算不写）。 |
 | `longform_apply.py` | Safe `--apply` for accepted longform drafts: re-validates contract/citations, locates the marked or headed section, backs up originals deterministically, runs citation/crossref gates and rolls back on failure. |
 | `book_benchmark.py` | 陌生仓库成书质量基准：可选脚手架/重建/模板同步/确定性或 LLM 分析，串联现有门禁并采集手稿结构、覆盖、评分、`book_quality` 分项读数与 problems、LLM 用量、长文报告与耗时，输出 `data/tmp/benchmarks/` JSON 报告。 |
 | `ingest_report.py` | Post-ingest report lines: volume verdict and the bounded longform review pass appended after LLM generation (refreshes config after chapter_plan rewrites book.toml, config toggle/rounds, non-fatal failures, standalone `longform-review` action). |
@@ -278,6 +281,8 @@ bookwright/docs/managements/        # 管理文档；总索引在 bookwright/REA
 | `_sentences.py` | Sentence reading: the boundary from the language pack, the prose reduction (`_mdutil.prose_line`), and the paragraph rejoin `prose_sentences()` applies before splitting — one reading for every gate that measures sentences. |
 | `render/artifact_manifest.py` | 交付记录与新鲜度判据：交付时把正文摘要与每份产物写进 `state/artifacts.json`，`--check` 比对摘要，产物来自别的正文或记录缺失即点名；`dist/` 里没有产物就没有可判的东西，不算失败。 |
 | `_browser.py` | One place that launches the browser the renderers need. |
+| `book_claims.py` | 跨节事实声明检查：路径/公开入口计数、章节归属、自指/断词/括号/逻辑题、图示坐标符号与类型文件校验，以及读者视图和模板行读数。 |
+| `_gateclient.py` | 基准编排器调用离线代理/付费闸门子进程的薄客户端：统一超时、JSONL 读取、代理报告写出与协议字段。 |
 | `_config.py` | Single source of truth for one book's layout and toolchain policy. |
 | `_config_load.py` | 书目发现（根解析、容器书目、checkout 回落）与策略文件加载/合并；`_config.py` 转出这些名字并保留 `Config` 与活动书门面。 |
 | `_config_schema.py` | The configuration registry: which key belongs to which file, and who reads it. |
@@ -406,7 +411,7 @@ bookwright/docs/managements/        # 管理文档；总索引在 bookwright/REA
 
 夹具与工具以 `_` 开头，其余是测试模块；目的取模块 docstring 首行。
 
-共 342 个测试模块、8 个夹具/工具模块。
+共 343 个测试模块、8 个夹具/工具模块。
 
 ### 夹具与工具
 
@@ -451,6 +456,7 @@ bookwright/docs/managements/        # 管理文档；总索引在 bookwright/REA
 | `test_app_web_content_report.py` | Web 内容报告接口与页面按钮：响应形状、失败分支与页面控件。 |
 | `test_audit_balance.py` | Balance audit helpers and the JSON/baseline/diff CLI modes. |
 | `test_audit_book_quality.py` | Book quality gate: the manuscript metrics and the thresholds they feed. |
+| `test_audit_book_proxy.py` | 离线七维代理分、报告写出与付费复跑闸门：阈值/维度口径、缺项拒绝、历史报告检查与 `book_benchmark --generate llm` 拒跑。 |
 | `test_audit_book_layout.py` | Book layout gate: a book's top-level entries must come from its own `[paths]`. |
 | `test_audit_chapter_kpi.py` | The chapter KPI ledger: every column from its owning reading, the low mark in both directions, and the column it never judges. |
 | `test_audit_content_gaps.py` | 内容缺口报告的章节/包优先级聚合与重复摘录定位。 |
@@ -813,7 +819,10 @@ bookwright/docs/managements/        # 管理文档；总索引在 bookwright/REA
 | 文件 | 说明 |
 | --- | --- |
 | `adapter-matrix/plan.md` | 多语言适配器能力矩阵与注册表治理（待办） |
+| `blind-review-remediation/plan.md` | 盲评缺口整改：机制深度、图示与自洽性（进行中） |
+| `consistency-gates/plan.md` | 一致性门禁与离线代理分闸门（已完成） |
 | `c-language/plan.md` | C 语言分析器与真实树验收（阶段 5 已验证，剩余缺口见计划） |
+| `diagram-truth/plan.md` | 图示生成真实性与语义重做（已完成） |
 | `diagram-upgrade/plan.md` | 图示升级：ASCII → 结构化图 |
 | `doc-architecture/plan.md` | 工具链文档的松耦合约束与架构说明 |
 | `fact-contract/plan.md` | 通用文档块与事实语义契约（待办） |
@@ -822,8 +831,10 @@ bookwright/docs/managements/        # 管理文档；总索引在 bookwright/REA
 | `java-foundation/plan.md` | Java 解析保障与共享词法基座 |
 | `kotlin-language/plan.md` | Kotlin 语言真实源码树验收 |
 | `language-pack/plan.md` | 第二语种与判据解耦（待决策） |
+| `mechanism-narrative/plan.md` | 核心机制步骤叙事与覆盖（已完成） |
 | `launcher-compat/plan.md` | 启动器与渠道使用习惯兼容 |
 | `quality-benchmark/plan.md` | 陌生仓库成书质量基准与迭代打磨 |
+| `reader-surface/plan.md` | 读者视图与模板/呈现清理（已完成） |
 | `reference-method/plan.md` | 参照标定的机制优先成书方法重置（进行中，第一评审节点已落地） |
 | `toolchain-baseline/plan.md` | 工具链基础门禁与 CI 稳定性修复 |
 

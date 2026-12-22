@@ -32,7 +32,7 @@ mechanism_overview_intro = "第{num}章先按机制解释 {pkgs} 个包（{sig}�
 
 deep_dive = [
     "- `{top}` 占本章 {share}% 的包实现行数，公开单元 {units} 个；入口坐标见 {api_ref}。",
-    "- `{top}` 记录项目内依赖 {deps} 个、标准库/第三方导入 {external} 个；反向依赖只按项目内包边统计。",
+    "- 第{num}章的 `{top}` 记录项目内依赖 {deps} 个、标准库/第三方导入 {external} 个；反向依赖只按项目内包边统计。",
     "- 主单元 `{big}` 有 {methods} 个公开入口、调用关联 {degree} 条。",
 ]
 
