@@ -25,7 +25,7 @@ import time
 
 from lib import _config, _errors, _fsutil, _llm, _log
 
-from core import archives, ingest_report, progress, rebuild_book, snapshots, source_sync, template_sync
+from core import actions_dispatch, archives, ingest_report, progress, rebuild_book, snapshots, source_sync, template_sync
 from core import snapshot_compare as compare_service
 
 PY_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -896,17 +896,9 @@ def run(action: str, **kwargs) -> tuple[int, str]:
 
 
 def _dispatch_build(action: str, on_line) -> tuple[int, str]:
-    """The four report-producing actions, run so a caller can follow along.
-
-    Each is wrapped in the same `action … start` / `done` pair the analysis actions use.
-    Without it the log showed three `make` runs and no sentence saying they were one
-    menu action, and there was nowhere to read the verdict or the wall-clock total.
-    """
-    started = time.perf_counter()
-    LOG.info("action %s start (pid=%d, parent=%d)", action, os.getpid(), os.getppid())
-    code, text = _run_build_action(action, on_line)
-    LOG.info("action %s done rc=%s (in %s)", action, code, _duration(time.perf_counter() - started))
-    return code, text
+    return actions_dispatch.dispatch_build(
+        action, on_line, log=LOG, duration_fn=_duration, run_fn=_run_build_action
+    )
 
 
 def _run_build_action(action: str, on_line) -> tuple[int, str]:
@@ -922,27 +914,16 @@ def _run_build_action(action: str, on_line) -> tuple[int, str]:
 
 
 def _dispatch_snapshot(action: str, kwargs) -> tuple[int, str]:
-    """Route a snapshot action's `label`/`force`/`suffix` to the service.
-
-    The arguments are keyword arguments of `run` rather than of the action table, because
-    a channel that has no label to give (or asks for one itself) must be able to call the
-    same name and get the same refusal.
-    """
-    label = str(kwargs.get("label") or "")
-    if action == "snapshot-delete":
-        return snapshot_delete(label)
-    if action == "snapshot-list":
-        return snapshot_list()
-    if action == "snapshot-trash-list":
-        return snapshot_trash_list()
-    if action == "snapshot-empty-trash":
-        return snapshot_empty_trash()
-    if action == "snapshot-restore":
-        return snapshot_restore(label, force=bool(kwargs.get("force")))
-    if action == "compare-snapshot":
-        return snapshot_compare(label)
-    return snapshot_create(
-        action, label=label, force=bool(kwargs.get("force")), suffix=bool(kwargs.get("suffix"))
+    return actions_dispatch.dispatch_snapshot(
+        action,
+        kwargs,
+        snapshot_delete=snapshot_delete,
+        snapshot_list=snapshot_list,
+        snapshot_trash_list=snapshot_trash_list,
+        snapshot_empty_trash=snapshot_empty_trash,
+        snapshot_restore=snapshot_restore,
+        snapshot_compare=snapshot_compare,
+        snapshot_create=snapshot_create,
     )
 
 

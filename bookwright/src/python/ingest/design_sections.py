@@ -29,13 +29,14 @@ from ingest.design_fallbacks import (
     tradeoffs_fallback,
 )
 from ingest.outline import core_mechanism_targets, core_mechanism_terms
+from ingest import design_excerpts
 from lib import _excerpt, _mdutil
 from lib._lazy import config as _config
 
 
 def _excerpt_limit() -> int:
     """How many source excerpts one narrative section may carry."""
-    return max(0, int((_config.POLICY.get("generation") or {}).get("max_section_excerpts", 3) or 0))
+    return design_excerpts.excerpt_limit()
 
 
 def _narrative_label(key: str, default: str) -> str:
@@ -52,47 +53,15 @@ def _subheading(cn: int, number: int, index: int, title_key: str, default: str) 
 
 
 def _excerpt_key(unit: Mapping) -> str:
-    return str(
-        unit.get("anchor")
-        or unit.get("declaration_anchor")
-        or unit.get("rel")
-        or unit.get("name")
-        or ""
-    )
+    return design_excerpts.excerpt_key(unit)
 
 
 def _excerpt_lines(
     cn: int, number: int, index: int, units: list, *, intro: str = "", ctx: Mapping | None = None
 ) -> list[str]:
-    """A numbered source-excerpt subsection: one fence per source span in a chapter.
-
-    `ctx` carries the chapter's seen-excerpt set across design/flows/trade-offs and the
-    deep-dive, so the same method is never fenced three times in one chapter.
-    """
-    out: list[str] = []
-    seen = ctx.setdefault("_excerpt_seen", set()) if isinstance(ctx, dict) else None
-    for unit in units:
-        if len([row for row in out if row.startswith("```")]) // 2 >= _excerpt_limit():
-            break
-        block = excerpt_block(unit)
-        if not block:
-            continue
-        bkey = block[1].strip() if len(block) > 1 else block[0].strip()
-        if seen is not None and bkey in seen:
-            continue
-        if seen is not None and bkey:
-            seen.add(bkey)
-        if not out:
-            out += [_subheading(cn, number, index, "narrative_excerpt_subhead", "源码摘录"), ""]
-            if intro:
-                out += [intro, ""]
-        label = unit.get("anchor") or unit.get("name") or ""
-        lead = str(
-            _config.templates().get("narrative_excerpt_lead")
-            or "以下摘录对应 `{label}`，用于核对实现与职责摘要是否一致："
-        )
-        out += [lead.format(label=label), "", *block, ""]
-    return out
+    return design_excerpts.excerpt_lines(
+        cn, number, index, units, subheading_fn=_subheading, intro=intro, ctx=ctx
+    )
 
 
 UNKNOWN_CELL = _mdutil.UNKNOWN_CELL
@@ -557,62 +526,14 @@ core_mechanism_section = design_fallbacks.core_mechanism_section
 def _mechanism_excerpt_lines(
     cn: int, number: int, index: int, evidence: Mapping, *, ctx: Mapping | None = None
 ) -> list[str]:
-    """Unique method excerpts for the chapter's mechanism dossiers, one fence each."""
-    if _excerpt_limit() <= 0:
-        return []
-    seen = ctx.setdefault("_excerpt_seen", set()) if isinstance(ctx, dict) else None
-    out: list[str] = []
-    for item in evidence.get("mechanisms") or []:
-        for row in item.get("excerpts") or []:
-            if len([line for line in out if line.startswith("```")]) // 2 >= _excerpt_limit():
-                break
-            anchor = str(row.get("anchor") or "")
-            call = str(row.get("call") or "")
-            rel, sep, line = anchor.rpartition(":")
-            if not (sep and rel and line.isdigit()):
-                continue
-            block = _excerpt.complete_block(rel, int(line))
-            if not block:
-                continue
-            lines_block = block.splitlines()
-            bkey = lines_block[1].strip() if len(lines_block) > 1 else lines_block[0].strip()
-            if seen is not None and bkey in seen:
-                continue
-            if seen is not None and bkey:
-                seen.add(bkey)
-            if not out:
-                out += [_subheading(cn, number, index, "narrative_excerpt_subhead", "源码摘录"), ""]
-            lead = str(
-                _config.templates().get("narrative_excerpt_lead")
-                or "以下摘录对应 `{label}`，用于核对实现与职责摘要是否一致："
-            )
-            label = f"{call}（{anchor}）" if call else anchor
-            out += [lead.format(label=label), "", *block.splitlines(), ""]
-    return out
+    return design_excerpts.mechanism_excerpt_lines(
+        cn, number, index, evidence, subheading_fn=_subheading, ctx=ctx
+    )
 
 
 def excerpt_block(unit: Mapping) -> list[str]:
-    """A source-verified excerpt: complete method first, then the legacy span fallback."""
-    rel = _norm_rel(unit.get("rel") or unit.get("file"))
-    if not rel:
-        return []
-    line = _primary_line(unit)
-    if line > 0:
-        complete = _excerpt.complete_block(rel, line)
-        if isinstance(complete, str) and complete:
-            return complete.splitlines()
-    api_lines = unit.get("api_lines") if isinstance(unit.get("api_lines"), Mapping) else {}
-    lines = [_int(value) for value in api_lines.values()] if api_lines else []
-    lines = [value for value in lines if value > 0]
-    if not lines:
-        lines = [line] if line > 0 else []
-    if not lines:
-        return []
-    span = _excerpt.first_span(rel, min(lines))
-    if span is None:
-        return []
-    block = _excerpt.block(rel, span[0], span[1])
-    return block.splitlines() if block else []
+    """A source-verified excerpt: capped complete method first, then legacy span fallback."""
+    return design_excerpts.excerpt_block(unit)
 
 
 def selected_unit_files(
