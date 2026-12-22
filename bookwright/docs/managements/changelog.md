@@ -9,6 +9,8 @@
 
 ## [0.10-dev]
 
+- **摘录尾空行引用修复（rf-443）**：`lib/_excerpt.py` 在生成源码围栏时裁掉尾部空行并按实际末行更新 `来源:start-end`，修复确定性 BoltDB 重建后 `source_sync`/`content_depth` 的 `EXCERPT` 漂移；重建后 `check-book --no-build`、`source_sync`、离线代理 99.9 与 `paid_gate --round 1` 均通过。
+
 - **TUI 1-1 后置源同步崩溃修复（rf-442）**：`core/source_sync.py` 的 `_source_root()` 改为通过 `_config.source_tree("src_main")` 解析源码树，不再引用不存在的 `_config.ROOT`，并补真实解析回归测试；TUI `5-5`→`1-1` 后置阶段不再抛 `AttributeError`。
 
 - **首轮 BoltDB 付费复跑与 rf-439/440/441 整改**：首轮 `paid-wp6-r1` 退出 1（11/12、`book_score` 100、覆盖 100%、`book_consistency` 2 处无主语残句；LLM 80 次/249,006 token/¥3.1903，`rejected=8`）；抽出 `lib/_prose_rules.py` 统一契约与审计的句级残句规则，补付费失败回放与一致性单测，给 `lead/summary/section/architecture/flows/tradeoffs` 语言包补统一护栏并同步打包默认；`design_sections.py` 拆 `_evidence_path_record` 消除 `file_length` 长函数增长，`data/language/zh.json` 与默认语言包重新对齐。
