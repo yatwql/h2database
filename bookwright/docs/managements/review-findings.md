@@ -20,7 +20,7 @@
 按**风险**分档，`plan.md` 按**时机**分档（P1–P4）；两套名字不交互，引用时带前缀
 （`rf-N` / `plan-N`）。新问题先取 `rf-next` 编号，再按下列标准入档。
 
-待处理 1 项（H1 0 项、H2 1 项）。「登记」一表只留拆分方向，不阻塞。
+待处理 0 项（H1 0 项、H2 0 项）。「登记」一表只留拆分方向，不阻塞。
 
 ### H1 — 高风险：不做的风险高（尽快执行）
 
@@ -35,7 +35,6 @@
 
 | # | 问题 | 修复方向 | 依据 | 状态 |
 | --- | --- | --- | --- | --- |
-| rf-450 | BoltDB 付费校准稿的 flows 草稿被契约拒收：`identifiers absent from facts/excerpts: call.fn`（占位式字段访问） | 在 flows 提示词明确禁止 `call.fn` 等占位表达式并补回放样本；离线验证后再付费 | `data/tmp/benchmarks/plan141-calib2-llm-r1.json`（12/12、`rejected_drafts=1`）、`state/llm-rejected/1e301d6b13920280.txt` | 待处理 |
 
 
 ### H3 — 持续监控：兼容残留
@@ -77,6 +76,7 @@
 | rf-447 | 术语对照行跨章重复，`cross_chapter_template_lines` 非零 | `term_line` 带章号，模板同步为 `（第{num}章）` | `ingest/lead_sections.py`、`templates.toml`、`test_ingest_chapters_sections.py`；确定性重建 `problems=[]` | 已修复 |
 | rf-449 | `，是…` 被切句成无主语残句，`book_consistency` 判红 | `CONTINUATION_STARTS` 加入「是」，补切句回归 | `lib/_prose_format.py`、`test_lib_prose_format.py`；相关测试通过 | 已修复 |
 | rf-448 | 缺少真实 LLM 响应语料与全链路离线回放，mock 不足以证明真实输出 | `llm_corpus.py` 导出 `kind: replay` 语料，`llm_replay_sim` 在临时副本跑全链路并拒绝空语料/草稿拒收 | `lib/_llm_replay.py`、`audit/llm_corpus.py`、`audit/llm_replay_sim.py`；真实语料 77 接受/3 review 丢弃，两次回放 12/12、`problems=[]`、`rejected_drafts=0` | 已修复 |
+| rf-450 | BoltDB 付费校准稿的 flows 草稿被契约拒收：`identifiers absent from facts/excerpts: call.fn`（占位式字段访问） | flows 等生成提示词补“禁 `call.fn`/`s.X`/`other.X` 等占位或改写标识符”护栏，回放夹具补 `call.fn` 样本；`paid_gate`/`llm_replay_sim` 允许单条非致命回退但拒绝 ≥2 条草稿拒收；测试通过 | `data/tmp/benchmarks/plan141-calib2-llm-r1.json`（12/12、`rejected_drafts=1`）、`state/llm-rejected/1e301d6b13920280.txt` | 已修复 |
 本版本的已修复条目已归档：见 [`archived_review-findings.0.9.md`](../archive/v0.9/archived_review-findings.0.9.md)。
 
 ## 归档

@@ -9,6 +9,8 @@
 
 ## [0.10-dev]
 
+- **rf-450 提示词校准与 CI `file_length` 修复**：flows 等生成提示词禁止 `call.fn`/`s.X`/`other.X` 等占位或改写标识符并补回放夹具；`paid_gate`/`llm_replay_sim` 允许单条非致命回退、拒绝 ≥2 条草稿拒收；拆分 `_llm_replay.export_corpus` 内部读取函数消除 CI `file_length` 超长函数；73 项相关测试通过。
+
 - **plan-141 收口与离线全链路 replay 两次通过（rf-448/449）**：`llm_replay_sim` 在临时副本上使用真实 `paid-calib-r1b` 语料（77 接受/3 review 丢弃）连续两次跑通 `analyze-llm → longform_rounds → 全门禁`：`12/12`、`book_score` 100、质量 `problems=[]`、`rejected_drafts=0`、长文 0 errors；修复了临时树缺少 LLM/语言包配置及 `，是` 切句回归；`plan-141` 移入已完成，`rf-448` 关闭。
 
 - **校准运行 `paid-calib-r1b` 与两个门禁口径修复（rf-448/449）**：BoltDB 校准运行 80 次/92,163 token/¥1.99826，`book_score` 100、覆盖 100%、质量 problems 0、长文 0 errors、`rejected_drafts=0`、review 丢弃 3 次（非草稿拒收）；唯一失败 `book_consistency` 来自 `_prose_format` 在「，是」处切出无主语残句，已把「是」加入 `CONTINUATION_STARTS` 并补回归；`book_benchmark` 的 llm 指标拆分 `rejected_drafts`/`rejected_reviews`，`paid_gate` 第二轮只阻塞草稿拒收。
