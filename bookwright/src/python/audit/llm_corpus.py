@@ -27,7 +27,10 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
     if not os.path.isdir(args.book):
         raise _errors.ToolError(f"error: book root not found: {args.book}", 2)
-    meta = _llm_replay.export_corpus(args.book, args.out)
+    try:
+        meta = _llm_replay.export_corpus(args.book, args.out)
+    except ValueError as exc:
+        raise _errors.ToolError(f"error: {exc}", 2) from exc
     if args.json:
         print(json.dumps(meta, ensure_ascii=False, indent=2, sort_keys=True))
     else:

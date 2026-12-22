@@ -81,6 +81,14 @@ def response(prompt: str, spec: dict, params: dict) -> str:
         reply = row.get("response")
         if isinstance(reply, str):
             return reply
+    dump = os.environ.get("BOOKWRIGHT_LLM_REPLAY_DUMP", "")
+    if dump:
+        try:
+            os.makedirs(dump, exist_ok=True)
+            with open(os.path.join(dump, f"{digest}.txt"), "w", encoding="utf-8") as handle:
+                handle.write(prompt)
+        except OSError:
+            pass
     raise ValueError(f"replay fixture has no response for scenario {scenario!r} prompt {digest}")
 
 
@@ -99,8 +107,13 @@ def export_corpus(book_root: str, out_path: str) -> dict:
     rows: list[dict] = []
     missing = 0
     if os.path.isfile(ledger):
-        with open(ledger, encoding="utf-8") as handle:
-            for line in handle:
+        try:
+            with open(ledger, encoding="utf-8") as handle:
+                ledger_lines = handle.read().splitlines()
+        except OSError:
+            ledger_lines = []
+        if True:
+            for line in ledger_lines:
                 if not line.strip():
                     continue
                 try:
@@ -139,8 +152,11 @@ def export_corpus(book_root: str, out_path: str) -> dict:
             "missing_files": missing,
         },
     }
-    os.makedirs(os.path.dirname(os.path.abspath(out_path)), exist_ok=True)
-    with open(out_path, "w", encoding="utf-8") as handle:
-        json.dump(payload, handle, ensure_ascii=False, indent=2)
-        handle.write("\n")
+    try:
+        os.makedirs(os.path.dirname(os.path.abspath(out_path)), exist_ok=True)
+        with open(out_path, "w", encoding="utf-8") as handle:
+            json.dump(payload, handle, ensure_ascii=False, indent=2)
+            handle.write("\n")
+    except OSError as exc:
+        raise ValueError(f"cannot write replay corpus: {exc}") from exc
     return payload["meta"]

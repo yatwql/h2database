@@ -55,7 +55,7 @@ def _check_report(out: str) -> int:
     metrics: dict = raw_metrics if isinstance(raw_metrics, dict) else {}
     raw_llm = metrics.get("llm")
     llm: dict = raw_llm if isinstance(raw_llm, dict) else {}
-    if int(llm.get("rows") or 0) <= 0:
+    if int(llm.get("ledger_rows") or llm.get("rows") or 0) <= 0:
         print("replay simulation made no replayed LLM calls", file=sys.stderr)
         return 1
     rejected = llm.get("rejected_drafts") if "rejected_drafts" in llm else llm.get("rejected")
@@ -93,6 +93,9 @@ def main(argv: list[str] | None = None) -> int:
                 source = os.path.join(TOOLCHAIN_ROOT, "data", "config", name)
                 if os.path.isfile(source):
                     shutil.copy2(source, os.path.join(tmp, "data", "config", name))
+            language_dir = os.path.join(TOOLCHAIN_ROOT, "data", "language")
+            if os.path.isdir(language_dir):
+                shutil.copytree(language_dir, os.path.join(tmp, "data", "language"))
             shutil.copytree(book, copy, symlinks=True)
         except OSError as exc:
             raise _errors.ToolError(f"error: cannot copy book for replay: {exc}", 2) from exc
