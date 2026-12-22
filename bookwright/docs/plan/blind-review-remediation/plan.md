@@ -1,6 +1,6 @@
 # plan-135：盲评缺口整改——从 63–69 分到 ≥80 的系统方案
 
-> **状态：进行中**——子项 `plan-136/137/138/139` 已落地；离线 QA 阻塞修复已完成（BoltDB 确定性验证通过）；仍开工具链 `file_length` 棘轮拆分与最终两次 LLM 复跑、双盲评验收。
+> **状态：进行中**——子项 `plan-136/137/138/139` 已落地，离线 QA 阻塞修复与一致性夹具修复已通过；外部报告在 BoltDB 样张上的盲审前离线缺口（`READ_CODES`、逐章 `narrative_ratio` 0.397<0.45、`mechanism_depth_percent` 90%、小书习题 floor、`file_length` 棘轮）并入 WP-6；仍开 WP-6 收口与最终两次 LLM 复跑、双盲评验收。
 
 ## 1. 当前验收基线
 
@@ -62,13 +62,21 @@
 3. **单次付费准入**：一次 LLM 复跑 + 自检报告通过后，才允许跑第二次 LLM 与两名盲评；若第一次自动门禁、契约拒收、长文 errors 或代理指标失败，立即停止，不浪费第二次费用与盲评。
 4. **成本纪律**：每次付费复跑记录费用/用时到计划证据；同一缺陷未离线收敛前禁止重复复跑。
 
+### WP-6 盲审前离线质量收口（BoltDB 验证样张）
+1. **验证样张与边界**：以《BoltDB 源代码解析》（Go / `boltdb/bolt`）为固定验证书，可随时在 TUI 按 `5-5`、`1-1` 或 `1-2` 重建其手稿与产物；禁止靠手改该书 `meta/`、`book.toml`、`baselines/` 过关，所有整改必须落在 `src/python/` 工具链代码或 `src/python/lib/_defaults/` 下的 `base.json`、`book.toml.tmpl`、`style.json`、`templates.toml`、`language/*.json`、`baselines/` 模板种子，经 `template_sync`/脚手架传导。
+2. **可读性清零（rf-437）**：重建后枚举 `book_proxy`/`book_score` 的 `READ_CODES` 违规（章、句、代码），在生成器/模板层修至 0 并补回归；代理可读性维度高于基线（当前 3.81/5）。
+3. **逐章叙事比达标**：按 `book_quality.narrative_metrics` 重排支撑附录与机制叙事，使每章及整体 `narrative_ratio` ≥0.45（基线 0.397；缺口 ch-6 0.307、ch-1 0.341、ch-2 0.422、ch-3 0.443），同时保持源码覆盖 100%、`figure_facts`/`content_depth`/`source_refs` 通过。
+4. **机制深度与阈值**：`mechanism_depth_percent` 从 90.0% 提到 100%（补齐核心入口步骤级机制链）；修正小书 `exercises_min_total` floor 口径（rf-438：脚手架按章数写入阈值或默认按章数推导，不再默认 50 误红 24 题）。
+5. **工具链收口与复核**：拆分 `file_length` 超限文件/超长函数（当前 8 文件/12 函数），保持 `p0`/`p1`、`check_architecture`、文档/计划门禁及 `test_audit_book_consistency` 36 项绿；经 TUI 两次重建确认确定性读数一致并落盘证据。
+
 ## 4. 验收门槛
 
 - WP-1～WP-4 的新门禁全部落地且有能红的回归用例；确定性五语料 `book_score` 100、覆盖 100%、门禁全过、质量 problems 0。
 - 章节/图示/术语/索引：假边 0、错坐标 0、方法误入类型图 0、截断句 0、自指术语 0、固定模板重复 0、盲评视图内部标记 0；核心机制步骤级正文覆盖清单 100%。
 - 付费验收：两次 LLM 复跑均 `book_score` 100、覆盖 100%、门禁 12/12、长文 0 errors、生成契约误拒已复核；两名独立盲评折算总分均 ≥80、无维度 <2、架构/覆盖/样板 ≥3（以 `benchmark-rubric.md` 为准）。
-- 不再出现“每次只提 2–4 分再喊重跑”的循环：WP-5 代理分与门禁未达标前不启动付费复跑。
+- WP-6：整改均在工具链或打包模板文件、BoltDB 书无专属配置补丁；重建样张 `READ_CODES` 0、逐章与整体 `narrative_ratio` ≥0.45、`mechanism_depth_percent` 100%（或 ≥95% 且有缺口清单）、离线代理高于所依据基线、`audit_exercises` 默认通过、`file_length` 清零、两次重建读数一致。
+- 不再出现“每次只提 2–4 分再喊重跑”的循环：WP-5/WP-6 代理分、门禁与离线质量未达标前不启动付费复跑。
 
 ## 5. 事实位
 
-`docs/plan/blind-review-remediation/`；证据 `data/tmp/plan135-blind/reviews/`、`data/tmp/benchmarks/plan135-llm-{a,b}.json`；实现入口 `src/python/ingest/{mechanism_dossier,narrative_plan,narrative_figures,chapter_body,chapter_sections,api_sections}.py`、`src/python/ingest/languages/_base.py`、`src/python/lib/{_llm_contract,_llm_prompts,_prose_format}.py`、`src/python/audit/{book_consistency,book_quality,book_score}.py`、`src/python/render/merge.py`。
+`docs/plan/blind-review-remediation/`、`rf-437`、`rf-438`；证据 `data/tmp/plan135-blind/reviews/`、`data/tmp/benchmarks/plan135-llm-{a,b}.json`；实现入口 `src/python/ingest/{mechanism_dossier,narrative_plan,narrative_figures,chapter_body,chapter_sections,api_sections}.py`、`src/python/ingest/languages/_base.py`、`src/python/lib/{_llm_contract,_llm_prompts,_prose_format}.py`、`src/python/audit/{book_consistency,book_quality,book_score}.py`、`src/python/render/merge.py`。

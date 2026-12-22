@@ -4,14 +4,14 @@
 > 版本：v0.10-dev
 > 定位：在办事项的**时机档与逐项验收**——每项现状 / 动作 / 验收 / 事实位只在这里；
 > 不记设计细节（看 `technical.md`），也不存问题台账（看 `review-findings.md`）。
-> **编号源**：`plan-next = 142`（新增计划项取此编号，写入后更新为 +1；已用最大 plan-141，
+> **编号源**：`plan-next = 141`（新增计划项取此编号，写入后更新为 +1；已用最大 plan-140，
 > 递增保证唯一，归档不回收。编号与 `review-findings.md` 的 `rf-*` 是两套，互不占用）
 
 ---
 
 ## 概述
 
-在办 20 项：P1 12 项（**plan-128**、**plan-135**、**plan-140**、**plan-141**、**plan-99**、**plan-100**、**plan-101**、**plan-102**、**plan-118**、**plan-12**、**plan-121**、**plan-124**）、P2 1 项（**plan-120**）、P3 2 项（**plan-92**、**plan-93**）、P4 5 项（**plan-4**、**plan-6**、**plan-88** Kotlin、**plan-43**、**plan-50** 先决门槛是「`diagram_form` 是否切 `image`」的决定，已决定保持 `ascii`：当前生图丢细节、ascii 保留的信息更全，故两项不排期）
+在办 19 项：P1 11 项（**plan-128**、**plan-135**、**plan-140**、**plan-99**、**plan-100**、**plan-101**、**plan-102**、**plan-118**、**plan-12**、**plan-121**、**plan-124**）、P2 1 项（**plan-120**）、P3 2 项（**plan-92**、**plan-93**）、P4 5 项（**plan-4**、**plan-6**、**plan-88** Kotlin、**plan-43**、**plan-50** 先决门槛是「`diagram_form` 是否切 `image`」的决定，已决定保持 `ascii`：当前生图丢细节、ascii 保留的信息更全，故两项不排期）
 单项的范围、验收与事实位只在本文维护；系统怎么搭见 `technical.md`，怎么验证见
 `testplan.md`。
 
@@ -43,17 +43,17 @@
 
 
 #### `plan-135` 盲评缺口整改：机制深度、图示与自洽性
-**状态**：进行中（已落地：`plan-136` 图示真实性、`plan-137` 机制步骤叙事、`plan-138` 读者视图与模板清理、`plan-139` 一致性门禁与离线代理分闸门已完成；离线 QA 阻塞修复已完成并经新书脚手架 `BoltDB 源代码解析`（Go，`https://github.com/boltdb/bolt.git`）确定性验证通过（`book_score` 100.0/100、覆盖 100.0%、基准门禁 11/11、`book_consistency` 0 违例、`book_proxy` 通过、单测 120/120）；仍开：工具链 `file_length` 棘轮拆分与最终两次付费 LLM 复跑、双盲评验收。）
+**状态**：进行中（已落地：`plan-136/137/138/139` 已完成，离线 QA 阻塞修复与 `test_audit_book_consistency` 5 个失败修复已通过；外部报告在 BoltDB 样张上 6/6 离线门禁、代理 94.7/100，但 readability 3.81/5、`narrative_ratio` 0.397<0.45、`mechanism_depth_percent` 90% 等盲审前离线缺口已并入本项；仍开：可读性 `READ_CODES` 清零、逐章叙事比 ≥0.45、机制深度 100%、小书习题 floor 口径、工具链 `file_length` 棘轮拆分与两次重建复核，之后才进入最终两次付费 LLM 复跑与双盲评验收。）
 
-**现状**：`api_sections._index_listing` 补齐 `<!-- 围栏 ... -->` id，`book_claims` 单元索引行改为校验真实单元名而非 `function` 类别词，`_prose_format.normalize_markdown` 保留练习题加粗题干单行不误断，`content_depth.check_glossary` 认可带前缀成员术语（如 `Tx.Commit` 覆盖 `Commit`）；BoltDB 确定性验证 `book_score` 100.0/100、覆盖 100.0%（2 包 / 26 单元 / 90 入口 / 308 机制路径全解析）、基准门禁 11/11、质量 `problems` 0、读者视图标记 0、`audit_exercises` 6/6 章合格（每章 4 题，全书 24 题；默认 `floor=50` 为大书口径）。
+**现状**：既有 QA 修复（`api_sections` 索引 id、`book_claims` 真实单元名、`_prose_format` 题干行、`content_depth` 限定名、一致性夹具 `generated` 标记）已落地；BoltDB 重建样张在代理基线上 6/6 门禁、总分 94.7/100，architecture/diagrams/traceability/boilerplate 满分，但 readability 3.81/5（约 4 条 `READ_CODES` 违规）、逐章 `narrative_ratio` 0.397<0.45（ch-6 0.307、ch-1 0.341、ch-2 0.422、ch-3 0.443）、`mechanism_depth_percent` 90.0%，且 6 章 24 题与默认 `exercises_min_total=50` 冲突、工具链 `file_length` 仍红（8 文件/12 函数）。
 
-**动作**：按 `docs/plan/blind-review-remediation/plan.md` 的 WP-1～WP-5 执行：先重做图示生成（分层/类型/方法分图、真实调用点坐标、分支保真、禁假边与截断），再补机制叙事与核心算法覆盖、清理模板/术语/索引、补齐一致性与呈现门禁回归；先过离线门禁与代理分，再按付费闸门执行两次 LLM 复跑与两名双盲评。
+**动作**：按 `docs/plan/blind-review-remediation/plan.md` 的 WP-1～WP-6 执行：完成既有图示/机制叙事/呈现/门禁整改后，在 WP-6 以 BoltDB 重建样张（TUI `5-5`/`1-1`/`1-2` 重建）收口盲审前离线质量——枚举并清零 `READ_CODES`（rf-437）、重排支撑表/源码围栏与机制叙事使逐章 `narrative_ratio` ≥0.45、机制深度补到 100%、修正小书习题 floor（rf-438）、拆分 `file_length` 超限并两次重建复核；所有整改只落 `src/python/` 工具链代码或 `src/python/lib/_defaults/` 配置/风格/模板/基线种子（不得手改 BoltDB 书配置）；先过离线门禁与代理分，再按付费闸门执行两次 LLM 复跑与两名双盲评。
 
-**验收**：缺陷在确定性基准与两次 LLM 复跑中归零，核心机制有步骤级正文且可由新判据检查；两次 LLM 复跑保持 `book_score` 100、覆盖 100%、门禁 12/12、长文 0 errors，两名独立盲评均 ≥80 且无维度 <2、架构/覆盖/样板 ≥3；新增判据与回归测试全绿。
+**验收**：整改均在工具链或打包模板文件、BoltDB 书无专属配置补丁；重建后的 BoltDB 样张 `READ_CODES` 违规 0、逐章与整体 `narrative_ratio` ≥0.45、`mechanism_depth_percent` 100%（或 ≥95% 且有缺口清单）、离线代理与可读性高于所依据的基线、`audit_exercises` 默认通过、`file_length` 清零、两次重建读数一致；随后两次 LLM 复跑保持 `book_score` 100、覆盖 100%、门禁 12/12、长文 0 errors，两名独立盲评均 ≥80 且无维度 <2、架构/覆盖/样板 ≥3；新增判据与回归测试全绿。
 
 **前置**：无（`plan-128` 已完成两次 LLM 复跑与盲评）；与 `rf-435` 同批关闭。
 
-**事实位**：`docs/plan/blind-review-remediation/`。
+**事实位**：`docs/plan/blind-review-remediation/`、`rf-437`、`rf-438`。
 
 
 #### `plan-140` 源码更新后的手稿同步刷新（1-2/1-1）
@@ -69,19 +69,6 @@
 
 **事实位**：`docs/plan/source-sync-refresh/`。
 
-
-#### `plan-141` 盲审前离线质量收口（BoltDB 书）
-**状态**：进行中（已落地：外部报告暴露的 5 个 `test_audit_book_consistency` 失败已修复（测试夹具补 `generated` 标记，36 passed）；仍开：可读性 `READ_CODES` 违规清零、逐章叙事比 ≥0.45、机制深度 90%→100%、小书习题 floor 口径、`file_length` 棘轮拆分与两次重建复跑；付费 LLM 复跑与双盲评以《BoltDB 源代码解析》为样张，进入 `plan-128`/`plan-135` 前先收口本项。）
-
-**现状**：BoltDB 书 6/6 离线门禁通过、代理总分 94.7/100，但 readability 3.81/5（约 4 条 `READ_CODES` 违规未展开）、`narrative_ratio` 0.397 < 0.45（ch-1/2/3/6 最低 0.307）、`mechanism_depth_percent` 90.0%；历史自动 100 分仍盲评 63.2–69.5，故不能直接进入付费复跑。用户可随时在 TUI 按 `5-5`、`1-1` 或 `1-2` 重建 BoltDB 书手稿与产物；当前 6 章 24 题与默认 floor=50 口径冲突（本书配置已覆写 24），工具链 `file_length` 棘轮仍红（8 文件/12 函数）。
-
-**动作**：按 `docs/plan/pre-blind-quality/plan.md` 收口，且整改只落工具链代码或 `_defaults` 配置/风格/模板/基线种子（不得手改 BoltDB 书配置）：从重建后的 BoltDB 书枚举并清零 `READ_CODES`（rf-437）；重排支撑表/源码围栏与机制叙事使逐章 `narrative_ratio` ≥0.45；补 `mechanism_depth_percent` 至 100%；修正小书习题 floor 口径（rf-438）；拆分 `file_length` 超限并保持 `p0`/`p1` 与测试全绿；两次经 TUI 重建复核读数一致。
-
-**验收**：整改均在工具链或打包模板文件、BoltDB 书无专属配置补丁；重建后的 BoltDB 书 `READ_CODES` 0、逐章与整体 `narrative_ratio` ≥0.45、`mechanism_depth_percent` 100%（或 ≥95% 且有缺口清单）、离线代理与可读性高于所依据的代理基线、`audit_exercises` 默认通过、`file_length` 清零、两次重建读数一致；之后才进入 `plan-128`/`plan-135` 的付费 LLM 复跑与双盲评。
-
-**前置**：无。
-
-**事实位**：`docs/plan/pre-blind-quality/`、`rf-437`、`rf-438`。
 
 #### `plan-99` 工具链基础门禁与 CI 稳定性修复
 **状态**：进行中（已落地：`doc_drift` 忽略与 `data/tmp` 路径判定、慢档 `test_timeout_s` 与 Python 3.11 覆盖率基线、`--book` 导入前解析、无源树摘要降级、新建书校验/回滚与模板、纯工具链变更 `gates` 走 toolchain 类别、`check_runner` 行数治理、`requirement_trace` 判据行；仍开：持续跑两书容器下完整 p0/p1/p2 与 GitHub CI，清残余乱序/flaky 用例；清除工具链代码/配置中违反架构约束与依赖具体书/源码仓的定义；补测试覆盖新增分支。）

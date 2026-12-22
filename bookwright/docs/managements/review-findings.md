@@ -35,8 +35,8 @@
 
 | # | 问题 | 修复方向 | 依据 | 状态 |
 | --- | --- | --- | --- | --- |
-| rf-437 | BoltDB 确定性生成稿 `readability` 仅 3.81/5：平均句长 38.1、重复比 0.2 均达标，但约 4 条 `READ_CODES` 违规（报告未展开具体代码）持续拉低盲审前最低维度 | 重建后枚举 `book_proxy`/`book_score` 的 `READ_CODES` 违规并追到生成器/模板，清零并补回归测试；随 `plan-141` 收口 | 外部离线代理基线报告（BoltDB 书，readability 3.81/5、`READ_CODES` 未列明细） | 待处理 |
-| rf-438 | 通用默认习题 `exercises_min_total=50` 与 6 章 BoltDB 书实际 24 题（每章 4 题）冲突；本书配置可覆写为 24，但通用脚手架/小书默认仍会被 `audit_exercises` 判红 | 脚手架按章数写入可解释的习题阈值，或让默认 floor 对短书按章数推导；补单测与配置文档；随 `plan-141` 收口 | 外部报告与 `plan.md`/`audit/exercises.py` 默认 `50` 口径 | 待处理 |
+| rf-437 | BoltDB 确定性生成稿 `readability` 仅 3.81/5：平均句长 38.1、重复比 0.2 均达标，但约 4 条 `READ_CODES` 违规（报告未展开具体代码）持续拉低盲审前最低维度 | 重建后枚举 `book_proxy`/`book_score` 的 `READ_CODES` 违规并追到生成器/模板，清零并补回归测试；随 `plan-135` 收口 | 外部离线代理基线报告（BoltDB 书，readability 3.81/5、`READ_CODES` 未列明细） | 待处理 |
+| rf-438 | 通用默认习题 `exercises_min_total=50` 与 6 章 BoltDB 书实际 24 题（每章 4 题）冲突；本书配置可覆写为 24，但通用脚手架/小书默认仍会被 `audit_exercises` 判红 | 脚手架按章数写入可解释的习题阈值，或让默认 floor 对短书按章数推导；补单测与配置文档；随 `plan-135` 收口 | 外部报告与 `plan.md`/`audit/exercises.py` 默认 `50` 口径 | 待处理 |
 
 
 ### H3 — 持续监控：兼容残留
