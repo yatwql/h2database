@@ -35,7 +35,7 @@
 
 | # | 问题 | 修复方向 | 依据 | 状态 |
 | --- | --- | --- | --- | --- |
-| rf-448 | 离线 mock/replay 目前只有脚本化响应与少量失败样本，缺少真实 LLM 的接受稿、评审回复与随机失败语料；mock 只能验证管线/契约，不能证明实际模型输出质量与拒收率 | 已落 `audit/llm_corpus.py` + `lib/_llm_replay.export_corpus`，从真实运行 ledger/保留响应导出 `kind: replay` fixture；后续允许的真实运行持续积累接受/拒绝语料并扩充回放，mock 不作为盲审质量证明，真实样本仍需离线复核后才允许付费 | `lib/_llm_replay.py`、`audit/llm_corpus.py`、`audit/llm_replay_sim.py`；BoltDB 样张导出为 0 条，空语料仿真明确拒绝（exit 1），真实语料仍待后续真实运行采集 | 进行中 |
+| rf-448 | 离线 mock/replay 目前只有脚本化响应与少量失败样本，缺少真实 LLM 的接受稿、评审回复与随机失败语料；mock 只能验证管线/契约，不能证明实际模型输出质量与拒收率 | 已落 `audit/llm_corpus.py` + `lib/_llm_replay.export_corpus`，从真实运行 ledger/保留响应导出 `kind: replay` fixture；后续允许的真实运行持续积累接受/拒绝语料并扩充回放，mock 不作为盲审质量证明，真实样本仍需离线复核后才允许付费 | `lib/_llm_replay.py`、`audit/llm_corpus.py`、`audit/llm_replay_sim.py`；BoltDB 样张导出仍为 0 条；空语料拒绝、临时副本/env 回放、r2 拒收样本回放与 `rows=0`/`rejected` 校验已补测试；真实语料仍待后续真实运行采集 | 进行中 |
 
 
 ### H3 — 持续监控：兼容残留

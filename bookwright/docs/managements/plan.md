@@ -59,7 +59,7 @@
 
 
 #### `plan-141` 付费复跑前离线仿真与契约闭环
-**状态**：进行中（已落地：`lib/_llm_replay.py` 与 `_defaults/llm_replay.json` 纳入 `paid_gate.py` 硬门槛，`_llm_contract.record` 保存接受/拒绝原文，`_llm.py` 支持 replay provider 与 `audit/llm_corpus.py` 语料导出；`rf-444/445/446/447` 已修复；仍开：`rf-448` BoltDB 导出语料为 0 条，`audit/llm_replay_sim.py` 已能明确拒绝空语料，真实语料仍待后续运行采集，全链路 BoltDB replay 两次离线仿真未完成（本项为 `plan-128/135` 付费前的硬前置，不替代盲评终验）。）
+**状态**：进行中（已落地：`llm_replay_sim` 空语料拒绝/回放调用校验回归、r2 拒收样本扩充回放夹具；`lib/_llm_replay.py` 与 `_defaults/llm_replay.json` 纳入 `paid_gate.py` 硬门槛，`_llm_contract.record` 保存接受/拒绝原文，`_llm.py` 支持 replay provider 与 `audit/llm_corpus.py` 语料导出；`rf-444/445/446/447` 已修复；仍开：`rf-448` BoltDB 导出语料为 0 条，`audit/llm_replay_sim.py` 已能明确拒绝空语料，真实语料仍待后续运行采集，全链路 BoltDB replay 两次离线仿真未完成（本项为 `plan-128/135` 付费前的硬前置，不替代盲评终验）。）
 
 **现状**：离线确定性代理不经过 LLM 草稿/长文路径，付费复跑曾暴露契约漏拦与长文拒收 error；现已有离线回放硬闸门、原始响应留存与语料导出，但 mock/replay 不能模拟真实模型质量与随机拒收。
 

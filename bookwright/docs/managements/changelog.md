@@ -9,6 +9,8 @@
 
 ## [0.10-dev]
 
+- **rf-448 离线仿真回归与拒收样本校准**：补充 r2 `numbers absent from facts: 0`/绝对措辞回放夹具，新增 `ReplaySimulatorTest` 覆盖空语料拒绝、临时书副本与 `BOOKWRIGHT_LLM_REPLAY` 注入、`rows=0`/`rejected>0` 拒绝；真实 LLM 响应语料仍为 0，等待受控真实运行采集。
+
 - **离线全链路 replay 仿真守卫（rf-448/plan-141）**：`audit/llm_replay_sim.py` 在临时树副本上保留 books/docs/data 结构，强制 `BOOKWRIGHT_LLM_REPLAY` 回放，并拒绝空语料/零 LLM 调用/被拒草稿；BoltDB 样张实际导出 `accepted=0 rejected=0`，明确停在真实响应语料缺失，不伪造 mock 成功。
 
 - **plan-140 关闭与离线 replay 仿真入口（plan-141）**：`plan-140` 源同步刷新已完成并移入已完成表（`source_sync` 真实源码根解析、`folder.md`/`testplan.md` 判据、BoltDB 冻结样张验证）；新增 `audit/llm_replay_sim.py` 在临时书副本上用 `BOOKWRIGHT_LLM_REPLAY` 跑全链路基准，原书不被写入，`_llm.py` 支持该环境变量强制 replay。
