@@ -254,7 +254,8 @@ def body_step_paragraph(analysis: Mapping, *, label: str, anchor: str = "", sink
     Every step cites the call-site/fact coordinate carried by ``analysis``; a missing
     coordinate is omitted rather than backfilled to the entry line.
     """
-    rows_of = lambda k: [dict(r) for r in (analysis.get(k) or []) if isinstance(r, Mapping)]
+    def rows_of(k):
+        return [dict(r) for r in (analysis.get(k) or []) if isinstance(r, Mapping)]
     main, conditional, changes, conditions, loops = (rows_of(k) for k in ("main", "conditional", "changes", "conditions", "loops"))
     inputs = [str(x) for x in (analysis.get("inputs") or []) if str(x)]
     fields = [str(x) for x in (analysis.get("fields_read") or []) if str(x)]
