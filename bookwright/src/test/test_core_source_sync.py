@@ -16,7 +16,7 @@ PY_ROOT = os.path.normpath(os.path.join(TESTS, "..", "python"))
 if PY_ROOT not in sys.path:
     sys.path.insert(0, PY_ROOT)
 
-from core import actions, source_sync
+from core import actions, source_sync  # noqa: E402
 
 
 class SourceSyncTest(unittest.TestCase):
