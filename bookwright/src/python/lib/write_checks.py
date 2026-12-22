@@ -32,7 +32,6 @@ gate judges, the writer writes, the rule is one function.
 
 from __future__ import annotations
 
-import os
 import re
 from collections.abc import Callable, Sequence
 from typing import NamedTuple

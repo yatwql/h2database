@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import contextlib
 
-from ingest import design_sections, reference_brief, source_model
+from ingest import chapter_sections, design_sections, reference_brief, source_model
 
 
 def _deep_dive_sections(
@@ -136,7 +136,5 @@ def _summary_sections(cn: int, packages: dict, ctx: dict, cn_summary: int, *, mo
     ]
 
     L += [f"## {cn}.{cn_summary + 1} 延伸思考", ""]
-    L += mod.exercise_block(cn, pkgs_sorted)
+    L += chapter_sections.exercise_block(cn, pkgs_sorted)
     return L
-
-

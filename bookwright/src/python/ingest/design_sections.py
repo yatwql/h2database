@@ -14,7 +14,7 @@ from __future__ import annotations
 import os
 from collections.abc import Callable, Mapping
 
-from ingest import design_fallbacks, mechanism_dossier, source_model
+from ingest import design_excerpts, design_fallbacks, mechanism_dossier, source_model
 from ingest.design_fallbacks import (
     FLOWS_INTRO,
     TRADEOFFS_INTRO,
@@ -29,7 +29,6 @@ from ingest.design_fallbacks import (
     tradeoffs_fallback,
 )
 from ingest.outline import core_mechanism_targets, core_mechanism_terms
-from ingest import design_excerpts
 from lib import _excerpt, _mdutil
 from lib._lazy import config as _config
 

@@ -23,12 +23,11 @@ import argparse
 import json
 import os
 import sys
-from collections.abc import Callable, Mapping
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from ingest import mechanism_dossier, source_model
-from lib import _config, _errors, _excerpt, _fsutil, write_checks
+from ingest import source_model
+from lib import _config, _errors, _fsutil
 
 
 def inventory_path() -> str:

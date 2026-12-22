@@ -14,7 +14,6 @@ chapter can never fail to render because a provider did.
 
 from __future__ import annotations
 
-import contextlib
 import os
 import sys
 
@@ -27,12 +26,14 @@ from chapter_sections import (
 from chapter_sections import (
     _checklist_sections,
     _pitfalls_sections,
-    exercise_block,
     external_dependencies,
     internal_dependencies,
 )
 from chapter_sections import (
     _tradeoff_sections as _tradeoff_sections,
+)
+from chapter_sections import (
+    exercise_block as exercise_block,
 )
 from factblocks import mark_block as _gen
 from ingest import (
@@ -43,6 +44,9 @@ from ingest import (
     overview_sections,
     reference_brief,
     source_model,
+)
+from ingest import (
+    chapter_body_tail as _body_tail,
 )
 from lib import _mdutil
 from lib._lazy import config as _config
@@ -809,8 +813,6 @@ def _walkthrough_paragraphs(cn: int, pkgs_sorted: list) -> list[str]:
         limit=int(_generation().get("max_walkthrough_units", 6)),
     )
 
-
-from ingest import chapter_body_tail as _body_tail
 
 
 def _deep_dive_sections(
