@@ -198,8 +198,9 @@ def term_sections(
         L += [
             render(
                 "term_line",
-                "- **{term}**：详见[术语表](back/glossary.md)对应条目。",
+                "- **{term}**（第{num}章）：详见[术语表](back/glossary.md)对应条目。",
                 term=term_pair(t),
+                num=cn,
             )
             for t in hit_terms[:8]
         ] + [""]

@@ -470,19 +470,6 @@ def _draft_task(
     report["history"].append(
         {"round": 1, "stage": "draft", "accepted": accepted, "problems": problems, "text": text}
     )
-    if not accepted:
-        errors.append(
-            {
-                "stage": "draft",
-                "task": task["kind"],
-                "prompt": task["prompt_kind"],
-                "round": 1,
-                "file": task["file"],
-                "chapter": task["chapter"],
-                "section": task["section"],
-                "reason": "; ".join(problems) or "draft rejected",
-            }
-        )
     return text, accepted, problems, report
 
 
@@ -516,18 +503,6 @@ def _repair_task(
     )
     if accepted:
         return cleaned, True
-    errors.append(
-        {
-            "stage": "repair",
-            "task": task["kind"],
-            "prompt": task["prompt_kind"],
-            "round": current_round + 1,
-            "file": task["file"],
-            "chapter": task["chapter"],
-            "section": task["section"],
-            "reason": "; ".join(problems) or "repair rejected",
-        }
-    )
     return current, False
 
 
