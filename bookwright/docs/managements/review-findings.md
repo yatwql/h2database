@@ -4,7 +4,7 @@
 > 版本：v0.10-dev
 > 定位：**问题台账**——发现了什么、怎么修、修到哪；不记设计决策（看
 > `technical.md`），不复述变更清单（看 `changelog.md`）。
-> **编号源**：`rf-next = 435`（新增问题提出后取此编号，写入后更新为 +1；已用最大 rf-434，
+> **编号源**：`rf-next = 437`（新增问题提出后取此编号，写入后更新为 +1；已用最大 rf-436，
 > 递增保证唯一，归档不回收。编号与 `plan.md` 的 `plan-N` 是两套，互不占用）
 
 **状态词只有四个**：`待处理`（未开工；含 H1/H2/H3 分档与文件膨胀登记）、`进行中`（已有
@@ -20,7 +20,7 @@
 按**风险**分档，`plan.md` 按**时机**分档（P1–P4）；两套名字不交互，引用时带前缀
 （`rf-N` / `plan-N`）。新问题先取 `rf-next` 编号，再按下列标准入档。
 
-待处理 0 项（H2 0 项）。「登记」一表只留拆分方向，不阻塞。
+待处理 0 项（H1 0 项、H2 0 项）。「登记」一表只留拆分方向，不阻塞。
 
 ### H1 — 高风险：不做的风险高（尽快执行）
 
@@ -61,6 +61,8 @@
 
 | # | 问题 | 修复方向 | 依据 | 状态 |
 | --- | --- | --- | --- | --- |
+| rf-435 | 盲评暴露的手稿自相矛盾、误指导坐标、未证实断言与空图/截断句 | 统一跨节计数与依赖口径，按真实类型解析重复方法名坐标，清理不实小结与截断句，让空关系图/重复单框图/截断句被门禁判红；与 plan-135 同批整改 | 已修复／已核销：`api_sections.py` 坐标表与分类计数同源并补列封顶外入口；`_base.py` 同包优先解析同名方法（page 元素回到 `page.go`）；`narrative_plan.py`/`narrative_figures.py` 生成组件边与调用点坐标；`_llm_contract.py` 拒收未证实概念与截断句；`book_consistency.py` 补零边/重复图判据；对应回归测试通过，确定性 boltdb 基准 `book_score` 100、覆盖 100%、门禁全过、质量 problems 0 | 已修复 |
+| rf-436 | **源码摘要截断留下未闭合括号**：`ingest/languages/_base.py` 的 `first_sentence()` 把 `(vs. heading/noise)` 里的 `vs.` 当句末，`manuscript/terms.py` 的 `is_glossary_candidate` 摘要被截成 `... glossary candidate (vs.`；自书确定性基准 `book_consistency` 的 `unbalanced-delimiter` 由此产生 | 摘要截句识别括号内缩写点 | 已修复／已核销：`first_sentence()` 增加括号深度判断（`(`/`（` 未闭合时跳过点号）+ 单测覆盖 `(vs.`；自书确定性基准复跑 `book_consistency` violations=0，21 项聚焦单测通过 | 已修复 |
 
 本版本的已修复条目已归档：见 [`archived_review-findings.0.9.md`](../archive/v0.9/archived_review-findings.0.9.md)。
 
