@@ -527,11 +527,15 @@ def _state_changes_lines(text: str, *, limit: int = 8) -> list[dict]:
     for lineno, line in enumerate(_clean_source_lines(text)):
         for match in STATE_WRITE_RE.finditer(line):
             target, op = match.group(1), match.group(2)
+            tail = line[match.end() :].strip().rstrip(";")
             key = (target, op)
             if key in seen:
                 continue
             seen.add(key)
-            out.append({"target": target, "operator": op, "line": lineno})
+            item = {"target": target, "operator": op, "line": lineno}
+            if tail and op not in ("++", "--"):
+                item["value"] = tail[:80]
+            out.append(item)
             if len(out) >= limit:
                 return out
         for match in STATE_CALL_RE.finditer(line):

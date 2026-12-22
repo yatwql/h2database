@@ -229,13 +229,13 @@ def _condition_sentences(conditions: list[dict], conditional: list[dict]) -> lis
     lead_cond = ""
     for index, row in enumerate(conditions[:1]):
         cite = _ref(row.get("anchor")) if index < 2 else ""
-        lead_cond = _phaseless(row.get("condition"), 20)
+        lead_cond = _phaseless(row.get("condition"), 90)
         item = f"条件 `{lead_cond}`"
         if cite:
             item += f"（见 {cite.strip('（）')}）"
         out.append(item)
     for index, row in enumerate(conditional[:2]):
-        cond_short = _phaseless(row.get("condition"), 18)
+        cond_short = _phaseless(row.get("condition"), 90)
         call_txt = _call_sentence(row, cite=False)
         cite_txt = _ref(row.get("anchor")).strip("（）") if index < 2 else ""
         if cond_short and lead_cond and (
@@ -289,7 +289,11 @@ def body_step_paragraph(analysis: Mapping, *, label: str, anchor: str = "", sink
         for index, row in enumerate(changes[:3]):
             cite = _ref(row.get("anchor")) if index == 0 else ""
             prefix = "状态变化写入 " if index == 0 else "再写 "
-            clauses.append(f"{prefix}`{row.get('target')}` {row.get('operator')}{cite}".rstrip())
+            value = str(row.get("value") or "")
+            assignment = f"`{row.get('target')}` {row.get('operator')}"
+            if value:
+                assignment += f" {value}"
+            clauses.append(f"{prefix}{assignment}{cite}".rstrip())
     if conditions or conditional:
         clauses.extend(_condition_sentences(conditions, conditional))
     if sinks:
