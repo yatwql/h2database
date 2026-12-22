@@ -14,7 +14,7 @@ from __future__ import annotations
 import os
 from collections.abc import Callable, Mapping
 
-from ingest import mechanism_dossier, source_model
+from ingest import design_fallbacks, mechanism_dossier, source_model
 from ingest.design_fallbacks import (
     FLOWS_INTRO,
     TRADEOFFS_INTRO,
@@ -28,6 +28,7 @@ from ingest.design_fallbacks import (
     synthesis_fallback,
     tradeoffs_fallback,
 )
+from ingest.outline import core_mechanism_targets, core_mechanism_terms
 from lib import _excerpt, _mdutil
 from lib._lazy import config as _config
 
@@ -176,7 +177,7 @@ def deterministic_unit_paragraph(unit: dict, *, package: str = "") -> str:
     api = [str(item) for item in evidence.get("api") or []]
     method_bits = [f"`{item}`" for item in api[:3]]
     methods = "、".join(method_bits)
-    summary = _clip(" ".join(str(evidence["summary"] or "").split()), 96)
+    summary = _clip(" ".join(str(evidence["summary"] or "").split()), 64)
     parts = [
         f"`{name}` 是{kind}，声明于 `{anchor}`，源码跨度 {evidence['lines']:,} 行，"
         f"公开入口 {evidence['public_api']} 个。"
@@ -187,9 +188,7 @@ def deterministic_unit_paragraph(unit: dict, *, package: str = "") -> str:
     if summary:
         parts.append(f"源码注释写明的职责是：「{summary}」")
     else:
-        parts.append(
-            f"`{name}` 未附职责注释；以上声明位置、公开入口与调用关联均来自源码清单。"
-        )
+        parts.append(f"`{name}` 未附职责注释；以上声明位置、公开入口与调用关联均来自源码清单。")
     return "".join(parts)
 
 
@@ -332,10 +331,6 @@ def _evidence_paths(
                 continue
             entry_anchor = _anchor(raw.get("entry_rel"), raw.get("entry_line")) or "无源码坐标"
             sink_anchor = _anchor(raw.get("sink_rel"), raw.get("sink_line")) or "无源码坐标"
-            key = (pkg, entry, entry_anchor, sink, sink_anchor)
-            if key in seen:
-                continue
-            seen.add(key)
             steps = []
             for item in raw.get("steps") or []:
                 if not isinstance(item, Mapping):
@@ -344,14 +339,29 @@ def _evidence_paths(
                 call = str(item.get("call") or "").strip()
                 if call:
                     steps.append({"call": call, "anchor": step_anchor})
+            hops = max(0, _int(raw.get("hops")))
+            key = (
+                pkg,
+                entry,
+                entry_anchor,
+                sink,
+                sink_anchor,
+                hops,
+                tuple((step["call"], step["anchor"]) for step in steps),
+            )
+            if key in seen:
+                continue
+            seen.add(key)
             rows.append(
                 {
                     "package": pkg,
                     "entry": entry,
+                    "entry_rel": raw.get("entry_rel"),
                     "entry_anchor": entry_anchor,
                     "sink": sink,
+                    "sink_rel": raw.get("sink_rel"),
                     "sink_anchor": sink_anchor,
-                    "hops": max(0, _int(raw.get("hops"))),
+                    "hops": hops,
                     "steps": steps,
                 }
             )
@@ -467,17 +477,33 @@ def evidence_context(
         if excerpt_fn is not None:
             row["excerpt"] = excerpt_fn(unit) or ""
         units.append(row)
-    all_paths = _evidence_paths(pkgs_sorted, 10**6, selected_files=selected_files)
-    paths = all_paths[: max(0, int(max_paths))]
+    all_paths = _evidence_paths(pkgs_sorted, 10**6)
+    owned_paths = all_paths
+    if selected_files is not None:
+        by_entry = [
+            row for row in all_paths if _path_in_files(row.get("entry_rel"), selected_files)
+        ]
+        if by_entry:
+            owned_paths = by_entry
+    paths = owned_paths[: max(0, int(max_paths))]
     invariants = _evidence_facts(pkgs_sorted, "invariants")
     failures = _evidence_facts(pkgs_sorted, "failures")
+    preferred = {
+        str(api)
+        for _pkg, info in pkgs_sorted
+        for cls in (info.get("key_classes") or [])
+        for api in (cls.get("api") or [])
+        if str(api)
+    }
     mechanisms = mechanism_dossier.build_mechanisms(
-        all_paths,
+        owned_paths,
         invariants,
         failures,
         limit=max(0, int(max_mechanisms)),
         excerpt_fn=_method_excerpt,
+        preferred=preferred,
     )
+    core_mechanisms = core_mechanism_targets(pkgs_sorted, limit=10, excerpt_fn=_method_excerpt)
     all_dependencies = _evidence_dependencies(clean, limit=10**6, global_packages=global_map)
     dependencies = all_dependencies[: max(0, 12)]
     internal_count = sum(1 for row in all_dependencies if row.get("internal"))
@@ -495,6 +521,13 @@ def evidence_context(
             value = row.get(key)
             if value and value not in ("无源码坐标",) and value not in anchors:
                 anchors.append(str(value))
+    core_symbols, core_anchors = core_mechanism_terms(core_mechanisms)
+    for value in core_symbols:
+        if value not in symbols:
+            symbols.append(value)
+    for value in core_anchors:
+        if value not in anchors:
+            anchors.append(value)
     return {
         "packages": _role_rows(clean, pkgs_sorted, global_map),
         "units": units,
@@ -502,6 +535,7 @@ def evidence_context(
         "path_count": len(all_paths),
         "mechanisms": mechanisms,
         "mechanism_count": len(mechanisms),
+        "core_mechanisms": core_mechanisms,
         "dependencies": dependencies,
         "dependency_counts": {
             "internal": internal_count,
@@ -515,6 +549,9 @@ def evidence_context(
         "symbols": symbols,
         "anchors": anchors,
     }
+
+
+core_mechanism_section = design_fallbacks.core_mechanism_section
 
 
 def _mechanism_excerpt_lines(
@@ -586,10 +623,17 @@ def selected_unit_files(
         return None
     files: set[str] = set()
     for _pkg, info in pkgs_sorted or []:
-        for unit in info.get("key_classes") or []:
-            rel = _norm_rel(unit.get("rel") or unit.get("file"))
-            if rel:
-                files.update((rel, os.path.basename(rel)))
+        for rel in info.get("selected_files") or []:
+            path = _norm_rel(rel)
+            if path:
+                files.update((path, os.path.basename(path)))
+        for key in ("key_classes", "unit_surface", "api_surface"):
+            for unit in info.get(key) or []:
+                if not isinstance(unit, Mapping):
+                    continue
+                rel = _norm_rel(unit.get("rel") or unit.get("file"))
+                if rel:
+                    files.update((rel, os.path.basename(rel)))
     return files or None
 
 
@@ -719,17 +763,16 @@ def _flow_evidence_lines(cn: int, evidence: dict) -> list[str]:
     mechanisms = evidence.get("mechanisms") or []
     if mechanisms:
         lines += ["", f"**第{cn}章机制调用链**", ""]
-        for item in mechanisms[:4]:
+        for item in mechanisms[:3]:
             entries = item.get("entries") or item.get("entry_names") or []
             entry_count = len([row for row in entries if row])
             sinks = mechanism_dossier.summarize_sinks(
                 item.get("sinks") or [], max_owners=3, sample=1, with_anchor=True
             )
             tail = f"落点包括 {sinks}" if sinks else "落点见调用路径表"
-            head = (
-                f"- 机制 `{item['entry']}`（`{item['entry_anchor']}`）：{entry_count} 个同簇入口，"
+            lines.append(
+                f"- 机制 `{item['entry']}`（`{item['entry_anchor']}`）：{entry_count} 个同簇入口，{tail}。"
             )
-            lines.append(f"{head}{tail}。")
     dependencies = evidence.get("dependencies") or []
     shared_with = evidence.get("dependencies_shared_with")
     if dependencies:
@@ -806,25 +849,33 @@ def tradeoffs_section(
     out += [_subheading(cn, number, 1, "narrative_tradeoff_subhead", "设计取舍综述"), ""]
     out += ["<!-- longform:tradeoffs -->", drafted, "<!-- /longform:tradeoffs -->", ""]
 
-    lines: list[str] = [_subheading(cn, number, 2, "narrative_design_evidence_subhead", "核心设计证据"), ""]
+    lines: list[str] = [
+        _subheading(cn, number, 2, "narrative_design_evidence_subhead", "核心设计证据"),
+        "",
+    ]
     units = evidence.get("units") or []
     if units:
         for unit in units[:8]:
-            summary = _clip(unit.get("summary") or "", 120)
+            summary = _clip(unit.get("summary") or "", 64)
             suffix = (
-                f"：源码注释「{summary}」"
+                f"。源码注释「{summary}」"
                 if summary
-                else f"：{source_model.unit_responsibility(unit)}"
+                else f"。{source_model.unit_responsibility(unit, limit=64)}"
             )
             lines.append(
-                f"- `{unit['name']}`（`{unit['package']}`，{unit.get('kind') or ''}，"
+                f"- `{unit['name']}`（`{unit['package']}`，{unit.get('kind') or ''}）。"
                 f"{unit['lines']:,} 行、{unit['public_api']} 个公开入口、"
                 f"调用关联 {unit.get('call_degree', 0)} 条，"
-                f"`{unit.get('declaration_anchor') or unit['anchor']}`）{suffix}。"
+                f"坐标 `{unit.get('declaration_anchor') or unit['anchor']}`{suffix}。"
             )
     else:
         lines.append(f"第{cn}章未记录可列出的实质类型单元。")
-    lines += ["", _subheading(cn, number, 3, "narrative_tradeoff_points_subhead", "权衡与约束要点"), "", *_tradeoff_bullets(evidence)]
+    lines += [
+        "",
+        _subheading(cn, number, 3, "narrative_tradeoff_points_subhead", "权衡与约束要点"),
+        "",
+        *_tradeoff_bullets(evidence),
+    ]
     out += mark("tradeoffs-evidence", lines)
     out.append("")
     out += _excerpt_lines(cn, number, 4, units, ctx=ctx)
@@ -895,16 +946,16 @@ def design_section(
     out += [_subheading(cn, number, 2, "narrative_types_subhead", "核心类型与证据坐标"), ""]
     if units:
         for unit in units:
-            summary = _clip(unit.get("summary") or "", 120)
+            summary = _clip(unit.get("summary") or "", 64)
             suffix = (
-                f"：源码注释「{summary}」"
+                f"。源码注释「{summary}」"
                 if summary
-                else f"：{source_model.unit_responsibility(unit)}"
+                else f"。{source_model.unit_responsibility(unit, limit=64)}"
             )
             out.append(
-                f"- `{unit['name']}`（`{unit['package']}`，{unit['lines']:,} 行、"
+                f"- `{unit['name']}`（`{unit['package']}`）。{unit['lines']:,} 行、"
                 f"{unit['public_api']} 个公开入口，"
-                f"`{unit.get('declaration_anchor') or unit['anchor']}`）{suffix}。"
+                f"坐标 `{unit.get('declaration_anchor') or unit['anchor']}`{suffix}。"
             )
     else:
         out.append(f"第{cn}章未记录可列出的实质类型单元。")
@@ -924,7 +975,11 @@ def design_section(
 
     out += mark(
         "design-risks",
-        [_subheading(cn, number, 4, "narrative_constraints_subhead", "设计约束与风险要点"), "", *_risk_bullets(evidence)],
+        [
+            _subheading(cn, number, 4, "narrative_constraints_subhead", "设计约束与风险要点"),
+            "",
+            *_risk_bullets(evidence),
+        ],
     )
     out.append("")
     render_excerpt = excerpt_lines or excerpt_block
@@ -936,7 +991,11 @@ def design_section(
         block = render_excerpt(unit)
         if not block:
             continue
-        bkey = block[1].strip() if isinstance(block, (list, tuple)) and len(block) > 1 else str(block[0] if isinstance(block, (list, tuple)) and block else block).strip()
+        bkey = (
+            block[1].strip()
+            if isinstance(block, (list, tuple)) and len(block) > 1
+            else str(block[0] if isinstance(block, (list, tuple)) and block else block).strip()
+        )
         if seen is not None and bkey in seen:
             continue
         if seen is not None and bkey:

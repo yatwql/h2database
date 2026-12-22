@@ -28,12 +28,27 @@ def inventory() -> dict:
         return {}
 
 
-def owner_map() -> dict[str, list[int]]:
-    """Type name -> chapter numbers of the package file that owns it."""
+def _record_owner(owners: dict[str, list[int]], name: str, chapter_nos: list[int]) -> None:
+    bucket = owners.setdefault(name, [])
+    for number in chapter_nos:
+        if number not in bucket:
+            bucket.append(number)
+
+
+def owners_from(inventory_data: dict, mapping: dict, numbering: dict) -> dict[str, list[int]]:
+    """Type name -> chapter numbers of the package file that owns it.
+
+    A name that is also a package name is left out: a same-named unit in another chapter
+    must not tag the package reference with the unit's chapter and invent an ownership
+    claim the consistency gate has to reject. Shared by the signpost writer and the
+    PREREQ gate so both read the same ownership answer.
+    """
     owners: dict[str, list[int]] = {}
-    numbering = _config.chapter_numbering()
-    inv = inventory().get("packages") or {}
-    for chapter, packages in _config.chapter_packages().items():
+    inv = inventory_data.get("packages") or {}
+    package_names = {str(name) for name in inv}
+    for selectors in mapping.values():
+        package_names.update(str(selector).split("@", 1)[0] for selector in selectors)
+    for chapter, packages in mapping.items():
         chapter_nos = numbering.get(chapter) or [0]
         full: set[str] = set()
         units: dict[str, set[str]] = {}
@@ -48,13 +63,21 @@ def owner_map() -> dict[str, list[int]]:
         for package, selected in units.items():
             entry = inv.get(package) or {}
             for unit in entry.get("classes") or []:
-                if unit["name"] in selected:
-                    owners.setdefault(unit["name"], chapter_nos)
+                name = str(unit.get("name") or "")
+                if name in selected and name not in package_names:
+                    _record_owner(owners, name, chapter_nos)
         for package in full:
             entry = inv.get(package) or {}
             for unit in entry.get("classes") or []:
-                owners.setdefault(unit["name"], chapter_nos)
+                name = str(unit.get("name") or "")
+                if name and name not in package_names:
+                    _record_owner(owners, name, chapter_nos)
     return owners
+
+
+def owner_map() -> dict[str, list[int]]:
+    """Type name -> chapter numbers of the package file that owns it."""
+    return owners_from(inventory(), _config.chapter_packages(), _config.chapter_numbering())
 
 
 def _units(lines: list[str]) -> list[list[int]]:
@@ -88,9 +111,7 @@ def _units(lines: list[str]) -> list[list[int]]:
     return units
 
 
-def signpost_text(
-    text: str, chapter_no: int, owners: dict[str, list[int]] | None = None
-) -> str:
+def signpost_text(text: str, chapter_no: int, owners: dict[str, list[int]] | None = None) -> str:
     """Point earlier chapters at later owners: `` `Name` `` -> `` `Name`（第N章）``."""
     owners = owner_map() if owners is None else owners
     forward = {

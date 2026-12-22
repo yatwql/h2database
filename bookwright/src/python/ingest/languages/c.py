@@ -17,6 +17,7 @@ that keeps `include/` beside `src/` still resolves both ways.
 
 from __future__ import annotations
 
+import bisect
 import os
 import re
 
@@ -30,9 +31,10 @@ from ingest.languages._syntax import (
     doc_before,
     scan,
 )
-from lib import _fsutil
+from lib import _fsutil, _sourceclass
 
 INCLUDE_RE = re.compile(r'^\s*#\s*include\s+"([^"]+)"', re.MULTILINE)
+MACRO_DEFINE_RE = re.compile(r"^\s*#\s*define\s+([A-Za-z_]\w*)\s*\(", re.MULTILINE)
 # `struct Foo {`, `union Bar {`, `enum Baz {` — the definition, not typedef aliases.
 TAGGED_TYPE_RE = re.compile(r"^[ \t]*(struct|union|enum)\s+(\w+)\s*\{", re.MULTILINE)
 # `typedef struct {...} Foo;` / `typedef enum {...} Bar;` — the alias is the name.
@@ -114,17 +116,22 @@ def _strip_preprocessor(code: str) -> str:
     return "\n".join(out)
 
 
-def _function_definitions(code: str) -> list[tuple[str, int, bool, int]]:
-    """(name, start_line, is_static, span) for each top-level C function body."""
+def _function_definitions(code: str) -> list[tuple[str, int, bool, int, int, int]]:
+    """`(name, start_line, is_static, span, body_start, body_end)` per C body.
+
+    The character offsets bound only the function body, so a call scanner sees
+    calls that wrap over lines and never mistakes the declaration header for one.
+    """
     clean = _strip_preprocessor(code)
-    results: list[tuple[str, int, bool, int]] = []
+    results: list[tuple[str, int, bool, int, int, int]] = []
     depth = 0
     header: list[str] = []
     start_line = 0
-    body_start = 0
+    body_start_line = 0
+    body_open = 0
     current: tuple[str, bool] | None = None
     lineno = 1
-    for char in clean:
+    for index, char in enumerate(clean):
         if char == "\n":
             lineno += 1
         if depth > 0:
@@ -134,7 +141,16 @@ def _function_definitions(code: str) -> list[tuple[str, int, bool, int]]:
                 depth -= 1
                 if depth == 0 and current is not None:
                     name, is_static = current
-                    results.append((name, body_start, is_static, lineno - body_start + 1))
+                    results.append(
+                        (
+                            name,
+                            body_start_line,
+                            is_static,
+                            lineno - body_start_line + 1,
+                            body_open,
+                            index + 1,
+                        )
+                    )
                     current = None
             continue
         if char == "{":
@@ -144,7 +160,8 @@ def _function_definitions(code: str) -> list[tuple[str, int, bool, int]]:
             name = _function_name(text)
             if name:
                 current = (name, bool(re.match(r"^static\b", text)))
-                body_start = start_line
+                body_start_line = start_line
+                body_open = index + 1
             continue
         if char in ";}":
             header = []
@@ -158,33 +175,38 @@ def _function_definitions(code: str) -> list[tuple[str, int, bool, int]]:
 
 
 CALL_RE = re.compile(r"(?<![.\w>])([A-Za-z_]\w*)\s*\(")
-EXTRA_CONTROL_WORDS = CONTROL_WORDS | {"defined", "_Static_assert", "offsetof"}
+EXTRA_CONTROL_WORDS = CONTROL_WORDS | {"defined", "_Static_assert", "offsetof", "assert"}
 
 
 def _function_calls(code: str, rel: str) -> list[dict]:
     """Calls observed inside each top-level function body, with entry/line frames."""
-    lines = code.split("\n")
+    clean = _strip_preprocessor(code)
+    starts = [0]
+    for index, char in enumerate(clean):
+        if char == "\n":
+            starts.append(index + 1)
     rows: list[dict] = []
     seen: set[tuple[str, int, str]] = set()
-    for name, start, _is_static, span in _function_definitions(code):
-        for lineno, line in enumerate(lines[start - 1 : start - 1 + span], start=start):
-            for match in CALL_RE.finditer(line):
-                callee = match.group(1)
-                if callee in EXTRA_CONTROL_WORDS or callee == name:
-                    continue
-                key = (name, lineno, callee)
-                if key in seen:
-                    continue
-                seen.add(key)
-                rows.append(
-                    {
-                        "entry": name,
-                        "entry_line": start,
-                        "call": callee,
-                        "line": lineno,
-                        "rel": rel,
-                    }
-                )
+    macros = set(MACRO_DEFINE_RE.findall(code))
+    for name, start, _is_static, _span, body_open, body_end in _function_definitions(clean):
+        for match in CALL_RE.finditer(clean, body_open, body_end):
+            callee = match.group(1)
+            if callee in EXTRA_CONTROL_WORDS or callee in macros or callee == name:
+                continue
+            lineno = bisect.bisect_right(starts, match.start())
+            key = (name, lineno, callee)
+            if key in seen:
+                continue
+            seen.add(key)
+            rows.append(
+                {
+                    "entry": name,
+                    "entry_line": start,
+                    "call": callee,
+                    "line": lineno,
+                    "rel": rel,
+                }
+            )
     return rows
 
 
@@ -192,7 +214,7 @@ def _function_declarations(code: str, rel: str) -> list[dict]:
     """Every function definition/prototype in one C file for cross-file resolution."""
     rows: list[dict] = []
     seen: set[str] = set()
-    for name, start, _is_static, _span in _function_definitions(code):
+    for name, start, _is_static, _span, _body_open, _body_end in _function_definitions(code):
         if name not in seen:
             seen.add(name)
             rows.append({"owner": "", "name": name, "rel": rel, "line": start})
@@ -346,6 +368,11 @@ class CAnalyzer(Analyzer):
         for path in self.discover(root):
             if not path.endswith(".h"):
                 continue
+            rel_from_root = os.path.relpath(path, root).replace(os.sep, "/")
+            if _sourceclass.is_test_filename(rel_from_root) or _sourceclass.is_nonproduction_path(
+                rel_from_root
+            ):
+                continue
             text = _fsutil.read_text_raw(path)
             code, _comments = scan(text, C_SPEC)
             names, prototypes = surface.setdefault(self.package_of(root, path), (set(), {}))
@@ -381,7 +408,7 @@ class CAnalyzer(Analyzer):
             for name, kind, decl_line in _type_names(code)
         ]
         units.extend(_prototype_units(text, comments, code, path, rel, summary))
-        for name, decl_line, is_static, span in _function_definitions(code):
+        for name, decl_line, is_static, span, _body_open, _body_end in _function_definitions(code):
             exported = not is_static
             units.append(
                 Unit(
@@ -429,8 +456,9 @@ class CAnalyzer(Analyzer):
     def adapt(self, root: str, path: str, fragment: Module, context: object) -> Module:
         """Resolve includes and public surfaces; the digest loop stays in the base.
 
-        C has no class-qualified cross-file calls for the reading-path walk to follow,
-        so ``calls`` stays empty and the path block says nothing was recorded.
+        Header declarations decide which units are public and which prototype owns a
+        function definition; quoted includes become package dependencies. Calls are
+        recorded per function body while parsing and need no tree-level rewrite here.
         """
         surface = context if isinstance(context, dict) else {}
         package = self.package_of(root, path)

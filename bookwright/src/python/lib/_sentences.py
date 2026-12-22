@@ -141,10 +141,11 @@ def split_sentences(text: str) -> list[str]:
     """
     masked = _mdutil.INLINE_CODE_RE.sub(lambda m: "＃" * len(m.group(0)), text)
     masked = QUOTE_SPAN_RE.sub(lambda m: "＃" * len(m.group(0)), masked)
-    # Dots inside identifiers (`Engine.Start`), decimals (`v1.2`) and list ordinals
-    # (`2. 再读`, `**1.🟢`) are not sentence ends; mask them at equal length so slices
-    # still index the original text.
-    masked = re.sub(r"(?<=\w)\.(?=\w)", "．", masked)
+    # Dots inside identifiers (`Engine.Start`), call chains (`db.meta().freelist`),
+    # decimals (`v1.2`) and list ordinals (`2. 再读`, `**1.🟢`) are not sentence ends;
+    # mask them at equal length so slices still index the original text. A dot right
+    # after a closing bracket belongs to the call chain, not to a sentence stop.
+    masked = re.sub(r"(?<=[\w\)\]])\.(?=\w)", "．", masked)
     masked = re.sub(r"(?<=\d)\.(?=\s|[^\d\w])", "．", masked)
     out: list[str] = []
     start = 0

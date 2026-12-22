@@ -1,5 +1,14 @@
 #!/usr/bin/env python3
-"""Rebuild the merged Markdown from chapter files."""
+"""Rebuild the merged Markdown from chapter files.
+
+Usage:
+  python render/merge.py
+  python render/merge.py --reader-copy <dest> [--source <manuscript-dir>]
+
+The `--reader-copy` path writes the same reader-facing view as the merged delivery
+(plain glyphs, configured diagram form, no internal refresh markers) per manuscript
+file, which is the input blind-review packets should copy.
+"""
 
 import os as _os
 import sys as _sys
@@ -11,7 +20,7 @@ import glob
 import os
 
 from lib import _config, _facts, _fsutil, _mdfigures, figurequality
-from lib._mdfigures import apply_diagram_form  # noqa: F401 - re-export for callers and cases
+from lib._mdfigures import apply_diagram_form, strip_internal_markers  # noqa: F401
 
 _fsutil.pin_stdout_utf8()
 
@@ -72,6 +81,56 @@ def plain_type_marks(text: str) -> str:
     return text
 
 
+def reader_view(text: str) -> str:
+    """The reader-facing form of one manuscript file: same transforms as the merge."""
+    plain = plain_type_marks(text)
+    form = figurequality.configured_form()
+    shaped, _counts = _mdfigures.apply_diagram_form(plain, form)
+    return strip_internal_markers(_facts.fill(_facts.replace_contents(shaped)))
+
+
+def write_reader_copy(dest: str, source: str | None = None) -> list[str]:
+    """Materialize a reader-facing copy of every manuscript Markdown file under ``dest``."""
+    src_root = os.path.abspath(source or _config.MANUSCRIPT_DIR)
+    dest_root = os.path.abspath(dest)
+    written: list[str] = []
+    for root, dirs, files in os.walk(src_root):
+        dirs.sort()
+        for name in sorted(files):
+            if not name.endswith(".md"):
+                continue
+            path = os.path.join(root, name)
+            rel = os.path.relpath(path, src_root)
+            target = os.path.join(dest_root, rel)
+            _fsutil.ensure_dir(target)
+            _fsutil.write_text(target, reader_view(_fsutil.read_text(path)))
+            written.append(rel)
+    return written
+
+
+def _reader_copy_request(argv: list[str]) -> tuple[str, str | None] | None:
+    """`--reader-copy DEST [--source DIR]` from a script invocation, or None."""
+    if "--reader-copy" not in argv:
+        return None
+    index = argv.index("--reader-copy")
+    dest = argv[index + 1] if index + 1 < len(argv) else ""
+    if not dest:
+        raise SystemExit("error: --reader-copy needs a destination directory")
+    source = None
+    if "--source" in argv:
+        place = argv.index("--source")
+        source = argv[place + 1] if place + 1 < len(argv) else ""
+        if not source:
+            raise SystemExit("error: --source needs a directory")
+    return dest, source
+
+
+_reader_request = _reader_copy_request(_sys.argv[1:]) if __name__ == "__main__" else None
+if _reader_request:
+    _dest, _source = _reader_request
+    _written = write_reader_copy(_dest, _source)
+    print(f"reader copy: {len(_written)} files → {os.path.abspath(_dest)}")
+    raise SystemExit(0)
 
 total_lines = 0
 parts: list[str] = []
@@ -106,7 +165,7 @@ if _figure_counts["images"]:
             else ""
         )
     )
-_merged = _facts.fill(_facts.replace_contents(_merged_text))
+_merged = strip_internal_markers(_facts.fill(_facts.replace_contents(_merged_text)))
 _fsutil.write_text(output, manifest + _merged)
 
 print(f"\nTotal: {total_lines} lines written to {output}")

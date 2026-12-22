@@ -27,7 +27,20 @@ from collections.abc import Sequence
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from lib import _baseline, _config, _errors, _facts, _fsutil, _mdutil, _sentences, write_checks
+from lib import (
+    _baseline,
+    _config,
+    _errors,
+    _facts,
+    _fsutil,
+    _mdutil,
+    _sentences,
+    book_claims,
+    write_checks,
+)
+
+_core_method_demand = write_checks.core_method_demand
+_mechanism_depth = write_checks.mechanism_depth
 
 # What this gate reads, for `audit/judgement_map.py`: 长行按物理行数，均句按合并后的句子读；两者共用同一份正文归约.
 READS = {
@@ -81,6 +94,7 @@ def _diagram_count(text: str) -> int:
     """Figure captions in one chapter file (numbered `图 N-M:` blocks)."""
     return len(FIGURE_CAPTION_RE.findall(text))
 
+
 def _max_section_coords(text: str) -> int:
     """Most source coordinates in the prose of one numbered section (tables/fences excluded)."""
     best = 0
@@ -121,6 +135,7 @@ def _bare_diagrams(text: str) -> int:
         if boxes >= 2 and arrows == 0:
             count += 1
     return count
+
 
 # How long a chapter of *this* book runs is a property of its subject, not of the
 # toolchain: a band written for a short book judges a long one red forever, and widening
@@ -253,6 +268,10 @@ def merged_duplicates() -> dict | None:
     }
 
 
+reader_view_markers = book_claims.reader_view_markers
+template_line_reading = book_claims.template_line_reading
+
+
 def _prose_for_long_lines(line: str) -> bool:
     """Whether an overlong line is prose: the wrapper and this gate read one rule."""
     return _mdutil.long_line_prose(line, limit_chars=long_line_chars())
@@ -337,9 +356,7 @@ def reviewer_readiness(report: dict, problems: Sequence[str] | None = None) -> d
         min(1.0, sum(mechanism_counts) / (target_mech * max(1, len(body)))) if body else 0.0
     )
     problem_score = 1.0 if problem_pass else max(0.0, 1.0 - len(problem_list) / 5)
-    score = round(
-        100 * (0.45 * narrative_score + 0.25 * mechanism_score + 0.30 * problem_score), 1
-    )
+    score = round(100 * (0.45 * narrative_score + 0.25 * mechanism_score + 0.30 * problem_score), 1)
     return {
         "score": score,
         "ready": bool(body) and narrative_pass and mechanism_pass and problem_pass,
@@ -406,9 +423,9 @@ def _outline_mechanism_stats() -> dict[str, dict]:
         counts: dict[str, int] = {}
         sinks: set[str] = set()
         paths = steps = 0
-        for info in packages.values():
-            if not isinstance(info, dict):
-                continue
+        clean_packages = {str(k): v for k, v in packages.items() if isinstance(v, dict)}
+        core_required = _core_method_demand(clean_packages)
+        for info in clean_packages.values():
             for row in info.get("paths") or []:
                 if not isinstance(row, dict) or str(row.get("broken_at") or "").strip():
                     continue
@@ -420,13 +437,14 @@ def _outline_mechanism_stats() -> dict[str, dict]:
                     counts[entry] = counts.get(entry, 0) + 1
                 if sink:
                     sinks.add(sink)
-        if paths:
+        if paths or core_required:
             ranked = sorted(counts.items(), key=lambda kv: (-kv[1], kv[0]))
             out[str(chapter.get("file") or "")] = {
                 "entries": [name for name, _count in ranked[:3]],
                 "paths": paths,
                 "steps": steps,
                 "sinks": len(sinks),
+                "core_methods": core_required,
             }
     return out
 
@@ -489,7 +507,9 @@ def _table_row_count(text: str) -> int:
 
 def _shape_means(per_file: dict) -> dict:
     """Means over body chapters (``ch*`` files): the shape thresholds are book-level."""
-    body = [row for name, row in per_file.items() if name.startswith("ch") and isinstance(row, dict)]
+    body = [
+        row for name, row in per_file.items() if name.startswith("ch") and isinstance(row, dict)
+    ]
     if not body:
         return {"chapters": 0, "level2": 0.0, "level3": 0.0, "fences": 0.0, "table_rows": 0.0}
     n = len(body)
@@ -519,18 +539,22 @@ def measure() -> dict:
     ladder = ladder_names()
     outline_stats = _outline_mechanism_stats()
     fence_files: dict[str, set[str]] = {}
+    chapter_texts: dict[str, str] = {}
     for path in _config.chapter_files(include_cover=False):
         enabled = os.path.isfile(path)
         if not enabled:
             continue
         text = _facts.strip_type_index(_fsutil.read_text(path))
         name = os.path.basename(path)
+        chapter_texts[name] = text
         for block in _fence_bodies(text):
             fence_files.setdefault(block, set()).add(name)
         chapter_mechanism = outline_stats.get(name) or {}
         covered, total = _mechanism_keyword_coverage(
             text, list(chapter_mechanism.get("entries") or [])
         )
+        core_required = list(chapter_mechanism.get("core_methods") or [])
+        depth_covered, depth_total, depth_methods = _mechanism_depth(text, core_required)
         file_lines = [line for line in text.split("\n") if line.strip()]
         lines += file_lines
         # The overlong-line reading is about prose that reads as a wall of characters. A
@@ -567,6 +591,12 @@ def measure() -> dict:
             "mechanism_paths": int(chapter_mechanism.get("paths") or 0),
             "mechanism_steps": int(chapter_mechanism.get("steps") or 0),
             "mechanism_sinks": int(chapter_mechanism.get("sinks") or 0),
+            "mechanism_depth_total": depth_total,
+            "mechanism_depth_covered": depth_covered,
+            "mechanism_depth_methods": depth_methods,
+            "mechanism_depth_pct": (
+                round(100 * depth_covered / depth_total, 1) if depth_total else None
+            ),
             "title_chars": _title_chars(text),
             "diagrams": _diagram_count(text),
             "max_section_coords": _max_section_coords(text),
@@ -579,6 +609,7 @@ def measure() -> dict:
 
     duplicated = sum(1 for key, files in dup_index.items() if len(files) > 1)
     cross_chapter_fences = _cross_chapter_duplicate_fences(fence_files)
+    template = template_line_reading(chapter_texts)
     keyword_total = sum(int(v["mechanism_keyword_total"]) for v in per_file.values())
     keyword_covered = sum(int(v["mechanism_keyword_covered"]) for v in per_file.values())
     limit = long_line_chars()
@@ -617,10 +648,14 @@ def measure() -> dict:
             "mechanism_chains": sum(v["mechanism_chains"] for v in per_file.values()),
             "diagrams": sum(int(v.get("diagrams") or 0) for v in per_file.values()),
             "bare_diagrams": sum(int(v.get("bare_diagrams") or 0) for v in per_file.values()),
+            "template_lines": template["template_lines"],
+            "template_line_ratio": template["template_line_ratio"],
+            "cross_chapter_template_lines": template["cross_chapter_template_lines"],
             "shape": _shape_means(per_file),
         },
         "per_file": per_file,
         "merged": merged_duplicates(),
+        "reader_view": reader_view_markers(),
     }
     report["reviewer_readiness"] = reviewer_readiness(report, None)
     return report
@@ -628,11 +663,13 @@ def measure() -> dict:
 
 def _body_problems(body: dict, per_file: dict, ladder: Sequence[str], q: dict, check) -> None:
     """The per-chapter floors: coordinates, ladder, length, growth, tables, refs, terms."""
-    check(
-        "chapter_coords",
-        min(v["coords"] for v in body.values()) >= q.get("min_coords_per_chapter", 15),
-        f"min {min(v['coords'] for v in body.values())}",
-    )
+    coord_floor = q.get("min_coords_per_chapter")
+    if coord_floor is not None:
+        check(
+            "chapter_coords",
+            min(v["coords"] for v in body.values()) >= int(coord_floor),
+            f"min {min(v['coords'] for v in body.values())}",
+        )
     if ladder:
         check(
             "chapter_ladder",
@@ -723,6 +760,29 @@ def failures(report: dict) -> list[str]:
             f"合并稿 {merged['name']} 重复句比 {merged['duplicate_ratio']}%"
             f"（{merged['duplicate_sentences']} 句）> {_duplicate_limit()}%",
         )
+    if q.get("max_template_line_ratio") is not None:
+        max_template = float(q["max_template_line_ratio"])
+        check(
+            "template_line_ratio",
+            float(totals.get("template_line_ratio") or 0.0) <= max_template,
+            f"{totals.get('template_line_ratio')}% > {max_template:g}%",
+        )
+    if q.get("max_cross_chapter_template_lines") is not None:
+        max_cross = int(q["max_cross_chapter_template_lines"])
+        repeated_lines = int(totals.get("cross_chapter_template_lines") or 0)
+        check(
+            "cross_chapter_template_lines",
+            repeated_lines <= max_cross,
+            f"{repeated_lines} > {max_cross}",
+        )
+    reader_view = report.get("reader_view")
+    if reader_view is not None and q.get("max_reader_markers") is not None:
+        max_markers = int(q["max_reader_markers"])
+        check(
+            "reader_view_markers",
+            int(reader_view.get("count") or 0) <= max_markers,
+            f"{reader_view.get('name')} 含 {reader_view.get('count')} 个内部标记 > {max_markers}",
+        )
     check(
         "avg_sentence_chars",
         totals["avg_sentence_chars"] <= _avg_sentence_limit(q),
@@ -775,6 +835,16 @@ def failures(report: dict) -> list[str]:
                 "mechanism_keyword_coverage",
                 low_pct >= keyword_floor,
                 f"min {low_pct:.1f}% < {keyword_floor:g}%",
+            )
+    depth_floor = float(q.get("min_mechanism_depth_pct", 0) or 0)
+    if depth_floor > 0 and body:
+        depth_rows = [row for row in body.values() if int(row.get("mechanism_depth_total") or 0)]
+        if depth_rows:
+            low_pct = min(float(row.get("mechanism_depth_pct") or 0.0) for row in depth_rows)
+            check(
+                "mechanism_depth",
+                low_pct >= depth_floor,
+                f"core mechanism entry/state coverage {low_pct:.1f}% < {depth_floor:g}%",
             )
     min_diagrams = int(q.get("min_diagrams_per_chapter", 0) or 0)
     if min_diagrams > 0 and body:

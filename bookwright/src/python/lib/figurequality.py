@@ -369,3 +369,263 @@ def picture_asset(lines: list[str], index: int, stop: int) -> str:
     `![…](…)` is how the three pairing rules came apart.
     """
     return _mdfigures.picture_asset(lines, index, stop)
+
+
+DECL_LINE_RE = re.compile(
+    r"^\s*(?:(?:pub(?:\([^)]*\))?|public|private|protected|static|final|abstract|sealed|"
+    r"non-sealed)\s+)*(?:func\s+(?:\([^)]*\)\s*)?[A-Za-z_]"
+    r"|(?:fn|def|class|interface|struct|type|enum|record)\s+[A-Za-z_])"
+)
+DIAGRAM_ANCHOR_RE = re.compile(
+    r"`?([A-Za-z0-9_./\\-]*[A-Za-z_][A-Za-z0-9_./\\-]*\.[A-Za-z][A-Za-z0-9_]*):(\d+)`?"
+)
+
+
+def diagram_source_roots(inventory: dict) -> list[str]:
+    roots: list[str] = []
+    raw = inventory.get("root") if isinstance(inventory, dict) else None
+    if raw and os.path.isdir(str(raw)):
+        roots.append(str(raw))
+    try:
+        for entry in _config.source_roots() or []:
+            label = str(entry.get("label") or "")
+            try:
+                path = _config.source_tree(label)
+            except Exception:
+                continue
+            if label and os.path.isdir(path) and path not in roots:
+                roots.append(path)
+    except Exception:
+        pass
+    return roots
+
+
+def _diagram_file_index(roots: list[str]) -> dict[str, list[str]]:
+    index: dict[str, list[str]] = {}
+    for root in roots:
+        for dirpath, dirs, files in os.walk(root):
+            dirs[:] = sorted(d for d in dirs if not d.startswith(".") and d != "node_modules")
+            for name in files:
+                index.setdefault(name, []).append(os.path.join(dirpath, name))
+    return index
+
+
+def _locate_diagram_source(rel: str, roots: list[str], index: dict[str, list[str]]) -> str | None:
+    for root in roots:
+        candidate = os.path.join(root, rel)
+        if os.path.isfile(candidate):
+            return candidate
+    matches = index.get(os.path.basename(rel)) or []
+    return matches[0] if len(matches) == 1 else None
+
+
+def _diagram_coordinate_violations(
+    chapter: str, block: str, roots: list[str], index: dict[str, list[str]]
+) -> list[dict]:
+    if not roots:
+        return []
+    out: list[dict] = []
+    cache: dict[str, list[str]] = {}
+
+    def add(code: str, message: str) -> None:
+        out.append({"code": code, "file": chapter, "message": message})
+
+    for match in DIAGRAM_ANCHOR_RE.finditer(block):
+        rel, lineno = match.group(1).replace("\\", "/"), int(match.group(2) or 0)
+        located = _locate_diagram_source(rel, roots, index)
+        if not located:
+            candidates = index.get(os.path.basename(rel)) or []
+            suffix = [p for p in candidates if p.replace("\\", "/").endswith("/" + rel)]
+            if len(suffix) == 1:
+                located = suffix[0]
+            elif len(candidates) > 1:
+                continue
+        if not located:
+            add("diagram-coordinate-missing", f"图内坐标 {rel}:{lineno} 找不到源文件")
+            continue
+        if located not in cache:
+            try:
+                cache[located] = _fsutil.read_text_raw(located).splitlines()
+            except OSError:
+                cache[located] = []
+        lines = cache[located]
+        if lineno <= 0 or lineno > len(lines):
+            add(
+                "diagram-coordinate-missing", f"图内坐标 {rel}:{lineno} 超出源文件行数 {len(lines)}"
+            )
+            continue
+        raw = str(lines[lineno - 1])
+        coordinate = re.compile(rf"{re.escape(rel)}:{lineno}(?!\d)")
+        for _index, row_line in diagram_logical_lines(block):
+            if (
+                coordinate.search(row_line)
+                and ("▼" in row_line or "├─" in row_line or "──▶" in row_line)
+                and DECL_LINE_RE.match(raw)
+            ):
+                add(
+                    "diagram-anchor-declaration",
+                    f"图边/步骤坐标 {rel}:{lineno} 落在声明行而非调用点",
+                )
+    return out
+
+
+def diagram_source_index(roots: list[str]) -> dict[str, list[str]]:
+    return _diagram_file_index(roots)
+
+
+def diagram_coordinate_violations(
+    chapter: str, block: str, inventory: dict, roots: list[str] | None = None
+) -> list[dict]:
+    roots = roots if roots is not None else diagram_source_roots(inventory)
+    return _diagram_coordinate_violations(chapter, block, roots, _diagram_file_index(roots))
+
+
+def diagram_blocks(rows: list[tuple[str, int, str]]) -> list[tuple[str, str, str]]:
+    pattern = re.compile(r"<!-- 围栏 [^\n]+-->\n(.*?)\n```", re.S)
+    out: list[tuple[str, str, str]] = []
+    for chapter, _number, text in rows:
+        for match in pattern.finditer(text):
+            out.append((chapter, match.group(1), text[max(0, match.start() - 500) : match.start()]))
+    return out
+
+
+_DIAGRAM_CONTINUATION_MARKERS = ("──▶", "▼", "├─")
+
+
+def diagram_logical_lines(block: str | list[str]) -> list[tuple[int, str]]:
+    """Diagram lines with wrapped continuation lines joined to their logical line.
+
+    The width wrapper breaks long edges and flow steps after a marker or a condition;
+    the continuation starts at column 0 and carries the coordinate or target. Checking
+    physical lines separately lost that relationship, so a valid wrapped step looked
+    like a standalone declaration. Each entry keeps its first physical line index.
+    """
+    lines = block.splitlines() if isinstance(block, str) else list(block)
+    logical: list[tuple[int, str]] = []
+    for index, raw in enumerate(lines):
+        if (
+            logical
+            and raw
+            and not raw[0].isspace()
+            and not raw.startswith(("│", "┌", "└", "<!--", "```", "<"))
+            and any(marker in logical[-1][1] for marker in _DIAGRAM_CONTINUATION_MARKERS)
+        ):
+            start, text = logical[-1]
+            logical[-1] = (start, text.rstrip() + raw)
+            continue
+        logical.append((index, raw))
+    return logical
+
+
+EDGE_LINE_RE = re.compile(r"^\s*(\S+?)\s*──[^▶]*──▶\s*(\S+)")
+METHOD_NODE_RE = re.compile(r"\b[A-Za-z_]\w*\.[A-Za-z_]\w*\(\)")
+BOX_CHARS = frozenset("─│┌┐└┘├┤┬┴┼▶ ")
+
+
+def _diagram_edges_violations(chapter: str, block: str) -> list[dict]:
+    out: list[dict] = []
+    is_flow = "主路径与条件分支" in block or "条件/失败分支" in block
+    is_structure = "核心类型与协作关系" in block or "类型协作" in block
+    is_layers = not is_flow and (
+        "模块分层与依赖方向" in block
+        or "模块分层与包依赖关系" in block
+        or "模块分层（依赖方向" in block
+    )
+
+    def add(code: str, message: str) -> None:
+        out.append({"code": code, "file": chapter, "message": message})
+
+    for _index, line in diagram_logical_lines(block):
+        if "──声明──▶" in line or "──实现──▶" in line:
+            add("diagram-declaration-edge", f"图出现非调用声明边：{line.strip()[:80]}")
+        match = EDGE_LINE_RE.match(line)
+        if match:
+            source = match.group(1).strip("` ")
+            target = match.group(2).split("（", 1)[0].strip("` ")
+            if source.strip("".join(BOX_CHARS)) and target.strip("".join(BOX_CHARS)):
+                prefix_self = False
+                for outer, inner in ((target, source), (source, target)):
+                    if not outer.startswith(inner + "."):
+                        continue
+                    # A dotted parent/child package pair (org.example.core -> org.example)
+                    # is a subpackage dependency, not a Type.member self edge.
+                    prefix_self = not (is_layers or "." in inner)
+                    break
+                if source == target or prefix_self:
+                    add("diagram-self-edge", f"图出现自反边：{line.strip()[:80]}")
+                if (
+                    "──▶" in line
+                    and not DIAGRAM_ANCHOR_RE.search(line)
+                    and not re.search(r"──\d+──▶", line)
+                ):
+                    add("diagram-edge-unanchored", f"图边没有源码调用点坐标：{line.strip()[:80]}")
+        if (is_structure or is_layers) and METHOD_NODE_RE.search(line):
+            add("diagram-method-node", f"模块/类型图混入方法节点：{line.strip()[:80]}")
+        if (is_structure or is_layers) and re.search(r"│\s*[A-Za-z_][\w.]*\(\s*│", line):
+            add("diagram-label-truncated", f"节点标签在词中断行/截断：{line.strip()[:80]}")
+    if (is_structure or is_layers) and re.search(
+        r"│[^│\n]*[A-Za-z0-9_]\s*│[^\n]*\n[^\n]*│\s*[a-z][A-Za-z0-9_]*\(\)\s*│", block
+    ):
+        add("diagram-label-truncated", "节点标签在词中断行/截断")
+    honest_empty = any(
+        note in block
+        for note in (
+            "未记录直接源码调用点",
+            "未记录到项目内跨包调用",
+            "未记录到项目内包依赖",
+            "未记录到项目内包间依赖",
+            "未记录直接调用边",
+            "未记录到可解析的生产调用路径",
+        )
+    )
+    if (
+        "▶" not in block
+        and block.count("┌") >= 2
+        and (is_structure or is_layers)
+        and not honest_empty
+    ):
+        add("diagram-no-edges", "协作/分层图有多个节点却没有任何调用边")
+    return out
+
+
+def _diagram_counts_violations(chapter: str, block: str, context: str) -> list[dict]:
+    out: list[dict] = []
+    is_flow = "主路径与条件分支" in block or "条件/失败分支" in block
+    is_structure = "核心类型与协作关系" in block
+    is_layers = not is_flow and (
+        "模块分层与依赖方向" in block
+        or "模块分层与包依赖关系" in block
+        or "模块分层（依赖方向" in block
+    )
+    stated = actual = None
+    if is_flow:
+        match = re.search(r"(\d+)\s*条(?:关键|代表性).*?(?:调用路径|路径)", context)
+        if match:
+            stated = int(match.group(1) or 0)
+            actual = sum(1 for line in block.splitlines() if "▼ [第" in line)
+    elif is_structure:
+        match = re.search(r"(\d+)\s*个核心类型", context)
+        if match:
+            stated, actual = int(match.group(1) or 0), block.count("┌")
+    elif is_layers:
+        match = re.search(r"(\d+)\s*个源码包", context)
+        if match:
+            stated, actual = int(match.group(1) or 0), block.count("┌")
+    if stated is not None and actual is not None and stated != actual:
+        out.append(
+            {
+                "code": "diagram-count-mismatch",
+                "file": chapter,
+                "message": f"图题声明 {stated}，实际绘制 {actual}",
+            }
+        )
+    return out
+
+
+def diagram_block_violations(
+    chapter: str, block: str, context: str, roots: list[str], index: dict[str, list[str]]
+) -> list[dict]:
+    out = _diagram_coordinate_violations(chapter, block, roots, index)
+    out.extend(_diagram_edges_violations(chapter, block))
+    out.extend(_diagram_counts_violations(chapter, block, context))
+    return out

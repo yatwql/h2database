@@ -60,7 +60,27 @@ CFG_ITEM_RE = re.compile(
 )
 PANIC_RE = re.compile(r"\bpanic!\s*\(")
 ASSERT_RE = re.compile(r"\bassert(?:_eq|_ne)?!\s*\((.*)\)")
-CALL_RE = re.compile(r"\b([A-Z]\w*)\s*::\s*(\w+)\s*\(")
+
+
+# A path-qualified call: `Type::method(`, `crate::module::function(`, a
+# turbofish `Type::<T>::method(` and a trailing `method::<T>(`. The adapter
+# keeps the label the shared call model resolves: an associated call keeps its
+# owner (`Type.method`), a module-qualified free function keeps its own name.
+# Generic arguments may nest bracketed const generics (`<[u8; 4]>`) and
+# parenthesised `fn(…) -> …` types, so the inner pattern allows two nested
+# angle levels and treats `->` as content rather than a closer.
+def _generic_body(depth: int) -> str:
+    atom = r"(?:->|=>|\[[^\[\]]*\]|\([^()]*\)|[^<>{};()\[\]])"
+    if depth <= 0:
+        return f"{atom}*"
+    return f"(?:{atom}|<{_generic_body(depth - 1)}>)*"
+
+
+_GENERIC = rf"<{_generic_body(2)}>"
+CALL_RE = re.compile(
+    rf"(?<![\w.])((?:[A-Za-z_]\w*\s*::\s*(?:{_GENERIC}\s*::\s*)?)+)"
+    rf"(?P<name>[A-Za-z_]\w*)(?:\s*::\s*{_GENERIC})?\s*\("
+)
 DOC_ATTR_RE = re.compile(r'#!\[doc\s*=\s*"((?:[^"\\]|\\.)*)"\s*\]')
 BRACE_KINDS = frozenset({"fn", "struct", "enum", "trait", "union"})
 SEMICOLON_KINDS = frozenset({"const", "static", "type"})
@@ -458,6 +478,49 @@ def _use_statements(code: str) -> list[dict]:
     return statements
 
 
+def _strip_generic_args(path: str) -> str:
+    """Remove generic argument lists from a path, leaving its `::` segments."""
+    out: list[str] = []
+    depth = 0
+    i = 0
+    while i < len(path):
+        if depth and path.startswith("->", i):
+            i += 2
+            continue
+        char = path[i]
+        if char == "<":
+            depth += 1
+        elif char == ">" and depth:
+            depth -= 1
+        elif depth == 0:
+            out.append(char)
+        i += 1
+    return "".join(out)
+
+
+def _call_label(path: str, name: str) -> str:
+    """Call label for a path-qualified call in the tree's `Type.method` shape.
+
+    `crate::core::Engine::build` names an associated function of `Engine`; a
+    lowercase module segment before the function (`crate::core::run`) is not a
+    class, so the free function is named on its own. Generic arguments before
+    the final segment or on a trailing turbofish are stripped before the owner
+    is read; `Self` calls stay inside the entry method and are dropped.
+    """
+    segments = []
+    for part in _strip_generic_args(path).split("::"):
+        part = part.strip()
+        if not part:
+            continue
+        segments.append(part)
+    owner = segments[-1] if segments else ""
+    if not owner or owner == "Self":
+        return ""
+    if owner[0].isupper():
+        return f"{owner}.{name}"
+    return name
+
+
 def _facts(
     text: str, code: str, comments: list, rel: str
 ) -> tuple[list[dict], list[dict], list[dict]]:
@@ -466,12 +529,12 @@ def _facts(
     failures: list[dict] = []
     invariants: list[dict] = []
     calls: list[dict] = []
-    entry, entry_line = "", 0
+    declarations: list[tuple[int, str]] = []
     for lineno, line in enumerate(code_lines, start=1):
         raw = raw_lines[lineno - 1] if lineno - 1 < len(raw_lines) else line
         declared = FN_DECL_RE.match(line)
         if declared:
-            entry, entry_line = declared.group(1), lineno
+            declarations.append((lineno, declared.group(1)))
         if PANIC_RE.search(line):
             failures.append(
                 {
@@ -492,20 +555,37 @@ def _facts(
                     "line": lineno,
                 }
             )
-        for call in CALL_RE.finditer(line):
-            if call.group(1) == "Self":
-                continue
-            call_name = f"{call.group(1)}.{call.group(2)}"
-            if entry and call_name.split(".")[0] != entry:
-                calls.append(
-                    {
-                        "entry": entry,
-                        "entry_line": entry_line,
-                        "call": call_name,
-                        "line": lineno,
-                        "rel": rel,
-                    }
-                )
+    starts = _line_starts(code)
+    seen_calls: set[tuple[str, int, str]] = set()
+    for call in CALL_RE.finditer(code):
+        path = call.group(1)
+        name = call.group("name")
+        label = _call_label(path, name)
+        if not label:
+            continue
+        lineno = _line_of(starts, call.start("name"))
+        entry, entry_line = "", 0
+        for declared_line, declared_name in declarations:
+            if declared_line > lineno:
+                break
+            entry, entry_line = declared_name, declared_line
+        if not entry or label == entry:
+            continue
+        if "." in label and label.split(".", 1)[0] == entry:
+            continue
+        key = (entry, lineno, label)
+        if key in seen_calls:
+            continue
+        seen_calls.add(key)
+        calls.append(
+            {
+                "entry": entry,
+                "entry_line": entry_line,
+                "call": label,
+                "line": lineno,
+                "rel": rel,
+            }
+        )
     invariants.extend(comment_invariants(comments, rel, INVARIANT_WORDS))
     invariants.sort(key=lambda row: row["line"])
     return failures, invariants, calls
@@ -751,7 +831,9 @@ class RustAnalyzer(Analyzer):
         production_paths = [
             path
             for path in paths
-            if not _sourceclass.is_nonproduction_path(os.path.relpath(path, root).replace(os.sep, "/"))
+            if not _sourceclass.is_nonproduction_path(
+                os.path.relpath(path, root).replace(os.sep, "/")
+            )
             and not _sourceclass.is_test_filename(os.path.relpath(path, root).replace(os.sep, "/"))
         ]
         return {

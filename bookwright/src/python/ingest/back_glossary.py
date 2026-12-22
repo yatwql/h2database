@@ -117,9 +117,7 @@ def _unit_definition(unit: dict, number: int) -> str:
     return detail + "。"
 
 
-def _package_definition(
-    pkg: str, info: dict, number: int, numbers: list[int] | None = None
-) -> str:
+def _package_definition(pkg: str, info: dict, number: int, numbers: list[int] | None = None) -> str:
     files = int(info.get("files") or 0)
     lines = int(info.get("lines") or 0)
     units = info.get("unit_surface") or info.get("key_classes") or []
@@ -152,8 +150,10 @@ def _api_definition(
     unit_name: str, api: str, rel: str, line: int, number: int, label: str = ""
 ) -> str:
     where = f"`{rel}:{line}`" if rel and line > 0 else (f"`{rel}`" if rel else "源码坐标未记录")
-    shown = f"`{label}`" if label else f"`{unit_name}` 的公开入口"
     api_ref = reference_brief.section_ref("api_coords", number)
+    if label and label == unit_name:
+        return f"`{label}` 是公开入口，定义于 {where}（第{number}章 {api_ref}）。"
+    shown = f"`{label}`" if label else f"`{unit_name}` 的入口 `{api}`"
     return f"{shown} 是 `{unit_name}` 的公开入口，定义于 {where}（第{number}章 {api_ref}）。"
 
 
@@ -261,9 +261,7 @@ def _glossary_floor() -> int:
         return 60
 
 
-def _apply_package_definitions(
-    selected: dict[str, dict], chapters: list[tuple[dict, str]]
-) -> None:
+def _apply_package_definitions(selected: dict[str, dict], chapters: list[tuple[dict, str]]) -> None:
     """Rewrite package-term definitions from the whole package's chapter union."""
     # A package term shared by several chapters states the whole package surface, not
     # only the first chapter's slice; otherwise its public count disagrees with the
@@ -297,10 +295,7 @@ def _apply_package_definitions(
                 rows = info.get(key)
                 if not isinstance(rows, list):
                     continue
-                seen = {
-                    json.dumps(row, sort_keys=True, ensure_ascii=False)
-                    for row in view[key]
-                }
+                seen = {json.dumps(row, sort_keys=True, ensure_ascii=False) for row in view[key]}
                 for row in rows:
                     if not isinstance(row, dict):
                         continue

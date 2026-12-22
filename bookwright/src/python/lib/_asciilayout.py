@@ -3,9 +3,23 @@
 
 from __future__ import annotations
 
+import re
+
 from lib import _mdutil
 
 BOX_MIN_WIDTH = 12
+# Source coordinates (`path/file.ext:463`) are one unit: wrapping at `.`, `_` or `:`
+# would turn one gate-readable coordinate into two unciteable fragments.
+COORDINATE_TOKEN_RE = re.compile(
+    r"[A-Za-z0-9_./\\-]*[A-Za-z_][A-Za-z0-9_./\\-]*\.[A-Za-z][A-Za-z0-9_]*:\d+"
+)
+# Identifiers and dotted calls keep their underscores and dots together too: a broken
+# `_fsutil.read_text` turns one diagram step into a symbol (`text`) that no source line
+# declares.
+IDENTIFIER_TOKEN_RE = re.compile(
+    r"[A-Za-z_$][A-Za-z0-9_$]*(?:[._][A-Za-z_$][A-Za-z0-9_$]*)*(?:\(\))?"
+)
+BREAK_CHARS = " \t，,、；;：:。！？)）】」》/.-_("
 
 
 def _width(text: str) -> int:
@@ -29,34 +43,97 @@ def _fit(text: str, width: int) -> str:
     return kept
 
 
+def _protected_spans(text: str, width: int) -> list[tuple[int, int]]:
+    """Spans that must not be split when they fit in one display row."""
+    spans: list[tuple[int, int]] = []
+    for pattern in (_mdutil.INLINE_CODE_RE, COORDINATE_TOKEN_RE, IDENTIFIER_TOKEN_RE):
+        for match in pattern.finditer(text):
+            start, end = match.span()
+            if "\n" in text[start:end] or _width(text[start:end]) > width:
+                continue
+            spans.append((start, end))
+    spans.sort()
+    merged: list[tuple[int, int]] = []
+    for start, end in spans:
+        if merged:
+            prev_start, prev_end = merged[-1]
+            if start <= prev_end:
+                union_end = max(prev_end, end)
+                if _width(text[prev_start:union_end]) <= width:
+                    merged[-1] = (prev_start, union_end)
+                    continue
+                if start < prev_end:
+                    # Overlapping tokens whose union no longer fits: keep what starts
+                    # after the previous span instead of inventing a wider protected one.
+                    start = prev_end
+                    if start >= end:
+                        continue
+        merged.append((start, end))
+    return merged
+
+
 def _wrap(text: str, width: int) -> list[str]:
     """Wrap one text row to the display-column budget without cutting it.
 
     Breaks at a space or clause punctuation near the right edge when possible; CJK
     text wraps by display column because a long Chinese sentence has no spaces.
+    Coordinates and inline code tokens stay intact unless the token itself is wider
+    than the whole row.
     """
     text = str(text or "")
     if width <= 0 or not text:
         return [text[:width]] if width > 0 else []
+    protected = _protected_spans(text, width)
     out: list[str] = []
-    current = ""
-    for char in text:
-        if _width(current + char) <= width:
-            current += char
+    start = 0
+    index = 0
+    length = len(text)
+    while index < length:
+        if _width(text[start : index + 1]) <= width:
+            index += 1
+            continue
+        # Break before the protected token that this character belongs to, not inside it.
+        # A span starting at the current line start cannot yield a break: fall through
+        # to the delimiter/hard-cut path instead of re-setting `start` and looping.
+        span = next(((s, e) for s, e in protected if s < index < e), None)
+        if span is not None and span[0] > start:
+            split = span[0]
+            line = text[start:split].rstrip()
+            if line:
+                out.append(line)
+            start = split
+            while start < length and text[start] in " \t":
+                start += 1
             continue
         split_at = -1
-        for index in range(len(current) - 1, max(0, len(current) - 16), -1):
-            if current[index] in " ，,、；;：:。！？)）】」》":
-                split_at = index + 1
-                break
-        if split_at > 0:
-            out.append(current[:split_at].rstrip())
-            current = current[split_at:].lstrip() + char
+        # Break at a clause/identifier delimiter before hard-cutting a token: a method
+        # signature such as `BenchResults.ReadOpDuration()` must wrap at `.` or `(`,
+        # never in the middle of the identifier (`ReadOpDuratio` / `n()`), and a
+        # protected token's internal delimiters are not break points.
+        for pos in range(index - 1, start - 1, -1):
+            if text[pos] not in BREAK_CHARS:
+                continue
+            if any(s <= pos < e - 1 for s, e in protected):
+                continue
+            split_at = pos + 1
+            break
+        if split_at > start:
+            line = text[start:split_at].rstrip()
+            if line:
+                out.append(line)
+            start = split_at
+            while start < length and text[start] in " \t":
+                start += 1
+            if start > index:
+                index = start
+        elif index > start:
+            out.append(text[start:index])
+            start = index
         else:
-            out.append(current)
-            current = char
-    if current:
-        out.append(current)
+            # A single character wider than the row still goes out on its own.
+            index += 1
+    if start < length:
+        out.append(text[start:])
     return out
 
 
@@ -118,5 +195,3 @@ def _pack_boxes(cards: list[list[str]], width: int, gap: int = 2) -> list[str]:
             ]
             out.append(_fit((" " * gap).join(parts), width))
     return out
-
-

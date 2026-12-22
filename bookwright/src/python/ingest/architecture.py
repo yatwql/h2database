@@ -199,8 +199,12 @@ def _figure(
     lines: list[str],
     width: int,
     stats: dict[str, int],
+    *,
+    meta: bool = True,
 ) -> Figure:
-    body = [*lines, *_wrap("数据源：源码清单（packages / depends_on / paths）", width)]
+    body = [*lines]
+    if meta:
+        body.extend(_wrap("数据源：源码清单（packages / depends_on / paths）", width))
     return Figure(
         kind=kind,
         title=title,

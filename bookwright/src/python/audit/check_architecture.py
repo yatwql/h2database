@@ -233,6 +233,87 @@ def _book_literal_problems(rel: str, name: str, source: str) -> list[str]:
 ADAPTER_PATH = os.path.join("ingest", "languages")
 
 
+CHECKOUT_ROOT = os.path.dirname(os.path.dirname(PY_ROOT))
+# Generic source-layout directories are not project names: reading `src` out of
+# `src/python` made `src_start` look like coupling to a repository called "src".
+# Maven/Gradle layouts add `main`/`java` (and their siblings) for the same reason:
+# `/work/h2/src/main` names `h2`, not the layout directory above its sources.
+LAYOUT_ROOT_NAMES = frozenset({"src", "source", "sources", "main", "java", "kotlin", "resources"})
+
+
+def _source_root_path(raw: str) -> str:
+    """Absolute path of one configured source root, best effort."""
+    raw = str(raw or "").replace("\\", "/")
+    if not raw:
+        return ""
+    if os.path.isabs(raw):
+        return os.path.normpath(raw)
+    try:
+        tree = str(_config.current().tree_root or "")
+    except (_config.ConfigError, KeyError, TypeError):
+        tree = ""
+    return os.path.normpath(os.path.join(tree, raw)) if tree else ""
+
+
+def _source_root_parts(raw: str) -> tuple[str, ...]:
+    """Path components naming one configured root, after literal resolution.
+
+    Roots inside the toolchain tree are read relative to `tree_root`; an absolute root
+    outside it names the directory it points at rather than its filesystem ancestors.
+    Relative declarations outside the tree keep their first named component, so
+    `../lib/src` names `lib` while a generic `src/...` root names nothing.
+    """
+    path = _source_root_path(raw)
+    if not path:
+        parts = [
+            p for p in str(raw or "").replace("\\", "/").split("/") if p not in ("", ".", "..")
+        ]
+        return tuple(parts)
+    try:
+        tree = os.path.normpath(str(_config.current().tree_root or ""))
+    except (_config.ConfigError, KeyError, TypeError):
+        tree = ""
+    if tree:
+        try:
+            rel = os.path.relpath(path, tree).replace(os.sep, "/")
+        except ValueError:
+            rel = ""
+        if rel and rel != "." and not rel.startswith("../") and rel != "..":
+            return tuple(part for part in rel.split("/") if part and part not in (".", ".."))
+    raw_path = str(raw or "").replace("\\", "/")
+    if os.path.isabs(raw_path):
+        candidate = path
+        while candidate and candidate != os.path.dirname(candidate):
+            base = os.path.basename(candidate)
+            if base and base.lower() not in LAYOUT_ROOT_NAMES:
+                return (base,)
+            candidate = os.path.dirname(candidate)
+        return ()
+    return tuple(part for part in raw_path.split("/") if part and part not in (".", ".."))
+
+
+def _is_self_source(raw: str) -> bool:
+    """Whether a configured root points into this toolchain's own checkout."""
+    path = _source_root_path(raw)
+    if not path:
+        return False
+    try:
+        return os.path.commonpath([path, CHECKOUT_ROOT]) == CHECKOUT_ROOT
+    except ValueError:
+        return False
+
+
+def _self_source_tree() -> bool:
+    """Whether every configured source tree is this toolchain's own code."""
+    try:
+        roots = _config.source_roots()
+    except (_config.ConfigError, KeyError, TypeError):
+        return False
+    if not roots:
+        return False
+    return all(_is_self_source(str(root.get("path") or "")) for root in roots)
+
+
 def source_names() -> tuple[str, ...]:
     """Directory names the configured source trees live under ('' when none).
 
@@ -240,6 +321,9 @@ def source_names() -> tuple[str, ...]:
     `h2_version`, `h2Version`, `H2_RE` all derive from the tree's directory name, and a
     hand-maintained vocabulary cannot hold the variants. Deriving them here means a book
     that points `[sources]` somewhere else is protected by the same rule.
+
+    A root inside this checkout is self-reference, not an external project, and a generic
+    layout prefix (`src/...`) does not name one either: both are skipped.
     """
     names: list[str] = []
     try:
@@ -247,17 +331,42 @@ def source_names() -> tuple[str, ...]:
     except (_config.ConfigError, KeyError, TypeError):
         roots = []
     srcref = ""
+    srcref_path = ""
     try:
-        srcref = os.path.basename(_config.current().srcref_dir().rstrip(os.sep))
+        srcref_path = os.path.normpath(str(_config.current().srcref_dir() or ""))
+        srcref = os.path.basename(srcref_path.rstrip(os.sep))
     except (_config.ConfigError, KeyError, TypeError):
         srcref = ""
     for root in roots:
         raw = str(root.get("path") or "").replace("\\", "/")
-        parts = [part for part in raw.split("/") if part and part not in (".", "..")]
-        if srcref and parts and parts[0] == srcref:
-            parts = parts[1:]
-        if parts:
-            names.append(parts[0])
+        if _is_self_source(raw):
+            continue
+        parts = list(_source_root_parts(raw))
+        if not parts:
+            continue
+        path = _source_root_path(raw)
+        if srcref_path and path:
+            try:
+                rel = os.path.relpath(path, srcref_path).replace(os.sep, "/")
+            except ValueError:
+                rel = ""
+            if rel and rel != "." and not rel.startswith("../") and rel != "..":
+                inner = [part for part in rel.split("/") if part and part not in (".", "..")]
+                if inner:
+                    name = inner[0].rsplit("__", 1)[-1]
+                    if name:
+                        names.append(name)
+                        continue
+        if srcref and srcref in parts:
+            inner = parts[parts.index(srcref) + 1 :]
+            if inner:
+                name = inner[0].rsplit("__", 1)[-1]
+                if name:
+                    names.append(name)
+                    continue
+        if parts[0].lower() in LAYOUT_ROOT_NAMES:
+            continue
+        names.append(parts[0])
     return tuple(sorted({name for name in names if name}))
 
 
@@ -288,6 +397,8 @@ def derived_identifier_problems(rel: str, source: str) -> list[str]:
         return []  # the rule quotes the shapes it rejects
     problems: list[str] = []
     for name in source_names():
+        if name.lower() in LAYOUT_ROOT_NAMES:
+            continue
         for match in tree_name_derivatives(name, source):
             line = source.count("\n", 0, match.start()) + 1
             problems.append(
@@ -505,11 +616,27 @@ def source_file_problems(rel: str, source: str) -> list[str]:
         return []
     pattern = source_file_pattern(suffixes)
     known = toolchain_files()
+    self_tree = _self_source_tree()
+
+    def is_toolchain_name(name: str) -> bool:
+        base = os.path.basename(name)
+        if base in known:
+            return True
+        stem, dot, ext = name.rpartition(".")
+        if dot and f".{ext}" in suffixes:
+            module_base = stem.replace(".", "/").rsplit("/", 1)[-1] + f".{ext}"
+            return module_base in known
+        return False
+
     problems: list[str] = []
     for line, text in sorted(text_blocks(source)):
         for found in pattern.finditer(text):
             name = found.group(0)
-            if os.path.basename(name) in known:
+            if is_toolchain_name(name):
+                continue
+            if self_tree:
+                # The analysed tree is this checkout: every real source file is already
+                # a toolchain file, so a remaining name is a placeholder, not coupling.
                 continue
             problems.append(
                 f"{rel}:{line}: names a file of the analysed tree ({name!r}); say what the "

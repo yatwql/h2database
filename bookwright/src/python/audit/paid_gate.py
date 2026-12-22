@@ -1,0 +1,144 @@
+#!/usr/bin/env python3
+"""Paid-rerun gate: refuse paid LLM/benchmark work until the offline evidence passes.
+
+The first paid LLM run is allowed only when every offline gate and the seven-dimension
+offline proxy pass. The second paid run (and the two independent blind reviews after it)
+is allowed only when the first run's automated gates, contract rejections and long-form
+errors are all clean as well. A refusal names the missing item and runs no model.
+
+Usage:
+  python audit/paid_gate.py --json
+  python audit/paid_gate.py --round <N> --prior <prior-report.json> --json
+
+Exit codes: 0 paid run allowed, 1 refused with reasons, 2 invalid input data.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import sys
+
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+
+from audit import book_proxy
+from lib import _errors, _fsutil
+from lib._version import TOOL_VERSION
+
+
+def _prior_problems(prior: object) -> list[str]:
+    """What about the first paid run's report blocks the second paid run."""
+    if not isinstance(prior, dict):
+        return ["prior report is not a JSON object"]
+    problems: list[str] = []
+    if prior.get("outcome") != "ok":
+        problems.append(f"prior outcome is {prior.get('outcome')!r}, not 'ok'")
+    failures = prior.get("failures")
+    if isinstance(failures, list) and failures:
+        names = [str(item.get("gate") if isinstance(item, dict) else item) for item in failures]
+        problems.append(f"prior gate failures: {', '.join(names[:5])}")
+    metrics = prior.get("metrics")
+    if not isinstance(metrics, dict):
+        problems.append("prior report lacks benchmark metrics")
+        return problems
+    raw_longform = metrics.get("longform")
+    longform = raw_longform if isinstance(raw_longform, dict) else {}
+    raw_counts = longform.get("counts")
+    counts = raw_counts if isinstance(raw_counts, dict) else {}
+    if int(counts.get("errors") or 0) > 0:
+        problems.append(f"prior longform errors: {counts.get('errors')}")
+    if int(counts.get("rejected_drafts") or 0) > 0:
+        problems.append(f"prior contract rejected drafts: {counts.get('rejected_drafts')}")
+    raw_llm = metrics.get("llm")
+    llm = raw_llm if isinstance(raw_llm, dict) else {}
+    rejected = int(llm.get("rejected") or 0)
+    if rejected > 0:
+        problems.append(f"prior llm contract rejections: {rejected}")
+    raw_quality = metrics.get("quality")
+    quality = raw_quality if isinstance(raw_quality, dict) else {}
+    quality_problems = quality.get("problems")
+    if isinstance(quality_problems, list) and quality_problems:
+        problems.append(f"prior quality problems: {quality_problems[:3]}")
+    gates = prior.get("gates")
+    if isinstance(gates, dict):
+        failed = [
+            name
+            for name, gate in gates.items()
+            if isinstance(gate, dict) and gate.get("ok") is False
+        ]
+        if failed:
+            problems.append(f"prior failed gates: {', '.join(failed[:5])}")
+    if prior.get("passed") is False or prior.get("allowed") is False:
+        problems.append("prior paid gate refused")
+    return problems
+
+
+def evaluate(round_no: int = 1, prior_path: str = "", out_path: str | None = None) -> dict:
+    """Return the paid-gate decision for one round without calling any provider."""
+    proxy = book_proxy.build_report(out_path)
+    allowed = bool(proxy.get("passed"))
+    missing = list(proxy.get("missing") or [])
+    prior_checks: dict = {"checked": False, "problems": []}
+    if round_no == 2:
+        prior_checks["checked"] = True
+        if not prior_path:
+            prior_checks["problems"] = ["round 2 requires --prior <round-1-report.json>"]
+        elif not os.path.isfile(prior_path):
+            prior_checks["problems"] = [f"prior report not found: {prior_path}"]
+        else:
+            try:
+                prior = json.loads(_fsutil.read_text(prior_path))
+            except (OSError, ValueError) as exc:
+                prior_checks["problems"] = [f"invalid prior report: {exc}"]
+            else:
+                prior_checks["path"] = prior_path
+                prior_checks["problems"] = _prior_problems(prior)
+        if prior_checks["problems"]:
+            allowed = False
+            missing.extend(prior_checks["problems"])
+    return {
+        "status": "ok",
+        "tool_version": TOOL_VERSION,
+        "round": round_no,
+        "allowed": allowed,
+        "missing": missing,
+        "proxy": {
+            "passed": proxy.get("passed"),
+            "overall": proxy.get("overall"),
+            "dimensions": proxy.get("dimensions"),
+            "offline_gates": proxy.get("offline_gates"),
+            "report_path": proxy.get("report_path"),
+            "thresholds": proxy.get("thresholds"),
+        },
+        "prior": prior_checks,
+    }
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(
+        description=(__doc__ or "").splitlines()[0],
+        epilog="Exit codes: 0 allowed, 1 refused, 2 invalid input data",
+    )
+    parser.add_argument("--round", type=int, choices=(1, 2), default=1)
+    parser.add_argument("--prior", default="", help="round-1 benchmark report for round 2")
+    parser.add_argument("--out", default="", help="report path recorded for the proxy report")
+    parser.add_argument("--json", action="store_true", help="print the decision as JSON")
+    args = parser.parse_args(argv)
+    decision = evaluate(args.round, args.prior, args.out or None)
+    if args.json:
+        print(json.dumps(decision, ensure_ascii=False, indent=2, sort_keys=True))
+    elif decision["allowed"]:
+        print(
+            f"付费闸门：第 {decision['round']} 轮允许执行"
+            f"（离线代理分 {decision['proxy']['overall']['score']}）"
+        )
+    else:
+        print(f"付费闸门：第 {decision['round']} 轮拒绝执行")
+        for line in decision["missing"]:
+            print(f"  - {line}")
+    return 0 if decision["allowed"] else 1
+
+
+if __name__ == "__main__":
+    sys.exit(_errors.run(main, sys.argv[1:]))

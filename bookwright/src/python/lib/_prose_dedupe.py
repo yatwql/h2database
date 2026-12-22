@@ -26,6 +26,8 @@ MISREADING_RE = re.compile(r"^\s*(?:[-*]\s+\*\*误区\*\*|\*\*为什么\*\*)")
 # could remove a chapter's only cross-reference or a gate-checked source coordinate.
 CROSS_REF_RE = re.compile(r"第\d+章|详见|§\d+")
 MIN_KEY_CHARS = 21
+# Align whole-line dedupe with the book-quality reader that flags repeated template lines.
+LINE_MIN_CHARS = 16
 
 
 def sentence_key(sentence: str) -> str:
@@ -99,6 +101,16 @@ def _line_pieces(text: str) -> list[str]:
     return pieces
 
 
+def _keeps_clause(piece: str) -> bool:
+    """Whether a kept piece can stand after earlier text was dropped.
+
+    A continuation opening (`再`、`并`、`但`…) is the tail of a dropped clause, not a
+    sentence of its own: keeping it would leave the chapter with a fragment.
+    """
+    stripped = piece.lstrip("*-+ \t")
+    return bool(stripped) and stripped[0] not in _prose_format.CONTINUATION_STARTS
+
+
 def _dedupe_line(line: str, seen: set[str]) -> str:
     if (
         line.strip().startswith(">")
@@ -111,15 +123,23 @@ def _dedupe_line(line: str, seen: set[str]) -> str:
     prefix = match.group(1) if match else ""
     content = match.group(2) if match else line
     parts: list[str] = []
+    added: list[str] = []
+    dropped_before = False
     for piece in _line_pieces(content):
         key = sentence_key(piece)
-        if not _is_protected(piece) and len(key) >= MIN_KEY_CHARS:
-            if key in seen:
-                continue
-            seen.add(key)
+        tracked = not _is_protected(piece) and len(key) >= MIN_KEY_CHARS
+        if tracked and (key in seen or key in added):
+            dropped_before = True
+            continue
+        if dropped_before and not _keeps_clause(piece):
+            continue
+        if tracked:
+            added.append(key)
+        dropped_before = False
         parts.append(piece)
     if not parts:
         return ""
+    seen.update(added)
     return prefix + _join_sentences(parts)
 
 
@@ -157,7 +177,24 @@ def dedupe_markdown_lines(lines: list[str], seen: set[str] | None = None) -> lis
         if _mdutil.prose_line(line, keep_blockquotes=True) is None:
             out.append(line)
             continue
+        content = line.strip()
+        structural = bool(
+            BOLD_EXERCISE_RE.match(line)
+            or NUMBERED_ITEM_RE.match(line)
+            or MISREADING_RE.match(line)
+        )
+        pieces = _line_pieces(content)
+        protected = any(_is_protected(piece) for piece in pieces)
+        line_key = (
+            "\x00line:" + content
+            if not structural and not protected and len(content) >= LINE_MIN_CHARS
+            else ""
+        )
+        if line_key and line_key in shared:
+            continue
         rewritten = _dedupe_line(line, shared)
         if rewritten:
+            if line_key:
+                shared.add(line_key)
             out.append(rewritten)
     return _prose_format.normalize_markdown("\n".join(out)).split("\n")

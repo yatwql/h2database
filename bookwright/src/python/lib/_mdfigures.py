@@ -43,6 +43,18 @@ OMISSION_MARK = "省略"
 # punctuation, so one separator is the whole of its grammar on either side of a wrap.
 OMISSION_SEP = "、"
 
+
+def strip_internal_markers(text: str) -> str:
+    """Drop refresh markers, fence ids and generator notes from a reader-facing copy."""
+    return re.sub(
+        r"^[ \t]*<!--\s*(?:/?generated[^>]*|/?longform[^>]*|围栏[^>]*|type-index[^>]*|"
+        r"示意[^>]*|源[：:][^>]*|ascii-fallback)\s*-->[ \t]*\n?",
+        "",
+        text,
+        flags=re.M,
+    )
+
+
 # The one fence that draws a figure: a `text` fence. Ownership (`owned_fence`), the form
 # switch's fallback and the delivery copy all ask the same question — is this fence a
 # drawing? — and answer it here: a `java` fence under a caption is a quotation, which the

@@ -198,7 +198,7 @@ def failure_intro(rows: list[tuple[str, str, str, str, str]], cap: int) -> str:
     return f"{head}。{_cap_sentence(rows, cap)}{REASON_ELISION}"
 
 
-def _filter_note(rows: list[tuple], words: list[str]) -> str:
+def _filter_note(rows: list[tuple], words: list[str], cn: int = 0) -> str:
     """Where the comment rows came from: the words, and one row they matched.
 
     A word list is not a complete list of the rules a source states, so a lead-in that says
@@ -210,19 +210,22 @@ def _filter_note(rows: list[tuple], words: list[str]) -> str:
         return ""
     example = next((row for row in rows if row[1] == KIND_LABELS["comment"]), None)
     at = f"（{example[3]} 是命中的一例）" if example else ""
+    prefix = f"第{cn}章" if cn else "本章"
     return (
         f"注释一项由 {' / '.join(words)} 这组词匹配而来{at}："
-        "表里是扫描命中的行，不是源码里全部的不变量。"
+        f"{prefix}扫描命中行只列检测到的条目而不是源码里全部的不变量。"
     )
 
 
-def invariant_intro(rows: list[tuple[str, str, str, str]], cap: int, words: list[str]) -> str:
+def invariant_intro(
+    rows: list[tuple[str, str, str, str]], cap: int, words: list[str], cn: int = 0
+) -> str:
     """What the invariant block lists, split into assertions and comments."""
     counted = _breakdown(KIND_LABELS.values(), rows, 1)
     head = f"{_package_count(rows)}共 {len(rows)} 条不变量"
     if counted:
         head = f"{head}（{counted}）"
-    return f"{head}。{_filter_note(rows, words)}{_cap_sentence(rows, cap)}{TEXT_ELISION}"
+    return f"{head}。{_filter_note(rows, words, cn)}{_cap_sentence(rows, cap)}{TEXT_ELISION}"
 
 
 def _block(
@@ -289,7 +292,7 @@ def _invariant_block(
     invariants = invariant_rows(ctx["pkgs_sorted"])
     words = ctx.get("invariant_words") or []
     intro = (
-        invariant_intro(invariants, cap, words)
+        invariant_intro(invariants, cap, words, cn)
         if invariants
         else "本章主责包没有记录不变量：适配器未抽取该语言的断言与注释，或源码里没有。"
     )

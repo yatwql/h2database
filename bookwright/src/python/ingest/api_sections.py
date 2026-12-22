@@ -11,7 +11,7 @@ from __future__ import annotations
 from collections.abc import Callable
 
 from ingest import source_model
-from lib import _mdutil
+from lib import _config, _mdutil
 
 UNKNOWN_CELL = _mdutil.UNKNOWN_CELL  # one definition, in the shared shapes module
 
@@ -87,17 +87,20 @@ def _api_rows(pkgs_sorted: list) -> list[list[str]]:
     surface = _surface_rows(pkgs_sorted)
     if surface:
         return [[label, coord] for _pkg, label, coord in surface]
-    rows = []
+    rows: list[list[str]] = []
     for _pkg, info in pkgs_sorted:
-        for cls in info["key_classes"][:3]:
+        for cls in (info.get("key_classes") or [])[:6]:
             rel = cls.get("rel") or ""
             api_lines = cls.get("api_lines") or {}
             if not rel:
                 continue
-            for api in cls.get("api", [])[:2]:
+            for api in (cls.get("api") or [])[:6]:
                 lineno = api_lines.get(api)
                 rows.append(
-                    [f"`{cls['name']}.{api}()`", f"`{rel}:{lineno}`" if lineno else f"`{rel}`"]
+                    [
+                        f"`{cls['name']}.{api}()`",
+                        f"`{rel}:{lineno}`" if lineno else f"`{rel}`",
+                    ]
                 )
     return rows
 
@@ -105,6 +108,44 @@ def _api_rows(pkgs_sorted: list) -> list[list[str]]:
 def _unit_entry_count(unit: dict) -> int:
     """Public entry count matching the unit's listed API surface."""
     return source_model.public_api_count(unit)
+
+
+def _split_width(text: str, budget: int) -> list[str]:
+    """Split one index row at safe marks so each line fits the ASCII width budget."""
+    if _mdutil.display_width(text) <= budget:
+        return [text]
+    for mark in (" — ", "，", "、", " "):
+        if mark not in text:
+            continue
+        head, _sep, tail = text.rpartition(mark)
+        if not head:
+            continue
+        left = _split_width(head, budget)
+        right = _split_width(tail, budget)
+        if (
+            _mdutil.display_width(left[-1])
+            + _mdutil.display_width(right[0])
+            + _mdutil.display_width(mark)
+            <= budget
+        ):
+            left[-1] = left[-1] + mark + right[0]
+            return left + right[1:]
+        return left + right
+    return [text]
+
+
+def _index_listing(rows: list[str]) -> list[str]:
+    """A fenced plain-text index: complete coverage without table-row or prose-coordinate bloat."""
+    if not rows:
+        return []
+    try:
+        budget = max(40, int(_config.THRESHOLDS.get("ascii_max_cols", 100)))
+    except (TypeError, ValueError):
+        budget = 100
+    lines: list[str] = []
+    for row in rows:
+        lines.extend(_split_width(row, budget))
+    return ["```text", *lines, "```"]
 
 
 def _classification_rows(pkgs_sorted: list, limit: int = 0) -> list[list[str]]:
@@ -122,12 +163,17 @@ def _classification_rows(pkgs_sorted: list, limit: int = 0) -> list[list[str]]:
         functions = sum(1 for unit in units if source_model.unit_kind(unit) == "function")
         constants = sum(1 for unit in units if source_model.unit_kind(unit) == "const")
         public_entries = source_model.package_public_entries(info)
-        if limit > 0 and not (
-            isinstance(info.get("api_surface"), list) and info.get("api_surface")
-        ):
-            public_entries = sum(
-                _unit_entry_count(unit) for unit in units if unit.get("public") is not False
-            )
+        if limit > 0:
+            surface = _surface_rows([(pkg, info)])
+            coords = _coord_rows([(pkg, info)])
+            if surface:
+                public_entries = len(surface)
+            elif coords:
+                public_entries = len(coords)
+            else:
+                public_entries = sum(
+                    _unit_entry_count(unit) for unit in units if unit.get("public") is not False
+                )
         rows.append(
             [
                 f"`{pkg}`",
@@ -307,7 +353,7 @@ def api_section(
             dep_notes.append(note + "。")
         if dep_notes:
             L += [
-                "开始逐类阅读前，先看包级依赖方向。"
+                f"开始逐类阅读前，先看第{cn}章的包级依赖方向。"
                 + "".join(dep_notes)
                 + "同包相邻类型可顺带对照。",
                 "",
@@ -315,15 +361,15 @@ def api_section(
         for n, (pkg, cls) in enumerate(guide, start=1):
             info = dict(pkgs_sorted)[pkg]
             share = round(100 * cls["lines"] / max(1, info["lines"]))
-            summary = _mdutil.clip_complete(str(cls.get("summary") or "").rstrip("。.;；，,"), 80)
+            summary = _mdutil.clip_complete(str(cls.get("summary") or "").rstrip("。.;；，,"), 56)
             duty = summary or f"源码未提供职责注释，按 {units_ref} 的声明坐标核对入口"
             kind = source_model.unit_kind(cls)
             kind_label = {"type": "类型", "function": "函数", "const": "常量"}.get(kind, "单元")
             entry_label = "公开方法" if kind == "type" else "公开入口"
             L.append(
-                f"- **`{cls['name']}`**（{kind_label}，`{pkg}`，{cls['lines']:,} 行、"
-                f"{source_model.public_api_count(cls)} 个{entry_label}，占包实现 {share}%，"
-                f"包内排名第 {n}）：职责：{duty}。"
+                f"- **`{cls['name']}`**（{kind_label}，`{pkg}`）。"
+                f"规模：{cls['lines']:,} 行、{source_model.public_api_count(cls)} 个{entry_label}，"
+                f"占包实现 {share}%，包内排名第 {n}。职责：{duty}。"
             )
         L.append("")
 
@@ -341,6 +387,21 @@ def api_section(
                 *table(
                     ["入口", "源码坐标"],
                     [[label, coord] for _pkg, label, coord in shown],
+                ),
+                *(
+                    [
+                        "",
+                        "其余公开入口与源码坐标：",
+                        "",
+                        *_index_listing(
+                            [
+                                f"{label} — {coord}"
+                                for _pkg, label, coord in surface_rows[len(shown) :]
+                            ]
+                        ),
+                    ]
+                    if len(surface_rows) > len(shown)
+                    else []
                 ),
             ],
         )
@@ -367,13 +428,15 @@ def api_section(
             [
                 (
                     f"本章公开的实质单元共 {len(unit_rows)} 个，逐项列出名称与源码坐标；"
-                    "覆盖矩阵按这份索引核对单元证据。"
+                    f"覆盖矩阵按第{cn}章这份索引核对单元证据。"
                 ),
                 "",
-                *[
-                    f"- `{unit}`（`{pkg}`，{kind or 'unit'}） — {coord}"
-                    for pkg, unit, kind, coord in unit_rows
-                ],
+                *_index_listing(
+                    [
+                        f"`{unit}`（`{pkg}`，{kind or 'unit'}） — {coord}"
+                        for pkg, unit, kind, coord in unit_rows
+                    ]
+                ),
             ],
         )
     return L

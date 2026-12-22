@@ -65,63 +65,239 @@ def _top_unit_anchor(unit: dict) -> str:
     return str(evidence.get("declaration_anchor") or evidence.get("anchor") or "")
 
 
-def _misreading_items(ctx: dict) -> list[str]:
-    cn = int(ctx.get("cn") or 0)
+def _clip(value: object, limit: int = 46) -> str:
+    """A phrase clipped at a complete boundary, without a trailing full stop."""
+    text = " ".join(str(value or "").split())
+    if not text:
+        return ""
+    return _mdutil.clip_complete(text, limit).rstrip("。.;；，,：:")
+
+
+def _coord(rel: object, line: object) -> str:
+    name = str(rel or "").replace("\\", "/")
+    try:
+        number = int(str(line or 0))
+    except (TypeError, ValueError):
+        number = 0
+    if name and number > 0:
+        return f"`{name}:{number}`"
+    return f"`{name}`" if name else ""
+
+
+def _unit_rows(info: dict) -> list[dict]:
+    return [
+        unit
+        for unit in (info.get("key_classes") or [])
+        if isinstance(unit, dict) and unit.get("name")
+    ]
+
+
+def _zero_entry_units(info: dict) -> list[dict]:
+    return [
+        unit
+        for unit in _unit_rows(info)
+        if source_model.public_api_count(unit) == 0
+        and source_model.unit_kind(unit) not in ("const",)
+    ]
+
+
+def _failure_sample(info: dict) -> dict | None:
+    rows = [row for row in (info.get("failures") or []) if isinstance(row, dict)]
+    if not rows:
+        return None
+    first = rows[0]
+    return {
+        "count": len(rows),
+        "kind": str(first.get("type") or first.get("mode") or "失败入口"),
+        "reason": _clip(first.get("reason"), 40) or "未记录触发条件",
+        "coord": _coord(first.get("rel"), first.get("line")) or "源码坐标未记录",
+    }
+
+
+def _invariant_sample(info: dict) -> dict | None:
+    rows = [row for row in (info.get("invariants") or []) if isinstance(row, dict)]
+    if not rows:
+        return None
+    first = rows[0]
+    kind = str(first.get("kind") or "不变量")
+    label = {"comment": "注释", "assert": "断言"}.get(kind, kind)
+    return {
+        "count": len(rows),
+        "kind": label,
+        "text": _clip(first.get("text"), 40) or "未记录约束文本",
+        "coord": _coord(first.get("rel"), first.get("line")) or "源码坐标未记录",
+    }
+
+
+def _path_sample(info: dict) -> dict | None:
+    for row in info.get("paths") or []:
+        if not isinstance(row, dict):
+            continue
+        entry = str(row.get("entry") or "")
+        sink = str(row.get("sink") or "")
+        if not entry or not sink:
+            continue
+        return {
+            "entry": entry,
+            "entry_coord": _coord(row.get("entry_rel"), row.get("entry_line")),
+            "sink": sink,
+            "sink_coord": _coord(row.get("sink_rel"), row.get("sink_line")),
+            "hops": int(row.get("hops") or 0),
+        }
+    return None
+
+
+def _file_owner(info: dict, file_name: str) -> str:
+    base = os.path.basename(file_name)
+    for unit in _unit_rows(info):
+        rel = str(unit.get("rel") or unit.get("file") or "").replace("\\", "/")
+        if rel and os.path.basename(rel) == base:
+            return str(unit.get("name") or "")
+    return ""
+
+
+def _scale_misreading(cn: int, ctx: dict, verb: str) -> tuple[str, str]:
     top_pkg = ctx["top_pkg"]
     top_info = ctx["top_info"]
-    second_pkg = ctx["second_pkg"]
-    second_info = ctx["second_info"]
     big = ctx["big"]
-    internal = internal_dependencies(top_info)
-    external = external_dependencies(top_info)
+    big_name = str(big.get("name") or "")
+    if not big_name or not _unit_rows(top_info):
+        return "", ""
     file_name, file_lines = _largest_file(top_info)
     big_lines = int(big.get("lines") or 0)
     pkg_lines = max(1, int(top_info.get("lines") or 0))
     share = round(100 * big_lines / pkg_lines)
-    items = []
+    claim = f"{verb} `{top_pkg}` 的 {pkg_lines:,} 行当成 `{big_name}` 一个单元的实现量"
+    why = (
+        f"`{big_name}` 只占包行数的 {share}%（{big_lines:,} 行）；"
+        f"第{cn}章另有 {max(0, len(_unit_rows(top_info)) - 1)} 个候选单元，"
+        f"全包共 {top_info.get('files', 0)} 个生产文件。"
+    )
     if file_name:
-        items += [
-            (
-                f"- **误区**（第{cn}章）：把 `{top_pkg}` 的 {pkg_lines:,} 行当成单个类型的复杂度。\n"
-                f"  **为什么**：`{big['name']}` 只占包行数的 {share}%（{big_lines:,} 行）；"
-                f"第{cn}章最大文件 `{os.path.basename(file_name)}` 实为 {file_lines:,} 行，"
-                f"包共 {top_info.get('files', 0)} 个生产文件。"
-            ),
-            "",
-        ]
-    else:
-        items += [
-            (
-                f"- **误区**（第{cn}章）：把 `{top_pkg}` 的 {pkg_lines:,} 行都算到 `{big['name']}` 头上。\n"
-                f"  **为什么**：`{big['name']}` 只占包行数的 {share}%（{big_lines:,} 行），"
-                f"包共 {top_info.get('files', 0)} 个生产文件。"
-            ),
-            "",
-        ]
-    dep_bits = []
+        why += f"最大文件 `{os.path.basename(file_name)}` 为 {file_lines:,} 行。"
+    return claim, why
+
+
+def _coupling_misreading(cn: int, ctx: dict, verb: str) -> tuple[str, str]:
+    top_pkg = ctx["top_pkg"]
+    big_name = str(ctx["big"].get("name") or top_pkg)
+    internal = internal_dependencies(ctx["top_info"])
+    external = external_dependencies(ctx["top_info"])
     if internal:
-        dep_bits.append(f"项目内依赖 {len(internal)} 个（首项 `{next(iter(internal))}`）")
-    if external:
-        dep_bits.append(f"标准库/第三方导入 {len(external)} 个（首项 `{next(iter(external))}`）")
-    if dep_bits:
+        first = next(iter(internal))
+        claim = f"{verb} `{top_pkg}` 的 {len(external)} 个外部导入都当作 `{big_name}` 的项目内耦合"
+        why = (
+            f"项目内依赖只有 {len(internal)} 个（首项 `{first}`），外部/标准库导入不计入"
+            f"反向依赖与改动传播统计。"
+        )
+        return claim, why
+    first = next(iter(external), "")
+    claim = f"{verb} `{top_pkg}` 的 0 个项目内依赖理解成 `{big_name}` 没有外部边界"
+    why = f"第{cn}章清单仍记录 {len(external)} 个标准库/第三方导入"
+    why += f"（首项 `{first}`）；入口仍通过 import 与运行库耦合。" if first else "。"
+    return claim, why
+
+
+def _evidence_misreading(cn: int, ctx: dict, verb: str) -> tuple[str, str]:
+    top_pkg = ctx["top_pkg"]
+    big_name = str(ctx["big"].get("name") or top_pkg)
+    api_ref = reference_brief.section_ref("api_coords", cn)
+    failure = _failure_sample(ctx["top_info"])
+    if failure:
+        claim = f"{verb}第{cn}章记录的 {failure['count']} 个失败入口当成 `{top_pkg}` 的全部失败面"
+        why = (
+            f"{failure['coord']} 的 {failure['kind']} 触发条件是「{failure['reason']}」；"
+            f"其余入口是否失败要沿 {api_ref} 的调用表核对。"
+        )
+        return claim, why
+    claim = f"{verb} `{top_pkg}` 的失败入口记录为空当成 `{big_name}` 没有失败路径"
+    why = (
+        f"第{cn}章失败路径表为空只说明清单没有记录到 panic/throw；"
+        f"对照 {api_ref} 的入口表与源码分支，才能判断是否存在未被抽取的失败返回。"
+    )
+    return claim, why
+
+
+def _invariant_misreading(cn: int, ctx: dict, verb: str) -> tuple[str, str]:
+    top_pkg = ctx["top_pkg"]
+    big_name = str(ctx["big"].get("name") or top_pkg)
+    types_ref = reference_brief.section_ref("core_types", cn)
+    invariant = _invariant_sample(ctx["top_info"])
+    if invariant:
+        claim = (
+            f"{verb}第{cn}章 {invariant['count']} 条注释/断言型不变量当成 `{top_pkg}` 的全部约束"
+        )
+        why = (
+            f"清单只收录源码中可直接定位的线索，例如 {invariant['coord']} 的"
+            f"「{invariant['text']}」；`{big_name}` 的参数前置条件不会全部出现在表里。"
+        )
+        return claim, why
+    claim = f"{verb} `{top_pkg}` 的不变量记录为空当成 `{big_name}` 的入口没有前置条件"
+    why = (
+        f"第{cn}章不变量表为空只说明清单没有记录到这类约束；先核对 {types_ref} 的声明与调用入口，"
+        "再判断哪些前置条件尚未被记录。"
+    )
+    return claim, why
+
+
+def _coverage_misreading(cn: int, ctx: dict, verb: str) -> tuple[str, str] | None:
+    info = ctx["top_info"]
+    gaps = _zero_entry_units(info)
+    if not gaps:
+        return None
+    unit = gaps[0]
+    name = str(unit.get("name") or "")
+    anchor = _top_unit_anchor(unit)
+    lines = int(unit.get("lines") or 0)
+    claim = f"{verb} 0 个公开入口的 `{name}` 当成没有实现的占位单元"
+    where = anchor or "源码清单"
+    why = (
+        f"`{name}` 仍有 {lines:,} 行、声明于 {where}；"
+        f"第{cn}章的类型表与调用路径都引用它，它承担的是包内协作而非对外 API。"
+    )
+    return claim, why
+
+
+def _file_owner_misreading(cn: int, ctx: dict, verb: str) -> tuple[str, str] | None:
+    info = ctx["top_info"]
+    file_name, file_lines = _largest_file(info)
+    if not file_name:
+        return None
+    big_name = str(ctx["big"].get("name") or ctx["top_pkg"])
+    owner = _file_owner(info, file_name)
+    if not owner or owner == big_name:
+        return None
+    base = os.path.basename(file_name)
+    claim = f"{verb}最大文件 `{base}`（{file_lines:,} 行）直接当作 `{big_name}` 的实现"
+    where = _top_unit_anchor(ctx["big"]) or "源码清单"
+    why = (
+        f"`{base}` 属于 `{owner}`；`{big_name}` 的声明锚点是 {where}，两者在第{cn}章分属不同单元。"
+    )
+    return claim, why
+
+
+def _misreading_items(ctx: dict) -> list[str]:
+    """Two chapter-specific misconceptions drawn from this chapter's own facts."""
+    cn = int(ctx.get("cn") or 0)
+    verbs = ("把", "将", "误把", "容易把")
+    verb = verbs[cn % len(verbs)]
+    candidates = [
+        _scale_misreading(cn, ctx, verb),
+        _coupling_misreading(cn, ctx, verb),
+        _evidence_misreading(cn, ctx, verb),
+        _invariant_misreading(cn, ctx, verb),
+        _coverage_misreading(cn, ctx, verb),
+        _file_owner_misreading(cn, ctx, verb),
+    ]
+    rows = [row for row in candidates if row and row[0] and row[1]]
+    if not rows:
+        return []
+    offset = cn % len(rows)
+    chosen = (rows[offset:] + rows[:offset])[:2]
+    items: list[str] = []
+    for claim, why in chosen:
         items += [
-            (
-                f"- **误区**（第{cn}章）：把 `{top_pkg}` 的全部 import 都当作项目内耦合。\n"
-                f"  **为什么**：第{cn}章源码清单把它们分成{'、'.join(dep_bits)}；"
-                f"第{cn}章只把项目内包边计入反向依赖与改动传播统计。"
-            ),
-            "",
-        ]
-    if len(ctx["pkgs_sorted"]) > 1:
-        items += [
-            (
-                f"- **误区**（第{cn}章）：`{top_pkg}` 与 `{second_pkg}` 可以互换。\n"
-                f"  **为什么**：`{top_pkg}` 为 {top_info.get('files', 0)} 个文件、"
-                f"{top_info.get('lines', 0):,} 行，`{second_pkg}` 为 "
-                f"{second_info.get('files', 0)} 个文件、{second_info.get('lines', 0):,} 行；"
-                f"项目内出边分别为 {len(internal)} 与 "
-                f"{len(internal_dependencies(second_info))} 条。"
-            ),
+            f"- **误区**（第{cn}章）：{claim}。\n  **为什么**：{why}",
             "",
         ]
     return items
@@ -147,14 +323,18 @@ def _tradeoff_sections(cn: int, ctx: dict, cn_tradeoff: int) -> list[str]:
         size_lines += f"最大文件 `{os.path.basename(file_name)}` 为 {file_lines:,} 行。"
     L += [f"## {cn}.{cn_tradeoff} 设计权衡", "", size_lines, ""]
     big_anchor = _top_unit_anchor(big)
-    big_share = round(100 * int(big.get("lines") or 0) / max(1, int(top_info.get("lines") or 0)))
-    L += [
-        (
-            f"核心单元 `{big['name']}` 位于 `{big_anchor}`，源码跨度 {big['lines']:,} 行、"
-            f"{_public_count(big)} 个公开入口，占包行数 {big_share}%。"
-        ),
-        "",
-    ]
+    big_name = str(big.get("name") or "")
+    if big_name:
+        big_share = round(
+            100 * int(big.get("lines") or 0) / max(1, int(top_info.get("lines") or 0))
+        )
+        L += [
+            (
+                f"核心单元 `{big_name}` 位于 `{big_anchor}`，源码跨度 {big['lines']:,} 行、"
+                f"{_public_count(big)} 个公开入口，占包行数 {big_share}%。"
+            ),
+            "",
+        ]
     dep_text = (
         f"项目内依赖 {len(internal)} 个"
         + (f"（按 import 次数以 `{next(iter(internal))}` 居首）" if internal else "")
@@ -216,11 +396,11 @@ def _aspect_sections(cn: int, ctx: dict, cn_summary: int) -> list[str]:
             f"{second_info.get('lines', 0):,} 行、项目内依赖 "
             f"{len(internal_dependencies(second_info))} 个）：`{top_pkg}` 的项目内依赖为 "
             f"{len(internal)} 个，外部/标准库导入为 {len(external)} 个，"
-            f"与 `{big['name']}` 的 {_public_count(big)} 个公开入口一起决定改动边界。"
+            f"与 `{big.get('name') or top_pkg}` 的 {_public_count(big)} 个公开入口一起决定改动边界。"
         )
     else:
         L.append(
-            f"- `{big['name']}`（{_top_unit_anchor(big)}）有 "
+            f"- `{big.get('name') or top_pkg}`（{_top_unit_anchor(big)}）有 "
             f"{_public_count(big)} 个公开入口；项目内依赖 {len(internal)} 个、"
             f"外部/标准库导入 {len(external)} 个，前者参与反向依赖统计。"
         )
@@ -235,6 +415,124 @@ def _aspect_sections(cn: int, ctx: dict, cn_summary: int) -> list[str]:
     return L
 
 
+def _evidence_checklist(cn: int, ctx: dict) -> str:
+    top_pkg = ctx["top_pkg"]
+    big_name = str(ctx["big"].get("name") or top_pkg)
+    api_ref = reference_brief.section_ref("api_coords", cn)
+    failure = _failure_sample(ctx["top_info"])
+    invariant = _invariant_sample(ctx["top_info"])
+    if failure and invariant:
+        return (
+            f"围绕 `{big_name}` 核对 {api_ref} 的坐标：清单记录失败入口 {failure['count']} 个"
+            f"（如 {failure['coord']}）与不变量 {invariant['count']} 条（如 {invariant['coord']}）。"
+            "能否各举一例，并分别指出它们在源码中的位置？"
+        )
+    if failure:
+        return (
+            f"围绕 `{big_name}` 核对 {api_ref} 的坐标：清单记录失败入口 {failure['count']} 个"
+            f"（如 {failure['coord']}）。能否举一例，并说明不变量记录为空意味着什么？"
+        )
+    if invariant:
+        return (
+            f"围绕 `{big_name}` 核对 {api_ref} 的坐标：清单记录不变量 {invariant['count']} 条"
+            f"（如 {invariant['coord']}）。能否举一例，并说明失败入口记录为空是否代表没有失败路径？"
+        )
+    return (
+        f"`{top_pkg}` 的失败入口与不变量记录都为 0：这是扫描范围未覆盖，还是 `{big_name}` 确实没有触发点？"
+        f"请从 {api_ref} 的坐标表给出判断依据。"
+    )
+
+
+def _checklist_candidates(
+    cn: int,
+    ctx: dict,
+    internal: dict,
+    external: dict,
+) -> list[str]:
+    top_pkg = ctx["top_pkg"]
+    top_info = ctx["top_info"]
+    big = ctx["big"]
+    big_name = str(big.get("name") or top_pkg)
+    api_ref = reference_brief.section_ref("api_coords", cn)
+    types_ref = reference_brief.section_ref("core_types", cn)
+    units = _unit_rows(top_info)
+    others = [str(u.get("name") or "") for u in units if u.get("name") != big_name]
+    numbered = "、".join(f"`{name}`" for name in others[:3]) or "同章其余单元"
+    dep_names = "、".join(f"`{name}`" for name in list(internal)[:3]) or "无"
+    file_name, file_lines = _largest_file(top_info)
+    path = _path_sample(top_info)
+    gaps = _zero_entry_units(top_info)
+    silent = [u for u in units if not _clip(u.get("summary"), 10)]
+    items: list[str] = []
+    public_count = _public_count(big) if units else 0
+    entry_phrase = "公开入口" if public_count else "内部调用入口"
+    if units and public_count:
+        anchor = _top_unit_anchor(big) or "声明位置"
+        items.append(
+            f"能否说清 `{big_name}`（{anchor}）的 {public_count} 个公开入口"
+            f"各自落在 `{top_pkg}` 的哪条源码路径上？"
+        )
+    elif units:
+        anchor = _top_unit_anchor(big) or "声明位置"
+        items.append(
+            f"`{big_name}`（{anchor}）记录 0 个公开入口；能否沿 `{top_pkg}` 的调用路径"
+            "说明它承担的内部协作与调用入口？"
+        )
+    else:
+        items.append(
+            f"能否说清 `{top_pkg}` 的 {top_info.get('files', 0)} 个生产文件如何划分入口与内部实现？"
+        )
+    if internal:
+        items.append(
+            f"围绕 `{big_name}` 核对 `{top_pkg}` 的导入边界：项目内依赖 {len(internal)} 个（{dep_names}）、"
+            f"外部/标准库导入 {len(external)} 个。改动 `{big_name}` 的{entry_phrase}时哪一侧先受影响，依据是什么？"
+        )
+    else:
+        first_ext = next(iter(external), "")
+        extra = f"（首项 `{first_ext}`）" if first_ext else ""
+        items.append(
+            f"`{top_pkg}` 有 0 个项目内依赖、{len(external)} 个外部/标准库导入{extra}；"
+            f"改动 `{big_name}` 的{entry_phrase}时，为什么外部导入仍要单列核对？"
+        )
+    items.append(_evidence_checklist(cn, ctx))
+    if file_name:
+        base = os.path.basename(file_name)
+        items.append(
+            f"在 `{top_pkg}` 的 {top_info.get('files', 0)} 个生产文件中定位 `{big_name}`"
+            f"（{int(big.get('lines') or 0):,} 行）的声明处，并说明它和最大文件 `{base}`"
+            f"（{file_lines:,} 行）的分工。"
+        )
+    if units:
+        items.append(
+            f"对照 {numbered}：说明 `{big_name}` 的{entry_phrase}哪些属于公开 API、哪些只是内部实现。"
+        )
+    if gaps:
+        gap = gaps[0]
+        gap_name = str(gap.get("name") or "")
+        items.append(
+            f"`{gap_name}` 有 {int(gap.get('lines') or 0):,} 行、0 个公开入口；"
+            f"它为什么仍出现在第{cn}章的调用路径里，承担了哪些内部协作？"
+        )
+    if path:
+        items.append(
+            f"沿 `{path['entry']}`（{path['entry_coord']}）到 `{path['sink']}`"
+            f"（{path['sink_coord']}）的 {path['hops']} 跳调用：指出哪一跳最容易越过"
+            f" {api_ref} 的入口边界？"
+        )
+    if silent:
+        name = str(silent[0].get("name") or "")
+        items.append(
+            f"`{name}` 没有源码注释：{types_ref} 的职责列标为 —；请从声明与入口清单中读出它的职责。"
+        )
+    if len(ctx["pkgs_sorted"]) > 1:
+        second_pkg = ctx["second_pkg"]
+        items.append(
+            f"`{top_pkg}` 与 `{second_pkg}` 同在第{cn}章：把 `{big_name}` 的{entry_phrase}放进"
+            "跨包调用时，哪一条依赖方向决定了改动传播范围？"
+        )
+    return items
+
+
 def _checklist_items(
     cn: int,
     ctx: dict,
@@ -243,30 +541,22 @@ def _checklist_items(
     failures: list,
     invariants: list,
 ) -> list[str]:
-    top_pkg = ctx["top_pkg"]
-    top_info = ctx["top_info"]
-    big = ctx["big"]
     requested = max(1, int(_generation().get("checklist_items", 5)))
-    dep_names = "、".join(f"`{name}`" for name in list(internal)[:3]) or "无"
-    file_name, file_lines = _largest_file(top_info)
-    api_ref = reference_brief.section_ref("api_coords", cn)
-    items = [
-        f"能否说清 `{big['name']}`（{_top_unit_anchor(big)}）的 {_public_count(big)} 个公开入口各自落在哪条源码路径上？",
-        f"围绕 `{big['name']}`，`{top_pkg}` 的项目内依赖有 {len(internal)} 个（{dep_names}），外部/标准库导入有 {len(external)} 个；改动公开入口时哪一侧先受影响，依据是什么？",
-        f"围绕 `{big['name']}` 核对：源码记录失败入口 {len(failures)} 个、不变量 {len(invariants)} 条；能否各举一例并给出 `{api_ref}` 中的坐标？",
-        f"联系 `{big['name']}`，从 `{top_pkg}` 的 {top_info.get('files', 0)} 个生产文件中挑一个，说明包行数 {top_info.get('lines', 0):,} 与单文件长度的差别。",
-        (
-            (
-                f"最大文件 `{os.path.basename(file_name)}` 有 {file_lines:,} 行，"
-                if file_name
-                else ""
-            )
-            + f"`{big['name']}` 与其余 {max(0, len(top_info.get('key_classes') or []) - 1)} 个候选单元如何分工，哪些入口属于公开 API、哪些只是内部实现？"
-        ),
-    ]
-    selected = items[:requested] if requested <= len(items) else list(items)
+    candidates = _checklist_candidates(cn, ctx, internal, external)
+    if not candidates:
+        return []
+    offset = cn % len(candidates)
+    items = candidates[offset:] + candidates[:offset]
+    selected = items[:requested]
+    top_pkg = ctx["top_pkg"]
+    big_name = str(ctx["big"].get("name") or top_pkg)
+    index = 1
     while len(selected) < requested:
-        selected.append(f"复查 `{top_pkg}` 的源码坐标表，确认每个入口的行号与声明类型一致。")
+        selected.append(
+            f"复查第{cn}章 `{top_pkg}` 的源码坐标表，确认 `{big_name}` 的入口行号与声明类型一致"
+            f"（第{index}轮）。"
+        )
+        index += 1
     return selected
 
 
@@ -300,9 +590,9 @@ def _checklist_sections(
     L += cross_block
     further = number + (2 if cross_block else 1)
     if cross_num and cross_name:
-        reading_line = f"- 详见第{cross_num}章《{cross_name}》。"
+        reading_line = f"- 第{cn}章延伸阅读：详见第{cross_num}章《{cross_name}》。"
     else:
-        reading_line = "- 本书只有本章，暂无相邻章节可延伸。"
+        reading_line = f"- 第{cn}章是本书唯一章节，暂无相邻章节可延伸。"
     L += [
         f"## {cn}.{further} 延展阅读",
         "",
@@ -312,63 +602,190 @@ def _checklist_sections(
     return L
 
 
+def _unit_exercises(
+    cn: int, pkg: str, info: dict, api_ref: str, types_ref: str
+) -> list[tuple[str, str, str]]:
+    """(stem, hint, review) triples for one package, each quoting its own facts."""
+    classes = _unit_rows(info)
+    if not classes:
+        files = info.get("files", 0)
+        lines = int(info.get("lines") or 0)
+        deps = len(internal_dependencies(info))
+        external = len(external_dependencies(info))
+        return [
+            (
+                f"以包 `{pkg}` 为入口，说明它的 {files} 个生产文件、{lines:,} 行实现的职责边界与项目内依赖方向。",
+                f"> 提示：第{cn}章 {types_ref} 列出 `{pkg}` 的 {files} 个文件与职责，先定位包入口再进源码。",
+                f"> 回顾：{types_ref} 的 `{pkg}` 行",
+            ),
+            (
+                f"包 `{pkg}` 没有独立类型或函数：结合其 {files} 个文件与 {lines:,} 行说明它在相邻包之间承担的边界。",
+                f"> 提示：{types_ref} 的候选单元为空时，改从包文件与 {api_ref} 的调用路径核对 `{pkg}`。",
+                f"> 回顾：{types_ref} 的 `{pkg}` 行",
+            ),
+            (
+                f"从包 `{pkg}` 出发，列出它记录的项目内依赖 {deps} 个与外部/标准库导入 {external} 个，并指出哪一侧决定运行前提。",
+                f"> 提示：核对 `{pkg}` 的项目内依赖与外部导入分别列在依赖表哪一侧，再对照 {api_ref} 的入口。",
+                f"> 回顾：{api_ref} 的 {pkg} 入口",
+            ),
+            (
+                f"若把包 `{pkg}`（{lines:,} 行）合并进相邻包，会带来什么边界与耦合代价？",
+                f"> 提示：把 `{pkg}` 的 {lines:,} 行与相邻包规模对照，再判断合并边界代价。",
+                f"> 回顾：{types_ref} 的 `{pkg}` 行",
+            ),
+        ]
+    first = classes[0]
+    first_name = str(first.get("name") or "")
+    anchor = _top_unit_anchor(first) or "声明位置"
+    lines1 = int(first.get("lines") or 0)
+    methods = _public_count(first)
+    rows: list[tuple[str, str, str]] = []
+    if len(classes) > 1:
+        second = classes[1]
+        second_name = str(second.get("name") or first_name)
+        second_anchor = _top_unit_anchor(second) or "声明位置"
+        lines2 = int(second.get("lines") or 0)
+        entry_note = f"{methods} 个公开入口" if methods else "0 个公开入口（承担包内协作）"
+        rows.append(
+            (
+                f"以 `{first_name}`（{anchor}，{lines1:,} 行、{entry_note}）为入口：说明它与 `{second_name}`"
+                f"（{second_anchor}，{lines2:,} 行）在 `{pkg}` 中各自负责什么，并给出调用方向。",
+                f"> 提示：先对照第{cn}章 {types_ref} 中这两行的公开入口数差，再打开 {anchor} 核对谁调用谁。",
+                f"> 回顾：{types_ref} 的 `{first_name}` 行",
+            )
+        )
+    else:
+        entry_body_text = (
+            f"它的 {methods} 个公开入口在 `{pkg}` 中覆盖哪些职责、缺口落在哪里。"
+            if methods
+            else f"它记录 0 个公开入口，说明它在 `{pkg}` 中承担的内部职责与调用边界。"
+        )
+        rows.append(
+            (
+                f"以 `{first_name}`（{anchor}，{lines1:,} 行）为入口：{entry_body_text}",
+                f"> 提示：{types_ref} 只列出 `{first_name}` 一个候选单元；打开 {anchor} 核对它的入口是否齐全。",
+                f"> 回顾：{types_ref} 的 `{first_name}` 行",
+            )
+        )
+    apis = [str(item) for item in (first.get("api") or []) if str(item)][:4]
+    if apis:
+        listed = "、".join(f"`{item}`" for item in apis)
+        rows.append(
+            (
+                f"`{first_name}` 的入口包括 {listed}：挑一个入口沿 `{pkg}` 的调用路径说明它读取和写回哪些状态。",
+                f"> 提示：入口坐标列在 {api_ref}；先确认 `{first_name}` 的声明行，再沿调用路径核对状态变化。",
+                f"> 回顾：{api_ref} 的 `{first_name}` 入口",
+            )
+        )
+    failure = _failure_sample(info)
+    if failure:
+        rows.append(
+            (
+                f"在 `{pkg}` 的失败入口 {failure['coord']}（{failure['kind']}：{failure['reason']}）上："
+                "说明触发条件与调用方如何得到失败结果。",
+                f"> 提示：失败路径表在 {api_ref}；对照 {failure['coord']} 所在方法的分支，确认失败前哪些状态已经改变。",
+                f"> 回顾：{api_ref} 的失败路径表",
+            )
+        )
+    else:
+        entry_word = "公开入口" if methods else "内部方法"
+        rows.append(
+            (
+                f"`{pkg}` 的失败入口表为空：挑 `{first_name}` 的一个{entry_word}，从源码确认它是否真的没有"
+                " panic/throw，并说明清单可能漏掉的失败返回。",
+                f"> 提示：先看 {api_ref} 的入口表，再在 `{first_name}` 的方法体里核对条件返回与错误传递。",
+                f"> 回顾：{api_ref} 的失败路径表",
+            )
+        )
+    invariant = _invariant_sample(info)
+    if invariant:
+        rows.append(
+            (
+                f"围绕 {invariant['coord']} 记录的{invariant['kind']}「{invariant['text']}」："
+                f"`{first_name}` 的哪个入口维持该约束、破坏时会怎样。",
+                f"> 提示：不变量表在 {api_ref}；对照该坐标附近的判断与清理分支，确认前置条件是否总成立。",
+                f"> 回顾：{api_ref} 的不变量表",
+            )
+        )
+    else:
+        entry_word = "公开入口" if methods else "内部方法"
+        rows.append(
+            (
+                f"`{pkg}` 的不变量表为空：选 `{first_name}` 的一个{entry_word}，从源码找出至少一条调用前置条件并说明为什么没有被记录。",
+                f"> 提示：先读 {api_ref} 的入口坐标，再检查 `{first_name}` 入口首部的分支与断言。",
+                f"> 回顾：{api_ref} 的不变量表",
+            )
+        )
+    path = _path_sample(info)
+    if path:
+        rows.append(
+            (
+                f"沿 `{path['entry']}`（{path['entry_coord']}）到 `{path['sink']}`（{path['sink_coord']}）的"
+                f" {path['hops']} 跳调用：标出每一跳改变了哪个状态。",
+                f"> 提示：调用路径表在 {api_ref}；从 `{path['entry_coord']}` 出发逐步核对调用点与落点坐标。",
+                f"> 回顾：{api_ref} 的调用路径表",
+            )
+        )
+    gaps = [u for u in _zero_entry_units(info) if str(u.get("name") or "") != first_name]
+    if gaps:
+        gap = gaps[0]
+        gap_name = str(gap.get("name") or "")
+        gap_anchor = _top_unit_anchor(gap) or "声明位置"
+        rows.append(
+            (
+                f"`{gap_name}` 有 {int(gap.get('lines') or 0):,} 行、0 个公开入口（{gap_anchor}）："
+                f"它从 `{first_name}` 的哪些路径被调用，又为什么不算公开 API？",
+                f"> 提示：先在 {types_ref} 找到 `{gap_name}` 的声明行，再到 {api_ref} 对照调用路径，确认它在 `{pkg}` 内的位置。",
+                f"> 回顾：{types_ref} 的 `{gap_name}` 行",
+            )
+        )
+    file_name, file_lines = _largest_file(info)
+    if file_name:
+        base = os.path.basename(file_name)
+        rows.append(
+            (
+                f"最大文件 `{base}` 有 {file_lines:,} 行，而 `{first_name}` 为 {lines1:,} 行："
+                f"说明两者在 `{pkg}` 中各自承担的实现量。",
+                f"> 提示：对照 {types_ref} 的单元规模，再打开 `{base}` 确认它对应的单元与 `{first_name}` 是否一致。",
+                f"> 回顾：{types_ref} 的规模列",
+            )
+        )
+    return rows
+
+
 def exercise_block(cn: int, pkgs_sorted: list[tuple[str, dict]]) -> list[str]:
-    """Four chapter-specific exercises derived from this chapter's own units and facts."""
-    items: list[str] = []
-    picks = pkgs_sorted[:4] or [("—", {"key_classes": []})]
+    """Exercises rotated over this chapter's units, failures, invariants and gaps."""
+    api_ref = reference_brief.section_ref("api_coords", cn)
     types_ref = reference_brief.section_ref("core_types", cn)
-    stems = (
-        "以 {cls}（{anchor}）为入口，说明它在 `{pkg}` 中与 {cls2} 的分工差异，并给出调用方向。",
-        "{cls} 有 {methods} 个公开入口；对照 {cls2}（{anchor2}）说明为什么单独成单元。",
-        "从 {cls} 出发画出一次调用经过的包；结合 `{pkg}` 的 {deps} 个项目内依赖说明边界。",
-        "若只保留 {cls}（{lines1} 行）或 {cls2}（{lines2} 行）之一，说明会失去哪条入口与代价。",
-    )
-    package_stems = (
-        "以包 `{pkg}` 为入口，说明它的 {files} 个生产文件、{lines:,} 行实现的职责边界与项目内依赖方向。",
-        "包 `{pkg}` 没有独立类型或函数，结合其 {files} 个文件与 {lines:,} 行说明这对全书结构意味着什么？",
-        "从包 `{pkg}` 出发，列出它记录的项目内依赖 {deps} 个与外部/标准库导入 {external} 个。",
-        "若把包 `{pkg}`（{lines:,} 行）合并进相邻包，会带来什么边界与耦合代价？",
-    )
-    for index in range(int(_generation().get("exercises_per_chapter", 4))):
-        pkg, info = picks[index % len(picks)]
-        classes = [c for c in (info.get("key_classes") or []) if isinstance(c, dict)]
-        if classes:
-            first = classes[0]
-            second = classes[1] if len(classes) > 1 else first
-            first_name = str(first.get("name") or "")
-            second_name = str(second.get("name") or first_name)
-            first_anchor = _top_unit_anchor(first)
-            second_anchor = _top_unit_anchor(second)
-            stem = stems[index % len(stems)].format(
-                pkg=pkg,
-                cls=f"`{first_name}`",
-                cls2=f"`{second_name}`",
-                anchor=f"`{first_anchor}`",
-                anchor2=f"`{second_anchor}`",
-                methods=_public_count(first),
-                lines1=f"{int(first.get('lines') or 0):,}",
-                lines2=f"{int(second.get('lines') or 0):,}",
-                deps=len(internal_dependencies(info)),
+    picks = pkgs_sorted[:4] or [("—", {"key_classes": []})]
+    candidates: list[tuple[str, str, str]] = []
+    for pkg, info in picks:
+        candidates.extend(_unit_exercises(cn, pkg, info, api_ref, types_ref))
+    if not candidates:
+        return []
+    requested = max(1, int(_generation().get("exercises_per_chapter", 4)))
+    offset = cn % len(candidates)
+    ordered = candidates[offset:] + candidates[:offset]
+    selected = ordered[:requested]
+    pkg = picks[0][0]
+    index = 1
+    while len(selected) < requested:
+        selected.append(
+            (
+                f"复查第{cn}章 `{pkg}` 的入口与坐标：说明第{index}个入口的调用方向与失败边界。",
+                f"> 提示：入口坐标列在 {api_ref}，声明规模列在 {types_ref}，逐项对照后再回答。",
+                f"> 回顾：{api_ref} 的入口表",
             )
-            hint = (
-                f"> 提示：第{cn}章 {types_ref} 的表格给出 `{first_name}` 的规模与公开方法数，"
-                "先按那一行定位再进源码。"
-            )
-        else:
-            stem = package_stems[index % len(package_stems)].format(
-                pkg=pkg,
-                files=info.get("files", 0),
-                lines=int(info.get("lines") or 0),
-                deps=len(internal_dependencies(info)),
-                external=len(external_dependencies(info)),
-            )
-            hint = f"> 提示：第{cn}章 {types_ref} 的表格给出 `{pkg}` 的规模与职责，先按那一行定位再进源码。"
-        emoji, stars = TYPE_EMOJI[index % 3], "★" * (index + 1)
+        )
+        index += 1
+    items: list[str] = []
+    for position, (stem, hint, review) in enumerate(selected):
+        emoji, stars = TYPE_EMOJI[position % 3], "★" * (position + 1)
         items += [
-            f"**{index + 1}. {emoji}{stars} {stem}**",
+            f"**{position + 1}. {emoji}{stars} {stem}**",
             "",
             hint,
-            f"> 回顾：{types_ref} 核心类型",
+            review,
             "",
         ]
     return items

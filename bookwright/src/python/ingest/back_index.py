@@ -136,14 +136,33 @@ def _parse_headings(text: str, chapter: int) -> list[tuple[str, str]]:
     return out
 
 
+def _section_refs(text: str, chapter: int) -> tuple[str, str, list[tuple[str, str]]]:
+    """(core-types ref, API/declaration ref, parsed headings) for one chapter file."""
+    parsed = _parse_headings(text, chapter)
+    core = next(
+        (ref for title, ref in parsed if "核心类型" in title),
+        reference_brief.section_ref("core_types", chapter),
+    )
+    detail = next((ref for title, ref in parsed if "源码坐标明细" in title), "")
+    if not detail:
+        detail = next(
+            (ref for title, ref in parsed if "关键 API" in title or "源码坐标" in title),
+            reference_brief.section_ref("api_coords", chapter),
+        )
+    return core, detail, parsed
+
+
 def collect_entries(outline: dict) -> list[dict]:
     """All main entries, their sub-entries and see-also targets, deduplicated."""
     chapters = _chapter_texts(outline.get("chapters") or [])
     entries: dict[str, dict] = {}
     package_terms: dict[str, dict] = {}
     unit_terms: list[tuple[str, str, int, dict]] = []
+    api_refs: dict[int, str] = {}
     for chapter, number, text in chapters:
-        for title, ref in _parse_headings(text, number):
+        core_ref, api_ref, headings = _section_refs(text, number)
+        api_refs[number] = api_ref
+        for title, ref in headings:
             _add_entry(entries, title, ref, number, weight=1.0)
         packages = chapter.get("packages")
         if not isinstance(packages, dict):
@@ -153,7 +172,7 @@ def collect_entries(outline: dict) -> list[dict]:
                 continue
             pkg = str(pkg)
             pkg_ref = next(
-                (ref for title, ref in _parse_headings(text, number) if "模块版图" in title),
+                (ref for title, ref in headings if "模块版图" in title),
                 f"第{number}章",
             )
             _add_entry(entries, pkg, pkg_ref, number, weight=float(info.get("lines") or 0))
@@ -172,7 +191,7 @@ def collect_entries(outline: dict) -> list[dict]:
                 _add_entry(
                     entries,
                     unit_name,
-                    reference_brief.section_ref("core_types", number),
+                    core_ref,
                     number,
                     weight=float(unit.get("lines") or 0),
                 )
@@ -185,7 +204,7 @@ def collect_entries(outline: dict) -> list[dict]:
         entry = entries.get(unit_name)
         if entry is None:
             continue
-        ref = next((item for item in entry["refs"] if item.startswith("§")), f"第{number}章")
+        ref = api_refs.get(number) or reference_brief.section_ref("api_coords", number)
         api_names = [str(item) for item in (unit.get("api") or []) if str(item)]
         if not api_names:
             api_lines = unit.get("api_lines")
@@ -212,11 +231,12 @@ def collect_entries(outline: dict) -> list[dict]:
             label = unit_name if api == unit_name else f"{unit_name}.{api}"
             entry = entries[unit_name]
             if not any(sub["label"] == label for sub in entry["sub_entries"]):
-                chapter = entry.get("chapters") or [1]
+                chapter = int((entry.get("chapters") or [1])[0])
                 entry["sub_entries"].append(
                     {
                         "label": label,
-                        "ref": reference_brief.section_ref("api_coords", int(chapter[0])),
+                        "ref": api_refs.get(chapter)
+                        or reference_brief.section_ref("api_coords", chapter),
                     }
                 )
     for pkg, _info in package_terms.items():

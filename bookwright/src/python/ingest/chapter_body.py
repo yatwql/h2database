@@ -287,7 +287,11 @@ def _sections(
     ctx["cross"] = cross
     ctx["chapter_title"] = title
     ctx["chapter_file"] = source_name
-    ctx.update(overview=overview, _excerpt_seen=seen if seen is not None else set(), _shared_deps=design_sections.dependency_owner(source_name, packages))
+    ctx.update(
+        overview=overview,
+        _excerpt_seen=seen if seen is not None else set(),
+        _shared_deps=design_sections.dependency_owner(source_name, packages),
+    )
     ctx["sections"] = {
         spec["role"]: index + 1
         for index, spec in enumerate(
@@ -331,6 +335,10 @@ def _mechanism_overview_sections(cn: int, ctx: dict, number: int) -> list[str]:
 def _chapter_figures(cn: int, ctx: dict) -> list[str]:
     """Place the chapter's diagrams beside the mechanism story, not in appendices."""
     packages = ctx.get("packages") or {}
+    evidence = _evidence_for(ctx)
+    paths = evidence.get("paths") if isinstance(evidence, dict) else None
+    invariants = evidence.get("invariants") if isinstance(evidence, dict) else None
+    failures = evidence.get("failures") if isinstance(evidence, dict) else None
     ext = not ctx.get("_shared_deps")
     bridge = tpl(
         "diagram_bridge_lead",
@@ -339,13 +347,44 @@ def _chapter_figures(cn: int, ctx: dict) -> list[str]:
     )
     out = [bridge, ""]
     out += _figure_section(
-        cn, ctx, narrative_figures.architecture_figure(packages, width=_figure_width(), include_external=ext), "architecture-map", "architecture_intro"
+        cn,
+        ctx,
+        narrative_figures.architecture_figure(
+            packages,
+            width=_figure_width(),
+            include_external=ext,
+            paths=paths,
+            invariants=invariants,
+            failures=failures,
+        ),
+        "architecture-map",
+        "architecture_intro",
     )
     out += _figure_section(
-        cn, ctx, narrative_figures.data_model_figure(packages, width=_figure_width()), "data-model", "data_model_intro"
+        cn,
+        ctx,
+        narrative_figures.data_model_figure(
+            packages,
+            width=_figure_width(),
+            paths=paths,
+            invariants=invariants,
+            failures=failures,
+        ),
+        "data-model",
+        "data_model_intro",
     )
     out += _figure_section(
-        cn, ctx, narrative_figures.call_flow_figure(packages, width=_figure_width()), "call-flow", "flow_intro"
+        cn,
+        ctx,
+        narrative_figures.call_flow_figure(
+            packages,
+            width=_figure_width(),
+            paths=paths,
+            invariants=invariants,
+            failures=failures,
+        ),
+        "call-flow",
+        "flow_intro",
     )
     return out
 
@@ -366,7 +405,7 @@ def _chapter_context(
     )
     second_pkg, second_info = pkgs_sorted[1] if len(pkgs_sorted) > 1 else (top_pkg, top_info)
     big_units = source_model.substantive_units(top_info, units_key="key_classes")
-    big = big_units[0] if big_units else {"name": "—", "lines": 0, "public_methods": 0, "api": []}
+    big = big_units[0] if big_units else {"name": "", "lines": 0, "public_methods": 0, "api": []}
     internal_deps = internal_dependencies(top_info)
     dep_head = next(iter(internal_deps), "—")
     dep_is_internal = bool(internal_deps)
@@ -389,6 +428,7 @@ def _chapter_context(
         "num": cn,
         "pkgs": len(packages),
         "lines": f"{total_lines:,}",
+        "toplines": f"{top_info.get('lines', 0):,}",
         "sig": "、".join(list(packages)[:3]) or "—",
         "top": next(iter(packages), "—"),
     }
@@ -513,7 +553,11 @@ def _map_sections(
     L += [
         f"## {cn}.{map_no} 模块版图",
         "",
-        tpl("map_intro", "本章覆盖 {pkgs} 个包、{lines} 行实现。", **facts_intro),
+        tpl(
+            "map_intro",
+            "第{num}章覆盖 {pkgs} 个包（{sig}）、{lines} 行实现；规模居前的是 `{top}`（{toplines} 行）。",
+            **facts_intro,
+        ),
         "",
     ]
     top_pkg, top_info = pkgs_sorted[0]
@@ -704,7 +748,7 @@ def _reading_sections(
         "",
     ]
     if cross_num and cross_name:
-        L += [f"跨章衔接详见第{cross_num}章《{cross_name}》。", ""]
+        L += [f"第{cn}章跨章衔接详见第{cross_num}章《{cross_name}》。", ""]
 
     if note := design_sections.shared_dependency_note(cn, ctx):
         return [*L, f"## {cn}.{deps_no} 依赖方向", "", note, ""], deps_no + 1
@@ -723,8 +767,9 @@ def _reading_sections(
             "deps",
             [
                 (
-                    "下表把本仓项目内包依赖与标准库/第三方导入分开列出：项目内依赖参与反向依赖与"
-                    "改动传播判断，外部导入只说明运行依赖；括号内数字为 import 出现次数。"
+                    f"下表把第{cn}章所在包的项目内包依赖与标准库/第三方导入分开列出："
+                    "项目内依赖参与反向依赖与改动传播判断，外部导入只说明运行依赖；"
+                    "括号内数字为 import 出现次数。"
                 ),
                 "",
                 *_table(["包", "项目内依赖（前 4）", "外部依赖（前 4，标准库/第三方）"], dep_rows),
@@ -836,9 +881,10 @@ def _deep_dive_sections(
             L += [paragraph, ""]
     else:
         L += [""]
+    L += design_sections.core_mechanism_section(cn, heading_no, _evidence_for(ctx))
     if design_sections._excerpt_limit() > 0 and candidates:
         extras = design_sections._excerpt_lines(
-            cn, heading_no, 2, [unit for _pkg, unit in candidates], ctx=ctx
+            cn, heading_no, 3, [unit for _pkg, unit in candidates], ctx=ctx
         )
         if extras:
             L += ["", *extras]
@@ -855,23 +901,30 @@ def _summary_sections(cn: int, packages: dict, ctx: dict, cn_summary: int) -> li
     internal = internal_dependencies(top_info)
     external = external_dependencies(top_info)
     L: list[str] = []
+    scope_lines = sum(int((info or {}).get("selected_lines") or 0) for info in packages.values())
+    selected = f"（本章覆盖单元约 {scope_lines:,} 行）" if scope_lines > 0 else ""
     summary_line = prose(
         "summary",
-        f"本章覆盖 {len(packages)} 个包、{total_lines:,} 行，主干为 `{top_pkg}`。",
+        f"本章覆盖 {len(packages)} 个包、{total_lines:,} 行{selected}，主干为 `{top_pkg}`。",
         pkgs=len(packages),
         lines=f"{total_lines:,}",
         top=top_pkg,
     )
     api_ref = reference_brief.section_ref("api_coords", cn)
     types_ref = reference_brief.section_ref("core_types", cn)
+    big_name = str(big.get("name") or "")
+    api_count = source_model.public_api_count(big) if big_name else 0
+    trunk = (
+        f"`{big_name}`（{api_count} 个公开入口）"
+        if api_count
+        else (f"内部协作单元 `{big_name}`（无公开入口）" if big_name else "本章公开入口")
+    )
     L += [
         f"## {cn}.{cn_summary} 本章小结",
         "",
         summary_line,
         (
-            f"本章覆盖 {len(pkgs_sorted)} 个包、{total_lines:,} 行；`{top_pkg}` 的 "
-            f"{top_info.get('files', 0)} 个生产文件与 `{big['name']}` 的 "
-            f"{source_model.public_api_count(big)} 个公开入口构成主干，"
+            f"规模上，`{top_pkg}` 的 {top_info.get('files', 0)} 个生产文件与 {trunk} 构成主干，"
             f"记录项目内依赖 {len(internal)} 个、标准库/第三方导入 {len(external)} 个。"
         ),
         f"- 关键入口与源码坐标见 {api_ref}。",
@@ -908,9 +961,7 @@ def _cross_target(chapters: list[tuple[int, str]], num: int) -> tuple[str, str] 
     return None
 
 
-GLOSSARY_REF_DEFAULT = (
-    "> **术语参考**: 第{num}章涉及的专业术语详见书末[术语表](back/glossary.md)。"
-)
+GLOSSARY_REF_DEFAULT = "> **术语参考**: 第{num}章涉及的专业术语详见书末[术语表](back/glossary.md)。"
 
 
 def render_chapter(
@@ -966,7 +1017,14 @@ def render_chapter(
             out += lead_sections.goals_block(subset, tpl=tpl, num=num)
             out += lead_sections.source_fence(subset, tpl=tpl, seen=seen)
         out += _sections(
-            num, title, subset, cross, ch.get("invariant_words") or (), name, overview=overview, seen=seen
+            num,
+            title,
+            subset,
+            cross,
+            ch.get("invariant_words") or (),
+            name,
+            overview=overview,
+            seen=seen,
         )
     from lib import _prose_dedupe  # noqa: PLC0415 - keeps the module import graph one-way
 

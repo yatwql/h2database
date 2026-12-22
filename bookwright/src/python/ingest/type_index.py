@@ -139,7 +139,9 @@ def merge(text: str, block: str) -> str:
 
 
 def _mentioned(text: str, token: str) -> bool:
-    return bool(token) and bool(re.search(rf"(?<![A-Za-z0-9_$]){re.escape(token)}(?![A-Za-z0-9_$])", text))
+    return bool(token) and bool(
+        re.search(rf"(?<![A-Za-z0-9_$]){re.escape(token)}(?![A-Za-z0-9_$])", text)
+    )
 
 
 def _apis_mentioned(unit: dict, text: str) -> bool:
@@ -180,7 +182,9 @@ def chapter_rows(chapter: str, selectors: list[str], inventory: dict) -> list[tu
         info = packages.get(package)
         if not isinstance(info, dict):
             continue
-        for unit in sorted(_public_units(package, info), key=lambda row: str(row.get("name") or "")):
+        for unit in sorted(
+            _public_units(package, info), key=lambda row: str(row.get("name") or "")
+        ):
             name = str(unit.get("name") or "")
             if not name or (package, name) in seen:
                 continue
@@ -211,7 +215,12 @@ def write_index(*, dry_run: bool = False) -> dict:
         entries += len(rows)
         if not dry_run:
             _fsutil.write_text(path, merged)
-    return {"chapters": changed, "entries": entries, "dry_run": dry_run, "written": bool(changed and not dry_run)}
+    return {
+        "chapters": changed,
+        "entries": entries,
+        "dry_run": dry_run,
+        "written": bool(changed and not dry_run),
+    }
 
 
 def main(argv: list[str] | None = None) -> int:

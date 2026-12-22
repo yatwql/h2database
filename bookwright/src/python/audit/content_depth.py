@@ -29,7 +29,7 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from lib import _baseline, _config, _errors, _facts, _fsutil, _mdutil
+from lib import _baseline, _config, _errors, _facts, _fsutil, _mdutil, _prereq
 
 SETTINGS = dict(_config.STYLE_POLICY.get("content_depth") or {})
 try:
@@ -56,34 +56,12 @@ def inventory() -> dict:
 def owner_map() -> dict[str, list[int]]:
     """Type name -> the chapter numbers of the file that owns its package.
 
-    A file may contribute several H1 chapters (a merged pair), so one package can
-    be owned by more than one number; a signpost naming any of them counts.
+    The mapping is `_prereq.owners_from()` itself: the writer that signs a forward
+    reference and the gate that judges it must agree on which names have an owner,
+    including the package-name collision exclusion and the union over chapters.
     """
-    owners: dict[str, list[int]] = {}
-    numbering = _config.chapter_numbering()
-    for chapter, packages in _config.chapter_packages().items():
-        chapter_nos = numbering.get(chapter) or [0]
-        inv = inventory().get("packages") or {}
-        full: set[str] = set()
-        units: dict[str, set[str]] = {}
-        for selector in packages:
-            package, unit = (selector.split("@", 1) + [""])[:2]
-            if unit:
-                units.setdefault(package, set()).add(unit)
-            else:
-                full.add(package)
-        for package in full:
-            units.pop(package, None)
-        for package, selected in units.items():
-            entry = inv.get(package) or {}
-            for unit in entry.get("classes") or []:
-                if unit["name"] in selected:
-                    owners.setdefault(unit["name"], chapter_nos)
-        for package in full:
-            entry = inv.get(package) or {}
-            for unit in entry.get("classes") or []:
-                owners.setdefault(unit["name"], chapter_nos)
-    return owners
+    return _prereq.owners_from(inventory(), _config.chapter_packages(), _config.chapter_numbering())
+
 
 def chapter_text(path: str) -> str:
     """Chapter text with generated type-index reference blocks masked."""

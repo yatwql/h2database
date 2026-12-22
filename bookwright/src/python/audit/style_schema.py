@@ -95,6 +95,7 @@ KNOWN_TOP = {
     "thresholds",
     "repetition",
     "figures",
+    "proxy",
 }
 REQUIRED = {
     "repetition": ("max_same_shape",),

@@ -12,7 +12,7 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 
-from ingest import mechanism_dossier, source_model
+from ingest import mechanism_dossier, outline, source_model
 from lib import _config, _excerpt
 
 MAX_UNITS = 8
@@ -97,48 +97,120 @@ def _package_nodes(packages: Mapping[str, Mapping]) -> list[dict]:
     nodes: list[dict] = []
     for name, info in sorted(packages.items()):
         clean = info if isinstance(info, Mapping) else {}
+        detail = f"{_int(clean.get('files'))} 文件 · {_int(clean.get('lines')):,} 行"
+        selected_lines = _int(clean.get("selected_lines"))
+        if selected_lines > 0:
+            detail += f"（本章 {selected_lines:,} 行）"
         nodes.append(
             {
                 "id": f"pkg:{name}",
                 "label": str(name),
                 "kind": "package",
                 "group": _role_label(clean),
-                "detail": (f"{_int(clean.get('files'))} 文件 · {_int(clean.get('lines')):,} 行"),
+                "detail": detail,
                 "anchor": _anchor(clean.get("path"), 0),
             }
         )
     return nodes
 
 
-def _layers_diagram(packages: Mapping[str, Mapping]) -> dict | None:
+def _path_anchor(row: Mapping, *fields: str) -> str:
+    """First real source coordinate carried by a path-step row, or ''."""
+    for field in fields:
+        value = row.get(field)
+        if value:
+            text = str(value).strip()
+            if ":" in text:
+                rel, _sep, line = text.rpartition(":")
+                if rel and line.isdigit() and int(line) > 0:
+                    return text
+    return _anchor(row.get("rel"), row.get("line"))
+
+
+def _step_call(step: Mapping) -> str:
+    return str(step.get("call") or "").strip()
+
+
+def _package_of_file(rel: object, packages: Mapping[str, Mapping]) -> str:
+    path = str(rel or "").replace("\\", "/").lstrip("./")
+    if not path:
+        return ""
+    best = ""
+    best_len = -1
+    for name, info in packages.items():
+        base = str((info or {}).get("path") or "").replace("\\", "/").strip("./")
+        if base in ("", "."):
+            if best_len < 0:
+                best, best_len = str(name), 0
+            continue
+        if path == base or path.startswith(base.rstrip("/") + "/"):
+            if len(base) > best_len:
+                best, best_len = str(name), len(base)
+    return best
+
+
+def _layers_diagram(
+    packages: Mapping[str, Mapping], paths: list[dict] | None = None
+) -> dict | None:
     if not packages:
         return None
     nodes = _package_nodes(packages)
+    node_anchors = {
+        str(node["id"]).split(":", 1)[-1]: str(node.get("anchor") or "") for node in nodes
+    }
+    cross_anchors: dict[tuple[str, str], str] = {}
+    extra = list(paths or [])
+    package_paths: list[tuple[str, Mapping]] = []
+    for package, info in sorted(packages.items()):
+        clean = info if isinstance(info, Mapping) else {}
+        for row in clean.get("paths") or []:
+            if isinstance(row, Mapping):
+                package_paths.append((str(package), row))
+        for row in extra:
+            if isinstance(row, Mapping) and str(row.get("package") or "") == str(package):
+                package_paths.append((str(package), row))
+    for source, row in package_paths:
+        if str(row.get("broken_at") or "").strip():
+            continue
+        target = _package_of_file(row.get("sink_rel"), packages)
+        if not target or target == source or target not in packages:
+            continue
+        steps = [dict(step) for step in (row.get("steps") or []) if isinstance(step, Mapping)]
+        for step in reversed(steps):
+            anchor = _path_anchor(step, "anchor")
+            if anchor:
+                cross_anchors.setdefault((source, target), anchor)
+                break
     profiles = source_model.dependency_profiles(dict(packages))
     edges: list[dict] = []
     for source in sorted(packages):
         profile = profiles.get(source) or {}
         for row in profile.get("internal_dependencies") or []:
             target = str(row.get("target") or "")
-            if not target:
+            if not target or target not in packages or target == source:
                 continue
+            anchor = cross_anchors.get((source, target)) or node_anchors.get(source, "")
             edges.append(
                 {
                     "from": f"pkg:{source}",
                     "to": f"pkg:{target}",
                     "kind": "dependency",
                     "label": str(_int(row.get("weight"))),
-                    "anchor": f"{source}->{target}",
+                    "anchor": anchor,
                 }
             )
+    edges.sort(key=lambda edge: (edge["from"], edge["to"], edge["anchor"]))
     return {
         "kind": "layers",
         "title": _tpl("diagram_layers_title", "模块分层与依赖方向"),
         "caption": _tpl("diagram_layers_caption", "标注模块分层与依赖方向"),
         "nodes": nodes,
         "edges": edges,
-        "legend": ["分组框为职责层", "箭头为项目内包依赖", "数字为引用次数"],
-        "evidence": sorted({node["anchor"] for node in nodes if node["anchor"]}),
+        "legend": ["分组框为职责层", "箭头为项目内包依赖（数字为引用次数）"],
+        "evidence": sorted(
+            {node["anchor"] for node in nodes if node["anchor"]}
+            | {anchor for anchor in cross_anchors.values() if anchor}
+        ),
     }
 
 
@@ -162,24 +234,194 @@ def _substantive_pairs(
     return pairs[:MAX_UNITS]
 
 
-def _structure_diagram(packages: Mapping[str, Mapping]) -> dict | None:
-    pairs = _substantive_pairs(packages)
-    if not pairs:
-        return None
-    nodes: list[dict] = []
-    ids: dict[tuple[str, str], str] = {}
-    anchors: dict[str, str] = {}
-    for package, unit in pairs:
-        unit = dict(unit)
+def _owner_of_symbol(
+    symbol: str,
+    units: list[dict],
+    names: set[str],
+    method_owners: Mapping[str, str],
+    *,
+    rel: object = "",
+    line: object = 0,
+) -> str:
+    """Resolve a call symbol to its owning unit in the same package, exactly.
+
+    An explicit `Type.method` prefix wins when that type exists in the package; a bare
+    method/function name resolves through the unit's declared API map (same package and
+    exact owner), then through the path endpoint's file when it names one unit.
+    """
+    text = str(symbol or "").strip()
+    if not text:
+        return ""
+    if "." in text:
+        head = text.split(".", 1)[0].lstrip("*&(")
+        if head in names:
+            return head
+        resolved = source_model.resolve_path_unit(text, rel, units, names, line)
+        return str(resolved or "")
+    if text in names:
+        return text
+    resolved = source_model.resolve_path_unit(text, rel, units, names, line)
+    if resolved:
+        return str(resolved)
+    return method_owners.get(text, "")
+
+
+def _structure_edges(
+    package: str,
+    clean: Mapping,
+    extra_paths: list[dict],
+    units: list[dict],
+) -> list[dict]:
+    names = {str(unit.get("name") or "") for unit in units if str(unit.get("name") or "")}
+    owner_candidates: dict[str, set[str]] = {}
+    for unit in units:
         name = str(unit.get("name") or "")
-        node_id = f"type:{package}.{name}"
+        if not name:
+            continue
+        if source_model.unit_kind(unit) == "function":
+            owner_candidates.setdefault(name, set()).add(name)
+        raw_api_lines = unit.get("api_lines")
+        api_lines: dict = raw_api_lines if isinstance(raw_api_lines, dict) else {}
+        api_names = [str(item) for item in (unit.get("api") or [])]
+        api_names.extend(str(item) for item in api_lines)
+        for api in api_names:
+            owner_candidates.setdefault(api, set()).add(name)
+    method_owners = {
+        short: next(iter(owners)) for short, owners in owner_candidates.items() if len(owners) == 1
+    }
+    rows = [_normalise_path(row) for row in (clean.get("paths") or []) if isinstance(row, Mapping)]
+    rows.extend(
+        row
+        for row in extra_paths
+        if isinstance(row, Mapping) and str(row.get("package") or "") == package
+    )
+    edges: dict[tuple[str, str], dict] = {}
+    for row in rows:
+        if str(row.get("broken_at") or "").strip():
+            continue
+        entry = str(row.get("entry") or "").strip()
+        if not entry:
+            continue
+        owner = _owner_of_symbol(
+            entry,
+            units,
+            names,
+            method_owners,
+            rel=row.get("entry_rel"),
+            line=row.get("entry_line"),
+        )
+        if not owner:
+            continue
+        steps = [dict(step) for step in (row.get("steps") or []) if isinstance(step, Mapping)]
+        for index, step in enumerate(steps):
+            call = _step_call(step)
+            if not call:
+                continue
+            callee = _owner_of_symbol(
+                call,
+                units,
+                names,
+                method_owners,
+                rel=step.get("rel"),
+                line=step.get("line"),
+            )
+            if not callee and index == len(steps) - 1:
+                callee = _owner_of_symbol(
+                    str(row.get("sink") or call),
+                    units,
+                    names,
+                    method_owners,
+                    rel=row.get("sink_rel"),
+                    line=row.get("sink_line"),
+                )
+            anchor = _path_anchor(step, "anchor")
+            if owner and callee and owner != callee and ":" in anchor:
+                key = (owner, callee)
+                if key not in edges:
+                    edges[key] = {
+                        "from": f"type:{package}:{owner}",
+                        "to": f"type:{package}:{callee}",
+                        "kind": "calls",
+                        "label": "调用",
+                        "anchor": anchor,
+                    }
+            if callee:
+                owner = callee
+    return [edges[key] for key in sorted(edges)]
+
+
+def _structure_diagram(
+    packages: Mapping[str, Mapping], paths: list[dict] | None = None
+) -> dict | None:
+    extra = [_normalise_path(row) for row in (paths or []) if isinstance(row, Mapping)]
+    units_by_package: dict[str, list[dict]] = {}
+    edges_all: list[dict] = []
+    for package, info in sorted(packages.items()):
+        clean: dict = dict(info) if isinstance(info, Mapping) else {}
+        units = [
+            dict(unit)
+            for unit in source_model.substantive_units(clean, units_key="key_classes")
+            if source_model.unit_kind(unit) in ("type", "function", "unknown")
+            and str(unit.get("name") or "").strip()
+        ]
+        units_by_package[str(package)] = units
+        edges_all.extend(_structure_edges(str(package), clean, extra, units))
+    ranked = [
+        (package, unit)
+        for package in sorted(units_by_package)
+        for unit in units_by_package[package]
+    ]
+    ranked.sort(
+        key=lambda item: (
+            -float(item[1].get("importance") or 0.0),
+            -_int(item[1].get("lines")),
+            item[0],
+            str(item[1].get("name") or ""),
+        )
+    )
+    if not ranked:
+        return None
+    selected: list[tuple[str, dict]] = []
+    seen_units: set[tuple[str, str]] = set()
+
+    def add(pair: tuple[str, dict]) -> None:
+        key = (pair[0], str(pair[1].get("name") or ""))
+        if key in seen_units or len(selected) >= MAX_UNITS:
+            return
+        seen_units.add(key)
+        selected.append(pair)
+
+    for pair in ranked:
+        add(pair)
+        if len(selected) >= MAX_UNITS:
+            break
+    # Keep a real call edge visible by reserving slots for its endpoints when needed.
+    lookup = {(package, str(unit.get("name") or "")): (package, unit) for package, unit in ranked}
+    for edge in edges_all:
+        for node_id in (edge["from"], edge["to"]):
+            if ":" not in node_id:
+                continue
+            parts = node_id.split(":", 2)
+            if len(parts) != 3 or parts[0] != "type":
+                continue
+            key = (parts[1], parts[2])
+            if key in lookup and key not in seen_units:
+                if len(selected) >= MAX_UNITS:
+                    selected.pop()
+                    seen_units = {(pkg, str(unit.get("name") or "")) for pkg, unit in selected}
+                add(lookup[key])
+    ids: dict[tuple[str, str], str] = {}
+    nodes: list[dict] = []
+    for package, unit in selected:
+        name = str(unit.get("name") or "")
+        node_id = f"type:{package}:{name}"
         ids[(package, name)] = node_id
-        anchors[node_id] = _unit_anchor(unit)
+        kind = source_model.unit_kind(unit)
         nodes.append(
             {
                 "id": node_id,
                 "label": name,
-                "kind": source_model.unit_kind(unit),
+                "kind": kind if kind in ("type", "function") else "type",
                 "group": package,
                 "detail": (
                     f"{_int(unit.get('lines')):,} 行 · "
@@ -188,74 +430,54 @@ def _structure_diagram(packages: Mapping[str, Mapping]) -> dict | None:
                 "anchor": _unit_anchor(unit),
             }
         )
-    edges: list[dict] = []
-    seen: set[tuple[str, str]] = set()
-    for package, info in sorted(packages.items()):
-        clean = info if isinstance(info, Mapping) else {}
-        for row in clean.get("paths") or []:
-            if not isinstance(row, Mapping):
-                continue
-            entry_owner = str(row.get("entry") or "").split(".", 1)[0]
-            sink_owner = str(row.get("sink") or "").split(".", 1)[0]
-            left = ids.get((package, entry_owner))
-            right = ids.get((package, sink_owner))
-            if not left or not right or left == right or (left, right) in seen:
-                continue
-            seen.add((left, right))
-            edges.append(
-                {
-                    "from": left,
-                    "to": right,
-                    "kind": "calls",
-                    "label": "调用",
-                    "anchor": str(row.get("entry_anchor") or ""),
-                }
-            )
-    for package, info in sorted(packages.items()):
-        clean = info if isinstance(info, Mapping) else {}
-        for row in clean.get("interface_impls") or []:
-            if not isinstance(row, Mapping):
-                continue
-            iface = str(row.get("interface") or "")
-            right = ids.get((package, iface))
-            if not right:
-                continue
-            for implementer in row.get("implementers") or []:
-                left = ids.get((package, str(implementer)))
-                if not left or left == right or (left, right) in seen:
-                    continue
-                seen.add((left, right))
-                edges.append(
-                    {
-                        "from": left,
-                        "to": right,
-                        "kind": "implements",
-                        "label": "实现",
-                        "anchor": anchors.get(right) or anchors.get(left) or "",
-                    }
-                )
+    valid_ids = set(ids.values())
+    edges = [
+        edge
+        for edge in edges_all
+        if edge["from"] in valid_ids and edge["to"] in valid_ids and edge["from"] != edge["to"]
+    ]
+    edges.sort(key=lambda edge: (edge["from"], edge["to"], edge["anchor"]))
     return {
         "kind": "structure",
         "title": _tpl("diagram_structure_title", "核心类型与协作关系"),
         "caption": _tpl("diagram_structure_caption", "梳理核心类型与协作关系"),
         "nodes": nodes,
         "edges": edges[:MAX_UNITS],
-        "legend": ["分组为所属包", "节点为真实类型/函数", "箭头为可证调用"],
-        "evidence": sorted({node["anchor"] for node in nodes if node["anchor"]}),
+        "legend": ["分组为所属包", "节点为真实类型/函数", "箭头为可证源码调用点"],
+        "evidence": sorted(
+            {node["anchor"] for node in nodes if node["anchor"]}
+            | {edge["anchor"] for edge in edges if edge["anchor"]}
+        ),
     }
 
 
-def _anchor_map(item: Mapping) -> dict[str, str]:
+def _chain_anchor_map(item: Mapping, entry: str) -> dict[str, str]:
+    """Call name -> call-site anchor from dossier chains; entry lines never backfill."""
     anchors: dict[str, str] = {}
-    if item.get("entry") and item.get("entry_anchor"):
-        anchors[str(item["entry"])] = str(item["entry_anchor"])
     for chain in mechanism_dossier.chains_of(item):
-        for step in chain:
+        for index, step in enumerate(chain):
             call = str(step.get("call") or "")
             anchor = str(step.get("anchor") or "")
-            if call and anchor and call not in anchors:
+            if not call or not anchor:
+                continue
+            if index == 0 and call == entry:
+                continue
+            if call not in anchors and anchor != str(item.get("entry_anchor") or ""):
                 anchors[call] = anchor
+            short = call.rsplit(".", 1)[-1]
+            if short and short not in anchors and anchor != str(item.get("entry_anchor") or ""):
+                anchors[short] = anchor
     return anchors
+
+
+def _flow_step_anchor(
+    row: Mapping, call: str, chain_anchors: Mapping[str, str], entry_anchor: str
+) -> str:
+    anchor = str(row.get("anchor") or "")
+    if anchor:
+        return anchor
+    fallback = chain_anchors.get(call) or chain_anchors.get(call.rsplit(".", 1)[-1]) or ""
+    return "" if fallback == entry_anchor else fallback
 
 
 def _flow_diagram(item: Mapping | None) -> dict | None:
@@ -265,17 +487,22 @@ def _flow_diagram(item: Mapping | None) -> dict | None:
     entry_anchor = str(item.get("entry_anchor") or "")
     if not entry:
         return None
-    plan = mechanism_dossier.call_plan(str(item.get("entry_body") or ""), limit=MAX_FLOW_CALLS)
-    anchors = _anchor_map(item)
-    main = list(plan.get("main") or [])
-    if not main:
-        main = [
-            str(step.get("call") or "")
-            for chain in mechanism_dossier.chains_of(item)[:1]
-            for step in chain[1:]
-            if step.get("call")
-        ][:MAX_FLOW_CALLS]
-    conditional = list(plan.get("conditional") or [])
+    entry_body = str(item.get("entry_body") or "")
+    analysis = item.get("body_analysis")
+    if not isinstance(analysis, Mapping) or not analysis:
+        analysis = mechanism_dossier.analyze_body(
+            entry_body, entry_anchor, limit=MAX_FLOW_CALLS * 2
+        )
+    chain_anchors = _chain_anchor_map(item, entry)
+    main_rows = [dict(row) for row in (analysis.get("main") or []) if isinstance(row, Mapping)]
+    # Without a resolved body analysis, do not turn a path sample into a linear main
+    # sequence: chain rows carry no branch context and may end at a declaration anchor.
+    main_rows = [row for row in main_rows if row.get("call")][:MAX_FLOW_CALLS]
+    conditional_rows = [
+        dict(row)
+        for row in (analysis.get("conditional") or [])
+        if isinstance(row, Mapping) and row.get("call")
+    ][:MAX_FLOW_CALLS]
     nodes: list[dict] = [
         {
             "id": f"call:{entry}",
@@ -287,8 +514,52 @@ def _flow_diagram(item: Mapping | None) -> dict | None:
         }
     ]
     edges: list[dict] = []
+    if not main_rows and not conditional_rows:
+        # No body excerpt: draw only the chapter's recorded path samples (entry -> sink),
+        # never an invented linear main sequence from chain rows.
+        sample_rows = [dict(row) for row in (item.get("paths") or []) if isinstance(row, Mapping)]
+        own = [row for row in sample_rows if str(row.get("entry") or "") == entry]
+        picked = own or sample_rows
+        seen_nodes: set[tuple[str, str]] = set()
+        for row in picked[:MAX_FLOW_CALLS]:
+            sink = str(row.get("sink") or "").strip()
+            if not sink:
+                continue
+            sink_anchor = _path_anchor(row, "sink_anchor") or _anchor(
+                row.get("sink_rel"), row.get("sink_line")
+            )
+            hops = _int(row.get("hops"))
+            key = (sink, sink_anchor)
+            if key in seen_nodes:
+                continue
+            seen_nodes.add(key)
+            index = len(edges) + 1
+            node_id = f"call:path:{index}:{sink}"
+            label = f"{hops} 跳路径" if hops else "路径样本"
+            detail = f"第 {index} 条路径" + (f" · {hops} 跳" if hops else "")
+            nodes.append(
+                {
+                    "id": node_id,
+                    "label": sink,
+                    "kind": "path",
+                    "group": "可证路径",
+                    "detail": detail,
+                    "anchor": sink_anchor,
+                }
+            )
+            edges.append(
+                {
+                    "from": f"call:{entry}",
+                    "to": node_id,
+                    "kind": "path",
+                    "label": label,
+                    "anchor": sink_anchor,
+                }
+            )
     previous = f"call:{entry}"
-    for index, call in enumerate(main, start=1):
+    for index, row in enumerate(main_rows, start=1):
+        call = str(row.get("call") or "")
+        anchor = _flow_step_anchor(row, call, chain_anchors, entry_anchor)
         node_id = f"call:main:{index}:{call}"
         nodes.append(
             {
@@ -297,7 +568,7 @@ def _flow_diagram(item: Mapping | None) -> dict | None:
                 "kind": "main",
                 "group": "可证主干",
                 "detail": f"第 {index} 步",
-                "anchor": anchors.get(call) or entry_anchor,
+                "anchor": anchor,
             }
         )
         edges.append(
@@ -306,11 +577,15 @@ def _flow_diagram(item: Mapping | None) -> dict | None:
                 "to": node_id,
                 "kind": "main",
                 "label": "顺序调用",
-                "anchor": anchors.get(call) or entry_anchor,
+                "anchor": anchor,
             }
         )
         previous = node_id
-    for index, call in enumerate(conditional, start=1):
+    for index, row in enumerate(conditional_rows, start=1):
+        call = str(row.get("call") or "")
+        anchor = _flow_step_anchor(row, call, chain_anchors, entry_anchor)
+        condition = str(row.get("condition") or "").strip()
+        detail = f"仅条件或失败路径进入：{condition}" if condition else "仅条件或失败路径进入"
         node_id = f"call:conditional:{index}:{call}"
         nodes.append(
             {
@@ -318,8 +593,8 @@ def _flow_diagram(item: Mapping | None) -> dict | None:
                 "label": call,
                 "kind": "conditional",
                 "group": "条件/失败分支",
-                "detail": "仅条件或失败路径进入",
-                "anchor": anchors.get(call) or entry_anchor,
+                "detail": detail,
+                "anchor": anchor,
             }
         )
         edges.append(
@@ -328,7 +603,7 @@ def _flow_diagram(item: Mapping | None) -> dict | None:
                 "to": node_id,
                 "kind": "conditional",
                 "label": "条件/失败分支",
-                "anchor": anchors.get(call) or entry_anchor,
+                "anchor": anchor,
             }
         )
     return {
@@ -342,6 +617,10 @@ def _flow_diagram(item: Mapping | None) -> dict | None:
         "nodes": nodes,
         "edges": edges,
         "legend": ["入口节点", "顺序实线为可证主干", "分支线为条件或失败路径"],
+        "step_count": len(main_rows),
+        "branch_count": len(conditional_rows),
+        "path_count": len(edges) if not main_rows and not conditional_rows else 0,
+        "sample_path_count": len([e for e in edges if e.get("kind") == "path"]),
         "evidence": sorted({node["anchor"] for node in nodes if node["anchor"]}),
     }
 
@@ -380,10 +659,54 @@ def _mechanism_plan(item: Mapping) -> dict:
         "state_changes": mechanism_dossier.state_changes(
             str(item.get("entry_body") or ""), limit=8
         ),
+        "body_analysis": item.get("body_analysis")
+        or mechanism_dossier.analyze_body(
+            str(item.get("entry_body") or ""),
+            str(item.get("entry_anchor") or ""),
+            limit=MAX_FLOW_CALLS * 2,
+        ),
         "sinks": sinks,
+        "paths": [dict(row) for row in (item.get("paths") or []) if isinstance(row, Mapping)],
         "invariants": invariants,
         "failures": failures,
     }
+
+
+def _flow_from_core_targets(packages: Mapping[str, Mapping]) -> dict | None:
+    """Fallback flow diagram from the chapter's core mechanism body analyses.
+
+    Chapters whose language adapter records no resolved call paths (or only broken
+    ones) still have method bodies: a core mechanism target's main/conditional calls
+    give a source-anchored entry flow instead of an empty figure.
+    """
+    if not packages:
+        return None
+    ordered = sorted(
+        packages.items(),
+        key=lambda item: (-_int((item[1] or {}).get("lines")), str(item[0])),
+    )
+    try:
+        targets = outline.core_mechanism_targets(ordered, limit=6, excerpt_fn=_method_excerpt)
+    except (KeyError, TypeError, ValueError):
+        return None
+    for target in targets:
+        analysis = target.get("body_analysis") or {}
+        if not isinstance(analysis, Mapping) or not (
+            analysis.get("main") or analysis.get("conditional")
+        ):
+            continue
+        item = {
+            "entry": str(target.get("symbol") or target.get("method") or ""),
+            "entry_anchor": str(target.get("anchor") or ""),
+            "path_count": _int(target.get("paths")),
+            "chains": [],
+            "paths": [],
+            "body_analysis": dict(analysis),
+        }
+        diagram = _flow_diagram(item)
+        if diagram and diagram.get("edges"):
+            return diagram
+    return None
 
 
 def build_narrative_plan(
@@ -403,32 +726,56 @@ def build_narrative_plan(
     all_paths = [_normalise_path(row) for row in (paths or []) if isinstance(row, Mapping)]
     all_invariants = list(invariants or [])
     all_failures = list(failures or [])
-    for info in clean.values():
-        all_paths.extend(
-            _normalise_path(row)
-            for row in (info.get("paths") or [])
-            if isinstance(row, Mapping)
-        )
+    for name, info in clean.items():
+        scoped = {
+            str(rel).replace("\\", "/")
+            for rel in (info.get("selected_files") or [])
+            if str(rel).strip()
+        }
+        scoped_bases = {rel.rsplit("/", 1)[-1] for rel in scoped}
+        for row in info.get("paths") or []:
+            if not isinstance(row, Mapping):
+                continue
+            if scoped:
+                entry_rel = str(row.get("entry_rel") or row.get("entry_file") or "").replace(
+                    "\\", "/"
+                )
+                if entry_rel not in scoped and entry_rel.rsplit("/", 1)[-1] not in scoped_bases:
+                    continue
+            all_paths.append({**_normalise_path(row), "package": name})
         all_invariants.extend(
             dict(row) for row in (info.get("invariants") or []) if isinstance(row, Mapping)
         )
         all_failures.extend(
             dict(row) for row in (info.get("failures") or []) if isinstance(row, Mapping)
         )
+    preferred = {
+        str(api)
+        for info in clean.values()
+        for cls in (info.get("key_classes") or [])
+        for api in (cls.get("api") or [])
+        if str(api)
+    }
     mechanisms = mechanism_dossier.build_mechanisms(
         all_paths,
         all_invariants,
         all_failures,
         limit=max(0, _int(max_mechanisms)),
         excerpt_fn=_method_excerpt,
+        preferred=preferred,
     )
     mechanism_plans = [_mechanism_plan(item) for item in mechanisms]
+    flow = _flow_diagram(mechanisms[0] if mechanisms else None)
+    if flow is None or not flow.get("edges"):
+        fallback = _flow_from_core_targets(clean)
+        if fallback is not None and fallback.get("edges"):
+            flow = fallback
     diagrams = [
         diagram
         for diagram in (
-            _layers_diagram(clean),
-            _structure_diagram(clean),
-            _flow_diagram(mechanisms[0] if mechanisms else None),
+            _layers_diagram(clean, all_paths),
+            _structure_diagram(clean, all_paths),
+            flow,
         )
         if diagram
     ]

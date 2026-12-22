@@ -17,7 +17,7 @@ TYPE_RE = re.compile(
     re.MULTILINE,
 )
 ANY_TYPE_RE = re.compile(
-    r"^\s*(?:public\s+)?(?:final\s+|abstract\s+)*"
+    r"^\s*(?:public\s+)?(?:final\s+|abstract\s+|sealed\s+|non-sealed\s+)*"
     r"(?:class|interface|enum|record)\s+(\w+)",
     re.MULTILINE,
 )
@@ -33,9 +33,7 @@ INTERFACE_DECL_RE = re.compile(r"\binterface\s+([A-Za-z_]\w*)")
 IMPLEMENTS_RE = re.compile(
     r"\b(?:class|enum|record)\s+([A-Za-z_]\w*)[^{;]*?\bimplements\s+([^{]+)\{", re.S
 )
-INTERFACE_EXTENDS_RE = re.compile(
-    r"\binterface\s+([A-Za-z_]\w*)[^{;]*?\bextends\s+([^{]+)\{", re.S
-)
+INTERFACE_EXTENDS_RE = re.compile(r"\binterface\s+([A-Za-z_]\w*)[^{;]*?\bextends\s+([^{]+)\{", re.S)
 INTERFACE_BLOCK_RE = re.compile(r"\binterface\s+([A-Za-z_]\w*)[^{]*\{", re.S)
 INTERFACE_METHOD_RE = re.compile(
     r"^\s*(?:(?:public|default|static|abstract|synchronized|strictfp)\s+)*"
@@ -92,6 +90,22 @@ def import_re() -> re.Pattern[str]:
     return re.compile(rf"^\s*import\s+(?:static\s+)?({scope}[\w.]+?)(?:\.\w+)?\s*;", re.MULTILINE)
 
 
+ALL_IMPORT_RE = re.compile(r"^\s*import\s+(?!static\b)([\w.]+)\s*;", re.MULTILINE)
+DECLARED_TYPE_RE = re.compile(r"\b(?:class|interface|enum|record)\s+(\w+)")
+
+
+def _external_imports(code: str) -> set[str]:
+    """Simple names imported from outside the project's configured prefix."""
+    prefix = str(_config.SOURCES.get("package_prefix") or "").strip()
+    if not prefix:
+        return set()
+    return {
+        fqn.rsplit(".", 1)[-1]
+        for fqn in ALL_IMPORT_RE.findall(code)
+        if fqn not in {prefix} and not fqn.startswith(prefix + ".")
+    }
+
+
 def _type_list(raw: str) -> list[str]:
     names: list[str] = []
     depth = 0
@@ -129,9 +143,7 @@ def _interface_method_sets(code: str) -> dict[str, set[str]]:
             continue
         methods = out.setdefault(name, set())
         block = code[start + 1 : end]
-        for method in re.finditer(
-            r"([A-Za-z_]\w*)\s*\([^;{}]*\)\s*(?:throws\s+[^{;]+)?;", block
-        ):
+        for method in re.finditer(r"([A-Za-z_]\w*)\s*\([^;{}]*\)\s*(?:throws\s+[^{;]+)?;", block):
             methods.add(method.group(1))
     return out
 
@@ -157,16 +169,18 @@ class JavaAnalyzer(Analyzer):
         return name
 
     def tree_context(self, root: str) -> object:
-        """Package -> interface implementation facts from explicit Java clauses."""
+        """Package -> interface implementation facts and declared project type names."""
         interfaces: dict[str, set[str]] = {}
         methods: dict[str, dict[str, set[str]]] = {}
         implementers: dict[str, dict[str, set[str]]] = {}
+        types: set[str] = set()
         for path in self.discover(root):
             rel = os.path.relpath(path, root).replace(os.sep, "/")
             if _sourceclass.is_nonproduction_path(rel) or _sourceclass.is_test_filename(rel):
                 continue
             text = _fsutil.read_text_raw(path)
             code = _code_only(text)
+            types.update(DECLARED_TYPE_RE.findall(code))
             package = self.package_of(root, path)
             ifaces = interfaces.setdefault(package, set())
             for match in INTERFACE_DECL_RE.finditer(code):
@@ -194,12 +208,19 @@ class JavaAnalyzer(Analyzer):
                     )
             if rows:
                 out[package] = rows
-        return {"interface_impls": out}
+        return {"interface_impls": out, "types": types}
 
     def adapt(self, root: str, path: str, fragment: Module, context: object) -> Module:
         if isinstance(context, dict):
             package = self.package_of(root, path)
             fragment.interface_impls = (context.get("interface_impls") or {}).get(package, [])
+            project_types = {str(name) for name in (context.get("types") or ())}
+            for row in fragment.calls:
+                receiver = row.pop("_external_receiver", "")
+                call = str(row.get("call") or "")
+                owner, sep, method = call.partition(".")
+                if receiver and sep and method and owner in project_types:
+                    row["call"] = f"{receiver}.{method}"
         return fragment
 
     def own_doc(self, text: str, path: str) -> str:
@@ -211,15 +232,16 @@ class JavaAnalyzer(Analyzer):
         ("A keyword.") to a class that has no doc of its own — a claim about the source
         that the extraction never made.
 
-        The declaration searched for is the first one of *any* visibility: a file whose
-        top-level type is package-private must not let a public nested type's doc stand
-        for it.
+        The declaration searched for is the top-level type of *any* visibility: a file
+        whose top-level type is package-private must not let a public nested type or a
+        commented-out declaration stand for it.
         """
         if os.path.basename(path) == self.module_doc_file:
             first = DOC_RE.search(text)
             return first.group(1) if first else ""
-        declared = ANY_TYPE_RE.search(text)
-        limit = declared.start() if declared else len(text)
+        code = _code_only(text)
+        declaration = _first_top_level_type(code)
+        limit = declaration[2] if declaration else len(text)
         found = ""
         for match in DOC_RE.finditer(text, 0, limit):
             found = match.group(1)
@@ -227,41 +249,43 @@ class JavaAnalyzer(Analyzer):
 
     def parse(self, path: str) -> Module:
         text = _fsutil.read_text_raw(path)
+        code = _code_only(text)
         package = self.package_of("", path)
         lines = text.count("\n") + 1
         doc = self.own_doc(text, path)
         summary = first_sentence(TAG_RE.sub(" ", doc.replace("*", " "))) if doc else ""
-        names = TYPE_RE.findall(text) or ANY_TYPE_RE.findall(text)
-        declaration = TYPE_RE.search(text) or ANY_TYPE_RE.search(text)
-        decl_line = text.count("\n", 0, declaration.start()) + 1 if declaration else 1
-        implicit = _interface_methods(text)
-        api = list(dict.fromkeys([*METHOD_RE.findall(text), *(name for _line, name in implicit)]))
+        declaration = _first_top_level_type(code)
+        decl_line = text.count("\n", 0, declaration[2]) + 1 if declaration else 1
+        implicit = _interface_methods(code)
+        methods = _public_methods(code)
+        api = list(
+            dict.fromkeys([*[name for _line, name in methods], *[name for _line, name in implicit]])
+        )
         api_lines: dict[str, int] = {}
-        for lineno, line in enumerate(text.split("\n"), start=1):
-            match = METHOD_RE.match(line)
-            if match:
-                api_lines.setdefault(match.group(1), lineno)
+        for lineno, name in methods:
+            api_lines.setdefault(name, lineno)
         for lineno, name in implicit:
             api_lines.setdefault(name, lineno)
         rel = os.path.relpath(path)
         spans = _comment_spans(text)
-        units = [
-            Unit(
-                name=name,
-                file=os.path.basename(path),
-                lines=lines,
-                public=bool(TYPE_RE.findall(text)),
-                kind="type",
-                summary=summary,
-                api=api,
-                api_lines=api_lines,
-                rel=rel,
-                line=decl_line,
+        units: list[Unit] = []
+        if declaration is not None:
+            units.append(
+                Unit(
+                    name=declaration[1],
+                    file=os.path.basename(path),
+                    lines=lines,
+                    public=declaration[0],
+                    kind="type",
+                    summary=summary,
+                    api=api,
+                    api_lines=api_lines,
+                    rel=rel,
+                    line=decl_line,
+                )
             )
-            for name in names[:1]
-        ]
         deps: dict[str, int] = {}
-        for target in import_re().findall(text):
+        for target in import_re().findall(code):
             parent = target.rsplit(".", 1)[0]
             deps[parent] = deps.get(parent, 0) + 1
         return Module(
@@ -274,28 +298,61 @@ class JavaAnalyzer(Analyzer):
             failures=self.failures_in(text, spans, rel),
             invariants=self.invariants_in(text, spans, rel),
             calls=self.calls_in(text, rel),
+            declarations=_method_declarations(code, rel),
         )
 
     def calls_in(self, text: str, rel: str) -> list[dict]:
-        """`entry -> call` rows: a public method body calling another class's method.
+        """`entry -> call` rows: a method body calling another class's method.
 
-        Only cross-class calls are recorded: a call on `this` stays inside the method the
-        row already names, and a call on a value whose type this scan cannot see (a
-        variable, a parameter) has no name to follow — the path stops there, which is what
-        `broken_at` reports rather than a guess.
+        A receiver whose class this scan can see is mapped to its declaration:
+        class-named receivers (`Builder.append()`), typed locals, parameters, fields —
+        including annotated and package-qualified declarations — and `this.field.method()`
+        on a typed field. A call whose receiver type is not visible stops at its own name
+        instead of guessing.
         """
+        code = _code_only(text)
+        fields = _field_types(code)
+        external = _external_imports(code)
         rows: list[dict] = []
-        for line, method, start, end in _bodies(text):
-            for call in CALL_RE.finditer(text, start, end):
+        seen: set[tuple[str, int, str]] = set()
+        for line, method, start, end, header in _bodies_from_code(code):
+            body = code[start:end]
+            variables = dict(fields)
+            variables.update(_parameter_types(header))
+            variables.update(_variable_types(body))
+            for receiver, called, offset in _class_calls(body):
+                called_at = code.count("\n", 0, start + offset) + 1
+                key = (method, called_at, f"{receiver}.{called}")
+                if key in seen:
+                    continue
+                seen.add(key)
                 rows.append(
                     {
                         "entry": method,
                         "entry_line": line,
-                        "call": f"{call.group(1)}.{call.group(2)}",
-                        "line": text.count("\n", 0, call.start()) + 1,
+                        "call": key[2],
+                        "line": called_at,
                         "rel": rel,
                     }
                 )
+            for receiver, called, offset in _variable_calls(body, variables):
+                called_at = code.count("\n", 0, start + offset) + 1
+                owner = variables[receiver]
+                label = f"{owner}.{called}"
+                key = (method, called_at, label)
+                if key in seen:
+                    continue
+                seen.add(key)
+                row = {
+                    "entry": method,
+                    "entry_line": line,
+                    "call": label,
+                    "line": called_at,
+                    "rel": rel,
+                }
+                if owner in external:
+                    row["_external_receiver"] = receiver
+                rows.append(row)
         return rows
 
     def failures_in(self, text: str, spans: list[tuple[int, int]], rel: str) -> list[dict]:
@@ -353,9 +410,14 @@ class JavaAnalyzer(Analyzer):
 
         A comment is one row per block, not per line: a rule is a sentence, and a sentence
         wrapped over six `//` lines arrived as six rows of half a rule.
+
+        Comments and text-block bodies are blanked before matching so an `assert` line
+        inside a text block is text, not a statement; ordinary string literals stay so
+        an assert's message is still read.
         """
         rows: list[dict] = []
-        for lineno, statement in _logical_lines(_blank_comments(text, spans)):
+        matching = _blank(_blank_comments(text, spans), _text_block_spans(text, spans))
+        for lineno, statement in _logical_lines(matching):
             assertion = ASSERT_RE.match(statement)
             if assertion:
                 condition, message = _assert_parts(assertion.group(1))
@@ -418,11 +480,66 @@ def _matching_brace(code: str, start: int) -> int:
     return -1
 
 
-def _interface_methods(text: str) -> list[tuple[int, str]]:
+def _line_starts(code: str) -> list[int]:
+    starts = [0]
+    for index, char in enumerate(code):
+        if char == "\n":
+            starts.append(index + 1)
+    return starts
+
+
+def _line_depths(code: str) -> list[int]:
+    """Brace depth *before* each line of already-blanked code."""
+    depths: list[int] = []
+    depth = 0
+    for line in code.split("\n"):
+        depths.append(depth)
+        depth = max(0, depth + line.count("{") - line.count("}"))
+    return depths
+
+
+def _first_top_level_type(code: str) -> tuple[bool, str, int] | None:
+    """`(public, name, offset)` of the file's main type, never a nested one.
+
+    A nested public type must not become the file's unit when its enclosing type is
+    package-private, and a commented-out declaration is already blanked out of `code`.
+    """
+    depths = _line_depths(code)
+    public: tuple[bool, str, int] | None = None
+    any_type: tuple[bool, str, int] | None = None
+    offset = 0
+    for index, line in enumerate(code.split("\n")):
+        if depths[index] == 0:
+            declared = TYPE_RE.match(line)
+            if declared and public is None:
+                public = (True, declared.group(1), offset + declared.start())
+            declared = ANY_TYPE_RE.match(line)
+            if declared and any_type is None:
+                any_type = (False, declared.group(1), offset + declared.start())
+        offset += len(line) + 1
+    return public or any_type
+
+
+def _public_methods(code: str) -> list[tuple[int, str]]:
+    """`(line, name)` of public methods directly inside the top-level type."""
+    depths = _line_depths(code)
+    found: list[tuple[int, str]] = []
+    for lineno, line in enumerate(code.split("\n"), start=1):
+        if depths[lineno - 1] > 1:
+            continue
+        method = METHOD_RE.match(line)
+        if method:
+            found.append((lineno, method.group(1)))
+    return found
+
+
+def _interface_methods(code: str) -> list[tuple[int, str]]:
     """`(line, name)` of top-level interface methods, including implicit-public ones."""
-    code = _code_only(text)
+    depths = _line_depths(code)
     found: list[tuple[int, str]] = []
     for match in INTERFACE_DECL_RE.finditer(code):
+        if depths[code.count("\n", 0, match.start())] != 0:
+            continue
         start = code.find("{", match.end())
         if start < 0:
             continue
@@ -484,23 +601,28 @@ def _comment_spans(text: str) -> list[tuple[int, int]]:
     """
     spans: list[tuple[int, int]] = []
     i = 0
-    while i < len(text):
+    length = len(text)
+    while i < length:
         char = text[i]
-        if char in QUOTES:
+        if char == '"':
+            i = _skip_text_block(text, i) if text.startswith('"""', i) else _skip_quoted(text, i)
+            continue
+        if char == "'":
             i = _skip_quoted(text, i)
             continue
-        if text.startswith("//", i):
-            end = text.find("\n", i)
-            end = len(text) if end < 0 else end
-            spans.append((i, end))
-            i = end
-            continue
-        if text.startswith("/*", i):
-            end = text.find("*/", i + 2)
-            end = len(text) if end < 0 else end + 2
-            spans.append((i, end))
-            i = end
-            continue
+        if char == "/":
+            if text.startswith("//", i):
+                end = text.find("\n", i)
+                end = length if end < 0 else end
+                spans.append((i, end))
+                i = end
+                continue
+            if text.startswith("/*", i):
+                end = text.find("*/", i + 2)
+                end = length if end < 0 else end + 2
+                spans.append((i, end))
+                i = end
+                continue
         i += 1
     return spans
 
@@ -515,12 +637,49 @@ CALL_RE = re.compile(r"\b([A-Z]\w*)\.(\w+)\s*\(")
 # would end it early, so the scan counts braces on the code-only text.
 
 
-def _bodies(text: str) -> list[tuple[int, str, int, int]]:
-    """`(line, method, start, end)` for every declared method body, in source order."""
-    code = _code_only(text)
-    out: list[tuple[int, str, int, int]] = []
-    for match in METHOD_RE.finditer(code):
-        start = code.find("{", match.end())
+def _body_start(code: str, after_paren: int) -> int:
+    """Offset of a method's body `{`, or -1 when the declaration has no body.
+
+    An abstract, native or interface declaration keeps its `;`: looking for the next
+    `{` without checking for `;` first would let it borrow the following method's
+    body and attribute that method's calls to the declaration.
+    """
+    depth = 1
+    i = after_paren
+    while i < len(code):
+        if code[i] == "(":
+            depth += 1
+        elif code[i] == ")":
+            depth -= 1
+            if depth == 0:
+                i += 1
+                break
+        i += 1
+    else:
+        return -1
+    if depth != 0:
+        return -1
+    while i < len(code):
+        if code[i] == "{":
+            return i
+        if code[i] == ";":
+            return -1
+        i += 1
+    return -1
+
+
+def _bodies_from_code(code: str) -> list[tuple[int, str, int, int, str]]:
+    """`(line, method, start, end, header)` for top-level method bodies in blanked code."""
+    depths = _line_depths(code)
+    starts = _line_starts(code)
+    out: list[tuple[int, str, int, int, str]] = []
+    for lineno, line in enumerate(code.split("\n"), start=1):
+        if depths[lineno - 1] > 1:
+            continue
+        match = METHOD_RE.match(line)
+        if not match:
+            continue
+        start = _body_start(code, starts[lineno - 1] + match.end())
         if start < 0:
             continue
         depth, i = 0, start
@@ -532,12 +691,137 @@ def _bodies(text: str) -> list[tuple[int, str, int, int]]:
                 if depth == 0:
                     break
             i += 1
-        line = code.count("\n", 0, match.start()) + 1
-        out.append((line, match.group(1), start, i))
+        out.append((lineno, match.group(1), start, i, code[starts[lineno - 1] : start]))
     return out
 
 
-def _string_spans(text: str) -> list[tuple[int, int]]:
+def _bodies(text: str) -> list[tuple[int, str, int, int]]:
+    """`(line, method, start, end)` for every top-level method body, in source order."""
+    return [
+        (line, name, start, end)
+        for line, name, start, end, _header in _bodies_from_code(_code_only(text))
+    ]
+
+
+DECL_RE = re.compile(r"\b([A-Z]\w*)\s*(?:<[^;(){}]*>)?\s+([a-z_]\w*)\s*(?:=|;|,|\))")
+FIELD_DECL_RE = re.compile(
+    r"^\s*(?:(?:public|private|protected|static|final|volatile|transient)\s+"
+    r"|@[A-Za-z_][\w.]*(?:\([^)]*\))?\s+)*"
+    r"(?:[a-z_]\w*\.)*([A-Z]\w*)\s*(?:<[^;(){}]*>)?\s+([a-z_]\w*)\s*(?:=|;)"
+)
+PARAM_DECL_RE = re.compile(r"\b([A-Z]\w*)\s*(?:<[^;(){}]*>)?\s+([a-z_]\w*)\b")
+VAR_NEW_RE = re.compile(r"\bvar\s+([a-z_]\w*)\s*=\s*new\s+([A-Z]\w*)\s*\(")
+
+
+def _type_spans(code: str) -> list[tuple[int, int, str]]:
+    """`(open_brace, close_brace, name)` of every declared type, nested included."""
+    spans: list[tuple[int, int, str]] = []
+    for match in re.finditer(r"\b(?:class|interface|enum|record)\s+(\w+)", code):
+        brace = code.find("{", match.end())
+        if brace < 0:
+            continue
+        end = _matching_brace(code, brace)
+        if end < 0:
+            continue
+        spans.append((brace, end, match.group(1)))
+    return spans
+
+
+def _owner_at(spans: list[tuple[int, int, str]], offset: int) -> str:
+    """Innermost declared type whose body contains ``offset``, or ''."""
+    inside = [span for span in spans if span[0] <= offset <= span[1]]
+    if not inside:
+        return ""
+    return min(inside, key=lambda span: span[1] - span[0])[2]
+
+
+def _method_declarations(code: str, rel: str) -> list[dict]:
+    """Every public method coordinate, including methods of nested types."""
+    spans = _type_spans(code)
+    starts = _line_starts(code)
+    rows: list[dict] = []
+    seen: set[tuple[str, str, int]] = set()
+    for lineno, line in enumerate(code.split("\n"), start=1):
+        match = METHOD_RE.match(line)
+        if not match:
+            continue
+        owner = _owner_at(spans, starts[lineno - 1])
+        if not owner:
+            continue
+        key = (owner, match.group(1), lineno)
+        if key not in seen:
+            seen.add(key)
+            rows.append({"owner": owner, "name": match.group(1), "rel": rel, "line": lineno})
+    for lineno, name in _interface_methods(code):
+        owner = _owner_at(spans, starts[lineno - 1])
+        if not owner:
+            continue
+        key = (owner, name, lineno)
+        if key not in seen:
+            seen.add(key)
+            rows.append({"owner": owner, "name": name, "rel": rel, "line": lineno})
+    return rows
+
+
+def _field_types(code: str) -> dict[str, str]:
+    """Class fields declared at the top-level type's member depth.
+
+    Modifiers, annotations (`@Inject private Builder field;`) and package-qualified
+    types (`private com.acme.Builder field;`) all contribute the class's simple name
+    used by call labels.
+    """
+    depths = _line_depths(code)
+    out: dict[str, str] = {}
+    for index, line in enumerate(code.split("\n")):
+        if depths[index] != 1:
+            continue
+        for match in FIELD_DECL_RE.finditer(line):
+            out.setdefault(match.group(2), match.group(1))
+    return out
+
+
+def _parameter_types(header: str) -> dict[str, str]:
+    """Typed method parameters from a declaration header, before its body."""
+    open_paren = header.find("(")
+    close_paren = header.rfind(")")
+    if open_paren < 0 or close_paren <= open_paren:
+        return {}
+    out: dict[str, str] = {}
+    for match in PARAM_DECL_RE.finditer(header[open_paren + 1 : close_paren]):
+        out[match.group(2)] = match.group(1)
+    return out
+
+
+def _variable_types(body: str) -> dict[str, str]:
+    """Locals visible in one method body, including `var x = new Type(...)`."""
+    out: dict[str, str] = {}
+    for match in DECL_RE.finditer(body):
+        out.setdefault(match.group(2), match.group(1))
+    for match in VAR_NEW_RE.finditer(body):
+        out.setdefault(match.group(1), match.group(2))
+    return out
+
+
+def _class_calls(body: str):
+    for match in CALL_RE.finditer(body):
+        yield match.group(1), match.group(2), match.start()
+
+
+def _variable_calls(body: str, variables: dict[str, str]):
+    """Calls on a typed variable: `builder.append(...)` names `Builder.append`.
+
+    A field receiver may be written with the explicit `this.field.method()` form; the
+    optional `this.` prefix maps it to the field's declared class too.
+    """
+    for name in sorted(variables):
+        pattern = re.compile(rf"(?<![.\w])(?:this\s*\.\s*)?{re.escape(name)}\s*\.\s*(\w+)\s*\(")
+        for match in pattern.finditer(body):
+            yield name, match.group(1), match.start()
+
+
+def _string_spans(
+    text: str, comments: list[tuple[int, int]] | None = None
+) -> list[tuple[int, int]]:
     """`(start, end)` of every string and char literal, in source order.
 
     A `throw` or `throws` inside a literal is text a program prints, not something the code
@@ -545,27 +829,33 @@ def _string_spans(text: str) -> list[tuple[int, int]]:
     declaration. Comments are skipped here for the same reason in reverse — a quote inside a
     comment opens nothing.
     """
-    comments = _comment_spans(text)
+    if comments is None:
+        comments = _comment_spans(text)
     spans: list[tuple[int, int]] = []
     i = 0
     cursor = 0
-    while i < len(text):
+    length = len(text)
+    while i < length:
         if cursor < len(comments) and i >= comments[cursor][0]:
             i = comments[cursor][1]
             cursor += 1
             continue
-        if text.startswith('"""', i):
-            end = _skip_text_block(text, i)
-            spans.append((i, end))
-            i = end
-            continue
-        if text[i] in QUOTES:
+        char = text[i]
+        if char == '"':
+            end = _skip_text_block(text, i) if text.startswith('"""', i) else _skip_quoted(text, i)
+        elif char == "'":
             end = _skip_quoted(text, i)
-            spans.append((i, end))
-            i = end
+        else:
+            i += 1
             continue
-        i += 1
+        spans.append((i, end))
+        i = end
     return spans
+
+
+def _text_block_spans(text: str, comments: list[tuple[int, int]]) -> list[tuple[int, int]]:
+    """`(start, end)` of every text-block literal, skipping comments."""
+    return [span for span in _string_spans(text, comments) if text.startswith('"""', span[0])]
 
 
 def _blank(text: str, spans: list[tuple[int, int]]) -> str:
@@ -588,8 +878,9 @@ def _code_only(text: str) -> str:
     The scans ask "does the code throw here", so both the prose around it and the text it
     produces have to go. Blanking keeps the offsets, so a row still points at its own line.
     """
-    blanked = _blank(text, _comment_spans(text))
-    return _blank(blanked, _string_spans(text))
+    comments = _comment_spans(text)
+    blanked = _blank(text, comments)
+    return _blank(blanked, _string_spans(text, comments))
 
 
 def _paren_delta(line: str) -> int:

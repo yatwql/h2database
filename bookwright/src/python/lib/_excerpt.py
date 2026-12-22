@@ -228,7 +228,9 @@ def complete_text(
     span = complete_span(name, line, max_lines=max_lines, root=root)
     if span is None:
         return ""
-    return "\n".join(lines[span[0] - 1 : span[1]])
+    # `read_lines` keeps each line's newline; joining with one more would double every
+    # blank line and shift every body-analysis anchor by its line index.
+    return "\n".join(source.rstrip("\r\n") for source in lines[span[0] - 1 : span[1]])
 
 
 def complete_block(

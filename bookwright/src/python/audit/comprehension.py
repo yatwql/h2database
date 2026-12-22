@@ -33,10 +33,10 @@ from lib import _baseline, _config, _errors, _facts, _fsutil, reader
 
 # What this gate reads, for `audit/judgement_map.py`: 术语首现按段落判，段内有定义标记即算；「：」本身就是标记之一.
 READS = {
-    "unit": 'paragraph',
-    "marks": '：是指指的是即',
-    "baseline": 'comprehension',
-    "writer": '--update-baseline',
+    "unit": "paragraph",
+    "marks": "：是指指的是即",
+    "baseline": "comprehension",
+    "writer": "--update-baseline",
 }
 
 # Re-exported so the gate and its tests read one name; the bodies live in lib/reader.py.
@@ -114,7 +114,9 @@ def note_drift(rows: list[dict]) -> None:
             continue
         current = {key: float(row.get(key) or 0) for key, _label in reader.METRICS}
         for line in _baseline.drift(current, prior, pct=_baseline.drift_pct()):
-            print(f"  复核：{row['chapter']} {line}（记录值与实测差得远；重记走 --update-baseline）")
+            print(
+                f"  复核：{row['chapter']} {line}（记录值与实测差得远；重记走 --update-baseline）"
+            )
 
 
 def main(argv: list[str] | None = None) -> int:

@@ -438,7 +438,8 @@ try:
         # reading it directly here would turn that finding into a traceback.
         text = "".join(safe_lines(path))  # keepends: the bytes as the merge reads them
         joined += text if text.endswith("\n") else text + "\n"
-    md_lines = _mdfigures.apply_diagram_form(joined, form)[0].count("\n")
+    shaped = _mdfigures.apply_diagram_form(joined, form)[0]
+    md_lines = _mdfigures.strip_internal_markers(shaped).count("\n")
     manifest_path = _config.merged_md()
     merged_text = _fsutil.read_text_raw(manifest_path)
     # the first line carries the tool/source/doc manifest plus a blank separator;

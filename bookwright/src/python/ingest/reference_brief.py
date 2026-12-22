@@ -19,7 +19,7 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 
-from ingest import mechanism_dossier, source_model
+from ingest import design_fallbacks, mechanism_dossier, source_model
 from lib import _mdutil
 
 # One language-neutral chapter skeleton: the roles, labels and purposes a
@@ -470,7 +470,7 @@ def _risk_rows(
                 "kind": "invariant",
                 "label": str(raw.get("kind") or "invariant"),
                 "anchor": anchor,
-                "text": _clip(raw.get("text") or "", 120),
+                "text": _clip(raw.get("text") or "", 72),
                 "priority": 0 if rel and rel in priority_files else 1,
             }
         )
@@ -482,7 +482,7 @@ def _risk_rows(
                 "kind": "failure",
                 "label": str(raw.get("mode") or raw.get("type") or "failure"),
                 "anchor": anchor,
-                "text": _clip(raw.get("reason") or raw.get("type") or "", 120),
+                "text": _clip(raw.get("reason") or raw.get("type") or "", 72),
                 "priority": 0 if rel and rel in priority_files else 1,
             }
         )
@@ -734,15 +734,36 @@ def _mechanism_paragraph(item: Mapping) -> str:
     chain = mechanism_dossier.chain_text(steps, anchors="endpoints")
     sinks = mechanism_dossier.summarize_sinks(item.get("sinks") or [], max_owners=3, sample=2)
     text = f"机制 `{entry}`（`{anchor}`）记录 {_int(item.get('path_count'))} 条可解析路径"
-    plan = mechanism_dossier.call_plan(str(item.get("entry_body") or ""), limit=5)
-    if plan["main"]:
-        text += "；入口方法体可证主干依次调用 " + " → ".join(f"`{name}`" for name in plan["main"])
+    analysis = item.get("body_analysis")
+    if not isinstance(analysis, Mapping) or not analysis:
+        analysis = mechanism_dossier.analyze_body(
+            str(item.get("entry_body") or ""), anchor, limit=5
+        )
+    step_text = design_fallbacks.body_step_paragraph(
+        analysis, label=entry, anchor=anchor, sinks=sinks
+    ).rstrip("。")
+    if analysis.get("main") or analysis.get("conditional") or analysis.get("changes"):
+        text += "；" + step_text
     elif chain:
         text += f"，解析路径样本为 {chain}"
-    if plan["conditional"]:
-        text += "；条件/失败分支出现 " + "、".join(f"`{name}`" for name in plan["conditional"])
-    if sinks:
-        text += f"，落点分布在 {sinks}"
+    chains = mechanism_dossier.chains_of(item)
+    entries = item.get("entries") or item.get("entry_names") or []
+    extra: list[str] = []
+    for index, name in enumerate(entries[:12]):
+        if isinstance(name, Mapping):
+            name = name.get("name") or name.get("anchor")
+        name = str(name or "")
+        if not name:
+            continue
+        row = entries[index] if index < len(entries) and isinstance(entries[index], Mapping) else {}
+        row_chain = chains[index] if index < len(chains) else []
+        row_text = mechanism_dossier.chain_text(row_chain, anchors="none")
+        if row_text:
+            extra.append(f"`{name}` 依次经过 {row_text}（入口 `{entry}`）")
+        else:
+            extra.append(f"`{name}` 覆盖 {row.get('paths', 0)} 条路径、{row.get('hops', 0)} 跳")
+    if extra:
+        text += "；同族机制分步：" + "；".join(extra)
     return text + "。"
 
 
@@ -760,7 +781,7 @@ def _overview_lead(cn: int, title: str, domains: list[dict], units: list[dict]) 
     for row in units[:3]:
         summary = str(row.get("summary") or "")
         note = (
-            f"源码注释写明：「{_clip(summary, 80)}」"
+            f"源码注释写明：「{_clip(summary, 64)}」"
             if summary
             else source_model.unit_responsibility(row, limit=80)
         )

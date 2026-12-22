@@ -34,8 +34,14 @@ MIN_SPLIT_SEGMENT = 24
 # Clause marks that separate independent Chinese clauses; a break turns one into `.`. The
 # full stop is unambiguous, while retaining the original punctuation would leave the
 # reader with a sentence boundary and a stray comma.
-CJK_SPLIT_MARKS = "，、；："
+CJK_SPLIT_MARKS = "，；"
 LATIN_SPLIT_MARKS = ",;"
+# Clause openers that cannot start a new sentence after a cut: a split before them
+# leaves a dangling fragment (`再按…下钻。`), so the mark before them is not a cut.
+CONTINUATION_STARTS = "再并且而故则即或与及"
+# A call chain whose closing `()` was followed by a spaced dot (`db.meta(). freelist`) is
+# one expression, not a sentence end followed by an English word.
+CALL_DOT_GAP_RE = re.compile(r"(?<=\(\))\.\s+(?=[a-z_])")
 SENTENCE_MARKS = "。！？"
 CLAUSE_MARKS = "，、；：）)"
 # Chapter links and quoted titles are gate-checked strings: splitting inside a title
@@ -118,6 +124,8 @@ def _split_one_sentence(sentence: str, limit: int) -> list[str]:
         remaining = sentence[index + 1 :].strip()
         if len(remaining) < MIN_SEGMENT:
             continue
+        if remaining[0] in CONTINUATION_STARTS:
+            continue
         if at_cjk:
             cut = sentence[start : index + 1]
             parts.append(cut[:-1] + "。")
@@ -133,6 +141,11 @@ def _split_one_sentence(sentence: str, limit: int) -> list[str]:
     return parts or [sentence]
 
 
+def repair_call_dots(text: str) -> str:
+    """Join a call chain that a previous split separated (`db.meta(). freelist`)."""
+    return CALL_DOT_GAP_RE.sub(".", text)
+
+
 def split_sentence_list(text: str, limit: int = SENTENCE_LIMIT) -> list[str]:
     """The sentences of one prose string after the long-sentence split.
 
@@ -143,6 +156,7 @@ def split_sentence_list(text: str, limit: int = SENTENCE_LIMIT) -> list[str]:
     pieces: list[str] = []
     if not text:
         return pieces
+    text = repair_call_dots(text)
     for sentence in _sentences.split_sentences(text):
         for piece in _split_one_sentence(sentence, limit):
             cleaned = piece.strip()
@@ -157,7 +171,10 @@ def split_sentences(text: str, limit: int = SENTENCE_LIMIT) -> str:
     Inline code, bold, italic and links are protected, so a source coordinate
     or path is never split and no character is dropped.
     """
-    if not text or len(text) <= limit:
+    if not text:
+        return text
+    text = repair_call_dots(text)
+    if len(text) <= limit:
         return text
     out = ""
     for piece in split_sentence_list(text, limit):

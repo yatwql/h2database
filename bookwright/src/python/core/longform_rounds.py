@@ -239,6 +239,11 @@ def _accept_draft(task: dict, prompt: str, raw: str) -> tuple[str, list[str]]:
         _llm_contract.record(kind, prompt, cleaned, "provider", ["too short to use"])
         return "", ["too short to use"]
     problems = _llm_contract.check(kind, cleaned, facts)
+    if (
+        cleaned
+        and cleaned.rstrip("`\"'）)】」』》 ").rstrip()[-1:] not in _llm_contract.SENTENCE_ENDS
+    ):
+        problems.append("does not end at a sentence boundary")
     problems += _citation_problems(cleaned, task)
     _llm_contract.record(kind, prompt, cleaned, "provider", problems)
     return (cleaned if not problems else ""), problems

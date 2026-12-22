@@ -139,27 +139,13 @@ def is_substantive_unit(unit: dict) -> bool:
 def public_api_count(unit: Mapping[str, object]) -> int:
     """Number of public entry points a unit exposes.
 
-    Uses the same union of `api` and `api_lines` the API-surface tables print, so a
-    table's count column and its listed entries cannot disagree; a public constant or a
-    type with no public methods counts zero rather than being promoted to one by the
-    `public` flag alone. An explicitly non-public unit (for example an unexported Go
-    type with exported-looking methods) exposes zero public entries to readers of the
-    package surface.
+    Delegates to the single claim-check definition so the API tables, chapter prose
+    and consistency gate share one count (including exported methods of an unexported
+    type).
     """
-    if unit.get("public") is False:
-        return 0
-    raw_names = unit.get("api")
-    names = (
-        {str(name) for name in raw_names if str(name)}
-        if isinstance(raw_names, (list, tuple, set))
-        else set()
-    )
-    raw_lines = unit.get("api_lines")
-    if isinstance(raw_lines, dict):
-        names.update(str(name) for name in raw_lines if str(name))
-    raw_methods = unit.get("public_methods")
-    methods = int(raw_methods) if isinstance(raw_methods, (int, float, str)) else 0
-    return max(len(names), methods)
+    from lib.book_claims import public_api_count as _shared
+
+    return _shared(dict(unit))
 
 
 def package_public_entries(info: dict) -> int:

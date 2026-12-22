@@ -44,13 +44,12 @@ WEIGHTS = {
     "contamination": 15.0,
     "depth": 10.0,
 }
-TEST_DIR_MARKERS = ("/tests/", "/test/", "/__tests__/", "/spec/")
 TEST_PATH_RE = re.compile(
     r"(?<![\w./-])("
     r"(?:[\w.-]+/)*(?:tests?|__tests__|spec)/[\w./-]+"
     r"|test_[A-Za-z0-9_]+"
     r"|[A-Za-z0-9_]+_test\.[A-Za-z0-9]+"
-    r"|[A-Za-z0-9_]+\.(?:test|spec)\.[A-Za-z0-9]+"
+    r"|[A-Za-z0-9_]+\.(?:test|spec)\.(?:js|jsx|ts|tsx|mjs|cjs|py|java|kt|kts|go|rs|c|cc|cpp|cs|rb|php|swift|scala)"
     r"|[A-Za-z0-9_]+_spec\.[A-Za-z0-9]+"
     r")"
 )
@@ -83,13 +82,14 @@ def _has_token(text: str, token: str) -> bool:
 
 
 def _is_test_path(path: str) -> bool:
-    text = str(path or "").replace("\\", "/").lower()
-    base = os.path.basename(text)
-    if base.startswith("test_") or any(
-        marker in base for marker in ("_test.", ".test.", ".spec.", "_spec.")
-    ):
-        return True
-    return any(part in "/" + text for part in TEST_DIR_MARKERS)
+    """Whether a path names test code, using the shared path/filename classification.
+
+    A production module whose name merely begins with `test_` (a test runner or a
+    coverage report collector) lives under its package tree and is not test code; test
+    files are recognised by directory segments and test suffixes instead.
+    """
+    text = str(path or "").replace("\\", "/")
+    return source_coverage._is_test_unit({"file": os.path.basename(text), "rel": text})
 
 
 def _chapters() -> list[tuple[str, str]]:
@@ -213,12 +213,47 @@ def _production_names(packages: dict) -> set[str]:
     return names
 
 
+def _production_files(packages: dict) -> tuple[set[str], set[str]]:
+    """Production file paths and basenames/stems, for legitimising `test_*` modules."""
+    paths: set[str] = set()
+    names: set[str] = set()
+    for package, info in packages.items():
+        source = info if isinstance(info, dict) else {}
+        if source_coverage._is_test_package(str(package), str(source.get("path") or "")):
+            continue
+        for unit in source_coverage._units_of(source):
+            if source_coverage._is_test_unit(unit):
+                continue
+            for key in ("rel", "file"):
+                value = str(unit.get(key) or "").replace("\\", "/").strip()
+                if not value:
+                    continue
+                base = os.path.basename(value)
+                paths.add(value)
+                names.add(base)
+                names.add(os.path.splitext(base)[0])
+    return paths, names
+
+
+def _prose_text(text: str) -> str:
+    """Chapter text outside fenced code, where quoted source is not prose."""
+    lines = str(text or "").splitlines()
+    mask = _mdutil.fence_mask(lines)
+    return "\n".join(line for line, fenced in zip(lines, mask, strict=True) if not fenced)
+
+
 def _test_contamination(text: str, packages: dict) -> list[str]:
     findings: set[str] = set()
+    text = _prose_text(text)
     tokens = source_coverage.TokenIndex(text)
     production_names = _production_names(packages)
+    production_paths, production_files = _production_files(packages)
     for match in TEST_PATH_RE.finditer(text):
         value = match.group(1).replace("\\", "/")
+        if value in production_paths or value in production_files:
+            continue
+        if os.path.basename(value.rstrip("/")) in production_files:
+            continue
         bare = "/" not in value and "." not in value
         # A production unit legitimately named `test_*` is not leaked test code.
         if bare and value in production_names:
@@ -231,6 +266,8 @@ def _test_contamination(text: str, packages: dict) -> list[str]:
     if suffixes:
         for match in _mdutil.source_span_re(suffixes).finditer(text):
             path = str(match.group("path") or "").replace("\\", "/")
+            if path in production_paths or os.path.basename(path) in production_files:
+                continue
             if _is_test_path(path):
                 findings.add(path)
     for package, info in packages.items():

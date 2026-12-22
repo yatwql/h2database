@@ -165,9 +165,7 @@ def _print_text(report: dict) -> None:
     duplicates = report["duplicate_excerpts"]
     print(f"重复源码摘录：{len(duplicates)} 组")
     for row in duplicates[:10]:
-        places = ", ".join(
-            f"{loc['file']}:{loc['start']}-{loc['end']}" for loc in row["locations"]
-        )
+        places = ", ".join(f"{loc['file']}:{loc['start']}-{loc['end']}" for loc in row["locations"])
         print(f"  {row['digest']} -> {places}")
 
 

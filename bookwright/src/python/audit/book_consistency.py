@@ -30,7 +30,7 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from lib import _config, _deps, _errors, _fsutil, _mdutil, _sourceclass
+from lib import _config, _deps, _errors, _fsutil, _mdutil, _sourceclass, book_claims, figurequality
 from lib._llm_contract import BOILERPLATE_PATTERNS, UNIVERSAL_CLEANUP_RE
 
 DATA_KINDS = frozenset({"const", "constant", "var", "variable", "val", "static", "field"})
@@ -79,20 +79,7 @@ def _unit_kind(unit: dict) -> str:
 
 
 def _public_api_count(unit: dict) -> int:
-    if unit.get("public") is False:
-        return 0
-    raw_names = unit.get("api")
-    names = (
-        {str(name) for name in raw_names if str(name)}
-        if isinstance(raw_names, (list, tuple, set))
-        else set()
-    )
-    raw_lines = unit.get("api_lines")
-    if isinstance(raw_lines, dict):
-        names.update(str(name) for name in raw_lines if str(name))
-    raw_methods = unit.get("public_methods")
-    methods = int(raw_methods) if isinstance(raw_methods, (int, float, str)) else 0
-    return max(len(names), methods)
+    return book_claims.public_api_count(unit)
 
 
 def _units_of(info: dict) -> list[dict]:
@@ -235,17 +222,7 @@ def _base_packages(selectors: list[str]) -> list[str]:
 
 
 def _unit_index(inventory: dict) -> dict[str, list[dict]]:
-    packages = inventory.get("packages") if isinstance(inventory, dict) else {}
-    index: dict[str, list[dict]] = {}
-    if not isinstance(packages, dict):
-        return index
-    for info in packages.values():
-        if not isinstance(info, dict):
-            continue
-        for row in info.get("classes") or info.get("key_classes") or []:
-            if isinstance(row, dict) and row.get("name"):
-                index.setdefault(str(row["name"]), []).append(row)
-    return index
+    return book_claims.unit_index(inventory)
 
 
 def _table_rows(text: str, header_re: re.Pattern[str]) -> list[list[str]]:
@@ -521,9 +498,7 @@ def _cross_ref_prose(text: str) -> str:
     `§N.M` references so a quoted comment cannot fail the section-reference check.
     """
     text = re.sub(r"```.*?```", "", text, flags=re.S)
-    text = re.sub(
-        r"<!--\s*generated:[^>]*-->.*?<!--\s*/generated\s*-->", "", text, flags=re.S
-    )
+    text = re.sub(r"<!--\s*generated:[^>]*-->.*?<!--\s*/generated\s*-->", "", text, flags=re.S)
     text = re.sub(r"「[^」]*」", "", text, flags=re.S)
     lines = []
     for line in text.splitlines():
@@ -639,8 +614,8 @@ def _check_rank_claims(text: str, chapter: str, inventory: dict, violations: lis
 
 def _check_generated_fragments(text: str, chapter: str, violations: list[dict]) -> None:
     """Catch degraded template prose, empty headings/labels and half explanations."""
-    body = _mdutil.strip_fences(text)
-    body = re.sub(r"`[^`\n]*`", "", body)
+    raw_body = _mdutil.strip_fences(text)
+    body = re.sub(r"`[^`\n]*`", "", raw_body)
     for pattern in BOILERPLATE_PATTERNS:
         match = re.search(pattern, body)
         if match:
@@ -664,7 +639,41 @@ def _check_generated_fragments(text: str, chapter: str, violations: list[dict]) 
         )
     if re.search(r"(?m)^\s*\d+\.\s*$", body):
         _add(violations, "empty-item", chapter, "numbered checklist item has no text")
-    lines = body.splitlines()
+    _check_paragraph_fragments(raw_body, chapter, violations)
+    _check_half_explanations(body.splitlines(), chapter, violations)
+
+
+def _flush_paragraph(paragraphs: list[str], chapter: str, violations: list[dict]) -> bool:
+    if not paragraphs:
+        return False
+    joined = " ".join(paragraphs)
+    paragraphs.clear()
+    for sentence in re.split(r"(?<=[。！？])", joined):
+        piece = sentence.strip()
+        if not piece:
+            continue
+        if re.fullmatch(r"(?:得到|返回|传入|指向|调用|落入|转为)\s+[A-Za-z_]\w*[.。]", piece):
+            _add(violations, "truncated-sentence", chapter, f"半句截断：{piece[:60]}")
+            return True
+        if len(piece) <= 24 and re.match(r"^是[^，。；]{1,20}[。]$", piece):
+            _add(violations, "truncated-sentence", chapter, f"无主语残句：{piece[:60]}")
+            return True
+    return False
+
+
+def _check_paragraph_fragments(raw_body: str, chapter: str, violations: list[dict]) -> None:
+    paragraphs: list[str] = []
+    for raw_line in raw_body.splitlines():
+        stripped = raw_line.strip()
+        if not stripped or stripped.startswith(("#", "|", "<!--", ">", "```")):
+            if _flush_paragraph(paragraphs, chapter, violations):
+                return
+            continue
+        paragraphs.append(stripped)
+    _flush_paragraph(paragraphs, chapter, violations)
+
+
+def _check_half_explanations(lines: list[str], chapter: str, violations: list[dict]) -> None:
     for index, line in enumerate(lines):
         if not re.match(r"^\s*\*\*为什么\*\*\s*[:：]\s*$", line):
             continue
@@ -744,6 +753,7 @@ def _check_back_matter(inventory: dict, outline: object, violations: list[dict])
     packages = packages if isinstance(packages, dict) else {}
     if os.path.isfile(glossary_path):
         text = _fsutil.read_text(glossary_path)
+        book_claims.check_back_matter(text, "back/glossary.md", violations)
         for line in text.splitlines():
             match = re.match(r"^- \*\*([^*]+)\*\*：(.*)$", line)
             if not match:
@@ -776,6 +786,7 @@ def _check_back_matter(inventory: dict, outline: object, violations: list[dict])
                 )
     if os.path.isfile(index_path):
         text = _fsutil.read_text(index_path)
+        book_claims.check_back_matter(text, "back/index.md", violations)
         seen_terms: dict[str, set[str]] = {}
         for line in text.splitlines():
             match = re.match(r"^- ([^—]+?) —— (.+)$", line)
@@ -790,6 +801,25 @@ def _check_back_matter(inventory: dict, outline: object, violations: list[dict])
                     f"duplicate index entry {term} with refs {refs}",
                 )
             seen_terms.setdefault(term, set()).add(refs)
+
+
+def _check_diagrams(
+    rows: list[tuple[str, int, str]], violations: list[dict], inventory: dict | None = None
+) -> None:
+    seen: dict[str, str] = {}
+    roots = figurequality.diagram_source_roots(inventory or {})
+    source_index = figurequality.diagram_source_index(roots)
+    for chapter, section, context in figurequality.diagram_blocks(rows):
+        violations.extend(
+            figurequality.diagram_block_violations(chapter, section, context, roots, source_index)
+        )
+        key = "\n".join(line.strip() for line in section.splitlines() if line.strip())
+        if len(key) < 80:
+            continue
+        if key in seen:
+            _add(violations, "diagram-duplicate", chapter, f"图与 {seen[key]} 逐字重复")
+        else:
+            seen[key] = chapter
 
 
 def build_report() -> tuple[dict, int]:
@@ -835,6 +865,8 @@ def build_report() -> tuple[dict, int]:
             headings_by_number,
             all_headings,
         )
+    _check_diagrams(rows, violations, inventory)
+    book_claims.check_chapter_claims(rows, inventory, outline, violations)
     _check_back_matter(inventory, outline, violations)
     report = {
         "status": "ok",

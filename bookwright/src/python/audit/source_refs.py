@@ -17,6 +17,7 @@ import sys as _sys
 _sys.path.insert(0, _os.path.dirname(_os.path.dirname(_os.path.abspath(__file__))))
 
 import argparse
+import ast
 import difflib
 import functools
 import json
@@ -27,7 +28,7 @@ from collections import defaultdict
 from datetime import date
 from typing import NamedTuple
 
-from lib import _baseline, _config, _errors, _fsutil, _mdutil
+from lib import _baseline, _config, _errors, _fsutil, _mdutil, _sourceclass
 
 # ---------------------------------------------------------------------------
 # Paths
@@ -87,9 +88,7 @@ def ref_re(source_suffixes: tuple[str, ...]) -> re.Pattern:
     suffix = _mdutil.source_suffixes_re(source_suffixes)
     return re.compile(
         r"(?<![A-Za-z0-9_./\\-])"
-        r"(?P<path>(?:[A-Za-z0-9_./\\-]*[/\\])?[A-Za-z_]\w*"
-        + suffix
-        + r"):(?P<line>\d+)"
+        r"(?P<path>(?:[A-Za-z0-9_./\\-]*[/\\])?[A-Za-z_]\w*" + suffix + r"):(?P<line>\d+)"
     )
 
 
@@ -158,17 +157,105 @@ def _preferred_paths() -> dict:
     return preferred
 
 
+def _python_class_members(path: str) -> dict[str, set[str]] | None:
+    """Class name -> declared members in one Python file, or None when unreadable."""
+    try:
+        tree = ast.parse(_fsutil.read_text_raw(path))
+    except (OSError, SyntaxError, ValueError):
+        return None
+    classes: dict[str, set[str]] = {}
+    for node in ast.walk(tree):
+        if not isinstance(node, ast.ClassDef):
+            continue
+        members: set[str] = set()
+        for item in node.body:
+            if isinstance(item, (ast.FunctionDef, ast.AsyncFunctionDef)):
+                members.add(item.name)
+            elif isinstance(item, (ast.Assign, ast.AnnAssign)):
+                targets = item.targets if isinstance(item, ast.Assign) else [item.target]
+                for target in targets:
+                    for child in ast.walk(target):
+                        if isinstance(child, ast.Name):
+                            members.add(child.id)
+        for item in node.body:
+            if not isinstance(item, (ast.FunctionDef, ast.AsyncFunctionDef)):
+                continue
+            for child in ast.walk(item):
+                if not isinstance(child, (ast.Assign, ast.AnnAssign)):
+                    continue
+                targets = child.targets if isinstance(child, ast.Assign) else [child.target]
+                for target in targets:
+                    if (
+                        isinstance(target, ast.Attribute)
+                        and isinstance(target.value, ast.Name)
+                        and target.value.id == "self"
+                    ):
+                        members.add(target.attr)
+        classes.setdefault(node.name, set()).update(members)
+    return classes
+
+
+def _python_member_index(
+    path: str, cache: dict[str, dict[str, set[str]] | None]
+) -> dict[str, set[str]] | None:
+    if not path.endswith(".py"):
+        return None
+    if path not in cache:
+        cache[path] = _python_class_members(path)
+    return cache[path]
+
+
+JAVA_COMMENT_RE = re.compile(r"/\*.*?\*/|//[^\n]*", re.S)
+JAVA_RECORD_RE = r"\brecord\s+%s\s*(?:<[^>{}]*>)?\s*\(([^)]*)\)"
+
+
+def _java_implicit_members(path: str, class_name: str, cache: dict[str, set[str]]) -> set[str]:
+    """Members a Java source file does not declare because the language implies them.
+
+    An enum carries the static `values()` and `valueOf(String)` methods automatically,
+    and a record carries one accessor per component. They are valid source members even
+    though no line in the file declares them; absent anything else in the class, a claim
+    to one must not be reported as stale.
+    """
+    key = f"{path}::{class_name}"
+    if key in cache:
+        return cache[key]
+    implicit: set[str] = set()
+    if path.endswith(".java"):
+        try:
+            with open(path, encoding="utf-8") as fh:
+                code = JAVA_COMMENT_RE.sub("", fh.read())
+        except OSError:
+            code = ""
+        if re.search(rf"\benum\s+{re.escape(class_name)}\b", code):
+            implicit.update({"values", "valueOf"})
+        record = re.search(JAVA_RECORD_RE % re.escape(class_name), code, re.S)
+        if record:
+            for component in record.group(1).split(","):
+                words = re.findall(r"[A-Za-z_]\w*", component)
+                if words:
+                    implicit.add(words[-1])
+    cache[key] = implicit
+    return implicit
+
+
 def build_class_index(source_dir: str | None = None) -> dict:
-    """Map file stem -> absolute paths, inventory-preferred file first."""
+    """Map file stem and Python class name -> absolute paths, preferred file first."""
     index: dict = defaultdict(list)
     root_dir = source_dir or source_root()
     if not os.path.isdir(root_dir):
         return index
     preferred = _preferred_paths()
-    for root, _dirs, files in os.walk(root_dir):
+    for root, dirs, files in os.walk(root_dir):
+        dirs[:] = sorted(d for d in dirs if not _sourceclass.is_artifact_dir(d))
         for f in files:
             if f.endswith(tuple(suffixes())):
-                index[os.path.splitext(f)[0]].append(os.path.join(root, f))
+                path = os.path.join(root, f)
+                index[os.path.splitext(f)[0]].append(path)
+                if f.endswith(".py"):
+                    for class_name in _python_class_members(path) or {}:
+                        if path not in index[class_name]:
+                            index[class_name].append(path)
     for name, paths in index.items():
         paths.sort()
         rel = preferred.get(name)
@@ -269,37 +356,70 @@ def extract_member_claims(
         for i, line in enumerate(lines, 1):
             if in_fence[i - 1]:
                 continue
+            skip_extensions = {
+                "." + str(suffix).lstrip(".") for suffix in suffixes() if str(suffix).strip()
+            }
             for m in MEMBER_RE.finditer(line):
+                if "." + m.group(2) in skip_extensions:
+                    continue  # `Class.py` is a file name, not a member
                 claims.append(MemberClaim(ch_name, i, m.group(1), m.group(2)))
     return claims
 
 
 def verify_member_claims(claims: list, class_index: dict) -> list:
-    """Return member claims whose name does not occur in the resolved class file."""
+    """Return member claims absent from the resolved class.
+
+    Python files are judged against the class's declared members from the AST, so a
+    same-named member of another class in the same file cannot satisfy the claim.
+    Other languages keep the file-level symbol check, plus the members the language
+    implies (Java enum constants' `values`/`valueOf`, record accessors).
+    """
     broken: list = []
+    py_cache: dict[str, dict[str, set[str]] | None] = {}
+    bodies: dict[str, str] = {}
+    implicit_cache: dict[str, set[str]] = {}
     for claim in claims:
         paths = class_index.get(claim.class_name)
         if not paths or len(paths) != 1:
             continue  # JDK or ambiguous class: not this book's claim to make
-        try:
-            with open(paths[0], encoding="utf-8") as fh:
-                body = fh.read()
-        except OSError:
+        path = paths[0]
+        classes = _python_member_index(path, py_cache)
+        if classes is not None and claim.class_name in classes:
+            if claim.member not in classes[claim.class_name]:
+                broken.append((claim, format_rel_path(path)))
             continue
-        if not re.search(rf"\b{re.escape(claim.member)}\b", body):
-            broken.append((claim, format_rel_path(paths[0])))
+        if claim.member in _java_implicit_members(path, claim.class_name, implicit_cache):
+            continue
+        if path not in bodies:
+            try:
+                with open(path, encoding="utf-8") as fh:
+                    bodies[path] = fh.read()
+            except OSError:
+                bodies[path] = ""
+        body = bodies[path]
+        if body and not re.search(rf"\b{re.escape(claim.member)}\b", body):
+            broken.append((claim, format_rel_path(path)))
     return broken
 
 
 def verify_symbol_claims(claims: list, class_index: dict) -> list:
-    """Return claims whose method does not exist in the resolved class file."""
+    """Return claims whose method does not exist in the resolved class."""
     broken: list = []
     cache: dict = {}
+    py_cache: dict[str, dict[str, set[str]] | None] = {}
+    implicit_cache: dict[str, set[str]] = {}
     for claim in claims:
         paths = class_index.get(claim.class_name)
         if not paths or len(paths) != 1:
             continue  # unknown or ambiguous class: skipped, not an error
         path = paths[0]
+        classes = _python_member_index(path, py_cache)
+        if classes is not None and claim.class_name in classes:
+            if claim.method not in classes[claim.class_name]:
+                broken.append((claim, format_rel_path(path)))
+            continue
+        if claim.method in _java_implicit_members(path, claim.class_name, implicit_cache):
+            continue
         if path not in cache:
             try:
                 with open(path, encoding="utf-8") as fh:
@@ -339,8 +459,7 @@ def resolve_references(refs: list, class_index: dict) -> list:
             matches = [
                 path
                 for path in candidates
-                if _root_relative(path) == written
-                or _root_relative(path).endswith("/" + written)
+                if _root_relative(path) == written or _root_relative(path).endswith("/" + written)
             ]
             if len(matches) == 1:
                 resolved.append(Resolution(r, "FOUND", matches))
@@ -407,6 +526,16 @@ def verify_line_numbers(resolved: list) -> list:
 # ---------------------------------------------------------------------------
 # Drift baseline (keeps upstream renames from breaking the gate every run)
 # ---------------------------------------------------------------------------
+def _claim_member(claim) -> str:
+    """The symbol a symbol or member claim names (`method` vs `member`)."""
+    return str(getattr(claim, "method", getattr(claim, "member", "")))
+
+
+def _claim_line(claim) -> int:
+    """The manuscript line a claim sits on (`doc_line` vs `line`)."""
+    return int(getattr(claim, "doc_line", getattr(claim, "line", 0)))
+
+
 def _claim_key(doc_file: str, class_name: str, method: str) -> str:
     return f"{doc_file}::{class_name}::{method}"
 
@@ -426,7 +555,9 @@ def save_baseline(broken: list, source_version: str, path: str | None = None) ->
     previous = _baseline.load_at(target)
     payload = {
         "source_version": source_version,
-        "accepted": sorted({_claim_key(c.doc_file, c.class_name, c.method) for c, _rel in broken}),
+        "accepted": sorted(
+            {_claim_key(c.doc_file, c.class_name, _claim_member(c)) for c, _rel in broken}
+        ),
     }
     if previous.get("ambiguous"):
         payload["ambiguous"] = sorted(set(previous.get("ambiguous") or []))
@@ -444,9 +575,8 @@ def split_drift(broken: list, baseline: dict) -> tuple[list, list]:
     accepted = set(baseline.get("accepted", []))
     new, known = [], []
     for claim, rel in broken:
-        (
-            known if _claim_key(claim.doc_file, claim.class_name, claim.method) in accepted else new
-        ).append((claim, rel))
+        key = _claim_key(claim.doc_file, claim.class_name, _claim_member(claim))
+        (known if key in accepted else new).append((claim, rel))
     return new, known
 
 
@@ -460,7 +590,7 @@ def suggest_renames(claim, class_index: dict) -> list[str]:
     except OSError:
         return []
     names = set(re.findall(r"\b(\w+)\s*\(", body))
-    return difflib.get_close_matches(claim.method, sorted(names), n=3, cutoff=0.5)
+    return difflib.get_close_matches(_claim_member(claim), sorted(names), n=3, cutoff=0.5)
 
 
 # ---------------------------------------------------------------------------
@@ -644,7 +774,7 @@ def _prune(baseline_path: str, claims, version: str) -> int:
     kept = [
         (claim, rel)
         for claim, rel in claims
-        if _claim_key(claim.doc_file, claim.class_name, claim.method) in accepted
+        if _claim_key(claim.doc_file, claim.class_name, _claim_member(claim)) in accepted
     ]
     dropped = len(accepted) - len(kept)
     save_baseline(kept, version, baseline_path)
@@ -670,14 +800,17 @@ def _print_drift(claims, new_drift, known_drift, args, class_index) -> None:
     )
     for claim, rel in new_drift[:20]:
         print(
-            f"    NEW  {claim.doc_file}:{claim.doc_line}  "
-            f"{claim.class_name}.{claim.method}(  -> {rel}"
+            f"    NEW  {claim.doc_file}:{_claim_line(claim)}  "
+            f"{claim.class_name}.{_claim_member(claim)}(  -> {rel}"
         )
         if args.suggest:
             hints = suggest_renames(claim, class_index)
             print(f"         maybe: {', '.join(hints) or '(no close match)'}")
     for claim, _rel in known_drift[:5]:
-        print(f"    known {claim.doc_file}:{claim.doc_line}  {claim.class_name}.{claim.method}(")
+        print(
+            f"    known {claim.doc_file}:{_claim_line(claim)}  "
+            f"{claim.class_name}.{_claim_member(claim)}("
+        )
     if known_drift:
         print("    (refresh baseline: --update-baseline)")
 
@@ -742,13 +875,9 @@ def main(argv: list[str] | None = None) -> int:
             level = "strict" if args.strict_symbols else "normal"
         accepted_ambiguous = set(baseline.get("ambiguous") or [])
         ambiguous_refs = [
-            resolution.ref.class_name
-            for resolution in resolved
-            if resolution.status == "AMBIGUOUS"
+            resolution.ref.class_name for resolution in resolved if resolution.status == "AMBIGUOUS"
         ]
-        ambiguous_new = sorted(
-            {name for name in ambiguous_refs if name not in accepted_ambiguous}
-        )
+        ambiguous_new = sorted({name for name in ambiguous_refs if name not in accepted_ambiguous})
         _print_drift(claims, new_drift, known_drift, args, class_index)
         report_notice(args.json)
 

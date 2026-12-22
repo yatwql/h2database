@@ -48,7 +48,7 @@ NON_PRODUCTION_SUFFIXES = (
     "-testing",
 )
 SPLIT_RE = re.compile(r"[/.\\]+")
-TEST_FILE_RE = re.compile(r"(^test_|_test\.|\.test\.|\.spec\.|_spec\.|^(?:test|tests)\.)")
+TEST_FILE_RE = re.compile(r"(_test\.|\.test\.|\.spec\.|_spec\.|^(?:test|tests)\.)")
 # Java's CamelCase test naming is case-sensitive; lowercasing first would make a
 # name such as `Latest` look like it ends with the test suffix.
 JAVA_TEST_FILE_RE = re.compile(r"(?:Test|Tests|IT|Spec)\.java$")
@@ -127,7 +127,12 @@ def is_nonproduction_path(path: object) -> bool:
 
 
 def is_test_filename(name: object) -> bool:
-    """Whether a file's basename follows a common test-file naming convention."""
+    """Whether a file's basename follows a common test-file naming convention.
+
+    A leading `test_` is deliberately not enough on its own: path segments decide
+    whether a module lives under a test tree, so production modules such as
+    `test_report.py` or `audit/test_redundancy.py` stay in the production inventory.
+    """
     raw = os.path.basename(str(name or "").replace("\\", "/"))
     base = raw.lower()
     return bool(base) and bool(TEST_FILE_RE.search(base) or JAVA_TEST_FILE_RE.search(raw))

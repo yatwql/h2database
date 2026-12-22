@@ -29,14 +29,20 @@ from chapter_groups import (
     _split_oversized_groups,
     _union_groups,
 )
-from ingest import reference_brief, source_model
+from ingest import lead_sections, reference_brief, source_model
 from lib import _config, _errors, _fsutil
 
 CHAPTER_SECTION_RE = re.compile(r"^\[(?!chapters).*", re.MULTILINE)
+# Deterministic brief budgets: one package brief names at most this many units,
+# representative paths and dependencies before the full sections take over.
 BRIEF_UNITS = 3
 BRIEF_PATHS = 4
 BRIEF_DEPENDENCIES = 4
+# A connected package group keeps at most this many representative paths in its brief;
+# larger path sets are what split a single-bucket plan into balanced chapters.
 SPLIT_PATHS = 6
+# Human-readable labels for unit kinds, package roles and chapter themes; every key is
+# the inventory/role vocabulary, every value is prose shown to the reader.
 KIND_LABELS = {"type": "类型", "function": "函数", "const": "常量", "unknown": "单元"}
 ROLE_THEMES = {
     "entry": "入口路由",
@@ -88,6 +94,11 @@ def _title_tpl(key: str, fallback: str, **facts: str) -> str:
         return raw.format(**facts)
     except (KeyError, ValueError):
         return fallback.format(**facts)
+
+
+def _fit_title(text: str) -> str:
+    """Spacing-normalised title that still fits the rendered length budget."""
+    return lead_sections.space_text(text)[: _title_limit()].rstrip()
 
 
 def _is_test_rel(rel: object) -> bool:
@@ -401,32 +412,38 @@ def _unit_title(package: str, chunk: list[dict], role: str) -> str:
     mechanism = _mechanism_label(chunk)
     if not names:
         fallback = f"{package}：{mechanism or theme}"
-        return _title_tpl(
-            "chapter_title_unit_plain",
-            fallback,
-            package=package,
-            theme=theme,
-            mechanism=mechanism,
-        )[: _title_limit()]
+        return _fit_title(
+            _title_tpl(
+                "chapter_title_unit_plain",
+                fallback,
+                package=package,
+                theme=theme,
+                mechanism=mechanism,
+            )
+        )
     if len(names) == 1:
         fallback = f"{package}｜{names[0]}：{theme}"
-        return _title_tpl(
-            "chapter_title_unit",
+        return _fit_title(
+            _title_tpl(
+                "chapter_title_unit",
+                fallback,
+                package=package,
+                first=names[0],
+                lead=names[0],
+                theme=theme,
+            )
+        )
+    fallback = f"{package}｜{names[0]}、{names[1]}：{theme}"
+    return _fit_title(
+        _title_tpl(
+            "chapter_title_unit_pair",
             fallback,
             package=package,
             first=names[0],
-            lead=names[0],
+            second=names[1],
             theme=theme,
-        )[: _title_limit()]
-    fallback = f"{package}｜{names[0]}、{names[1]}：{theme}"
-    return _title_tpl(
-        "chapter_title_unit_pair",
-        fallback,
-        package=package,
-        first=names[0],
-        second=names[1],
-        theme=theme,
-    )[: _title_limit()]
+        )
+    )
 
 
 def _unit_blurb(
@@ -615,18 +632,18 @@ def _package_title(
     scope = first if len(names) == 1 else f"{first} 及相关包"
     if top:
         fallback = f"{scope}：{top[0]}的{theme}"
-        return _title_tpl(
-            "chapter_title_package",
-            fallback,
-            scope=scope,
-            lead=top[0],
-            top=top[0],
-            theme=theme,
-        )[: _title_limit()]
+        return _fit_title(
+            _title_tpl(
+                "chapter_title_package",
+                fallback,
+                scope=scope,
+                lead=top[0],
+                top=top[0],
+                theme=theme,
+            )
+        )
     fallback = f"{scope}：{theme}"
-    return _title_tpl("chapter_title_package_plain", fallback, scope=scope, theme=theme)[
-        : _title_limit()
-    ]
+    return _fit_title(_title_tpl("chapter_title_package_plain", fallback, scope=scope, theme=theme))
 
 
 def _package_blurb(
@@ -732,6 +749,13 @@ def _deterministic_plan(packages: dict) -> list[dict]:
         if plan:
             return _fold_empty_packages(_ensure_unique_slugs(_ensure_unique_titles(plan)), kept)
     groups = _package_groups(kept) if len(kept) > 1 else [[next(iter(kept))]]
+    # A multi-package book whose line budget can fill two chapters must not collapse
+    # into one because its dependency graph is connected. Split that single bucket into
+    # two balanced subclusters; tiny books (budget 1) keep their one-chapter packing.
+    if len(groups) == 1 and len(kept) >= 2 and package_chapter_budget(kept) >= 2:
+        weights = {name: int(info.get("lines") or 0) for name, info in kept.items()}
+        order = {name: float(model.package_node(name).get("importance") or 0.0) for name in kept}
+        groups = _pack_groups([[name] for name in groups[0]], weights, 2, order)
     return _fold_empty_packages(
         _ensure_unique_slugs(
             _ensure_unique_titles(

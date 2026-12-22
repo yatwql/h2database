@@ -119,7 +119,7 @@ BOILERPLATE_PATTERNS = (
 # claims such as an "only public entry" or "largest component" that the facts contradict.
 ABSOLUTE_CLAIM_RE = re.compile(
     r"(?:唯一(?:的)?(?:公开入口|入口|主入口|类型|方法|路径|实现|单元|组件)|"
-    r"(?:仅|只)有(?:这|一|一个|该|此)?(?:个)?(?:公开)?(?:入口|类型|方法|字段|路径|实现|功能|角色)|"
+    r"(?:仅|只)有(?:这|一|一个|该|此)?(?:个)?(?:公开)?(?:入口|类型|方法|路径|实现|功能|角色)|"
     r"仅为(?:这|该|此)?(?:一|二|三|四|五|六|两|几)?(?:个)?(?:导出)?(?:字段|入口|方法|类型|路径)|"
     r"最大(?:的)?(?:公开)?(?:类型|文件|包|组件|单元|入口)|最多(?:的)?(?:公开)?(?:入口|类型|方法)|"
     r"最小(?:的)?(?:类型|文件|包|单元)|最少(?:的)?(?:入口|类型|方法)|"
@@ -135,6 +135,7 @@ UNIVERSAL_CLEANUP_RE = re.compile(
     r"all\s+(?:failure\s+)?(?:branches?|paths?)\s+.{0,12}(?:close|cleanup))",
     re.IGNORECASE,
 )
+UNSUPPORTED_CONCEPT_RE = re.compile(r"事务日志|WAL|页面引用计数|引用计数|页面级锁|MVCC|快照隔离")
 KNOWN_TYPE_RE = re.compile(
     r"\b(?:type|class|struct|interface|trait|enum|record|object|union)\s+([A-Za-z_]\w*)"
 )
@@ -325,6 +326,11 @@ def _claim_problems(text: str, facts: dict) -> list[str]:
         phrase = match.group(0)
         if phrase and phrase not in allowed:
             problems.append(f"unproven failure-branch cleanup claim: {phrase}")
+            break
+    for match in UNSUPPORTED_CONCEPT_RE.finditer(text):
+        phrase = match.group(0)
+        if phrase and phrase not in allowed:
+            problems.append(f"unverified architectural concept: {phrase}")
             break
     return problems
 

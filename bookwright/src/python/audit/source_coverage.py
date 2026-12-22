@@ -46,7 +46,7 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from lib import _baseline, _config, _errors, _fsutil, _mdutil, _sourceclass
+from lib import _baseline, _config, _errors, _fsutil, _mdutil, _sourceclass, book_claims
 
 TYPE_KINDS = frozenset(
     {
@@ -106,11 +106,8 @@ def _unit_kind(unit: dict) -> str:
 
 
 def _public_api_count(unit: dict) -> int:
-    if unit.get("public") is False:
-        return 0
-    names = {str(name) for name in (unit.get("api") or []) if str(name)}
-    names.update(str(name) for name, _line in _api_names(unit))
-    return max(len(names), int(unit.get("public_methods") or 0))
+    """Delegates to the single claim-check definition of a unit's public entries."""
+    return book_claims.public_api_count(unit)
 
 
 def _is_public(unit: dict) -> bool:

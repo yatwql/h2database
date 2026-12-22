@@ -11,7 +11,7 @@ import tokenize
 
 from ingest.languages._base import Analyzer, Module, Unit, first_sentence
 from ingest.languages._syntax import clip_text
-from lib import _fsutil, _sourceclass
+from lib import _config, _fsutil, _sourceclass
 
 INVARIANT_WORDS = ("never", "always", "must", "必须", "绝不", "只会")
 INVARIANT_LIMIT = 120
@@ -107,14 +107,66 @@ def _package_parts(root: str, path: str) -> list[str]:
     return [part for part in rel_dir.split("/") if part and part != "."]
 
 
-def _resolve_package(packages: set[str], dotted: str) -> str:
+def _package_aliases(packages: set[str]) -> dict[str, str]:
+    """Project packages reachable by dropping a layout prefix (`src.pkg` -> `pkg`).
+
+    Only unambiguous suffixes are registered: two packages that share a suffix
+    (`a.util`, `b.util`) keep no alias for `util`, so an external import with that
+    name is not guessed onto either one.
+    """
+    candidates: dict[str, set[str]] = {}
+    for package in packages:
+        parts = package.split(".")
+        for start in range(1, len(parts)):
+            suffix = ".".join(parts[start:])
+            if suffix:
+                candidates.setdefault(suffix, set()).add(package)
+    return {suffix: next(iter(owners)) for suffix, owners in candidates.items() if len(owners) == 1}
+
+
+def _resolve_package(packages: set[str], dotted: str, aliases: dict[str, str] | None = None) -> str:
     """Longest project package a dotted module path names, '' if external."""
     parts = [part for part in dotted.split(".") if part]
     for end in range(len(parts), 0, -1):
         candidate = ".".join(parts[:end])
         if candidate in packages:
             return candidate
+    alias_map = aliases or {}
+    for end in range(len(parts), 0, -1):
+        candidate = ".".join(parts[:end])
+        if candidate in alias_map:
+            return alias_map[candidate]
     return ""
+
+
+def _import_nodes(tree: ast.Module) -> list[dict]:
+    """Imports anywhere in the module: nested in `if`/`try`/functions too.
+
+    A conditional import (`try: ... except ImportError:`, `if TYPE_CHECKING:`) or a
+    lazy function-local import is still a dependency the module declares; walking
+    only ``tree.body`` dropped it. Nodes are ordered by source position so the
+    resulting dependency counts are deterministic.
+    """
+    nodes = [node for node in ast.walk(tree) if isinstance(node, (ast.ImportFrom, ast.Import))]
+    nodes.sort(key=lambda node: (getattr(node, "lineno", 0), getattr(node, "col_offset", 0)))
+    out: list[dict] = []
+    for node in nodes:
+        if isinstance(node, ast.ImportFrom):
+            if node.level == 0 and node.module == "__future__":
+                continue
+            out.append(
+                {
+                    "module": node.module or "",
+                    "level": node.level,
+                    "names": [alias.name for alias in node.names],
+                }
+            )
+        else:
+            for alias in node.names:
+                if alias.name == "__future__":
+                    continue
+                out.append({"module": alias.name, "level": 0, "names": []})
+    return out
 
 
 def _import_modules(raw: dict, current_parts: list[str]) -> list[str]:
@@ -241,6 +293,7 @@ class PythonAnalyzer(Analyzer):
     def tree_context(self, root: str) -> object:
         """Project package map and Protocol/ABC interface implementations."""
         packages: set[str] = set()
+        module_packages: dict[str, set[str]] = {}
         interfaces: dict[str, dict[str, set[str]]] = {}
         classes: dict[str, dict[str, set[str]]] = {}
         for path in self.discover(root):
@@ -250,6 +303,9 @@ class PythonAnalyzer(Analyzer):
             parts = _package_parts(root, path)
             package = ".".join(parts) or self.package_of(root, path)
             packages.add(package)
+            stem = os.path.splitext(os.path.basename(path))[0]
+            if stem != "__init__":
+                module_packages.setdefault(stem, set()).add(package)
             try:
                 tree = ast.parse(_fsutil.read_text_raw(path))
             except (OSError, SyntaxError):
@@ -278,7 +334,12 @@ class PythonAnalyzer(Analyzer):
                     )
             if rows:
                 impls[package] = rows
-        return {"packages": packages, "interface_impls": impls}
+        return {
+            "packages": packages,
+            "aliases": _package_aliases(packages),
+            "module_packages": {stem: sorted(owners) for stem, owners in module_packages.items()},
+            "interface_impls": impls,
+        }
 
     def parse(self, path: str) -> Module:
         text = ""
@@ -295,7 +356,6 @@ class PythonAnalyzer(Analyzer):
         rel = os.path.relpath(path)
         module_doc = first_sentence(ast.get_docstring(tree) or "")
         units: list[Unit] = []
-        raw_imports: list[dict] = []
         lines = text.count("\n") + 1
         for node in tree.body:
             if isinstance(node, ast.ClassDef):
@@ -361,17 +421,7 @@ class PythonAnalyzer(Analyzer):
                             line=node.lineno,
                         )
                     )
-            elif isinstance(node, ast.ImportFrom):
-                raw_imports.append(
-                    {
-                        "module": node.module or "",
-                        "level": node.level,
-                        "names": [alias.name for alias in node.names],
-                    }
-                )
-            elif isinstance(node, ast.Import):
-                for alias in node.names:
-                    raw_imports.append({"module": alias.name, "level": 0, "names": []})
+        raw_imports = _import_nodes(tree)
         failures, invariants, calls = _facts(tree, text, rel)
         raw_deps: dict[str, int] = {}
         for raw in raw_imports:
@@ -397,18 +447,49 @@ class PythonAnalyzer(Analyzer):
         parts = _package_parts(root, path)
         package = ".".join(parts) or self.package_of(root, path)
         package_map: set[str] = set()
+        aliases: dict[str, str] = {}
+        module_packages: dict[str, set[str]] = {}
         if isinstance(context, dict):
             package_map = {str(name) for name in (context.get("packages") or ())}
+            aliases = dict(context.get("aliases") or {})
+            module_packages = {
+                str(stem): {str(owner) for owner in (owners or ())}
+                for stem, owners in (context.get("module_packages") or {}).items()
+            }
+        if package_map and not aliases:
+            aliases = _package_aliases(package_map)
+        prefix = str(_config.SOURCES.get("package_prefix") or "").strip()
         deps: dict[str, int] = {}
         for raw in fragment.imports:
             targets: set[str] = set()
             for dotted in _import_modules(raw, parts):
-                resolved = _resolve_package(package_map, dotted)
+                candidates = [dotted]
+                if prefix and dotted.startswith(prefix + "."):
+                    candidates.append(dotted[len(prefix) + 1 :])
+                resolved = next(
+                    (
+                        found
+                        for candidate in candidates
+                        if (found := _resolve_package(package_map, candidate, aliases))
+                    ),
+                    "",
+                )
                 if resolved:
                     if resolved != package:
                         targets.add(resolved)
                     continue
                 head = dotted.split(".")[0]
+                owners = module_packages.get(head) or set()
+                if owners:
+                    owner = (
+                        package
+                        if package in owners
+                        else (next(iter(owners)) if len(owners) == 1 else "")
+                    )
+                    if owner:
+                        if owner != package:
+                            targets.add(owner)
+                        continue
                 if head and head != package:
                     targets.add(head)
             for target in sorted(targets):

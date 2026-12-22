@@ -35,6 +35,11 @@ _DOTTED_INITIALISM = re.compile(r"(?:^|[^A-Za-z0-9.])(?:[A-Za-z]\.){2,}$")
 BROKEN_PATH_LIMIT = 16
 
 
+def _inside_parenthetical(prefix: str) -> bool:
+    """Whether a dot falls inside a still-open parenthesis."""
+    return (prefix.count("(") + prefix.count("（")) > (prefix.count(")") + prefix.count("）"))
+
+
 def first_sentence(text: str, limit: int = 220) -> str:
     """First sentence of a doc comment, whitespace-normalised."""
     body = " ".join(text.split())
@@ -48,6 +53,8 @@ def first_sentence(text: str, limit: int = 220) -> str:
         if end < len(body) and not body[end].isspace():
             continue
         if token == "." and _DOTTED_INITIALISM.search(body[:end]):
+            continue
+        if token == "." and _inside_parenthetical(body[: match.start()]):
             continue
         return body[:end][:limit]
     return body[:limit]
@@ -69,6 +76,7 @@ class Unit:
     line: int = 0
 
     def as_dict(self) -> dict:
+        api = sorted(set(self.api))
         return {
             "name": self.name,
             "file": self.file,
@@ -78,9 +86,9 @@ class Unit:
             "public": self.public,
             "kind": self.kind,
             "summary": self.summary,
-            "public_methods": len(self.api),
-            "api": sorted(set(self.api))[:24],
-            "api_lines": dict(sorted(self.api_lines.items())[:24]),
+            "public_methods": len(api),
+            "api": api,
+            "api_lines": dict(sorted(self.api_lines.items())),
         }
 
 
@@ -140,20 +148,27 @@ class Module:
         return data
 
 
-def _method_index(modules: dict[str, Module]) -> dict[tuple[str, str], dict]:
-    """`(owner, method) -> {rel, line}` for every function/method the tree declares.
+def _method_index(modules: dict[str, Module]) -> dict[tuple[str, str], list[dict]]:
+    """`(owner, method) -> candidate declarations` across the tree.
 
     Declarations supplied by the adapter include private/static/local helpers; the
     `api_lines` fallback keeps older adapters and hand-built test modules working. A
     package-level function is indexed under `("", name)` so a bare call can resolve.
+    Same-named declarations stay as candidates so a package-local target beats a copy
+    elsewhere in the tree (for example a CLI package that copies a source type).
     """
-    index: dict[tuple[str, str], dict] = {}
+    index: dict[tuple[str, str], list[dict]] = {}
+
+    def add(key: tuple[str, str], row: dict) -> None:
+        index.setdefault(key, []).append(row)
+
     for module in modules.values():
+        package = str(module.package or "")
         for unit in module.units:
             for name, line in unit.api_lines.items():
-                index.setdefault((unit.name, name), {"rel": unit.rel, "line": line})
+                add((unit.name, name), {"rel": unit.rel, "line": line, "package": package})
                 if unit.kind == "function":
-                    index.setdefault(("", name), {"rel": unit.rel, "line": line})
+                    add(("", name), {"rel": unit.rel, "line": line, "package": package})
         for row in module.declarations:
             owner = str(row.get("owner") or "")
             name = str(row.get("name") or "")
@@ -165,7 +180,7 @@ def _method_index(modules: dict[str, Module]) -> dict[tuple[str, str], dict]:
                 lineno = int(line or 0)
             except (TypeError, ValueError):
                 lineno = 0
-            index[(owner, name)] = {"rel": rel, "line": lineno}
+            add((owner, name), {"rel": rel, "line": lineno, "package": package})
     return index
 
 
@@ -206,23 +221,37 @@ def _callers_index(
 
 def _follow_chain(
     row: dict,
-    index: dict[tuple[str, str], dict],
+    index: dict[tuple[str, str], list[dict]],
     callers: dict[tuple[str, object], dict],
     callers_by_name: dict[tuple[str, object], dict],
     hops: int,
-) -> tuple[list[dict], str]:
+    package: str = "",
+) -> tuple[list[dict], dict, str]:
+    """Resolve one call row into call-site steps plus the sink declaration.
+
+    Every step keeps the coordinate of the call site that proves the hop (the caller
+    line carrying the call), never the callee's declaration line. The sink row separately
+    keeps the callee declaration so readers can still open the landed implementation.
+    """
     call = row.get("call", "")
-    chain = [{"call": call, "rel": row["rel"], "line": row["line"]}]
+    pending = {"call": _call_label(_call_target(call)), "rel": row["rel"], "line": row["line"]}
+    first_call = call
+    steps: list[dict] = []
+    sink = {"call": first_call, "rel": row["rel"], "line": row["line"]}
     target = _call_target(call)
     seen: set[tuple[str, str]] = set()
     for _ in range(hops):
         if target in seen:
             break
-        where = index.get(target)
-        if where is None:
-            return chain, _call_label(target)
+        candidates = index.get(target)
+        if not candidates:
+            return steps, sink, _call_label(target)
+        where = next(
+            (row for row in candidates if str(row.get("package") or "") == package),
+            candidates[0],
+        )
         is_entry_self = (
-            len(chain) == 1
+            not steps
             and target[1] == row.get("entry")
             and where["rel"] == row["rel"]
             and where["line"] == row.get("entry_line")
@@ -230,7 +259,14 @@ def _follow_chain(
         if is_entry_self:
             break
         seen.add(target)
-        chain.append({"call": _call_label(target), "rel": where["rel"], "line": where["line"]})
+        steps.append(
+            {
+                "call": _call_label(target),
+                "rel": pending["rel"],
+                "line": pending["line"],
+            }
+        )
+        sink = {"call": _call_label(target), "rel": where["rel"], "line": where["line"]}
         nxt = callers.get((where["rel"], where["line"])) or callers_by_name.get(
             (where["rel"], target[1])
         )
@@ -240,21 +276,22 @@ def _follow_chain(
         if next_target == target:
             break
         target = next_target
-    return chain, ""
+        pending = {"call": _call_label(target), "rel": nxt["rel"], "line": nxt["line"]}
+    return steps, sink, ""
 
 
-def _path_row(row: dict, chain: list[dict], broken: str) -> dict:
-    """One resolved path row: endpoints, hop count, intermediate declarations and break."""
+def _path_row(row: dict, steps: list[dict], sink: dict, broken: str) -> dict:
+    """One resolved path row: endpoints, hop count, call-site steps and break."""
     return {
         "entry": row["entry"],
         "entry_rel": row["rel"],
         "entry_line": row["entry_line"],
-        "sink": chain[-1]["call"],
-        "sink_rel": chain[-1]["rel"],
-        "sink_line": chain[-1]["line"],
-        "hops": len(chain) - 1,
+        "sink": sink["call"],
+        "sink_rel": sink["rel"],
+        "sink_line": sink["line"],
+        "hops": len(steps),
         "steps": [
-            {"call": item["call"], "rel": item["rel"], "line": item["line"]} for item in chain[1:]
+            {"call": item["call"], "rel": item["rel"], "line": item["line"]} for item in steps
         ],
         "broken_at": broken,
     }
@@ -285,12 +322,12 @@ def resolve_paths(
     module = modules[package]
     out: list[dict] = []
     for row in module.calls:
-        chain, broken = _follow_chain(row, index, callers, callers_by_name, hops)
+        steps, sink, broken = _follow_chain(row, index, callers, callers_by_name, hops, package)
         # a chain that never left the first call is still worth a row when the walk was cut
         # short: "静态解析中断于 X" is the finding, and dropping it would hide the break
-        if len(chain) < 2 and not broken:
+        if not steps and not broken:
             continue
-        out.append(_path_row(row, chain, broken))
+        out.append(_path_row(row, steps, sink, broken))
     ordered = sorted(out, key=lambda p: (-p["hops"], p["entry"], p["entry_line"]))
     # Every unresolved external call would otherwise become a row; keep the proven chains
     # and a bounded slice of break points so a large tree does not drown the outline.

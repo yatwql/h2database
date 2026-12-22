@@ -285,28 +285,72 @@ def states_rule(text: str, words: Sequence[str] = INVARIANT_WORDS) -> bool:
     )
 
 
+def _rule_word_pos(piece: str, words: Sequence[str]) -> int:
+    for word in words:
+        pattern = rf"\b{re.escape(word)}\b" if word.isascii() else re.escape(word)
+        found = re.search(pattern, piece)
+        if found:
+            return found.start()
+    return 0
+
+
+def _rule_rows_for_parts(
+    parts: list[tuple[int, str]], words: Sequence[str], limit: int
+) -> list[dict]:
+    joined_parts: list[str] = []
+    starts: list[tuple[int, int]] = []
+    offset = 0
+    for lineno, body in parts:
+        text = " ".join(body.split())
+        if not text:
+            continue
+        starts.append((offset, lineno))
+        joined_parts.append(text)
+        offset += len(text) + 1
+    joined = " ".join(joined_parts)
+    rows: list[dict] = []
+    for match in re.finditer(r"[^.!?。！？]+[.!?。！？]?", joined):
+        piece = match.group(0).strip()
+        if not piece or not states_rule(piece, words):
+            continue
+        lineno = parts[0][0] if parts else 0
+        for part_offset, part_line in reversed(starts):
+            if part_offset <= match.start():
+                lineno = part_line
+                break
+        if len(piece) > limit:
+            word_at = _rule_word_pos(piece, words)
+            start = max(0, word_at - 60)
+            if start > 0:
+                space = piece.find(" ", start)
+                if 0 <= space < word_at:
+                    start = space + 1
+            piece = piece[start:]
+        rows.append({"line": lineno, "text": clip_text(piece, limit)})
+    return rows
+
+
 def rule_rows(
     comments: Sequence[tuple[int, str, bool]],
     words: Sequence[str] = INVARIANT_WORDS,
     limit: int = INVARIANT_LIMIT,
 ) -> list[dict]:
-    """Rule-stating comment blocks as ``{line, text}`` rows, one row per block.
+    """Rule-stating sentences from comment blocks as ``{line, text}`` rows.
 
-    A block comment is already one unit; consecutive ``//`` lines are merged and
-    a non-comment line breaks the run. The rows are returned in source order.
+    A blank comment line splits paragraphs, and a paragraph is reduced to the sentence(s)
+    that actually state a rule. A doc comment whose later sentence contains "must" no
+    longer promotes its ordinary opening sentence ("Begin starts a new transaction.") to
+    an invariant row.
     """
     rows: list[dict] = []
-    block: list[str] = []
-    start = 0
-    last = 0
+    parts: list[tuple[int, str]] = []
+    last_end = 0
 
     def flush() -> None:
-        nonlocal block
-        if block:
-            joined = " ".join(" ".join(part.split()) for part in block)
-            if states_rule(joined, words):
-                rows.append({"line": start, "text": clip_text(joined, limit)})
-            block = []
+        nonlocal parts
+        if parts:
+            rows.extend(_rule_rows_for_parts(parts, words, limit))
+            parts = []
 
     stored = getattr(comments, "ends", None)
     spans: list[int] = stored if isinstance(stored, list) else []
@@ -316,17 +360,17 @@ def rule_rows(
         if is_block:
             flush()
             if body:
-                joined = " ".join(body.split())
-                if states_rule(joined, words):
-                    rows.append({"line": lineno, "text": clip_text(joined, limit)})
+                rows.extend(_rule_rows_for_parts([(lineno, body)], words, limit))
             continue
         end_line = spans[idx] if idx < len(spans) else lineno + body.count("\n")
-        if block and lineno != last + 1:
+        if not body.strip():
             flush()
-        if not block:
-            start = lineno
-        block.append(body)
-        last = end_line
+            last_end = 0
+            continue
+        if parts and lineno != last_end + 1:
+            flush()
+        parts.append((lineno, body))
+        last_end = end_line
     flush()
     return sorted(rows, key=lambda row: row["line"])
 

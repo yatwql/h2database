@@ -27,7 +27,7 @@ import time
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from lib import _config, _errors, _fsutil, _sourceclass, metrics
+from lib import _config, _errors, _fsutil, _gateclient, _sourceclass, metrics
 from lib._benchcoverage import coverage_summary as _coverage_summary
 from lib._version import TOOL_VERSION
 
@@ -310,28 +310,7 @@ def _prepare(args, root: str, steps: list[dict]) -> None:
         )
 
 
-def _read_jsonl(path: str) -> tuple[list[dict], int]:
-    if not os.path.isfile(path):
-        return [], 0
-    try:
-        text = _fsutil.read_text(path)
-    except OSError:
-        return [], 0
-    rows: list[dict] = []
-    invalid = 0
-    for line in text.splitlines():
-        if not line.strip():
-            continue
-        try:
-            item = json.loads(line)
-        except ValueError:
-            invalid += 1
-            continue
-        if isinstance(item, dict):
-            rows.append(item)
-        else:
-            invalid += 1
-    return rows, invalid
+_read_jsonl = _gateclient.read_jsonl
 
 
 def _llm_metrics(cfg) -> dict:
@@ -351,11 +330,13 @@ def _llm_metrics(cfg) -> dict:
         costs[currency] += _float(amount)
         currencies.append(currency)
     primary = currencies[-1] if currencies else None
+    rejected = sum(1 for row in ledger_rows if row.get("accepted") is False)
     return {
         "available": os.path.isfile(usage_path),
         "usage_path": _book_path(cfg, usage_path),
         "rows": len(rows),
         "ledger_rows": len(ledger_rows),
+        "rejected": rejected,
         "invalid_rows": invalid + ledger_invalid,
         "prompt_tokens": prompt,
         "completion_tokens": completion,
@@ -901,7 +882,10 @@ def _parser() -> argparse.ArgumentParser:
         action="store_true",
         help="allow rebuild/sync-templates/generate on an existing book",
     )
+    parser.add_argument("--round", type=int, choices=(1, 2), default=1, help="paid rerun round")
+    parser.add_argument("--prior", default="", help="round-1 benchmark report for round 2")
     parser.add_argument("--out", default="", help="report path (default data/tmp/benchmarks/...)")
+    parser.add_argument("--proxy-report", default="", help="also write the offline proxy report")
     parser.add_argument("--json", action="store_true", help="print the full report as JSON")
     return parser
 
@@ -932,6 +916,14 @@ def main(argv: list[str] | None = None) -> int:
         _config.Config(root)
     except _config.ConfigError as exc:
         raise _errors.ToolError(f"error: cannot load book config: {exc}", 2) from exc
+    paid_decision: dict | None = None
+    if args.generate == "llm":
+        paid_decision = _gateclient.paid_gate_decision(root, args.round, args.prior)
+        if not paid_decision.get("allowed"):
+            missing = "; ".join(paid_decision.get("missing") or ["offline evidence failed"])
+            raise _errors.ToolError(
+                f"error: paid LLM run refused by offline gate: {missing[:800]}", 2
+            )
     prep_started = time.perf_counter()
     _prepare(args, root, preparation)
     prep_elapsed = time.perf_counter() - prep_started
@@ -954,6 +946,7 @@ def main(argv: list[str] | None = None) -> int:
     }
     gates, gates_elapsed = _run_gates(root, metrics_payload, timeout_s)
     gates["longform_rounds"] = _longform_gate(longform_metrics)
+    extra_protocol = _gateclient.protocol_extra(root, args.round, paid_decision, args.proxy_report)
     out_path = os.path.abspath(args.out) if args.out else _default_out(slug)
     report = {
         "schema": 1,
@@ -969,6 +962,7 @@ def main(argv: list[str] | None = None) -> int:
             or "",
             "gate_timeout_s": round(timeout_s, 3),
             "preparation": preparation,
+            **extra_protocol,
         },
         "book": {
             "slug": slug,

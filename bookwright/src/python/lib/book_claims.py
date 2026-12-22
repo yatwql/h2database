@@ -1,0 +1,663 @@
+#!/usr/bin/env python3
+"""Cross-section fact claims: one count, one owner, one readable surface.
+
+The consistency gate already reads package totals, unit tables and diagram structure.
+This module holds the claim checks that compare prose and tables against the derived
+facts instead of against each other:
+
+  counts       mechanism path claims and call-path total claims agree with each other
+               and with the outline's recorded paths;
+  public API   a private type with exported methods (for example a container type) has
+               those methods counted, and prose counts must match the inventory;
+  ownership    a `Name（第N章）` claim names a chapter that owns the package or unit;
+  hygiene      self-referential definitions, spaces inside a dotted token, unbalanced
+               delimiters and questions asking for examples of zero-count items;
+  coordinates  a diagram step's symbol appears at the cited source coordinate and an
+               explicitly type-qualified `Type.member` cites that type's source file.
+
+Nothing here invents an expected number: path totals come from the outline, public
+entry counts from the inventory, and ownership from the chapter mapping plus outline.
+"""
+
+from __future__ import annotations
+
+import os
+import re
+
+from lib import _config, _fsutil, figurequality
+from lib._llm_contract import BOILERPLATE_PATTERNS
+
+READER_MARKER_RE = re.compile(r"<!--\s*generated:|<!--\s*/generated|<!--\s*围栏")
+TEMPLATE_LINE_MIN_CHARS = 16
+
+MECHANISM_PATH_RE = re.compile(
+    r"(?:机制\s*)?`?([A-Za-z_][\w.]*)`?"
+    r"(?:"
+    r"\s*（`?([\w./\\-]+\.[A-Za-z0-9_]+):(\d+)`?）"
+    r"[^。\n；]{0,45}?"
+    r"(?:记录|覆盖|聚合|共|有|含)?\s*(\d+)\s*条"
+    r"(?:可解析|代表性|生产)*\s*(?:调用)?路径"
+    r"|"
+    r"[^。\n；]{0,45}?"
+    r"(?:记录|覆盖|聚合|共|有|含)\s*(\d+)\s*条可解析(?:调用)?路径"
+    r")"
+)
+TOTAL_PATH_RE = re.compile(r"(?:清单共记录|共记录|清单记录)\s*(\d+)\s*条(?:可解析)?(?:调用)?路径")
+PUBLIC_COUNT_RE = re.compile(
+    r"(?:公开入口|公开方法)(?:数)?(?:为|有|是|计|共)?\s*(\d+)\s*个|(\d+)\s*个公开(?:入口|方法)"
+)
+TABLE_OWNER_RE = re.compile(
+    r"^\|\s*`?([A-Za-z_]\w*(?:\.[A-Za-z_]\w*)?)`?\s*\|\s*([^|]*第\s*\d+\s*章[^|]*)\|"
+)
+OWNERSHIP_RE = re.compile(r"`?([A-Za-z_]\w*(?:\.[A-Za-z_]\w*)?)`?\s*[（(]\s*第\s*(\d+)\s*章")
+SELF_REF_RE = re.compile(
+    r"(?<![A-Za-z0-9_.])`?([A-Za-z_]\w*)`?\s*(?:是|即|表示|指)\s*`?\1`?\s*(?:的|公开入口|方法|类型)"
+)
+DOTTED_SPACE_RE = re.compile(r"\)\.\s+(?=[a-z_])")
+IMPOSSIBLE_RE = re.compile(r"0\s*(?:个|条|处)[^。\n]*?(?:各举一例|各举例|举例说明)")
+ANCHOR_RE = figurequality.DIAGRAM_ANCHOR_RE
+IDENT_RE = re.compile(r"[A-Za-z_]\w*(?:\.[A-Za-z_]\w*)*")
+FENCE_RE = re.compile(r"^```.*?^```", re.M | re.S)
+EDGE_MARKERS = ("▶", "▼", "├─", "→", "──")
+
+
+def _file_extensions() -> set[str]:
+    """Source suffixes for token/extension checks, from the book's declared sources."""
+    try:
+        return {
+            str(suffix).lstrip(".").lower()
+            for suffix in _config.current().source_suffixes()
+            if str(suffix).strip()
+        }
+    except Exception:
+        return set()
+
+
+def reader_view_markers() -> dict | None:
+    """Internal refresh markers found in the reader-facing merged document.
+
+    The manuscript source legitimately carries `generated:` refresh markers; the
+    reader view (the merged document the blind packet and delivery share) must not.
+    """
+    path = _config.merged_md()
+    if not os.path.isfile(path):
+        return None
+    text = _fsutil.read_text(path)
+    generated = len(re.findall(r"<!--\s*generated:", text))
+    fences = len(re.findall(r"<!--\s*围栏", text))
+    return {
+        "name": os.path.basename(path),
+        "generated": generated,
+        "fence": fences,
+        "count": len(READER_MARKER_RE.findall(text)),
+    }
+
+
+def template_line_reading(texts: dict[str, str]) -> dict:
+    """Share of running-prose lines that are cross-chapter repeats or boilerplate."""
+    rows: list[tuple[str, str]] = []
+    owners: dict[str, set[str]] = {}
+    for name, text in texts.items():
+        body = re.sub(r"^```.*?^```[ \t]*$", "", text, flags=re.M | re.S)
+        for line in body.splitlines():
+            stripped = line.strip()
+            if not stripped or stripped.startswith(("#", "|", "<!--")):
+                continue
+            rows.append((name, stripped))
+            if len(stripped) >= TEMPLATE_LINE_MIN_CHARS:
+                owners.setdefault(stripped, set()).add(name)
+    repeated = {line for line, chapters in owners.items() if len(chapters) > 1}
+    boiler = {
+        index
+        for index, (_name, line) in enumerate(rows)
+        if any(re.search(pattern, line) for pattern in BOILERPLATE_PATTERNS)
+    }
+    template_lines = sum(
+        1 for index, (_name, line) in enumerate(rows) if index in boiler or line in repeated
+    )
+    return {
+        "lines": len(rows),
+        "template_lines": template_lines,
+        "template_line_ratio": round(100 * template_lines / max(1, len(rows)), 1),
+        "cross_chapter_template_lines": len(repeated),
+    }
+
+
+def _exported_name(name: str) -> bool:
+    return bool(name) and name[:1].isupper()
+
+
+def public_api_count(unit: dict) -> int:
+    """Public entries of one unit; exported members of a private type still count.
+
+    A container type may itself be unexported while its methods are exported (the
+    target language's naming convention decides this). The inventory lists those
+    methods in `api`; counting the type as zero made `pgids` prose and tables disagree.
+    """
+    raw_names = unit.get("api")
+    names = (
+        {str(name) for name in raw_names if str(name)}
+        if isinstance(raw_names, (list, tuple, set))
+        else set()
+    )
+    raw_lines = unit.get("api_lines")
+    if isinstance(raw_lines, dict):
+        names.update(str(name) for name in raw_lines if str(name))
+    raw_methods = unit.get("public_methods")
+    methods = int(raw_methods) if isinstance(raw_methods, (int, float, str)) else 0
+    if unit.get("public") is False:
+        return len({name for name in names if _exported_name(name)})
+    return max(len(names), methods)
+
+
+def unit_index(inventory: dict) -> dict[str, list[dict]]:
+    packages = inventory.get("packages") if isinstance(inventory, dict) else {}
+    index: dict[str, list[dict]] = {}
+    if not isinstance(packages, dict):
+        return index
+    for info in packages.values():
+        if not isinstance(info, dict):
+            continue
+        for row in info.get("classes") or info.get("key_classes") or []:
+            if isinstance(row, dict) and row.get("name"):
+                index.setdefault(str(row["name"]), []).append(row)
+    return index
+
+
+def _prose_lines(text: str) -> list[str]:
+    text = FENCE_RE.sub("", text)
+    return [
+        line.strip()
+        for line in text.splitlines()
+        if line.strip() and not line.strip().startswith(("|", "<!--"))
+    ]
+
+
+def _chapter_path_counts(
+    rows: list[tuple[str, int, str]],
+) -> dict[str, list[tuple[str, str, int, str]]]:
+    """chapter file -> [(claim key, mechanism name, count, snippet)] for path claims."""
+    claims: dict[str, list[tuple[str, str, int, str]]] = {}
+    for chapter, _number, text in rows:
+        for line in _prose_lines(text):
+            for match in MECHANISM_PATH_RE.finditer(line):
+                name = match.group(1)
+                rel = match.group(2) or ""
+                literal_line = match.group(3) or ""
+                count = int(match.group(4) or match.group(5))
+                key = f"{name}@{rel}:{literal_line}" if rel else name
+                claims.setdefault(chapter, []).append((key, name, count, line[:120]))
+    return claims
+
+
+def _path_claims_by_chapter(
+    by_chapter: dict[str, list[tuple[str, str, int, str]]],
+) -> dict[str, dict[str, set[int]]]:
+    by_key: dict[str, dict[str, set[int]]] = {}
+    for chapter, rows_ in by_chapter.items():
+        for key, _name, count, _snippet in rows_:
+            by_key.setdefault(key, {}).setdefault(chapter, set()).add(count)
+    return by_key
+
+
+def _flag_path_conflicts(
+    by_key: dict[str, dict[str, set[int]]],
+    violations: list[dict],
+) -> None:
+    for key, per_chapter in sorted(by_key.items()):
+        counts = {count for values in per_chapter.values() for count in values}
+        if len(counts) <= 1:
+            continue
+        detail = ", ".join(
+            f"{chapter}:{sorted(values)}" for chapter, values in sorted(per_chapter.items())
+        )
+        violations.append(
+            {
+                "code": "path-count-conflict",
+                "file": "state/outline.json",
+                "message": f"机制路径数 {key} 前后矛盾（{detail}）",
+            }
+        )
+
+
+def _check_outline_path_totals(
+    rows: list[tuple[str, int, str]], outline: object, violations: list[dict]
+) -> None:
+    expected = _outline_chapter_path_counts(outline)
+    if not expected:
+        return
+    for chapter, _number, text in rows:
+        totals = [
+            int(match.group(1))
+            for line in _prose_lines(text)
+            for match in TOTAL_PATH_RE.finditer(line)
+        ]
+        if not totals:
+            continue
+        want = expected.get(chapter)
+        if len(set(totals)) > 1:
+            violations.append(
+                {
+                    "code": "path-count-conflict",
+                    "file": chapter,
+                    "message": f"清单路径总数前后不一致：{sorted(set(totals))}",
+                }
+            )
+        if want is not None and any(value != want for value in totals):
+            violations.append(
+                {
+                    "code": "path-count-mismatch",
+                    "file": chapter,
+                    "message": f"清单路径总数 {sorted(set(totals))} != outline {want}",
+                }
+            )
+
+
+def _check_path_counts(
+    rows: list[tuple[str, int, str]], outline: object, violations: list[dict]
+) -> None:
+    by_chapter = _chapter_path_counts(rows)
+    by_key = _path_claims_by_chapter(by_chapter)
+    _flag_path_conflicts(by_key, violations)
+    _check_outline_path_totals(rows, outline, violations)
+
+
+def _outline_chapter_path_counts(outline: object) -> dict[str, int]:
+    if not isinstance(outline, dict):
+        return {}
+    out: dict[str, int] = {}
+    for entry in outline.get("chapters") or []:
+        if not isinstance(entry, dict):
+            continue
+        chapter = os.path.basename(str(entry.get("file") or ""))
+        if not chapter:
+            continue
+        total = 0
+        packages = entry.get("packages")
+        if isinstance(packages, dict):
+            for info in packages.values():
+                if not isinstance(info, dict):
+                    continue
+                for row in info.get("paths") or []:
+                    if isinstance(row, dict) and not str(row.get("broken_at") or "").strip():
+                        total += 1
+        out[chapter] = total
+    return out
+
+
+def _check_public_prose(
+    rows: list[tuple[str, int, str]], inventory: dict, violations: list[dict]
+) -> None:
+    units = unit_index(inventory)
+    if not units:
+        return
+    names = sorted(units, key=len, reverse=True)
+    for chapter, _number, text in rows:
+        for line in _prose_lines(text):
+            if "公开入口" not in line and "公开方法" not in line:
+                continue
+            for match in PUBLIC_COUNT_RE.finditer(line):
+                count = int(match.group(1) or match.group(2))
+                prefix = line[: match.start()]
+                found = [name for name in names if name in prefix]
+                if len(set(found)) != 1:
+                    found = [name for name in names if name in line]
+                if len(set(found)) != 1:
+                    continue
+                unit_name = found[0]
+                expected = {public_api_count(unit) for unit in units[unit_name]}
+                if expected and count not in expected:
+                    violations.append(
+                        {
+                            "code": "unit-public-count",
+                            "file": chapter,
+                            "message": f"{unit_name}: prose public entries {count} != inventory {sorted(expected)}",
+                        }
+                    )
+
+
+def _package_owners() -> dict[str, set[int]]:
+    mapping = _config.chapter_packages()
+    numbering = _config.chapter_numbering()
+    owners: dict[str, set[int]] = {}
+    for file_name, selectors in mapping.items():
+        numbers = numbering.get(file_name) or [0]
+        try:
+            number = int(numbers[0])
+        except (TypeError, ValueError, IndexError):
+            number = 0
+        for selector in selectors:
+            base = str(selector).split("@", 1)[0]
+            owners.setdefault(base, set()).add(number)
+    return owners
+
+
+def _unit_owners(outline: object) -> dict[str, set[int]]:
+    numbering = _config.chapter_numbering()
+    owners: dict[str, set[int]] = {}
+    if not isinstance(outline, dict):
+        return owners
+    for entry in outline.get("chapters") or []:
+        if not isinstance(entry, dict):
+            continue
+        chapter = os.path.basename(str(entry.get("file") or ""))
+        numbers = numbering.get(chapter) or [0]
+        try:
+            number = int(numbers[0])
+        except (TypeError, ValueError, IndexError):
+            number = 0
+        packages = entry.get("packages")
+        if not isinstance(packages, dict):
+            continue
+        for info in packages.values():
+            if not isinstance(info, dict):
+                continue
+            for key in ("key_classes", "unit_surface"):
+                for row in info.get(key) or []:
+                    if isinstance(row, dict) and row.get("name"):
+                        owners.setdefault(str(row["name"]), set()).add(number)
+            for row in info.get("api_surface") or []:
+                if isinstance(row, dict) and row.get("unit"):
+                    owners.setdefault(str(row["unit"]), set()).add(number)
+    return owners
+
+
+def _check_ownership(
+    rows: list[tuple[str, int, str]], outline: object, violations: list[dict]
+) -> None:
+    packages = _package_owners()
+    units = _unit_owners(outline)
+    if not packages and not units:
+        return
+    for chapter, _number, text in rows:
+        body = FENCE_RE.sub("", text)
+        for line in body.splitlines():
+            for match in OWNERSHIP_RE.finditer(line):
+                name, claimed = match.group(1), int(match.group(2))
+                root = name.split(".", 1)[0]
+                allowed = packages.get(name) or units.get(root)
+                if allowed and claimed not in allowed:
+                    violations.append(
+                        {
+                            "code": "ownership-mismatch",
+                            "file": chapter,
+                            "message": f"{name} 标注为第{claimed}章，归属章节为 {sorted(allowed)}",
+                        }
+                    )
+            row = TABLE_OWNER_RE.match(line.strip())
+            if not row:
+                continue
+            name = row.group(1)
+            root = name.split(".", 1)[0]
+            allowed = packages.get(name) or units.get(root)
+            if not allowed:
+                continue
+            claimed = {int(token) for token in re.findall(r"第\s*(\d+)\s*章", row.group(2))}
+            extra = sorted(claimed - allowed)
+            if extra:
+                violations.append(
+                    {
+                        "code": "ownership-mismatch",
+                        "file": chapter,
+                        "message": f"{name} 标注章节 {extra} 不在归属 {sorted(allowed)}",
+                    }
+                )
+
+
+def _check_unbalanced_delimiters(body: str, chapter: str, violations: list[dict]) -> None:
+    prose = re.sub(r"`[^`\n]*`", "", body)
+    for paragraph in re.split(r"\n\s*\n", prose):
+        lines = [
+            line.strip()
+            for line in paragraph.splitlines()
+            if line.strip() and not line.strip().startswith(("#", "|", "<!--"))
+        ]
+        if not lines:
+            continue
+        joined = "".join(lines)
+        if joined.count("（") != joined.count("）") or joined.count("(") != joined.count(")"):
+            violations.append(
+                {
+                    "code": "unbalanced-delimiter",
+                    "file": chapter,
+                    "message": f"括号不成对：{joined[:80]}",
+                }
+            )
+
+
+def _check_hygiene(text: str, chapter: str, violations: list[dict]) -> None:
+    body = FENCE_RE.sub("", text)
+    for match in SELF_REF_RE.finditer(body):
+        violations.append(
+            {
+                "code": "self-reference",
+                "file": chapter,
+                "message": f"自指定义：{match.group(0)[:80]}",
+            }
+        )
+    for line in body.splitlines():
+        stripped = line.strip()
+        if not stripped or stripped.startswith(("#", "|", "<!--")):
+            continue
+        if DOTTED_SPACE_RE.search(stripped):
+            violations.append(
+                {
+                    "code": "broken-token-space",
+                    "file": chapter,
+                    "message": f"词内多于空格：{stripped[:80]}",
+                }
+            )
+        if IMPOSSIBLE_RE.search(stripped):
+            violations.append(
+                {
+                    "code": "impossible-exercise",
+                    "file": chapter,
+                    "message": f"零计数条目仍要求举例：{stripped[:80]}",
+                }
+            )
+    _check_unbalanced_delimiters(body, chapter, violations)
+
+
+def check_chapter_claims(
+    rows: list[tuple[str, int, str]],
+    inventory: dict,
+    outline: object,
+    violations: list[dict],
+) -> None:
+    """Run every prose/table claim check over the chapter rows."""
+    _check_path_counts(rows, outline, violations)
+    _check_public_prose(rows, inventory, violations)
+    _check_ownership(rows, outline, violations)
+    for chapter, _number, text in rows:
+        _check_hygiene(text, chapter, violations)
+    _check_diagram_claims(rows, inventory, violations)
+
+
+def check_back_matter(text: str, name: str, violations: list[dict]) -> None:
+    """Hygiene checks for glossary/index style back matter."""
+    _check_hygiene(text, name, violations)
+
+
+def _source_lines(path: str, cache: dict[str, list[str]]) -> list[str]:
+    if path not in cache:
+        try:
+            cache[path] = _fsutil.read_text(path).splitlines()
+        except OSError:
+            cache[path] = []
+    return cache[path]
+
+
+def _locate(rel: str, roots: list[str], index: dict[str, list[str]]) -> str | None:
+    for root in roots:
+        candidate = os.path.join(root, rel)
+        if os.path.isfile(candidate):
+            return candidate
+    matches = index.get(os.path.basename(rel)) or []
+    return matches[0] if len(matches) == 1 else None
+
+
+def _diagram_unit_files(units: dict[str, list[dict]]) -> dict[str, set[str]]:
+    unit_files: dict[str, set[str]] = {}
+    for name, row_list in units.items():
+        for row in row_list:
+            rel = str(row.get("rel") or row.get("file") or "").replace("\\", "/")
+            if rel:
+                unit_files.setdefault(name, set()).add(rel)
+    return unit_files
+
+
+def _symbol_absent(token: str, symbol: str, rel: str, lineno: int, lines: list[str]) -> bool:
+    if len(symbol) < 2:
+        return False
+    window = lines[max(0, lineno - 3) : min(len(lines), lineno + 2)]
+    return not any(re.search(rf"\b{re.escape(symbol)}\b", row) for row in window)
+
+
+def _check_call_site_tokens(
+    tokens: list[str],
+    rel: str,
+    lineno: int,
+    lines: list[str],
+    chapter: str,
+    violations: list[dict],
+) -> None:
+    extensions = _file_extensions()
+    call_tokens = [
+        token
+        for token in tokens
+        if "." in token and token.rsplit(".", 1)[-1].lower() not in extensions
+    ]
+    if not call_tokens:
+        return
+    token = call_tokens[-1]
+    symbol = token.rsplit(".", 1)[-1]
+    if _symbol_absent(token, symbol, rel, lineno, lines):
+        violations.append(
+            {
+                "code": "diagram-coordinate-symbol",
+                "file": chapter,
+                "message": f"图步 {token} 在 {rel}:{lineno} 附近找不到符号 {symbol}",
+            }
+        )
+
+
+def _explicit_type_missing(token: str, rel: str, unit_files: dict[str, set[str]]) -> list[str]:
+    if "." not in token:
+        return []
+    missing: list[str] = []
+    for type_name in (part for part in token.split(".") if part[:1].isupper()):
+        known = unit_files.get(type_name)
+        if known and not any(rel == item or rel.endswith("/" + item) for item in known):
+            missing.append(type_name)
+            break
+    return missing
+
+
+def _check_declaration_tokens(
+    tokens: list[str],
+    rel: str,
+    lineno: int,
+    lines: list[str],
+    unit_files: dict[str, set[str]],
+    chapter: str,
+    violations: list[dict],
+) -> None:
+    extensions = _file_extensions()
+    token = tokens[-1]
+    symbol = token.split(".")[-1]
+    if "." in token and symbol.lower() in extensions:
+        return
+    if _symbol_absent(token, symbol, rel, lineno, lines):
+        violations.append(
+            {
+                "code": "diagram-coordinate-symbol",
+                "file": chapter,
+                "message": f"图步 {token} 在 {rel}:{lineno} 附近找不到符号 {symbol}",
+            }
+        )
+    for type_name in _explicit_type_missing(token, rel, unit_files):
+        known = unit_files.get(type_name, set())
+        violations.append(
+            {
+                "code": "diagram-coordinate-symbol",
+                "file": chapter,
+                "message": (
+                    f"图步 {token} 坐标 {rel}:{lineno} "
+                    f"不在类型 {type_name} 的源文件 {sorted(known)}"
+                ),
+            }
+        )
+
+
+def _card_label_tokens(block_lines: list[str], line_index: int, column: int) -> list[str]:
+    """Declaration tokens of the boxed card whose interior holds ``column``."""
+    line = block_lines[line_index]
+    if "│" not in line:
+        return []
+    bars = [index for index, char in enumerate(line) if char == "│"]
+    span = next(
+        (
+            (left, right)
+            for left, right in zip(bars, bars[1:], strict=False)
+            if left < column < right
+        ),
+        None,
+    )
+    if span is None:
+        return []
+    left, right = span
+    for index in range(line_index - 1, -1, -1):
+        row = block_lines[index]
+        if len(row) <= right or row[left] != "│":
+            if len(row) > left and row[left] in "┌└":
+                break
+            continue
+        tokens = IDENT_RE.findall(row[left + 1 : right])
+        if tokens:
+            return tokens
+    return []
+
+
+def _check_diagram_claims(
+    rows: list[tuple[str, int, str]], inventory: dict, violations: list[dict]
+) -> None:
+    roots = figurequality.diagram_source_roots(inventory)
+    if not roots:
+        return
+    source_index = figurequality.diagram_source_index(roots)
+    unit_files = _diagram_unit_files(unit_index(inventory))
+    cache: dict[str, list[str]] = {}
+    for chapter, block, _context in figurequality.diagram_blocks(rows):
+        block_lines = block.splitlines()
+        for line_index, line in figurequality.diagram_logical_lines(block_lines):
+            if not ANCHOR_RE.search(line):
+                continue
+            call_site = any(marker in line for marker in ("▼", "├─"))
+            edge_line = any(marker in line for marker in EDGE_MARKERS) and not call_site
+            for match in ANCHOR_RE.finditer(line):
+                rel = match.group(1).replace("\\", "/")
+                lineno = int(match.group(2) or 0)
+                located = _locate(rel, roots, source_index)
+                if not located:
+                    continue
+                lines = _source_lines(located, cache)
+                if lineno <= 0 or lineno > len(lines):
+                    continue
+                if call_site:
+                    tokens = IDENT_RE.findall(line[: match.start()])
+                    if not tokens:
+                        continue
+                    _check_call_site_tokens(tokens, rel, lineno, lines, chapter, violations)
+                    continue
+                if edge_line:
+                    continue
+                tokens = _card_label_tokens(block_lines, line_index, match.start())
+                if not tokens:
+                    if "源码参考" in line:
+                        continue
+                    tokens = IDENT_RE.findall(line[: match.start()])
+                if not tokens:
+                    continue
+                _check_declaration_tokens(
+                    tokens, rel, lineno, lines, unit_files, chapter, violations
+                )
