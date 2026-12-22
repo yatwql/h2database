@@ -1,10 +1,10 @@
 # 文体模板：章节骨架的文案。属于「文档」侧：改这里只影响叙述，不影响判定。
 
-map_intro = "作为机制叙事的支撑附录，第{num}章覆盖 {pkgs} 个包（{sig}）、{lines} 行实现；规模居前的是 `{top}`（{toplines} 行）。"
+map_intro = "第{num}章覆盖 {pkgs} 个包（{sig}）、{lines} 行实现；规模居前的是 `{top}`（{toplines} 行）。"
 
 types_intro = "作为数据结构说明的支撑附录，在 `{top}` 之外本章还有 {others} 个包；下表每包取前 {take} 个类型，按规模降序（第{num}章）。"
 
-types_intro_single = "下表列出 `{top}` 的前 {take} 个类型，按规模降序（第{num}章），作为机制叙事的支撑附录。"
+types_intro_single = "下表按规模列出 `{top}` 的前 {take} 个类型（第{num}章）。"
 
 api_intro = "把 {pkgcount} 个包的关键入口与源码位置对应起来，共 {rows} 条坐标，行号由脚本核验（第{num}章），供按需跳转核对。"
 

@@ -148,7 +148,7 @@ def _summary_sections(
             f"记录项目内依赖 {len(internal)} 个、标准库/第三方导入 {len(external)} 个。"
         ),
         f"- 关键入口与源码坐标见 {api_ref}。",
-        f"- 职责描述取自源码注释；未注释的单元在 {types_ref} 表格中标为 —。",
+        f"- 职责描述优先取源码注释，未注释单元在 {types_ref} 表格列出。",
         "",
     ]
 

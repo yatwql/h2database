@@ -361,7 +361,17 @@ def _structure_edges(
                 callee = _owner_of_symbol(str(row.get("sink") or call), units, names, method_owners, rel=row.get("sink_rel"), line=row.get("sink_line"))
             anchor = _path_anchor(step, "anchor")
             located = _owner_at_anchor(units, anchor)
-            caller = located if located and located != callee else owner
+            if located:
+                caller = located if located != callee else owner
+            else:
+                caller = owner
+                owner_rel = next(
+                    (str(u.get("rel") or u.get("file") or "").replace("\\", "/") for u in units if str(u.get("name") or "") == owner),
+                    "",
+                )
+                anchor_rel = anchor.rpartition(":")[0].replace("\\", "/")
+                if owner_rel and anchor_rel and owner_rel != anchor_rel and not owner_rel.endswith("/" + anchor_rel) and not anchor_rel.endswith("/" + owner_rel):
+                    caller = ""
             if caller and callee and caller != callee and ":" in anchor:
                 key = (caller, callee)
                 if key not in edges:
