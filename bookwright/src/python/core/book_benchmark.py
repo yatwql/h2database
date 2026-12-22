@@ -330,13 +330,18 @@ def _llm_metrics(cfg) -> dict:
         costs[currency] += _float(amount)
         currencies.append(currency)
     primary = currencies[-1] if currencies else None
-    rejected = sum(1 for row in ledger_rows if row.get("accepted") is False)
+    rejected_rows = [row for row in ledger_rows if row.get("accepted") is False]
+    review_tasks = {"review", "review_technical", "review_structure"}
+    rejected_drafts = sum(1 for row in rejected_rows if str(row.get("task") or "") not in review_tasks)
+    rejected_reviews = len(rejected_rows) - rejected_drafts
     return {
         "available": os.path.isfile(usage_path),
         "usage_path": _book_path(cfg, usage_path),
         "rows": len(rows),
         "ledger_rows": len(ledger_rows),
-        "rejected": rejected,
+        "rejected": len(rejected_rows),
+        "rejected_drafts": rejected_drafts,
+        "rejected_reviews": rejected_reviews,
         "invalid_rows": invalid + ledger_invalid,
         "prompt_tokens": prompt,
         "completion_tokens": completion,

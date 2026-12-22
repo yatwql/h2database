@@ -52,7 +52,10 @@ def _prior_problems(prior: object) -> list[str]:
         problems.append(f"prior contract rejected drafts: {counts.get('rejected_drafts')}")
     raw_llm = metrics.get("llm")
     llm = raw_llm if isinstance(raw_llm, dict) else {}
-    rejected = int(llm.get("rejected") or 0)
+    if "rejected_drafts" in llm:
+        rejected = int(llm.get("rejected_drafts") or 0)
+    else:
+        rejected = int(llm.get("rejected") or 0)
     if rejected > 0:
         problems.append(f"prior llm contract rejections: {rejected}")
     raw_quality = metrics.get("quality")
