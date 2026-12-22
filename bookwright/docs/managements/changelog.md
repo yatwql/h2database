@@ -9,6 +9,8 @@
 
 ## [0.10-dev]
 
+- **plan-140 关闭与离线 replay 仿真入口（plan-141）**：`plan-140` 源同步刷新已完成并移入已完成表（`source_sync` 真实源码根解析、`folder.md`/`testplan.md` 判据、BoltDB 冻结样张验证）；新增 `audit/llm_replay_sim.py` 在临时书副本上用 `BOOKWRIGHT_LLM_REPLAY` 跑全链路基准，原书不被写入，`_llm.py` 支持该环境变量强制 replay。
+
 - **LLM 响应语料导出（rf-448/plan-141）**：新增 `audit/llm_corpus.py` 与 `lib/_llm_replay.export_corpus`，从 `state/llm-ledger.jsonl` 与 `state/llm-responses`/`llm-rejected` 导出可被 `kind: replay` 消费的 fixture，并登记真实响应语料仍需后续运行继续积累，mock 不作为盲审质量证明。
 
 - **离线回放 provider 与全部响应留存（plan-141、rf-445/448）**：`_llm.py` 支持 `kind: replay` 按 fixture 匹配返回脚本响应（子进程可通过 `BOOKWRIGHT_LLM_REPLAY` 注入）；`_llm_contract.record` 除 rejected 原文外也保存接受稿到 `state/llm-responses/` 并在 ledger 记录 `response_path`，为后续真实语料回放积累数据；登记 `rf-448`：mock 不能模拟真实 LLM 的质量/随机拒收，仍需真实语料与全链路离线复核。

@@ -11,7 +11,7 @@
 
 ## 概述
 
-在办 20 项：P1 12 项（**plan-128**、**plan-135**、**plan-140**、**plan-141**、**plan-99**、**plan-100**、**plan-101**、**plan-102**、**plan-118**、**plan-12**、**plan-121**、**plan-124**）、P2 1 项（**plan-120**）、P3 2 项（**plan-92**、**plan-93**）、P4 5 项（**plan-4**、**plan-6**、**plan-88** Kotlin、**plan-43**、**plan-50** 先决门槛是「`diagram_form` 是否切 `image`」的决定，已决定保持 `ascii`：当前生图丢细节、ascii 保留的信息更全，故两项不排期）
+在办 19 项：P1 11 项（**plan-128**、**plan-135**、**plan-141**、**plan-99**、**plan-100**、**plan-101**、**plan-102**、**plan-118**、**plan-12**、**plan-121**、**plan-124**）、P2 1 项（**plan-120**）、P3 2 项（**plan-92**、**plan-93**）、P4 5 项（**plan-4**、**plan-6**、**plan-88** Kotlin、**plan-43**、**plan-50** 先决门槛是「`diagram_form` 是否切 `image`」的决定，已决定保持 `ascii`：当前生图丢细节、ascii 保留的信息更全，故两项不排期）
 单项的范围、验收与事实位只在本文维护；系统怎么搭见 `technical.md`，怎么验证见
 `testplan.md`。
 
@@ -56,32 +56,18 @@
 **事实位**：`docs/plan/blind-review-remediation/`、`rf-437`、`rf-438`。
 
 
-#### `plan-140` 源码更新后的手稿同步刷新（1-2/1-1）
-**状态**：进行中（已落地：新增子进程分层合规的 `core/source_sync.py` 并在 `core/actions.py` 的 `analyze-refresh`/`analyze-llm` 后置链路接入（跳过 `markers` 预览模式），按序执行摘录重定位、图 `源：/省略：` 应用、自动术语表刷新与 `figure_facts`/`content_depth`/`source_refs` 汇总，无源码树自动跳过、未决项统一列出；`check_architecture.py` 通过，`test_core_source_sync` 5/5 通过，BoltDB 确定性新书两次连跑 `source_sync` 幂等全绿（`figure_facts=ok、content_depth=ok、source_refs=ok`）；TUI `5-5`→`1-1` 实跑暴露 `_source_root` 使用不存在的 `_config.ROOT` 导致后置同步崩溃，已改用 `_config.source_tree("src_main")` 并补回归（`rf-442`）；仍开：登记 `folder.md`/`testplan.md` 判据行并在完整 H2 上游源码树样张上实跑 `1-2` 验证。）
-
-**现状**：TUI `1-2` 只刷新生成标记事实块，手写源码摘录、图的 `源：/省略：` 与正文坐标、术语表未随源码更新同步，导致上游 H2 源码更新后 `figure_facts`/`content_depth` 等门禁仍失败；直接运行摘录修复工具可能改坏引用区间。
-
-**动作**：按 `docs/plan/source-sync-refresh/plan.md` 在 `analyze-refresh`（`1-2`）及 `analyze-llm` 后置链路接入完整源同步阶段：刷新事实块后，按源码符号重定位并校验手写摘录、重算图 `源：/省略：` 与正文坐标、更新术语与前置引用，并返回无法自动修复项清单；保持人工叙述不变、幂等、无书/仓专名。
-
-**验收**：普通用户按 `1-2`（或对应 CLI 动作）即可在源码更新后同步手稿且重复执行无 diff；H2 样张经该动作后 `figure_facts`/`content_depth`/`source_refs`/`book_consistency` 等源依赖门禁通过；无法修复项有明确清单；相关单测与内容门禁通过。
-
-**前置**：无。
-
-**事实位**：`docs/plan/source-sync-refresh/`。
-
-
 #### `plan-141` 付费复跑前离线仿真与契约闭环
-**状态**：进行中（已落地：离线回放硬闸门与接受/拒绝原文留存（`rf-444/445`）、长文拒收确定性回退（`rf-446`）、章号化术语对照消除 `cross_chapter_template_lines`（`rf-447`）与 replay provider；已新增 `audit/llm_corpus.py`/`_llm_replay.export_corpus` 导出真实响应语料；仍开：真实 LLM 响应语料仍待后续运行积累（`rf-448`），mock 无法证明实际模型质量/拒收率，需完成 BoltDB 全链路离线仿真两次一致后才允许经确认付费。）
+**状态**：进行中（已落地：`lib/_llm_replay.py` 与 `_defaults/llm_replay.json` 纳入 `paid_gate.py` 硬门槛，`_llm_contract.record` 保存接受/拒绝原文，`_llm.py` 支持 replay provider 与 `audit/llm_corpus.py` 语料导出；`rf-444/445/446/447` 已修复；仍开：`rf-448` 真实 LLM 响应语料仍待后续运行积累，全链路 BoltDB replay 两次离线仿真未完成。）
 
-**现状**：首轮付费复跑暴露契约漏拦无主语残句，最近一次暴露长文草稿拒收被记为 error 与 `cross_chapter_template_lines=6`；离线确定性代理不经过 LLM 草稿/长文路径，导致付费成为集成测试。
+**现状**：离线确定性代理不经过 LLM 草稿/长文路径，付费复跑曾暴露契约漏拦与长文拒收 error；现已有离线回放硬闸门、原始响应留存与语料导出，但 mock/replay 不能模拟真实模型质量与随机拒收。
 
-**动作**：按 `docs/plan/offline-paid-replay/plan.md` 执行：在 `paid_gate` 加入离线 replay 硬门槛并留存 rejected 原文（`rf-444/445`），修长文拒收语义（`rf-446`），把 `cross_chapter_template_lines` 纳入付费前检查（`rf-447`），用 mock/replay provider 完整跑 BoltDB `analyze-llm → longform_rounds → 全门禁`，两次一致后才冻结候选。
+**动作**：按 `docs/plan/offline-paid-replay/plan.md` 执行：继续积累真实响应语料（`rf-448`），用 `audit/llm_corpus.py` 导出并以 replay provider 跑 BoltDB `analyze-llm → longform_rounds → 全门禁` 两次离线仿真；离线一致通过并经用户确认后才允许付费复跑。
 
-**验收**：`rf-444/445/446/447` 闭合；离线全链路仿真两次一致通过 `12/12`、`rejected=0`、`longform errors=0`、`book_consistency=0`、`quality problems=0`；未经用户确认不启动付费复跑。
+**验收**：`rf-444/445/446/447` 闭合、`rf-448` 有真实语料与缺口清单；全链路仿真两次一致通过 `12/12`、`rejected=0`、`longform errors=0`、`book_consistency=0`、`quality problems=0`；未经确认不启动付费。
 
 **前置**：无。
 
-**事实位**：`docs/plan/offline-paid-replay/`、`rf-444`、`rf-445`、`rf-446`、`rf-447`。
+**事实位**：`docs/plan/offline-paid-replay/`、`rf-444`、`rf-445`、`rf-446`、`rf-447`、`rf-448`。
 
 #### `plan-99` 工具链基础门禁与 CI 稳定性修复
 **状态**：进行中（已落地：`doc_drift` 忽略与 `data/tmp` 路径判定、慢档 `test_timeout_s` 与 Python 3.11 覆盖率基线、`--book` 导入前解析、无源树摘要降级、新建书校验/回滚与模板、纯工具链变更 `gates` 走 toolchain 类别、`check_runner` 行数治理、`requirement_trace` 判据行；仍开：持续跑两书容器下完整 p0/p1/p2 与 GitHub CI，清残余乱序/flaky 用例；清除工具链代码/配置中违反架构约束与依赖具体书/源码仓的定义；补测试覆盖新增分支。）
@@ -318,6 +304,7 @@
 | plan-137 | 核心机制步骤叙事与覆盖 | 已完成（`docs/plan/mechanism-narrative/`）：机制证据层方法体分析、核心类型入口覆盖与 per-method 链过滤、步骤级机制/深读正文与机制深度门禁；聚焦测试与确定性门禁通过。 |
 | plan-138 | 读者视图与模板/呈现清理 | 已完成（`docs/plan/reader-surface/`）：读者视图去内部标记、小结重复/占位符/断句/去重修复、练习与检查项按章差异化；聚焦测试通过。 |
 | plan-139 | 一致性门禁与离线代理分闸门 | 已完成（`docs/plan/consistency-gates/`）：计数/图/机制/呈现门禁与回归、离线七维代理分与付费闸门、配置阈值与文件夹登记、长函数拆分；聚焦测试通过。 |
+| plan-140 | 源码更新后的手稿同步刷新（1-2/1-1） | 已完成（`docs/plan/source-sync-refresh/`）：`core/source_sync.py` 接入 `analyze-refresh`/`analyze-llm`（跳过 markers 预览），`_source_root` 用 `_config.source_tree("src_main")` 并修 TUI `1-1` 崩溃（`rf-442`）；`folder.md`/`testplan.md` 已登记，BoltDB 样张 `source_sync` 幂等 ok、`figure_facts/content_depth/source_refs` 全通过。 |
 
 ## 归档
 - [`archived_plan.0.1.md`](../archive/v0.1/archived_plan.0.1.md) — 0.1

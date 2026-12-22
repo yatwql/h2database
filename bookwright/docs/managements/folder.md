@@ -89,6 +89,7 @@ bookwright/docs/managements/        # 管理文档；总索引在 bookwright/REA
 | 文件 | 作用 |
 | --- | --- |
 | `llm_corpus.py` | 从书的 `state/llm-ledger.jsonl` 与已保存响应导出离线 replay 语料。 |
+| `llm_replay_sim.py` | 在临时书副本上通过 replay fixture 跑 `analyze-llm`/基准全链路离线仿真，不写原书。 |
 | `arch_wiring.py` | Wiring and script-name checks for `check_architecture`. |
 | `balance.py` | Balance metrics for the manuscript: how evenly the body files divide. |
 | `asset_orphans.py` | 孤儿图片资产：资产目录里没有任何图片行认领的文件。 |
