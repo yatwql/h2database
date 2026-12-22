@@ -145,6 +145,61 @@ class OfflineProviderTest(unittest.TestCase):
             self.assertEqual(self.llm.complete("hi"), "环境回放回答。")
 
 
+class ReplaySimulatorTest(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.book = os.path.join(self.tmp.name, "books", "demo")
+        os.makedirs(self.book)
+        self.fixture = os.path.join(self.tmp.name, "replay.json")
+        self.out = os.path.join(self.tmp.name, "report.json")
+
+    def test_empty_corpus_is_refused_before_running(self):
+        from audit import llm_replay_sim
+
+        with open(self.fixture, "w", encoding="utf-8") as fh:
+            json.dump({"responses": []}, fh)
+        with self.assertRaises(SystemExit) as ctx:
+            llm_replay_sim.main(["--book", self.book, "--replay", self.fixture, "--out", self.out])
+        self.assertIn("replay corpus is empty", str(ctx.exception))
+
+    def test_success_path_requires_replayed_calls_and_rejects_zero_rows(self):
+        from audit import llm_replay_sim
+
+        with open(self.fixture, "w", encoding="utf-8") as fh:
+            json.dump({"responses": [{"match": "x", "response": "y"}]}, fh)
+        seen: list[dict] = []
+
+        def fake_call(cmd, env):
+            seen.append({"cmd": cmd, "env": env})
+            out = cmd[cmd.index("--out") + 1]
+            with open(out, "w", encoding="utf-8") as fh:
+                json.dump({"metrics": {"llm": {"rows": 1, "rejected": 0}}}, fh)
+            return 0
+
+        with mock.patch.object(llm_replay_sim.subprocess, "call", side_effect=fake_call):
+            code = llm_replay_sim.main(
+                ["--book", self.book, "--replay", self.fixture, "--out", self.out]
+            )
+        self.assertEqual(code, 0)
+        self.assertEqual(seen[0]["env"]["BOOKWRIGHT_LLM_REPLAY"], self.fixture)
+        self.assertIn("/books/demo", seen[0]["cmd"][seen[0]["cmd"].index("--book") + 1])
+
+        def zero_call(cmd, env):
+            out = cmd[cmd.index("--out") + 1]
+            with open(out, "w", encoding="utf-8") as fh:
+                json.dump({"metrics": {"llm": {"rows": 0, "rejected": 0}}}, fh)
+            return 0
+
+        with mock.patch.object(llm_replay_sim.subprocess, "call", side_effect=zero_call):
+            self.assertEqual(
+                llm_replay_sim.main(
+                    ["--book", self.book, "--replay", self.fixture, "--out", self.out]
+                ),
+                1,
+            )
+
+
 class AnthropicTransportTest(unittest.TestCase):
     """The Anthropic-compatible chain: no sockets, payload and auth verified."""
 
