@@ -134,7 +134,7 @@ def _split_width(text: str, budget: int) -> list[str]:
     return [text]
 
 
-def _index_listing(rows: list[str]) -> list[str]:
+def _index_listing(rows: list[str], chapter: str = "") -> list[str]:
     """A fenced plain-text index: complete coverage without table-row or prose-coordinate bloat."""
     if not rows:
         return []
@@ -145,6 +145,8 @@ def _index_listing(rows: list[str]) -> list[str]:
     lines: list[str] = []
     for row in rows:
         lines.extend(_split_width(row, budget))
+    if chapter:
+        lines = [_mdutil.fence_mark(chapter, _mdutil.fence_slug("\n".join(lines))), *lines]
     return ["```text", *lines, "```"]
 
 
@@ -397,7 +399,8 @@ def api_section(
                             [
                                 f"{label} — {coord}"
                                 for _pkg, label, coord in surface_rows[len(shown) :]
-                            ]
+                            ],
+                            chapter=f"ch-{cn}",
                         ),
                     ]
                     if len(surface_rows) > len(shown)
@@ -435,7 +438,8 @@ def api_section(
                     [
                         f"`{unit}`（`{pkg}`，{kind or 'unit'}） — {coord}"
                         for pkg, unit, kind, coord in unit_rows
-                    ]
+                    ],
+                    chapter=f"ch-{cn}",
                 ),
             ],
         )

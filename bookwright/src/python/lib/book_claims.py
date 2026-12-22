@@ -655,7 +655,12 @@ def _check_diagram_claims(
                 if not tokens:
                     if "源码参考" in line:
                         continue
-                    tokens = IDENT_RE.findall(line[: match.start()])
+                    prefix = line[: match.start()]
+                    # Unit-index rows put `name` before `（pkg，kind） — coord`: check the unit
+                    # name rather than the English kind keyword inside the parentheses.
+                    if " — " in prefix and "（" in prefix:
+                        prefix = prefix.split("（", 1)[0]
+                    tokens = IDENT_RE.findall(prefix)
                 if not tokens:
                     continue
                 _check_declaration_tokens(

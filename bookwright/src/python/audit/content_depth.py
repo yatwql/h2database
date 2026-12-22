@@ -147,6 +147,12 @@ def check_glossary(
     skipped = IGNORE if ignore is None else ignore
     glossary = _fsutil.read_text(_config.glossary_path())
     entries = set(re.findall(r"^- \*\*([^*]+)\*\*", glossary, re.MULTILINE))
+    known = set(entries)
+    for entry in entries:
+        if "." in entry:
+            member = entry.rsplit(".", 1)[-1]
+            if member:
+                known.add(member)
     counts: dict[str, int] = {}
     for path in files:
         for name in re.findall(r"\b([A-Z][A-Za-z0-9]{3,})\b", chapter_text(path)):
@@ -154,7 +160,7 @@ def check_glossary(
     missing = [
         (name, count)
         for name, count in counts.items()
-        if count >= threshold and name not in entries and name not in skipped
+        if count >= threshold and name not in known and name not in skipped
     ]
     return [
         {

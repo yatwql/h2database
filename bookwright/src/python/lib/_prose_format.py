@@ -43,6 +43,9 @@ CONTINUATION_STARTS = "再并且而故则即或与及"
 # one expression, not a sentence end followed by an English word.
 CALL_DOT_GAP_RE = re.compile(r"(?<=\(\))\.\s+(?=[a-z_])")
 SENTENCE_MARKS = "。！？"
+# Bold exercise stems must stay on one line so `audit/exercises.py` recognizes every lead
+# and sentence splitting does not break a question prompt into fragments.
+EXERCISE_LEAD_RE = re.compile(r"^\*\*\d+\.\s*[🟢🔵🟠]★+.*?\*\*\s*$")
 CLAUSE_MARKS = "，、；：）)"
 # Chapter links and quoted titles are gate-checked strings: splitting inside a title
 # would turn a valid `第N章《…：…》` reference into a non-existent one.
@@ -374,7 +377,7 @@ def normalize_markdown(
             out.append(line)
             continue
         piece = _mdutil.prose_line(line, keep_blockquotes=True)
-        if piece is None or not piece.strip():
+        if piece is None or not piece.strip() or EXERCISE_LEAD_RE.match(line):
             out.append(line)
             continue
         split = split_sentences(line, limit=sentence_limit)
