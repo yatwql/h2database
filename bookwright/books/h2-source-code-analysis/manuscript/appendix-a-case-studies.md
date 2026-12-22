@@ -678,7 +678,7 @@ TableFilter 把过滤条件下推给索引。B-Tree 的 Page Pointer 把逻辑�
 **3. 🟠★★★ 在 H2 测试目录下编写一段 JUnit 用例。
 对同一条 `SELECT * FROM users WHERE id = ?` 反复执行 1 万次并打印 `Command.canReuse()` 的命中次数；再在两次执行之间穿插一条 `ALTER TABLE users ADD COLUMN tag VARCHAR(8)`，观察缓存被作废的瞬间。**
 
-> 提示：参考 `org/h2/test/db/TestPreparedStatement.java` 的现有测试骨架；DDL 触发的缓存失效路径见正文相应说明。
+> 提示：可在仓库自带的 JUnit 测试套件中寻找同类的 PreparedStatement 用例骨架；DDL 触发的缓存失效路径见正文相应说明。
 > 回顾：§7.3.6、§7.4.4
 
 ---

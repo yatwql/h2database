@@ -2626,7 +2626,7 @@ ResultSet rs = stat.executeQuery("SELECT * FROM test WHERE id = 1");
 | org.h2.server | ~20 | TcpServer, PgServer |
 | org.h2.security | ~15 | AES, SHA256 |
 | org.h2.tools | ~20 | Server, Shell, Recover |
-| 总计 | ~545 | (核心包不完全统计，剩余 ~300 分布在 test/util/mode 等) |
+| 总计 | ~545 | (核心包不完全统计，剩余 ~300 分布在测试支持、工具与兼容模式等辅助包) |
 
 如图 3-53 所示，注：以上为核心包不完全统计，完整H2源码包含843个Java文件。
 

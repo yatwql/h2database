@@ -941,9 +941,9 @@
 
 ## 11.3 调试与测试入口
 
-调试从两个入口进：测试目录里现成的用例，和 JDBC 一侧的断点。
+调试从两个入口进：仓库自带测试套件里的现成用例，和 JDBC 一侧的断点。
 
-- **测试目录**: `h2/src/test/`
+- **测试入口**: 仓库自带独立的测试源码树（不在本书分析范围内），用例按套件组织
 - **SQL 流程断点入口**: 在 `JdbcStatement.executeQuery()` 设置断点，跟踪 SQL 从 JDBC 到引擎的完整执行路径
 - **测试服务器启动**: `org.h2.tools.Server` 的 `main()` 方法，支持 `-tcp`、`-web`、`-pg` 等命令行参数
 - **H2 Console 地址**: `http://localhost:8082`（由 `WebServer` 提供服务）
@@ -955,7 +955,7 @@
 
 ```text
 <!-- 围栏 ch11-12:TestAll-6e856f59 -->
-<!-- 示意：测试基础设施的继承与套件结构（路径相对 h2/src/test/org/h2/test/） -->
+<!-- 示意：测试基础设施的继承与套件结构 -->
 
   TestAll   套件登记表 addTest(...)      TestAll.java:259
         │ 逐项 new 出各测试类
