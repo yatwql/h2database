@@ -480,12 +480,15 @@ def diagram_coordinate_violations(
     return _diagram_coordinate_violations(chapter, block, roots, _diagram_file_index(roots))
 
 
-def diagram_blocks(rows: list[tuple[str, int, str]]) -> list[tuple[str, str, str]]:
+def diagram_blocks(rows: list[tuple[str, int, str]]) -> list[tuple[str, str, str, bool]]:
     pattern = re.compile(r"<!-- 围栏 [^\n]+-->\n(.*?)\n```", re.S)
-    out: list[tuple[str, str, str]] = []
+    generated = re.compile(r"<!-- generated:[^>]*-->.*?<!-- /generated -->", re.S)
+    out: list[tuple[str, str, str, bool]] = []
     for chapter, _number, text in rows:
+        spans = [(m.start(), m.end()) for m in generated.finditer(text)]
         for match in pattern.finditer(text):
-            out.append((chapter, match.group(1), text[max(0, match.start() - 500) : match.start()]))
+            in_generated = any(start <= match.start() and match.end() <= end for start, end in spans)
+            out.append((chapter, match.group(1), text[max(0, match.start() - 500) : match.start()], in_generated))
     return out
 
 

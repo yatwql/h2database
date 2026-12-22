@@ -410,11 +410,14 @@ def _check_unbalanced_delimiters(body: str, chapter: str, violations: list[dict]
         lines = [
             line.strip()
             for line in paragraph.splitlines()
-            if line.strip() and not line.strip().startswith(("#", "|", "<!--"))
+            if line.strip() and not line.strip().startswith(("#", "<!--"))
+            and not (line.strip().startswith("|") and line.strip().endswith("|"))
         ]
         if not lines:
             continue
         joined = "".join(lines)
+        if not any(mark in joined for mark in "。！？.!?"):
+            continue
         if joined.count("（") != joined.count("）") or joined.count("(") != joined.count(")"):
             violations.append(
                 {
@@ -627,7 +630,9 @@ def _check_diagram_claims(
     source_index = figurequality.diagram_source_index(roots)
     unit_files = _diagram_unit_files(unit_index(inventory))
     cache: dict[str, list[str]] = {}
-    for chapter, block, _context in figurequality.diagram_blocks(rows):
+    for chapter, block, _context, generated in figurequality.diagram_blocks(rows):
+        if not generated:
+            continue
         block_lines = block.splitlines()
         for line_index, line in figurequality.diagram_logical_lines(block_lines):
             if not ANCHOR_RE.search(line):

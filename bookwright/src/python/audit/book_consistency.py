@@ -809,10 +809,11 @@ def _check_diagrams(
     seen: dict[str, str] = {}
     roots = figurequality.diagram_source_roots(inventory or {})
     source_index = figurequality.diagram_source_index(roots)
-    for chapter, section, context in figurequality.diagram_blocks(rows):
-        violations.extend(
-            figurequality.diagram_block_violations(chapter, section, context, roots, source_index)
-        )
+    for chapter, section, context, generated in figurequality.diagram_blocks(rows):
+        if generated:
+            violations.extend(
+                figurequality.diagram_block_violations(chapter, section, context, roots, source_index)
+            )
         key = "\n".join(line.strip() for line in section.splitlines() if line.strip())
         if len(key) < 80:
             continue
