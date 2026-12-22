@@ -25,7 +25,7 @@ import time
 
 from lib import _config, _errors, _fsutil, _llm, _log
 
-from core import archives, ingest_report, progress, rebuild_book, snapshots, template_sync
+from core import archives, ingest_report, progress, rebuild_book, snapshots, source_sync, template_sync
 from core import snapshot_compare as compare_service
 
 PY_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -423,6 +423,11 @@ def analyze(
     _code, report = _run(VOLUME_SCRIPT, "--json")
     volume_code, line = _volume_line(report)
     out.append(line)
+    if (refresh or use_llm) and not markers:
+        sync_code, sync_text = _run("core/source_sync.py")
+        out.append(sync_text)
+        if sync_code != 0 and volume_code == 0:
+            volume_code = sync_code
     ingest_report.after_ingest(out, use_llm, written)
     _llm_report(out, use_llm, llm_before, llm_cursor)
     return volume_code, "\n".join(out)
