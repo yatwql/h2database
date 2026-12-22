@@ -121,6 +121,17 @@
         "excerpts": "func (s *BucketStats) Add(other BucketStats) { s.BranchPageN += other.BranchPageN }"
       },
       "expect": "identifiers absent from facts/excerpts"
+    },
+    {
+      "id": "r450-call-fn-rewrite",
+      "task": "flows",
+      "text": "Open 在 db.go:150 建立映射与空闲页，Batch 在 db.go:660 组织批量调用；batch.run 位于 db.go:704，循环调用 b.db.Update 并执行各 call.fn。Open 在 db.go:150 建立映射与空闲页，Batch 在 db.go:660 组织批量调用；batch.run 位于 db.go:704，循环调用 b.db.Update 并执行各 call.fn。Open 在 db.go:150 建立映射与空闲页，Batch 在 db.go:660 组织批量调用；batch.run 位于 db.go:704，循环调用 b.db.Update 并执行各 call.fn。Open 在 db.go:150 建立映射与空闲页，Batch 在 db.go:660 组织批量调用；batch.run 位于 db.go:704，循环调用 b.db.Update 并执行各 call.fn。",
+      "facts": {
+        "symbols": "DB.Begin、DB.Update、batch.run",
+        "anchors": "db.go:150、db.go:704",
+        "excerpts": "func (b *Batch) run() { for _, c := range b.calls { safelyCall(c.fn, tx) } }"
+      },
+      "expect": "identifiers absent from facts/excerpts: call.fn"
     }
   ]
 }
