@@ -99,6 +99,40 @@ class OfflineProviderTest(unittest.TestCase):
         with mock.patch("socket.socket.connect", side_effect=AssertionError("socket opened")):
             self.assertTrue(self.llm.complete("hi"))
 
+    def test_replay_provider_returns_scripted_response_without_network(self):
+        fixture = os.path.join(self.root, "data", "replay.json")
+        with open(fixture, "w", encoding="utf-8") as fh:
+            json.dump(
+                {
+                    "responses": [
+                        {
+                            "scenario": "chapter-draft",
+                            "match": "关键流程",
+                            "response": "离线回放回答。",
+                        }
+                    ]
+                },
+                fh,
+            )
+        config = self.llm.providers()
+        config["providers"] = {
+            "replay": {"kind": "replay", "replay_file": fixture, "models": ["replay"]}
+        }
+        config["default_provider"] = "replay"
+        routing = config.setdefault("routing", {}).setdefault("scenario", {})
+        for name, value in list(routing.items()):
+            if isinstance(value, dict):
+                value["provider"] = "replay"
+            else:
+                routing[name] = {"provider": "replay"}
+        with (
+            mock.patch.object(self.llm, "providers", return_value=config),
+            mock.patch("socket.socket.connect", side_effect=AssertionError("socket opened")),
+        ):
+            self.assertEqual(self.llm.complete("关键流程说明"), "离线回放回答。")
+            with self.assertRaises(self.llm.LLMError):
+                self.llm.complete("没有匹配的提示词")
+
 
 class AnthropicTransportTest(unittest.TestCase):
     """The Anthropic-compatible chain: no sockets, payload and auth verified."""
