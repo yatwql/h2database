@@ -35,8 +35,7 @@
 
 | # | 问题 | 修复方向 | 依据 | 状态 |
 | --- | --- | --- | --- | --- |
-| rf-437 | BoltDB 确定性生成稿 `readability` 仅 3.81/5：平均句长 38.1、重复比 0.2 均达标，但约 4 条 `READ_CODES` 违规（报告未展开具体代码）持续拉低盲审前最低维度 | 重建后枚举 `book_proxy`/`book_score` 的 `READ_CODES` 违规并追到生成器/模板，清零并补回归测试；随 `plan-135` 收口 | 外部离线代理基线报告（BoltDB 书，readability 3.81/5、`READ_CODES` 未列明细） | 待处理 |
-| rf-438 | 通用默认习题 `exercises_min_total=50` 与 6 章 BoltDB 书实际 24 题（每章 4 题）冲突；本书配置可覆写为 24，但通用脚手架/小书默认仍会被 `audit_exercises` 判红 | 脚手架按章数写入可解释的习题阈值，或让默认 floor 对短书按章数推导；补单测与配置文档；随 `plan-135` 收口 | 外部报告与 `plan.md`/`audit/exercises.py` 默认 `50` 口径 | 待处理 |
+| rf-437 | BoltDB 确定性生成稿 `readability` 3.81/5（现 3.92/5）：经复核 `read_violations` 实为 **0**、`duplicate_ratio` 0.2%（满分），扣分全部来自 `avg_sentence_chars`（`38.1 → 37.2`，高于 `avg_sentence_good=28`） | 已在 `design_fallbacks.py` 去冗余回显并拆短长句；后续继续收敛生成句长并随 `plan-135` 复跑收口 | BoltDB `paid_gate --round 1` 实测（`read_violations: 0`、`avg_sentence_chars: 37.2`） | 进行中 |
 
 
 ### H3 — 持续监控：兼容残留
@@ -67,6 +66,7 @@
 | rf-436 | **源码摘要截断留下未闭合括号**：`ingest/languages/_base.py` 的 `first_sentence()` 把 `(vs. heading/noise)` 里的 `vs.` 当句末，`manuscript/terms.py` 的 `is_glossary_candidate` 摘要被截成 `... glossary candidate (vs.`；自书确定性基准 `book_consistency` 的 `unbalanced-delimiter` 由此产生 | 摘要截句识别括号内缩写点 | 已修复／已核销：`first_sentence()` 增加括号深度判断（`(`/`（` 未闭合时跳过点号）+ 单测覆盖 `(vs.`；自书确定性基准复跑 `book_consistency` violations=0，21 项聚焦单测通过 | 已修复 |
 
 本版本的已修复条目已归档：见 [`archived_review-findings.0.9.md`](../archive/v0.9/archived_review-findings.0.9.md)。
+| rf-438 | 通用默认习题 `exercises_min_total=50` 与 6 章 BoltDB 书实际 24 题（每章 4 题）冲突；已改为 `min(configured, chapters_total * PER_CHAPTER_FLOOR)`（`PER_CHAPTER_FLOOR>0` 时生效），大书维持 50 | `audit/exercises.py` 已修复并经 BoltDB（floor `18`、24 题通过）与 `test_audit_exercises`/`test_audit_content_parsers` 验证 | `audit/exercises.py`、`test_audit_content_parsers` | 已修复 |
 
 ## 归档
 - [`archived_review-findings.0.1.md`](../archive/v0.1/archived_review-findings.0.1.md) — 0.1

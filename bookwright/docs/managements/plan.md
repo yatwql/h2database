@@ -43,7 +43,7 @@
 
 
 #### `plan-135` 盲评缺口整改：机制深度、图示与自洽性
-**状态**：进行中（已落地：`plan-136/137/138/139` 已完成，离线 QA 阻塞修复与 `test_audit_book_consistency` 5 个失败修复已通过；外部报告在 BoltDB 样张上 6/6 离线门禁、代理 94.7/100，但 readability 3.81/5、`narrative_ratio` 0.397<0.45、`mechanism_depth_percent` 90% 等盲审前离线缺口已并入本项；仍开：可读性 `READ_CODES` 清零、逐章叙事比 ≥0.45、机制深度 100%、小书习题 floor 口径、工具链 `file_length` 棘轮拆分与两次重建复核，之后才进入最终两次付费 LLM 复跑与双盲评验收。）
+**状态**：进行中（已落地：`plan-136/137/138/139`、离线 QA 阻塞修复、`test_audit_book_consistency` 5 个失败修复，以及 WP-6 工具链/模板核心收口已通过——`design_fallbacks.py` `core_mechanism_paragraphs` 升至 `limit=10` 并去冗余回显与拆短长句、`style.json` `max_section_excerpts` 调至 `1`、`audit/exercises.py` 默认全书下限按章数推导；BoltDB 确定性重建 `paid_gate --round 1` 为 `allowed: true` / **97.7/100**（原 `94.7`），6/6 离线门禁全过、`mechanism_depth_percent` `90.0% → 100.0%`、整体 `narrative_ratio` `0.397 → 0.475`（`reviewer_readiness` `ready: true`）、`boilerplate` `5.00`、`readability` `3.81 → 3.92`（确认 `read_violations: 0`，差距来自 `avg_sentence_chars: 37.2`）、`exercises` 默认 floor `18` 通过 24/24；仍开：`ch-1`/`ch-6` 逐章 `narrative_ratio`、`avg_sentence_chars` 进一步收敛、`file_length` 棘轮拆分，以及需模型凭证执行的两次付费 LLM 复跑与双盲评验收。）
 
 **现状**：既有 QA 修复（`api_sections` 索引 id、`book_claims` 真实单元名、`_prose_format` 题干行、`content_depth` 限定名、一致性夹具 `generated` 标记）已落地；BoltDB 重建样张在代理基线上 6/6 门禁、总分 94.7/100，architecture/diagrams/traceability/boilerplate 满分，但 readability 3.81/5（约 4 条 `READ_CODES` 违规）、逐章 `narrative_ratio` 0.397<0.45（ch-6 0.307、ch-1 0.341、ch-2 0.422、ch-3 0.443）、`mechanism_depth_percent` 90.0%，且 6 章 24 题与默认 `exercises_min_total=50` 冲突、工具链 `file_length` 仍红（8 文件/12 函数）。
 
