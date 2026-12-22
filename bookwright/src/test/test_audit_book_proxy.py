@@ -317,6 +317,21 @@ class BookProxyTest(unittest.TestCase):
         self.assertEqual(code, 1, out)
         self.assertIn("llm contract rejections", "\n".join(json.loads(out)["missing"]))
 
+        review_only = json.loads(json.dumps(good_prior))
+        review_only["metrics"]["llm"] = {"rejected": 3, "rejected_drafts": 0, "rejected_reviews": 3}
+        _write(prior_path, json.dumps(review_only))
+        code, out = _fixture.run_inproc(
+            self.root, "audit/paid_gate.py", "--round", "2", "--prior", prior_path, "--json"
+        )
+        self.assertEqual(code, 0, out)
+        draft_reject = json.loads(json.dumps(good_prior))
+        draft_reject["metrics"]["llm"] = {"rejected": 3, "rejected_drafts": 1, "rejected_reviews": 2}
+        _write(prior_path, json.dumps(draft_reject))
+        code, out = _fixture.run_inproc(
+            self.root, "audit/paid_gate.py", "--round", "2", "--prior", prior_path, "--json"
+        )
+        self.assertEqual(code, 1, out)
+
     def test_book_benchmark_refuses_paid_llm_generation_when_offline_gate_fails(self) -> None:
         with open(
             os.path.join(self.root, "data", "manuscript", "ch1-test.md"),

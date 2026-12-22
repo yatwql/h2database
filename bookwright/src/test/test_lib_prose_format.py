@@ -133,6 +133,12 @@ class ProseFormatTest(unittest.TestCase):
         self.assertNotEqual(out, text)
         self.assertIn("在运行时入口保持不可变。", out)
 
+    def test_a_clause_starting_with_shi_is_not_split_into_a_subjectless_sentence(self):
+        text = "Tx 位于 bolt 包中，代表数据库上的只读或读写事务，是调用方按事务边界访问数据库的入口。"
+        out = _prose_format.split_sentences(text, limit=36)
+        self.assertNotIn("。是", out)
+        self.assertIn("是调用方按事务边界访问数据库的入口。", out)
+
     def test_continuation_clause_is_not_split_into_a_dangling_sentence(self):
         text = (
             "它调用 c.bucket.pageNode(pgid) 得到 p，再沿 c.stack 回退到父节点并更新遍历位置，"
