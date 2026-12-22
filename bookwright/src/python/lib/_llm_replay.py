@@ -82,3 +82,65 @@ def response(prompt: str, spec: dict, params: dict) -> str:
         if isinstance(reply, str):
             return reply
     raise ValueError(f"replay fixture has no response for scenario {scenario!r} prompt {digest}")
+
+
+def export_corpus(book_root: str, out_path: str) -> dict:
+    """Export a book's recorded LLM responses into a replay fixture (for future runs).
+
+    The ledger keeps prompt/response digests; raw accepted and rejected responses live
+    beside it under `llm-responses/` and `llm-rejected/`. This gathers what a
+    real run actually produced so it can be replayed offline with `kind: replay`.
+    """
+    candidates = [
+        os.path.join(book_root, "state", "llm-ledger.jsonl"),
+        os.path.join(book_root, "data", "state", "llm-ledger.jsonl"),
+    ]
+    ledger = next((path for path in candidates if os.path.isfile(path)), candidates[0])
+    rows: list[dict] = []
+    missing = 0
+    if os.path.isfile(ledger):
+        with open(ledger, encoding="utf-8") as handle:
+            for line in handle:
+                if not line.strip():
+                    continue
+                try:
+                    row = json.loads(line)
+                except ValueError:
+                    continue
+                if not isinstance(row, dict):
+                    continue
+                rel = str(row.get("response_path") or "")
+                if not rel:
+                    missing += 1
+                    continue
+                path = os.path.join(os.path.dirname(ledger), rel)
+                try:
+                    with open(path, encoding="utf-8") as response_file:
+                        response = response_file.read()
+                except OSError:
+                    missing += 1
+                    continue
+                rows.append(
+                    {
+                        "prompt_digest": str(row.get("prompt") or ""),
+                        "response": response,
+                        "task": str(row.get("task") or ""),
+                        "accepted": bool(row.get("accepted")),
+                        "problems": list(row.get("problems") or []),
+                    }
+                )
+    payload = {
+        "_note": "Exported real LLM responses for offline replay (rf-448).",
+        "responses": rows,
+        "meta": {
+            "book": os.path.basename(os.path.abspath(book_root)),
+            "accepted": sum(1 for row in rows if row["accepted"]),
+            "rejected": sum(1 for row in rows if not row["accepted"]),
+            "missing_files": missing,
+        },
+    }
+    os.makedirs(os.path.dirname(os.path.abspath(out_path)), exist_ok=True)
+    with open(out_path, "w", encoding="utf-8") as handle:
+        json.dump(payload, handle, ensure_ascii=False, indent=2)
+        handle.write("\n")
+    return payload["meta"]

@@ -299,7 +299,7 @@ def body_step_paragraph(analysis: Mapping, *, label: str, anchor: str = "", sink
         sentences.extend(item for item in extras if item)
     write_count = len(changes)
     branch_count = len(conditional) + len(conditions)
-    sentences.append(f"`{label}` 代价与边界：{len(main)} 步主干、{branch_count} 分支")
+    sentences.append(f"`{label}` 代价与边界：可证主干 {len(main)} 步、条件/失败分支 {branch_count} 个")
     loop_note = f"{len(loops)} 循环" if loops else "无循环"
     sentences.append(f"`{label}` 含 {write_count} 写入、{loop_note}")
     return "。".join(s.rstrip("。；") for s in sentences if s.strip()) + "。"

@@ -278,11 +278,12 @@ def deliver_steps(make_py_text: str | None = None) -> list[str]:
 
 def script_prefixes(architecture_text: str | None = None) -> list[str]:
     """The wrapper-name prefixes the architecture gate accepts."""
-    text = (
-        architecture_text
-        if architecture_text is not None
-        else _book_source("audit", "check_architecture.py")
-    )
+    if architecture_text is not None:
+        text = architecture_text
+    else:
+        text = _book_source("audit", "check_architecture.py")
+        if not ALLOWED_PREFIX_RE.search(text):
+            text = _book_source("audit", "arch_wiring.py") or text
     match = ALLOWED_PREFIX_RE.search(text)
     return QUOTED_NAME_RE.findall(match.group(1)) if match else []
 
