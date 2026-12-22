@@ -9,7 +9,7 @@ from ingest import chapter_sections, design_sections, reference_brief, source_mo
 
 def _deep_dive_lines(
     mod, facts: dict, top_info: dict, big: dict, dep_head: str,
-    share: int, internal: list, external: list, api_ref: str,
+    share: int, internal: dict, external: dict, api_ref: str,
 ) -> list[str]:
     items = mod._templates().get("deep_dive")
     if not isinstance(items, list):
