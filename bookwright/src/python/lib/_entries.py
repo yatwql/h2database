@@ -69,6 +69,7 @@ STANDALONE = frozenset(
         "audit/content_gaps.py",  # content coverage gap and duplicate-excerpt report
         "audit/book_score.py",  # deterministic book quality score from reports
         "audit/failure_extract.py",  # pull failures out of a CI log
+        "audit/llm_corpus.py",  # export recorded LLM responses as replay fixture
         "audit/order_dependence.py",  # slow tier, driven by check_runner --mode p2
         "test_report.py",  # run the suite with a saved report
     }
