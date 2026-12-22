@@ -134,6 +134,17 @@ class OfflineProviderTest(unittest.TestCase):
                 self.llm.complete("没有匹配的提示词")
 
 
+    def test_environment_replay_override_uses_fixture_without_network(self):
+        fixture = os.path.join(self.root, "data", "replay.json")
+        with open(fixture, "w", encoding="utf-8") as fh:
+            json.dump({"responses": [{"match": "hi", "response": "环境回放回答。"}]}, fh)
+        with (
+            mock.patch.dict(os.environ, {"BOOKWRIGHT_LLM_REPLAY": fixture}),
+            mock.patch("socket.socket.connect", side_effect=AssertionError("socket opened")),
+        ):
+            self.assertEqual(self.llm.complete("hi"), "环境回放回答。")
+
+
 class AnthropicTransportTest(unittest.TestCase):
     """The Anthropic-compatible chain: no sockets, payload and auth verified."""
 
