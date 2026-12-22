@@ -4,7 +4,7 @@
 > 版本：v0.10-dev
 > 定位：**问题台账**——发现了什么、怎么修、修到哪；不记设计决策（看
 > `technical.md`），不复述变更清单（看 `changelog.md`）。
-> **编号源**：`rf-next = 449`（新增问题提出后取此编号，写入后更新为 +1；已用最大 rf-448，
+> **编号源**：`rf-next = 450`（新增问题提出后取此编号，写入后更新为 +1；已用最大 rf-449，
 > 递增保证唯一，归档不回收。编号与 `plan.md` 的 `plan-N` 是两套，互不占用）
 
 **状态词只有四个**：`待处理`（未开工；含 H1/H2/H3 分档与文件膨胀登记）、`进行中`（已有
@@ -35,7 +35,7 @@
 
 | # | 问题 | 修复方向 | 依据 | 状态 |
 | --- | --- | --- | --- | --- |
-| rf-448 | 离线 mock/replay 目前只有脚本化响应与少量失败样本，缺少真实 LLM 的接受稿、评审回复与随机失败语料；mock 只能验证管线/契约，不能证明实际模型输出质量与拒收率 | 已落 `audit/llm_corpus.py` + `lib/_llm_replay.export_corpus`，从真实运行 ledger/保留响应导出 `kind: replay` fixture；后续允许的真实运行持续积累接受/拒绝语料并扩充回放，mock 不作为盲审质量证明，真实样本仍需离线复核后才允许付费 | `lib/_llm_replay.py`、`audit/llm_corpus.py`、`audit/llm_replay_sim.py`；`paid-corpus-r1` 导出真实语料 78 接受/2 拒绝（`data/tmp/llm-replay-corpus-r1.json`）；空语料拒绝、临时副本/env 回放与 `rows=0`/`rejected` 校验已补测试；已校准 2 条真实拒收（`Cursor.seek` 未在摘录、`s.X/other.X` 占位符）：语言包补“禁占位符/不得提及未出现符号”护栏并加入回放夹具；仍需下一次真实运行复核 `rejected=0` 与全链路回放 | 进行中 |
+| rf-448 | 离线 mock/replay 目前只有脚本化响应与少量失败样本，缺少真实 LLM 的接受稿、评审回复与随机失败语料；mock 只能验证管线/契约，不能证明实际模型输出质量与拒收率 | 已落 `audit/llm_corpus.py` + `lib/_llm_replay.export_corpus`，从真实运行 ledger/保留响应导出 `kind: replay` fixture；后续允许的真实运行持续积累接受/拒绝语料并扩充回放，mock 不作为盲审质量证明，真实样本仍需离线复核后才允许付费 | `lib/_llm_replay.py`、`audit/llm_corpus.py`、`audit/llm_replay_sim.py`；`paid-corpus-r1` 导出真实语料 78 接受/2 拒绝（`data/tmp/llm-replay-corpus-r1.json`）；空语料拒绝、临时副本/env 回放与 `rows=0`/`rejected` 校验已补测试；已校准 2 条真实拒收（`Cursor.seek` 未在摘录、`s.X/other.X` 占位符）与 review 丢弃统计口径（`rejected_drafts`/`rejected_reviews` 分离）；`paid-calib-r1b` 仍有 1 处归一化切句残句（rf-449）已修；仍需下一次真实运行复核 `rejected_drafts=0` 与全链路回放 | 进行中 |
 
 
 ### H3 — 持续监控：兼容残留
@@ -76,6 +76,7 @@
 | rf-445 | `lib/_llm_contract.record` 的 ledger 只保存 response digest，不保存被拒草稿原文，付费失败后无法离线回放定位 | 对被拒草稿写入本地 `state/llm-rejected/<digest>.txt` 并在 ledger 记录 `response_path`；补单测 | `lib/_llm_contract.py`、`test_lib_llm_contract.py` 通过 | 已修复 |
 | rf-446 | 长文 `architecture` 草稿被契约拒收后被直接记入 `longform_rounds.errors`，单次拒收令整轮 11/12；缺少拒收后的有限修复/确定性回退与计数口径 | `core/longform_rounds.py` 明确：草稿/修复契约拒收走确定性回退/保留当前稿，只计 `rejected_drafts`，不写入硬 `errors`；错误仅留给模型调用失败、评审回复非法与 apply 失败；同步更新测试与退出码说明 | `core/longform_rounds.py`、`test_core_longform_rounds.py`；74 项聚焦测试通过 | 已修复 |
 | rf-447 | `quality.cross_chapter_template_lines` 在最近一次付费稿中为 6：章首术语对照行 `term_line` 未带章号，跨章重复被计入模板行 | `ingest/lead_sections.py` 渲染 `term_line` 时传入章号，`_defaults/templates.toml`/`data/templates/templates.toml` 改为 `（第{num}章）`，补术语对照章号断言；离线重建后 `cross_chapter_template_lines` 归零 | `ingest/lead_sections.py`、模板配置、`test_ingest_chapters_sections.py`；74 项聚焦测试通过，BoltDB 确定性重建复核 0 | 已修复 |
+| rf-449 | `paid-calib-r1b` 中 LLM 原稿“，是调用方按事务边界访问数据库的入口。”被 `_prose_format` 在「，是」处切句，生成无主语残句且仅在 `book_consistency` 暴露；源句本身合法被契约放行 | `CONTINUATION_STARTS` 加入「是」，切句不再拆出无主语残句；补 `test_lib_prose_format` 回归；确认 `llm.rejected` 的 review 丢弃与 draft 拒收分离 | `lib/_prose_format.py`、`test_lib_prose_format.py`；`paid-calib-r1b` 11/12 唯一失败项修复 | 已修复 |
 本版本的已修复条目已归档：见 [`archived_review-findings.0.9.md`](../archive/v0.9/archived_review-findings.0.9.md)。
 
 ## 归档

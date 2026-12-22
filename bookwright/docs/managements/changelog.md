@@ -9,6 +9,8 @@
 
 ## [0.10-dev]
 
+- **校准运行 `paid-calib-r1b` 与两个门禁口径修复（rf-448/449）**：BoltDB 校准运行 80 次/92,163 token/¥1.99826，`book_score` 100、覆盖 100%、质量 problems 0、长文 0 errors、`rejected_drafts=0`、review 丢弃 3 次（非草稿拒收）；唯一失败 `book_consistency` 来自 `_prose_format` 在「，是」处切出无主语残句，已把「是」加入 `CONTINUATION_STARTS` 并补回归；`book_benchmark` 的 llm 指标拆分 `rejected_drafts`/`rejected_reviews`，`paid_gate` 第二轮只阻塞草稿拒收。
+
 - **rf-448 真实拒收校准**：针对 `paid-corpus-r1` 的 2 条 LLM 契约拒收（`Cursor.seek` 未出现在给定摘录、`s.X/other.X` 占位标识符），在树级与打包语言包六类生成提示词补“禁占位标识符、不得提及未在事实/摘录出现的符号”护栏，并把两条样本加入 `_defaults/llm_replay.json` 回放夹具；`test_lib_llm_prompts`/`test_lib_llm_contract` 48 项通过，待下一次真实运行复核 `rejected=0`。
 
 - **受控付费复跑成功与真实语料导出（plan-141/rf-448）**：BoltDB `paid-corpus-r1` 完成 `outcome ok`、12/12、`book_score` 100、覆盖 100%、质量 problems 0、长文 0 errors、代分 98.7（80 次/90,193 token/¥2.00521）；仍有 2 次 LLM 契约拒收（`Cursor.seek`、`s.X, other.X`），`paid_gate --round 2` 因 `rejected=2` 拒绝；已导出 78 接受/2 拒绝语料到 `data/tmp/llm-replay-corpus-r1.json`。同时修复 `llm_replay_sim` 软件名硬编码导致的 CI `versions` 失败并更新 plan-99 现状。
