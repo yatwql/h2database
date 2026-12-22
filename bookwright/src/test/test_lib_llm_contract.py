@@ -216,6 +216,22 @@ class ProseContractTest(FixtureCase):
             self.assertTrue(json.loads(fh.readline())["accepted"])
 
 
+    def test_rejected_response_is_saved_for_offline_replay(self):
+        contract = self.module("_llm_contract")
+        contract.record("lead", "prompt", "是残句。", "provider", ["subjectless sentence fragment"])
+        with open(contract.ledger_path(), encoding="utf-8") as fh:
+            rows = [json.loads(line) for line in fh if line.strip()]
+        rejected = next(row for row in rows if row.get("response_path"))
+        self.assertFalse(rejected["accepted"])
+        saved = os.path.join(os.path.dirname(contract.ledger_path()), rejected["response_path"])
+        with open(saved, encoding="utf-8") as fh:
+            self.assertEqual(fh.read(), "是残句。")
+
+    def test_offline_replay_fixture_covers_paid_failures(self):
+        replay = self.module("_llm_replay")
+        self.assertEqual(replay.verify(), [])
+
+
 class EvidenceFaithfulnessTest(FixtureCase):
     """Replies must stay inside facts/excerpts and end as complete sentences."""
 
