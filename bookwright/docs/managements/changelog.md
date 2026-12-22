@@ -9,6 +9,8 @@
 
 ## [0.10-dev]
 
+- **受控付费复跑成功与真实语料导出（plan-141/rf-448）**：BoltDB `paid-corpus-r1` 完成 `outcome ok`、12/12、`book_score` 100、覆盖 100%、质量 problems 0、长文 0 errors、代分 98.7（80 次/90,193 token/¥2.00521）；仍有 2 次 LLM 契约拒收（`Cursor.seek`、`s.X, other.X`），`paid_gate --round 2` 因 `rejected=2` 拒绝；已导出 78 接受/2 拒绝语料到 `data/tmp/llm-replay-corpus-r1.json`。同时修复 `llm_replay_sim` 软件名硬编码导致的 CI `versions` 失败并更新 plan-99 现状。
+
 - **rf-448 离线仿真回归与拒收样本校准**：补充 r2 `numbers absent from facts: 0`/绝对措辞回放夹具，新增 `ReplaySimulatorTest` 覆盖空语料拒绝、临时书副本与 `BOOKWRIGHT_LLM_REPLAY` 注入、`rows=0`/`rejected>0` 拒绝；真实 LLM 响应语料仍为 0，等待受控真实运行采集。
 
 - **离线全链路 replay 仿真守卫（rf-448/plan-141）**：`audit/llm_replay_sim.py` 在临时树副本上保留 books/docs/data 结构，强制 `BOOKWRIGHT_LLM_REPLAY` 回放，并拒绝空语料/零 LLM 调用/被拒草稿；BoltDB 样张实际导出 `accepted=0 rejected=0`，明确停在真实响应语料缺失，不伪造 mock 成功。
