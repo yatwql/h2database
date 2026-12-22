@@ -336,51 +336,58 @@ def _method_declaration(info: Mapping, call: str) -> tuple[str, str, str] | None
     return None
 
 
+def _callee_row(target: dict, call: str, method: str, anchor: str, body: str) -> dict:
+    return {
+        "package": str(target.get("package") or ""),
+        "owner": call.rsplit(".", 2)[-2] if "." in call else str(target.get("owner") or ""),
+        "method": method,
+        "symbol": call if "." in call else method,
+        "anchor": anchor,
+        "paths": 0,
+        "sinks": [],
+        "chain": [],
+        "importance": 0.0,
+        "lines": 0,
+        "public": False,
+        "body_analysis": mechanism_dossier.analyze_body(body, anchor, limit=8),
+    }
+
+
 def _expand_callee_targets(pkgs_sorted: list, targets: list[dict], *, limit: int = 14) -> list[dict]:
-    """Add one-hop/two-hop callee bodies for mechanisms whose calls cross units."""
+    """Add callee bodies with round-robin fairness across selected mechanisms."""
     infos = {str(pkg): info for pkg, info in pkgs_sorted if isinstance(info, Mapping)}
     expanded = [dict(row) for row in targets]
     seen = {(row.get("package"), row.get("symbol"), row.get("anchor")) for row in expanded}
     queue = list(targets)
-    for _round in range(2):
-        next_queue: list[dict] = []
+    for _round in range(3):
+        batches: list[list[tuple[tuple, dict]]] = []
         for target in queue:
-            if len(expanded) >= limit:
-                break
             info = infos.get(str(target.get("package") or ""))
             analysis = target.get("body_analysis")
-            if not isinstance(info, Mapping) or not isinstance(analysis, Mapping):
-                continue
-            calls = [str(row.get("call") or "") for row in (analysis.get("main") or []) + (analysis.get("conditional") or []) if isinstance(row, Mapping) and row.get("call")]
-            for call in calls:
-                if len(expanded) >= limit:
-                    break
-                found = _method_declaration(info, call)
-                if not found:
-                    continue
-                method, anchor, body = found
-                owner = call.rsplit(".", 2)[-2] if "." in call else str(target.get("owner") or "")
-                symbol = call if "." in call else method
-                key = (target.get("package"), symbol, anchor)
-                if key in seen:
-                    continue
-                seen.add(key)
-                row = {
-                    "package": str(target.get("package") or ""),
-                    "owner": owner,
-                    "method": method,
-                    "symbol": symbol,
-                    "anchor": anchor,
-                    "paths": 0,
-                    "sinks": [],
-                    "chain": [],
-                    "importance": 0.0,
-                    "lines": 0,
-                    "public": False,
-                    "body_analysis": mechanism_dossier.analyze_body(body, anchor, limit=8),
-                }
-                expanded.append(row)
-                next_queue.append(row)
+            batch: list[tuple[tuple, dict]] = []
+            if isinstance(info, Mapping) and isinstance(analysis, Mapping):
+                calls = [str(row.get("call") or "") for row in (analysis.get("main") or []) + (analysis.get("conditional") or []) if isinstance(row, Mapping) and row.get("call")]
+                for call in calls:
+                    found = _method_declaration(info, call)
+                    if not found:
+                        continue
+                    method, anchor, body = found
+                    candidate = _callee_row(target, call, method, anchor, body)
+                    key = (candidate["package"], candidate["symbol"], anchor)
+                    if key not in seen:
+                        batch.append((key, candidate))
+            batches.append(batch)
+        next_queue: list[dict] = []
+        index = 0
+        while len(expanded) < limit and any(index < len(batch) for batch in batches):
+            for batch in batches:
+                if index < len(batch) and len(expanded) < limit:
+                    key, row = batch[index]
+                    if key not in seen:
+                        seen.add(key)
+                        expanded.append(row)
+                        next_queue.append(row)
+            index += 1
         queue = next_queue
         if not queue:
             break
@@ -408,7 +415,7 @@ def core_mechanism_targets(
     demand = write_checks.core_method_demand({str(p): i for p, i in pkgs_sorted if isinstance(i, dict)})
     _backfill_demand_targets(pkgs_sorted, demand, candidates)
     selected = _rank_and_select_targets(candidates, path_rows_by_owner, demand, limit, excerpt_fn)
-    return _expand_callee_targets(pkgs_sorted, selected, limit=max(limit, 24))
+    return _expand_callee_targets(pkgs_sorted, selected, limit=max(limit, 28))
 
 def core_mechanism_terms(core_mechanisms: list[dict]) -> tuple[list[str], list[str]]:
     """Symbol and anchor whitelist terms for the chapter's core mechanism targets."""

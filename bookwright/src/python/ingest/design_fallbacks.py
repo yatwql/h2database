@@ -882,7 +882,7 @@ def _risk_bullets(evidence: dict) -> list[str]:
 
 def core_mechanism_section(cn: int, heading_no: int, evidence: Mapping) -> list[str]:
     """Deep-read subsection listing the step-level core mechanism paragraphs."""
-    paragraphs = core_mechanism_paragraphs(evidence, limit=24)
+    paragraphs = core_mechanism_paragraphs(evidence, limit=28)
     if not paragraphs:
         return []
     out = ["", f"### {cn}.{heading_no}.2 核心机制步骤", ""]
