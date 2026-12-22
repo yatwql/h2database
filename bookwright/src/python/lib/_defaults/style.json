@@ -111,7 +111,7 @@
   "max_walkthrough_units": 6,
   "max_flow_paths": 8,
   "max_mechanism_overviews": 3,
-  "max_section_excerpts": 3
+  "max_section_excerpts": 1
  },
  "thresholds": {
   "exercises_min_total": 50,

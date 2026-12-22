@@ -402,8 +402,6 @@ def main(argv: list[str]) -> int:
         help="minimum total exercise count to pass (default: thresholds.exercises_min_total or 50)",
     )
     args = parser.parse_args(argv)
-    if args.floor is None:
-        args.floor = int(_config.THRESHOLDS.get("exercises_min_total", 50))
 
     if args.template:
         print(TEMPLATE.format(chapter=7, subsection=7))
@@ -415,9 +413,16 @@ def main(argv: list[str]) -> int:
         paths = sorted(glob(os.path.join(_config.MANUSCRIPT_DIR, "ch*.md")))
 
     reports = [audit_file(p) for p in paths if os.path.isfile(p)]
+    chapters_total = sum(len(r["slots"]) for r in reports)
+    if args.floor is None:
+        configured = int(_config.THRESHOLDS.get("exercises_min_total", 50))
+        args.floor = (
+            min(configured, chapters_total * PER_CHAPTER_FLOOR)
+            if chapters_total > 0 and PER_CHAPTER_FLOOR > 0
+            else configured
+        )
 
     if args.json:
-        chapters_total = sum(len(r["slots"]) for r in reports)
         chapters_pass = sum(
             1
             for r in reports

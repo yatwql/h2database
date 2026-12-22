@@ -278,21 +278,30 @@ def body_step_paragraph(
             )
         )
     if conditions or conditional:
+        lead_cond = ""
         branch_bits: list[str] = []
         for index, row in enumerate(conditions[:1]):
             cite = _ref(row.get("anchor")) if index < 2 else ""
-            branch_bits.append(f"当条件 `{_phaseless(row.get('condition'), 36)}`{cite} 成立时")
+            lead_cond = _phaseless(row.get("condition"), 36)
+            branch_bits.append(f"当条件 `{lead_cond}`{cite}成立时")
         calls = []
         for index, row in enumerate(conditional[:2]):
-            cond = str(row.get("condition") or "")
-            prefix = f"在 `{_phaseless(cond, 24)}` 分支内" if cond else "在条件/失败分支内"
-            calls.append(f"{prefix}调用 {_call_sentence(row, cite=index < 2)}")
+            cond_raw = str(row.get("condition") or "")
+            cond_short = _phaseless(cond_raw, 24)
+            if cond_short and lead_cond and (
+                cond_short == lead_cond or lead_cond.startswith(cond_short) or cond_short.startswith(lead_cond[:16])
+            ):
+                calls.append(f"调用 {_call_sentence(row, cite=index < 2)}")
+            elif cond_short:
+                calls.append(f"在 `{cond_short}` 分支内调用 {_call_sentence(row, cite=index < 2)}")
+            else:
+                calls.append(f"在条件/失败分支内调用 {_call_sentence(row, cite=index < 2)}")
         if branch_bits and calls:
-            sentences.append("，".join(branch_bits) + "进入条件路径：" + "；".join(calls))
+            sentences.append("，".join(branch_bits) + "，" + "；".join(calls))
         elif branch_bits:
-            sentences.append("、".join(branch_bits) + "进入条件或失败路径，不并入主干顺序")
+            sentences.append("、".join(branch_bits) + "进入条件或失败路径")
         elif calls:
-            sentences.append("条件与失败路径中" + "；".join(calls) + "，不并入主干顺序")
+            sentences.append("条件与失败路径中" + "；".join(calls))
     if sinks:
         sentences.append(f"落点收敛到 {sinks}")
     if extras:
@@ -300,14 +309,10 @@ def body_step_paragraph(
     write_count = len(changes)
     branch_count = len(conditional) + len(conditions)
     sentences.append(
-        f"`{label}` 代价与边界：该步骤共记录 {len(main)} 个主干调用、"
-        f"{branch_count} 个条件/失败分支、{write_count} 处状态写入、{len(loops)} 个循环"
-        + (
-            f"，`{label}` 的循环使成本随输入规模增长"
-            if loops
-            else f"，`{label}` 无循环时成本为常数级步骤"
-        )
+        f"`{label}` 代价与边界：共 {len(main)} 个主干调用、{branch_count} 个条件/失败分支"
     )
+    loop_note = f"{len(loops)} 个循环（随输入增长）" if loops else "无循环（常数级）"
+    sentences.append(f"`{label}` 含 {write_count} 处写入、{loop_note}")
     return "；".join(sentences) + "。"
 
 
@@ -315,7 +320,7 @@ def _phaseless(value: object, limit: int) -> str:
     return _phrase(value, limit) if str(value or "").strip() else ""
 
 
-def core_mechanism_paragraphs(evidence: Mapping, *, limit: int = 8) -> list[str]:
+def core_mechanism_paragraphs(evidence: Mapping, *, limit: int = 10) -> list[str]:
     """Step-level paragraphs for the evidence context's core mechanism methods."""
     targets = evidence.get("core_mechanisms") or []
     paragraphs: list[str] = []
@@ -332,8 +337,12 @@ def core_mechanism_paragraphs(evidence: Mapping, *, limit: int = 8) -> list[str]
         extras: list[str] = []
         chain = [step for step in (row.get("chain") or []) if isinstance(step, Mapping)]
         if chain:
-            chain_text = " → ".join(f"`{step.get('call')}`" for step in chain[:6])
-            extras.append(f"路径步骤链为 {chain_text}")
+            steps = [f"`{step.get('call')}`" for step in chain[:6]]
+            if len(steps) > 3:
+                extras.append("路径前段为 " + " → ".join(steps[:3]))
+                extras.append("后续步骤为 " + " → ".join(steps[3:]))
+            else:
+                extras.append("路径步骤链为 " + " → ".join(steps))
         paths = int(row.get("paths") or 0)
         if paths:
             extras.append(f"本章解析路径中有 {paths} 条经过该入口或落点")
@@ -882,7 +891,7 @@ def _risk_bullets(evidence: dict) -> list[str]:
 
 def core_mechanism_section(cn: int, heading_no: int, evidence: Mapping) -> list[str]:
     """Deep-read subsection listing the step-level core mechanism paragraphs."""
-    paragraphs = core_mechanism_paragraphs(evidence, limit=8)
+    paragraphs = core_mechanism_paragraphs(evidence, limit=10)
     if not paragraphs:
         return []
     out = ["", f"### {cn}.{heading_no}.2 核心机制步骤", ""]
