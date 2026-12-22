@@ -777,9 +777,15 @@ def _method_inputs(text: str) -> tuple[list[str], list[str]]:
     lines = _clean_source_lines(text)
     header = " ".join(line.strip() for line in lines[:4])
     params: list[str] = []
+    go_match = re.search(
+        r"\bfunc\s+(?:\([^)]*\)\s*)?[A-Za-z_]\w*\s*\(([^)]*)\)",
+        header,
+    )
     groups = re.findall(r"\(([^)]*)\)", header)
     chosen = ""
-    if len(groups) >= 2 and groups[1].strip():
+    if go_match is not None:
+        chosen = go_match.group(1)
+    elif len(groups) >= 2 and groups[1].strip():
         chosen = groups[1]
     elif groups:
         chosen = groups[0]

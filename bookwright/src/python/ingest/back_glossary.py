@@ -113,8 +113,8 @@ def _unit_definition(unit: dict, number: int) -> str:
     if summary:
         detail += f"；源码注释：{summary}"
     else:
-        detail += "；源码未提供职责注释，按声明位置与入口清单列出"
-    return detail + "。"
+        detail += "；" + source_model.unit_responsibility(unit, limit=80).rstrip("。.;；，,")
+    return detail.replace("；；", "；") + "。"
 
 
 def _package_definition(pkg: str, info: dict, number: int, numbers: list[int] | None = None) -> str:

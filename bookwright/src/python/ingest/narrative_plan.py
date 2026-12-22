@@ -16,7 +16,7 @@ from ingest import mechanism_dossier, outline, source_model
 from lib import _config, _excerpt
 
 MAX_UNITS = 8
-MAX_FLOW_CALLS = 8
+MAX_FLOW_CALLS = 12
 MAX_MECHANISMS = 3
 
 
@@ -101,6 +101,13 @@ def _package_nodes(packages: Mapping[str, Mapping]) -> list[dict]:
         selected_lines = _int(clean.get("selected_lines"))
         if selected_lines > 0:
             detail += f"（本章 {selected_lines:,} 行）"
+        classes = [
+            str(unit.get("name"))
+            for unit in (clean.get("key_classes") or clean.get("unit_surface") or [])
+            if isinstance(unit, Mapping) and str(unit.get("name") or "") and unit.get("kind") != "const"
+        ][:3]
+        if classes:
+            detail += " · 核心：" + "、".join(classes)
         nodes.append(
             {
                 "id": f"pkg:{name}",
@@ -200,13 +207,26 @@ def _layers_diagram(
                 }
             )
     edges.sort(key=lambda edge: (edge["from"], edge["to"], edge["anchor"]))
+    single = len(nodes) == 1 and not edges
     return {
         "kind": "layers",
-        "title": _tpl("diagram_layers_title", "模块分层与依赖方向"),
-        "caption": _tpl("diagram_layers_caption", "标注模块分层与依赖方向"),
+        "title": (
+            _tpl("diagram_layers_single_title", "单包职责与核心类型")
+            if single
+            else _tpl("diagram_layers_title", "模块分层与依赖方向")
+        ),
+        "caption": (
+            _tpl("diagram_layers_single_caption", "标注单包职责与核心类型")
+            if single
+            else _tpl("diagram_layers_caption", "标注模块分层与依赖方向")
+        ),
         "nodes": nodes,
         "edges": edges,
-        "legend": ["分组框为职责层", "箭头为项目内包依赖（数字为引用次数）"],
+        "legend": (
+            ["卡片列出单包职责与核心类型"]
+            if single
+            else ["分组框为职责层", "箭头为项目内包依赖（数字为引用次数）"]
+        ),
         "evidence": sorted(
             {node["anchor"] for node in nodes if node["anchor"]}
             | {anchor for anchor in cross_anchors.values() if anchor}
@@ -274,10 +294,37 @@ def _unique_method_owners(units: list[dict]) -> dict[str, str]:
             continue
         if source_model.unit_kind(unit) == "function":
             cands.setdefault(name, set()).add(name)
-        api_lines = unit.get("api_lines") if isinstance(unit.get("api_lines"), dict) else {}
+        raw_lines = unit.get("api_lines")
+        api_lines: dict = raw_lines if isinstance(raw_lines, dict) else {}
         for api in [str(x) for x in (unit.get("api") or [])] + [str(x) for x in api_lines]:
             cands.setdefault(api, set()).add(name)
     return {k: next(iter(v)) for k, v in cands.items() if len(v) == 1}
+
+
+def _owner_at_anchor(units: list[dict], anchor: str) -> str:
+    """Owner type whose public method declaration precedes this source line."""
+    rel, _sep, line_text = anchor.rpartition(":")
+    try:
+        line = int(line_text)
+    except ValueError:
+        return ""
+    best_owner = ""
+    best_line = -1
+    for unit in units:
+        unit_rel = str(unit.get("rel") or unit.get("file") or "").replace("\\", "/")
+        if rel and unit_rel and not (unit_rel == rel or unit_rel.endswith("/" + rel) or rel.endswith("/" + unit_rel)):
+            continue
+        raw_lines = unit.get("api_lines")
+        api_lines: dict = raw_lines if isinstance(raw_lines, dict) else {}
+        for raw in api_lines.values():
+            try:
+                declared = int(raw)
+            except (TypeError, ValueError):
+                continue
+            if declared <= line and declared > best_line:
+                best_line = declared
+                best_owner = str(unit.get("name") or "")
+    return best_owner
 
 
 def _structure_edges(
@@ -313,11 +360,13 @@ def _structure_edges(
             if not callee and index == len(steps) - 1:
                 callee = _owner_of_symbol(str(row.get("sink") or call), units, names, method_owners, rel=row.get("sink_rel"), line=row.get("sink_line"))
             anchor = _path_anchor(step, "anchor")
-            if owner and callee and owner != callee and ":" in anchor:
-                key = (owner, callee)
+            located = _owner_at_anchor(units, anchor)
+            caller = located if located and located != callee else owner
+            if caller and callee and caller != callee and ":" in anchor:
+                key = (caller, callee)
                 if key not in edges:
                     edges[key] = {
-                        "from": f"type:{package}:{owner}",
+                        "from": f"type:{package}:{caller}",
                         "to": f"type:{package}:{callee}",
                         "kind": "calls",
                         "label": "调用",

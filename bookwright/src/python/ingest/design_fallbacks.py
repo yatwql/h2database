@@ -230,79 +230,84 @@ def _condition_sentences(conditions: list[dict], conditional: list[dict]) -> lis
     for index, row in enumerate(conditions[:1]):
         cite = _ref(row.get("anchor")) if index < 2 else ""
         lead_cond = _phaseless(row.get("condition"), 20)
-        out.append(f"条件 `{lead_cond}`")
+        item = f"条件 `{lead_cond}`"
         if cite:
-            out.append(f"见 {cite.strip('（）')}")
+            item += f"（见 {cite.strip('（）')}）"
+        out.append(item)
     for index, row in enumerate(conditional[:2]):
         cond_short = _phaseless(row.get("condition"), 18)
         call_txt = _call_sentence(row, cite=False)
         cite_txt = _ref(row.get("anchor")).strip("（）") if index < 2 else ""
-        if cond_short and lead_cond and (cond_short == lead_cond or lead_cond.startswith(cond_short) or cond_short.startswith(lead_cond[:12])):
-            out.append(f"则调 {call_txt}")
+        if cond_short and lead_cond and (
+            cond_short == lead_cond
+            or lead_cond.startswith(cond_short)
+            or cond_short.startswith(lead_cond[:12])
+        ):
+            item = f"该条件下调用 {call_txt}"
         elif cond_short:
-            out.extend([f"分支 `{cond_short}`", f"调 {call_txt}"])
+            item = f"条件 `{cond_short}` 成立时调用 {call_txt}"
         else:
-            out.append(f"分支调 {call_txt}")
+            item = f"分支调用 {call_txt}"
         if cite_txt:
-            out.append(f"位于 {cite_txt}")
+            item += f"（位于 {cite_txt}）"
+        out.append(item)
     return out
 
 
 def body_step_paragraph(analysis: Mapping, *, label: str, anchor: str = "", sinks: str = "", extras: list[str] | None = None) -> str:
-    """Deterministic step-level narrative: input → state change → branch → sink → cost.
+    """Deterministic step-level narrative: input -> state change -> branch -> sink -> cost.
 
     Every step cites the call-site/fact coordinate carried by ``analysis``; a missing
-    coordinate is omitted rather than backfilled to the entry line.
+    coordinate is omitted rather than backfilled to the entry line. Clauses are joined
+    inside complete sentences instead of one-phrase fragments.
     """
     def rows_of(k):
         return [dict(r) for r in (analysis.get(k) or []) if isinstance(r, Mapping)]
     main, conditional, changes, conditions, loops = (rows_of(k) for k in ("main", "conditional", "changes", "conditions", "loops"))
     inputs = [str(x) for x in (analysis.get("inputs") or []) if str(x)]
     fields = [str(x) for x in (analysis.get("fields_read") or []) if str(x)]
-    sentences: list[str] = []
+    clauses: list[str] = []
+    cite_in = _ref(anchor).strip("（）")
     if inputs:
-        cite_in = _ref(anchor).strip("（）")
-        sentences.append(f"`{label}` 输入侧")
-        if cite_in:
-            sentences.append(f"起于 {cite_in}")
-        for i in range(0, min(len(inputs), 4), 2):
-            sentences.append("参数 " + "、".join(f"`{name}`" for name in inputs[i : i + 2]))
+        names = "、".join(f"`{name}`" for name in inputs[:4])
+        clauses.append(f"`{label}` 输入侧接收参数 {names}" + (f"（起于 {cite_in}）" if cite_in else ""))
     else:
-        sentences.append(f"`{label}`{_ref(anchor)}的输入侧无参数")
-    for i in range(0, min(len(fields), 4), 2):
-        sentences.append("读字段 " + "、".join(f"`{name}`" for name in fields[i : i + 2]))
+        clauses.append(f"`{label}`{_ref(anchor)}的输入侧无参数")
+    if fields:
+        clauses.append("并读取字段 " + "、".join(f"`{name}`" for name in fields[:4]))
     if main:
         for index, row in enumerate(main[:3], start=1):
             call_only = _call_sentence(row, cite=False)
             cite_txt = _ref(row.get("anchor")).strip("（）") if index <= 2 else ""
-            sentences.append(f"步骤 {index} 调 {call_only}")
+            item = f"步骤 {index} 调用 {call_only}"
             if cite_txt:
-                sentences.append(f"见 {cite_txt}")
+                item += f"（见 {cite_txt}）"
+            clauses.append(item)
     elif anchor and not conditional:
-        sentences.append(f"`{label}`{_ref(anchor)}无主干调用")
+        clauses.append(f"`{label}`{_ref(anchor)}无主干调用")
     if changes:
         for index, row in enumerate(changes[:3]):
             cite = _ref(row.get("anchor")) if index == 0 else ""
             prefix = "状态变化写入 " if index == 0 else "再写 "
-            sentences.append(f"{prefix}`{row.get('target')}` {row.get('operator')}{cite}")
+            clauses.append(f"{prefix}`{row.get('target')}` {row.get('operator')}{cite}".rstrip())
     if conditions or conditional:
-        sentences.extend(_condition_sentences(conditions, conditional))
+        clauses.extend(_condition_sentences(conditions, conditional))
     if sinks:
         sink_parts = [s.strip() for s in sinks.split("、") if s.strip()]
         if len(sink_parts) > 1:
-            sentences.append(f"落点为 {sink_parts[0]}")
+            clauses.append(f"落点为 {sink_parts[0]}")
             for sp in sink_parts[1:3]:
-                sentences.append(f"另及 {sp}")
+                clauses.append(f"另及 {sp}")
         else:
-            sentences.append(f"落点为 {sinks}")
+            clauses.append(f"落点为 {sinks}")
     if extras:
-        sentences.extend(item for item in extras if item)
+        clauses.extend(item for item in extras if item)
     write_count = len(changes)
     branch_count = len(conditional) + len(conditions)
-    sentences.append(f"`{label}` 代价与边界：可证主干 {len(main)} 步、条件/失败分支 {branch_count} 个")
+    clauses.append(f"`{label}` 代价与边界：可证主干 {len(main)} 步、条件/失败分支 {branch_count} 个")
     loop_note = f"{len(loops)} 循环" if loops else "无循环"
-    sentences.append(f"`{label}` 含 {write_count} 写入、{loop_note}")
-    return "。".join(s.rstrip("。；") for s in sentences if s.strip()) + "。"
+    clauses.append(f"`{label}` 含 {write_count} 写入、{loop_note}")
+    return "；".join(c.rstrip("。；") for c in clauses if c.strip()) + "。"
 
 
 def _phaseless(value: object, limit: int) -> str:

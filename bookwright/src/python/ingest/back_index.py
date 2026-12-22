@@ -212,7 +212,7 @@ def collect_entries(outline: dict) -> list[dict]:
                 api_names = [str(item) for item in api_lines if str(item)]
         if not api_names and unit.get("kind") == "function":
             api_names = [unit_name]
-        for api in sorted(set(api_names))[:16]:
+        for api in sorted(set(api_names)):
             kind = source_model.unit_kind(unit)
             label = api if kind == "function" and api == unit_name else f"{unit_name}.{api}"
             if not any(row["label"] == label for row in entry["sub_entries"]):
