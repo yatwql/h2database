@@ -9,6 +9,8 @@
 
 ## [0.10-dev]
 
+- **TUI 1-1 后置源同步崩溃修复（rf-442）**：`core/source_sync.py` 的 `_source_root()` 改为通过 `_config.source_tree("src_main")` 解析源码树，不再引用不存在的 `_config.ROOT`，并补真实解析回归测试；TUI `5-5`→`1-1` 后置阶段不再抛 `AttributeError`。
+
 - **首轮 BoltDB 付费复跑与 rf-439/440/441 整改**：首轮 `paid-wp6-r1` 退出 1（11/12、`book_score` 100、覆盖 100%、`book_consistency` 2 处无主语残句；LLM 80 次/249,006 token/¥3.1903，`rejected=8`）；抽出 `lib/_prose_rules.py` 统一契约与审计的句级残句规则，补付费失败回放与一致性单测，给 `lead/summary/section/architecture/flows/tradeoffs` 语言包补统一护栏并同步打包默认；`design_sections.py` 拆 `_evidence_path_record` 消除 `file_length` 长函数增长，`data/language/zh.json` 与默认语言包重新对齐。
 
 - **plan-135 WP-6 离线收口清零（`file_length` 0 违例与 `test_audit_check_architecture` 86/86）**：修复 `test_the_real_toolchain_satisfies_every_rule` 在 `BOOK_TEST_GUARD` 下的日志目录冲突（改用临时书根），并将 `audit/arch_wiring.py` 的 `referenced_modules` 改为直接扫描 `PY_ROOT` 而非可变的 `_config.TOOLCHAIN_ROOT`（`test_audit_check_architecture` 86/86 OK）；拆分 2 个超限测试文件：`src/test/test_ingest_chapters_sections.py`（`1,369 → 749` 行，拆出 `test_ingest_chapters_figures_surface.py` `637` 行，59+24=83 项全绿）与 `src/test/test_languages.py`（`1,492 → 800` 行，拆出 `test_languages_branches.py` `715` 行，73+48=121 项全绿）；按行为等价方式拆分/收紧 14 个文件中的 20 处超长函数（`audit/file_length.py` **0** 超限文件、**0** 超长函数棘轮告警），并清理 `lib/_mechanism_depth.py` 拆分时短暂产生的重复函数定义。`check_architecture.py`、`plan_coverage.py` 与相关 11 个单测套全部通过（`test_ingest_mechanism_integrity` 余 2 处既有 `_config` 临时目录泄漏与 1 处 `可证主干` 旧断言）；在线两次 `--generate llm` 复跑与双盲评（≥80）仍需本地模型凭证与评审执行。

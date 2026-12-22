@@ -4,7 +4,7 @@
 > 版本：v0.10-dev
 > 定位：**问题台账**——发现了什么、怎么修、修到哪；不记设计决策（看
 > `technical.md`），不复述变更清单（看 `changelog.md`）。
-> **编号源**：`rf-next = 442`（新增问题提出后取此编号，写入后更新为 +1；已用最大 rf-441，
+> **编号源**：`rf-next = 443`（新增问题提出后取此编号，写入后更新为 +1；已用最大 rf-442，
 > 递增保证唯一，归档不回收。编号与 `plan.md` 的 `plan-N` 是两套，互不占用）
 
 **状态词只有四个**：`待处理`（未开工；含 H1/H2/H3 分档与文件膨胀登记）、`进行中`（已有
@@ -69,6 +69,7 @@
 | rf-440 | 契约与 `book_consistency` 各自维护句级残句规则，缺乏单一事实源与付费失败回放/一致性测试，导致规则漂移 | 抽出 `lib/_prose_rules.py` 供契约与审计共用；把首轮付费失败句子与动作截断样本加入回放测试，补单测 | `lib/_prose_rules.py`、`lib/_llm_contract.py`、`audit/book_consistency.py`、`test_lib_llm_contract.py`；契约/审计/夹具测试通过 | 已修复 |
 | rf-441 | 首轮付费复跑 LLM 80 次调用中 8 次草稿被契约拒收（清理断言、事务日志/MVCC/引用计数、绝对排名、省略号），`lead/summary` 提示词缺少统一护栏导致拒收后回退确定性文本 | 统一护栏写入 `lead/summary/section/architecture/flows/tradeoffs` 语言包（树级+打包默认），补提示词测试；下一次付费复跑复核 `rejected=0` | `data/language/zh.json`、`lib/_defaults/language/zh.json`、`test_lib_llm_prompts.py`；提示词测试通过，待付费复核 | 已修复 |
 
+| rf-442 | `core/source_sync.py` 的 `_source_root()` 引用不存在的 `_config.ROOT`，TUI `5-5`→`1-1` 后置源同步直接抛 `AttributeError`，LLM 生成后整次动作失败（¥1.8636 已消耗且未完成归档）；既有单测把 `_source_root` 全部 mock 掉，未覆盖真实配置解析 | 改用 `_config.source_tree("src_main")` 并按边界捕获配置/目录缺失；新增 `test_source_root_resolves_configured_tree_without_config_root` 覆盖真实解析路径 | `core/source_sync.py`、`test_core_source_sync.py`；6 项聚焦测试与 `ruff` 通过 | 已修复 |
 本版本的已修复条目已归档：见 [`archived_review-findings.0.9.md`](../archive/v0.9/archived_review-findings.0.9.md)。
 
 ## 归档
