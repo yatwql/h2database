@@ -1,0 +1,82 @@
+{
+  "_note": "Offline replay cases from paid LLM failures; verified before paid reruns.",
+  "cases": [
+    {
+      "id": "r1-subjectless-bucket",
+      "task": "architecture",
+      "text": "DB.Begin 在 db.go:103 打开事务入口并说明提交边界。DB.Begin 在 db.go:103 打开事务入口并说明提交边界。DB.Begin 在 db.go:103 打开事务入口并说明提交边界。DB.Begin 在 db.go:103 打开事务入口并说明提交边界。DB.Begin 在 db.go:103 打开事务入口并说明提交边界。DB.Begin 在 db.go:103 打开事务入口并说明提交边界。是键值存储层级中的容器单位。",
+      "facts": {
+        "symbols": "DB.Begin",
+        "anchors": "db.go:103",
+        "excerpts": "func (db *DB) Begin() {}"
+      },
+      "expect": "subjectless sentence fragment"
+    },
+    {
+      "id": "r1-subjectless-tx",
+      "task": "architecture",
+      "text": "DB.Begin 在 db.go:103 打开事务入口并说明提交边界。DB.Begin 在 db.go:103 打开事务入口并说明提交边界。DB.Begin 在 db.go:103 打开事务入口并说明提交边界。DB.Begin 在 db.go:103 打开事务入口并说明提交边界。DB.Begin 在 db.go:103 打开事务入口并说明提交边界。DB.Begin 在 db.go:103 打开事务入口并说明提交边界。是调用方进入数据库读写路径的入口对象。",
+      "facts": {
+        "symbols": "DB.Begin",
+        "anchors": "db.go:103",
+        "excerpts": "func (db *DB) Begin() {}"
+      },
+      "expect": "subjectless sentence fragment"
+    },
+    {
+      "id": "r1-truncated-action",
+      "task": "architecture",
+      "text": "DB.Begin 在 db.go:103 打开事务入口并说明提交边界。DB.Begin 在 db.go:103 打开事务入口并说明提交边界。DB.Begin 在 db.go:103 打开事务入口并说明提交边界。DB.Begin 在 db.go:103 打开事务入口并说明提交边界。DB.Begin 在 db.go:103 打开事务入口并说明提交边界。DB.Begin 在 db.go:103 打开事务入口并说明提交边界。得到 p。",
+      "facts": {
+        "symbols": "DB.Begin",
+        "anchors": "db.go:103",
+        "excerpts": "func (db *DB) Begin() {}"
+      },
+      "expect": "truncated action fragment"
+    },
+    {
+      "id": "r1-concept-log",
+      "task": "summary",
+      "text": "DB.Begin 在 db.go:103 实现事务日志的记录与回放。DB.Begin 在 db.go:103 实现事务日志的记录与回放。DB.Begin 在 db.go:103 实现事务日志的记录与回放。DB.Begin 在 db.go:103 实现事务日志的记录与回放。DB.Begin 在 db.go:103 实现事务日志的记录与回放。DB.Begin 在 db.go:103 实现事务日志的记录与回放。DB.Begin 在 db.go:103 实现事务日志的记录与回放。DB.Begin 在 db.go:103 实现事务日志的记录与回放。",
+      "facts": {
+        "symbols": "DB.Begin",
+        "anchors": "db.go:103",
+        "excerpts": "func (db *DB) Begin() {}"
+      },
+      "expect": "architectural concept"
+    },
+    {
+      "id": "r1-cleanup-claim",
+      "task": "flows",
+      "text": "DB.Begin 在 db.go:103 打开事务入口并说明提交边界。DB.Begin 在 db.go:103 打开事务入口并说明提交边界。DB.Begin 在 db.go:103 打开事务入口并说明提交边界。DB.Begin 在 db.go:103 打开事务入口并说明提交边界。DB.Begin 在 db.go:103 打开事务入口并说明提交边界。DB.Begin 在 db.go:103 打开事务入口并说明提交边界。DB.Begin 在 db.go:103 打开事务入口并说明提交边界。DB.Begin 在 db.go:103 打开事务入口并说明提交边界。任一前置步骤失败都调用 db.close。",
+      "facts": {
+        "symbols": "DB.Begin",
+        "anchors": "db.go:103",
+        "excerpts": "func (db *DB) Begin() {}"
+      },
+      "expect": "cleanup claim"
+    },
+    {
+      "id": "r1-absolute-claim",
+      "task": "tradeoffs",
+      "text": "DB.Begin 在 db.go:103 打开事务入口并说明提交边界。DB.Begin 在 db.go:103 打开事务入口并说明提交边界。DB.Begin 在 db.go:103 打开事务入口并说明提交边界。DB.Begin 在 db.go:103 打开事务入口并说明提交边界。DB.Begin 在 db.go:103 打开事务入口并说明提交边界。DB.Begin 在 db.go:103 打开事务入口并说明提交边界。DB.Begin 在 db.go:103 打开事务入口并说明提交边界。DB.Begin 在 db.go:103 打开事务入口并说明提交边界。DB.Begin 是最少的类型入口。",
+      "facts": {
+        "symbols": "DB.Begin",
+        "anchors": "db.go:103",
+        "excerpts": "func (db *DB) Begin() {}"
+      },
+      "expect": "absolute/ranking claim"
+    },
+    {
+      "id": "r1-ellipsis",
+      "task": "flows",
+      "text": "DB.Begin 在 db.go:103 打开事务入口并说明提交边界。DB.Begin 在 db.go:103 打开事务入口并说明提交边界。DB.Begin 在 db.go:103 打开事务入口并说明提交边界。DB.Begin 在 db.go:103 打开事务入口并说明提交边界。DB.Begin 在 db.go:103 打开事务入口并说明提交边界。DB.Begin 在 db.go:103 打开事务入口并说明提交边界。DB.Begin 在 db.go:103 打开事务入口并说明提交边界。DB.Begin 在 db.go:103 打开事务入口并说明提交边界。后续步骤…",
+      "facts": {
+        "symbols": "DB.Begin",
+        "anchors": "db.go:103",
+        "excerpts": "func (db *DB) Begin() {}"
+      },
+      "expect": "truncation ellipsis"
+    }
+  ]
+}
