@@ -9,6 +9,7 @@
 
 ## [0.10-dev]
 
+- **plan-135 离线 QA 阻塞修复与 BoltDB 新书确定性验证**：`ingest/api_sections.py` 为 `_index_listing` 文本索引围栏补齐确定性 `<!-- 围栏 ... -->` id；`lib/book_claims.py` 对单元索引行（`name（pkg，kind） — coord`）改为校验真实单元名而非英文类别词；`lib/_prose_format.py` 在 `normalize_markdown` 中跳过练习题加粗题干行，避免换行折断与误断句；`audit/content_depth.py` 让术语表限定名（如 `Tx.Commit`）覆盖成员短名（如 `Commit`）。以新书 `BoltDB 源代码解析`（Go，`https://github.com/boltdb/bolt.git`）验证通过：`book_score` 100.0/100、覆盖 100.0%、基准门禁 11/11、`book_consistency` 0 违例、`book_proxy` 通过、`fence_ids` 与 `content_depth` 通过、`audit_exercises` 6/6 章合格（每章 4 题，共 24 题；默认全书下限 50 为大书口径），相关 120 项单测全绿。付费 LLM 复跑与双盲评仍待执行。
 - **盲评缺口整改与生成/门禁体系（plan-136/137/138/139、plan-135 子项）**：图示生成按分层/类型/方法分图并保留真实调用点坐标、分支语义与完整标签，新增假边/自指边/错坐标/重复图/空图判据；机制证据层从方法体提取调用点/分支/字段写入/错误并输出步骤级机制与深读正文，核心类型入口覆盖与机制深度门禁落地；读者视图统一去内部刷新标记，练习/检查项/误区/小结/图注与术语索引按章事实生成，修复断句、截断、自指与占位；新增共享 `book_claims` 计数/图示/卫生门禁、离线七维代理分与付费复跑闸门、配置阈值登记与文档更新，并补充相应回归测试与 golden 夹具。
 - **多语言适配器边界与工具链自审（plan-124/plan-121、rf-436）**：Rust 路径/关联/模块调用与后置 turbofish/嵌套泛型参数、Java 嵌套/抽象/Builder/文本块 assert/`this.field` 接收者、C 跨行调用与测试头隔离/私有类型/空文件包、Python 条件/嵌套导入与包前缀解析；工具链自身语料补齐连通分量多章、`source_names` 绝对/克隆根、路径段测试过滤、API 截断解除、`__future__`/根依赖、Python 类/成员索引与 `excerpt` 换行修复；修复摘要括号内缩写截断（`rf-436`）并补齐多语言边界与一致性测试。
 - **离线 QA 阻塞修复**：修复源发现对 `.venv`/`site-packages` 等产物目录的剪枝、`source_refs` 对 Java 隐式成员与外部类型同名冲突的解析、`figurequality` 折行坐标与声明边界判断，以及 `book_consistency`/`book_quality`/`book_score` 的误报与漏报；H2 与 retype 确定性基准 `source_refs`/`book_consistency` 清零，五个确定性语料门禁与章节图测试恢复。
