@@ -836,6 +836,7 @@ bookwright/docs/managements/        # 管理文档；总索引在 bookwright/REA
 | `quality-benchmark/plan.md` | 陌生仓库成书质量基准与迭代打磨 |
 | `reader-surface/plan.md` | 读者视图与模板/呈现清理（已完成） |
 | `reference-method/plan.md` | 参照标定的机制优先成书方法重置（进行中，第一评审节点已落地） |
+| `source-sync-refresh/plan.md` | 源码更新后的手稿同步刷新（1-2/1-1）（待办） |
 | `toolchain-baseline/plan.md` | 工具链基础门禁与 CI 稳定性修复 |
 
 部分主题目录另含 `design.md`（如 `c-language/`、`diagram-upgrade/`、`figure-design/`、`hidden-image-refs/`、`language-pack/`），命名与允许文件由 `doc_drift.py` 的 `PLANNAME` 检查把守。

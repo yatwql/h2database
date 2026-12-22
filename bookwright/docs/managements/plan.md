@@ -4,14 +4,14 @@
 > 版本：v0.10-dev
 > 定位：在办事项的**时机档与逐项验收**——每项现状 / 动作 / 验收 / 事实位只在这里；
 > 不记设计细节（看 `technical.md`），也不存问题台账（看 `review-findings.md`）。
-> **编号源**：`plan-next = 140`（新增计划项取此编号，写入后更新为 +1；已用最大 plan-139，
+> **编号源**：`plan-next = 141`（新增计划项取此编号，写入后更新为 +1；已用最大 plan-140，
 > 递增保证唯一，归档不回收。编号与 `review-findings.md` 的 `rf-*` 是两套，互不占用）
 
 ---
 
 ## 概述
 
-在办 18 项：P1 10 项（**plan-128**、**plan-135**、**plan-99**、**plan-100**、**plan-101**、**plan-102**、**plan-118**、**plan-12**、**plan-121**、**plan-124**）、P2 1 项（**plan-120**）、P3 2 项（**plan-92**、**plan-93**）、P4 5 项（**plan-4**、**plan-6**、**plan-88** Kotlin、**plan-43**、**plan-50** 先决门槛是「`diagram_form` 是否切 `image`」的决定，已决定保持 `ascii`：当前生图丢细节、ascii 保留的信息更全，故两项不排期）
+在办 19 项：P1 11 项（**plan-128**、**plan-135**、**plan-140**、**plan-99**、**plan-100**、**plan-101**、**plan-102**、**plan-118**、**plan-12**、**plan-121**、**plan-124**）、P2 1 项（**plan-120**）、P3 2 项（**plan-92**、**plan-93**）、P4 5 项（**plan-4**、**plan-6**、**plan-88** Kotlin、**plan-43**、**plan-50** 先决门槛是「`diagram_form` 是否切 `image`」的决定，已决定保持 `ascii`：当前生图丢细节、ascii 保留的信息更全，故两项不排期）
 单项的范围、验收与事实位只在本文维护；系统怎么搭见 `technical.md`，怎么验证见
 `testplan.md`。
 
@@ -54,6 +54,20 @@
 **前置**：无（`plan-128` 已完成两次 LLM 复跑与盲评）；与 `rf-435` 同批关闭。
 
 **事实位**：`docs/plan/blind-review-remediation/`。
+
+
+#### `plan-140` 源码更新后的手稿同步刷新（1-2/1-1）
+**状态**：待办。
+
+**现状**：TUI `1-2` 只刷新生成标记事实块，手写源码摘录、图的 `源：/省略：` 与正文坐标、术语表未随源码更新同步，导致上游 H2 源码更新后 `figure_facts`/`content_depth` 等门禁仍失败；直接运行摘录修复工具可能改坏引用区间。
+
+**动作**：按 `docs/plan/source-sync-refresh/plan.md` 在 `analyze-refresh`（`1-2`）及 `analyze-llm` 后置链路接入完整源同步阶段：刷新事实块后，按源码符号重定位并校验手写摘录、重算图 `源：/省略：` 与正文坐标、更新术语与前置引用，并返回无法自动修复项清单；保持人工叙述不变、幂等、无书/仓专名。
+
+**验收**：普通用户按 `1-2`（或对应 CLI 动作）即可在源码更新后同步手稿且重复执行无 diff；H2 样张经该动作后 `figure_facts`/`content_depth`/`source_refs`/`book_consistency` 等源依赖门禁通过；无法修复项有明确清单；相关单测与内容门禁通过。
+
+**前置**：无。
+
+**事实位**：`docs/plan/source-sync-refresh/`。
 
 
 #### `plan-99` 工具链基础门禁与 CI 稳定性修复
@@ -294,7 +308,6 @@
 
 ## 归档
 - [`archived_plan.0.1.md`](../archive/v0.1/archived_plan.0.1.md) — 0.1
-- [`archived_plan.0.10.md`](../archive/v0.10/archived_plan.0.10.md) — 0.10
 - [`archived_plan.0.2.md`](../archive/v0.2/archived_plan.0.2.md) — 0.2
 - [`archived_plan.0.3.md`](../archive/v0.3/archived_plan.0.3.md) — 0.3
 - [`archived_plan.0.4.md`](../archive/v0.4/archived_plan.0.4.md) — 0.4
@@ -303,4 +316,4 @@
 - [`archived_plan.0.7.md`](../archive/v0.7/archived_plan.0.7.md) — 0.7
 - [`archived_plan.0.8.md`](../archive/v0.8/archived_plan.0.8.md) — 0.8
 - [`archived_plan.0.9.md`](../archive/v0.9/archived_plan.0.9.md) — 0.9
-- [`archived_plan.0.9.md`](../archive/v0.9/archived_plan.0.9.md) — 0.9
+- [`archived_plan.0.10.md`](../archive/v0.10/archived_plan.0.10.md) — 0.10

@@ -9,13 +9,14 @@
 
 ## [0.10-dev]
 
+- **H2 上游源码更新后的手稿同步修复**：按当前 H2 源码重定位 8 处手写源码摘录区间与图内声明省略项（\`figure_facts\`/\`content_depth\` 0 失败），修正过期坐标与术语表补充条目；\`book_consistency\` 的生成图声明/坐标检查限定到当前生成器图块，避免误报既有人工图；同步文档门禁与归档列表自然排序。
 - **模板包版本升至 9 与 H2 存量书同步（plan-128）**：`src/python/lib/_defaults/template-version.json` 从 `8` 升至 `9`，与此前已新增的 `proxy.*`、`quality.{min_mechanism_depth_pct,max_template_line_ratio,max_cross_chapter_template_lines,max_reader_markers}` 及 `baselines/source_coverage.json` 种子对齐；更新 `test_core_scaffold_branches.py` 与 `test_core_template_sync.py` 断言；库内已跟踪书 `books/h2-source-code-analysis` 经 `template_sync.py` 迁至模板版本 9（`--check` 为 `up_to_date: true`，`book_proxy` 不再因缺 `[proxy]` 报错）；新脚手架 BoltDB（`BoltDB 源代码解析`，Go）确定性基准复核 `book_score` 100.0/100、覆盖 100.0%、11/11 门禁通过。付费 `--generate llm` 复跑与双盲评仍待在有模型凭证环境下执行。
 - **plan-135 离线 QA 阻塞修复与 BoltDB 新书确定性验证**：`ingest/api_sections.py` 为 `_index_listing` 文本索引围栏补齐确定性 `<!-- 围栏 ... -->` id；`lib/book_claims.py` 对单元索引行（`name（pkg，kind） — coord`）改为校验真实单元名而非英文类别词；`lib/_prose_format.py` 在 `normalize_markdown` 中跳过练习题加粗题干行，避免换行折断与误断句；`audit/content_depth.py` 让术语表限定名（如 `Tx.Commit`）覆盖成员短名（如 `Commit`）。以新书 `BoltDB 源代码解析`（Go，`https://github.com/boltdb/bolt.git`）验证通过：`book_score` 100.0/100、覆盖 100.0%、基准门禁 11/11、`book_consistency` 0 违例、`book_proxy` 通过、`fence_ids` 与 `content_depth` 通过、`audit_exercises` 6/6 章合格（每章 4 题，共 24 题；默认全书下限 50 为大书口径），相关 120 项单测全绿。付费 LLM 复跑与双盲评仍待执行。
 - **盲评缺口整改与生成/门禁体系（plan-136/137/138/139、plan-135 子项）**：图示生成按分层/类型/方法分图并保留真实调用点坐标、分支语义与完整标签，新增假边/自指边/错坐标/重复图/空图判据；机制证据层从方法体提取调用点/分支/字段写入/错误并输出步骤级机制与深读正文，核心类型入口覆盖与机制深度门禁落地；读者视图统一去内部刷新标记，练习/检查项/误区/小结/图注与术语索引按章事实生成，修复断句、截断、自指与占位；新增共享 `book_claims` 计数/图示/卫生门禁、离线七维代理分与付费复跑闸门、配置阈值登记与文档更新，并补充相应回归测试与 golden 夹具。
 - **多语言适配器边界与工具链自审（plan-124/plan-121、rf-436）**：Rust 路径/关联/模块调用与后置 turbofish/嵌套泛型参数、Java 嵌套/抽象/Builder/文本块 assert/`this.field` 接收者、C 跨行调用与测试头隔离/私有类型/空文件包、Python 条件/嵌套导入与包前缀解析；工具链自身语料补齐连通分量多章、`source_names` 绝对/克隆根、路径段测试过滤、API 截断解除、`__future__`/根依赖、Python 类/成员索引与 `excerpt` 换行修复；修复摘要括号内缩写截断（`rf-436`）并补齐多语言边界与一致性测试。
 - **离线 QA 阻塞修复**：修复源发现对 `.venv`/`site-packages` 等产物目录的剪枝、`source_refs` 对 Java 隐式成员与外部类型同名冲突的解析、`figurequality` 折行坐标与声明边界判断，以及 `book_consistency`/`book_quality`/`book_score` 的误报与漏报；H2 与 retype 确定性基准 `source_refs`/`book_consistency` 清零，五个确定性语料门禁与章节图测试恢复。
 - **H2 手稿与快照**：清理 H2 手稿中的测试路径引用与测试污染来源，更新 H2 2026-12-22 手稿/产物快照并移除旧快照。
-- **上游同步**：合并 `h2database/h2database` master 到 `dev`，按本书库规则保留删除 `.github/workflows/CI.yml`。
+- **上游同步**：合并 `h2database/h2database` master 到 `dev`，按本书库规则保留删除上游旧 CI 工作流。
 
 
 
@@ -176,7 +177,6 @@
 
 ## 归档
 - [`archived_changelog.0.1.md`](../archive/v0.1/archived_changelog.0.1.md) — 0.1
-- [`archived_changelog.0.10.md`](../archive/v0.10/archived_changelog.0.10.md) — 0.10
 - [`archived_changelog.0.2.md`](../archive/v0.2/archived_changelog.0.2.md) — 0.2
 - [`archived_changelog.0.3.md`](../archive/v0.3/archived_changelog.0.3.md) — 0.3
 - [`archived_changelog.0.4.md`](../archive/v0.4/archived_changelog.0.4.md) — 0.4
@@ -185,4 +185,4 @@
 - [`archived_changelog.0.7.md`](../archive/v0.7/archived_changelog.0.7.md) — 0.7
 - [`archived_changelog.0.8.md`](../archive/v0.8/archived_changelog.0.8.md) — 0.8
 - [`archived_changelog.0.9.md`](../archive/v0.9/archived_changelog.0.9.md) — 0.9
-- [`archived_changelog.0.9.md`](../archive/v0.9/archived_changelog.0.9.md) — 0.9
+- [`archived_changelog.0.10.md`](../archive/v0.10/archived_changelog.0.10.md) — 0.10
