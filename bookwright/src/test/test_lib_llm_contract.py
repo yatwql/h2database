@@ -243,6 +243,20 @@ class ProseContractTest(FixtureCase):
             self.assertEqual(fh.read(), "完整的接受稿。")
 
 
+    def test_export_corpus_collects_recorded_responses_for_replay(self):
+        replay = self.module("_llm_replay")
+        contract = self.module("_llm_contract")
+        contract.record("lead", "prompt accepted", "接受稿。", "provider", [])
+        contract.record("lead", "prompt rejected", "是残句。", "provider", ["subjectless"])
+        out = os.path.join(self.root, "corpus.json")
+        meta = replay.export_corpus(self.root, out)
+        self.assertEqual((meta["accepted"], meta["rejected"]), (1, 1))
+        with open(out, encoding="utf-8") as fh:
+            data = json.load(fh)
+        self.assertEqual(len(data["responses"]), 2)
+        digests = {row["prompt_digest"] for row in data["responses"]}
+        self.assertIn(contract.digest("prompt accepted"), digests)
+
 class EvidenceFaithfulnessTest(FixtureCase):
     """Replies must stay inside facts/excerpts and end as complete sentences."""
 

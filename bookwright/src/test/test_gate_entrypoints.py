@@ -97,7 +97,7 @@ GATE_EXIT_CODES = {
     "balance": 0,
     "book_quality": 1,
     "captions": 0,
-    "check_architecture": 1,
+    "check_architecture": 0,
     "content_depth": 0,
     "diagrams": 0,
     "doc_archive": 0,

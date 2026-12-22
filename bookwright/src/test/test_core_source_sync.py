@@ -12,6 +12,7 @@ from unittest import mock
 TESTS = os.path.dirname(os.path.abspath(__file__))
 if TESTS not in sys.path:
     sys.path.insert(0, TESTS)
+TAGS = ("layer:core", "tier:fast")
 PY_ROOT = os.path.normpath(os.path.join(TESTS, "..", "python"))
 if PY_ROOT not in sys.path:
     sys.path.insert(0, PY_ROOT)
