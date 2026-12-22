@@ -70,6 +70,7 @@ STANDALONE = frozenset(
         "audit/book_score.py",  # deterministic book quality score from reports
         "audit/failure_extract.py",  # pull failures out of a CI log
         "audit/llm_corpus.py",  # export recorded LLM responses as replay fixture
+        "audit/llm_replay_sim.py",  # offline full-chain replay simulation on a temp book copy
         "audit/order_dependence.py",  # slow tier, driven by check_runner --mode p2
         "test_report.py",  # run the suite with a saved report
     }

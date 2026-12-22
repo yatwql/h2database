@@ -411,6 +411,9 @@ def _complete_anthropic(
 
 def _attempt(prompt: str, provider: str, spec: dict, params: dict, model: str | None) -> str:
     """One provider attempt (mock / anthropic / openai-compatible)."""
+    replay_env = os.environ.get("BOOKWRIGHT_LLM_REPLAY", "")
+    if replay_env:
+        spec = {**spec, "kind": "replay", "replay_file": replay_env}
     kind = spec.get("kind", "mock")
     if kind == "mock":
         return _mock(prompt, spec, params)
