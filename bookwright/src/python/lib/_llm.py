@@ -404,8 +404,13 @@ def _complete_anthropic(
         data.get("usage") or {}, prompt, text, params, stop_reason
     )
     _record(
-        provider, model_name, scenario, prompt_tokens, completion_tokens,
-        stop_reason=stop_reason, response_bytes=len(text.encode("utf-8")),
+        provider,
+        model_name,
+        scenario,
+        prompt_tokens,
+        completion_tokens,
+        stop_reason=stop_reason,
+        response_bytes=len(text.encode("utf-8")),
         content_types=_response_content_types(data),
     )
     return text
@@ -478,8 +483,13 @@ def _attempt(prompt: str, provider: str, spec: dict, params: dict, model: str | 
         data.get("usage") or {}, prompt, text, params, stop_reason
     )
     _record(
-        provider, payload["model"], scenario, prompt_tokens, completion_tokens,
-        stop_reason=stop_reason, response_bytes=len(text.encode("utf-8")),
+        provider,
+        payload["model"],
+        scenario,
+        prompt_tokens,
+        completion_tokens,
+        stop_reason=stop_reason,
+        response_bytes=len(text.encode("utf-8")),
         content_types=_response_content_types(data),
     )
     return text
@@ -524,11 +534,7 @@ def pricing() -> dict:
 
 
 def price_of(model: str) -> dict:
-    """Price entry for one model, empty when unpriced.
-
-    Exact names win; a key ending in ``-`` is a prefix rule for dated variants
-    (``claude-sonnet-5-`` covers ``claude-sonnet-5-5-20260928``), longest first.
-    """
+    """Price entry for one model; exact names win, then longest ``-`` prefix."""
     models = pricing().get("models") or {}
     if model in models:
         return models[model] or {}
@@ -724,11 +730,7 @@ def usage_since(cursor: tuple[str, int]) -> list[dict]:
 
 
 def session_start() -> tuple[str, int]:
-    """Mark where the active book's usage log stands at application launch.
-
-    Switching books mid-session adds that book's ledger through ``session_track()``;
-    one launch total spans every ledger it touched.
-    """
+    """Mark where the active book's usage log stands; one launch spans tracked ledgers."""
     global _SESSION_CURSORS
     _SESSION_CURSORS = []
     try:

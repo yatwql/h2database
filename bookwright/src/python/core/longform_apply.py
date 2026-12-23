@@ -38,8 +38,20 @@ def _check_facts(task: dict) -> dict:
     return facts
 
 
-def _citation_problems(text: str, task: dict) -> list[str]:
+def _task_citations(task: dict) -> set[str]:
+    """Coordinates supplied in a task's facts/anchors are valid evidence."""
     allowed = {str(anchor) for anchor in task.get("anchors") or [] if anchor}
+    for value in (task.get("facts") or {}).values():
+        if isinstance(value, (list, tuple)):
+            text = "\n".join(str(item) for item in value)
+        else:
+            text = str(value)
+        allowed.update(CITATION_RE.findall(text))
+    return allowed
+
+
+def _citation_problems(text: str, task: dict) -> list[str]:
+    allowed = _task_citations(task)
     unknown = sorted(set(CITATION_RE.findall(text or "")) - allowed)
     return ["citations absent from the evidence: " + ", ".join(unknown)] if unknown else []
 
@@ -225,9 +237,7 @@ def _collect_candidates(
             )
             continue
         new_text, method = replaced
-        allowed = set(CITATION_RE.findall(current)) | {
-            str(anchor) for anchor in (task.get("anchors") or []) if anchor
-        }
+        allowed = set(CITATION_RE.findall(current)) | _task_citations(task)
         unknown = sorted(set(CITATION_RE.findall(new_text)) - allowed)
         if unknown:
             report["errors"].append(

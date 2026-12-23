@@ -148,8 +148,7 @@ def characterize(run_dir: str, state_dir: str = "") -> dict:
             (
                 item
                 for item in reversed(state_ledger)
-                if item.get("task") == task
-                and list(item.get("problems") or []) == problems
+                if item.get("task") == task and list(item.get("problems") or []) == problems
             ),
             {},
         )
@@ -167,9 +166,7 @@ def characterize(run_dir: str, state_dir: str = "") -> dict:
                 "response_bytes": response_bytes,
                 "completion_tokens": completion_tokens,
                 "stop_reason": stop_reason,
-                "diagnosis": _diagnose(
-                    categories, response_bytes, completion_tokens, stop_reason
-                ),
+                "diagnosis": _diagnose(categories, response_bytes, completion_tokens, stop_reason),
                 "route": "plan-146"
                 if any(
                     key in categories
@@ -200,7 +197,9 @@ def characterize(run_dir: str, state_dir: str = "") -> dict:
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=(__doc__ or "").splitlines()[0])
     parser.add_argument("--run-dir", required=True, help="controlled run output directory")
-    parser.add_argument("--state-dir", default="", help="book state directory (default active book)")
+    parser.add_argument(
+        "--state-dir", default="", help="book state directory (default active book)"
+    )
     parser.add_argument("--json", action="store_true", help="print JSON (default)")
     args = parser.parse_args(argv)
     if not os.path.isdir(args.run_dir):

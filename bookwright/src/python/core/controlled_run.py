@@ -238,9 +238,7 @@ def _budget_policy(args) -> tuple[bool, dict]:
         budget = _runscope.load_budget(getattr(args, "budget", ""))
     except ValueError as exc:
         return False, {"ok": False, "problems": [str(exc)]}
-    limits = {
-        key: budget.get(key) for key in ("max_calls", "max_tokens", "max_cost")
-    }
+    limits = {key: budget.get(key) for key in ("max_calls", "max_tokens", "max_cost")}
     problems: list[str] = []
     if not budget.get("configured"):
         problems.append("no budget configured; pass --budget or set llm_settings [budget]")

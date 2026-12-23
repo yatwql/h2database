@@ -36,9 +36,7 @@ def _totals(rows: list[dict]) -> dict:
     currencies: set[str] = set()
     for row in calls:
         scenario = str(row.get("scenario") or "unknown")
-        bucket = by_scenario.setdefault(
-            scenario, {"calls": 0, "tokens": 0, "cost": 0.0}
-        )
+        bucket = by_scenario.setdefault(scenario, {"calls": 0, "tokens": 0, "cost": 0.0})
         tokens = int(row.get("tokens") or 0) or (
             int(row.get("prompt_tokens") or 0) + int(row.get("completion_tokens") or 0)
         )
@@ -61,9 +59,7 @@ def _totals(rows: list[dict]) -> dict:
         "providers": sorted(provider for provider in providers if provider),
         "by_scenario": by_scenario,
         "rejected_drafts": sum(
-            1
-            for row in rows
-            if row.get("kind") == "draft" and row.get("accepted") is False
+            1 for row in rows if row.get("kind") == "draft" and row.get("accepted") is False
         ),
         "refusals": sum(1 for row in rows if row.get("kind") == "refusal"),
     }
@@ -101,9 +97,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--whole-book-ledger", default="", help="same-config whole-book ledger")
     parser.add_argument("--json", action="store_true", help="print JSON (default)")
     args = parser.parse_args(argv)
-    ledger = args.ledger or (
-        os.path.join(args.run_dir, "ledger.jsonl") if args.run_dir else ""
-    )
+    ledger = args.ledger or (os.path.join(args.run_dir, "ledger.jsonl") if args.run_dir else "")
     if not ledger or not os.path.isfile(ledger):
         raise _errors.ToolError(f"error: ledger not found: {ledger or '(missing)'}", 2)
     print(json.dumps(audit(ledger, args.whole_book_ledger), ensure_ascii=False, indent=2))

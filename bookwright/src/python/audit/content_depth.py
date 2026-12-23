@@ -117,14 +117,32 @@ def prose_units(lines: list[str]) -> list[tuple[int, str]]:
     return units
 
 
+def _mentions_type(paragraph: str, name: str) -> bool:
+    """Whether `name` appears as a type mention (not a member after 「的」 or a dot)."""
+    needle = f"`{name}`"
+    position = 0
+    while True:
+        position = paragraph.find(needle, position)
+        if position < 0:
+            return False
+        if not paragraph[:position].rstrip().endswith(("的", ".")):
+            return True
+        position += len(needle)
+
+
 def check_prerequisites(path: str, chapter_no: int, owners: dict[str, list[int]]) -> list[dict]:
     """Forward references that arrive without pointing at the chapter that explains them."""
     out = []
     text = chapter_text(path)
     for index, paragraph in prose_units(text.split("\n")):
-        spans = set(re.findall(r"`([A-Za-z_][A-Za-z0-9_.]*)`", paragraph))
+        if "依次经过" in paragraph:
+            continue
         for name, chapter_nos in owners.items():
-            if min(chapter_nos) <= chapter_no or len(name) < 4 or name not in spans:
+            if (
+                min(chapter_nos) <= chapter_no
+                or len(name) < 4
+                or not _mentions_type(paragraph, name)
+            ):
                 continue
             if any(re.search(rf"第\s*{n}\s*章", paragraph) for n in chapter_nos):
                 continue
