@@ -135,7 +135,7 @@ class LongformSectionsTest(unittest.TestCase):
         flow_text = text[start : text.index("经典设计与权衡", start)]
         trade_tail = text[text.index("经典设计与权衡") :]
         self.assertIn("本节沿 2 条代表性生产调用路径", flow_text)
-        self.assertIn("本章记录 2 条代表性生产调用路径", flow_text)
+        self.assertIn("本章选取 2 条代表性生产调用路径", flow_text)
         self.assertIn("`Command.run`", flow_text)
         self.assertIn("org/example/cli/Command.java:3", flow_text)
         self.assertIn("`Engine.start`", flow_text)
@@ -181,8 +181,8 @@ class LongformSectionsTest(unittest.TestCase):
         self.assertIn("`org.example.cli` → `org.example.core`", first)
         flow = second[second.index("关键流程与协作机制") : second.index("经典设计与权衡")]
         self.assertIn("**依赖协作关系**", flow)
-        self.assertIn("包级依赖共 1 条，与第1章所列相同，详情见第1章。", flow)
-        self.assertNotIn("按引用次数列出", flow)
+        self.assertIn("明细不在本章重复展开", flow)
+        self.assertNotIn("详情见第1章", flow)
         self.assertNotRegex(flow, r"\*\*依赖协作关系\*\*[^\n]*\n+\s*\n?\*\*流程约束与失败点\*\*")
 
     def test_flows_and_tradeoffs_use_their_own_llm_tasks_with_citation_facts(self):
@@ -272,11 +272,13 @@ class LongformSectionsTest(unittest.TestCase):
         ):
             text = self.render(packages)
         deep = text[text.index("深读要点") :]
-        self.assertIn("核心机制步骤", deep)
+        self.assertIn("核心机制事实", deep)
         self.assertIn("Engine.Commit", deep)
         self.assertIn("Engine.Rollback", deep)
-        self.assertIn("状态变化写入", deep)
-        self.assertIn("代价与边界", deep)
+        self.assertIn("状态变化", deep)
+        self.assertIn("条件分支", deep)
+        self.assertIn("恢复/清理", deep)
+        self.assertIn("源码顺序", deep)
 
     def test_empty_chapter_keeps_safe_longform_sections(self):
         text = self.render({})

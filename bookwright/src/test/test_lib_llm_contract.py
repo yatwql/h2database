@@ -215,7 +215,6 @@ class ProseContractTest(FixtureCase):
         with open(contract.ledger_path(), encoding="utf-8") as fh:
             self.assertTrue(json.loads(fh.readline())["accepted"])
 
-
     def test_rejected_response_is_saved_for_offline_replay(self):
         contract = self.module("_llm_contract")
         contract.record("lead", "prompt", "是残句。", "provider", ["subjectless sentence fragment"])
@@ -229,7 +228,10 @@ class ProseContractTest(FixtureCase):
 
     def test_offline_replay_fixture_covers_paid_failures(self):
         replay = self.module("_llm_replay")
-        self.assertEqual(replay.verify(), [])
+        first = replay.verify()
+        second = replay.verify()
+        self.assertEqual(first, [])
+        self.assertEqual(first, second)
 
     def test_accepted_response_is_saved_for_replay_corpus(self):
         contract = self.module("_llm_contract")
@@ -241,7 +243,6 @@ class ProseContractTest(FixtureCase):
         saved = os.path.join(os.path.dirname(contract.ledger_path()), accepted["response_path"])
         with open(saved, encoding="utf-8") as fh:
             self.assertEqual(fh.read(), "完整的接受稿。")
-
 
     def test_export_corpus_collects_recorded_responses_for_replay(self):
         replay = self.module("_llm_replay")
@@ -256,6 +257,7 @@ class ProseContractTest(FixtureCase):
         self.assertEqual(len(data["responses"]), 2)
         digests = {row["prompt_digest"] for row in data["responses"]}
         self.assertIn(contract.digest("prompt accepted"), digests)
+
 
 class EvidenceFaithfulnessTest(FixtureCase):
     """Replies must stay inside facts/excerpts and end as complete sentences."""
@@ -445,7 +447,9 @@ class EvidenceFaithfulnessTest(FixtureCase):
             "是键值存储层级中的容器单位。",
             "是调用方进入数据库读写路径的入口对象。",
         ):
-            self.assertEqual(contract._fragment_problems(fragment), ["contains a subjectless sentence fragment"])
+            self.assertEqual(
+                contract._fragment_problems(fragment), ["contains a subjectless sentence fragment"]
+            )
         action = contract.check(
             "architecture",
             "Engine.Start 打开入口并检查参数，随后执行调度。" * 4 + "得到 p。",
@@ -462,6 +466,115 @@ class EvidenceFaithfulnessTest(FixtureCase):
         }
         problems = contract.check("architecture", "Engine.Start 的说明停在半句，没有收尾", facts)
         self.assertTrue(any("sentence boundary" in p for p in problems), problems)
+
+    def test_mechanism_contract_rejects_truncated_quotes_wrong_chapter_counts_and_placeholders(
+        self,
+    ):
+        contract = self.module("_llm_contract")
+        facts = {
+            "symbols": "Engine.Start、Engine.write、Engine.rollback",
+            "anchors": "src/Engine.java:8",
+            "excerpts": "func (e *Engine) Start() { e.write(); e.rollback() }",
+            "foreign_symbols": "OtherUnit",
+            "counts": "paths=2；mechanisms=1；units=3；packages=2",
+            "required_facts": "Engine.Start、e.pending、Engine.rollback",
+        }
+        base = "Engine.Start 在 src/Engine.java:8 打开入口并写入状态 e.pending，随后按源码顺序调用 Engine.write 与 Engine.rollback。"
+        good = base * 10
+        problems = contract.check("mechanism", good, facts)
+        self.assertFalse(
+            [p for p in problems if "required mechanism facts" in p or "another chapter" in p],
+            problems,
+        )
+        truncated = good + "返回「未闭合引用。"
+        problems = contract.check("mechanism", truncated, facts)
+        self.assertTrue(any("unbalanced quotation marks" in p for p in problems), problems)
+        foreign = good + "这里额外调用 OtherUnit.run。"
+        problems = contract.check("mechanism", foreign, facts)
+        self.assertTrue(any("another chapter" in p for p in problems), problems)
+        conflict = good + "本章共 3 条调用路径。"
+        problems = contract.check("mechanism", conflict, facts)
+        self.assertTrue(any("count conflict" in p for p in problems), problems)
+        placeholder = good + "机制细节详见术语表。"
+        problems = contract.check("mechanism", placeholder, facts)
+        self.assertTrue(any("placeholder" in p for p in problems), problems)
+        missing = good.replace("e.pending", "状态字段")
+        problems = contract.check("mechanism", missing, facts)
+        self.assertTrue(any("required mechanism facts" in p for p in problems), problems)
+
+    def test_required_facts_match_qualified_case_and_plain_foreign_units_are_rejected(self):
+        contract = self.module("_llm_contract")
+        facts = {
+            "symbols": "Engine.Start",
+            "anchors": "src/Engine.java:8",
+            "excerpts": "func (e *Engine) Start() {}",
+            "foreign_symbols": "bucket",
+            "counts": "paths=1；mechanisms=1",
+            "required_facts": "Engine.Start、tx.Check",
+        }
+        good = (
+            "Engine.Start 在 src/Engine.java:8 是入口，调用 Tx.Check 校验状态并保持主路径连贯。" * 4
+        )
+        problems = contract.check("architecture", good, facts)
+        self.assertFalse([p for p in problems if "required mechanism facts" in p], problems)
+        foreign = good + " 本章还讨论 bucket 的读写。"
+        problems = contract.check("architecture", foreign, facts)
+        self.assertTrue(any("another chapter" in p for p in problems), problems)
+
+    def test_count_conflicts_accepts_internal_external_and_package_dependency_wording(self):
+        rules = self.module("_prose_rules")
+        counts = "packages=1；dependencies=14；dependencies_internal=2；dependencies_external=12"
+        self.assertEqual(rules.count_conflicts("本章记录 2 条项目内包依赖。", counts), [])
+        self.assertEqual(rules.count_conflicts("本章记录 12 条外部依赖。", counts), [])
+        self.assertEqual(rules.count_conflicts("本章记录 2 条包级依赖。", counts), [])
+        self.assertEqual(rules.count_conflicts("本章有 2 个包级依赖。", counts), [])
+        self.assertEqual(rules.count_conflicts("本章有 2 个包内的模块。", counts), [])
+        self.assertEqual(rules.count_conflicts("本章有 2 个包装类型。", counts), [])
+        self.assertEqual(
+            rules.count_conflicts("本章包含 2 个包的说明。", counts),
+            ["count conflict: claimed 2 for packages, facts say 1"],
+        )
+        self.assertEqual(rules.count_conflicts("本章记录 1 个包。", counts), [])
+        problems = rules.count_conflicts("本章记录 9 条项目内包依赖。", counts)
+        self.assertTrue(any("dependencies_internal" in item for item in problems), problems)
+        problems = rules.count_conflicts("本章记录 9 个包。", counts)
+        self.assertTrue(any("claimed 9 for packages" in item for item in problems), problems)
+
+    def test_counted_rejection_falls_back_and_can_be_replayed(self):
+        body = self.module("chapter_body")
+        replay = self.module("_llm_replay")
+        contract = self.module("_llm_contract")
+        facts = {
+            "symbols": "Engine.Start",
+            "anchors": "src/Engine.java:8",
+            "excerpts": "func (e *Engine) Start() {}",
+            "required_facts": "Engine.Start、e.pending",
+            "counts": "paths=1；mechanisms=1",
+        }
+        body.reset_fallback_counts()
+        invalid = "Engine.Start 说明入口但缺少必需事实：" + "说明" * 250 + "。"
+        with mock.patch("lib._llm.complete", return_value=invalid):
+            text = body.prose("mechanism", "确定性回退。", enabled=True, **facts)
+        self.assertEqual(text, "确定性回退。")
+        self.assertEqual(body.fallback_counts()["rejected"], 1)
+        with open(contract.ledger_path(), encoding="utf-8") as fh:
+            rows = [json.loads(line) for line in fh if line.strip()]
+        rejected = next(row for row in rows if row["accepted"] is False)
+        self.assertIn("required mechanism facts", " ".join(rejected["problems"]))
+        saved = os.path.join(os.path.dirname(contract.ledger_path()), rejected["response_path"])
+        self.assertTrue(os.path.isfile(saved))
+        fixture = os.path.join(self.root, "data", "replay-mechanism.json")
+        with open(fixture, "w", encoding="utf-8") as fh:
+            json.dump(
+                {"responses": [{"match": "补充状态", "response": "离线回放机制叙述。"}]},
+                fh,
+                ensure_ascii=False,
+            )
+        spec = {"replay_file": fixture}
+        first = replay.response("请补充状态并重写机制段", spec, {})
+        second = replay.response("请补充状态并重写机制段", spec, {})
+        self.assertEqual(first, second)
+        self.assertEqual(first, "离线回放机制叙述。")
 
 
 if __name__ == "__main__":

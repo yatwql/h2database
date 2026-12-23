@@ -1009,5 +1009,183 @@ class MechanismStepNarrativeTest(unittest.TestCase):
         self.assertEqual(top["sink_line"], 1)
 
 
+class MechanismFactInjectionTest(unittest.TestCase):
+    """Mechanism prompts carry complete body facts and the contract enforces coverage."""
+
+    def setUp(self) -> None:
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.root = _fixture.build_book(self.tmp.name)
+        self.chapters = _fixture.load_module(self.root, "chapters")
+        self.body = self.chapters.chapter_body
+        self.design = self.body.design_sections
+
+    def _packages(self) -> dict:
+        return {
+            "org.example": {
+                "lines": 160,
+                "files": 2,
+                "summary": "核心引擎",
+                "depends_on": {},
+                "key_classes": [
+                    {
+                        "name": "Engine",
+                        "kind": "type",
+                        "lines": 120,
+                        "public_methods": 2,
+                        "summary": "核心引擎",
+                        "rel": "Engine.java",
+                        "line": 10,
+                        "api": ["Commit", "Rollback"],
+                        "api_lines": {"Commit": 20, "Rollback": 40},
+                    },
+                    {
+                        "name": "Job",
+                        "kind": "type",
+                        "lines": 30,
+                        "public_methods": 1,
+                        "summary": "作业",
+                        "rel": "Job.java",
+                        "line": 5,
+                        "api": ["run"],
+                        "api_lines": {"run": 7},
+                    },
+                ],
+                "paths": [
+                    {
+                        "entry": "Engine.Commit",
+                        "entry_rel": "Engine.java",
+                        "entry_line": 20,
+                        "sink": "Engine.release",
+                        "sink_rel": "Engine.java",
+                        "sink_line": 60,
+                        "hops": 2,
+                        "steps": [
+                            {"call": "Engine.write", "rel": "Engine.java", "line": 22},
+                            {"call": "Engine.flush", "rel": "Engine.java", "line": 23},
+                        ],
+                    }
+                ],
+                "invariants": [
+                    {
+                        "kind": "assert",
+                        "text": "pending must drain",
+                        "rel": "Engine.java",
+                        "line": 30,
+                    }
+                ],
+                "failures": [
+                    {
+                        "type": "panic",
+                        "mode": "panic",
+                        "reason": "write failed",
+                        "rel": "Engine.java",
+                        "line": 24,
+                    }
+                ],
+            }
+        }
+
+    _BODIES = {
+        "Engine.Commit": (
+            "func (e *Engine) Commit() error {\n"
+            "  e.pending = append(e.pending, 1)\n"
+            "  if err := e.write(); err != nil { e.rollback(); return err }\n"
+            "  e.flush()\n"
+            "  return nil\n"
+            "}\n"
+        ),
+        "Engine.write": "func (e *Engine) write() error { return nil }\n",
+        "Engine.flush": "func (e *Engine) flush() error { return nil }\n",
+        "Engine.rollback": "func (e *Engine) rollback() { e.pending = nil }\n",
+        "Engine.release": "func (e *Engine) release() {}\n",
+    }
+
+    def _facts(self) -> tuple[dict, dict]:
+        packages = self._packages()
+        ordered = [("org.example", packages["org.example"])]
+        ctx = self.body._chapter_context(1, packages, ordered, 160)
+        ctx["chapter_file"] = "ch1-test.md"
+        ctx["chapter_title"] = "核心机制"
+        with mock.patch.object(
+            self.design,
+            "_method_excerpt",
+            side_effect=lambda call, _anchor: self._BODIES.get(call, ""),
+        ):
+            evidence = self.design.chapter_evidence_for(ctx, {}, lambda _unit: "")
+        return self.design._prompt_facts(ctx, evidence), evidence
+
+    def test_mechanism_prompt_injects_complete_state_branch_failure_order_and_declarations(self):
+        facts, evidence = self._facts()
+        self.assertIn("e.pending = append(e.pending, 1)", facts["state_changes"])
+        self.assertIn("err != nil", facts["branches"])
+        self.assertIn("e.rollback", facts["failure_recovery"])
+        self.assertIn("e.flush", facts["persistence_order"])
+        self.assertIn("Engine.java:10", facts["declarations"])
+        self.assertIn("e.pending", facts["required_facts"])
+        self.assertEqual(facts["counts"], design_sections_counts(evidence))
+        # The contract rejects a draft that drops a required mechanism fact.
+        contract = importlib.import_module("lib._llm_contract")
+        draft = (
+            "机制 `Engine.Commit`（`Engine.java:20`）把 `e.pending = append(e.pending, 1)` "
+            "写入状态字段 e.pending；条件 `err != nil` 成立时调用 `e.write` 并在失败分支"
+            "执行 `e.rollback` 恢复；主干按源码顺序执行 `e.flush` 持久化，声明点 `Engine` "
+            "位于 `Engine.java:10`。"
+        ) * 8
+        problems = contract.check("mechanism", draft, facts)
+        self.assertFalse([p for p in problems if "required mechanism facts" in p], problems)
+        self.assertFalse([p for p in problems if "identifiers absent" in p], problems)
+        missing = draft.replace("e.pending", "状态字段")
+        problems = contract.check("mechanism", missing, facts)
+        self.assertTrue(any("required mechanism facts" in p for p in problems), problems)
+
+    def test_offline_chapter_rebuild_uses_model_mechanism_narrative_without_step_wall(self):
+        draft = (
+            "机制 `Engine.Commit`（`Engine.java:20`）把 `e.pending = append(e.pending, 1)` "
+            "写入状态字段 e.pending；条件 `err != nil` 成立时调用 `e.write` 并在失败分支"
+            "执行 `e.rollback` 恢复；主干按源码顺序执行 `e.flush` 持久化，声明点 `Engine` "
+            "位于 `Engine.java:10`。"
+        ) * 5
+        real_prose = self.body.prose
+        captured: dict = {}
+
+        def fake_prose(kind, fallback, enabled=None, **facts):
+            if kind in ("mechanism", "architecture", "flows", "tradeoffs"):
+                if kind == "mechanism":
+                    captured.update(facts)
+                return real_prose(kind, fallback, enabled=True, **facts)
+            return fallback
+
+        with (
+            mock.patch.object(self.body, "prose", side_effect=fake_prose),
+            mock.patch.object(
+                self.design,
+                "_method_excerpt",
+                side_effect=lambda call, _anchor: self._BODIES.get(call, ""),
+            ),
+            mock.patch.object(self.design, "source_excerpt", return_value=""),
+            mock.patch("lib._llm.complete", return_value=draft),
+            mock.patch.dict(
+                self.chapters.CHAPTER_SPEC, {"ch1-test.md": [(1, "核心机制")]}, clear=True
+            ),
+        ):
+            text = self.chapters.render_chapter(
+                {"file": "ch1-test.md", "source_lines": 160, "packages": self._packages()}
+            )
+        self.assertIn("e.pending = append(e.pending, 1)", captured["state_changes"])
+        overview = text[text.index("机制总览") : text.index("经典设计与风险要点")]
+        self.assertIn("机制 Engine.Commit", overview)
+        self.assertIn("e.rollback", overview)
+        self.assertIn("e.flush", overview)
+        self.assertIn("Engine.java:10", overview)
+        self.assertNotIn("代价与边界", text)
+        self.assertNotIn("详见术语表", text)
+
+
+def design_sections_counts(evidence: dict) -> str:
+    facts = importlib.import_module("ingest.mechanism_facts")
+    return facts.counts_text(evidence)
+
+
 if __name__ == "__main__":
     unittest.main()

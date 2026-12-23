@@ -487,20 +487,14 @@ class ClassicDesignSectionTest(SectionsCase):
 
     def test_excerpt_block_reads_the_unit_file_and_first_api_line(self):
         unit = {"rel": "org/example/core/Engine0.java", "api_lines": {"start": 8}}
-        with (
-            mock.patch.object(
-                self.body.design_sections._excerpt, "first_span", return_value=(1, 10)
-            ) as span,
-            mock.patch.object(
-                self.body.design_sections._excerpt,
-                "block",
-                return_value="```java\n// Engine0.java:1-10\nclass Engine0 {}\n```",
-            ) as block,
-        ):
+        with mock.patch.object(
+            self.body.design_sections.design_excerpts,
+            "capped_block",
+            return_value="```java\n// Engine0.java:1-10\nclass Engine0 {}\n```",
+        ) as block:
             lines = self.body.design_sections.excerpt_block(unit)
-        span.assert_called_once_with("org/example/core/Engine0.java", 8)
-        block.assert_called_once_with("org/example/core/Engine0.java", 1, 10)
-        self.assertIn("// Engine0.java:1-10", lines)
+        block.assert_called_once_with("org/example/core/Engine0.java", 8)
+        self.assertIn("// Engine0.java:1-10", "\n".join(lines))
 
     def test_source_excerpt_is_fenced_and_explained_when_available(self):
         block = ["```python", "// Engine0.java:8-10", "class Engine0:", "    pass", "```"]

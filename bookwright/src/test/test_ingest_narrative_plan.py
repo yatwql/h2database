@@ -585,5 +585,73 @@ class NarrativeFiguresTest(unittest.TestCase):
         self.assertIn("tx.rollback", branch_part)
 
 
+class NarrativeSelectorIsolationTest(unittest.TestCase):
+    def test_selected_files_scope_units_paths_and_fact_rows(self):
+        packages = _packages()
+        core = packages["core"]
+        core["selected_files"] = ["engine.go"]
+        core["invariants"].append(
+            {"kind": "assert", "text": "state rule", "rel": "state.go", "line": 31}
+        )
+        core["failures"].append(
+            {"type": "panic", "reason": "state failure", "rel": "state.go", "line": 32}
+        )
+        core["paths"].append(
+            {
+                "entry": "State.flush",
+                "entry_rel": "state.go",
+                "entry_anchor": "state.go:40",
+                "sink": "State.close",
+                "sink_rel": "state.go",
+                "sink_anchor": "state.go:50",
+                "hops": 1,
+                "steps": [],
+            }
+        )
+        plan = narrative_plan.build_narrative_plan({"core": core})
+        mechanisms = plan["mechanisms"]
+        self.assertTrue(mechanisms)
+        self.assertTrue(all(item["name"] == "Commit" for item in mechanisms))
+        paths = [row for item in mechanisms for row in item["paths"]]
+        self.assertTrue(all(row.get("entry_rel") == "engine.go" for row in paths))
+        self.assertFalse(any("State.flush" in str(row.get("entry")) for row in paths))
+        structure = next(row for row in plan["diagrams"] if row["kind"] == "structure")
+        labels = {str(node["label"]) for node in structure["nodes"]}
+        self.assertIn("Engine", labels)
+        self.assertNotIn("State", labels)
+
+    def test_inbound_out_of_scope_paths_are_dropped_and_explicit_paths_are_deduped(self):
+        packages = _packages()
+        core = packages["core"]
+        core["selected_files"] = ["engine.go"]
+        core["paths"].append(
+            {
+                "entry": "Other.run",
+                "entry_rel": "other.go",
+                "entry_anchor": "other.go:5",
+                "sink": "Engine.flush",
+                "sink_rel": "engine.go",
+                "sink_anchor": "engine.go:80",
+                "hops": 1,
+                "steps": [],
+            }
+        )
+        owned = [row for row in core["paths"] if row.get("entry_rel") == "engine.go"]
+        plain = narrative_plan.build_narrative_plan({"core": core})
+        shared = narrative_plan.build_narrative_plan({"core": core}, paths=owned)
+
+        def rows(plan: dict) -> list[tuple]:
+            return sorted(
+                (row.get("entry"), row.get("entry_rel"), row.get("sink"), row.get("sink_rel"))
+                for item in plan["mechanisms"]
+                for row in item["paths"]
+            )
+
+        self.assertEqual(rows(plain), rows(shared))
+        self.assertTrue(rows(plain))
+        self.assertTrue(all(row[1] == "engine.go" for row in rows(plain)))
+        self.assertFalse(any(row[0] == "Other.run" for row in rows(plain)))
+
+
 if __name__ == "__main__":
     unittest.main()

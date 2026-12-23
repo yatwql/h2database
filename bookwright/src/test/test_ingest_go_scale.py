@@ -56,24 +56,24 @@ class GoScaleAndTestExclusionTest(unittest.TestCase):
 
     def test_production_files_and_totals_exclude_test_files(self):
         totals = self.inventory["totals"]
-        self.assertEqual(totals, {"packages": 2, "files": 3, "lines": 20})
+        self.assertEqual(totals, {"packages": 2, "files": 3, "lines": 17})
         self.assertEqual(self.inventory["test_totals"], {"files": 2, "lines": 12})
         self.assertEqual(
             {
                 name: (info["files"], info["lines"])
                 for name, info in self.inventory["packages"].items()
             },
-            {"pkg": (2, 12), "cmd/tool": (1, 8)},
+            {"pkg": (2, 10), "cmd/tool": (1, 7)},
         )
         for name, info in self.inventory["packages"].items():
             self.assertNotIn("testing", info["depends_on"], name)
 
     def test_real_file_lines_are_recorded_separately_from_unit_spans(self):
         pkg = self.inventory["packages"]["pkg"]
-        self.assertEqual(pkg["file_lines"], {"pkg/app.go": 8, "pkg/helper.go": 4})
+        self.assertEqual(pkg["file_lines"], {"pkg/app.go": 7, "pkg/helper.go": 3})
         self.assertEqual(pkg["files"], 2)
         self.assertEqual(
-            self.inventory["packages"]["cmd/tool"]["file_lines"], {"cmd/tool/main.go": 8}
+            self.inventory["packages"]["cmd/tool"]["file_lines"], {"cmd/tool/main.go": 7}
         )
 
     def test_method_lines_and_unit_declaration_lines_stay_distinct(self):
@@ -155,7 +155,7 @@ class GoScaleAndTestExclusionTest(unittest.TestCase):
         }
         fig = architecture.architecture_figure(packages, width=100)
         text = "\n".join(fig.ascii)
-        self.assertIn("8 行（文件）", text)
+        self.assertIn("7 行（文件）", text)
         self.assertIn("外部依赖（pkg 引用的标准库/第三方包）", text)
         self.assertIn("项目内依赖", "\n".join(fig.ascii)) if False else None
 

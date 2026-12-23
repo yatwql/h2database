@@ -440,7 +440,7 @@ class LanguageInventoryGoldenTest(unittest.TestCase):
                         if filename.endswith(suffixes):
                             files += 1
                             with open(os.path.join(dirpath, filename), encoding="utf-8") as fh:
-                                lines += fh.read().count("\n") + 1
+                                lines += max(1, len(fh.read().splitlines()))
                 totals = self.load_golden(name)["totals"]
                 self.assertEqual(totals["files"], files, name)
                 self.assertEqual(totals["lines"], lines, name)

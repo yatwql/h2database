@@ -8,6 +8,7 @@ fixture chapter reaches on its own.
 
 from __future__ import annotations
 
+import contextlib
 import os
 import tempfile
 import unittest
@@ -747,3 +748,119 @@ class LeadSectionEdgesTest(unittest.TestCase):
             self.lead._glossary, "aliases", return_value={"多版本映射": "MVMap"}
         ):
             self.assertEqual(self.lead.term_pair("MVMap"), "多版本映射（MVMap）")
+
+
+class ChapterUnitIsolationTest(SectionsCase):
+    """A shared package split by unit selector keeps other units out of the evidence."""
+
+    def _shared_package(self) -> dict:
+        return {
+            "lines": 240,
+            "files": 2,
+            "summary": "共享包",
+            "key_classes": [
+                {
+                    "name": "Engine",
+                    "kind": "type",
+                    "lines": 120,
+                    "public_methods": 2,
+                    "summary": "引擎",
+                    "rel": "Engine.java",
+                    "line": 10,
+                    "api": ["Commit"],
+                    "api_lines": {"Commit": 20},
+                },
+                {
+                    "name": "Job",
+                    "kind": "type",
+                    "lines": 90,
+                    "public_methods": 1,
+                    "summary": "作业",
+                    "rel": "Job.java",
+                    "line": 8,
+                    "api": ["run"],
+                    "api_lines": {"run": 12},
+                },
+            ],
+            "paths": [
+                {
+                    "entry": "Engine.Commit",
+                    "entry_rel": "Engine.java",
+                    "entry_line": 20,
+                    "sink": "Engine.write",
+                    "sink_rel": "Engine.java",
+                    "sink_line": 30,
+                    "hops": 1,
+                    "steps": [],
+                },
+                {
+                    "entry": "Job.run",
+                    "entry_rel": "Job.java",
+                    "entry_line": 12,
+                    "sink": "Job.finish",
+                    "sink_rel": "Job.java",
+                    "sink_line": 20,
+                    "hops": 1,
+                    "steps": [],
+                },
+                {
+                    "entry": "Job.run",
+                    "entry_rel": "Job.java",
+                    "entry_line": 12,
+                    "sink": "Engine.write",
+                    "sink_rel": "Engine.java",
+                    "sink_line": 30,
+                    "hops": 1,
+                    "steps": [],
+                },
+            ],
+            "invariants": [
+                {"kind": "assert", "text": "engine rule", "rel": "Engine.java", "line": 25},
+                {"kind": "assert", "text": "job rule", "rel": "Job.java", "line": 15},
+            ],
+            "failures": [
+                {"type": "panic", "reason": "engine fail", "rel": "Engine.java", "line": 26},
+                {"type": "panic", "reason": "job fail", "rel": "Job.java", "line": 16},
+            ],
+            "selected_files": ["Engine.java", "Job.java"],
+        }
+
+    def test_unit_selector_filters_units_paths_mechanisms_and_facts(self):
+        packages = {"org.example": self._shared_package()}
+        ctx = self.ctx(1, packages)
+        ctx["chapter_file"] = "ch1-test.md"
+        configs = [
+            self.body.design_sections._config,
+            self.body.design_sections.design_fallbacks._config,
+        ]
+        mapping = {
+            "ch1-test.md": ["org.example@Engine"],
+            "ch2-test.md": ["org.example@Job"],
+        }
+        numbering = {"ch1-test.md": [1], "ch2-test.md": [2]}
+        patches = [
+            mock.patch.object(config, attr, return_value=value)
+            for config in configs
+            for attr, value in (("chapter_packages", mapping), ("chapter_numbering", numbering))
+        ]
+        with contextlib.ExitStack() as stack:
+            for patch in patches:
+                stack.enter_context(patch)
+            evidence = self.body.design_sections.chapter_evidence_for(ctx, {}, lambda _u: "")
+            facts = self.body.design_sections._prompt_facts(ctx, evidence)
+        self.assertEqual([unit["name"] for unit in evidence["units"]], ["Engine"])
+        self.assertEqual([row["entry"] for row in evidence["paths"]], ["Engine.Commit"])
+        self.assertEqual(len(evidence["inbound_paths"]), 1)
+        self.assertEqual(evidence["inbound_paths"][0]["entry"], "Job.run")
+        self.assertTrue(evidence["inbound_paths"][0]["inbound"])
+        self.assertEqual([row["text"] for row in evidence["invariants"]], ["engine rule"])
+        self.assertEqual([row["reason"] for row in evidence["failures"]], ["engine fail"])
+        self.assertTrue(evidence["mechanisms"])
+        self.assertNotIn("Job", evidence["symbols"])
+        core_symbols = [row["symbol"] for row in evidence["core_mechanisms"]]
+        self.assertTrue(core_symbols)
+        self.assertFalse(any("Job" in symbol for symbol in core_symbols), core_symbols)
+        self.assertNotIn("Job", facts["state_changes"])
+        self.assertIn("Job", facts["foreign_symbols"])
+        self.assertIn("engine rule", facts["invariants"])
+        self.assertNotIn("job rule", facts["invariants"])

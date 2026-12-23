@@ -640,6 +640,39 @@ class AnalyzeReportTest(unittest.TestCase):
         self.assertEqual(code, 1)
         self.assertNotIn(self.actions.VOLUME_SCRIPT, [call[0] for call in calls])
 
+    def test_chapter_analysis_runs_only_the_target_chapter(self):
+        calls = []
+
+        def fake_run(script, *args):
+            calls.append((script, args))
+            return 0, "ok"
+
+        with (
+            mock.patch.object(self.actions, "_run", side_effect=fake_run),
+            mock.patch.object(self.actions._llm, "summary_line", return_value=""),
+            mock.patch.object(self.actions._llm, "budget_line", return_value=""),
+        ):
+            code, text = self.actions.analyze(chapter="ch2-test.md")
+        self.assertEqual(code, 0, text)
+        self.assertEqual([call[0] for call in calls], ["ingest/chapters.py"])
+        self.assertIn("--only", calls[0][1])
+        self.assertIn("ch2-test.md", calls[0][1])
+        self.assertIn("--force", calls[0][1])
+        calls.clear()
+        with (
+            mock.patch.object(self.actions, "_run", side_effect=fake_run),
+            mock.patch.object(self.actions._llm, "summary_line", return_value=""),
+            mock.patch.object(self.actions._llm, "budget_line", return_value=""),
+        ):
+            llm_code, llm_text = self.actions.analyze(use_llm=True, chapter="ch2-test.md")
+        self.assertEqual(llm_code, 0, llm_text)
+        self.assertEqual([call[0] for call in calls], ["ingest/chapters.py"])
+        self.assertEqual(calls[0][1], ("--llm", "--only", "ch2-test.md", "--force"))
+        with mock.patch.object(self.actions, "_run", side_effect=fake_run):
+            bad_code, bad_text = self.actions.analyze(chapter="missing.md")
+        self.assertEqual(bad_code, 2)
+        self.assertIn("unknown chapter", bad_text)
+
 
 class DispatchRoutingTest(unittest.TestCase):
     """Every action name reaches its handler; the report actions share one path."""

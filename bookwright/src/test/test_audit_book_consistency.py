@@ -820,6 +820,21 @@ class BookConsistencyTest(Base):
         ]
         self.assertTrue(any("pgids" in message for message in messages), messages)
 
+    def test_wrapped_public_count_keeps_its_unit_and_ignores_file_tokens(self) -> None:
+        self.setup_clean()
+        inventory = _inventory()
+        inventory["packages"]["bolt"]["classes"].append(_unit("bucket", 4, [], public=False))
+        self.put("data/state/source-inventory.json", json.dumps(inventory))
+        text = _chapter_1().replace(
+            "## 1.4 本章小结",
+            "## 1.4 本章小结\n\nDB（DB.go:1）以 60 行、\n2 个公开入口承载状态。"
+            "bucket（bucket.go:1）以 4 行承载磁盘表示，公开入口为 0 个。",
+        )
+        self.put("data/manuscript/ch1-test.md", text)
+        code, report = self.report()
+        self.assertEqual(code, 0, report["violations"])
+        self.assertNotIn("unit-public-count", {item["code"] for item in report["violations"]})
+
     def test_cross_chapter_ownership_claim_fails_against_declared_unit_owner(self) -> None:
         self.setup_clean()
         outline = {

@@ -31,7 +31,7 @@
      "file": "Widget.kt",
      "kind": "type",
      "line": 8,
-     "lines": 26,
+     "lines": 25,
      "name": "Widget",
      "public": true,
      "public_methods": 6,
@@ -58,7 +58,7 @@
      "file": "Widget.kt",
      "kind": "type",
      "line": 21,
-     "lines": 26,
+     "lines": 25,
      "name": "Registry",
      "public": true,
      "public_methods": 6,
@@ -79,7 +79,7 @@
     }
    ],
    "file_lines": {
-    "src/main/kotlin/com/example/Widget.kt": 26
+    "src/main/kotlin/com/example/Widget.kt": 25
    },
    "files": 1,
    "invariants": [
@@ -96,7 +96,7 @@
      "text": "name.isNotEmpty()"
     }
    ],
-   "lines": 26,
+   "lines": 25,
    "path": "src/main/kotlin/com/example",
    "paths": [
     {
@@ -130,7 +130,7 @@
  },
  "totals": {
   "files": 1,
-  "lines": 26,
+  "lines": 25,
   "packages": 1
  }
 }

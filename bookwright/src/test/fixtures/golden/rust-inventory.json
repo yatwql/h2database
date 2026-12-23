@@ -136,8 +136,8 @@
     }
    ],
    "file_lines": {
-    "src/core.rs": 34,
-    "src/lib.rs": 19
+    "src/core.rs": 33,
+    "src/lib.rs": 18
    },
    "files": 2,
    "invariants": [
@@ -160,7 +160,7 @@
      "text": "true"
     }
    ],
-   "lines": 53,
+   "lines": 51,
    "path": "src",
    "paths": [
     {
@@ -238,11 +238,11 @@
    },
    "failures": [],
    "file_lines": {
-    "src/api/mod.rs": 4
+    "src/api/mod.rs": 3
    },
    "files": 1,
    "invariants": [],
-   "lines": 4,
+   "lines": 3,
    "path": "src/api",
    "paths": [],
    "public_classes": [],
@@ -255,7 +255,7 @@
  },
  "totals": {
   "files": 3,
-  "lines": 57,
+  "lines": 54,
   "packages": 2
  }
 }

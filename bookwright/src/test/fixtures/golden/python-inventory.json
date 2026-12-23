@@ -51,12 +51,12 @@
    },
    "failures": [],
    "file_lines": {
-    "pkg/__init__.py": 2,
-    "pkg/widget.py": 27
+    "pkg/__init__.py": 1,
+    "pkg/widget.py": 26
    },
    "files": 2,
    "invariants": [],
-   "lines": 29,
+   "lines": 27,
    "path": "pkg",
    "paths": [],
    "public_classes": [
@@ -149,8 +149,8 @@
     }
    ],
    "file_lines": {
-    "pkg/core/__init__.py": 2,
-    "pkg/core/engine.py": 28
+    "pkg/core/__init__.py": 1,
+    "pkg/core/engine.py": 27
    },
    "files": 2,
    "invariants": [
@@ -167,7 +167,7 @@
      "text": "Engine must never run twice."
     }
    ],
-   "lines": 30,
+   "lines": 28,
    "path": "pkg/core",
    "paths": [
     {
@@ -203,7 +203,7 @@
  },
  "totals": {
   "files": 4,
-  "lines": 59,
+  "lines": 55,
   "packages": 2
  }
 }

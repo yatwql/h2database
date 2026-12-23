@@ -23,7 +23,7 @@
      "file": "Widget.java",
      "kind": "type",
      "line": 6,
-     "lines": 21,
+     "lines": 20,
      "name": "Widget",
      "public": true,
      "public_methods": 2,
@@ -42,7 +42,7 @@
      "file": "Policy.java",
      "kind": "type",
      "line": 6,
-     "lines": 20,
+     "lines": 19,
      "name": "Policy",
      "public": true,
      "public_methods": 2,
@@ -53,13 +53,13 @@
    "depends_on": {},
    "failures": [],
    "file_lines": {
-    "org/example/Policy.java": 20,
-    "org/example/Widget.java": 21,
-    "org/example/package-info.java": 5
+    "org/example/Policy.java": 19,
+    "org/example/Widget.java": 20,
+    "org/example/package-info.java": 4
    },
    "files": 3,
    "invariants": [],
-   "lines": 46,
+   "lines": 43,
    "path": "org/example",
    "paths": [
     {
@@ -94,7 +94,7 @@
      "file": "Engine.java",
      "kind": "type",
      "line": 8,
-     "lines": 17,
+     "lines": 16,
      "name": "Engine",
      "public": true,
      "public_methods": 2,
@@ -107,12 +107,12 @@
    },
    "failures": [],
    "file_lines": {
-    "org/example/core/Engine.java": 17,
-    "org/example/core/package-info.java": 5
+    "org/example/core/Engine.java": 16,
+    "org/example/core/package-info.java": 4
    },
    "files": 2,
    "invariants": [],
-   "lines": 22,
+   "lines": 20,
    "path": "org/example/core",
    "paths": [
     {
@@ -145,7 +145,7 @@
  },
  "totals": {
   "files": 5,
-  "lines": 68,
+  "lines": 63,
   "packages": 2
  }
 }

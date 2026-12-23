@@ -28,11 +28,11 @@
    "depends_on": {},
    "failures": [],
    "file_lines": {
-    "include/common.h": 8
+    "include/common.h": 7
    },
    "files": 1,
    "invariants": [],
-   "lines": 8,
+   "lines": 7,
    "path": "include",
    "paths": [],
    "public_classes": [
@@ -120,8 +120,8 @@
     }
    ],
    "file_lines": {
-    "src/widget.c": 21,
-    "src/widget.h": 23
+    "src/widget.c": 20,
+    "src/widget.h": 22
    },
    "files": 2,
    "invariants": [
@@ -138,7 +138,7 @@
      "text": "out != 0"
     }
    ],
-   "lines": 44,
+   "lines": 42,
    "path": "src",
    "paths": [
     {
@@ -191,11 +191,11 @@
    },
    "failures": [],
    "file_lines": {
-    "tools/run.c": 9
+    "tools/run.c": 8
    },
    "files": 1,
    "invariants": [],
-   "lines": 9,
+   "lines": 8,
    "path": "tools",
    "paths": [
     {
@@ -228,7 +228,7 @@
  },
  "totals": {
   "files": 4,
-  "lines": 61,
+  "lines": 57,
   "packages": 3
  }
 }

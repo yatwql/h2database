@@ -68,7 +68,7 @@ class PythonAnalyzerTest(unittest.TestCase):
         path = self.write("pkg/broken.py", "def broken(:\n")
         module = self.analyzer.parse(path)
         self.assertEqual(module.package, "unparsed")
-        self.assertEqual(module.lines, 2)
+        self.assertEqual(module.lines, 1)
 
     def test_package_name_follows_the_directory(self):
         path = self.write("pkg/sub/mod.py", '"""d"""\n')

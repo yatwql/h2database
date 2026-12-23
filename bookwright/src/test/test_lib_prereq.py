@@ -38,6 +38,15 @@ class SignpostTest(unittest.TestCase):
         self.assertNotIn("`Hero`（", out)
         self.assertEqual(_prereq.signpost_text(out, 1, owners), out)
 
+    def test_member_references_after_de_or_dot_are_not_tagged_as_foreign_type(self):
+        owners = {"page": [5], "Cursor": [4], "Widget": [3]}
+        text = "落点为 `DB` 的 `page`。另及 `Bucket` 的 `Cursor`；并提及 `Widget`。"
+        out = _prereq.signpost_text(text, 1, owners)
+        self.assertIn("`DB` 的 `page`。", out)
+        self.assertNotIn("`page`（第5章）", out)
+        self.assertNotIn("`Cursor`（第4章）", out)
+        self.assertIn("`Widget`（第3章）", out)
+
     def test_existing_signpost_is_left_alone(self):
         owners = {"Widget": [3]}
         text = "第3章已经介绍 `Widget`，这里再引用一次。"

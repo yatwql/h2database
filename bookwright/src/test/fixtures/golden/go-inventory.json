@@ -22,6 +22,9 @@
      "kind": "type",
      "line": 9,
      "lines": 4,
+     "method_lines": {
+      "Render": 15
+     },
      "name": "Widget",
      "public": true,
      "public_methods": 1,
@@ -73,7 +76,7 @@
     }
    ],
    "file_lines": {
-    "pkg/widget/widget.go": 22
+    "pkg/widget/widget.go": 21
    },
    "files": 1,
    "invariants": [
@@ -84,7 +87,7 @@
      "text": "Widget must never be nil."
     }
    ],
-   "lines": 22,
+   "lines": 21,
    "path": "pkg/widget",
    "paths": [],
    "public_classes": [
@@ -100,7 +103,7 @@
  },
  "totals": {
   "files": 1,
-  "lines": 22,
+  "lines": 21,
   "packages": 1
  }
 }

@@ -8,6 +8,7 @@ import os
 import tempfile
 import types
 import unittest
+from unittest import mock
 
 import _fixture
 
@@ -404,6 +405,51 @@ class BookBenchmarkTest(unittest.TestCase):
         self.assertIn("invalid JSON", gate["payload_error"])
         self.assertIn("invalid JSON", gate["summary"])
         self.assertEqual(gate["findings"], [gate["payload_error"]])
+
+    def test_chapter_flag_scopes_preparation_and_validates_the_name(self):
+        module = _fixture.load_module(self.root, "book_benchmark", sub="core")
+        args = module._parser().parse_args(
+            ["--book", self.root, "--chapter", "ch2-test.md", "--generate", "deterministic"]
+        )
+        captured: list[list[str]] = []
+
+        def fake_prep(step, command, _root):
+            captured.append(list(command))
+            return {"step": step, "ok": True, "exit_code": 0, "summary": "ok"}
+
+        with mock.patch.object(module, "_prep_step", side_effect=fake_prep):
+            module._prepare(args, self.root, [])
+        self.assertEqual(len(captured), 1)
+        self.assertIn("--chapter", captured[0])
+        self.assertIn("ch2-test.md", captured[0])
+        out = os.path.join(self.tmp.name, "scoped.json")
+        code, text = _fixture.run_inproc(
+            self.root,
+            "core/book_benchmark.py",
+            "--book",
+            self.root,
+            "--chapter",
+            "nope.md",
+            "--out",
+            out,
+        )
+        self.assertEqual(code, 2)
+        self.assertIn("unknown chapter", text)
+        self.assertFalse(os.path.exists(out))
+        code, text = _fixture.run_inproc(
+            self.root,
+            "core/book_benchmark.py",
+            "--book",
+            self.root,
+            "--chapter",
+            "ch2-test.md",
+            "--out",
+            out,
+        )
+        self.assertIn(code, (0, 1), text)
+        with open(out, encoding="utf-8") as handle:
+            payload = json.load(handle)
+        self.assertEqual(payload["protocol"]["chapter"], "ch2-test.md")
 
     def test_language_detection_orders_by_file_count(self):
         module = _fixture.load_module(self.root, "book_benchmark", sub="core")

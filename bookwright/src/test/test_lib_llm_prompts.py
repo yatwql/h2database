@@ -138,6 +138,13 @@ class ShippedReviewPromptTest(FixtureCase):
             "symbols": "Engine.start",
             "anchors": "org/x/Engine.java:8",
             "excerpts": "class Engine {}",
+            "counts": "paths=1；units=1",
+            "state_changes": "Engine.pending = true（Engine.java:12）",
+            "branches": "if Engine.pending（Engine.java:14）",
+            "failure_recovery": "panic @ Engine.java:20",
+            "persistence_order": "Engine.start → Engine.flush",
+            "declarations": "`Engine` 声明于 `org/x/Engine.java:8`",
+            "inbound": "`Caller.run` → `Engine.start`（跨单元被调）",
         }
         with mock.patch("lib._config.current", return_value=book):
             rendered = module.render("architecture", facts)
@@ -167,6 +174,13 @@ class ShippedReviewPromptTest(FixtureCase):
             "symbols": "Engine.start",
             "anchors": "org/x/Engine.java:8",
             "excerpts": "class Engine {}",
+            "counts": "paths=1；units=1",
+            "state_changes": "Engine.pending = true（Engine.java:12）",
+            "branches": "if Engine.pending（Engine.java:14）",
+            "failure_recovery": "panic @ Engine.java:20",
+            "persistence_order": "Engine.start → Engine.flush",
+            "declarations": "`Engine` 声明于 `org/x/Engine.java:8`",
+            "inbound": "`Caller.run` → `Engine.start`（跨单元被调）",
         }
         with mock.patch("lib._config.current", return_value=book):
             for kind in ("flows", "tradeoffs"):
@@ -199,7 +213,6 @@ class ShippedReviewPromptTest(FixtureCase):
             self.assertIn(phrase, plan)
         self.assertIn('{"slug":"chap1"', plan)
 
-
     def test_generation_prompts_share_contract_guardrails(self):
         root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
         with open(os.path.join(root, "data", "language", "zh.json"), encoding="utf-8") as handle:
@@ -207,6 +220,10 @@ class ShippedReviewPromptTest(FixtureCase):
         for key in ("lead", "summary", "section", "architecture", "flows", "tradeoffs"):
             self.assertIn("不得写无主语残句", lang["prompts"][key], key)
             self.assertIn("占位标识符", lang["prompts"][key], key)
+        for key in ("architecture", "flows", "tradeoffs"):
+            self.assertIn("{required_facts}", lang["prompts"][key], key)
+        self.assertIn("{chapter}", lang["prompts"]["summary"])
+        self.assertIn("{units}", lang["prompts"]["summary"])
 
 
 if __name__ == "__main__":

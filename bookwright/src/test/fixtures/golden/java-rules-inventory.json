@@ -23,7 +23,7 @@
      "file": "Store.java",
      "kind": "type",
      "line": 4,
-     "lines": 20,
+     "lines": 19,
      "name": "Store",
      "public": true,
      "public_methods": 2,
@@ -40,7 +40,7 @@
      "file": "Helper.java",
      "kind": "type",
      "line": 4,
-     "lines": 12,
+     "lines": 11,
      "name": "Helper",
      "public": true,
      "public_methods": 1,
@@ -59,8 +59,8 @@
     }
    ],
    "file_lines": {
-    "org/example/Helper.java": 12,
-    "org/example/Store.java": 20
+    "org/example/Helper.java": 11,
+    "org/example/Store.java": 19
    },
    "files": 2,
    "invariants": [
@@ -77,7 +77,7 @@
      "text": "value != null — \"value required\""
     }
    ],
-   "lines": 32,
+   "lines": 30,
    "path": "org/example",
    "paths": [
     {
@@ -111,7 +111,7 @@
  },
  "totals": {
   "files": 2,
-  "lines": 32,
+  "lines": 30,
   "packages": 1
  }
 }

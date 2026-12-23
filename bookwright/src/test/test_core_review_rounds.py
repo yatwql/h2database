@@ -230,6 +230,24 @@ class ReviewRoundsTest(unittest.TestCase):
         self.assertEqual(report["errors"][0]["lens"], "technical")
         self.assertIn("finding objects", report["errors"][0]["reason"])
 
+    def test_dropped_review_quote_is_a_review_row_and_does_not_block_a_later_run(self):
+        from lib import _runscope
+
+        ledger = os.path.join(self.tmp.name, "run.jsonl")
+        with mock.patch.dict(os.environ, {"BOOK_RUN_LEDGER": ledger}):
+            code, out, err, _calls = self.run_rounds(
+                "--chapter",
+                "ch1-test.md",
+                replies=[_reply([FINDING_A, INVENTED]), _reply([]), _reply([])],
+            )
+        self.assertEqual(code, 0, err or out[-300:])
+        with open(ledger, encoding="utf-8") as fh:
+            rows = [json.loads(line) for line in fh if line.strip()]
+        self.assertEqual(len(rows), 3)
+        self.assertTrue(all(row["kind"] == "review" for row in rows))
+        self.assertEqual([row["accepted"] for row in rows], [False, True, True])
+        self.assertEqual(_runscope.prior_failure(rows), "")
+
     def test_usage_errors_are_reported_as_exit_two(self):
         cases = (
             ("--lens", "nope"),

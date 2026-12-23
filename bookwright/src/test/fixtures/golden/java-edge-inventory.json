@@ -27,7 +27,7 @@
      "file": "Edge.java",
      "kind": "type",
      "line": 6,
-     "lines": 49,
+     "lines": 48,
      "name": "Edge",
      "public": true,
      "public_methods": 4,
@@ -53,8 +53,8 @@
     }
    ],
    "file_lines": {
-    "org/example/Edge.java": 49,
-    "org/example/package-info.java": 5
+    "org/example/Edge.java": 48,
+    "org/example/package-info.java": 4
    },
    "files": 2,
    "invariants": [
@@ -83,7 +83,7 @@
      "text": "Edge package docs that must speak for the package."
     }
    ],
-   "lines": 54,
+   "lines": 52,
    "path": "org/example",
    "paths": [
     {
@@ -116,7 +116,7 @@
  },
  "totals": {
   "files": 2,
-  "lines": 54,
+  "lines": 52,
   "packages": 1
  }
 }
