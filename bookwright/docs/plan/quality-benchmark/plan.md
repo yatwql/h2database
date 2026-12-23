@@ -16,6 +16,10 @@
 
 人工盲评分两级口径（`docs/managements/benchmark-rubric.md` §1.2、§5）：单章诊断由 `audit/review_packet.py --chapter <章节文件>` 生成自包含只读评审包（目标章、书末术语表、被引用章节快照、书级地图/目录、坐标源码快照，不读基准报告/自动分/他评），只作快速迭代，不设 ≥80 门槛、不替代整书终验；整书最终验收以 ≥80 为唯一总分门槛。单章复核与可比基线记录见 `docs/plan/single-chapter-pilot-protocol/README.md`。
 
+## 当前读数
+
+活动书 `boltdb-source-code-analysis` 确定性冒烟基准（`--generate none`，零付费）：`data/tmp/benchmarks/plan118-boltdb-det.json`，`book_score` 100.0/100、覆盖 100%、门禁 12/12。
+
 ## 当前语料
 
 固定语料覆盖 BoltDB、C、Rust（toydb）、Python（retype）、H2 脚手架、caddy/prometheus/gson/commons-lang/fastapi/django、SkyWalking 与工具链自身 `src/python`；确定性读数以 `data/tmp/benchmarks/` 当前报告为准，SkyWalking 完整复跑归 `plan-120`，工具链自身语料归 `plan-121`。
