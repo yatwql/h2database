@@ -6,7 +6,7 @@
 
 - 运行目录：`data/tmp/plan144-controlled-ch3-r3/`（`ledger.jsonl`、`report.json`、`benchmark.json`）。
 - 响应原文：`books/boltdb-source-code-analysis/state/llm-rejected/`；用量：`state/llm-usage.jsonl`。
-- 分类工具：`src/python/audit/failure_taxonomy.py`；脱敏夹具与回归：`src/test/fixtures/failure_taxonomy/samples.json`、`src/test/test_audit_failure_taxonomy.py`。
+- 分类工具：`src/python/audit/failure_taxonomy.py`；脱敏夹具与回归：`src/test/test_audit_failure_taxonomy.py`（内嵌脱敏夹具）、`src/test/test_audit_failure_taxonomy.py`。
 
 ## 分类结果（5 份拒收）
 
