@@ -15,16 +15,16 @@
 
 ## 当前语料
 
-固定语料覆盖 BoltDB、C、Rust（toydb）、Python（retype）、H2 脚手架、caddy/prometheus/gson/commons-lang/fastapi/django、SkyWalking 与工具链自身 `src/python`；确定性读数以 `data/tmp/benchmarks/` 最新报告为准，SkyWalking 完整复跑归 `plan-120`，工具链自身语料归 `plan-121`。
+固定语料覆盖 BoltDB、C、Rust（toydb）、Python（retype）、H2 脚手架、caddy/prometheus/gson/commons-lang/fastapi/django、SkyWalking 与工具链自身 `src/python`；确定性读数以 `data/tmp/benchmarks/` 当前报告为准，SkyWalking 完整复跑归 `plan-120`，工具链自身语料归 `plan-121`。
 
 ## 当前缺口
 
-- 两次完整 LLM 复跑与独立盲评（`plan-128`）待执行；单章试点测量协议/评审包自包含归 `plan-143`，单章付费作用域/预算闸门归 `plan-144`，本项只维护整书基准尺子口径。
+- 完整 LLM 复跑与独立盲评（`plan-128`）待执行；单章测量协议/评审包自包含归 `plan-143`，单章付费作用域/预算闸门归 `plan-144`，本项只维护整书基准尺子口径。
 - Python 真实树 2 章与 `src.test` 摘要污染；C/Rust 调用边；SkyWalking 完整复跑；工具链自身单章 `crossrefs`；H2 长句评估。
 
 ## 验收
 
-基准协议与评分表可复跑，语料只落 `data/tmp/`；多语言语料自动产出 `book_score`/覆盖/门禁/成本报告并可比；BoltDB/H2 对照有最新读数、缺口与工具链修复记录；重复实验质量读数稳定且回归测试绿。
+基准协议与评分表可复跑，语料只落 `data/tmp/`；多语言语料自动产出 `book_score`/覆盖/门禁/成本报告并可比；BoltDB/H2 对照有当前读数、缺口与工具链修复记录；重复实验质量读数稳定且回归测试绿。
 
 ## 事实位
 

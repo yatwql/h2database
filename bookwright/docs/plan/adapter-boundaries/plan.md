@@ -28,7 +28,7 @@ Rust 调用提取覆盖路径限定关联调用、模块限定函数与 turbofis
 ## 验证记录
 
 - 聚焦单测（在 `bookwright/` 目录执行）：`.venv/bin/python -m pytest -q src/test/test_languages.py src/test/test_language_inventory_golden.py src/test/test_language_syntax.py src/test/test_language_base_extra.py` → `188 passed, 223 subtests passed`。
-- 真实语料基准：适配器边界修复后尚未重跑；重跑入口 `src/python/core/book_benchmark.py`（确定性模式，无付费 LLM），真实源树路径见 `data/tmp/bench-corpora/provenance.json`、`data/tmp/c`、`data/tmp/rust`。
+- 真实语料基准：当前版本尚未重跑；重跑入口 `src/python/core/book_benchmark.py`（确定性模式，无付费 LLM），真实源树路径见 `data/tmp/bench-corpora/provenance.json`、`data/tmp/c`、`data/tmp/rust`。
 
 ## 动作
 

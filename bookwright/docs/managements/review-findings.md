@@ -35,9 +35,9 @@
 
 | # | 问题 | 修复方向 | 依据 | 状态 |
 | --- | --- | --- | --- | --- |
-| rf-452 | 双盲评审（63.2/65.3）指出核心机制仍以清单/表项为主，未解释双 meta 校验与交替写、inline bucket、页字节布局、split/rebalance、freelist.release 生命周期与 rwlock/mmap 并发一致性；现有机制深度门禁只验证入口名+动作词，未能判出解释深度不足 | 机制深度门禁按实际状态变化/分支/算法步骤与关键机制覆盖校验，生成器补机制正文与证据；补回归、离线回放验证；与 `plan-135` 同批 | `data/tmp/plan141-final-blind/reviews/reviewer-{1,2}.md`；首批已已补方法体步骤/条件/写入的完整句叙事与核心机制提示词约束，机制覆盖仍需继续 | 进行中 |
-| rf-453 | 双盲评审指出多处图示边归属/源码坐标/API 签名/计数不一致：`Stats→DB`、`Tx→TxStats` 错调用者，`batch.run`/`Tx.forEachPage`/`DB.page` 等坐标混用声明点与调用点，`Open` 参数写成 `DB/error`，路径/公开入口多口径数字不一致，索引漏 `Tx.Stats/Tx.Writable/Tx.WriteTo` 等 | 统一边归属与调用点/声明点口径，按单一事实源生成路径/入口计数，补索引/术语完整性与生成器测试；单独回放复核 | 两位评审报告；首批已已修 Go 参数解析、按调用点文件/行归属边、`api_surface` 纳入私有类型导出方法、索引不截断；余项继续 | 进行中 |
-| rf-454 | 双盲评审指出可读性/样板问题：固定 14 节、重复附录表与模板问句、机器拼接碎句/截断引文、单包空壳图、术语表只有坐标无定义、章末小结与章节主题脱节（可读性 3/2 分） | 去重与按章事实生成、术语表补定义、模板/空壳图/截断句门禁收口；生成器与模板层修复并补测试；离线复核后再盲评 | 两位评审报告；首批已已补术语职责回退、单包分层图标题/核心类型详情与提示词模板约束；余项继续 | 进行中 |
+| rf-452 | 核心机制仍以清单/表项为主，未解释双 meta 校验与交替写、inline bucket、页字节布局、split/rebalance、freelist.release 生命周期与 rwlock/mmap 并发一致性；现有机制深度门禁只验证入口名+动作词，判不出解释深度不足 | 机制深度门禁按实际状态变化/分支/算法步骤与关键机制覆盖校验，生成器补机制正文与证据；补回归、离线回放验证；由 `plan-142` 承接 | 机制深度门禁只验证入口名+动作词；机制正文/证据覆盖不足 | 进行中 |
+| rf-453 | 多处图示边归属/源码坐标/API 签名/计数不一致：`Stats→DB`、`Tx→TxStats` 错调用者，`batch.run`/`Tx.forEachPage`/`DB.page` 等坐标混用声明点与调用点，`Open` 参数写成 `DB/error`，路径/公开入口多口径数字不一致，索引漏 `Tx.Stats/Tx.Writable/Tx.WriteTo` 等 | 统一边归属与调用点/声明点口径，按单一事实源生成路径/入口计数，补索引/术语完整性与生成器测试；回放复核 | Go 参数解析、调用点边归属、`api_surface` 私有导出方法、索引截断已修；坐标/计数口径与索引完整性待收口 | 进行中 |
+| rf-454 | 可读性/样板问题：固定 14 节、重复附录表与模板问句、机器拼接碎句/截断引文、单包空壳图、术语表只有坐标无定义、章末小结与章节主题脱节 | 去重与按章事实生成、术语表补定义、模板/空壳图/截断句门禁收口；生成器与模板层修复并补测试；离线复核并盲评 | 术语职责回退、单包分层图标题/核心类型详情与提示词模板约束已补；可读性/样板缺陷待收口 | 进行中 |
 
 
 ### H3 — 持续监控：兼容残留
@@ -79,8 +79,8 @@
 | rf-447 | 术语对照行跨章重复，`cross_chapter_template_lines` 非零 | `term_line` 带章号，模板同步为 `（第{num}章）` | `ingest/lead_sections.py`、`templates.toml`、`test_ingest_chapters_sections.py`；确定性重建 `problems=[]` | 已修复 |
 | rf-449 | `，是…` 被切句成无主语残句，`book_consistency` 判红 | `CONTINUATION_STARTS` 加入「是」，补切句回归 | `lib/_prose_format.py`、`test_lib_prose_format.py`；相关测试通过 | 已修复 |
 | rf-448 | 缺少真实 LLM 响应语料与全链路离线回放，mock 不足以证明真实输出 | `llm_corpus.py` 导出 `kind: replay` 语料，`llm_replay_sim` 在临时副本跑全链路并拒绝空语料/草稿拒收 | `lib/_llm_replay.py`、`audit/llm_corpus.py`、`audit/llm_replay_sim.py`；真实语料 77 接受/3 review 丢弃，两次回放 12/12、`problems=[]`、`rejected_drafts=0` | 已修复 |
-| rf-450 | BoltDB 付费校准稿的 flows 草稿被契约拒收：`identifiers absent from facts/excerpts: call.fn`（占位式字段访问） | flows 等生成提示词补“禁 `call.fn`/`s.X`/`other.X` 等占位或改写标识符”护栏，回放夹具补 `call.fn` 样本；`paid_gate`/`llm_replay_sim` 允许单条非致命回退但拒绝 ≥2 条草稿拒收；测试通过 | `data/tmp/benchmarks/plan141-calib2-llm-r1.json`（12/12、`rejected_drafts=1`）、`state/llm-rejected/1e301d6b13920280.txt` | 已修复 |
-| rf-451 | 终轮付费草稿出现未证实清理断言（`任一步失败即经 db.close`）与未在证据中的坐标（`tx.go:488`），虽被契约正确拦截但提示词未禁具体写法 | 六类提示词补“坐标只能用事实/摘录给出的坐标、不得全称失败清理断言”；回放夹具补清理断言样本，长文补未知坐标拒收回归 | `data/language/zh.json`、`_defaults/language/zh.json`、`_defaults/llm_replay.json`、`test_lib_llm_contract.py`、`test_core_longform_rounds.py`；64 项测试通过 | 已修复 |
+| rf-450 | flows 草稿出现占位式字段访问 `call.fn`，被契约拒收（`identifiers absent from facts/excerpts`） | flows 等生成提示词补“禁 `call.fn`/`s.X`/`other.X` 等占位或改写标识符”护栏，回放夹具补 `call.fn` 样本；`paid_gate`/`llm_replay_sim` 允许单条非致命回退但拒绝 ≥2 条草稿拒收；测试通过 | 提示词/回放夹具/测试 | 已修复 |
+| rf-451 | 草稿出现未证实清理断言（`任一步失败即经 db.close`）与未在证据中的坐标（`tx.go:488`），虽被契约正确拦截但提示词未禁具体写法 | 六类提示词补“坐标只能用事实/摘录给出的坐标、不得全称失败清理断言”；回放夹具补清理断言样本，长文补未知坐标拒收回归 | `data/language/zh.json`、`_defaults/language/zh.json`、`_defaults/llm_replay.json`、`test_lib_llm_contract.py`、`test_core_longform_rounds.py` | 已修复 |
 本版本的已修复条目已归档：见 [`archived_review-findings.0.9.md`](../archive/v0.9/archived_review-findings.0.9.md)。
 
 ## 归档
