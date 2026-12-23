@@ -232,6 +232,39 @@ def _record_gates(ledger_path: str, chapter: str, report: dict | None, summary: 
         )
 
 
+def _budget_policy(args) -> tuple[bool, dict]:
+    """Budget ceilings must be set before a paid batch can start."""
+    try:
+        budget = _runscope.load_budget(getattr(args, "budget", ""))
+    except ValueError as exc:
+        return False, {"ok": False, "problems": [str(exc)]}
+    limits = {
+        key: budget.get(key) for key in ("max_calls", "max_tokens", "max_cost")
+    }
+    problems: list[str] = []
+    if not budget.get("configured"):
+        problems.append("no budget configured; pass --budget or set llm_settings [budget]")
+    elif all(value is None for value in limits.values()):
+        problems.append("budget sets no ceiling (max_calls/max_tokens/max_cost)")
+    return not problems, {
+        "ok": not problems,
+        "source": budget.get("source"),
+        "limits": limits,
+        "problems": problems,
+    }
+
+
+def _packet_complete(path: str) -> bool:
+    """A review packet is complete when it exists and has no truncation marker."""
+    if not os.path.isfile(path):
+        return False
+    try:
+        text = _fsutil.read_text(path)
+    except (OSError, _errors.ToolError):
+        return False
+    return "已达 --max-bytes" not in text and "其余文件未纳入" not in text
+
+
 def _run_batch(root: str, chapter: str, args, out_dir: str) -> tuple[int, dict]:
     started = time.perf_counter()
     report_path = os.path.join(out_dir, "report.json")
@@ -271,6 +304,8 @@ def _run_batch(root: str, chapter: str, args, out_dir: str) -> tuple[int, dict]:
         "run": None,
         "gates": _gate_summary(None),
         "review_packet": None,
+        "budget_policy": None,
+        "acceptance": None,
         "failures": failures,
     }
     if not allowed:
@@ -278,6 +313,26 @@ def _run_batch(root: str, chapter: str, args, out_dir: str) -> tuple[int, dict]:
         report.update(
             {
                 "stage": "offline_gate",
+                "outcome": "refused",
+                "duration_s": round(time.perf_counter() - started, 3),
+            }
+        )
+        report["ledger"] = {
+            "path": ledger_path,
+            **_runscope.summarize(_runscope.read_ledger(ledger_path)),
+        }
+        report["paid_calls"] = report["ledger"]["calls"]
+        _write_json(report_path, report)
+        report["report_path"] = report_path
+        return 1, report
+
+    budget_ok, budget_policy = _budget_policy(args)
+    report["budget_policy"] = budget_policy
+    if not budget_ok:
+        failures.extend(budget_policy.get("problems") or ["budget required"])
+        report.update(
+            {
+                "stage": "budget",
                 "outcome": "refused",
                 "duration_s": round(time.perf_counter() - started, 3),
             }
@@ -362,8 +417,35 @@ def _run_batch(root: str, chapter: str, args, out_dir: str) -> tuple[int, dict]:
         )
     report["ledger"] = {**ledger_summary, "path": ledger_path}
     report["paid_calls"] = ledger_summary["calls"]
+    scope_violations = list((report["scope"] or {}).get("scope_violations") or [])
+    packet = report.get("review_packet") or {}
+    packet_ok = bool(packet.get("ok")) and _packet_complete(packet_path)
+    acceptance = {
+        "zero_rejected_drafts": int(ledger_summary.get("rejected_drafts") or 0) == 0,
+        "gates_12_of_12": bool(gate_summary.get("all_ok")),
+        "scope_clean": not scope_violations,
+        "review_packet_complete": packet_ok,
+        "zero_refusals": int(ledger_summary.get("refusals") or 0) == 0,
+    }
+    report["acceptance"] = acceptance
+    if not acceptance["zero_rejected_drafts"]:
+        failures.append(
+            f"rejected drafts: {ledger_summary.get('rejected_drafts')} (must be 0 for a slice)"
+        )
+    if not acceptance["gates_12_of_12"]:
+        failures.append(
+            f"benchmark gates {gate_summary['passed']}/{gate_summary['expected']} passed"
+        )
+    if not acceptance["scope_clean"]:
+        failures.append("chapter scope changed non-target chapter")
+    if not acceptance["review_packet_complete"]:
+        failures.append("review packet is missing or truncated")
+    if not acceptance["zero_refusals"]:
+        failures.append(
+            f"controlled run had {ledger_summary.get('refusals')} budget/scope refusals"
+        )
     report["failures"] = failures
-    report["outcome"] = "ok" if not failures else "failed"
+    report["outcome"] = "ok" if all(acceptance.values()) and not failures else "failed"
     report["duration_s"] = round(time.perf_counter() - started, 3)
     _write_json(report_path, report)
     report["report_path"] = report_path

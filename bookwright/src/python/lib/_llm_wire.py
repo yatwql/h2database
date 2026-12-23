@@ -151,6 +151,19 @@ def _provider_error(data: object) -> str:
     return str(error) if error else ""
 
 
+def _response_content_types(data: object) -> list[str]:
+    """Content block types returned by the provider (diagnostic metadata)."""
+    if not isinstance(data, dict):
+        return []
+    blocks = data.get("content")
+    if isinstance(blocks, list):
+        return sorted(
+            {str(part.get("type") or "text") for part in blocks if isinstance(part, dict)}
+        )
+    choices = data.get("choices")
+    return ["text"] if isinstance(choices, list) and choices else []
+
+
 def _thinking_only(data: object, stop_reason: str) -> bool:
     """Whether a response spent the whole output budget on thinking and gave no text."""
     if stop_reason != "max_tokens":

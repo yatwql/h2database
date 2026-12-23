@@ -37,6 +37,7 @@ from lib._llm_wire import (
     _openai_text,
     _provider_error,
     _provider_headers,
+    _response_content_types,
     _response_usage,
     _safe_float,
     _safe_int,
@@ -267,22 +268,15 @@ def _record_failed_response(
     stop_reason: str,
     error: str,
 ) -> None:
-    """Record a failed response without charging estimated tokens for error envelopes.
-
-    A real response that reported usage (for example a thinking-only reply truncated at
-    `max_tokens`) keeps its provider-reported tokens. An error envelope has no usage
-    block: it is recorded with an error flag, zero tokens and zero cost so it cannot
-    inflate token or budget totals.
-    """
+    """Record a failed response; real usage stays billed, error envelopes stay zero-token."""
     try:
+        meta = {"stop_reason": stop_reason, "content_types": _response_content_types(body)}
         if _has_reported_usage(body):
             usage = body.get("usage") if isinstance(body, dict) else {}
-            prompt_tokens, completion_tokens = _response_usage(
-                usage, prompt, "", params, stop_reason
-            )
-            _record(provider, model, scenario, prompt_tokens, completion_tokens, error=error)
+            tokens = _response_usage(usage, prompt, "", params, stop_reason)
+            _record(provider, model, scenario, *tokens, error=error, **meta)
         else:
-            _record(provider, model, scenario, 0, 0, error=error, billed=False)
+            _record(provider, model, scenario, 0, 0, error=error, billed=False, **meta)
     except Exception:  # accounting must never replace the provider failure
         LOG.debug("cannot record failed provider response", exc_info=True)
 
@@ -409,7 +403,11 @@ def _complete_anthropic(
     prompt_tokens, completion_tokens = _response_usage(
         data.get("usage") or {}, prompt, text, params, stop_reason
     )
-    _record(provider, model_name, scenario, prompt_tokens, completion_tokens)
+    _record(
+        provider, model_name, scenario, prompt_tokens, completion_tokens,
+        stop_reason=stop_reason, response_bytes=len(text.encode("utf-8")),
+        content_types=_response_content_types(data),
+    )
     return text
 
 
@@ -479,7 +477,11 @@ def _attempt(prompt: str, provider: str, spec: dict, params: dict, model: str | 
     prompt_tokens, completion_tokens = _response_usage(
         data.get("usage") or {}, prompt, text, params, stop_reason
     )
-    _record(provider, payload["model"], scenario, prompt_tokens, completion_tokens)
+    _record(
+        provider, payload["model"], scenario, prompt_tokens, completion_tokens,
+        stop_reason=stop_reason, response_bytes=len(text.encode("utf-8")),
+        content_types=_response_content_types(data),
+    )
     return text
 
 
@@ -492,14 +494,7 @@ def pricing_path() -> str:
 
 
 def usage_log() -> str:
-    """The book's spend ledger: append-only, in `state/`, never pruned with the logs.
-
-    A log rotates at midnight and is deleted after the retention window; a spend record
-    that disappears with it cannot answer what a book cost to produce. It also sits
-    beside the call ledger (`state/llm-ledger.jsonl`), so the two halves of one account
-    are read from one directory. A file written by an older build under `logs/` is moved
-    once rather than abandoned.
-    """
+    """The book's append-only spend ledger in `state/`, beside `llm-ledger.jsonl`."""
     path = os.path.join(_conf().current().state_dir(), "llm-usage.jsonl")
     legacy = os.path.join(_conf().BOOK_ROOT, "logs", "llm-usage.jsonl")
     if os.path.exists(legacy) and not os.path.exists(path):
@@ -624,14 +619,11 @@ def _record(
     billed: bool = True,
     chapter: str = "",
     duration_s: float | None = None,
+    stop_reason: str = "",
+    response_bytes: int | None = None,
+    content_types: list[str] | None = None,
 ) -> None:
-    """Remember one call: module totals, a one-line log row, and the last usage.
-
-    A provider response that arrived and failed validation still spent tokens; `error`
-    marks that row as a failed attempt while keeping the same accounting path. An error
-    envelope that reported no usage passes `billed=False`: it stays visible in the ledger
-    at zero tokens and zero cost and never reaches the daily budget.
-    """
+    """Remember one call: totals, log row, last usage; failed/unbilled rows stay in the ledger."""
     if not billed:
         prompt_tokens = 0
         completion_tokens = 0
@@ -652,6 +644,12 @@ def _record(
         "display_currency": shown_currency,
         **_runscope.call_meta(chapter, duration_s),
     }
+    if stop_reason:
+        _last_usage["stop_reason"] = stop_reason
+    if response_bytes is not None:
+        _last_usage["response_bytes"] = response_bytes
+    if content_types:
+        _last_usage["content_types"] = content_types
     _totals["calls"] += 1
     _totals["prompt_tokens"] += prompt_tokens
     _totals["completion_tokens"] += completion_tokens

@@ -65,6 +65,8 @@ STANDALONE = frozenset(
         "audit/prose_quality.py",  # metric consumed by the scorecard
         "audit/scorecard.py",  # dispatched by `make.py report`
         "audit/health.py",  # dispatched by `make.py report health`
+        "audit/failure_taxonomy.py",  # offline classification of controlled-run rejections
+        "audit/cost_audit.py",  # offline cost audit and same-config cost comparison
         "audit/review_packet.py",  # collects failures, decides nothing
         "audit/source_coverage.py",  # public package/unit/API coverage matrix
         "audit/content_gaps.py",  # content coverage gap and duplicate-excerpt report
