@@ -77,7 +77,7 @@ def capped_block(rel: str, line: int, *, max_lines: int | None = None) -> str:
             return block
         language = _excerpt.lang_of(rel)
         mark = _excerpt.COMMENT_PREFIX.get(language, "//")
-        marker = f"{mark} 省略：其余 {omitted} 行未展示（完整块 {rel}:{start}-{end}）"
+        marker = f"{mark} ... 省略：其余 {omitted} 行未展示（完整块 {rel}:{start}-{end}）"
         lines = block.splitlines()
         if lines and lines[-1].strip().startswith("```"):
             lines.insert(-1, marker)

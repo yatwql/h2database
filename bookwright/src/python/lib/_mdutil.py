@@ -244,7 +244,7 @@ SYMBOL_RE = re.compile(r"\b([A-Z]\w{2,})\.(\w{2,})\s*\(")
 CLASS_RE = re.compile(r"`([A-Z]\w{2,})`")
 CJK_RE = re.compile(r"[\u3400-\u9fff]")
 
-EXCERPT_ELISION_RE = re.compile(r"^(?://|#|--)?\s*(\.\.\.|…)$")
+EXCERPT_ELISION_RE = re.compile(r"^(?://|#|--)?\s*(\.\.\.|…)(?:\s|$)")
 
 
 def excerpt_is_elision(line: str) -> bool:
