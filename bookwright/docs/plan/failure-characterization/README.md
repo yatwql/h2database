@@ -12,7 +12,7 @@
 
 | 任务 | 契约问题 | 类别 | 响应字节 | completion tokens | 归因 |
 | --- | --- | --- | ---: | ---: | --- |
-| mechanism | missing required mechanism facts | missing_required_facts | 315 | 2046 | provider/参数侧：账单 token 远大于返回文本；保存的旧账目无 stop_reason/content_types，不能归因到提示词长度或 max_tokens 上限（2046 < 4096） |
+| mechanism | missing required mechanism facts | missing_required_facts | 315 | 2046 | 归档响应是清理后的草稿；根因在契约：书的 `[llm_tasks.default] max_chars=220` 覆盖了内置 mechanism 1600 上限，导致完整响应被截成 220 字符（已在契约闭环修复） |
 | architecture | missing required mechanism facts (tx.rollback, tx.Check) | missing_required_facts | 1874 | 1806 | 提示词/契约：模型输出未覆盖显式 required_facts |
 | architecture | citations absent (tx.go:164) | missing_citations | 1840 | 1486 | 提示词/契约：引用了未提供给该任务的坐标 |
 | flows | missing required mechanism facts (tx.Check) | missing_required_facts | 2332 | 0 | 提示词/契约：模型输出漏掉必含事实 |
@@ -21,7 +21,7 @@
 ## 分流与修复
 
 - 契约/提示词闭环：required_facts 与引用集合对齐；修复后真实样本需通过离线黄金回归。
-- 截断观测：LLM 用量账目已新增 `stop_reason`、`response_bytes`、`content_types` 字段（`lib/_llm.py`），后续失败可直接区分 provider 截断与契约误拒。
+- 截断观测：LLM 用量账目已新增 `stop_reason`、`response_bytes`、`content_types` 字段（`lib/_llm.py`）；旧样本的 315 字节实为 `clean_reply` 按 220 字符上限裁剪，不是 provider 截断。
 - 生成器/模板：无新分流，已有缺陷仍由后续修复任务跟踪。
 - 复现离线报告：
 

@@ -351,7 +351,7 @@
 | # | 项 | 验收 |
 | --- | --- | --- |
 | plan-145 | 失败特征化：真实运行失败分类与离线样本冻结 | 已完成（`docs/plan/failure-characterization/`）：`audit/failure_taxonomy.py` 冻结 5 份拒收样本并分成 missing_required_facts/missing_citations；定位 mechanism 315 字节短文本对应 2046 completion tokens 的 provider/参数侧异常并补齐 stop_reason/response_bytes/content_types 记录；脱敏夹具、回归测试与离线复现命令齐全。 |
-| plan-146 | 契约与提示词闭环：真实样本黄金回归 | 已完成（`docs/plan/contract-closure/`）：`_task_citations` 允许任务 facts 内坐标作为证据，修复 architecture/tradeoffs 引用误拒；缺失必含事实与截断样本保持拒收；回归测试与验证命令齐全。 |
+| plan-146 | 契约与提示词闭环：真实样本黄金回归 | 已完成（`docs/plan/contract-closure/`）：`_task_citations` 允许任务 facts 内坐标作为证据；修复 `[llm_tasks.default]` 覆盖内置任务 max_chars 导致 mechanism 被截成 220 字符的缺陷；机制/架构/流程/取舍提示词顶部重申必含事实；缺失必含事实仍拒收，回归测试齐全。 |
 
 
 ## 归档

@@ -8,7 +8,7 @@
 
 | 样本 | 问题 | 归类 | 处理 |
 | --- | --- | --- | --- |
-| mechanism（315 字节 / 2046 completion tokens） | missing required mechanism facts | 真实错误（provider 短文本/隐藏思考） | 保持拒收；用量账目已记录 stop_reason/response_bytes/content_types |
+| mechanism（315 字节 / 2046 completion tokens） | missing required mechanism facts | 契约缺陷（clean_reply 被书默认 220 字符截断） | 调整契约优先级：书默认之后应用内置任务上限，mechanism 恢复 1600；提示词顶部重申必含事实 |
 | architecture #1 | missing tx.rollback / tx.Check | 真实错误（输出确实缺事实） | 保持拒收；required_facts 覆盖校验不弱化 |
 | architecture #2 | citations absent tx.go:164 | 契约误拒（坐标在任务 facts 内） | `core/longform_apply.py` 允许任务 facts 中的坐标作为证据；转绿 |
 | flows | missing tx.Check | 真实错误（输出缺必含事实） | 保持拒收 |
@@ -18,7 +18,8 @@
 
 - `_task_citations(task)` 汇总 `anchors` 与 `facts` 中的源码坐标；任务事实之外的坐标仍被拒收（`test_core_longform_rounds.py` 覆盖）。
 - 默认不自动重试；有界修复由 longform rounds 的 `--rounds` 控制并计入调用账目。
-- 未弱化覆盖校验：缺失必含事实与短文本截断仍判失败。
+- 未弱化覆盖校验：缺失必含事实仍判失败；mechanism 的 220 字符误截断已从契约优先级修复。
+- 必含事实在机制/架构/流程/取舍提示词顶部再次逐字列出，减少长提示词尾部被忽略。
 
 ## 验证命令
 
