@@ -376,6 +376,13 @@ class LlmSkipNoticeTest(unittest.TestCase):
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
         self.root = _fixture.build_book(self.tmp.name)
+        previous = os.environ.get("BOOK_ROOT")
+        self.addCleanup(
+            lambda: os.environ.__setitem__("BOOK_ROOT", previous)
+            if previous is not None
+            else os.environ.pop("BOOK_ROOT", None)
+        )
+        os.environ["BOOK_ROOT"] = self.root
         self.chapters = _fixture.load_module(self.root, "chapters")
         state = os.path.join(self.root, "data", "state")
         os.makedirs(state, exist_ok=True)
