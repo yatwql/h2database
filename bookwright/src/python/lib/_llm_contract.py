@@ -302,6 +302,8 @@ def _fragment_problems(text: str) -> list[str]:
                     break
     if re.search(r"[，,、；;]\s*$", text.rstrip()):
         problems.append("ends on a dangling clause")
+    if _prose_rules.BROKEN_TOKEN_SPACE_RE.search(text):
+        problems.append("contains a broken token/space boundary")
     for code, _piece in _prose_rules.sentence_fragments(text):
         label = "subjectless sentence fragment" if code == "subjectless" else "truncated action fragment"
         problems.append(f"contains a {label}")

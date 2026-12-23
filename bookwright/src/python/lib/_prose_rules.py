@@ -13,6 +13,7 @@ ACTION_TRUNCATION_RE = re.compile(
     r"(?:得到|返回|传入|指向|调用|落入|转为)\s+[A-Za-z_]\w*[.。]"
 )
 SUBJECTLESS_RE = re.compile(r"^是[^，。；]{1,20}[。]$")
+BROKEN_TOKEN_SPACE_RE = re.compile(r"\)\.\s+(?=[a-z_])")
 
 
 def sentence_fragment_code(piece: str) -> str:

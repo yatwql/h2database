@@ -238,10 +238,14 @@ def _condition_sentences(conditions: list[dict], conditional: list[dict]) -> lis
         cond_short = _phaseless(row.get("condition"), 90)
         call_txt = _call_sentence(row, cite=False)
         cite_txt = _ref(row.get("anchor")).strip("（）") if index < 2 else ""
-        if cond_short and lead_cond and (
-            cond_short == lead_cond
-            or lead_cond.startswith(cond_short)
-            or cond_short.startswith(lead_cond[:12])
+        if (
+            cond_short
+            and lead_cond
+            and (
+                cond_short == lead_cond
+                or lead_cond.startswith(cond_short)
+                or cond_short.startswith(lead_cond[:12])
+            )
         ):
             item = f"该条件下调用 {call_txt}"
         elif cond_short:
@@ -254,23 +258,36 @@ def _condition_sentences(conditions: list[dict], conditional: list[dict]) -> lis
     return out
 
 
-def body_step_paragraph(analysis: Mapping, *, label: str, anchor: str = "", sinks: str = "", extras: list[str] | None = None) -> str:
+def body_step_paragraph(
+    analysis: Mapping,
+    *,
+    label: str,
+    anchor: str = "",
+    sinks: str = "",
+    extras: list[str] | None = None,
+) -> str:
     """Deterministic step-level narrative: input -> state change -> branch -> sink -> cost.
 
     Every step cites the call-site/fact coordinate carried by ``analysis``; a missing
     coordinate is omitted rather than backfilled to the entry line. Clauses are joined
     inside complete sentences instead of one-phrase fragments.
     """
+
     def rows_of(k):
         return [dict(r) for r in (analysis.get(k) or []) if isinstance(r, Mapping)]
-    main, conditional, changes, conditions, loops = (rows_of(k) for k in ("main", "conditional", "changes", "conditions", "loops"))
+
+    main, conditional, changes, conditions, loops = (
+        rows_of(k) for k in ("main", "conditional", "changes", "conditions", "loops")
+    )
     inputs = [str(x) for x in (analysis.get("inputs") or []) if str(x)]
     fields = [str(x) for x in (analysis.get("fields_read") or []) if str(x)]
     clauses: list[str] = []
     cite_in = _ref(anchor).strip("（）")
     if inputs:
         names = "、".join(f"`{name}`" for name in inputs[:4])
-        clauses.append(f"`{label}` 输入侧接收参数 {names}" + (f"（起于 {cite_in}）" if cite_in else ""))
+        clauses.append(
+            f"`{label}` 输入侧接收参数 {names}" + (f"（起于 {cite_in}）" if cite_in else "")
+        )
     else:
         clauses.append(f"`{label}`{_ref(anchor)}的输入侧无参数")
     if fields:
@@ -292,7 +309,9 @@ def body_step_paragraph(analysis: Mapping, *, label: str, anchor: str = "", sink
             value = str(row.get("value") or "")
             assignment = f"`{row.get('target')}` {row.get('operator')}"
             if value:
-                shown = f"`{value}`" if value.isascii() and any(c in value for c in "([{\")") else value
+                shown = (
+                    f"`{value}`" if value.isascii() and any(c in value for c in '([{")') else value
+                )
                 assignment += f" {shown}"
             clauses.append(f"{prefix}{assignment}{cite}".rstrip())
     if conditions or conditional:
@@ -309,7 +328,9 @@ def body_step_paragraph(analysis: Mapping, *, label: str, anchor: str = "", sink
         clauses.extend(item for item in extras if item)
     write_count = len(changes)
     branch_count = len(conditional) + len(conditions)
-    clauses.append(f"`{label}` 代价与边界：可证主干 {len(main)} 步、条件/失败分支 {branch_count} 个")
+    clauses.append(
+        f"`{label}` 代价与边界：可证主干 {len(main)} 步、条件/失败分支 {branch_count} 个"
+    )
     loop_note = f"{len(loops)} 循环" if loops else "无循环"
     clauses.append(f"`{label}` 含 {write_count} 写入、{loop_note}")
     return "；".join(c.rstrip("。；") for c in clauses if c.strip()) + "。"
@@ -323,9 +344,7 @@ def core_mechanism_paragraphs(evidence: Mapping, *, limit: int = 10) -> list[str
     """Step-level paragraphs for the evidence context's core mechanism methods."""
     targets = evidence.get("core_mechanisms") or []
     owners = {
-        str(name).lower()
-        for name in (evidence.get("selected_units") or [])
-        if str(name).strip()
+        str(name).lower() for name in (evidence.get("selected_units") or []) if str(name).strip()
     }
     paragraphs: list[str] = []
     for row in targets[: max(1, int(limit))]:
