@@ -161,6 +161,9 @@
    "thinking_levels": "lib/_llm.py"
   },
   "llm_settings.json": {
+   "budget.max_calls": "lib/_runscope.py",
+   "budget.max_cost": "lib/_runscope.py",
+   "budget.max_tokens": "lib/_runscope.py",
    "daily_cost_limit": "lib/_llm.py",
    "defaults.max_tokens": "lib/_llm.py",
    "defaults.temperature": "lib/_llm.py",

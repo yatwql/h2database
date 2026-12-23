@@ -8,7 +8,7 @@ types_intro_single = "下表按规模列出 `{top}` 的前 {take} 个类型（�
 
 api_intro = "把 {pkgcount} 个包的关键入口与源码位置对应起来，共 {rows} 条坐标，行号由脚本核验（第{num}章），供按需跳转核对。"
 
-path_intro = "读 `{top}` 的 {files} 个生产文件时，先看机制叙事里的主调用链，再按项目内依赖与调用坐标下钻。"
+path_intro = "读第{num}章 `{top}` 的 {files} 个生产文件时，先看机制叙事里的主调用链，再按项目内依赖与调用坐标下钻。"
 
 architecture_intro = "如图 {figure} 所示，本章 {pkgs} 个源码包按职责分层，箭头标注包依赖方向，先据此建立第{num}章的系统地图。"
 
@@ -26,7 +26,7 @@ overview_flow_intro = "如图 {figure} 所示，全书 {paths} 条代表性生�
 
 flows_intro = "本节先按机制档案说明组件做什么、数据与控制如何流动、状态在哪里收束，再以 {paths} 条代表性生产调用路径和不变量/失败坐标为据。"
 
-tradeoffs_intro = "本节围绕 {units} 个核心单元与 {deps} 条依赖关系，归纳机制链背后的经典设计选择、约束、代价与适用边界。"
+tradeoffs_intro = "第{num}章围绕 {units} 个核心单元与 {deps} 条依赖关系，归纳机制链背后的经典设计选择、约束、代价与适用边界。"
 
 mechanism_overview_intro = "第{num}章先按机制解释 {pkgs} 个包（{sig}）的职责与数据、控制流，再给出不变量、风险与设计取舍；包表、类型表与入口坐标作为支撑附录列在后面。"
 
@@ -58,7 +58,7 @@ goals_type = "说清{scope} `{cls}` 的入口与它在 `{pkg}` 里的位置"
 fence_lead = "先从 `{pkg}` 的 `{cls}` 入口看起："
 
 # 术语对照：一行一个术语，括号里是术语表登记的英文原名
-terms_intro = "本章出现的专业术语与书末术语表的对应关系："
+terms_intro = "第{num}章出现的专业术语与书末术语表的对应关系："
 term_line = "- **{term}**（第{num}章）：详见[术语表](back/glossary.md)对应条目。"
 
 # 整段通稿：手稿里留令牌（{{名称}}），合并时由 lib/_facts.py 用这里的文字回填。

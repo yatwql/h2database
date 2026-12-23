@@ -143,6 +143,64 @@
         "excerpts": "func (db *DB) Open() error { return nil }"
       },
       "expect": "cleanup claim"
+    },
+    {
+      "id": "r142-truncated-quote",
+      "task": "mechanism",
+      "text": "Engine.Start 在 src/Engine.java:8 打开入口并检查参数状态，随后按源码顺序调用 Engine.write 与 Engine.flush，失败时调用 Engine.rollback。Engine.Start 在 src/Engine.java:8 打开入口并检查参数状态，随后按源码顺序调用 Engine.write 与 Engine.flush，失败时调用 Engine.rollback。Engine.Start 在 src/Engine.java:8 打开入口并检查参数状态，随后按源码顺序调用 Engine.write 与 Engine.flush，失败时调用 Engine.rollback。Engine.Start 在 src/Engine.java:8 打开入口并检查参数状态，随后按源码顺序调用 Engine.write 与 Engine.flush，失败时调用 Engine.rollback。Engine.Start 在 src/Engine.java:8 打开入口并检查参数状态，随后返回「未闭合引用。",
+      "facts": {
+        "symbols": "Engine.Start、Engine.write、Engine.flush、Engine.rollback",
+        "anchors": "src/Engine.java:8",
+        "excerpts": "func (e *Engine) Start() { e.write() }"
+      },
+      "expect": "unbalanced quotation marks"
+    },
+    {
+      "id": "r142-wrong-chapter-symbol",
+      "task": "mechanism",
+      "text": "Engine.Start 在 src/Engine.java:8 打开入口并按源码顺序调用 Engine.write，随后核对状态写入与失败分支，再读取 Engine.flush 的结果。Engine.Start 在 src/Engine.java:8 打开入口并按源码顺序调用 Engine.write，随后核对状态写入与失败分支，再读取 Engine.flush 的结果。Engine.Start 在 src/Engine.java:8 打开入口并按源码顺序调用 Engine.write，随后核对状态写入与失败分支，再读取 Engine.flush 的结果。这里额外调用 OtherUnit.do 说明另一章机制。",
+      "facts": {
+        "symbols": "Engine.Start、Engine.write、Engine.flush",
+        "anchors": "src/Engine.java:8",
+        "excerpts": "func (e *Engine) Start() { e.write() }",
+        "foreign_symbols": "OtherUnit"
+      },
+      "expect": "another chapter"
+    },
+    {
+      "id": "r142-count-conflict",
+      "task": "mechanism",
+      "text": "Engine.Start 在 src/Engine.java:8 打开入口并核对状态写入与失败分支，说明状态如何在源码顺序中收束。本章共 3 条调用路径，覆盖入口与落点。Engine.Start 在 src/Engine.java:8 打开入口并核对状态写入与失败分支，说明状态如何在源码顺序中收束。本章共 3 条调用路径，覆盖入口与落点。Engine.Start 在 src/Engine.java:8 打开入口并核对状态写入与失败分支，说明状态如何在源码顺序中收束。Engine.Start 在 src/Engine.java:8 打开入口并核对状态写入与失败分支，说明状态如何在源码顺序中收束。Engine.Start 在 src/Engine.java:8 打开入口并核对状态写入与失败分支。",
+      "facts": {
+        "symbols": "Engine.Start",
+        "anchors": "src/Engine.java:8",
+        "excerpts": "func (e *Engine) Start() {}",
+        "counts": "paths=2；mechanisms=1；units=3；packages=2"
+      },
+      "expect": "count conflict"
+    },
+    {
+      "id": "r142-cross-chapter-placeholder",
+      "task": "mechanism",
+      "text": "Engine.Start 在 src/Engine.java:8 打开入口并处理状态赋值、条件分支与失败恢复，相关状态变化节点已在说明中给出。Engine.Start 在 src/Engine.java:8 打开入口并处理状态赋值、条件分支与失败恢复，相关状态变化节点已在说明中给出。Engine.Start 在 src/Engine.java:8 打开入口并处理状态赋值、条件分支与失败恢复，相关状态变化节点已在说明中给出。Engine.Start 在 src/Engine.java:8 打开入口并处理状态赋值、条件分支与失败恢复，机制细节详见术语表。",
+      "facts": {
+        "symbols": "Engine.Start",
+        "anchors": "src/Engine.java:8",
+        "excerpts": "func (e *Engine) Start() {}"
+      },
+      "expect": "placeholder"
+    },
+    {
+      "id": "r142-required-fact-missing",
+      "task": "mechanism",
+      "text": "Engine.Start 在 src/Engine.java:8 打开入口并处理状态赋值、条件分支与失败恢复，相关状态变化节点已在说明中给出。Engine.Start 在 src/Engine.java:8 打开入口并处理状态赋值、条件分支与失败恢复，相关状态变化节点已在说明中给出。Engine.Start 在 src/Engine.java:8 打开入口并处理状态赋值、条件分支与失败恢复，相关状态变化节点已在说明中给出。Engine.Start 在 src/Engine.java:8 打开入口并处理状态赋值与失败恢复，未提及回滚分支与字段写入细节。",
+      "facts": {
+        "symbols": "Engine.Start",
+        "anchors": "src/Engine.java:8",
+        "excerpts": "func (e *Engine) Start() {}",
+        "required_facts": "Engine.Start、e.pending、e.rollback"
+      },
+      "expect": "required mechanism facts"
     }
   ]
 }

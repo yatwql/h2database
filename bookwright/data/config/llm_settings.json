@@ -1,5 +1,5 @@
 {
-  "_note": "Per-scenario generation settings; routing (which provider) lives in llm_provider.json. daily_cost_limit: daily spend ceiling in the pricing currency (0 disables the warning).",
+  "_note": "Per-scenario generation settings; routing (which provider) lives in llm_provider.json. daily_cost_limit: daily spend ceiling in the pricing currency (0 disables the warning). 受控运行预算默认不限；要设上限就在本书或树级配置加 [budget] 表（max_calls/max_tokens/max_cost），或经 --budget 传入预算 JSON。",
   "daily_cost_limit": 0,
   "defaults": {
     "temperature": 0.3,
