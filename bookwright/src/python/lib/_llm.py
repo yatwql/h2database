@@ -29,7 +29,7 @@ import time
 from datetime import UTC
 from urllib.parse import urlsplit
 
-from lib import _fsutil, _log
+from lib import _fsutil, _llm_status, _log, _runscope
 from lib._llm_wire import (
     _anthropic_text,
     _anthropic_thinking,
@@ -381,7 +381,11 @@ def _complete_anthropic(
     _payload, data, stop_reason = _send_anthropic(
         prompt, provider, spec, api_key, model_name, params, thinking
     )
-    if _thinking_only(data, stop_reason) and thinking.get("type") == "enabled":
+    if (
+        _thinking_only(data, stop_reason)
+        and thinking.get("type") == "enabled"
+        and not _runscope.controlled()
+    ):
         # The model ignored the thinking budget and spent max_tokens without an answer.
         # Record the real response, remember the model cannot think explicitly, and
         # retry once with thinking disabled so review/high calls still complete.
@@ -618,6 +622,8 @@ def _record(
     *,
     error: str = "",
     billed: bool = True,
+    chapter: str = "",
+    duration_s: float | None = None,
 ) -> None:
     """Remember one call: module totals, a one-line log row, and the last usage.
 
@@ -644,6 +650,7 @@ def _record(
         "currency": currency,
         "cost_display": cost_display,
         "display_currency": shown_currency,
+        **_runscope.call_meta(chapter, duration_s),
     }
     _totals["calls"] += 1
     _totals["prompt_tokens"] += prompt_tokens
@@ -660,6 +667,7 @@ def _record(
         _fsutil.ensure_dir(log)
         with open(log, "a", encoding="utf-8") as fh:
             fh.write(json.dumps(row, ensure_ascii=False) + "\n")
+        _runscope.append_row(row)
     except OSError as exc:  # pragma: no cover - a read-only log dir must not break a call
         LOG.debug("cannot record usage: %s", exc)
 
@@ -951,37 +959,39 @@ def complete(
 ) -> str:
     """Send a prompt, falling back along the priority chain on failure."""
     resolved = resolve(scenario, book=book, chapter=chapter)
+    try:
+        chapter_name = _runscope.authorize(chapter or "", resolved, prompt, model)
+    except _runscope.RunScopeError as exc:
+        raise LLMError(str(exc)) from exc
     params = resolved["settings"]
     table = providers().get("providers") or {}
     chain = [name for name in _ordered_providers(resolved["provider"]) if name in table]
+    if _runscope.controlled():
+        chain = chain[:1]
     last_error: Exception | None = None
-    params = {**params, "scenario": scenario}
+    params = {**params, "scenario": scenario, "chapter": chapter_name}
     for provider in chain:
         try:
-            return _attempt(prompt, provider, table[provider], params, model)
+            _runscope.begin_call()
+            text = _attempt(prompt, provider, table[provider], params, model)
+            if _runscope.guarded() and table[provider].get("kind") in ("mock", "replay"):
+                _record(
+                    provider,
+                    _model_for(provider, table[provider], model),
+                    scenario,
+                    estimate_tokens(prompt),
+                    estimate_tokens(text),
+                )
+            return text
         except LLMError as exc:
             last_error = exc
+            if _runscope.controlled():
+                _runscope.record_failure(provider, scenario, str(exc), chapter_name)
+                raise LLMError(f"provider failed (no retry): {exc}") from exc
             continue
     raise LLMError(f"all providers failed, last error: {last_error}")
 
 
 def status() -> dict:
     """Non-secret summary for CLIs and the web UI."""
-    cfg = providers()
-    data = key_file()
-    blocks = data.get("providers") or {}
-    flat_keys = data.get("keys") or {}
-    configured = sorted(
-        name for name, block in blocks.items() if isinstance(block, dict) and block.get("api_key")
-    )
-    configured += sorted(
-        name for name, value in flat_keys.items() if value and name not in configured
-    )
-    return {
-        "key_source": _conf().key_file() if os.path.exists(_conf().key_file()) else "",
-        "default_provider": cfg.get("default_provider"),
-        "providers": sorted(cfg.get("providers") or {}),
-        "routing": cfg.get("routing") or {},
-        "scenarios": sorted(settings().get("scenarios") or {}),
-        "keys_configured": configured,
-    }
+    return _llm_status.status(providers(), key_file(), settings(), _conf().key_file())

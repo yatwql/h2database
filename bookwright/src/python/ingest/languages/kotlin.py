@@ -195,7 +195,7 @@ class KotlinAnalyzer(Analyzer):
 
     def parse(self, path: str) -> Module:
         text = _fsutil.read_text_raw(path)
-        lines = text.count("\n") + 1
+        lines = max(1, len(text.splitlines()))
         code, comments = scan(text, KOTLIN_SPEC)
         summary = ""
         package_match = PACKAGE_RE.search(code)

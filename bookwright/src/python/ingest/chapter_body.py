@@ -48,7 +48,7 @@ from ingest import (
 from ingest import (
     chapter_body_tail as _body_tail,
 )
-from lib import _mdutil
+from lib import _mdutil, _runscope
 from lib._lazy import config as _config
 from risk_sections import risk_sections
 
@@ -91,9 +91,10 @@ def _figure_width() -> int:
         return 100
 
 
-# Set once, from the CLI: whether the lead-in and summary may be written by the LLM.
+# Set once, from the CLI: whether prose may be written by the LLM.
 # Facts, coordinates, tables and exercises never are - they come from the inventory.
 _USE_LLM = False
+_FALLBACK_COUNTS = {"unavailable": 0, "rejected": 0}
 # A deterministic entry point sets this so a book's `[llm].ingest_prose` default cannot
 # turn a deliberately offline render into a provider call.
 _DETERMINISTIC = False
@@ -119,6 +120,17 @@ def request_llm() -> bool:
     return _USE_LLM
 
 
+def reset_fallback_counts() -> None:
+    """Zero the counted fallback tallies for a new chapter run (tests/reports)."""
+    for key in _FALLBACK_COUNTS:
+        _FALLBACK_COUNTS[key] = 0
+
+
+def fallback_counts() -> dict[str, int]:
+    """How many prose requests fell back because the provider failed or was refused."""
+    return dict(_FALLBACK_COUNTS)
+
+
 def prose_enabled() -> bool:
     """Whether prose generation is switched on for this run."""
     if _USE_LLM:
@@ -138,22 +150,28 @@ def prose(kind: str, fallback: str, enabled: bool | None = None, **facts) -> str
         enabled = prose_enabled()
     if not enabled:
         return fallback
+    from lib import _llm, _llm_contract
+
+    narrative = ("lead", "section", "architecture", "flows", "tradeoffs", "mechanism")
+    scenario = "chapter-draft" if kind in narrative else "summary"
+    prompt = _prose_prompt(kind, facts)
     try:
         # lazy: the offline path stays stdlib-only
-        from lib import _llm, _llm_contract
-
-        narrative = ("lead", "section", "architecture", "flows", "tradeoffs")
-        scenario = "chapter-draft" if kind in narrative else "summary"
-        prompt = _prose_prompt(kind, facts)
         text = _llm.complete(prompt, scenario=scenario)
     except Exception as exc:
+        _FALLBACK_COUNTS["unavailable"] += 1
+        _llm_contract.record(kind, prompt, "", "provider", ["model call failed"])
         print(f"  [warn] LLM prose unavailable ({exc}); using deterministic text", file=sys.stderr)
         return fallback
     # the task's own budget, not a constant: a list task asks for more room than a
     # one-paragraph lead-in, and cutting it at the paragraph limit truncates mid-item.
     # The cleaner preserves a fact reference when the reply's tail carried the only one.
     cleaned = _llm_contract.clean_reply(text or "", kind, facts)
-    return _llm_contract.enforce(kind, prompt, cleaned, facts) or fallback
+    accepted = _llm_contract.enforce(kind, prompt, cleaned, facts)
+    if not accepted:
+        _FALLBACK_COUNTS["rejected"] += 1
+        return fallback
+    return accepted
 
 
 def _prose_prompt(kind: str, facts: dict) -> str:
@@ -329,9 +347,16 @@ def _mechanism_overview_sections(cn: int, ctx: dict, number: int) -> list[str]:
         brief,
         max_mechanisms=int(_generation().get("max_mechanism_overviews", 3)),
     )
+    fallback = "\n\n".join(paragraphs)
+    drafted = prose(
+        "mechanism",
+        fallback,
+        **design_sections._prompt_facts(ctx, _evidence_for(ctx)),
+    )
     out = [f"## {cn}.{number} 机制总览", "", intro, ""]
-    for paragraph in paragraphs:
-        out += [paragraph, ""]
+    for paragraph in (drafted or fallback).split("\n\n"):
+        if paragraph.strip():
+            out += [paragraph.strip(), ""]
     out += _chapter_figures(cn, ctx)
     return out
 
@@ -394,20 +419,39 @@ def _chapter_figures(cn: int, ctx: dict) -> list[str]:
 
 
 def _chapter_facts(
-    cn: int, packages: dict, top_pkg: str, top_info: dict,
-    total_lines: int, dep_head: str, dep_is_internal: bool,
+    cn: int,
+    packages: dict,
+    top_pkg: str,
+    top_info: dict,
+    total_lines: int,
+    dep_head: str,
+    dep_is_internal: bool,
 ) -> tuple[dict, dict]:
     sig = "、".join(list(packages)[:3]) or "—"
     toplines = f"{top_info.get('lines', 0):,}"
     facts = {
-        "num": cn, "pkgs": len(packages), "lines": f"{total_lines:,}",
-        "top": top_pkg, "toplines": toplines, "sig": sig,
-        "pkgcount": len(packages), "rows": min(len(packages) * 3, 20),
+        "num": cn,
+        "pkgs": len(packages),
+        "lines": f"{total_lines:,}",
+        "top": top_pkg,
+        "toplines": toplines,
+        "sig": sig,
+        "pkgcount": len(packages),
+        "rows": min(len(packages) * 3, 20),
         "take": int(_generation().get("max_classes_per_package", 6)),
-        "others": max(0, len(packages) - 1), "files": top_info.get("files", 0),
-        "dep": dep_head, "dep_scope": "项目内" if dep_is_internal else "外部/标准库",
+        "others": max(0, len(packages) - 1),
+        "files": top_info.get("files", 0),
+        "dep": dep_head,
+        "dep_scope": "项目内" if dep_is_internal else "外部/标准库",
     }
-    intro = {"num": cn, "pkgs": len(packages), "lines": f"{total_lines:,}", "toplines": toplines, "sig": sig, "top": next(iter(packages), "—")}
+    intro = {
+        "num": cn,
+        "pkgs": len(packages),
+        "lines": f"{total_lines:,}",
+        "toplines": toplines,
+        "sig": sig,
+        "top": next(iter(packages), "—"),
+    }
     return facts, intro
 
 
@@ -431,7 +475,9 @@ def _chapter_context(
     internal_deps = internal_dependencies(top_info)
     dep_head = next(iter(internal_deps), "—")
     dep_is_internal = bool(internal_deps)
-    facts, facts_intro = _chapter_facts(cn, packages, top_pkg, top_info, total_lines, dep_head, dep_is_internal)
+    facts, facts_intro = _chapter_facts(
+        cn, packages, top_pkg, top_info, total_lines, dep_head, dep_is_internal
+    )
     return {
         "cn": cn,
         "packages": packages,
@@ -561,7 +607,7 @@ def _map_sections(
         "",
     ]
     top_pkg, top_info = pkgs_sorted[0]
-    L += [lead_sections.map_narrative(top_pkg, top_info), ""]
+    L += [lead_sections.map_narrative(top_pkg, top_info, cn), ""]
     keep = int(_generation().get("max_packages_per_table", 12))
     map_lines = _table(
         ["包", "文件数", "行数", "职责"],
@@ -810,18 +856,17 @@ def _walkthrough_paragraphs(cn: int, pkgs_sorted: list) -> list[str]:
     )
 
 
-
 def _deep_dive_sections(
     cn: int, ctx: dict, cn_tradeoff: int, *, number: int | None = None
 ) -> list[str]:
     return _body_tail._deep_dive_sections(
-        cn, ctx, cn_tradeoff, number=number, mod=__import__(__name__, fromlist=['*'])
+        cn, ctx, cn_tradeoff, number=number, mod=__import__(__name__, fromlist=["*"])
     )
 
 
 def _summary_sections(cn: int, packages: dict, ctx: dict, cn_summary: int) -> list[str]:
     return _body_tail._summary_sections(
-        cn, packages, ctx, cn_summary, mod=__import__(__name__, fromlist=['*'])
+        cn, packages, ctx, cn_summary, mod=__import__(__name__, fromlist=["*"])
     )
 
 
@@ -852,6 +897,7 @@ def _cross_target(chapters: list[tuple[int, str]], num: int) -> tuple[str, str] 
 GLOSSARY_REF_DEFAULT = "> **术语参考**: 第{num}章涉及的专业术语详见书末[术语表](back/glossary.md)。"
 
 
+@_runscope.scoped_by("file")
 def render_chapter(
     ch: dict,
     table: dict | None = None,

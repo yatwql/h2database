@@ -87,7 +87,7 @@ def review_lines(report: dict, path: str) -> list[str]:
     return lines
 
 
-def after_ingest(out: list[str], use_llm: bool, written: bool) -> None:
+def after_ingest(out: list[str], use_llm: bool, written: bool, chapter: str = "") -> None:
     """Run the bounded post-generation review in LLM modes; never raises or fails an action."""
     if not use_llm or not written:
         return
@@ -102,7 +102,11 @@ def after_ingest(out: list[str], use_llm: bool, written: bool) -> None:
         if not _config_module().current().llm_longform_review():
             out.append("LLM 长文审稿：已关闭（book.toml [llm].longform_review = false）")
             return
-        files = longform_rounds.post_generation_files()
+        files = (
+            longform_rounds.chapter_files(chapter)
+            if chapter
+            else longform_rounds.post_generation_files()
+        )
         if not files:
             out.append("LLM 长文审稿：跳过（没有可审的章节文件）")
             return

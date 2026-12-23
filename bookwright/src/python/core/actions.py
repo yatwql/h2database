@@ -344,25 +344,6 @@ def _fresh_placeholder_book() -> bool:
     )
 
 
-def _chapter_args(
-    script: str, use_llm: bool, force: bool, refresh: bool, markers: bool, placeholder: bool
-) -> list[str]:
-    if not script.endswith("chapters.py"):
-        return []
-    # Both modes are explicit: a deterministic run must not inherit `[llm].ingest_prose`
-    # from the book config, and an LLM run must not depend on that config being true.
-    extra = ["--llm"] if use_llm else ["--no-llm"]
-    # Markers are inserted first and only added: the blocks a hand-written chapter
-    # never carried become refreshable from then on. Preview only: a block that does
-    # not belong in that chapter (an appendix) must not be written on one keypress.
-    extra += ["--insert-markers"] if markers else []
-    if placeholder:
-        # A brand-new book only has the placeholder chapter: any first analyze writes
-        # the first marked skeleton, whether it asks for refresh or not.
-        return [*extra, "--force"]
-    return [*extra, *(["--refresh-facts"] if refresh else (["--force"] if force else []))]
-
-
 def _llm_report(out: list[str], use_llm: bool, before, cursor) -> None:
     """Append the LLM usage line and the honest reason when no prose was drafted."""
     if not use_llm:
@@ -393,7 +374,11 @@ def _llm_report(out: list[str], use_llm: bool, before, cursor) -> None:
 
 
 def analyze(
-    use_llm: bool = False, force: bool = False, refresh: bool = False, markers: bool = False
+    use_llm: bool = False,
+    force: bool = False,
+    refresh: bool = False,
+    markers: bool = False,
+    chapter: str = "",
 ) -> tuple[int, str]:
     """Run stage 1: digest the source tree, plan the outline, render chapters.
 
@@ -409,13 +394,23 @@ def analyze(
     out, written = [], False
     llm_before = _llm.take_totals() if use_llm else None
     llm_cursor = _llm.usage_cursor() if use_llm else None
-    scaffold_only = _fresh_placeholder_book()
-    scripts = ["ingest/digest.py"]
+    chapter_name = os.path.basename(str(chapter or "").strip())
+    if chapter_name:
+        known = set(_config.chapter_numbering()) | set(_config.chapter_packages())
+        if known and chapter_name not in known:
+            return 2, f"error: unknown chapter {chapter_name!r}\n"
+    scaffold_only = _fresh_placeholder_book() and not chapter_name
+    # A single-chapter run re-renders only the target chapter from the shared state:
+    # inventory, outline and plan are inputs here, not regenerated artifacts.
+    scripts = ["ingest/chapters.py"] if chapter_name else ["ingest/digest.py"]
     if scaffold_only:
         scripts.append("ingest/chapter_plan.py")
-    scripts += ["ingest/outline.py", "ingest/chapters.py"]
+    if not chapter_name:
+        scripts += ["ingest/outline.py", "ingest/chapters.py"]
     for script in scripts:
-        extra = _chapter_args(script, use_llm, force, refresh, markers, scaffold_only)
+        extra = actions_dispatch.chapter_args(
+            script, use_llm, force, refresh, markers, scaffold_only, chapter_name
+        )
         if script.endswith("chapter_plan.py"):
             extra = ["--llm"] if use_llm else []
         code, text = _run(script, *extra)
@@ -423,6 +418,10 @@ def analyze(
         written = written or ingest_report.chapters_written(text)
         if code != 0:
             return code, "\n".join(out)
+    if chapter_name:
+        ingest_report.after_ingest(out, use_llm, written, chapter=chapter_name)
+        _llm_report(out, use_llm, llm_before, llm_cursor)
+        return 0, "\n".join(out)
     if scaffold_only:
         code, text = _run("manuscript/cover.py")
         out.append(text)
@@ -436,7 +435,7 @@ def analyze(
         out.append(sync_text)
         if sync_code != 0 and volume_code == 0:
             volume_code = sync_code
-    ingest_report.after_ingest(out, use_llm, written)
+    ingest_report.after_ingest(out, use_llm, written, chapter=chapter_name)
     _llm_report(out, use_llm, llm_before, llm_cursor)
     return volume_code, "\n".join(out)
 
@@ -981,6 +980,7 @@ def _dispatch(action: str, **kwargs) -> tuple[int, str]:
             refresh=action == "analyze-refresh" or bool(kwargs.get("refresh")),
             markers=action == "analyze-markers" or bool(kwargs.get("markers")),
             force=bool(kwargs.get("force")),
+            chapter=str(kwargs.get("chapter") or ""),
         )
         LOG.info("action %s done rc=%s (%d chars, pid=%d)", action, code, len(text), os.getpid())
         return code, text

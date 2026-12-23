@@ -8,10 +8,11 @@ with no rendering or provider calls of their own.
 
 from __future__ import annotations
 
+import re
 from collections.abc import Mapping
 
-from ingest import mechanism_dossier, source_model
-from lib import _mdutil
+from ingest import mechanism_dossier, mechanism_facts, source_model
+from lib import _config, _mdutil
 
 UNKNOWN_CELL = "—"
 MODE_LABELS = {"throw": "`throw`", "throws": "声明 `throws`", "panic": "panic"}
@@ -481,6 +482,20 @@ def _unit_fact(unit: Mapping) -> str:
     return detail + f"，职责：{_unit_note(unit)}"
 
 
+def _distinct_path_rows(paths: list[dict], limit: int) -> list[dict]:
+    seen: set[tuple[str, str, int]] = set()
+    rows: list[dict] = []
+    for row in paths:
+        key = (str(row.get("entry") or ""), str(row.get("sink") or ""), int(row.get("hops") or 0))
+        if key in seen:
+            continue
+        seen.add(key)
+        rows.append(row)
+        if len(rows) >= limit:
+            break
+    return rows
+
+
 def _mechanism_facts(evidence: dict, units: list[dict], paths: list[dict]) -> tuple[str, str, str]:
     """(paths fact with mechanism dossiers, mechanisms fact, excerpt fact)."""
     mechanisms = _mechanisms(evidence)
@@ -489,7 +504,7 @@ def _mechanism_facts(evidence: dict, units: list[dict], paths: list[dict]) -> tu
         "；".join(
             f"`{row['entry']}`（{row['entry_anchor']}）→ `{row['sink']}`"
             f"（{row['sink_anchor']}，{row['hops']} 跳）"
-            for row in paths[:6]
+            for row in _distinct_path_rows(paths, 6)
         )
         or "无"
     )
@@ -510,6 +525,32 @@ def _mechanism_facts(evidence: dict, units: list[dict], paths: list[dict]) -> tu
     return base_paths, mechanism_text, excerpt_text
 
 
+def _foreign_symbols(ctx: Mapping) -> str:
+    """Unit/package selectors owned by other chapters, for the wrong-chapter check."""
+    chapter_file = str(ctx.get("chapter_file") or "")
+    if not chapter_file:
+        return ""
+    try:
+        mapping = _config.chapter_packages() or {}
+    except Exception:
+        return ""
+    own = {str(selector) for selector in (mapping.get(chapter_file) or [])}
+    own_packages = {selector.split("@", 1)[0] for selector in own}
+    own_units = {selector.split("@", 1)[1] for selector in own if "@" in selector}
+    foreign: list[str] = []
+    for file_name, selectors in mapping.items():
+        if file_name == chapter_file:
+            continue
+        for selector in selectors or []:
+            text = str(selector)
+            package, sep, unit = text.partition("@")
+            if sep and unit and unit not in own_units and text not in own and unit not in foreign:
+                foreign.append(unit)
+            elif not sep and package and package not in own_packages and package not in foreign:
+                foreign.append(package)
+    return "、".join(foreign)
+
+
 def _prompt_facts(ctx: Mapping, evidence: dict) -> dict:
     roles = evidence.get("packages") or []
     units = evidence.get("units") or []
@@ -519,6 +560,7 @@ def _prompt_facts(ctx: Mapping, evidence: dict) -> dict:
     failures = evidence.get("failures") or []
     base_paths, mechanism_text, excerpt_text = _mechanism_facts(evidence, units, paths)
     chapter = str(ctx.get("chapter_title") or f"第{ctx.get('cn')}章")
+    mechanism_payload = mechanism_facts.facts(evidence)
     return {
         "chapter": chapter,
         "pkgs": ctx.get("facts", {}).get("pkgs", len(ctx.get("packages") or {})),
@@ -541,19 +583,22 @@ def _prompt_facts(ctx: Mapping, evidence: dict) -> dict:
         )
         or "无",
         "invariants": "；".join(
-            f"{row.get('kind', '')} @ {row['anchor']}：{_clip(row.get('text'), 72)}"
+            f"{row.get('kind', '')} @ {row['anchor']}："
+            + " ".join(str(row.get("text") or "").split())
             for row in invariants[:4]
         )
         or "无",
         "failures": "；".join(
             f"{row.get('type', '')}/{row.get('mode', '')} @ {row['anchor']}："
-            f"{_clip(row.get('reason'), 72)}"
+            + " ".join(str(row.get("reason") or "").split())
             for row in failures[:4]
         )
         or "无",
         "symbols": "、".join(evidence.get("symbols") or []),
         "anchors": "、".join(evidence.get("anchors") or []),
         "excerpts": excerpt_text or "无",
+        "foreign_symbols": _foreign_symbols(ctx),
+        **mechanism_payload,
     }
 
 
@@ -562,7 +607,7 @@ def _flow_paths_paragraph(evidence: dict, paths: list[dict], units: list[dict]) 
         return "本章源码清单未记录可解析的生产调用路径；协作关系按核心单元与依赖方向归纳。"
     lead = paths[0]
     sentence = (
-        f"本章记录 {len(paths)} 条代表性生产调用路径。主链从 `{lead['entry']}`"
+        f"本章选取 {len(paths)} 条代表性生产调用路径。主链从 `{lead['entry']}`"
         f"（`{lead['entry_anchor']}`）经 {lead['hops']} 跳到 `{lead['sink']}`"
         f"（`{lead['sink_anchor']}`）。"
     )
@@ -609,16 +654,9 @@ def _flow_dependencies_paragraph(dependencies: list[dict], evidence: dict) -> st
     shared = evidence.get("dependencies_shared_with")
     tag = _chapter_tag(evidence)
     if shared:
-        if internal_rows:
-            top_dep = internal_rows[0]
-            return (
-                f"{tag}沿用第{shared}章的包级依赖：项目内 {internal_total} 条、外部 {external_total} 条；"
-                f"引用次数最高的是 `{top_dep['source']}` → `{top_dep['target']}`"
-                f"（{top_dep['target_role_label']}，{top_dep['weight']} 次）。"
-            )
         return (
-            f"{tag}沿用第{shared}章的包级依赖：项目内 {internal_total} 条、外部 {external_total} 条；"
-            "逐条坐标见该章依赖表。"
+            f"{tag}的包级依赖范围与第{shared}章共享：项目内 {internal_total} 条、"
+            f"外部 {external_total} 条，明细不在本章重复展开。"
         )
     if internal_rows:
         top_dep = internal_rows[0]
@@ -871,7 +909,7 @@ def _tradeoff_bullets(evidence: dict) -> list[str]:
 FLOWS_INTRO = (
     "本节沿 {paths} 条代表性生产调用路径梳理组件协作，并标注不变量与失败点所在的源码坐标。"
 )
-TRADEOFFS_INTRO = "本节围绕 {units} 个核心单元与 {deps} 条依赖关系，归纳经典设计选择、约束与权衡。"
+TRADEOFFS_INTRO = "第{num}章围绕 {units} 个核心单元与 {deps} 条依赖关系，归纳经典设计选择、约束与权衡。"
 
 
 def _risk_bullets(evidence: dict) -> list[str]:
@@ -907,18 +945,25 @@ def _risk_bullets(evidence: dict) -> list[str]:
 
 
 def core_mechanism_section(cn: int, heading_no: int, evidence: Mapping) -> list[str]:
-    """Deep-read subsection listing the step-level core mechanism paragraphs."""
-    paragraphs = core_mechanism_paragraphs(evidence, limit=8)
-    if not paragraphs:
+    """Deep-read evidence appendix: mechanism facts as coordinates/lists, not step prose."""
+    rows = mechanism_facts.core_evidence_lines(evidence)
+    if not rows:
         return []
-    out = ["", f"### {cn}.{heading_no}.2 核心机制步骤", ""]
-    for paragraph in paragraphs:
-        chunks = [c.strip() for c in paragraph.split("。") if c.strip()]
-        if len(chunks) <= 4:
-            out += [paragraph, ""]
-            continue
-        # Break dense step-level walls into scannable short prose lines (max 3 clauses/line).
-        for idx in range(0, len(chunks), 3):
-            out.append("。".join(chunks[idx : idx + 3]) + "。")
-        out.append("")
+    out = ["", f"### {cn}.{heading_no}.2 核心机制事实", ""]
+    parsed: list[tuple[str, str, str]] = []
+    for row in rows:
+        match = re.match(r"^- `([^`]+)`（`([^`]+)`）\s*(.*)$", row)
+        if match:
+            label, anchor, detail = match.groups()
+            out.append(
+                f"- `{label}`（`{anchor}`）的状态变化、条件分支、失败返回与恢复清理见下表。"
+            )
+            parsed.append((label, anchor, detail))
+        else:
+            out.append(row)
+    if parsed:
+        out += ["", "| 机制 | 坐标 | 事实 |", "| --- | --- | --- |"]
+        for label, anchor, detail in parsed:
+            out.append(f"| `{label}` | `{anchor}` | {detail.replace('|', '/')} |")
+    out.append("")
     return out

@@ -66,6 +66,7 @@ def scripts() -> list[str]:
         os.sep + "ingest" + os.sep + "design_sections.py",
         os.sep + "ingest" + os.sep + "design_fallbacks.py",
         os.sep + "ingest" + os.sep + "mechanism_dossier.py",
+        os.sep + "ingest" + os.sep + "mechanism_facts.py",
         os.sep + "ingest" + os.sep + "narrative_plan.py",
         os.sep + "ingest" + os.sep + "narrative_figures.py",
         os.sep + "ingest" + os.sep + "reference_brief.py",

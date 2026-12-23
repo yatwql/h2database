@@ -14,7 +14,13 @@ from __future__ import annotations
 import os
 from collections.abc import Callable, Mapping
 
-from ingest import design_excerpts, design_fallbacks, mechanism_dossier, source_model
+from ingest import (
+    design_excerpts,
+    design_fallbacks,
+    mechanism_dossier,
+    mechanism_facts,
+    source_model,
+)
 from ingest.design_fallbacks import (
     FLOWS_INTRO,
     TRADEOFFS_INTRO,
@@ -357,7 +363,9 @@ def _evidence_paths(
     return rows[: max(0, int(limit))]
 
 
-def _evidence_facts(pkgs_sorted: list, key: str) -> list[dict]:
+def _evidence_facts(
+    pkgs_sorted: list, key: str, selected_files: set[str] | None = None
+) -> list[dict]:
     rows: list[dict] = []
     for pkg, info in pkgs_sorted:
         for raw in info.get(key) or []:
@@ -365,6 +373,8 @@ def _evidence_facts(pkgs_sorted: list, key: str) -> list[dict]:
                 continue
             rel = _norm_rel(raw.get("rel"))
             if rel and _is_test_rel(rel):
+                continue
+            if selected_files is not None and not _path_in_files(rel, selected_files):
                 continue
             rows.append({**raw, "package": pkg, "anchor": _fact_anchor(raw)})
     return rows
@@ -443,9 +453,7 @@ def evidence_context(
         pairs = [
             pair
             for pair in pairs
-            if _path_in_files(
-                _norm_rel(pair[1].get("rel") or pair[1].get("file")), selected_files
-            )
+            if _path_in_files(_norm_rel(pair[1].get("rel") or pair[1].get("file")), selected_files)
         ]
     selected = pairs[: max(0, int(max_units))]
     units: list[dict] = []
@@ -466,15 +474,20 @@ def evidence_context(
         units.append(row)
     all_paths = _evidence_paths(pkgs_sorted, 10**6)
     owned_paths = all_paths
+    inbound_paths: list[dict] = []
     if selected_files is not None:
-        by_entry = [
+        owned_paths = [
             row for row in all_paths if _path_in_files(row.get("entry_rel"), selected_files)
         ]
-        if by_entry:
-            owned_paths = by_entry
+        inbound_paths = [
+            {**row, "inbound": True}
+            for row in all_paths
+            if not _path_in_files(row.get("entry_rel"), selected_files)
+            and _path_in_files(row.get("sink_rel"), selected_files)
+        ]
     paths = owned_paths[: max(0, int(max_paths))]
-    invariants = _evidence_facts(pkgs_sorted, "invariants")
-    failures = _evidence_facts(pkgs_sorted, "failures")
+    invariants = _evidence_facts(pkgs_sorted, "invariants", selected_files)
+    failures = _evidence_facts(pkgs_sorted, "failures", selected_files)
     preferred = {
         str(api)
         for _pkg, info in pkgs_sorted
@@ -517,11 +530,17 @@ def evidence_context(
     for value in core_anchors:
         if value not in anchors:
             anchors.append(value)
-    return {
+    for row in inbound_paths:
+        for key in ("entry_anchor", "sink_anchor"):
+            value = str(row.get(key) or "")
+            if value and value != "无源码坐标" and value not in anchors:
+                anchors.append(value)
+    payload = {
         "packages": _role_rows(clean, pkgs_sorted, global_map),
         "units": units,
         "paths": paths,
-        "path_count": len(all_paths),
+        "path_count": len(owned_paths),
+        "inbound_paths": inbound_paths,
         "mechanisms": mechanisms,
         "mechanism_count": len(mechanisms),
         "core_mechanisms": core_mechanisms,
@@ -538,6 +557,8 @@ def evidence_context(
         "symbols": symbols,
         "anchors": anchors,
     }
+    payload["counts"] = mechanism_facts.counts(payload)
+    return payload
 
 
 core_mechanism_section = design_fallbacks.core_mechanism_section
@@ -554,38 +575,6 @@ def _mechanism_excerpt_lines(
 def excerpt_block(unit: Mapping) -> list[str]:
     """A source-verified excerpt: capped complete method first, then legacy span fallback."""
     return design_excerpts.excerpt_block(unit)
-
-
-def selected_unit_files(
-    pkgs_sorted: list, selectors: list[str] | tuple[str, ...]
-) -> set[str] | None:
-    """Files of the chapter's selected units when any selector splits a package by unit."""
-    if not any("@" in str(selector) for selector in selectors):
-        return None
-    wanted: dict[str, set[str]] = {}
-    for selector in selectors or []:
-        text = str(selector)
-        if "@" not in text:
-            continue
-        pkg_name, unit_name = text.split("@", 1)
-        if pkg_name and unit_name:
-            wanted.setdefault(pkg_name, set()).add(unit_name)
-    files: set[str] = set()
-    for pkg, info in pkgs_sorted or []:
-        names = wanted.get(str(pkg))
-        if names is None and wanted:
-            names = set().union(*wanted.values())
-        for key in ("key_classes", "unit_surface", "api_surface"):
-            for unit in info.get(key) or []:
-                if not isinstance(unit, Mapping):
-                    continue
-                name = str(unit.get("name") or "")
-                if names is not None and name not in names:
-                    continue
-                rel = _norm_rel(unit.get("rel") or unit.get("file"))
-                if rel:
-                    files.update((rel, os.path.basename(rel)))
-    return files or None
 
 
 def chapter_evidence(
@@ -675,10 +664,12 @@ def chapter_evidence_for(
         ctx.get("pkgs_sorted") or [],
         generation,
         excerpt_fn,
-        selected_files=selected_unit_files(ctx.get("pkgs_sorted") or [], selectors),
+        selected_files=mechanism_facts.selected_unit_files(ctx.get("pkgs_sorted") or [], selectors),
         global_packages=_global_from_overview(ctx),
     )
-    selected_units = sorted({s.split("@", 1)[1] for s in selectors if "@" in s and s.split("@", 1)[1]})
+    selected_units = sorted(
+        {s.split("@", 1)[1] for s in selectors if "@" in s and s.split("@", 1)[1]}
+    )
     if selected_units:
         evidence["selected_units"] = selected_units
     shared_with = _dependency_owner_chapter(chapter_file, packages)
@@ -702,6 +693,21 @@ def _dependency_rows(dependencies: list[dict], limit: int = 6) -> list[list[str]
     ]
 
 
+def _unique_path_displays(paths: list[dict], limit: int) -> list[dict]:
+    """One representative row per visible (entry, sink, hops) chain."""
+    seen: set[tuple[str, str, int]] = set()
+    rows: list[dict] = []
+    for row in paths:
+        key = (str(row.get("entry") or ""), str(row.get("sink") or ""), _int(row.get("hops")))
+        if key in seen:
+            continue
+        seen.add(key)
+        rows.append(row)
+        if len(rows) >= limit:
+            break
+    return rows
+
+
 def _flow_evidence_lines(cn: int, evidence: dict) -> list[str]:
     """The grounded evidence block under `关键流程与协作机制`."""
     lines: list[str] = ["**代表性调用路径**", ""]
@@ -710,10 +716,22 @@ def _flow_evidence_lines(cn: int, evidence: dict) -> list[str]:
         lines += [
             f"- `{row['entry']}`（`{row['entry_anchor']}`）→ `{row['sink']}`"
             f"（`{row['sink_anchor']}`），{row['hops']} 跳"
-            for row in paths[:8]
+            for row in _unique_path_displays(paths, 8)
         ]
     else:
         lines.append(f"第{cn}章源码清单未记录可解析的生产调用路径。")
+    inbound = evidence.get("inbound_paths") or []
+    if inbound:
+        lines += [
+            "",
+            f"**跨单元被调证据**（第{cn}章）",
+            "",
+            *[
+                f"- `{row['entry']}`（`{row['entry_anchor']}`）→ `{row['sink']}`"
+                f"（`{row['sink_anchor']}`），{row['hops']} 跳（跨单元被调）"
+                for row in inbound[:6]
+            ],
+        ]
     mechanisms = evidence.get("mechanisms") or []
     if mechanisms:
         lines += ["", f"**第{cn}章机制调用链**", ""]
@@ -734,8 +752,10 @@ def _flow_evidence_lines(cn: int, evidence: dict) -> list[str]:
         total = _int(counts.get("total", len(dependencies)))
         lines += ["", f"**依赖协作关系**（第{cn}章）", ""]
         if shared_with:
+            counts = evidence.get("dependency_counts") or {}
             lines.append(
-                f"第{cn}章记录的包级依赖共 {total} 条，与第{shared_with}章所列相同，详情见第{shared_with}章。"
+                f"第{cn}章记录的包级依赖共 {total} 条（项目内 {counts.get('internal', 0)} 条、"
+                f"外部 {counts.get('external', 0)} 条），明细不在本章重复展开。"
             )
         else:
             shown = dependencies[:8]
@@ -849,15 +869,13 @@ def longform_sections(
     tpl: Callable[..., str] | None = None,
 ) -> list[str]:
     """The flows/collaboration section followed by the classic-design/trade-off section."""
+    counts = evidence.get("counts") or mechanism_facts.counts(evidence)
     facts = {
-        "paths": len(evidence.get("paths") or []),
-        "units": len(evidence.get("units") or []),
-        "deps": _int(
-            (evidence.get("dependency_counts") or {}).get(
-                "total", len(evidence.get("dependencies") or [])
-            )
-        ),
-        "pkgs": len(ctx.get("packages") or {}),
+        "num": cn,
+        "paths": _int(counts.get("paths")),
+        "units": _int(counts.get("units")),
+        "deps": _int(counts.get("dependencies")),
+        "pkgs": _int(counts.get("packages")),
         "lines": ctx.get("facts", {}).get("lines", "0"),
     }
     flows_intro = tpl("flows_intro", FLOWS_INTRO, **facts) if tpl else FLOWS_INTRO.format(**facts)
@@ -921,7 +939,7 @@ def design_section(
         out += [
             f"- `{row['entry']}`（`{row['entry_anchor']}`）→ `{row['sink']}`"
             f"（`{row['sink_anchor']}`），{row['hops']} 跳"
-            for row in paths[:6]
+            for row in _unique_path_displays(paths, 6)
         ]
     else:
         out.append(f"第{cn}章源码清单未记录可解析的生产调用路径。")

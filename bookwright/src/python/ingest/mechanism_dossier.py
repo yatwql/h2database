@@ -311,7 +311,14 @@ def _excerpts_for(
     owner_counts: dict[str, int] = defaultdict(int)
     for sink in sinks:
         owner_counts[_owner(str(sink.get("name") or ""))] += 1
-    ordered_sinks = sorted(sinks, key=lambda r: (-owner_counts.get(_owner(str(r.get("name") or "")), 0), -int(r.get("paths") or 0), str(r.get("name") or "")))
+    ordered_sinks = sorted(
+        sinks,
+        key=lambda r: (
+            -owner_counts.get(_owner(str(r.get("name") or "")), 0),
+            -int(r.get("paths") or 0),
+            str(r.get("name") or ""),
+        ),
+    )
     candidates.extend(rare_entries)
     for sink in ordered_sinks:
         candidates.append((str(sink.get("name") or ""), str(sink.get("anchor") or "")))
@@ -372,7 +379,12 @@ def _dossier_for_group(
     files = _component_files(group)
     related_invariants = _related(invariants or [], "invariant", files)
     related_failures = _related(failures or [], "failure", files)
-    score = top["score"] + 0.5 * min(len(entries), MAX_ENTRIES) + 1.5 * bool(related_invariants) + 1.5 * bool(related_failures)
+    score = (
+        top["score"]
+        + 0.5 * min(len(entries), MAX_ENTRIES)
+        + 1.5 * bool(related_invariants)
+        + 1.5 * bool(related_failures)
+    )
     entry_body = excerpt_fn(top["name"], top["anchor"]) or "" if excerpt_fn is not None else ""
     return {
         "score": score,
@@ -383,7 +395,10 @@ def _dossier_for_group(
         "entry_body": entry_body,
         "body_analysis": analyze_body(entry_body, top["anchor"], limit=10),
         "state_changes": state_changes(entry_body),
-        "entries": [{"name": i["name"], "anchor": i["anchor"], "paths": i["paths"], "hops": i["hops"]} for i in entries[:MAX_ENTRIES]],
+        "entries": [
+            {"name": i["name"], "anchor": i["anchor"], "paths": i["paths"], "hops": i["hops"]}
+            for i in entries[:MAX_ENTRIES]
+        ],
         "path_count": len(group),
         "flow": chains[0] if chains else [],
         "chains": chains,
@@ -408,6 +423,11 @@ def _clean_source_lines(text: str) -> list[str]:
     return lines
 
 
+def _commentless_lines(text: str) -> list[str]:
+    """Source lines with line comments removed but string literals kept intact."""
+    return [line.split("//", 1)[0] for line in str(text).splitlines()]
+
+
 def _calls_in(segment: str, out: list[str], limit: int) -> None:
     for match in CALL_ORDER_RE.finditer(segment):
         name = match.group(1)
@@ -423,7 +443,8 @@ STATE_WRITE_RE = re.compile(
     r"\s*(?:(?<![=!<>:])([+\-*/|&%^]?=(?![=>])|\+\+|--))"
 )
 STATE_CALL_RE = re.compile(
-    r"\b(append|delete|clear|close|free)\s*\(\s*([A-Za-z_]\w*(?:(?:\.|->)[A-Za-z_]\w*|\[[^\]]+\])+)"
+    r"(?<![\w.])(append|delete|clear|close|free)\s*\(\s*"
+    r"([A-Za-z_]\w*(?:(?:\.|->)[A-Za-z_]\w*|\[[^\]]+\])+)"
 )
 
 # Method names whose work is a core mechanism step (allocation, persistence, tree/split
@@ -534,7 +555,9 @@ def _state_changes_lines(text: str, *, limit: int = 8) -> list[dict]:
             seen.add(key)
             item = {"target": target, "operator": op, "line": lineno}
             if tail and op not in ("++", "--"):
-                item["value"] = tail[:80]
+                # The assignment's entire right-hand side is the fact a model needs;
+                # clipping it at a fixed width would drop the terminating call or value.
+                item["value"] = tail
             out.append(item)
             if len(out) >= limit:
                 return out
@@ -544,7 +567,15 @@ def _state_changes_lines(text: str, *, limit: int = 8) -> list[dict]:
             if key in seen:
                 continue
             seen.add(key)
-            out.append({"target": target, "operator": call + "()", "line": lineno})
+            expression = line[match.start() :].strip().rstrip(";")
+            out.append(
+                {
+                    "target": target,
+                    "operator": call + "()",
+                    "value": expression,
+                    "line": lineno,
+                }
+            )
             if len(out) >= limit:
                 return out
     return out
@@ -616,7 +647,16 @@ def _call_plan_python(
     return conditions
 
 
-def _advance_pending(pending: str, pending_row: dict | None, rest: str, lineno: int, depth: int, base_depth: int, active: list, record) -> tuple[str, dict | None, int]:
+def _advance_pending(
+    pending: str,
+    pending_row: dict | None,
+    rest: str,
+    lineno: int,
+    depth: int,
+    base_depth: int,
+    active: list,
+    record,
+) -> tuple[str, dict | None, int]:
     if rest.count("{"):
         cont, _sep, body = rest.partition("{")
         condition = " ".join(p for p in (pending, cont.strip()) if p)
@@ -636,7 +676,16 @@ def _advance_pending(pending: str, pending_row: dict | None, rest: str, lineno: 
     return ("", None, depth) if rest.rstrip().endswith(";") else (condition, pending_row, depth)
 
 
-def _advance_control(head: str, rest: str, lineno: int, depth: int, base_depth: int, active: list, conditions: list, record) -> tuple[str, dict | None, int]:
+def _advance_control(
+    head: str,
+    rest: str,
+    lineno: int,
+    depth: int,
+    base_depth: int,
+    active: list,
+    conditions: list,
+    record,
+) -> tuple[str, dict | None, int]:
     m = re.match(r"^(else\s+if|else|if|switch|for|while)\b", head)
     kw = (m.group(1) if m else head.split(None, 1)[0]).strip()
     header, opens_brace, body = rest.partition("{")
@@ -693,10 +742,14 @@ def _scan_braced_call_plan(lines: list[str], conditions: list[dict], record) -> 
             continue
         top = depth <= base_depth
         if pending:
-            pending, pending_row, depth = _advance_pending(pending, pending_row, rest, lineno, depth, base_depth, active, record)
+            pending, pending_row, depth = _advance_pending(
+                pending, pending_row, rest, lineno, depth, base_depth, active, record
+            )
             continue
         if top and CONTROL_RE.match(head):
-            pending, pending_row, depth = _advance_control(head, rest, lineno, depth, base_depth, active, conditions, record)
+            pending, pending_row, depth = _advance_control(
+                head, rest, lineno, depth, base_depth, active, conditions, record
+            )
             continue
         current = active[-1][1] if active else ""
         record(rest, "main" if top else "conditional", lineno, condition=current)
@@ -825,6 +878,7 @@ def analyze_body(text: str, anchor: object = "", *, limit: int = 8) -> dict:
     plan = call_plan_steps(text, limit=limit)
     changes = _state_changes_lines(text, limit=limit)
     lines = _clean_source_lines(text)
+    raw_lines = _commentless_lines(text)
     loops = [
         {"line": index, "anchor": _offset_anchor(anchor, index), "text": line.strip()}
         for index, line in enumerate(lines)
@@ -832,10 +886,8 @@ def analyze_body(text: str, anchor: object = "", *, limit: int = 8) -> dict:
     ]
     errors = [
         {"line": index, "anchor": _offset_anchor(anchor, index), "text": line.strip()}
-        for index, line in enumerate(lines)
-        if re.search(
-            r"\b(?:return\s+[^;\n]*(?:err|error|false|nil|none)|panic|raise|throw)\b", line, re.I
-        )
+        for index, line in enumerate(raw_lines)
+        if re.search(r"\b(?:return\s+[^;\n]*(?:err|error|false)|panic|raise|throw)", line, re.I)
     ]
     params, fields = _method_inputs(text)
     for row in plan["main"] + plan["conditional"]:
@@ -934,18 +986,11 @@ def format_mechanisms(mechanisms: list[dict]) -> str:
             bits.append(f"落点：{sinks}")
         if item.get("invariants"):
             example = item["invariants"][0]
-            bits.append(f"不变量 `{example['anchor']}`：{_compact(example.get('text'), 60)}")
+            text = " ".join(str(example.get("text") or "").split())
+            bits.append(f"不变量 `{example['anchor']}`：{text}")
         if item.get("failures"):
             example = item["failures"][0]
-            bits.append(
-                f"失败入口 `{example['anchor']}`："
-                f"{_compact(example.get('reason') or example.get('type'), 50)}"
-            )
+            reason = " ".join(str(example.get("reason") or example.get("type") or "").split())
+            bits.append(f"失败入口 `{example['anchor']}`：{reason}")
         parts.append("；".join(bits))
     return " || ".join(parts)
-
-
-def _compact(value: object, limit: int) -> str:
-    from lib import _mdutil
-
-    return _mdutil.clip_complete(value, limit)

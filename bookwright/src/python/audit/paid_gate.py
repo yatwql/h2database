@@ -9,6 +9,7 @@ errors are all clean as well. A refusal names the missing item and runs no model
 Usage:
   python audit/paid_gate.py --json
   python audit/paid_gate.py --round <N> --prior <prior-report.json> --json
+  python audit/paid_gate.py --chapter <chapter-file> [--budget budget.json] [--ledger run.jsonl] --json
 
 Exit codes: 0 paid run allowed, 1 refused with reasons, 2 invalid input data.
 """
@@ -23,7 +24,7 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from audit import book_proxy
-from lib import _errors, _fsutil, _llm_replay
+from lib import _config, _errors, _fsutil, _llm_replay, _runscope
 from lib._version import TOOL_VERSION
 
 
@@ -79,13 +80,76 @@ def _prior_problems(prior: object) -> list[str]:
     return problems
 
 
-def evaluate(round_no: int = 1, prior_path: str = "", out_path: str | None = None) -> dict:
+def _scope(chapter: str, missing: list[str]) -> dict:
+    """Chapter scope of this gate decision; an unknown chapter is a refusal."""
+    name = os.path.basename(str(chapter or "").strip())
+    if not name:
+        return {
+            "mode": "book",
+            "chapter": None,
+            "allowed_chapters": None,
+            "other_chapters": "allowed",
+        }
+    try:
+        known = set(_config.current().chapter_numbering())
+    except Exception:  # a config-less fixture still records the requested scope
+        known = set()
+    if known and name not in known:
+        missing.append(f"unknown chapter: {name}")
+    return {
+        "mode": "chapter",
+        "chapter": name,
+        "allowed_chapters": [name],
+        "other_chapters": "unchanged",
+    }
+
+
+def _budget(budget_path: str, ledger_path: str, missing: list[str]) -> dict:
+    """Budget ceilings and prior-run state checked before any provider call."""
+    rows = _runscope.read_ledger(ledger_path) if ledger_path else []
+    try:
+        limits = _runscope.load_budget(budget_path)
+    except ValueError as exc:
+        missing.append(f"budget: {exc}")
+        return {
+            "source": budget_path or None,
+            "configured": False,
+            "limits": {"max_calls": None, "max_tokens": None, "max_cost": None},
+            "used": {"calls": 0, "tokens": 0, "cost": 0.0, "currency": None},
+            "ok": False,
+            "problems": [str(exc)],
+        }
+    failure = _runscope.prior_failure(rows)
+    reasons = list(_runscope.budget_reasons(limits, rows, projected_calls=1))
+    if failure:
+        reasons.insert(0, f"prior controlled run failed: {failure}")
+    report = _runscope.budget_report(limits, rows)
+    report["ok"] = not reasons
+    report["problems"] = reasons
+    if ledger_path:
+        report["ledger"] = os.path.abspath(ledger_path)
+    missing.extend(f"budget: {reason}" for reason in reasons)
+    return report
+
+
+def evaluate(
+    round_no: int = 1,
+    prior_path: str = "",
+    out_path: str | None = None,
+    chapter: str = "",
+    budget_path: str = "",
+    ledger_path: str = "",
+) -> dict:
     """Return the paid-gate decision for one round without calling any provider."""
     proxy = book_proxy.build_report(out_path)
     replay_problems = _llm_replay.verify()
     allowed = bool(proxy.get("passed")) and not replay_problems
     missing = list(proxy.get("missing") or [])
     missing.extend(f"offline LLM replay: {item}" for item in replay_problems)
+    scope = _scope(chapter, missing)
+    budget = _budget(budget_path, ledger_path, missing)
+    if missing:
+        allowed = False
     prior_checks: dict = {"checked": False, "problems": []}
     if round_no == 2:
         prior_checks["checked"] = True
@@ -120,6 +184,8 @@ def evaluate(round_no: int = 1, prior_path: str = "", out_path: str | None = Non
         },
         "prior": prior_checks,
         "replay": {"ok": not replay_problems, "problems": replay_problems},
+        "scope": scope,
+        "budget": budget,
     }
 
 
@@ -131,15 +197,29 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--round", type=int, choices=(1, 2), default=1)
     parser.add_argument("--prior", default="", help="round-1 benchmark report for round 2")
     parser.add_argument("--out", default="", help="report path recorded for the proxy report")
+    parser.add_argument("--chapter", default="", help="only this chapter may call the model")
+    parser.add_argument(
+        "--budget", default="", help="budget JSON (default: llm_settings.json budget)"
+    )
+    parser.add_argument("--ledger", default="", help="prior/run ledger JSONL to account against")
     parser.add_argument("--json", action="store_true", help="print the decision as JSON")
     args = parser.parse_args(argv)
-    decision = evaluate(args.round, args.prior, args.out or None)
+    decision = evaluate(
+        args.round,
+        args.prior,
+        args.out or None,
+        args.chapter,
+        args.budget,
+        args.ledger,
+    )
     if args.json:
         print(json.dumps(decision, ensure_ascii=False, indent=2, sort_keys=True))
     elif decision["allowed"]:
+        scope = decision.get("scope") or {}
+        where = f"章 {scope.get('chapter')}" if scope.get("mode") == "chapter" else "整书"
         print(
-            f"付费闸门：第 {decision['round']} 轮允许执行"
-            f"（离线代理分 {decision['proxy']['overall']['score']}）"
+            f"付费闸门：第 {decision['round']} 轮允许执行（{where}，"
+            f"离线代理分 {decision['proxy']['overall']['score']}）"
         )
     else:
         print(f"付费闸门：第 {decision['round']} 轮拒绝执行")

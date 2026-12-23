@@ -13,10 +13,21 @@ import os
 import subprocess
 import sys
 
+from lib import _errors
+
 PY_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 PAID_GATE_SCRIPT = os.path.join(PY_ROOT, "audit", "paid_gate.py")
 PROXY_REPORT_SCRIPT = os.path.join(PY_ROOT, "core", "proxy_report.py")
 GATE_CLIENT_TIMEOUT_S = 300
+
+
+def chapter_name(cfg, value: str) -> str:
+    """Validate an optional `--chapter` file name against the book's chapter table."""
+    name = os.path.basename(str(value or "").strip())
+    known = set(cfg.chapter_numbering())
+    if known and name and name not in known:
+        raise _errors.ToolError(f"error: unknown chapter {name!r}", 2)
+    return name
 
 
 def _env(root: str) -> dict[str, str]:
@@ -72,11 +83,25 @@ def read_jsonl(path: str) -> tuple[list[dict], int]:
     return rows, invalid
 
 
-def paid_gate_decision(root: str, round_no: int = 1, prior: str = "") -> dict:
+def paid_gate_decision(
+    root: str,
+    round_no: int = 1,
+    prior: str = "",
+    *,
+    chapter: str = "",
+    budget: str = "",
+    ledger: str = "",
+) -> dict:
     """Run the offline paid gate and return its decision payload."""
     command = [sys.executable, PAID_GATE_SCRIPT, "--json", "--round", str(round_no)]
     if prior:
         command += ["--prior", os.path.abspath(prior)]
+    if chapter:
+        command += ["--chapter", chapter]
+    if budget:
+        command += ["--budget", os.path.abspath(budget)]
+    if ledger:
+        command += ["--ledger", os.path.abspath(ledger)]
     code, out, err = _run(command, root)
     try:
         payload = json.loads(out)
@@ -121,6 +146,8 @@ def protocol_extra(root: str, round_no: int, paid_decision: dict | None, proxy_r
             "round": round_no,
             "allowed": bool(paid_decision.get("allowed")),
             "proxy_report": (paid_decision.get("proxy") or {}).get("report_path"),
+            "scope": paid_decision.get("scope"),
+            "budget": paid_decision.get("budget"),
         }
     if proxy_report:
         extra["proxy_report"] = write_proxy_report(root, proxy_report)

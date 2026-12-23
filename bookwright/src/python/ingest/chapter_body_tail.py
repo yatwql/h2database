@@ -4,7 +4,13 @@ from __future__ import annotations
 
 import contextlib
 
-from ingest import chapter_sections, design_sections, reference_brief, source_model
+from ingest import (
+    chapter_sections,
+    design_fallbacks,
+    design_sections,
+    reference_brief,
+    source_model,
+)
 
 
 def _deep_dive_lines(
@@ -118,21 +124,35 @@ def _summary_sections(
     total_lines = ctx["total_lines"]
     pkgs_sorted = ctx["pkgs_sorted"]
     big = ctx["big"]
+    big_name = str(big.get("name") or "")
     internal = mod.internal_dependencies(top_info)
     external = mod.external_dependencies(top_info)
     L: list[str] = []
     scope_lines = sum(int((info or {}).get("selected_lines") or 0) for info in packages.values())
     selected = f"（本章覆盖单元约 {scope_lines:,} 行）" if scope_lines > 0 else ""
+    evidence = mod._evidence_for(ctx) if hasattr(mod, "_evidence_for") else {}
+    unit_names = [
+        str(unit.get("name") or "")
+        for unit in (evidence.get("units") or [])
+        if isinstance(unit, dict) and unit.get("name")
+    ]
+    if not unit_names and big_name:
+        unit_names = [big_name]
     summary_line = mod.prose(
         "summary",
         f"本章覆盖 {len(packages)} 个包、{total_lines:,} 行{selected}，主干为 `{top_pkg}`。",
         pkgs=len(packages),
         lines=f"{total_lines:,}",
         top=top_pkg,
+        chapter=str(ctx.get("chapter_title") or f"第{cn}章"),
+        units="、".join(unit_names[:4]) or str(top_pkg),
+        symbols="、".join(evidence.get("symbols") or unit_names[:4]),
+        anchors="、".join(evidence.get("anchors") or []),
+        foreign_symbols=design_fallbacks._foreign_symbols(ctx),
+        required_facts="、".join(unit_names[:2]),
     )
     api_ref = reference_brief.section_ref("api_coords", cn)
     types_ref = reference_brief.section_ref("core_types", cn)
-    big_name = str(big.get("name") or "")
     api_count = source_model.public_api_count(big) if big_name else 0
     trunk = (
         f"`{big_name}`（{api_count} 个公开入口）"

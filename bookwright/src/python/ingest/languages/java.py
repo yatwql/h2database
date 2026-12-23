@@ -245,7 +245,7 @@ class JavaAnalyzer(Analyzer):
         text = _fsutil.read_text_raw(path)
         code = _code_only(text)
         package = self.package_of("", path)
-        lines = text.count("\n") + 1
+        lines = max(1, len(text.splitlines()))
         doc = self.own_doc(text, path)
         summary = first_sentence(TAG_RE.sub(" ", doc.replace("*", " "))) if doc else ""
         declaration = _first_top_level_type(code)

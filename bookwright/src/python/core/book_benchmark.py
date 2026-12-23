@@ -27,7 +27,16 @@ import time
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from lib import _config, _errors, _fsutil, _gateclient, _sourceclass, metrics
+from lib import (
+    _benchmetrics,
+    _config,
+    _errors,
+    _fsutil,
+    _gateclient,
+    _runscope,
+    _sourceclass,
+    metrics,
+)
 from lib._benchcoverage import coverage_summary as _coverage_summary
 from lib._version import TOOL_VERSION
 
@@ -288,12 +297,13 @@ def _prepare(args, root: str, steps: list[dict]) -> None:
                 root,
             )
         )
+    chapter_args = ["--chapter", args.chapter] if getattr(args, "chapter", "") else []
     if args.generate == "deterministic":
         # `analyze` passes `--no-llm` to its chapter child; toggling the book key as well
         # keeps a scaffolded book with ingest_prose=true from ever being a model call.
         previous = _set_ingest_prose(root, False)
         try:
-            command = [sys.executable, CLI, "analyze", "--book", root, "--force"]
+            command = [sys.executable, CLI, "analyze", "--book", root, "--force", *chapter_args]
             step = _prep_step("analyze-deterministic", command, root)
         finally:
             if previous is not None:
@@ -304,92 +314,10 @@ def _prepare(args, root: str, steps: list[dict]) -> None:
         steps.append(
             _prep_step(
                 "analyze-llm",
-                [sys.executable, CLI, "analyze-llm", "--book", root, "--force"],
+                [sys.executable, CLI, "analyze-llm", "--book", root, "--force", *chapter_args],
                 root,
             )
         )
-
-
-_read_jsonl = _gateclient.read_jsonl
-
-
-def _llm_metrics(cfg) -> dict:
-    state = cfg.state_dir()
-    usage_path = os.path.join(state, "llm-usage.jsonl")
-    rows, invalid = _read_jsonl(usage_path)
-    ledger_rows, ledger_invalid = _read_jsonl(os.path.join(state, "llm-ledger.jsonl"))
-    prompt = sum(_int(row.get("prompt_tokens")) for row in rows)
-    completion = sum(_int(row.get("completion_tokens")) for row in rows)
-    costs: dict[str, float] = collections.defaultdict(float)
-    currencies: list[str] = []
-    for row in rows:
-        currency = str(row.get("display_currency") or row.get("currency") or "USD")
-        amount = row.get("cost_display")
-        if amount is None:
-            amount = row.get("cost")
-        costs[currency] += _float(amount)
-        currencies.append(currency)
-    primary = currencies[-1] if currencies else None
-    rejected_rows = [row for row in ledger_rows if row.get("accepted") is False]
-    review_tasks = {"review", "review_technical", "review_structure"}
-    rejected_drafts = sum(1 for row in rejected_rows if str(row.get("task") or "") not in review_tasks)
-    rejected_reviews = len(rejected_rows) - rejected_drafts
-    return {
-        "available": os.path.isfile(usage_path),
-        "usage_path": _book_path(cfg, usage_path),
-        "rows": len(rows),
-        "ledger_rows": len(ledger_rows),
-        "rejected": len(rejected_rows),
-        "rejected_drafts": rejected_drafts,
-        "rejected_reviews": rejected_reviews,
-        "invalid_rows": invalid + ledger_invalid,
-        "prompt_tokens": prompt,
-        "completion_tokens": completion,
-        "tokens": prompt + completion,
-        "cost": round(costs.get(primary, 0.0), 6) if primary else 0.0,
-        "currency": primary,
-        "cost_by_currency": {key: round(value, 6) for key, value in sorted(costs.items())},
-        "scenarios": dict(
-            sorted(collections.Counter(str(r.get("scenario") or "") for r in rows).items())
-        ),
-        "models": dict(
-            sorted(collections.Counter(str(r.get("model") or "") for r in rows).items())
-        ),
-    }
-
-
-def _longform_metrics(cfg) -> dict:
-    path = os.path.join(cfg.state_dir(), "longform-report.json")
-    if not os.path.isfile(path):
-        return {"available": False, "path": _book_path(cfg, path), "counts": {}, "ok": None}
-    try:
-        payload = json.loads(_fsutil.read_text(path))
-    except (OSError, ValueError) as exc:
-        return {
-            "available": True,
-            "path": _book_path(cfg, path),
-            "counts": {},
-            "ok": False,
-            "error": str(exc),
-        }
-    counts = payload.get("counts") if isinstance(payload, dict) else {}
-    if not isinstance(counts, dict):
-        counts = {}
-    errors = payload.get("errors") if isinstance(payload, dict) else []
-    error_rows = [str(item) for item in errors[:FINDING_LIMIT]] if isinstance(errors, list) else []
-    ok = _int(counts.get("errors", len(error_rows))) == 0
-    return {
-        "available": True,
-        "path": _book_path(cfg, path),
-        "counts": {
-            key: _int(value)
-            for key, value in sorted(counts.items())
-            if isinstance(value, (int, float))
-        },
-        "findings_count": _int(counts.get("findings", 0)),
-        "errors": error_rows,
-        "ok": ok,
-    }
 
 
 def _manuscript_metrics(cfg) -> dict:
@@ -810,6 +738,27 @@ def _failures(report: dict) -> list[dict]:
                     "findings": gate.get("findings") or [],
                 }
             )
+    for name in (report.get("scope") or {}).get("scope_violations") or []:
+        failures.append(
+            {
+                "gate": "scope",
+                "exit_code": None,
+                "summary": f"chapter scope changed non-target chapter: {name}",
+                "findings": [],
+            }
+        )
+    ledger_failures = (report.get("ledger") or {}).get("failures") or []
+    if ledger_failures:
+        failures.append(
+            {
+                "gate": "llm",
+                "exit_code": None,
+                "summary": "; ".join(str(item.get("error") or "") for item in ledger_failures[:3]),
+                "findings": [
+                    str(item.get("error") or "") for item in ledger_failures[:FINDING_LIMIT]
+                ],
+            }
+        )
     return failures
 
 
@@ -883,6 +832,13 @@ def _parser() -> argparse.ArgumentParser:
         help="optional ingest before measuring; deterministic runs analyze, llm runs analyze-llm",
     )
     parser.add_argument(
+        "--chapter", default="", help="scope generation and LLM calls to one chapter"
+    )
+    parser.add_argument("--budget", default="", help="budget JSON for a controlled LLM run")
+    parser.add_argument(
+        "--ledger", default="", help="append-only ledger JSONL for a controlled run"
+    )
+    parser.add_argument(
         "--allow-write",
         action="store_true",
         help="allow rebuild/sync-templates/generate on an existing book",
@@ -918,30 +874,48 @@ def main(argv: list[str] | None = None) -> int:
         if not _config.config_file_of(root):
             raise _errors.ToolError(f"error: not a book (missing book.toml under {root})", 2)
     try:
-        _config.Config(root)
+        loaded = _config.Config(root)
     except _config.ConfigError as exc:
         raise _errors.ToolError(f"error: cannot load book config: {exc}", 2) from exc
+    args.chapter = _gateclient.chapter_name(loaded, args.chapter)
+    slug = os.path.basename(root.rstrip(os.sep)) or "book"
+    out_path = os.path.abspath(args.out) if args.out else _default_out(slug)
+    ledger_path = os.path.abspath(args.ledger) if args.ledger else ""
+    if not ledger_path and args.generate == "llm":
+        ledger_path = f"{out_path}.ledger.jsonl"
+    before = _runscope.chapter_snapshot(loaded)
     paid_decision: dict | None = None
     if args.generate == "llm":
-        paid_decision = _gateclient.paid_gate_decision(root, args.round, args.prior)
+        paid_decision = _gateclient.paid_gate_decision(
+            root,
+            args.round,
+            args.prior,
+            chapter=args.chapter,
+            budget=args.budget,
+            ledger=ledger_path,
+        )
         if not paid_decision.get("allowed"):
             missing = "; ".join(paid_decision.get("missing") or ["offline evidence failed"])
             raise _errors.ToolError(
                 f"error: paid LLM run refused by offline gate: {missing[:800]}", 2
             )
     prep_started = time.perf_counter()
-    _prepare(args, root, preparation)
+    with _runscope.environment(
+        chapter=args.chapter if args.generate == "llm" else "",
+        budget=args.budget if args.generate == "llm" else "",
+        ledger=ledger_path if args.generate == "llm" else "",
+        controlled_run=args.generate == "llm",
+    ):
+        _prepare(args, root, preparation)
     prep_elapsed = time.perf_counter() - prep_started
-    try:
-        cfg = _config.Config(root)
-    except _config.ConfigError as exc:
-        raise _errors.ToolError(f"error: cannot load book config: {exc}", 2) from exc
-    slug = os.path.basename(root.rstrip(os.sep)) or "book"
+    cfg = loaded.refresh()
+    scope = _runscope.chapter_scope_report(cfg, before, args.chapter)
+    ledger = _runscope.summarize(_runscope.read_ledger(ledger_path))
     timeout_s = float(args.gate_timeout) if args.gate_timeout > 0 else _gate_timeout_s()
     with _config.use(cfg):
         manuscript_metrics = _manuscript_metrics(cfg)
-        llm_metrics = _llm_metrics(cfg)
-        longform_metrics = _longform_metrics(cfg)
+        llm_metrics = _benchmetrics.llm_metrics(cfg)
+        longform_metrics = _benchmetrics.longform_metrics(cfg)
     quality_metrics = _quality_metrics(root, timeout_s)
     metrics_payload: dict = {
         **manuscript_metrics,
@@ -952,7 +926,6 @@ def main(argv: list[str] | None = None) -> int:
     gates, gates_elapsed = _run_gates(root, metrics_payload, timeout_s)
     gates["longform_rounds"] = _longform_gate(longform_metrics)
     extra_protocol = _gateclient.protocol_extra(root, args.round, paid_decision, args.proxy_report)
-    out_path = os.path.abspath(args.out) if args.out else _default_out(slug)
     report = {
         "schema": 1,
         "generated_at": datetime.datetime.now(datetime.UTC).isoformat(timespec="seconds"),
@@ -960,6 +933,7 @@ def main(argv: list[str] | None = None) -> int:
         "protocol": {
             "name": "unfamiliar-repository-book-quality",
             "mode": args.generate,
+            "chapter": args.chapter or None,
             "scaffolded": bool(args.scaffold),
             "source": _display_path(os.path.abspath(args.source)) if args.source else None,
             "package_prefix": args.package_prefix
@@ -975,6 +949,8 @@ def main(argv: list[str] | None = None) -> int:
             "title": cfg.title,
             "languages": cfg.source_languages(),
         },
+        "scope": scope,
+        "ledger": ledger,
         "metrics": metrics_payload,
         "gates": gates,
         "runtime": {

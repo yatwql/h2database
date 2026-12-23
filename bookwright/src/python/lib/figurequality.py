@@ -487,8 +487,17 @@ def diagram_blocks(rows: list[tuple[str, int, str]]) -> list[tuple[str, str, str
     for chapter, _number, text in rows:
         spans = [(m.start(), m.end()) for m in generated.finditer(text)]
         for match in pattern.finditer(text):
-            in_generated = any(start <= match.start() and match.end() <= end for start, end in spans)
-            out.append((chapter, match.group(1), text[max(0, match.start() - 500) : match.start()], in_generated))
+            in_generated = any(
+                start <= match.start() and match.end() <= end for start, end in spans
+            )
+            out.append(
+                (
+                    chapter,
+                    match.group(1),
+                    text[max(0, match.start() - 500) : match.start()],
+                    in_generated,
+                )
+            )
     return out
 
 

@@ -192,7 +192,7 @@ def term_sections(
         L += [
             f"## {cn}.{number} 术语对照",
             "",
-            render("terms_intro", "本章出现的专业术语与书末术语表的对应关系："),
+            render("terms_intro", f"第{cn}章出现的专业术语与书末术语表的对应关系：", num=cn),
             "",
         ]
         L += [
@@ -240,7 +240,7 @@ def glossary_hits(packages: dict) -> list[str]:
     return [t for t in _GLOSSARY[1] if t.lower() in text]
 
 
-def map_narrative(top_pkg: str, top_info: dict) -> str:
+def map_narrative(top_pkg: str, top_info: dict, cn: int = 0) -> str:
     """One evidence-grounded paragraph naming the chapter's reading axis."""
     units = source_model.substantive_units(top_info, units_key="key_classes")[:3]
     unit_names = "、".join(f"`{unit['name']}`" for unit in units) or "暂无类型"
@@ -256,7 +256,7 @@ def map_narrative(top_pkg: str, top_info: dict) -> str:
         dep_text += "；被项目内包 " + "、".join(f"`{name}`" for name in reverse[:3]) + " 依赖"
     if external_names:
         dep_text += (
-            "；标准库/第三方导入包括 "
+            f"；第{cn}章标准库/第三方导入包括 "
             + "、".join(f"`{name}`" for name in external_names)
             + "，不计入项目内耦合"
         )

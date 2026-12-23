@@ -131,7 +131,22 @@ def signpost_text(text: str, chapter_no: int, owners: dict[str, list[int]] | Non
                 tag = f"（第{nos[0]}章）"
                 for index in unit:
                     needle = f"`{name}`"
-                    if needle in lines[index]:
-                        lines[index] = lines[index].replace(needle, needle + tag, 1)
+                    line = lines[index]
+                    position = 0
+                    placed = False
+                    while True:
+                        position = line.find(needle, position)
+                        if position < 0:
+                            break
+                        before = line[:position].rstrip()
+                        if before.endswith(("的", ".")):
+                            position += len(needle)
+                            continue
+                        lines[index] = (
+                            line[:position] + needle + tag + line[position + len(needle) :]
+                        )
+                        placed = True
+                        break
+                    if placed:
                         break
     return "\n".join(lines)

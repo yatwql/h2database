@@ -16,9 +16,10 @@ FALLBACKS = {
         "or code."
     ),
     "summary": (
-        "Write two sentences as the chapter summary: the chapter covers {pkgs} packages "
-        "and {lines} lines; the largest package is {top}. Do not repeat sentences from the "
-        "lead or adjacent sections. Output prose only — no lists, headings or code."
+        'Write two sentences as the chapter summary for "{chapter}": the chapter covers '
+        "{pkgs} packages and {lines} lines; the largest package is {top}; its core units "
+        "are {units}. Name no type or unit from another chapter. Do not repeat sentences "
+        "from the lead or adjacent sections. Output prose only — no lists, headings or code."
     ),
     "section": (
         "Write one Chinese paragraph as the source walkthrough for `{cls}` in chapter "
@@ -30,12 +31,35 @@ FALLBACKS = {
         "sentences already given in adjacent sections, and avoid generic template lines.\n\n"
         "Excerpt:\n<<<\n{excerpt}\n>>>\n"
     ),
+    "mechanism": (
+        'Write one Chinese, self-contained mechanism narrative for chapter "{chapter}" '
+        "({pkgs} packages, {lines} lines) as continuous prose. Rewrite the mechanism, process "
+        "and trade-offs from the facts below instead of listing template steps. Cover the "
+        "state assignments with their complete right-hand sides, the complete conditions and "
+        "branches, failure paths and recovery/cleanup calls, the persistence/verification/"
+        "cleanup order, and declaration coordinates. Counts: {counts}. Declarations: "
+        "{declarations}. State changes: {state_changes}. Conditions and branches: {branches}. "
+        "Failure/recovery: {failure_recovery}. Persistence order: {persistence_order}. "
+        "Directed cross-unit evidence: {inbound}. Paths: {paths}. Invariants: {invariants}; "
+        "failures: {failures}; source excerpts: {excerpts}. Cite at least one of {symbols} / "
+        "{anchors} verbatim; every mechanism, type or method must appear in the facts or "
+        "excerpts, and behaviours not shown by the evidence must not be inferred. Make no "
+        "cleanup, close or failure-rollback claim unless the evidence proves it; invent no "
+        "numbers, headings, lists or code fences and never truncate a quote. Do not use "
+        "placeholders such as '详见第X章' or '详见术语表', and do not repeat sentences or "
+        "facts already stated in adjacent sections; prefer concrete symbols over boilerplate. "
+        "Every required fact token below must appear verbatim (or as the same qualified "
+        "symbol): {required_facts}."
+    ),
     "architecture": (
         'Write one Chinese architecture-and-design synthesis for chapter "{chapter}" '
         "({pkgs} packages, {lines} lines). Explain the roles and collaboration of the "
         "components, the classic design choices and trade-offs, and the main risks. "
         "Facts: roles={roles}; units={units}; paths={paths} (including mechanism dossiers); "
-        "invariants={invariants}; failures={failures}; source excerpts={excerpts}. "
+        "invariants={invariants}; failures={failures}; counts={counts}; "
+        "state_changes={state_changes}; branches={branches}; "
+        "failure_recovery={failure_recovery}; persistence_order={persistence_order}; "
+        "declarations={declarations}; inbound={inbound}; source excerpts={excerpts}. "
         "Walk through every mechanism dossier's call chain, sinks and state changes shown by "
         "the excerpts instead of only naming it; when failures is empty, make no cleanup, "
         "close or failure-rollback claim; otherwise claim every branch cleans up or closes "
@@ -45,8 +69,10 @@ FALLBACKS = {
         "method must appear in the facts or source excerpts, and behaviours not shown in the "
         "excerpts must not be inferred. Standard-library imports are external, not project "
         "coupling. Invent no numbers, headings, lists or code fences. Do not repeat sentences "
-        "or facts already stated in the chapter lead, summary or adjacent sections; prefer "
-        "concrete symbols over boilerplate."
+        "or facts already stated in the chapter lead, summary or adjacent sections; never "
+        "truncate a quote and never use '详见第X章' or '详见术语表' placeholders; prefer "
+        "concrete symbols over boilerplate. Every required fact token below must appear "
+        "verbatim (or as the same qualified symbol): {required_facts}."
     ),
     "flows": (
         'Write one Chinese section on key flows and collaboration for chapter "{chapter}" '
@@ -54,14 +80,20 @@ FALLBACKS = {
         "how components collaborate, where invariants and failures sit, and how dependencies "
         "shape the flow. Dependencies: {dependencies}. Facts: roles={roles}; units={units}; "
         "paths={paths} (including mechanism dossiers); invariants={invariants}; failures={failures}; "
-        "source excerpts={excerpts}. Explain each mechanism dossier's call chain, sinks and "
+        "counts={counts}; state_changes={state_changes}; branches={branches}; "
+        "failure_recovery={failure_recovery}; persistence_order={persistence_order}; "
+        "declarations={declarations}; inbound={inbound}; source excerpts={excerpts}. Explain "
+        "each mechanism dossier's call chain, sinks and "
         "state changes shown by the excerpts instead of only naming it; when failures is "
         "empty, make no cleanup, close or failure-rollback claim; otherwise claim every "
         "branch cleans up or closes only when the evidence proves every branch, and name "
         "only the step the evidence actually shows. "
         "Cite at least one of {symbols} / {anchors} verbatim and "
         "invent no numbers, headings, lists or code fences. Do not repeat sentences or facts "
-        "already stated in adjacent sections; prefer concrete symbols over boilerplate."
+        "already stated in adjacent sections; never truncate a quote and never use "
+        "'详见第X章' or '详见术语表' placeholders; prefer concrete symbols over boilerplate. "
+        "Every required fact token below must appear verbatim (or as the same qualified "
+        "symbol): {required_facts}."
     ),
     "tradeoffs": (
         "Write one Chinese section on classic design choices and trade-offs for chapter "
@@ -69,7 +101,10 @@ FALLBACKS = {
         "central units, the dependency direction, the constraints recorded as invariants and "
         "failure modes, and what each choice costs. Dependencies: {dependencies}. Facts: "
         "roles={roles}; units={units}; paths={paths} (including mechanism dossiers); "
-        "invariants={invariants}; failures={failures}; source excerpts={excerpts}. Ground the "
+        "invariants={invariants}; failures={failures}; counts={counts}; "
+        "state_changes={state_changes}; branches={branches}; "
+        "failure_recovery={failure_recovery}; persistence_order={persistence_order}; "
+        "declarations={declarations}; inbound={inbound}; source excerpts={excerpts}. Ground the "
         "trade-offs in each mechanism dossier's chain, sinks, state changes and constraints "
         "shown by the excerpts; when failures is empty, make no cleanup, close or "
         "failure-rollback claim; otherwise claim every branch cleans up or closes only "
@@ -77,8 +112,10 @@ FALLBACKS = {
         "actually shows. "
         "Cite at least one of {symbols} / "
         "{anchors} verbatim and invent no numbers, headings, lists or code fences. Do not "
-        "repeat sentences or facts already stated in adjacent sections; prefer concrete "
-        "symbols over boilerplate."
+        "repeat sentences or facts already stated in adjacent sections; never truncate a "
+        "quote and never use '详见第X章' or '详见术语表' placeholders; prefer concrete "
+        "symbols over boilerplate. Every required fact token below must appear verbatim "
+        "(or as the same qualified symbol): {required_facts}."
     ),
     "plan": (
         "Plan the chapters of a source-analysis book from the bounded source evidence "

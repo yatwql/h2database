@@ -28,7 +28,7 @@ import os
 import re
 import sys
 
-from lib import _mdutil, _prose_dedupe, _prose_format, _prose_rules
+from lib import _mdutil, _prose_dedupe, _prose_format, _prose_rules, _runscope
 from lib._lazy import config as _config
 
 DEFAULT_TASK = {
@@ -71,7 +71,7 @@ def contract(task: str) -> dict:
         rules.update({"min_chars": 60, "max_chars": 1200})
     elif task == "architecture":
         rules.update({"min_chars": 120, "max_chars": 1200})
-    elif task in ("flows", "tradeoffs"):
+    elif task in ("flows", "tradeoffs", "mechanism"):
         rules.update({"min_chars": 400, "max_chars": 1600})
     data = task_table()
     defaults = data.get("default") or {}
@@ -305,7 +305,11 @@ def _fragment_problems(text: str) -> list[str]:
     if _prose_rules.BROKEN_TOKEN_SPACE_RE.search(text):
         problems.append("contains a broken token/space boundary")
     for code, _piece in _prose_rules.sentence_fragments(text):
-        label = "subjectless sentence fragment" if code == "subjectless" else "truncated action fragment"
+        label = (
+            "subjectless sentence fragment"
+            if code == "subjectless"
+            else "truncated action fragment"
+        )
         problems.append(f"contains a {label}")
         break
     return problems
@@ -392,6 +396,13 @@ def check(task: str, text: str, facts: dict) -> list[str]:
     problems.extend(_boilerplate_problems(body))
     problems.extend(_fragment_problems(body))
     problems.extend(_claim_problems(body, facts))
+    if _prose_rules.unclosed_quote(body):
+        problems.append("unbalanced quotation marks (truncated quote)")
+    for placeholder in _prose_rules.placeholder_fragments(body):
+        problems.append(f"contains cross-chapter/glossary placeholder: {placeholder}")
+    problems.extend(_prose_rules.count_conflicts(body, facts.get("counts")))
+    problems.extend(_foreign_symbol_problems(body, facts))
+    problems.extend(_required_fact_problems(body, facts))
     if rules.get("single_paragraph", True):
         stripped_end = body.rstrip("`\"'）)】」』》 ")
         if stripped_end and stripped_end[-1] not in SENTENCE_ENDS:
@@ -430,8 +441,15 @@ STOP_IDENTIFIERS = frozenset(
 DOTTED_PREFIX_RE = re.compile(r"(?<![A-Za-z0-9_])([A-Za-z_][A-Za-z0-9_]*)\.(?=[A-Za-z_])")
 
 
+ALLOWED_SKIP_KEYS = frozenset({"foreign_symbols", "required_facts"})
+
+
 def _allowed_text(facts: dict) -> str:
-    return "\n".join(str(value) for value in facts.values() if value is not None)
+    return "\n".join(
+        str(value)
+        for key, value in facts.items()
+        if value is not None and key not in ALLOWED_SKIP_KEYS
+    )
 
 
 def _known_owners(facts: dict) -> set[str]:
@@ -442,8 +460,8 @@ def _known_owners(facts: dict) -> set[str]:
             owners.add(reference.split(".", 1)[0])
         elif re.fullmatch(r"[A-Za-z_]\w*", reference):
             owners.add(reference)
-    for value in facts.values():
-        if value is None:
+    for key, value in facts.items():
+        if value is None or key in ALLOWED_SKIP_KEYS:
             continue
         text = str(value)
         for found in re.finditer(r"@([A-Za-z_]\w*)", text):
@@ -490,6 +508,66 @@ def _cites_any(text: str, facts: dict) -> bool:
         if "." in token and _known_qualified(token, allowed, owners):
             return True
     return False
+
+
+def _fact_tokens(facts: dict, key: str) -> list[str]:
+    value = facts.get(key)
+    if value is None:
+        return []
+    if isinstance(value, (list, tuple)):
+        rows = [str(item) for item in value]
+    else:
+        rows = re.split(r"[、；;,\n]+", str(value))
+    return [item.strip() for item in rows if item.strip()]
+
+
+def _foreign_symbol_problems(text: str, facts: dict) -> list[str]:
+    foreign = _fact_tokens(facts, "foreign_symbols")
+    if not foreign:
+        return []
+    allowed = re.sub(r"[A-Za-z0-9_./-]+:\d+", "", _allowed_text(facts))
+    references = set(fact_references(facts))
+    tokens: set[str] = set()
+    for match in IDENTIFIER_RE.finditer(text):
+        token = (match.group(1) or match.group(2) or "").strip()
+        if not token:
+            continue
+        tokens.add(token)
+        tokens.add(token.split(".")[0])
+        tokens.update(part for part in re.split(r"[^A-Za-z0-9_]+", token) if part)
+    for match in CAMEL_RE.finditer(text):
+        tokens.add(match.group(1))
+    found: list[str] = []
+    for name in foreign:
+        if name in references:
+            continue
+        if re.search(rf"(?<![A-Za-z0-9_]){re.escape(name)}(?![A-Za-z0-9_])", allowed):
+            continue
+        if name not in tokens and not re.search(
+            rf"(?<![A-Za-z0-9_]){re.escape(name)}(?![A-Za-z0-9_])", text
+        ):
+            continue
+        if name not in found:
+            found.append(name)
+    return ["references symbols from another chapter: " + ", ".join(found[:5])] if found else []
+
+
+def _required_fact_problems(text: str, facts: dict) -> list[str]:
+    required = _fact_tokens(facts, "required_facts")
+    lowered = text.lower()
+    missing: list[str] = []
+    for item in required:
+        if re.fullmatch(r"[A-Za-z0-9_.$]+", item):
+            matched = bool(
+                re.search(rf"(?<![A-Za-z0-9_]){re.escape(item)}(?![A-Za-z0-9_])", text, re.I)
+            )
+        else:
+            matched = item.lower() in lowered
+        if not matched:
+            missing.append(item)
+    if not missing:
+        return []
+    return ["missing required mechanism facts: " + ", ".join(missing[:5])]
 
 
 def _unknown_identifiers(text: str, facts: dict) -> list[str]:
@@ -604,6 +682,17 @@ def record(task: str, prompt: str, response: str, model: str, problems: list[str
         "problems": problems,
         "config": _config.fingerprint(),
     }
+    _runscope.append_row(
+        {
+            "at": _runscope.utcnow(),
+            "kind": "review" if task.startswith("review") else "draft",
+            "task": task,
+            "accepted": entry["accepted"],
+            "problems": problems,
+            "chapter": _runscope.current_chapter() or _runscope.scope_chapter(),
+            "scope": "chapter" if _runscope.scope_chapter() else "book",
+        }
+    )
     path = ledger_path()
     response_dir = os.path.join(
         os.path.dirname(path), "llm-rejected" if problems else "llm-responses"

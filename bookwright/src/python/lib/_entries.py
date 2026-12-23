@@ -45,6 +45,7 @@ STANDALONE = frozenset(
         "core/review_rounds.py",  # runs technical/structure/reader lenses into one report
         "core/longform_rounds.py",  # drafts/reviews/repairs longform sections into a report
         "core/book_benchmark.py",  # repeatable unfamiliar-repository book-quality benchmark report
+        "core/controlled_run.py",  # controlled single-chapter batch with paid gate and ledger
         "core/review_merge.py",  # puts that review beside the gates' findings
         "core/template_sync.py",  # sync versioned default templates into an existing book
         # generating manuscript blocks
@@ -89,6 +90,7 @@ REPORT_MARKERS = (
     "pdf_invariants.py",
     "font_coverage.py",
     "review_packet.py",
+    "controlled_run.py",
     "review_rounds.py",
     "source_coverage.py",
     "content_gaps.py",

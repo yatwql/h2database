@@ -854,7 +854,7 @@ def format_overview(
     designs = brief.get("designs") or []
     if designs:
         design_bits = [f"{row['title']}：{str(row['detail']).rstrip('。')}" for row in designs[:4]]
-        paragraphs.append("经典设计取舍可从这些证据读出：" + "；".join(design_bits) + "。")
+        paragraphs.append(f"第{cn}章经典设计取舍可从这些证据读出：" + "；".join(design_bits) + "。")
     paragraphs.append(_overview_risks(brief.get("risks") or [], brief.get("risk_counts") or {}))
     return paragraphs
 

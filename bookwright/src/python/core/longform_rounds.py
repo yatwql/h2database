@@ -53,7 +53,17 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from lib import _config, _errors, _fsutil, _llm, _llm_contract, _llm_prompts, _mdutil, reader
+from lib import (
+    _config,
+    _errors,
+    _fsutil,
+    _llm,
+    _llm_contract,
+    _llm_prompts,
+    _mdutil,
+    _runscope,
+    reader,
+)
 
 from core import longform_apply, review_paragraph, review_rounds
 
@@ -249,9 +259,10 @@ def _accept_draft(task: dict, prompt: str, raw: str) -> tuple[str, list[str]]:
     return (cleaned if not problems else ""), problems
 
 
-def _complete(prompt: str, scenario: str, record_kind: str, note: str) -> str:
+def _complete(prompt: str, scenario: str, record_kind: str, note: str, chapter: str = "") -> str:
     try:
-        return _llm.complete(prompt, scenario=scenario)
+        with _runscope.chapter_scope(chapter):
+            return _llm.complete(prompt, scenario=scenario)
     except _llm.LLMError as exc:
         _llm_contract.record(record_kind, prompt, "", "provider", ["model call failed"])
         exc.add_note(note)
@@ -324,6 +335,7 @@ def _review_call(
             REVIEW_SCENARIO,
             kind,
             f"lens={lens} round={round_no} task={task['kind']}",
+            chapter=str(task.get("file") or ""),
         )
     except _llm.LLMError:
         raise
@@ -441,7 +453,13 @@ def _draft_task(
         )
         return report["draft"], False, [], report
     prompt = _llm_prompts.render(task["prompt_kind"], task["facts"])
-    reply = _complete(prompt, SCENARIO, task["prompt_kind"], f"task={task['kind']} draft")
+    reply = _complete(
+        prompt,
+        SCENARIO,
+        task["prompt_kind"],
+        f"task={task['kind']} draft",
+        chapter=str(task.get("file") or ""),
+    )
     cleaned, problems = _accept_draft(task, prompt, reply)
     accepted = bool(cleaned)
     call = {
@@ -484,7 +502,13 @@ def _repair_task(
 ) -> tuple[str, bool]:
     """One bounded repair attempt with findings; returns (text, accepted)."""
     prompt = _repair_prompt(task, base_prompt, current, findings)
-    reply = _complete(prompt, SCENARIO, task["prompt_kind"], f"task={task['kind']} repair")
+    reply = _complete(
+        prompt,
+        SCENARIO,
+        task["prompt_kind"],
+        f"task={task['kind']} repair",
+        chapter=str(task.get("file") or ""),
+    )
     cleaned, problems = _accept_draft(task, prompt, reply)
     accepted = bool(cleaned)
     calls.append(

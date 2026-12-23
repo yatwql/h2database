@@ -41,7 +41,7 @@ from chapter_body import _space
 from chapter_body import _spec_table as _chapter_spec_table
 from factblocks import backup_existing, line_delta, refresh_blocks
 from ingest import factblocks
-from lib import _config, _errors, _fsutil, _log, _prereq, _source_state
+from lib import _config, _errors, _fsutil, _log, _prereq, _runscope, _source_state
 
 CHAPTER_SPEC: dict[str, list[tuple[int, str]]] = _chapter_spec_table()
 
@@ -311,6 +311,13 @@ def _print_llm_plan(args) -> int:
 
 def main(argv: list[str] | None = None) -> int:
     args = _parser().parse_args(argv)
+    scope = _runscope.scope_chapter()
+    if scope and args.only != scope:
+        print(
+            f"error: controlled run is scoped to {scope!r}; pass --only {scope}",
+            file=sys.stderr,
+        )
+        return 2
     if args.refresh_facts and args.force:
         print("error: --refresh-facts 与 --force 是两条路径，不能同时使用", file=sys.stderr)
         return 2
@@ -361,6 +368,8 @@ def main(argv: list[str] | None = None) -> int:
     print(_source_change_line())
     counters = _emit_all(outline, args, time.strftime("%Y-%m-%d_%H%M%S"))
     _report(counters, args)
+    if args.only:
+        return 0
     glossary = back_glossary.write_glossary(outline, dry_run=args.dry_run)
     if glossary["entries"]:
         verb = "glossary generated" if glossary["written"] else "glossary unchanged"

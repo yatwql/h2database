@@ -253,6 +253,7 @@ def _public_evidence(evidence: dict) -> dict:
         for key in (
             "packages",
             "paths",
+            "inbound_paths",
             "dependencies",
             "invariants",
             "failures",

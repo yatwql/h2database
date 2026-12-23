@@ -24,7 +24,7 @@ from __future__ import annotations
 import os
 import re
 
-from lib import _config, _fsutil, figurequality
+from lib import _config, _fsutil, _prose_rules, figurequality
 from lib._llm_contract import BOILERPLATE_PATTERNS
 
 READER_MARKER_RE = re.compile(r"<!--\s*generated:|<!--\s*/generated|<!--\s*围栏")
@@ -53,7 +53,7 @@ OWNERSHIP_RE = re.compile(r"`?([A-Za-z_]\w*(?:\.[A-Za-z_]\w*)?)`?\s*[（(]\s*第
 SELF_REF_RE = re.compile(
     r"(?<![A-Za-z0-9_.])`?([A-Za-z_]\w*)`?\s*(?:是|即|表示|指)\s*`?\1`?\s*(?:的|公开入口|方法|类型)"
 )
-DOTTED_SPACE_RE = re.compile(r"\)\.\s+(?=[a-z_])")
+DOTTED_SPACE_RE = _prose_rules.BROKEN_TOKEN_SPACE_RE
 IMPOSSIBLE_RE = re.compile(r"0\s*(?:个|条|处)[^。\n]*?(?:各举一例|各举例|举例说明)")
 ANCHOR_RE = figurequality.DIAGRAM_ANCHOR_RE
 IDENT_RE = re.compile(r"[A-Za-z_]\w*(?:\.[A-Za-z_]\w*)*")
@@ -173,6 +173,29 @@ def _prose_lines(text: str) -> list[str]:
     ]
 
 
+def _prose_paragraphs(text: str) -> list[str]:
+    """Join wrapped prose lines so a sentence split across lines keeps its unit name."""
+    text = FENCE_RE.sub("", text)
+    paragraphs: list[str] = []
+    current: list[str] = []
+
+    def flush() -> None:
+        if current:
+            paragraphs.append(" ".join(current))
+            current.clear()
+
+    for raw in text.splitlines():
+        line = raw.strip()
+        if not line:
+            flush()
+        elif line.startswith(("|", "<!--", "#")):
+            flush()
+        else:
+            current.append(line)
+    flush()
+    return paragraphs
+
+
 def _chapter_path_counts(
     rows: list[tuple[str, int, str]],
 ) -> dict[str, list[tuple[str, str, int, str]]]:
@@ -278,9 +301,21 @@ def _outline_chapter_path_counts(outline: object) -> dict[str, int]:
             for info in packages.values():
                 if not isinstance(info, dict):
                     continue
+                selected = info.get("selected_files")
+                files = (
+                    {str(name) for name in selected}
+                    | {os.path.basename(str(name)) for name in selected}
+                    if isinstance(selected, list)
+                    else None
+                )
                 for row in info.get("paths") or []:
-                    if isinstance(row, dict) and not str(row.get("broken_at") or "").strip():
-                        total += 1
+                    if not isinstance(row, dict) or str(row.get("broken_at") or "").strip():
+                        continue
+                    if files is not None:
+                        entry_rel = str(row.get("entry_rel") or "")
+                        if entry_rel not in files and os.path.basename(entry_rel) not in files:
+                            continue
+                    total += 1
         out[chapter] = total
     return out
 
@@ -292,19 +327,34 @@ def _check_public_prose(
     if not units:
         return
     names = sorted(units, key=len, reverse=True)
+    patterns = {
+        name: re.compile(rf"(?<![A-Za-z0-9_.@]){re.escape(name)}(?![A-Za-z0-9_.@])")
+        for name in names
+    }
+
+    def mentions(text: str) -> list[tuple[int, int, str]]:
+        hits = [
+            (match.start(), match.end(), name)
+            for name, pattern in patterns.items()
+            for match in pattern.finditer(text)
+        ]
+        return sorted(hits)
+
     for chapter, _number, text in rows:
-        for line in _prose_lines(text):
+        for line in _prose_paragraphs(text):
             if "公开入口" not in line and "公开方法" not in line:
                 continue
+            hits = mentions(line)
             for match in PUBLIC_COUNT_RE.finditer(line):
                 count = int(match.group(1) or match.group(2))
-                prefix = line[: match.start()]
-                found = [name for name in names if name in prefix]
-                if len(set(found)) != 1:
-                    found = [name for name in names if name in line]
-                if len(set(found)) != 1:
-                    continue
-                unit_name = found[0]
+                before = [name for start, end, name in hits if end <= match.start()]
+                if before:
+                    unit_name = before[-1]
+                else:
+                    found = {name for _start, _end, name in hits}
+                    if len(found) != 1:
+                        continue
+                    unit_name = found.pop()
                 expected = {public_api_count(unit) for unit in units[unit_name]}
                 if expected and count not in expected:
                     violations.append(
@@ -410,7 +460,8 @@ def _check_unbalanced_delimiters(body: str, chapter: str, violations: list[dict]
         lines = [
             line.strip()
             for line in paragraph.splitlines()
-            if line.strip() and not line.strip().startswith(("#", "<!--"))
+            if line.strip()
+            and not line.strip().startswith(("#", "<!--"))
             and not (line.strip().startswith("|") and line.strip().endswith("|"))
         ]
         if not lines:

@@ -384,7 +384,7 @@ class CAnalyzer(Analyzer):
         """One file on its own: units, prototypes and includes, unclassified."""
         text = _fsutil.read_text_raw(path)
         code, comments = scan(text, C_SPEC)
-        lines = text.count("\n") + 1
+        lines = max(1, len(text.splitlines()))
         summary = _doc_summary(text, comments, code)
         base, rel = os.path.basename(path), os.path.relpath(path)
         code_lines = code.split("\n")

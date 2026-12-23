@@ -93,10 +93,30 @@ def _unit_anchor(unit: Mapping) -> str:
     return rel
 
 
+def _scope_files(info: Mapping) -> set[str] | None:
+    """Files named by a unit-split chapter package (None means the whole package)."""
+    scoped = {
+        str(rel).replace("\\", "/")
+        for rel in (info.get("selected_files") or [])
+        if str(rel).strip()
+    }
+    return scoped or None
+
+
+def _in_scope(rel: object, scope: set[str] | None) -> bool:
+    if scope is None:
+        return True
+    path = str(rel or "").replace("\\", "/")
+    if not path:
+        return False
+    return path in scope or path.rsplit("/", 1)[-1] in {item.rsplit("/", 1)[-1] for item in scope}
+
+
 def _package_nodes(packages: Mapping[str, Mapping]) -> list[dict]:
     nodes: list[dict] = []
     for name, info in sorted(packages.items()):
         clean = info if isinstance(info, Mapping) else {}
+        scope = _scope_files(clean)
         detail = f"{_int(clean.get('files'))} 文件 · {_int(clean.get('lines')):,} 行"
         selected_lines = _int(clean.get("selected_lines"))
         if selected_lines > 0:
@@ -104,7 +124,10 @@ def _package_nodes(packages: Mapping[str, Mapping]) -> list[dict]:
         classes = [
             str(unit.get("name"))
             for unit in (clean.get("key_classes") or clean.get("unit_surface") or [])
-            if isinstance(unit, Mapping) and str(unit.get("name") or "") and unit.get("kind") != "const"
+            if isinstance(unit, Mapping)
+            and str(unit.get("name") or "")
+            and unit.get("kind") != "const"
+            and _in_scope(unit.get("rel") or unit.get("file"), scope)
         ][:3]
         if classes:
             detail += " · 核心：" + "、".join(classes)
@@ -156,14 +179,22 @@ def _package_of_file(rel: object, packages: Mapping[str, Mapping]) -> str:
     return best
 
 
-def _cross_package_anchors(packages: Mapping[str, Mapping], paths: list[dict] | None) -> dict[tuple[str, str], str]:
+def _cross_package_anchors(
+    packages: Mapping[str, Mapping], paths: list[dict] | None
+) -> dict[tuple[str, str], str]:
     cross_anchors: dict[tuple[str, str], str] = {}
     extra = list(paths or [])
     package_paths: list[tuple[str, Mapping]] = []
     for pkg, info in sorted(packages.items()):
         clean = info if isinstance(info, Mapping) else {}
-        package_paths.extend((str(pkg), r) for r in (clean.get("paths") or []) if isinstance(r, Mapping))
-        package_paths.extend((str(pkg), r) for r in extra if isinstance(r, Mapping) and str(r.get("package") or "") == str(pkg))
+        package_paths.extend(
+            (str(pkg), r) for r in (clean.get("paths") or []) if isinstance(r, Mapping)
+        )
+        package_paths.extend(
+            (str(pkg), r)
+            for r in extra
+            if isinstance(r, Mapping) and str(r.get("package") or "") == str(pkg)
+        )
     for source, row in package_paths:
         if str(row.get("broken_at") or "").strip():
             continue
@@ -312,7 +343,13 @@ def _owner_at_anchor(units: list[dict], anchor: str) -> str:
     best_line = -1
     for unit in units:
         unit_rel = str(unit.get("rel") or unit.get("file") or "").replace("\\", "/")
-        if rel and unit_rel and not (unit_rel == rel or unit_rel.endswith("/" + rel) or rel.endswith("/" + unit_rel)):
+        if (
+            rel
+            and unit_rel
+            and not (
+                unit_rel == rel or unit_rel.endswith("/" + rel) or rel.endswith("/" + unit_rel)
+            )
+        ):
             continue
         raw_lines = unit.get("api_lines")
         api_lines: dict = raw_lines if isinstance(raw_lines, dict) else {}
@@ -348,7 +385,9 @@ def _structure_edges(
         entry = str(row.get("entry") or "").strip()
         if not entry:
             continue
-        owner = _owner_of_symbol(entry, units, names, method_owners, rel=row.get("entry_rel"), line=row.get("entry_line"))
+        owner = _owner_of_symbol(
+            entry, units, names, method_owners, rel=row.get("entry_rel"), line=row.get("entry_line")
+        )
         if not owner:
             continue
         steps = [dict(step) for step in (row.get("steps") or []) if isinstance(step, Mapping)]
@@ -356,9 +395,18 @@ def _structure_edges(
             call = _step_call(step)
             if not call:
                 continue
-            callee = _owner_of_symbol(call, units, names, method_owners, rel=step.get("rel"), line=step.get("line"))
+            callee = _owner_of_symbol(
+                call, units, names, method_owners, rel=step.get("rel"), line=step.get("line")
+            )
             if not callee and index == len(steps) - 1:
-                callee = _owner_of_symbol(str(row.get("sink") or call), units, names, method_owners, rel=row.get("sink_rel"), line=row.get("sink_line"))
+                callee = _owner_of_symbol(
+                    str(row.get("sink") or call),
+                    units,
+                    names,
+                    method_owners,
+                    rel=row.get("sink_rel"),
+                    line=row.get("sink_line"),
+                )
             anchor = _path_anchor(step, "anchor")
             located = _owner_at_anchor(units, anchor)
             if located:
@@ -366,11 +414,21 @@ def _structure_edges(
             else:
                 caller = owner
                 owner_rel = next(
-                    (str(u.get("rel") or u.get("file") or "").replace("\\", "/") for u in units if str(u.get("name") or "") == owner),
+                    (
+                        str(u.get("rel") or u.get("file") or "").replace("\\", "/")
+                        for u in units
+                        if str(u.get("name") or "") == owner
+                    ),
                     "",
                 )
                 anchor_rel = anchor.rpartition(":")[0].replace("\\", "/")
-                if owner_rel and anchor_rel and owner_rel != anchor_rel and not owner_rel.endswith("/" + anchor_rel) and not anchor_rel.endswith("/" + owner_rel):
+                if (
+                    owner_rel
+                    and anchor_rel
+                    and owner_rel != anchor_rel
+                    and not owner_rel.endswith("/" + anchor_rel)
+                    and not anchor_rel.endswith("/" + owner_rel)
+                ):
                     caller = ""
             if caller and callee and caller != callee and ":" in anchor:
                 key = (caller, callee)
@@ -395,11 +453,13 @@ def _structure_diagram(
     edges_all: list[dict] = []
     for package, info in sorted(packages.items()):
         clean: dict = dict(info) if isinstance(info, Mapping) else {}
+        scope = _scope_files(clean)
         units = [
             dict(unit)
             for unit in source_model.substantive_units(clean, units_key="key_classes")
             if source_model.unit_kind(unit) in ("type", "function", "unknown")
             and str(unit.get("name") or "").strip()
+            and _in_scope(unit.get("rel") or unit.get("file"), scope)
         ]
         units_by_package[str(package)] = units
         edges_all.extend(_structure_edges(str(package), clean, extra, units))
@@ -746,21 +806,50 @@ def _flow_from_core_targets(packages: Mapping[str, Mapping]) -> dict | None:
     return None
 
 
-def _collect_chapter_facts(clean: Mapping[str, Mapping], paths, invariants, failures) -> tuple[list[dict], list[dict], list[dict]]:
-    all_paths = [_normalise_path(r) for r in (paths or []) if isinstance(r, Mapping)]
+def _path_key(row: Mapping) -> tuple:
+    """Identity of one call path, used to drop the explicit copy of a package row."""
+    normal = _normalise_path(row)
+    return (
+        str(normal.get("entry_rel") or normal.get("entry_file") or ""),
+        str(normal.get("entry") or ""),
+        str(normal.get("entry_anchor") or ""),
+        str(normal.get("sink_rel") or normal.get("sink_file") or ""),
+        str(normal.get("sink") or ""),
+        str(normal.get("sink_anchor") or ""),
+        _int(normal.get("hops")),
+    )
+
+
+def _collect_chapter_facts(
+    clean: Mapping[str, Mapping], paths, invariants, failures
+) -> tuple[list[dict], list[dict], list[dict]]:
+    collected: dict[tuple, dict] = {}
+    for row in paths or []:
+        if isinstance(row, Mapping):
+            item = _normalise_path(row)
+            collected.setdefault(_path_key(item), item)
     all_inv, all_fail = list(invariants or []), list(failures or [])
     for name, info in clean.items():
-        scoped = {str(r).replace("\\", "/") for r in (info.get("selected_files") or []) if str(r).strip()}
-        bases = {r.rsplit("/", 1)[-1] for r in scoped}
+        scope = _scope_files(info)
         for row in info.get("paths") or []:
             if not isinstance(row, Mapping):
                 continue
-            if scoped and (er := str(row.get("entry_rel") or row.get("entry_file") or "").replace("\\", "/")) not in scoped and er.rsplit("/", 1)[-1] not in bases:
+            entry = row.get("entry_rel") or row.get("entry_file") or ""
+            if scope is not None and not _in_scope(entry, scope):
                 continue
-            all_paths.append({**_normalise_path(row), "package": name})
-        all_inv.extend(dict(r) for r in (info.get("invariants") or []) if isinstance(r, Mapping))
-        all_fail.extend(dict(r) for r in (info.get("failures") or []) if isinstance(r, Mapping))
-    return all_paths, all_inv, all_fail
+            item = {**_normalise_path(row), "package": name}
+            key = _path_key(item)
+            if key in collected:
+                collected[key].setdefault("package", name)
+            else:
+                collected[key] = item
+        for row in info.get("invariants") or []:
+            if isinstance(row, Mapping) and _in_scope(row.get("rel"), scope):
+                all_inv.append(dict(row))
+        for row in info.get("failures") or []:
+            if isinstance(row, Mapping) and _in_scope(row.get("rel"), scope):
+                all_fail.append(dict(row))
+    return list(collected.values()), all_inv, all_fail
 
 
 def build_narrative_plan(
@@ -777,7 +866,9 @@ def build_narrative_plan(
     clean = {
         str(name): info for name, info in (packages or {}).items() if isinstance(info, Mapping)
     }
-    all_paths, all_invariants, all_failures = _collect_chapter_facts(clean, paths, invariants, failures)
+    all_paths, all_invariants, all_failures = _collect_chapter_facts(
+        clean, paths, invariants, failures
+    )
     preferred = {
         str(api)
         for info in clean.values()

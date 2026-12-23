@@ -351,12 +351,12 @@ class PythonAnalyzer(Analyzer):
                 package="unparsed",
                 path=os.path.dirname(os.path.relpath(path)),
                 summary="unparsed",
-                lines=text.count("\n") + 1 if text else 0,
+                lines=max(1, len(text.splitlines())) if text else 0,
             )
         rel = os.path.relpath(path)
         module_doc = first_sentence(ast.get_docstring(tree) or "")
         units: list[Unit] = []
-        lines = text.count("\n") + 1
+        lines = max(1, len(text.splitlines()))
         for node in tree.body:
             if isinstance(node, ast.ClassDef):
                 methods = [

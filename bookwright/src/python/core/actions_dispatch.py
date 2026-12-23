@@ -6,6 +6,28 @@ import os
 import time
 
 
+def chapter_args(
+    script: str,
+    use_llm: bool,
+    force: bool,
+    refresh: bool,
+    markers: bool,
+    placeholder: bool,
+    chapter: str = "",
+) -> list[str]:
+    if not script.endswith("chapters.py"):
+        return []
+    extra = ["--llm"] if use_llm else ["--no-llm"]
+    extra += ["--insert-markers"] if markers else []
+    if chapter:
+        extra += ["--only", chapter]
+        if not refresh:
+            return [*extra, "--force"]
+    if placeholder:
+        return [*extra, "--force"]
+    return [*extra, *(["--refresh-facts"] if refresh else (["--force"] if force else []))]
+
+
 def dispatch_build(
     action: str,
     on_line,
@@ -18,7 +40,9 @@ def dispatch_build(
     started = time.perf_counter()
     log.info("action %s start (pid=%d, parent=%d)", action, os.getpid(), os.getppid())
     code, text = run_fn(action, on_line)
-    log.info("action %s done rc=%s (in %s)", action, code, duration_fn(time.perf_counter() - started))
+    log.info(
+        "action %s done rc=%s (in %s)", action, code, duration_fn(time.perf_counter() - started)
+    )
     return code, text
 
 

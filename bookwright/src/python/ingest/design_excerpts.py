@@ -44,7 +44,7 @@ def _primary_line(unit: Mapping) -> int:
         val = _int(unit.get(key))
         if val > 0:
             return val
-    api_lines = unit.get("api_lines") if isinstance(unit.get("api_lines"), Mapping) else {}
+    api_lines = dict(unit.get("api_lines") or {})
     for val in api_lines.values():
         lineno = _int(val)
         if lineno > 0:
@@ -63,7 +63,7 @@ def excerpt_key(unit: Mapping) -> str:
 
 
 def capped_block(rel: str, line: int, *, max_lines: int | None = None) -> str:
-    """Complete method block when short; otherwise a valid opening span capped cleanly."""
+    """Complete method block when short; otherwise a capped span with a named omission."""
     cap = excerpt_max_lines() if max_lines is None else max(6, int(max_lines))
     span = _excerpt.complete_span(rel, line)
     if span is not None:
@@ -71,7 +71,18 @@ def capped_block(rel: str, line: int, *, max_lines: int | None = None) -> str:
         if end - start + 1 <= cap:
             return _excerpt.complete_block(rel, line)
         capped_end = min(end, start + cap - 1)
-        return _excerpt.block(rel, start, capped_end)
+        block = _excerpt.block(rel, start, capped_end)
+        omitted = end - capped_end
+        if not block or omitted <= 0:
+            return block
+        language = _excerpt.lang_of(rel)
+        mark = _excerpt.COMMENT_PREFIX.get(language, "//")
+        marker = f"{mark} 省略：其余 {omitted} 行未展示（完整块 {rel}:{start}-{end}）"
+        lines = block.splitlines()
+        if lines and lines[-1].strip().startswith("```"):
+            lines.insert(-1, marker)
+            return "\n".join(lines)
+        return block
     return _excerpt.complete_block(rel, line)
 
 
@@ -92,13 +103,8 @@ def excerpt_block(unit: Mapping) -> list[str]:
         lines = [line] if line > 0 else []
     if not lines:
         return []
-    span = _excerpt.first_span(rel, min(lines))
-    if span is None:
-        return []
-    cap = excerpt_max_lines()
-    end = min(span[1], span[0] + cap - 1)
-    block = _excerpt.block(rel, span[0], end)
-    return block.splitlines() if block else []
+    complete = capped_block(rel, min(lines))
+    return complete.splitlines() if complete else []
 
 
 def _excerpt_lead(label: str) -> str:

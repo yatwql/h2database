@@ -47,6 +47,11 @@ def _parser() -> argparse.ArgumentParser:
         "--refresh-facts", action="store_true", help="analyze: replace only the marked fact blocks"
     )
     parser.add_argument(
+        "--chapter",
+        default="",
+        help="analyze: rebuild only this chapter file from the shared state (inventory/outline unchanged)",
+    )
+    parser.add_argument(
         "--snapshot-label",
         default="",
         help="snapshot-*: the edition label to write (default: today's date); the manuscript "
@@ -95,6 +100,8 @@ def _flag_errors(args) -> str:
         return (
             "error: --force / --refresh-facts 只能用于 analyze 类、建快照、同步模板与重建书籍动作"
         )
+    if args.chapter and args.action not in actions.ANALYZE_ACTIONS:
+        return "error: --chapter 只能用于 analyze 类动作"
     if args.force and args.refresh_facts:
         return "error: --force 与 --refresh-facts 不能同时使用"
     if args.suffix and args.action not in actions.SNAPSHOT_CREATE_ACTIONS:
@@ -200,6 +207,8 @@ def main(argv: list[str] | None = None) -> int:
                 kwargs = {"prompt": " ".join(args.prompt), "scenario": args.scenario}
             elif args.action in actions.ANALYZE_ACTIONS:
                 kwargs = {"force": args.force, "refresh": args.refresh_facts}
+                if args.chapter:
+                    kwargs["chapter"] = args.chapter
             elif args.action in actions.ARCHIVE_ACTIONS:
                 kwargs = {"date": args.archive_date}
             elif args.action == "content-report":
