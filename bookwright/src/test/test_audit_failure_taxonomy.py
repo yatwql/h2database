@@ -84,9 +84,7 @@ class FailureTaxonomyTest(unittest.TestCase):
         usage_rows = []
         for index, sample in enumerate(self.samples):
             response_file = f"llm-rejected/sample-{index}.txt"
-            with open(
-                os.path.join(self.state_dir, response_file), "w", encoding="utf-8"
-            ) as handle:
+            with open(os.path.join(self.state_dir, response_file), "w", encoding="utf-8") as handle:
                 handle.write(sample["response_text"])
             run_rows.append(
                 {

@@ -46,6 +46,15 @@ class TestPrerequisites(DepthCase):
         )
         self.assertTrue(depth.check_prerequisites(path, 1, owners))
 
+    def test_member_reference_after_de_is_not_a_forward_type(self):
+        depth = self.module()
+        owners = {"page": [5], "Cursor": [4]}
+        path = self.write(
+            "manuscript/ch1-test.md",
+            "# 第1章 测试\n\n落点为 `DB` 的 `page`；另及 `Bucket` 的 `Cursor`。\n",
+        )
+        self.assertFalse(depth.check_prerequisites(path, 1, owners))
+
     def test_signposted_reference_is_fine(self):
         depth = self.module()
         owners = {"WidgetEngine": [2]}

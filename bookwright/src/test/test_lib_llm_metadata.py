@@ -40,9 +40,7 @@ class LlmMetadataTest(unittest.TestCase):
             "usage": {"input_tokens": 11, "output_tokens": 2046},
         }
         with mock.patch.object(self.llm, "_post_json", return_value=body):
-            text = self.llm._complete_anthropic(
-                "提示", "primary", spec, {"max_tokens": 4096}, "m"
-            )
+            text = self.llm._complete_anthropic("提示", "primary", spec, {"max_tokens": 4096}, "m")
         self.assertEqual(text, "短文本")
         with open(self.llm.usage_log(), encoding="utf-8") as fh:
             row = json.loads(fh.read().splitlines()[-1])

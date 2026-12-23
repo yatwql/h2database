@@ -210,6 +210,21 @@ class LongformRoundsTest(unittest.TestCase):
         problems = self.mod._citation_problems("经 Tx.forEachPage（tx.go:488）到 Tx.page（tx.go:585）。", task)
         self.assertTrue(any("tx.go:488" in p for p in problems), problems)
 
+    def test_a_citation_present_in_the_task_facts_is_accepted(self):
+        task = {
+            "anchors": ["tx.go:585"],
+            "facts": {"failure_recovery": "tx.rollback（tx.go:164）"},
+        }
+        self.assertEqual(
+            self.mod._citation_problems("经 tx.rollback（tx.go:164）清理。", task), []
+        )
+        self.assertTrue(
+            any(
+                "tx.go:999" in problem
+                for problem in self.mod._citation_problems("经 tx.go:999 清理。", task)
+            )
+        )
+
     def test_a_fabricated_citation_is_rejected_and_falls_back_without_review(self):
         before = _fixture.digest(self.ch1)
         code, out, _err, calls = self.run_rounds(
