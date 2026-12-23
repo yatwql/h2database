@@ -11,7 +11,7 @@
 
 ## 概述
 
-在办 25 项：P1 17 项（**plan-128**、**plan-135**、**plan-142**、**plan-143**、**plan-144**、**plan-145**、**plan-146**、**plan-147**、**plan-148**、**plan-149**、**plan-100**、**plan-101**、**plan-102**、**plan-118**、**plan-12**、**plan-121**、**plan-124**）、P2 1 项（**plan-120**）、P3 2 项（**plan-92**、**plan-93**）、P4 5 项（**plan-4**、**plan-6**、**plan-88** Kotlin、**plan-43**、**plan-50** 先决门槛是「`diagram_form` 是否切 `image`」的决定，已决定保持 `ascii`：当前生图丢细节、ascii 保留的信息更全，故两项不排期）
+在办 24 项：P1 16 项（**plan-128**、**plan-135**、**plan-142**、**plan-143**、**plan-144**、**plan-146**、**plan-147**、**plan-148**、**plan-149**、**plan-100**、**plan-101**、**plan-102**、**plan-118**、**plan-12**、**plan-121**、**plan-124**）、P2 1 项（**plan-120**）、P3 2 项（**plan-92**、**plan-93**）、P4 5 项（**plan-4**、**plan-6**、**plan-88** Kotlin、**plan-43**、**plan-50** 先决门槛是「`diagram_form` 是否切 `image`」的决定，已决定保持 `ascii`：当前生图丢细节、ascii 保留的信息更全，故两项不排期）
 单项的范围、验收与事实位只在本文维护；系统怎么搭见 `technical.md`，怎么验证见
 `testplan.md`。
 
@@ -94,19 +94,6 @@
 **前置**：`plan-147`（单章切片）、`plan-148`（评审闭环）、`plan-149`（成本达标）；复用 `plan-141` replay。
 
 **事实位**：`docs/plan/controlled-run-governance/`、`core/book_benchmark.py`、`audit/paid_gate.py`、`core/controlled_run.py`、`core/run_long.py`。
-
-#### `plan-145` 失败特征化：真实运行失败分类与离线样本冻结
-**状态**：待办。
-
-**现状**：单章付费运行 `data/tmp/plan144-controlled-ch3-r3/` 暴露 5 份契约拒收（missing facts / citations absent；mechanism 响应仅 315 字节），失败原因散落在账目、拒绝响应与单测中，没有统一分类与可回归样本。
-
-**动作**：冻结真实账目、prompt 哈希、响应全文与 stop_reason/usage（脱敏，不放 src/python）；定位 mechanism 响应仅 315 字节的机理（finish_reason/stop_reason、max_tokens、thinking/截断或提示词触发早停），按失败类建立分类学（响应截断、必含事实缺失、引用缺失、符号越章、计数冲突、模板/重复）；每类落可复现离线夹具与责任归属（契约/提示词/生成器/渲染器），并对现有实现做只读诊断报告。
-
-**验收**：每个失败类有脱敏真实样本夹具、最小复现命令与失败原因结论；解释 mechanism 315 字节截断是模型/provider/参数/提示词哪一侧；明确哪些属契约或提示词缺陷；产出待办分流表写回 `plan-146/147` 事实位；不消耗付费额度。
-
-**前置**：`plan-142` 事实位与 `plan-144` 账目 `data/tmp/plan144-controlled-ch3-r3/`。
-
-**事实位**：`docs/plan/failure-characterization/`、`data/tmp/plan144-controlled-ch3-r3/`、`src/test/`。
 
 #### `plan-146` 契约与提示词闭环：真实样本黄金回归
 **状态**：待办。
@@ -376,6 +363,7 @@
 
 | # | 项 | 验收 |
 | --- | --- | --- |
+| plan-145 | 失败特征化：真实运行失败分类与离线样本冻结 | 已完成（`docs/plan/failure-characterization/`）：`audit/failure_taxonomy.py` 冻结 5 份拒收样本并分成 missing_required_facts/missing_citations；定位 mechanism 315 字节短文本对应 2046 completion tokens 的 provider/参数侧异常并补齐 stop_reason/response_bytes/content_types 记录；脱敏夹具、回归测试与离线复现命令齐全。 |
 
 ## 归档
 - [`archived_plan.0.1.md`](../archive/v0.1/archived_plan.0.1.md) — 0.1

@@ -287,6 +287,8 @@ bookwright/docs/managements/        # 管理文档；总索引在 bookwright/REA
 | `lib/_defaults/book.toml.tmpl` | 新书的 `book.toml` 模板：`core/scaffold.py` 从默认包读取并填入书名、路径、语言与当前 `template_version`，不再在代码里嵌入大段字符串。 |
 | `lib/_defaults/template-version.json` | 模板包版本声明（`version` 正整数）：`_config.template_version()` 读取，脚手架写入新书，`core/template_sync.py` 据此判断书是否过期。 |
 | `lib/_defaults/baselines/manifest.json` | 默认基线种子清单：schema、gate、kind、keyed_by 与空数据，脚手架与模板同步据此生成新书的基线模板文件，不继承任何具体书。 |
+| `audit/cost_audit.py` | 离线成本账目审计：按 scenario 拆调用/Token/成本，并对比同 provider/币种的整书账目，输出可比性与 ≤1/4 判定。 |
+| `audit/failure_taxonomy.py` | 离线失败特征化：读取受控运行账目与 book 状态账目，把拒收问题分类并识别 provider 计费 Token 远大于返回文本的短文本/截断信号。 |
 | `audit/judgement_map.py` | 判据读物表：每条判手稿正文的门禁在模块顶部声明 `READS`（读的单位、认作标记的字符、记录值基线、重记写入器），本模块汇成 `technical.md` §4.5 的表；缺声明或表与代码不一致即红。 |
 | `_docvalues.py` | 手册里写出的配置数值：从 `docs/manuals/` 的表格单元格与「（默认 N）」括号里读出键与值，键的规范名与跳过规则也在这里；`doc_drift` 的 `check_manual_values` 用它逐键比对。 |
 | `_source_digest.py` | 被分析源码树的内容身份：逐文件 `<相对路径>:<字节数>:<sha256>` 排序后再取哈希，声明版本相同不等于字节相同，读数靠它认。 |
@@ -428,7 +430,7 @@ bookwright/docs/managements/        # 管理文档；总索引在 bookwright/REA
 
 夹具与工具以 `_` 开头，其余是测试模块；目的取模块 docstring 首行。
 
-共 349 个测试模块、8 个夹具/工具模块。
+共 352 个测试模块、8 个夹具/工具模块。
 
 ### 夹具与工具
 
@@ -488,7 +490,9 @@ bookwright/docs/managements/        # 管理文档；总索引在 bookwright/REA
 | `test_audit_captions_topic.py` | Caption/drawing topic check: a caption that echoes a neighbouring figure instead of its own is flagged. |
 | `test_audit_check_architecture.py` | Architecture gate: each rule is proven with a synthetic source tree. |
 | `test_audit_claims.py` | The claims gate: a strong assertion must point at something checkable. |
+| `test_audit_cost_audit.py` | 成本账目审计：同配置对比、≤1/4 判定与 provider/币种不可比拒绝。 |
 | `test_audit_compare.py` | The comparison report: two states of one book, content and page, in numbers. |
+| `test_audit_failure_taxonomy.py` | 失败特征化：真实拒收样本分类、短文本/截断诊断与分流。 |
 | `test_audit_comprehension.py` | Reader-side metrics: proxies for "can a reader follow this", measured per chapter. |
 | `test_audit_config_schema.py` | The configuration registry: one home per key, one reader per row, no duplicates. |
 | `test_audit_content.py` | End-to-end tests: run the delivery scripts against a fixture book. |
@@ -668,6 +672,7 @@ bookwright/docs/managements/        # 管理文档；总索引在 bookwright/REA
 | `test_lib_frontmatter.py` | The cover/body split is shared, so the renderer and the outline check agree. |
 | `test_lib_layout.py` | The layout object is the single place density numbers are read and checked. |
 | `test_lib_excerpt_complete.py` | Complete source excerpts: full brace/indentation spans, fenced blocks, and no fragment for unclosed braces or missing files. |
+| `test_lib_llm_metadata.py` | LLM 用量账目记录 stop_reason/response_bytes/content_types 诊断元数据。 |
 | `test_lib_llm_contract.py` | Tests for the drafting contract and the call ledger, including unknown-identifier, unbalanced-bracket, sentence-boundary, missing-excerpt and complete-sentence truncation checks. |
 | `test_lib_llm_guards.py` | lib._llm: the configurations and provider answers that must not be trusted. |
 | `test_lib_llm_prompts.py` | Prompt resolution: the book's prompt, else its language's, else the built-in default. |
