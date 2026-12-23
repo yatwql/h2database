@@ -836,6 +836,7 @@ bookwright/docs/managements/        # 管理文档；总索引在 bookwright/REA
 | `adapter-matrix/plan.md` | 多语言适配器能力矩阵与注册表治理（待办） |
 | `blind-review-remediation/plan.md` | 盲评缺口整改：机制深度、图示与自洽性（进行中） |
 | `consistency-gates/plan.md` | 一致性门禁与离线代理分闸门（已完成） |
+| `controlled-run-governance/plan.md` | 受控单章运行与批次预算治理（待办） |
 | `c-language/plan.md` | C 语言分析器与真实树验收（阶段 5 已验证，剩余缺口见计划） |
 | `diagram-truth/plan.md` | 图示生成真实性与语义重做（已完成） |
 | `diagram-upgrade/plan.md` | 图示升级：ASCII → 结构化图 |
@@ -846,11 +847,13 @@ bookwright/docs/managements/        # 管理文档；总索引在 bookwright/REA
 | `java-foundation/plan.md` | Java 解析保障与共享词法基座 |
 | `kotlin-language/plan.md` | Kotlin 语言真实源码树验收 |
 | `language-pack/plan.md` | 第二语种与判据解耦（待决策） |
+| `llm-mechanism-rewrite/plan.md` | 机制段模型重写与单章生成架构（待办） |
 | `mechanism-narrative/plan.md` | 核心机制步骤叙事与覆盖（已完成） |
 | `launcher-compat/plan.md` | 启动器与渠道使用习惯兼容 |
 | `quality-benchmark/plan.md` | 陌生仓库成书质量基准与迭代打磨 |
 | `reader-surface/plan.md` | 读者视图与模板/呈现清理（已完成） |
 | `reference-method/plan.md` | 参照标定的机制优先成书方法重置（进行中，第一评审节点已落地） |
+| `single-chapter-pilot-protocol/plan.md` | 单章试点验证协议与评审包自包含（待办） |
 | `source-sync-refresh/plan.md` | 源码更新后的手稿同步刷新（1-2/1-1）（待办） |
 | `toolchain-baseline/plan.md` | 工具链基础门禁与 CI 稳定性修复 |
 

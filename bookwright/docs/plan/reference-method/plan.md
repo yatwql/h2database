@@ -22,6 +22,10 @@
 
 快层单元测试与全部文档/配置/架构/计划门禁绿；两次 LLM 复跑 `book_score` 100、门禁 12/12、覆盖 100%、契约无误拒；两名独立盲评 ≥80 且无维度 <2、架构/覆盖/样板 ≥3。
 
+## 依赖与新计划关系
+
+本项是方法与最终验收（整书双盲 ≥80）；根因修复已拆为 `plan-142`（机制段模型重写与单章生成）、`plan-143`（单章验证协议/自包含评审包）、`plan-144`（受控单章运行与预算治理）。三者完成并离线验证通过后，才回到本项执行付费复跑与盲评；`plan-141` 保持已完成但需承接新 prompt 的回放/契约扩展。
+
 ## 事实位
 
 `docs/plan/reference-method/`；实现 `src/python/ingest/{reference_brief,mechanism_dossier,narrative_plan,narrative_figures,chapter_body}.py`；读数 `audit/book_quality.py`、`core/book_benchmark.py`；测试 `src/test/test_ingest_{reference_method,narrative_plan,mechanism_integrity}.py`、`test_audit_book_quality.py`、`test_core_book_benchmark.py`。
