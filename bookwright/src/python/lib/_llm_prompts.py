@@ -224,6 +224,10 @@ def render(kind: str, facts: dict) -> str:
     there should be visible in the text rather than fatal to the ingest.
     """
     try:
-        return template(kind).format_map(_KeepUnknown(facts))
+        prompt = template(kind).format_map(_KeepUnknown(facts))
     except (IndexError, ValueError):
-        return template(kind)
+        prompt = template(kind)
+    required = str(facts.get("required_facts") or "").strip()
+    if kind in ("mechanism", "architecture", "flows", "tradeoffs") and required:
+        return f"必含事实（逐字，缺少即拒收）：{required}\n\n{prompt}"
+    return prompt

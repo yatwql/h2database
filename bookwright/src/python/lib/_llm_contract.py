@@ -67,15 +67,15 @@ def ledger_path() -> str:
 def contract(task: str) -> dict:
     """The rule set in force for one drafting task."""
     rules = dict(DEFAULT_TASK)
+    data = task_table()
+    defaults = data.get("default") or {}
+    rules.update({key: defaults[key] for key in DEFAULT_TASK if key in defaults})
     if task == "section":
         rules.update({"min_chars": 60, "max_chars": 1200})
     elif task == "architecture":
         rules.update({"min_chars": 120, "max_chars": 1200})
     elif task in ("flows", "tradeoffs", "mechanism"):
         rules.update({"min_chars": 400, "max_chars": 1600})
-    data = task_table()
-    defaults = data.get("default") or {}
-    rules.update({key: defaults[key] for key in DEFAULT_TASK if key in defaults})
     overrides = (data.get("tasks") or {}).get(task) or {}
     rules.update({key: overrides[key] for key in DEFAULT_TASK if key in overrides})
     return rules
