@@ -439,6 +439,14 @@ def evidence_context(
     clean = {str(name): info for name, info in (packages or {}).items() if isinstance(info, dict)}
     global_map = dict(global_packages) if isinstance(global_packages, Mapping) else None
     pairs = _ranked_walkthrough_units(pkgs_sorted)
+    if selected_files is not None:
+        pairs = [
+            pair
+            for pair in pairs
+            if _path_in_files(
+                _norm_rel(pair[1].get("rel") or pair[1].get("file")), selected_files
+            )
+        ]
     selected = pairs[: max(0, int(max_units))]
     units: list[dict] = []
     for pkg, unit in selected:
@@ -482,7 +490,9 @@ def evidence_context(
         excerpt_fn=_method_excerpt,
         preferred=preferred,
     )
-    core_mechanisms = core_mechanism_targets(pkgs_sorted, limit=14, excerpt_fn=_method_excerpt)
+    core_mechanisms = core_mechanism_targets(
+        pkgs_sorted, limit=14, excerpt_fn=_method_excerpt, selected_files=selected_files
+    )
     all_dependencies = _evidence_dependencies(clean, limit=10**6, global_packages=global_map)
     dependencies = all_dependencies[: max(0, 12)]
     internal_count = sum(1 for row in all_dependencies if row.get("internal"))
@@ -552,15 +562,25 @@ def selected_unit_files(
     """Files of the chapter's selected units when any selector splits a package by unit."""
     if not any("@" in str(selector) for selector in selectors):
         return None
+    wanted: dict[str, set[str]] = {}
+    for selector in selectors or []:
+        text = str(selector)
+        if "@" not in text:
+            continue
+        pkg_name, unit_name = text.split("@", 1)
+        if pkg_name and unit_name:
+            wanted.setdefault(pkg_name, set()).add(unit_name)
     files: set[str] = set()
-    for _pkg, info in pkgs_sorted or []:
-        for rel in info.get("selected_files") or []:
-            path = _norm_rel(rel)
-            if path:
-                files.update((path, os.path.basename(path)))
+    for pkg, info in pkgs_sorted or []:
+        names = wanted.get(str(pkg))
+        if names is None and wanted:
+            names = set().union(*wanted.values())
         for key in ("key_classes", "unit_surface", "api_surface"):
             for unit in info.get(key) or []:
                 if not isinstance(unit, Mapping):
+                    continue
+                name = str(unit.get("name") or "")
+                if names is not None and name not in names:
                     continue
                 rel = _norm_rel(unit.get("rel") or unit.get("file"))
                 if rel:

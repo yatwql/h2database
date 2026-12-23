@@ -403,6 +403,7 @@ def core_mechanism_targets(
     *,
     limit: int = 10,
     excerpt_fn: Callable[[str, str], str] | None = None,
+    selected_files: set[str] | None = None,
 ) -> list[dict]:
     """Core mechanism methods a chapter must explain step by step."""
     candidates: dict[tuple[str, str, str], dict] = {}
@@ -413,6 +414,15 @@ def core_mechanism_targets(
         if not isinstance(info, Mapping):
             continue
         units = source_model.substantive_units(dict(info), units_key="key_classes")
+        if selected_files is not None:
+            from ingest.design_sections import _norm_rel, _path_in_files  # noqa: PLC0415
+            units = [
+                unit
+                for unit in units
+                if _path_in_files(
+                    _norm_rel(unit.get("rel") or unit.get("file")), selected_files
+                )
+            ]
         unit_names = {str(unit.get("name") or "") for unit in units}
         _collect_pkg_path_targets(pkg, info, units, unit_names, owner_entries, seen_path_rows, path_rows_by_owner, candidates)
         _collect_pkg_unit_targets(pkg, units, owner_entries, candidates)
