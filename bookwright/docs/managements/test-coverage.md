@@ -11,88 +11,81 @@
 
 | 指标 | 值 |
 | --- | --- |
-| 语句覆盖 | 29919 / 31138（94.7%） |
-| 分支覆盖 | 10059 / 11056（91.0%） |
-| 未覆盖 | 1219 行、997 个分支 |
-| 门禁阈值 | `100%`（分支口径）→ FAIL |
-| 满分文件 | 210 个 |
+| 语句覆盖 | 28088 / 34902（76.3%） |
+| 分支覆盖 | 8342 / 12850（64.9%） |
+| 未覆盖 | 6814 行、4508 个分支 |
+| 门禁阈值 | `88%`（分支口径）→ FAIL |
+| 满分文件 | 164 个 |
 
 ## 2. 按层
 
 | 层 | 语句 | 覆盖 | 未覆盖 | 文件数 |
 | --- | --- | --- | --- | --- |
-| `ingest` | 2129 | 82.9% | 365 | 18 |
-| `app` | 986 | 88.3% | 115 | 6 |
-| `core` | 2482 | 90.6% | 233 | 21 |
-| `lib` | 7062 | 96.3% | 258 | 65 |
-| `other` | 1612 | 97.0% | 49 | 8 |
-| `audit` | 9335 | 97.9% | 198 | 62 |
-| `render` | 3949 | 100.0% | 1 | 29 |
-| `manuscript` | 3583 | 100.0% | 0 | 21 |
+| `ingest` | 4361 | 36.4% | 2773 | 18 |
+| `lib` | 7970 | 75.1% | 1986 | 65 |
+| `app` | 1029 | 77.0% | 237 | 6 |
+| `core` | 2594 | 81.6% | 477 | 21 |
+| `audit` | 9758 | 89.7% | 1006 | 62 |
+| `other` | 1612 | 90.8% | 149 | 8 |
+| `manuscript` | 3588 | 97.3% | 97 | 21 |
+| `render` | 3990 | 97.8% | 89 | 29 |
 
 ## 3. 逐文件（未满 100%，最差在前）
 
 | 文件 | 覆盖 | 语句 | 未覆盖行 |
 | --- | --- | --- | --- |
-| `src/python/lib/_books.py` | 34.8% | 73 | 40, 41, 50, 60, 61, 64, 73, 77 …（共 42 行） |
-| `src/python/ingest/languages/python.py` | 35.7% | 110 | 8, 11, 15, 18, 37, 42, 54, 55 …（共 61 行） |
-| `src/python/core/scaffold.py` | 37.8% | 230 | 26, 28, 30, 152, 153, 155, 157, 158 …（共 127 行） |
-| `src/python/ingest/languages/kotlin.py` | 39.2% | 75 | 36, 54, 55, 78, 90, 91, 92, 95 …（共 40 行） |
-| `src/python/ingest/languages/rust.py` | 39.8% | 82 | 18, 24, 28, 37, 57, 59, 73, 74 …（共 45 行） |
-| `src/python/ingest/languages/go.py` | 44.4% | 79 | 19, 20, 22, 24, 25, 33, 36, 47 …（共 39 行） |
-| `src/python/ingest/languages/c.py` | 47.3% | 132 | 28, 31, 32, 53, 54, 56, 68, 69 …（共 53 行） |
-| `src/python/ingest/languages/java.py` | 51.7% | 313 | 11, 34, 45, 55, 58, 60, 62, 66 …（共 114 行） |
-| `src/python/lib/_config_load.py` | 54.4% | 107 | 87, 91, 92, 94, 95, 97, 99, 100 …（共 40 行） |
-| `src/python/lib/_config.py` | 60.5% | 433 | 29, 59, 62, 67, 76, 84, 85, 98 …（共 132 行） |
-| `src/python/audit/check_architecture.py` | 61.8% | 502 | 256, 257, 259, 261, 264, 266, 269, 277 …（共 123 行） |
-| `src/python/core/actions.py` | 68.1% | 438 | 340, 347, 350, 351, 359, 360, 381, 382 …（共 105 行） |
-| `src/python/audit/doc_drift.py` | 69.8% | 421 | 206, 213, 214, 226, 227, 229, 235, 242 …（共 67 行） |
-| `src/python/app/web.py` | 70.5% | 198 | 268, 274, 279, 280, 294, 296, 307, 314 …（共 31 行） |
-| `src/python/lib/_book_versions.py` | 72.2% | 110 | 123, 125, 127, 128, 129, 138, 139, 140 …（共 34 行） |
-| `src/python/lib/_changes.py` | 76.0% | 42 | 92, 94, 95, 96, 97, 98, 99, 100 …（共 10 行） |
-| `src/python/check_runner.py` | 78.9% | 363 | 481, 482, 486, 487, 490, 491, 496, 497 …（共 49 行） |
-| `src/python/app/tui.py` | 82.1% | 523 | 713, 725, 733, 734, 736, 737, 738, 739 …（共 84 行） |
-| `src/python/ingest/languages/_base.py` | 83.1% | 120 | 229, 230, 248, 252, 253, 254, 271, 273 …（共 13 行） |
-| `src/python/audit/file_length.py` | 84.6% | 111 | 212, 222, 229, 253, 263, 286, 287, 291 |
-| `src/python/ingest/outline.py` | 90.7% | 42 |  |
-| `src/python/core/settings.py` | 99.6% | 203 | 322 |
-| `src/python/render/to_html.py` | 99.6% | 400 | 951 |
+| `src/python/ingest/languages/rust.py` | 1.4% | 602 | 17, 28, 37, 72, 73, 74, 75, 76 …（共 589 行） |
+| `src/python/ingest/languages/go.py` | 2.9% | 504 | 20, 22, 24, 25, 32, 33, 39, 47 …（共 482 行） |
+| `src/python/lib/_llm_prompts.py` | 4.5% | 18 | 188, 195, 197, 198, 199, 200, 201, 202 …（共 17 行） |
+| `src/python/lib/_llm_contract.py` | 10.8% | 426 | 29, 32, 44, 47, 51, 54, 57, 59 …（共 365 行） |
+| `src/python/ingest/languages/python.py` | 12.9% | 300 | 8, 12, 18, 37, 54, 55, 69, 86 …（共 250 行） |
+| `src/python/lib/_excerpt.py` | 13.4% | 170 | 37, 49, 50, 52, 53, 54, 57, 70 …（共 140 行） |
+| `src/python/ingest/outline.py` | 15.6% | 347 | 30, 33, 35, 38, 40, 43, 75, 88 …（共 282 行） |
+| `src/python/ingest/languages/c.py` | 24.0% | 276 | 22, 37, 39, 53, 56, 68, 69, 71 …（共 191 行） |
+| `src/python/ingest/lead_sections.py` | 27.7% | 140 | 17, 19, 20, 28, 29, 34, 37, 76 …（共 93 行） |
+| `src/python/ingest/api_sections.py` | 27.8% | 218 | 14, 16, 19, 31, 33, 34, 43, 44 …（共 146 行） |
+| `src/python/ingest/languages/_base.py` | 28.4% | 244 | 31, 38, 43, 53, 67, 68, 72, 101 …（共 158 行） |
+| `src/python/ingest/languages/kotlin.py` | 28.4% | 105 | 22, 23, 36, 43, 54, 55, 95, 96 …（共 70 行） |
+| `src/python/lib/_sentences.py` | 28.4% | 63 | 24, 27, 35, 36, 52, 59, 67, 68 …（共 40 行） |
+| `src/python/audit/book_quality.py` | 28.9% | 406 | 43, 62, 65, 68, 69, 70, 71, 72 …（共 263 行） |
+| `src/python/render/merge.py` | 30.2% | 96 | 17, 23, 28, 29, 30, 35, 43, 48 …（共 63 行） |
+| `src/python/lib/_books.py` | 31.0% | 80 | 40, 41, 50, 60, 61, 64, 73, 77 …（共 49 行） |
+| `src/python/core/scaffold.py` | 31.2% | 287 | 26, 28, 30, 32, 33, 39, 42, 44 …（共 186 行） |
+| `src/python/lib/_mdfigures.py` | 34.3% | 386 | 47, 68, 73, 74, 81, 83, 89, 92 …（共 215 行） |
+| `src/python/lib/_llm.py` | 36.3% | 498 | 30, 32, 50, 69, 71, 73, 74, 79 …（共 285 行） |
+| `src/python/ingest/languages/java.py` | 36.4% | 441 | 11, 36, 47, 48, 57, 58, 65, 66 …（共 227 行） |
+| `src/python/lib/pdf_layout.py` | 41.2% | 147 | 27, 29, 31, 34, 37, 43, 46, 52 …（共 76 行） |
+| `src/python/lib/_mdutil.py` | 43.3% | 420 | 164, 167, 174, 177, 178, 184, 187, 194 …（共 198 行） |
+| `src/python/audit/style_schema.py` | 45.4% | 174 | 124, 125, 127, 140, 142, 143, 152, 154 …（共 71 行） |
+| `src/python/ingest/digest.py` | 47.1% | 118 | 29, 31, 34, 36, 37, 41, 43, 44 …（共 49 行） |
+| `src/python/lib/_config_load.py` | 47.2% | 119 | 87, 91, 92, 94, 95, 97, 99, 100 …（共 54 行） |
+| `src/python/ingest/chapter_body.py` | 48.3% | 399 | 52, 59, 60, 62, 64, 65, 66, 67 …（共 174 行） |
+| `src/python/manuscript/baselines.py` | 48.3% | 174 | 144, 149, 155, 156, 157, 180, 182, 184 …（共 66 行） |
+| `src/python/lib/_config.py` | 48.4% | 446 | 29, 62, 79, 86, 98, 99, 101, 102 …（共 195 行） |
+| `src/python/core/actions.py` | 48.9% | 477 | 26, 37, 43, 46, 100, 101, 136, 137 …（共 200 行） |
+| `src/python/manuscript/wrap_lines.py` | 51.9% | 76 | 30, 32, 37, 41, 49, 51, 53, 63 …（共 25 行） |
+| `src/python/lib/_baseline.py` | 52.4% | 96 | 77, 91, 94, 102, 104, 105, 108, 134 …（共 36 行） |
+| `src/python/lib/_facts.py` | 52.6% | 77 | 28, 33, 35, 79, 80, 82, 83, 84 …（共 28 行） |
+| `src/python/audit/source_refs.py` | 52.6% | 503 | 29, 31, 37, 40, 42, 45, 47, 50 …（共 184 行） |
+| `src/python/lib/_bookdecl.py` | 53.8% | 67 | 76, 77, 78, 79, 80, 94, 95, 97 …（共 24 行） |
+| `src/python/lib/figurequality.py` | 54.3% | 356 | 374, 379, 384, 385, 386, 387, 388, 389 …（共 161 行） |
+| `src/python/app/tui.py` | 54.9% | 536 | 44, 46, 48, 50, 125, 146, 149, 165 …（共 157 行） |
+| `src/python/core/commit_domain.py` | 57.4% | 52 | 67, 69, 71, 74, 81, 83, 84, 85 …（共 14 行） |
+| `src/python/app/web.py` | 57.8% | 222 | 47, 49, 252, 263, 267, 268, 279, 280 …（共 71 行） |
+| `src/python/audit/test_redundancy.py` | 58.2% | 346 | 188, 190, 205, 206, 217, 221, 222, 234 …（共 94 行） |
+| `src/python/core/menu.py` | 59.8% | 160 | 176, 178, 218, 221, 236, 285, 292, 320 …（共 50 行） |
 
-共 23 个文件未满 100%，上表按覆盖升序列出前 40 个。
+共 69 个文件未满 100%，上表按覆盖升序列出前 40 个。
 
 ## 4. 与记录值（逐文件下限）
 
-| 文件 | 本次 | 记录值 | 差 |
-| --- | --- | --- | --- |
-| `src/python/lib/_books.py` | 34.8% | 100.0% | -65.2pt |
-| `src/python/ingest/languages/python.py` | 35.7% | 100.0% | -64.3pt |
-| `src/python/core/scaffold.py` | 37.8% | 100.0% | -62.2pt |
-| `src/python/ingest/languages/kotlin.py` | 39.2% | 100.0% | -60.8pt |
-| `src/python/ingest/languages/rust.py` | 39.8% | 100.0% | -60.2pt |
-| `src/python/ingest/languages/go.py` | 44.4% | 100.0% | -55.6pt |
-| `src/python/ingest/languages/c.py` | 47.3% | 100.0% | -52.7pt |
-| `src/python/ingest/languages/java.py` | 51.7% | 100.0% | -48.3pt |
-| `src/python/lib/_config_load.py` | 54.4% | 100.0% | -45.6pt |
-| `src/python/lib/_config.py` | 60.5% | 100.0% | -39.5pt |
-| `src/python/audit/check_architecture.py` | 61.8% | 100.0% | -38.2pt |
-| `src/python/core/actions.py` | 68.1% | 100.0% | -31.9pt |
-| `src/python/audit/doc_drift.py` | 69.8% | 100.0% | -30.2pt |
-| `src/python/app/web.py` | 70.5% | 100.0% | -29.5pt |
-| `src/python/lib/_book_versions.py` | 72.2% | 100.0% | -27.8pt |
-| `src/python/lib/_changes.py` | 76.0% | 100.0% | -24.0pt |
-| `src/python/check_runner.py` | 78.9% | 100.0% | -21.1pt |
-| `src/python/app/tui.py` | 82.1% | 100.0% | -17.9pt |
-| `src/python/ingest/languages/_base.py` | 83.1% | 100.0% | -16.9pt |
-| `src/python/audit/file_length.py` | 84.6% | 100.0% | -15.4pt |
-| `src/python/ingest/outline.py` | 90.7% | 100.0% | -9.3pt |
-| `src/python/core/settings.py` | 99.6% | 100.0% | -0.4pt |
-| `src/python/render/to_html.py` | 99.6% | 100.0% | -0.4pt |
+这本书还没有记录逐文件下限。
 
 ## 5. 测试侧（套件分布）
 
 | 维度 | 分布 |
 | --- | --- |
-| 按层 | app 11、audit 89、core 18、infra 54、ingest 12、lib 43、manuscript 32、pipeline 3、render 48 |
-| 按档 | fast 302、slow 8 |
+| 按层 | app 11、audit 95、core 26、infra 58、ingest 28、lib 47、manuscript 32、pipeline 3、render 48 |
+| 按档 | fast 340、slow 8 |
 
 覆盖率只说「跑到的代码有多少被执行」，不说「该判的有没有判」：后者在 `testplan.md` 的门禁表里。

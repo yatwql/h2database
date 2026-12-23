@@ -1,6 +1,6 @@
 # Java 解析保障与共享词法基座实施计划
 
-> **状态：进行中**——已落地：Java 黄金锁（`java-rules`/`java-edge`）、真实 H2 树 digest 对账、共享 `_syntax.py` 词法扫描/规则注释/不变量行，Java 已接入共享不变量词表与规则判定；仍开：把 Java 的文档块与失败原因抽取能力继续沉淀为可配置底座并补真实树回归。
+> **状态：进行中**
 >
 > 软件：bookwright — 源码分析成书工具 v0.10-dev
 > 版本：v0.10-dev
@@ -10,7 +10,7 @@
 
 ## 1. 现状
 
-Java 黄金锁（`java-rules`/`java-edge`）、真实 H2 树 digest 对账、共享 `_syntax.py` 词法扫描/规则注释/不变量行已落地；Java 已接入共享不变量词表与规则判定；Go/Kotlin/Python/Rust/C 复用底座。仍开：文档块与失败原因抽取继续抽象，补真实树与边界回归。
+Java 黄金锁（`java-rules`/`java-edge`）、真实 H2 树 digest 对账、共享 `_syntax.py` 词法扫描/规则注释/不变量行、Java 共享不变量词表与规则判定均已具备，Go/Kotlin/Python/Rust/C 复用底座。当前缺口：文档块与失败原因抽取尚未沉淀为可配置底座，真实树与边界回归待补。
 
 ## 2. 动作
 

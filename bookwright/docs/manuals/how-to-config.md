@@ -683,6 +683,7 @@ LLM 动作（含 `plan-chapters`，
   预估永远在真正请求之前打印。
 - 上限：`llm_settings.json` 的 `daily_cost_limit`（`0` 或缺省 = 不设限）。达到上限后结果里多一行
   `⚠ 今日 LLM 花费 … 已达上限 …`；它是提醒，不阻断调用。
+- 受控运行预算：`llm_settings.json` 的 `budget` 表（`max_calls`、`max_tokens`、`max_cost`；树级默认不设该表，整书付费复跑不会被默认上限截断）或 `--budget <JSON>` 覆写；缺省键不限，显式 `0` 拒绝任何调用。`audit/paid_gate.py --chapter` 在任何请求前检查配置与已有账目，`core/controlled_run.py` 在每次模型调用前按最坏 token/金额估算检查；超限、已有失败账目或越出章作用域都直接拒绝，不产生模型调用。
 
 ## 6. 改完怎么验证
 

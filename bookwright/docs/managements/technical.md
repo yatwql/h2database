@@ -636,7 +636,7 @@ gs 的临时文件是同目录的隐藏名（`.＜pdf＞.gs.tmp`），中断不�
 | 覆盖矩阵 | `audit/source_coverage.py` | 只读：从 `state/source-inventory.json`、章节映射（`book.toml` 或 `state/outline.json`）与手稿构建公开包、实质单元与关键 API 的确定性矩阵，逐项报章节映射与正文证据（选择器/名称/API/坐标）；`--report-only` 只报不判，无源码清单时写明 `no-inventory` 退出 0 |
 | 评分 | `audit/book_score.py` | 只读：汇总覆盖矩阵、跨章引用、空壳图、测试污染与章节深度为确定性 0–100 分，输出 JSON/文本；无清单/无手稿时降级，不改退出码 |
 | 合并 | `core/review_merge.py` | 只读：把评审 findings 与按行定位的判据（`claims.py`、`content_depth.py`）并排，两边都点名的节是交集（必修），只有一边的是差集（只作建议）；判据以子进程 `--json` 接入，`core` 不 import `audit` |
-| 复核 | `review_packet.py`、`scorecard.py`、`prose_quality.py`、`failure_extract.py` | 只输出失败集合与上下文；六维评分与文风度量作为整改视图；失败日志收敛 |
+| 复核 | `review_packet.py`、`scorecard.py`、`prose_quality.py`、`failure_extract.py` | 只输出失败集合与上下文；`--chapter` 输出白名单输入的自包含单章评审包（目标章/术语表/被引用章节/书级目录/坐标源码）；六维评分与文风度量作为整改视图；失败日志收敛 |
 
 `audit/style.py` 保持单文件：13 个检测器共用一份 `chapter_stats` 与 `warn()`；拆开要把状态对象
 穿透每个调用点，风险大于收益。它不返回判据，所以 `audit/structure.py` 的 Style Check 只判一件事：

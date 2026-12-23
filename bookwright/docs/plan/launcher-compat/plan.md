@@ -1,6 +1,6 @@
 # 启动器与渠道使用习惯兼容实施计划
 
-> **状态：进行中**——已落地：Windows 缺 `.venv` 时启动器回退系统 `python`（保留 `.venv` 优先与 `PYTHON` 覆盖）；TUI 选书屏、CLI `--book` 列表提示、Web 页面书单与核心 `book_choice` 已接入；仍开：核对其余 `.sh`/`.ps1` 包装回退与契约测试，确认单书场景命令零变化，补 Windows 启动冒烟。
+> **状态：进行中**
 >
 > 软件：bookwright — 源码分析成书工具 v0.10-dev
 > 版本：v0.10-dev
@@ -10,7 +10,7 @@
 
 ## 1. 现状
 
-Windows 缺 `.venv\Scripts\python.exe` 时由 `_python.ps1` 回退到 PATH 上的 `python` 并给出提示。多书选择屏、CLI 列表提示、Web 书单由核心 `book_choice` 提供。
+Windows 缺 `.venv\Scripts\python.exe` 时由 `_python.ps1` 回退到 PATH 上的 `python`（保留 `.venv` 优先与 `PYTHON` 覆盖）并给出提示。多书选择屏、CLI 列表提示、Web 书单由核心 `book_choice` 提供。当前缺口：其余 `.sh`/`.ps1` 包装回退规则与脚本契约测试、Windows 启动冒烟待补。
 
 ## 2. 动作
 

@@ -23,7 +23,7 @@
 | `book.toml` | 书的身份与结构 | 章节清单、编号、覆盖、书名/作者、`[cover]` 行名、`[chapters.blurbs]`、`[chapters] ladder`（四层阅读阶梯的层名，空=该判据不适用） |
 | `base.json` | 工具链基础设施 | 路径、`[sources]` 分析口径、基线位置、`[toolchain]` 预算 |
 | `style.json` | 写作规则与阈值 | 图注词表、质量/文风阈值、`[limits]` 文件预算 |
-| `llm_settings.json` | LLM 运行参数 | 每日额度、温度、超时 |
+| `llm_settings.json` | LLM 运行参数 | 每日额度、受控运行预算（`budget`）、温度、超时 |
 | `llm_provider.json` | provider 路由 | 默认 provider、场景 → provider/强度 |
 
 `data/language/*.json`、`data/templates/templates.toml`、`llm_pricing.json`、
