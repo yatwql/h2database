@@ -571,8 +571,8 @@ class BatchSuccessTest(ControlledBase):
                     "kind": "draft",
                     "scope": "chapter",
                     "chapter": "ch2-test.md",
-                    "accepted": False,
-                    "problems": ["too short"],
+                    "accepted": not getattr(self, "_reject_draft", False),
+                    "problems": ["too short"] if getattr(self, "_reject_draft", False) else [],
                 },
             ]
             with open(ledger_path, "a", encoding="utf-8") as handle:
@@ -630,8 +630,18 @@ class BatchSuccessTest(ControlledBase):
 
     def test_batch_is_repeatable_and_records_report_packet_gates_and_ledger(self) -> None:
         module = _fixture.load_module(self.root, "controlled_run", sub="core")
+        budget = self._budget({"max_calls": 5}, "batch-budget.json")
         args = module._parser().parse_args(
-            ["--book", self.root, "--chapter", "ch2-test.md", "--out-dir", "unused"]
+            [
+                "--book",
+                self.root,
+                "--chapter",
+                "ch2-test.md",
+                "--out-dir",
+                "unused",
+                "--budget",
+                budget,
+            ]
         )
         reports = []
         for name in ("run-a", "run-b"):
@@ -648,7 +658,8 @@ class BatchSuccessTest(ControlledBase):
             self.assertTrue(report["gates"]["all_ok"])
             self.assertEqual(report["paid_calls"], 1)
             self.assertEqual(report["ledger"]["tokens"], 150)
-            self.assertEqual(report["ledger"]["rejected_drafts"], 1)
+            self.assertEqual(report["ledger"]["rejected_drafts"], 0)
+            self.assertTrue(all(report["acceptance"].values()))
             self.assertEqual(report["ledger"]["duration_s"], 1.5)
             self.assertEqual(report["review_packet"]["chapter"], "ch2-test.md")
             self.assertGreater(report["review_packet"]["bytes"], 0)
@@ -668,6 +679,53 @@ class BatchSuccessTest(ControlledBase):
         self.assertTrue(os.path.isfile(os.path.join(out_dir, "report.json")))
         self.assertTrue(os.path.isfile(os.path.join(out_dir, "review-packet.md")))
         self.assertTrue(os.path.isfile(os.path.join(out_dir, "review-packet.manifest.json")))
+
+    def test_batch_without_budget_is_refused_before_provider_calls(self) -> None:
+        module = _fixture.load_module(self.root, "controlled_run", sub="core")
+        args = module._parser().parse_args(
+            ["--book", self.root, "--chapter", "ch2-test.md", "--out-dir", "unused"]
+        )
+        out_dir = os.path.join(self.tmp.name, "no-budget")
+        os.makedirs(out_dir, exist_ok=True)
+        with (
+            mock.patch.object(
+                module,
+                "_offline_gate",
+                return_value=({"allowed": True, "missing": []}, 0, 0.01),
+            ),
+            mock.patch.object(module, "_run", side_effect=AssertionError("provider call")),
+        ):
+            code, report = module._run_batch(self.root, "ch2-test.md", args, out_dir)
+        self.assertEqual(code, 1)
+        self.assertEqual(report["outcome"], "refused")
+        self.assertEqual(report["paid_calls"], 0)
+        self.assertFalse(report["budget_policy"]["ok"])
+        self.assertIn("no budget configured", "\n".join(report["failures"]))
+
+    def test_rejected_draft_fails_batch_acceptance(self) -> None:
+        module = _fixture.load_module(self.root, "controlled_run", sub="core")
+        budget = self._budget({"max_calls": 5}, "reject-budget.json")
+        args = module._parser().parse_args(
+            [
+                "--book",
+                self.root,
+                "--chapter",
+                "ch2-test.md",
+                "--out-dir",
+                "unused",
+                "--budget",
+                budget,
+            ]
+        )
+        out_dir = os.path.join(self.tmp.name, "rejected-draft")
+        os.makedirs(out_dir, exist_ok=True)
+        self._reject_draft = True
+        with mock.patch.object(module, "_run", side_effect=self._fake_run):
+            code, report = module._run_batch(self.root, "ch2-test.md", args, out_dir)
+        self.assertEqual(code, 1)
+        self.assertEqual(report["outcome"], "failed")
+        self.assertFalse(report["acceptance"]["zero_rejected_drafts"])
+        self.assertIn("rejected drafts", "\n".join(report["failures"]))
 
     def test_gate_summary_requires_all_twelve_and_batch_exits_one_when_short(self) -> None:
         module = _fixture.load_module(self.root, "controlled_run", sub="core")
