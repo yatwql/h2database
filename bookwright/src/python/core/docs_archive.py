@@ -401,7 +401,8 @@ def _cut_bullets(text: str, ids: set[str]) -> tuple[str, list[str]]:
     """Drop the changelog entries that name an archived id."""
     keep, moved = [], []
     for line in text.splitlines():
-        if line.startswith("- **") and set(ITEM_MENTION_RE.findall(line)) & ids:
+        mentioned = set(re.findall(r"(?<![A-Za-z0-9_-])((?:plan|rf)-\d+)(?!\d)", line))
+        if line.startswith("- **") and mentioned & ids:
             moved.append(line)
         else:
             keep.append(line)

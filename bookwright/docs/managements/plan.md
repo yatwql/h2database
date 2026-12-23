@@ -311,16 +311,10 @@
 
 | # | 项 | 验收 |
 | --- | --- | --- |
-| plan-136 | 图示生成真实性与语义重做 | 已完成（`docs/plan/diagram-truth/`）：分层/类型/方法分图、调用点坐标与分支保真、去假边/自指边/方法混入、标签完整与图注去重；聚焦测试与确定性门禁通过。 |
-| plan-137 | 核心机制步骤叙事与覆盖 | 已完成（`docs/plan/mechanism-narrative/`）：机制证据层方法体分析、核心类型入口覆盖与 per-method 链过滤、步骤级机制/深读正文与机制深度门禁；聚焦测试与确定性门禁通过。 |
-| plan-138 | 读者视图与模板/呈现清理 | 已完成（`docs/plan/reader-surface/`）：读者视图去内部标记、小结重复/占位符/断句/去重修复、练习与检查项按章差异化；聚焦测试通过。 |
-| plan-139 | 一致性门禁与离线代理分闸门 | 已完成（`docs/plan/consistency-gates/`）：计数/图/机制/呈现门禁与回归、离线七维代理分与付费闸门、配置阈值与文件夹登记、长函数拆分；聚焦测试通过。 |
-| plan-140 | 源码更新后的手稿同步刷新（1-2/1-1） | 已完成（`docs/plan/source-sync-refresh/`）：`core/source_sync.py` 接入 `analyze-refresh`/`analyze-llm`，`_source_root` 用 `_config.source_tree("src_main")`；`folder.md`/`testplan.md` 已登记，BoltDB 样张源同步幂等通过。 |
-| plan-141 | 付费复跑前离线仿真与契约闭环 | 已完成（`docs/plan/offline-paid-replay/`）：离线回放硬闸门、原文留存、真实语料导出与 replay provider 落地；`rf-444/445/446/447/448` 收口，`llm_replay_sim` 两次全链路回放 `12/12`、`book_score` 100、质量 `problems=[]`、`rejected_drafts=0`、长文 0 errors；其契约/回放语料随机制重写 prompt 扩展，验收并入后续机制重写/单章协议/受控运行三项。 |
-| plan-99 | 工具链基础门禁与 CI 稳定性修复 | 已完成（`docs/plan/toolchain-baseline/`）：基础门禁与测试基线修复落地；本地架构/文档/脚本契约/版本/`file_length` 清零，GitHub `bookwright` 与 H2 content CI 通过。 |
 
 ## 归档
 - [`archived_plan.0.1.md`](../archive/v0.1/archived_plan.0.1.md) — 0.1
+- [`archived_plan.0.10.md`](../archive/v0.10/archived_plan.0.10.md) — 0.10
 - [`archived_plan.0.2.md`](../archive/v0.2/archived_plan.0.2.md) — 0.2
 - [`archived_plan.0.3.md`](../archive/v0.3/archived_plan.0.3.md) — 0.3
 - [`archived_plan.0.4.md`](../archive/v0.4/archived_plan.0.4.md) — 0.4
@@ -329,4 +323,4 @@
 - [`archived_plan.0.7.md`](../archive/v0.7/archived_plan.0.7.md) — 0.7
 - [`archived_plan.0.8.md`](../archive/v0.8/archived_plan.0.8.md) — 0.8
 - [`archived_plan.0.9.md`](../archive/v0.9/archived_plan.0.9.md) — 0.9
-- [`archived_plan.0.10.md`](../archive/v0.10/archived_plan.0.10.md) — 0.10
+- [`archived_plan.0.9.md`](../archive/v0.9/archived_plan.0.9.md) — 0.9

@@ -64,27 +64,11 @@
 
 | # | 问题 | 修复方向 | 依据 | 状态 |
 | --- | --- | --- | --- | --- |
-| rf-435 | 手稿跨节计数/坐标/未证实断言/空图与截断句不一致 | 统一计数与依赖口径、按类型解析坐标、清理不实小结，空图/重复图/截断句判红 | `audit/book_consistency.py`、`ingest/languages/_base.py`、`ingest/{narrative_plan,narrative_figures}.py`、`lib/_llm_contract.py`；确定性 BoltDB 基准 `book_score` 100、覆盖 100%、门禁全过 | 已修复 |
-| rf-436 | 源码摘要括号内缩写点被当句末，截断留下未闭合括号 | `first_sentence()` 识别括号深度，补 `(vs.` 单测 | `ingest/languages/_base.py`、`lib/first_sentence` 测试；自书 `book_consistency` violations=0 | 已修复 |
-| rf-438 | 小书默认习题 floor=50 与 6 章 24 题冲突 | `audit/exercises.py` 按章数推导默认 floor（大书维持 50） | `audit/exercises.py`、`test_audit_content_parsers`；BoltDB floor=18/24 题通过 | 已修复 |
-| rf-437 | 确定性生成稿可读性扣分（长复合句/短句结构差） | `design_fallbacks` 通用短句化与核心机制段落多行分段 | `ingest/design_fallbacks.py`、`core_mechanism_paragraphs`；BoltDB `readability` 4.94、`avg_sentence_chars` 28.5、`read_violations` 0 | 已修复 |
-| rf-439 | 契约未拦截无主语残句，LLM 草稿到门禁才失败 | 契约补无主语残句检查并复用审计同口径规则，补回归 | `lib/_llm_contract.py`、`lib/_prose_rules.py`、`test_lib_llm_contract.py`；相关测试通过 | 已修复 |
-| rf-440 | 契约与审计各自维护句级残句规则，缺少单一来源与回放测试 | 抽出 `lib/_prose_rules.py` 共用，补回放与一致性测试 | `lib/_prose_rules.py`、`lib/_llm_contract.py`、`audit/book_consistency.py`、`test_lib_llm_contract.py` | 已修复 |
-| rf-441 | LLM 草稿因清理断言/概念/绝对措辞/省略号被契约拒收 | 四类生成提示词与 lead/summary 统一护栏（树级+默认语言包） | `data/language/zh.json`、`lib/_defaults/language/zh.json`、`test_lib_llm_prompts.py` | 已修复 |
-| rf-442 | `source_sync` 使用不存在的 `_config.ROOT`，TUI `1-1` 后置同步崩溃 | 改用 `_config.source_tree("src_main")` 并捕获配置/目录缺失 | `core/source_sync.py`、`test_core_source_sync.py`；6 项测试通过 | 已修复 |
-| rf-443 | 摘录缺少来源末尾空行却引用含空行跨度，`source_sync`/`content_depth` 漂移 | `_excerpt` 裁掉尾部空行并回写实际结束行 | `lib/_excerpt.py`、`test_lib_excerpt_complete.py`；BoltDB 重建后 `source_sync`/`content_depth` ok | 已修复 |
-| rf-444 | `paid_gate` 未验证已知付费失败样本的契约拦截 | 新增 `_llm_replay` 回放硬闸门并接入 `paid_gate.evaluate` | `lib/_llm_replay.py`、`lib/_defaults/llm_replay.json`、`audit/paid_gate.py`、`test_audit_book_proxy.py` | 已修复 |
-| rf-445 | LLM ledger 只存摘要，被拒草稿无法离线回放 | 保存接受/拒绝原文到 `state/llm-responses`/`llm-rejected` 并记录 `response_path` | `lib/_llm_contract.py`、`test_lib_llm_contract.py` | 已修复 |
-| rf-446 | 长文草稿/修复契约拒收被记为硬 `errors`，单次拒收阻塞整轮 | 改为确定性回退/保留当前稿，仅计 `rejected_drafts`，硬错误只留模型/评审/apply 失败 | `core/longform_rounds.py`、`test_core_longform_rounds.py` | 已修复 |
-| rf-447 | 术语对照行跨章重复，`cross_chapter_template_lines` 非零 | `term_line` 带章号，模板同步为 `（第{num}章）` | `ingest/lead_sections.py`、`templates.toml`、`test_ingest_chapters_sections.py`；确定性重建 `problems=[]` | 已修复 |
-| rf-449 | `，是…` 被切句成无主语残句，`book_consistency` 判红 | `CONTINUATION_STARTS` 加入「是」，补切句回归 | `lib/_prose_format.py`、`test_lib_prose_format.py`；相关测试通过 | 已修复 |
-| rf-448 | 缺少真实 LLM 响应语料与全链路离线回放，mock 不足以证明真实输出 | `llm_corpus.py` 导出 `kind: replay` 语料，`llm_replay_sim` 在临时副本跑全链路并拒绝空语料/草稿拒收 | `lib/_llm_replay.py`、`audit/llm_corpus.py`、`audit/llm_replay_sim.py`；真实语料 77 接受/3 review 丢弃，两次回放 12/12、`problems=[]`、`rejected_drafts=0` | 已修复 |
-| rf-450 | flows 草稿出现占位式字段访问 `call.fn`，被契约拒收（`identifiers absent from facts/excerpts`） | flows 等生成提示词补“禁 `call.fn`/`s.X`/`other.X` 等占位或改写标识符”护栏，回放夹具补 `call.fn` 样本；`paid_gate`/`llm_replay_sim` 允许单条非致命回退但拒绝 ≥2 条草稿拒收；测试通过 | 提示词/回放夹具/测试 | 已修复 |
-| rf-451 | 草稿出现未证实清理断言（`任一步失败即经 db.close`）与未在证据中的坐标（`tx.go:488`），虽被契约正确拦截但提示词未禁具体写法 | 六类提示词补“坐标只能用事实/摘录给出的坐标、不得全称失败清理断言”；回放夹具补清理断言样本，长文补未知坐标拒收回归 | `data/language/zh.json`、`_defaults/language/zh.json`、`_defaults/llm_replay.json`、`test_lib_llm_contract.py`、`test_core_longform_rounds.py` | 已修复 |
 本版本的已修复条目已归档：见 [`archived_review-findings.0.9.md`](../archive/v0.9/archived_review-findings.0.9.md)。
 
 ## 归档
 - [`archived_review-findings.0.1.md`](../archive/v0.1/archived_review-findings.0.1.md) — 0.1
+- [`archived_review-findings.0.10.md`](../archive/v0.10/archived_review-findings.0.10.md) — 0.10
 - [`archived_review-findings.0.2.md`](../archive/v0.2/archived_review-findings.0.2.md) — 0.2
 - [`archived_review-findings.0.3.md`](../archive/v0.3/archived_review-findings.0.3.md) — 0.3
 - [`archived_review-findings.0.4.md`](../archive/v0.4/archived_review-findings.0.4.md) — 0.4
@@ -93,4 +77,4 @@
 - [`archived_review-findings.0.7.md`](../archive/v0.7/archived_review-findings.0.7.md) — 0.7
 - [`archived_review-findings.0.8.md`](../archive/v0.8/archived_review-findings.0.8.md) — 0.8
 - [`archived_review-findings.0.9.md`](../archive/v0.9/archived_review-findings.0.9.md) — 0.9
-- [`archived_review-findings.0.10.md`](../archive/v0.10/archived_review-findings.0.10.md) — 0.10
+- [`archived_review-findings.0.9.md`](../archive/v0.9/archived_review-findings.0.9.md) — 0.9

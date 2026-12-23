@@ -1,5 +1,5 @@
 > 涵盖版本：0.10
-> 归档时间：2026-12-21
+> 归档时间：2026-12-23
 ### 本版本已完成（0.10）
 
 | # | 项 | 验收 |
@@ -40,3 +40,10 @@
 | plan-122 | source_refs 严格判据兼容重实现 | 已完成 · 主题：`docs/plan/source-refs-compat/` |
 | plan-133 | H2 存量书重生成兼容与质量不降整改 | 已完成 · 主题：`docs/plan/h2-regen-parity/` |
 | plan-134 | 存量书内容缺口治理通用能力与 H2 存量整改 | 已完成 · 主题：`docs/plan/content-gap-remediation/` |
+| plan-136 | 图示生成真实性与语义重做 | 已完成（`docs/plan/diagram-truth/`）：分层/类型/方法分图、调用点坐标与分支保真、去假边/自指边/方法混入、标签完整与图注去重；聚焦测试与确定性门禁通过。 |
+| plan-137 | 核心机制步骤叙事与覆盖 | 已完成（`docs/plan/mechanism-narrative/`）：机制证据层方法体分析、核心类型入口覆盖与 per-method 链过滤、步骤级机制/深读正文与机制深度门禁；聚焦测试与确定性门禁通过。 |
+| plan-138 | 读者视图与模板/呈现清理 | 已完成（`docs/plan/reader-surface/`）：读者视图去内部标记、小结重复/占位符/断句/去重修复、练习与检查项按章差异化；聚焦测试通过。 |
+| plan-139 | 一致性门禁与离线代理分闸门 | 已完成（`docs/plan/consistency-gates/`）：计数/图/机制/呈现门禁与回归、离线七维代理分与付费闸门、配置阈值与文件夹登记、长函数拆分；聚焦测试通过。 |
+| plan-140 | 源码更新后的手稿同步刷新（1-2/1-1） | 已完成（`docs/plan/source-sync-refresh/`）：`core/source_sync.py` 接入 `analyze-refresh`/`analyze-llm`，`_source_root` 用 `_config.source_tree("src_main")`；`folder.md`/`testplan.md` 已登记，BoltDB 样张源同步幂等通过。 |
+| plan-141 | 付费复跑前离线仿真与契约闭环 | 已完成（`docs/plan/offline-paid-replay/`）：离线回放硬闸门、原文留存、真实语料导出与 replay provider 落地；`rf-444/445/446/447/448` 收口，`llm_replay_sim` 两次全链路回放 `12/12`、`book_score` 100、质量 `problems=[]`、`rejected_drafts=0`、长文 0 errors；其契约/回放语料随机制重写 prompt 扩展，验收并入后续机制重写/单章协议/受控运行三项。 |
+| plan-99 | 工具链基础门禁与 CI 稳定性修复 | 已完成（`docs/plan/toolchain-baseline/`）：基础门禁与测试基线修复落地；本地架构/文档/脚本契约/版本/`file_length` 清零，GitHub `bookwright` 与 H2 content CI 通过。 |

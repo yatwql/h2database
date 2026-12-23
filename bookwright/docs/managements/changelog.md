@@ -11,51 +11,29 @@
 
 - **最新双盲评审结果与 WP-7 立项（rf-452/453/454）**：匿名双盲评审折算 63.2/100 与 65.3/100，均未达 80（分维门槛满足但总分不足）；核心缺陷为机制解释深度不足、图示边/坐标/API/计数不一致、模板/空壳图/碎句/术语定义缺失；归入 `plan-135` WP-7，先离线整改与回放验证，不再直接付费试错。
 
-- **rf-451 离线校准与 plan-99 收口**：六类生成提示词补“坐标只能来自事实/摘录、不得全称失败清理断言”，回放夹具补清理断言样本，长文补未知坐标拒收回归（64 项测试通过）；`plan-99` 移入已完成（本地门禁与 GitHub CI 通过）。
 
-- **rf-450 提示词校准与 CI `file_length` 修复**：flows 等生成提示词禁止 `call.fn`/`s.X`/`other.X` 等占位或改写标识符并补回放夹具；`paid_gate`/`llm_replay_sim` 允许单条非致命回退、拒绝 ≥2 条草稿拒收；拆分 `_llm_replay.export_corpus` 内部读取函数消除 CI `file_length` 超长函数；73 项相关测试通过。
 
-- **plan-141 收口与离线全链路 replay 两次通过（rf-448/449）**：`llm_replay_sim` 在临时副本上使用真实 `paid-calib-r1b` 语料（77 接受/3 review 丢弃）连续两次跑通 `analyze-llm → longform_rounds → 全门禁`：`12/12`、`book_score` 100、质量 `problems=[]`、`rejected_drafts=0`、长文 0 errors；修复了临时树缺少 LLM/语言包配置及 `，是` 切句回归；`plan-141` 移入已完成，`rf-448` 关闭。
 
-- **校准运行 `paid-calib-r1b` 与两个门禁口径修复（rf-448/449）**：BoltDB 校准运行 80 次/92,163 token/¥1.99826，`book_score` 100、覆盖 100%、质量 problems 0、长文 0 errors、`rejected_drafts=0`、review 丢弃 3 次（非草稿拒收）；唯一失败 `book_consistency` 来自 `_prose_format` 在「，是」处切出无主语残句，已把「是」加入 `CONTINUATION_STARTS` 并补回归；`book_benchmark` 的 llm 指标拆分 `rejected_drafts`/`rejected_reviews`，`paid_gate` 第二轮只阻塞草稿拒收。
 
-- **rf-448 真实拒收校准**：针对 `paid-corpus-r1` 的 2 条 LLM 契约拒收（`Cursor.seek` 未出现在给定摘录、`s.X/other.X` 占位标识符），在树级与打包语言包六类生成提示词补“禁占位标识符、不得提及未在事实/摘录出现的符号”护栏，并把两条样本加入 `_defaults/llm_replay.json` 回放夹具；`test_lib_llm_prompts`/`test_lib_llm_contract` 48 项通过，待下一次真实运行复核 `rejected=0`。
 
-- **受控付费复跑成功与真实语料导出（plan-141/rf-448）**：BoltDB `paid-corpus-r1` 完成 `outcome ok`、12/12、`book_score` 100、覆盖 100%、质量 problems 0、长文 0 errors、代分 98.7（80 次/90,193 token/¥2.00521）；仍有 2 次 LLM 契约拒收（`Cursor.seek`、`s.X, other.X`），`paid_gate --round 2` 因 `rejected=2` 拒绝；已导出 78 接受/2 拒绝语料到 `data/tmp/llm-replay-corpus-r1.json`。同时修复 `llm_replay_sim` 软件名硬编码导致的 CI `versions` 失败并更新 plan-99 现状。
 
-- **rf-448 离线仿真回归与拒收样本校准**：补充 r2 `numbers absent from facts: 0`/绝对措辞回放夹具，新增 `ReplaySimulatorTest` 覆盖空语料拒绝、临时书副本与 `BOOKWRIGHT_LLM_REPLAY` 注入、`rows=0`/`rejected>0` 拒绝；真实 LLM 响应语料仍为 0，等待受控真实运行采集。
 
-- **离线全链路 replay 仿真守卫（rf-448/plan-141）**：`audit/llm_replay_sim.py` 在临时树副本上保留 books/docs/data 结构，强制 `BOOKWRIGHT_LLM_REPLAY` 回放，并拒绝空语料/零 LLM 调用/被拒草稿；BoltDB 样张实际导出 `accepted=0 rejected=0`，明确停在真实响应语料缺失，不伪造 mock 成功。
 
-- **plan-140 关闭与离线 replay 仿真入口（plan-141）**：`plan-140` 源同步刷新已完成并移入已完成表（`source_sync` 真实源码根解析、`folder.md`/`testplan.md` 判据、BoltDB 冻结样张验证）；新增 `audit/llm_replay_sim.py` 在临时书副本上用 `BOOKWRIGHT_LLM_REPLAY` 跑全链路基准，原书不被写入，`_llm.py` 支持该环境变量强制 replay。
 
-- **LLM 响应语料导出（rf-448/plan-141）**：新增 `audit/llm_corpus.py` 与 `lib/_llm_replay.export_corpus`，从 `state/llm-ledger.jsonl` 与 `state/llm-responses`/`llm-rejected` 导出可被 `kind: replay` 消费的 fixture，并登记真实响应语料仍需后续运行继续积累，mock 不作为盲审质量证明。
 
-- **离线回放 provider 与全部响应留存（plan-141、rf-445/448）**：`_llm.py` 支持 `kind: replay` 按 fixture 匹配返回脚本响应（子进程可通过 `BOOKWRIGHT_LLM_REPLAY` 注入）；`_llm_contract.record` 除 rejected 原文外也保存接受稿到 `state/llm-responses/` 并在 ledger 记录 `response_path`，为后续真实语料回放积累数据；登记 `rf-448`：mock 不能模拟真实 LLM 的质量/随机拒收，仍需真实语料与全链路离线复核。
 
-- **长文拒收语义与跨章术语模板收口（rf-446/447）**：`core/longform_rounds.py` 将草稿/修复契约拒收改为确定性回退或保留当前稿，只计 `rejected_drafts` 不再记硬 `errors`；`lead_sections.py` 的 `term_line` 加入章号，`templates.toml`（打包默认与树级）同步为 `（第{num}章）`，消除 `cross_chapter_template_lines` 重复源；相关 74 项测试通过。
 
-- **付费复跑前离线仿真立项与首批落地（plan-141、rf-444/445/446/447）**：新增 `lib/_llm_replay.py` 与 `_defaults/llm_replay.json`，将首轮付费失败样本加入 `paid_gate` 离线硬门槛并输出 `replay` 状态；`_llm_contract.record` 保存被拒草稿原文到 `state/llm-rejected/` 并在 ledger 记录 `response_path`，补回放与存储测试；长文拒收 error 语义（`rf-446`）与 `cross_chapter_template_lines` 门禁（`rf-447`）保持待处理，暂不以付费复跑试探；未通过离线回放前不启动付费。
 
-- **摘录尾空行引用修复（rf-443）**：`lib/_excerpt.py` 在生成源码围栏时裁掉尾部空行并按实际末行更新 `来源:start-end`，修复确定性 BoltDB 重建后 `source_sync`/`content_depth` 的 `EXCERPT` 漂移；重建后 `check-book --no-build`、`source_sync`、离线代理 99.9 与 `paid_gate --round 1` 均通过。
 
-- **TUI 1-1 后置源同步崩溃修复（rf-442）**：`core/source_sync.py` 的 `_source_root()` 改为通过 `_config.source_tree("src_main")` 解析源码树，不再引用不存在的 `_config.ROOT`，并补真实解析回归测试；TUI `5-5`→`1-1` 后置阶段不再抛 `AttributeError`。
 
-- **首轮 BoltDB 付费复跑与 rf-439/440/441 整改**：首轮 `paid-wp6-r1` 退出 1（11/12、`book_score` 100、覆盖 100%、`book_consistency` 2 处无主语残句；LLM 80 次/249,006 token/¥3.1903，`rejected=8`）；抽出 `lib/_prose_rules.py` 统一契约与审计的句级残句规则，补付费失败回放与一致性单测，给 `lead/summary/section/architecture/flows/tradeoffs` 语言包补统一护栏并同步打包默认；`design_sections.py` 拆 `_evidence_path_record` 消除 `file_length` 长函数增长，`data/language/zh.json` 与默认语言包重新对齐。
 
 - **plan-135 WP-6 离线收口清零（`file_length` 0 违例与 `test_audit_check_architecture` 86/86）**：修复 `test_the_real_toolchain_satisfies_every_rule` 在 `BOOK_TEST_GUARD` 下的日志目录冲突（改用临时书根），并将 `audit/arch_wiring.py` 的 `referenced_modules` 改为直接扫描 `PY_ROOT` 而非可变的 `_config.TOOLCHAIN_ROOT`（`test_audit_check_architecture` 86/86 OK）；拆分 2 个超限测试文件：`src/test/test_ingest_chapters_sections.py`（`1,369 → 749` 行，拆出 `test_ingest_chapters_figures_surface.py` `637` 行，59+24=83 项全绿）与 `src/test/test_languages.py`（`1,492 → 800` 行，拆出 `test_languages_branches.py` `715` 行，73+48=121 项全绿）；按行为等价方式拆分/收紧 14 个文件中的 20 处超长函数（`audit/file_length.py` **0** 超限文件、**0** 超长函数棘轮告警），并清理 `lib/_mechanism_depth.py` 拆分时短暂产生的重复函数定义。`check_architecture.py`、`plan_coverage.py` 与相关 11 个单测套全部通过（`test_ingest_mechanism_integrity` 余 2 处既有 `_config` 临时目录泄漏与 1 处 `可证主干` 旧断言）；在线两次 `--generate llm` 复跑与双盲评（≥80）仍需本地模型凭证与评审执行。
 - **plan-135 WP-6 剩余 5 个超限源码文件拆分与文档数字同步**：按行为等价方式拆出 5 个辅助模块，所有源码文件均降至 `file_length` 上限（1,000 行）以下——`audit/check_architecture.py`（`1,125 → 921` 行，拆出 `audit/arch_wiring.py`，经包装器保留 `MAKE_PY` 补丁兼容）、`ingest/chapter_body.py`（`1,058 → 948` 行，拆出 `ingest/chapter_body_tail.py`）、`ingest/languages/java.py`（`1,056 → 769` 行，拆出 `ingest/languages/_java_lex.py` 并消除重复正则定义）、`ingest/outline.py`（`1,083 → 733` 行，拆出 `ingest/outline_targets.py`）、`lib/write_checks.py`（`1,023 → 844` 行，拆出 `lib/_mechanism_depth.py`）。同步修正 `plan.md`（`plan-128` 仍写旧读数 `0.397 → 0.526`、`plan-135` 源码超限已清零）、`docs/plan/reference-method/plan.md`（模板包版本 `8 → 9`）与 `review-findings.md`（`chapter_body.py` `1000 → 948` 行）。剩余 `file_length` 超限仅 2 个测试文件与长函数棘轮基线，待后续分批处理。
 - **plan-135 WP-6 摘录上限封顶与文件长度首批拆分（通用工具链）**：从 `ingest/design_sections.py` 拆出 `ingest/design_excerpts.py`（`1,020 → 941` 行），并默认以 `DEFAULT_MAX_EXCERPT_LINES = 16`（可通过 `generation.max_excerpt_lines` 覆写）截断超长完整方法体为合法起始区间，避免入口/CLI 章被长代码围栏压低叙事比；从 `core/actions.py` 拆出 `core/actions_dispatch.py`（`1,005 → 986` 行，无下划线前缀符合架构规范）。跨仓验证：BoltDB（Go）6 章全部 `narrative_ratio ≥ 0.45`（`ch-1` `0.424 → 0.477`、`ch-2` `0.545`、`ch-3` `0.541`、`ch-4` `0.609`、`ch-5` `0.567`、`ch-6` `0.409 → 0.469`，整体 `0.495 → 0.526`），`paid_gate --round 1` 保持 `allowed: true` / **99.9/100**（`readability` `4.94`、`avg_sentence_chars` `28.5`、`read_violations` `0`）；SDS（C，`antirez/sds`）整体 `narrative_ratio` `0.456 → 0.463`（`ch-1` `0.412 → 0.421`、`ch-2` `0.599`、`ready: true`），`readability` `4.67`（`avg_sentence_chars` `30.8`）。`check_architecture.py`、`plan_coverage.py`、83/83 + 5/5 单测通过；`file_length` 剩余 5 源码文件与 2 测试文件待后续分批拆分。
-- **通用可读性短句重构与跨仓泛化验证（rf-437 关闭）**：`ingest/design_fallbacks.py` 的 `body_step_paragraph` 将输入侧/主干步骤/状态写入/条件分支/落点/代价与调用链重构为短句并保留全部必需坐标与关键词，`core_mechanism_section` 将超过 4 句的密集步骤块按每行最多 3 句折行以提升可读性与叙事比（零书名/仓名硬编码）。跨仓验证：BoltDB（Go）`avg_sentence_chars` `37.2 → 28.5`、`readability` `3.92 → 4.94/5`、`narrative_ratio` `0.475 → 0.495`（`ch-1` `0.410 → 0.424`、`ch-6` `0.399 → 0.409`）、`paid_gate --round 1` `97.7 → 99.9/100`（`allowed: true`、6/6 离线门禁全过、`template_line_ratio: 0.0`）；未见小仓 SDS（C，`antirez/sds`）`book_score` `100.0/100`、覆盖 `100.0%`、`avg_sentence_chars` `34.6 → 30.8`、`readability` `4.22 → 4.67/5`、`narrative_ratio` `0.449 → 0.456`（`reviewer_readiness` `99.9/false → 100.0/true`）、代理总分 `81.2 → 82.2/100`。单测 83/83、`check_architecture.py`、`plan_coverage.py` 通过。
-- **plan-135 WP-6 离线质量收口（工具链与模板层，rf-437/rf-438）**：`ingest/design_fallbacks.py` 将 `core_mechanism_paragraphs` 默认上限与 `design_sections.py` 对齐为 `limit=10`（覆盖此前漏出的第 9/10 个核心入口如 `freelist.rollback`），同时消除条件句重复回显与 `） 成立时` 冗余空格、拆分过长 `代价与边界`/调用链句式并收紧 `loop_note` 避免跨章折行模板重复；`lib/_defaults/style.json` 将 `generation.max_section_excerpts` 由 `3` 调为 `1`，避免单节倾倒多段大块方法体拉低叙事比；`audit/exercises.py` 默认全书下限改为按章数推导 `min(configured, chapters_total * PER_CHAPTER_FLOOR)`（大书维持 `50`，`PER_CHAPTER_FLOOR=0` 保持配置值，`rf-438`）。经 BoltDB（`BoltDB 源代码解析`，Go）确定性基准与 `paid_gate.py --round 1 --json` 复核：代理总分 `94.7 → 97.7/100`（`allowed: true`、6/6 离线门禁全过），`coverage` `4.50 → 5.00`（`mechanism_depth_percent` `90.0% → 100.0%`），`depth` `4.69 → 5.00`（`reviewer_readiness` `94 → 100`、`ready: true`、整体 `narrative_ratio` `0.397 → 0.475`），`boilerplate` `5.00`（`template_line_ratio: 0.0`），`readability` `3.81 → 3.92`（`read_violations: 0`、`avg_sentence_chars` `38.1 → 37.2`），`audit/exercises.py` 默认下限 `50 → 18`（24 题通过）。单测 83/83、`check_architecture.py`、`plan_coverage.py` 通过；在线 `--generate llm` 复跑与双盲评待凭证环境执行。
-- **盲审前离线质量并入 plan-135（rf-437/rf-438）**：以《BoltDB 源代码解析》为付费复跑与盲评固定样张（支持 TUI `5-5`/`1-1`/`1-2` 随时重建），将外部报告的可读性 `READ_CODES`、逐章 `narrative_ratio` 0.397<0.45、`mechanism_depth_percent` 90%、小书习题 floor=50 与 `file_length` 棘轮并入 WP-6，整改只落 `src/python/` 工具链代码或 `_defaults` 配置/风格/模板/基线种子，禁止手改该书配置；已先修复 5 个 `test_audit_book_consistency` 失败（36 passed）。
 
-- **源同步后置阶段接入（plan-140）**：新增 `src/python/core/source_sync.py`（严格遵守 `core -> lib` 分层，通过子进程调用 `manuscript/excerpt.py --repair`、`manuscript/figure_provenance.py --apply`、`ingest/back_glossary.py` 与 `audit/{figure_facts,content_depth,source_refs}.py`），并接入 `core/actions.py` 的 `analyze-refresh`/`analyze-llm` 后置链路（跳过 `markers` 预览模式）；无源码树自动跳过并输出统一待人工核对清单。新增 `src/test/test_core_source_sync.py`（5/5 OK），`check_architecture.py` 通过，BoltDB（`BoltDB 源代码解析`，Go）确定性新书 `book_score` 100.0/100、11/11 门禁通过，连跑两次 `source_sync` 均返回 `ok`（`figure_facts=ok、content_depth=ok、source_refs=ok`）。
 - **H2 上游源码更新后的手稿同步修复**：按当前 H2 源码重定位 8 处手写源码摘录区间与图内声明省略项（`figure_facts`/`content_depth` 0 失败），修正过期坐标、术语表补充条目与章节引用、5 处围栏 id 及 ch11 括号笔误；`book_consistency` 的生成图声明/坐标检查限定到当前生成器图块，避免误报既有人工图；同步 `stability`/`code_density`/`comprehension`/`editorial` 形状基线，归档列表按版本号自然排序。
 - **模板包版本升至 9 与 H2 存量书同步（plan-128）**：`src/python/lib/_defaults/template-version.json` 从 `8` 升至 `9`，与此前已新增的 `proxy.*`、`quality.{min_mechanism_depth_pct,max_template_line_ratio,max_cross_chapter_template_lines,max_reader_markers}` 及 `baselines/source_coverage.json` 种子对齐；更新 `test_core_scaffold_branches.py` 与 `test_core_template_sync.py` 断言；库内已跟踪书 `books/h2-source-code-analysis` 经 `template_sync.py` 迁至模板版本 9（`--check` 为 `up_to_date: true`，`book_proxy` 不再因缺 `[proxy]` 报错）；新脚手架 BoltDB（`BoltDB 源代码解析`，Go）确定性基准复核 `book_score` 100.0/100、覆盖 100.0%、11/11 门禁通过。付费 `--generate llm` 复跑与双盲评仍待在有模型凭证环境下执行。
 - **plan-135 离线 QA 阻塞修复与 BoltDB 新书确定性验证**：`ingest/api_sections.py` 为 `_index_listing` 文本索引围栏补齐确定性 `<!-- 围栏 ... -->` id；`lib/book_claims.py` 对单元索引行（`name（pkg，kind） — coord`）改为校验真实单元名而非英文类别词；`lib/_prose_format.py` 在 `normalize_markdown` 中跳过练习题加粗题干行，避免换行折断与误断句；`audit/content_depth.py` 让术语表限定名（如 `Tx.Commit`）覆盖成员短名（如 `Commit`）。以新书 `BoltDB 源代码解析`（Go，`https://github.com/boltdb/bolt.git`）验证通过：`book_score` 100.0/100、覆盖 100.0%、基准门禁 11/11、`book_consistency` 0 违例、`book_proxy` 通过、`fence_ids` 与 `content_depth` 通过、`audit_exercises` 6/6 章合格（每章 4 题，共 24 题；默认全书下限 50 为大书口径），相关 120 项单测全绿。付费 LLM 复跑与双盲评仍待执行。
-- **盲评缺口整改与生成/门禁体系（plan-136/137/138/139、plan-135 子项）**：图示生成按分层/类型/方法分图并保留真实调用点坐标、分支语义与完整标签，新增假边/自指边/错坐标/重复图/空图判据；机制证据层从方法体提取调用点/分支/字段写入/错误并输出步骤级机制与深读正文，核心类型入口覆盖与机制深度门禁落地；读者视图统一去内部刷新标记，练习/检查项/误区/小结/图注与术语索引按章事实生成，修复断句、截断、自指与占位；新增共享 `book_claims` 计数/图示/卫生门禁、离线七维代理分与付费复跑闸门、配置阈值登记与文档更新，并补充相应回归测试与 golden 夹具。
-- **多语言适配器边界与工具链自审（plan-124/plan-121、rf-436）**：Rust 路径/关联/模块调用与后置 turbofish/嵌套泛型参数、Java 嵌套/抽象/Builder/文本块 assert/`this.field` 接收者、C 跨行调用与测试头隔离/私有类型/空文件包、Python 条件/嵌套导入与包前缀解析；工具链自身语料补齐连通分量多章、`source_names` 绝对/克隆根、路径段测试过滤、API 截断解除、`__future__`/根依赖、Python 类/成员索引与 `excerpt` 换行修复；修复摘要括号内缩写截断（`rf-436`）并补齐多语言边界与一致性测试。
 - **离线 QA 阻塞修复**：修复源发现对 `.venv`/`site-packages` 等产物目录的剪枝、`source_refs` 对 Java 隐式成员与外部类型同名冲突的解析、`figurequality` 折行坐标与声明边界判断，以及 `book_consistency`/`book_quality`/`book_score` 的误报与漏报；H2 与 retype 确定性基准 `source_refs`/`book_consistency` 清零，五个确定性语料门禁与章节图测试恢复。
 - **H2 手稿与快照**：清理 H2 手稿中的测试路径引用与测试污染来源，更新 H2 2026-12-22 手稿/产物快照并移除旧快照。
 - **上游同步**：合并 `h2database/h2database` master 到 `dev`，按本书库规则保留删除上游旧 CI 工作流。
@@ -219,6 +197,7 @@
 
 ## 归档
 - [`archived_changelog.0.1.md`](../archive/v0.1/archived_changelog.0.1.md) — 0.1
+- [`archived_changelog.0.10.md`](../archive/v0.10/archived_changelog.0.10.md) — 0.10
 - [`archived_changelog.0.2.md`](../archive/v0.2/archived_changelog.0.2.md) — 0.2
 - [`archived_changelog.0.3.md`](../archive/v0.3/archived_changelog.0.3.md) — 0.3
 - [`archived_changelog.0.4.md`](../archive/v0.4/archived_changelog.0.4.md) — 0.4
@@ -227,4 +206,4 @@
 - [`archived_changelog.0.7.md`](../archive/v0.7/archived_changelog.0.7.md) — 0.7
 - [`archived_changelog.0.8.md`](../archive/v0.8/archived_changelog.0.8.md) — 0.8
 - [`archived_changelog.0.9.md`](../archive/v0.9/archived_changelog.0.9.md) — 0.9
-- [`archived_changelog.0.10.md`](../archive/v0.10/archived_changelog.0.10.md) — 0.10
+- [`archived_changelog.0.9.md`](../archive/v0.9/archived_changelog.0.9.md) — 0.9
