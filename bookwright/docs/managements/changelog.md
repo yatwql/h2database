@@ -9,6 +9,8 @@
 
 ## [0.10-dev]
 
+- **真实样本契约闭环与单章切片验收（plan-146/147、rf-454）**：`core/longform_apply.py` 将任务 facts 内的源码坐标视为有效证据，修复 `architecture`/`tradeoffs` 引用误拒；内容深度 PREREQ 忽略「的 `page`」等成员引用与机制列举段落，避免把方法/同族入口误判为前置类型；plan-147 完成一次授权单章复跑（`data/tmp/plan147-slice/`：15 次调用、22,859 token、0.540 元、12/12 门禁、零作用域泄漏、完整评审包），但仍有 5 份草稿被必含事实/引用契约拒收，已按规则停止，不追加付费复跑。
+
 - **失败特征化与验收/成本治理（plan-145、rf-455/456/457）**：新增 `audit/failure_taxonomy.py` 离线分类真实拒收样本（5 份：必含事实缺失 3、引用缺失 2）并识别 mechanism 315 字节短文本 vs 2046 completion tokens 的 provider 侧异常，冻结脱敏夹具与回归；`lib/_llm.py` 用量账目记录 `stop_reason`/`response_bytes`/`content_types`；`core/controlled_run.py` 强制付费前显式预算上限，并在报告中强制 `acceptance`（零拒收、12/12 门禁、零作用域泄漏、完整评审包、零拒绝），任一失败退出 1；新增 `audit/cost_audit.py` 同配置成本对比与 ≤1/4 判定；plan-145 完成并归档验收记录。
 
 - **计划链与台账收口（plan-145→149）**：登记五段串行计划——`plan-145` 失败特征化、`plan-146` 契约/提示词黄金回归、`plan-147` 单章纵向切片（唯一一次授权付费）、`plan-148` 单章双评审与质量闭环（复评 ≥80）、`plan-149` 成本与规模达标；厘清与 `plan-118/128/135/142/143/144` 的硬依赖、反馈回路与不结项边界；新增 `rf-456`（成本/预算治理）与 `rf-457`（验收口径漂移），收窄 `rf-455`；清理 `plan.md`、`review-findings.md`、`docs/plan/` 的历史复盘叙述，只留当前状态与验收口径。

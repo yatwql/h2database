@@ -11,7 +11,7 @@
 
 ## 概述
 
-在办 24 项：P1 16 项（**plan-128**、**plan-135**、**plan-142**、**plan-143**、**plan-144**、**plan-146**、**plan-147**、**plan-148**、**plan-149**、**plan-100**、**plan-101**、**plan-102**、**plan-118**、**plan-12**、**plan-121**、**plan-124**）、P2 1 项（**plan-120**）、P3 2 项（**plan-92**、**plan-93**）、P4 5 项（**plan-4**、**plan-6**、**plan-88** Kotlin、**plan-43**、**plan-50** 先决门槛是「`diagram_form` 是否切 `image`」的决定，已决定保持 `ascii`：当前生图丢细节、ascii 保留的信息更全，故两项不排期）
+在办 23 项：P1 15 项（**plan-128**、**plan-135**、**plan-142**、**plan-143**、**plan-144**、**plan-146**、**plan-147**、**plan-148**、**plan-149**、**plan-100**、**plan-101**、**plan-102**、**plan-118**、**plan-12**、**plan-121**、**plan-124**）、P2 1 项（**plan-120**）、P3 2 项（**plan-92**、**plan-93**）、P4 5 项（**plan-4**、**plan-6**、**plan-88** Kotlin、**plan-43**、**plan-50** 先决门槛是「`diagram_form` 是否切 `image`」的决定，已决定保持 `ascii`：当前生图丢细节、ascii 保留的信息更全，故两项不排期）
 单项的范围、验收与事实位只在本文维护；系统怎么搭见 `technical.md`，怎么验证见
 `testplan.md`。
 
@@ -95,25 +95,12 @@
 
 **事实位**：`docs/plan/controlled-run-governance/`、`core/book_benchmark.py`、`audit/paid_gate.py`、`core/controlled_run.py`、`core/run_long.py`。
 
-#### `plan-146` 契约与提示词闭环：真实样本黄金回归
-**状态**：待办。
-
-**现状**：离线测试只覆盖人工构造响应，真实模型响应在必含事实/引用/截断上仍被拒收；没有“正确响应必过、错误响应必拒”的真实黄金集。
-
-**动作**：把 `plan-145` 的真实样本转为黄金回归（正确响应通过、错误响应拒绝并给出明确原因）；修正契约误拒与提示词缺口（含截断与 stop_reason 处理），固定默认不重试、有界修复且修复调用计入预算；禁止弱化覆盖校验来换取通过。
-
-**验收**：真实拒收样本中属于误拒的类别全部转绿，真实错误样本仍被拒；新增回归测试纳入工具链门禁；12 门禁与既有单测保持绿；零付费调用。
-
-**前置**：`plan-145`。
-
-**事实位**：`docs/plan/contract-closure/`、`src/python/lib/_llm_contract.py`、`src/python/lib/_llm_prompts.py`、`data/language/*.json`。
-
 #### `plan-147` 单章纵向切片验收（一次授权付费）
-**状态**：待办。
+**状态**：进行中。
 
-**现状**：单章运行 12/12 门禁通过，但仍有 5 份草稿拒收、成本 0.986 元约为整书基线 2.007 元的 49%，尚未满足 `plan-142/144` 的联合验收。
+**现状**：授权单章切片已运行（`data/tmp/plan147-slice/`）：15 次调用、22,859 token、0.540 元、12/12 门禁、仅改目标章、作用域零泄漏、评审包完整；但仍有 5 份草稿因必含事实/引用被拒收，`acceptance.zero_rejected_drafts=false`，按规则已停止，不追加付费复跑。
 
-**动作**：在 `plan-146` 离线黄金集全绿后，按既定预算上限执行唯一一次单章付费运行（单章作用域）；验收同时检查零拒收、12/12 门禁、只改目标章、作用域零泄漏、完整不截断评审包与预算内收口；任何一项失败即停止并回到 `plan-146`，不做额外付费试错。
+**动作**：先回到 `plan-146` 修复真实运行中仍出现的必含事实缺失/新增引用误拒（离线黄金回归），再按新授权执行下一次唯一单章切片；本次已失败停止，不再自动复跑。
 
 **验收**：一次运行同时满足：拒收草稿=0、12/12 门禁、仅目标章变更、scope_violations=[]、评审包完整（无 `--max-bytes` 截断）、账目/报告可复算；不满足则记录失败原因并停止。
 
@@ -364,6 +351,8 @@
 | # | 项 | 验收 |
 | --- | --- | --- |
 | plan-145 | 失败特征化：真实运行失败分类与离线样本冻结 | 已完成（`docs/plan/failure-characterization/`）：`audit/failure_taxonomy.py` 冻结 5 份拒收样本并分成 missing_required_facts/missing_citations；定位 mechanism 315 字节短文本对应 2046 completion tokens 的 provider/参数侧异常并补齐 stop_reason/response_bytes/content_types 记录；脱敏夹具、回归测试与离线复现命令齐全。 |
+| plan-146 | 契约与提示词闭环：真实样本黄金回归 | 已完成（`docs/plan/contract-closure/`）：`_task_citations` 允许任务 facts 内坐标作为证据，修复 architecture/tradeoffs 引用误拒；缺失必含事实与截断样本保持拒收；回归测试与验证命令齐全。 |
+
 
 ## 归档
 - [`archived_plan.0.1.md`](../archive/v0.1/archived_plan.0.1.md) — 0.1
