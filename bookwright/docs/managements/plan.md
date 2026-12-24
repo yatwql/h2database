@@ -22,7 +22,7 @@
 
 **状态词只有四个**：`待办`（P1–P4，按时机分档）、`进行中`（已有一部分落地，余下仍开放）、
 `已完成`（当前版本，已完成内容可随时迁入当前版本目录）、`归档`（`docs/archive/` 下的历史计划）。一项完成后从待办表删除、
-进「已完成」；已完成的行**随时**可迁入当前版本目录（`0.9-dev` → `docs/archive/v0.9/`），发布时再把剩下的整段
+进「已完成」；已完成的行**随时**可迁入当前版本的归档目录，发布时再把剩下的整段
 快照一并迁出——不写「已解决」「已处理」「待归档」等同义词。`已完成` 表按完成先后**追加到表尾**，不重排、不在表中间插行——
 行序就是完成时间的记录，归档按原序搬移。状态行只写状态词本身（`**状态**：进行中` / `**状态**：待办`），
 不附过程叙述；当前状态与阻塞点写入 `现状` 块。
@@ -338,14 +338,10 @@
 
 | # | 项 | 验收 |
 | --- | --- | --- |
-| plan-145 | 失败特征化：真实运行失败分类与离线样本冻结 | 已完成（`docs/plan/failure-characterization/`）：`audit/failure_taxonomy.py` 冻结 5 份拒收样本并分成 missing_required_facts/missing_citations；定位 mechanism 315 字节短文本对应 2046 completion tokens 的 provider/参数侧异常并补齐 stop_reason/response_bytes/content_types 记录；脱敏夹具、回归测试与离线复现命令齐全。 |
-| plan-146 | 契约与提示词闭环：真实样本黄金回归 | 已完成（`docs/plan/contract-closure/`）：`_task_citations` 允许任务 facts 内坐标作为证据；修复 `[llm_tasks.default]` 覆盖内置任务 max_chars 导致 mechanism 被截成 220 字符的缺陷；机制/架构/流程/取舍提示词顶部重申必含事实；缺失必含事实仍拒收，回归测试齐全。 |
-| plan-147 | 单章纵向切片验收（一次授权付费） | 已完成（`docs/plan/single-chapter-slice/`）：slice6 一次运行 21 次调用、55,028 token、1.139 元、零未解决拒收、12/12 门禁、仅改目标章、零作用域泄漏、完整评审包；账目见 `data/tmp/plan147-slice6/`。 |
-| plan-150 | 统一生成契约与有界修复层 | 已完成（`docs/plan/system-contract-layer/`）：契约优先级、任务 facts 引用、提示词必含事实前缀、一次有界修复与最终拒收统计统一落地；长文契约 max_chars=4000 避免截断；回归测试通过。 |
-| plan-151 | 真实响应黄金语料与离线验收闸门 | 已完成（`docs/plan/real-response-golden/`）：`lib/_llm_golden.py` 冻结接受/拒收形状，`paid_gate` 付费前强制校验，回归测试齐全。 |
 
 ## 归档
 - [`archived_plan.0.1.md`](../archive/v0.1/archived_plan.0.1.md) — 0.1
+- [`archived_plan.0.10.md`](../archive/v0.10/archived_plan.0.10.md) — 0.10
 - [`archived_plan.0.2.md`](../archive/v0.2/archived_plan.0.2.md) — 0.2
 - [`archived_plan.0.3.md`](../archive/v0.3/archived_plan.0.3.md) — 0.3
 - [`archived_plan.0.4.md`](../archive/v0.4/archived_plan.0.4.md) — 0.4

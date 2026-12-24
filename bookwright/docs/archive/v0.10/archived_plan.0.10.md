@@ -1,5 +1,5 @@
 > 涵盖版本：0.10
-> 归档时间：2026-12-23
+> 归档时间：2026-12-24
 ### 本版本已完成（0.10）
 
 | # | 项 | 验收 |
@@ -47,3 +47,8 @@
 | plan-140 | 源码更新后的手稿同步刷新（1-2/1-1） | 已完成（`docs/plan/source-sync-refresh/`）：`core/source_sync.py` 接入 `analyze-refresh`/`analyze-llm`，`_source_root` 用 `_config.source_tree("src_main")`；`folder.md`/`testplan.md` 已登记，BoltDB 样张源同步幂等通过。 |
 | plan-141 | 付费复跑前离线仿真与契约闭环 | 已完成（`docs/plan/offline-paid-replay/`）：离线回放硬闸门、原文留存、真实语料导出与 replay provider 落地；`rf-444/445/446/447/448` 收口，`llm_replay_sim` 两次全链路回放 `12/12`、`book_score` 100、质量 `problems=[]`、`rejected_drafts=0`、长文 0 errors；其契约/回放语料随机制重写 prompt 扩展，验收并入后续机制重写/单章协议/受控运行三项。 |
 | plan-99 | 工具链基础门禁与 CI 稳定性修复 | 已完成（`docs/plan/toolchain-baseline/`）：基础门禁与测试基线修复落地；本地架构/文档/脚本契约/版本/`file_length` 清零，GitHub `bookwright` 与 H2 content CI 通过。 |
+| plan-145 | 失败特征化：真实运行失败分类与离线样本冻结 | 已完成（`docs/plan/failure-characterization/`）：`audit/failure_taxonomy.py` 冻结 5 份拒收样本并分成 missing_required_facts/missing_citations；定位 mechanism 315 字节短文本对应 2046 completion tokens 的 provider/参数侧异常并补齐 stop_reason/response_bytes/content_types 记录；脱敏夹具、回归测试与离线复现命令齐全。 |
+| plan-146 | 契约与提示词闭环：真实样本黄金回归 | 已完成（`docs/plan/contract-closure/`）：`_task_citations` 允许任务 facts 内坐标作为证据；修复 `[llm_tasks.default]` 覆盖内置任务 max_chars 导致 mechanism 被截成 220 字符的缺陷；机制/架构/流程/取舍提示词顶部重申必含事实；缺失必含事实仍拒收，回归测试齐全。 |
+| plan-147 | 单章纵向切片验收（一次授权付费） | 已完成（`docs/plan/single-chapter-slice/`）：slice6 一次运行 21 次调用、55,028 token、1.139 元、零未解决拒收、12/12 门禁、仅改目标章、零作用域泄漏、完整评审包；账目见 `data/tmp/plan147-slice6/`。 |
+| plan-150 | 统一生成契约与有界修复层 | 已完成（`docs/plan/system-contract-layer/`）：契约优先级、任务 facts 引用、提示词必含事实前缀、一次有界修复与最终拒收统计统一落地；长文契约 max_chars=4000 避免截断；回归测试通过。 |
+| plan-151 | 真实响应黄金语料与离线验收闸门 | 已完成（`docs/plan/real-response-golden/`）：`lib/_llm_golden.py` 冻结接受/拒收形状，`paid_gate` 付费前强制校验，回归测试齐全。 |

@@ -11,23 +11,15 @@
 
 - **单章复评缺陷收口与文档状态同步**：路径表表前披露总数/去重数/列出条数；`design_lifecycle` 抽取受管标记、锁契约与脏页缓存读路径，设计取舍改为结论加理由；机制深度按具体状态变化/分支/步骤校验；模板句与残句去重、延伸题去重、字段归因闭环；`plan.md`/`review-findings.md`/`docs/plan/` 去除历史复盘叙述并同步最新状态。重建后内容与工具链门禁全绿。
 
-- **H2 复评缺陷收口（rf-452/453/454/455/456/457/468/471）**：公开入口表补职责/用途列并携带源码摘要；机制/取舍叙述补受管标记、锁契约、脏页缓存读路径、收束顺序与结论+理由；事实表区分实参求值与主干、注释引文取注释行、路径表单列中间跳调用点；机制深度门禁改为具体状态变化/分支/步骤与关键机制覆盖；生成前契约新增字段计数/未闭合引文/分支节选分母/图-表标签冲突检查并接入 `chapters` 写前路径；`cost_audit` 以 provider/model/display_currency/未定价/账目 sha256 作为同口径对比；`controlled_run` 验收五判据集中并绑定 `plan-148/149` 验收文档；`_llm_contract` 有界修复覆盖数字、必含事实、引文、套话等真实拒收；术语表补 API 定义、小结连接核心单元与机制、单行零入口不再生成习题、机制摘录跳过截断函数。重建 boltdb 确定性通过（无 provider 调用、`llm-usage` 哈希不变），内容与工具链门禁全绿。
 
-- **复评缺陷整改与文档收口（rf-465～471）**：生成器/模板修复摘录标签与坐标、路径/任务/失败/汇点计数、设计取舍与生命周期因果叙述、图示去重/分类/截断标记、术语与索引口径；新增 `lib/chapter_defects.py` 生成前契约与 `book_quality` 五项缺陷门禁；单章复评 v6 均值 72.3 仍低于 ≥80；文档清理 `plan.md`/`review-findings.md`/`docs/plan/` 历史复盘痕迹，台账新增 rf-465～471，计划映射更新为`plan-145/150/151` 已完成、`plan-142/135` 并行整改、`plan-148` 复评、`plan-149/128` 后置。
 
 - **plan-135 生成缺陷门禁与质量缺陷回归（plan-142/135）**：新增 `audit/quality_defects.py` 与五项缺陷检查（分层图缺边/空壳、类型表计数、小节编号、术语占位、跨节模板），并入 `book_claims` 跨节模板统计；`figurequality` 计入/豁免分层图入向边；`_llm_contract` 有界修复与 `_runscope` 拒收口径统一；模板版本升至 10，`max_excerpt_lines` 配置登记，章节事实/坐标/字段模型与图示/template 回归覆盖。
 
-- **plan-147 单章纵向切片通过**：`data/tmp/plan147-slice6/` 一次授权运行达成零未解决拒收、12/12 门禁、仅改目标章、零作用域泄漏、完整评审包，21 次调用、55,028 token、1.139 元；进入 `plan-148` 双评审。
 
-- **契约有界修复与最终拒收统计（plan-146）**：`_llm_contract` 增加 `repair_needed`/`repair_prompt`，对必含事实缺失、越界数字、句末边界等可修复问题在生成/长文审稿入口做一次有界修复并计入调用账目；`_runscope.summarize` 以最终草稿状态统计 `rejected_drafts`，同时保留 `rejected_attempts`；`data/language/zh.json` 的 section 提示词明确禁止统计 facts 未给出的数量；新增 `lib/_llm_golden.py` 黄金语料并接入 `paid_gate` 付费前强制校验；长文任务契约 `max_chars` 统一提高到 4000，避免清理截断丢失必含事实（同步书配置与打包模板）。
 
-- **真实样本契约闭环与单章切片验收（plan-146/147、rf-454）**：`core/longform_apply.py` 将任务 facts 内的源码坐标视为有效证据，修复 `architecture`/`tradeoffs` 引用误拒；内容深度 PREREQ 忽略「的 `page`」等成员引用与机制列举段落，避免把方法/同族入口误判为前置类型；plan-147 完成一次授权单章复跑（`data/tmp/plan147-slice/`：15 次调用、22,859 token、0.540 元、12/12 门禁、零作用域泄漏、完整评审包），但仍有 5 份草稿被必含事实/引用契约拒收，已按规则停止，不追加付费复跑；随后修复契约优先级（书默认 max_chars 不再覆盖 mechanism 内置 1600 上限）并在机制/架构/流程/取舍提示词顶部重申必含事实。
 
-- **失败特征化与验收/成本治理（plan-145、rf-455/456/457）**：新增 `audit/failure_taxonomy.py` 离线分类真实拒收样本（5 份：必含事实缺失 3、引用缺失 2）并识别 mechanism 315 字节短文本 vs 2046 completion tokens 的 provider 侧异常，冻结脱敏夹具与回归；`lib/_llm.py` 用量账目记录 `stop_reason`/`response_bytes`/`content_types`；`core/controlled_run.py` 强制付费前显式预算上限，并在报告中强制 `acceptance`（零拒收、12/12 门禁、零作用域泄漏、完整评审包、零拒绝），任一失败退出 1；新增 `audit/cost_audit.py` 同配置成本对比与 ≤1/4 判定；plan-145 完成并归档验收记录。
 
-- **计划链与台账收口（plan-145→149）**：登记五段串行计划——`plan-145` 失败特征化、`plan-146` 契约/提示词黄金回归、`plan-147` 单章纵向切片（唯一一次授权付费）、`plan-148` 单章双评审与质量闭环（复评 ≥80）、`plan-149` 成本与规模达标；厘清与 `plan-118/128/135/142/143/144` 的硬依赖、反馈回路与不结项边界；新增 `rf-456`（成本/预算治理）与 `rf-457`（验收口径漂移），收窄 `rf-455`；清理 `plan.md`、`review-findings.md`、`docs/plan/` 的历史复盘叙述，只留当前状态与验收口径。
 
-- **单章运行后的离线收口（真实响应契约与生成器）**：契约必含事实改为词边界大小写归一匹配并在提示词显式列出，补真实拒收/接受响应回归；修复方法调用误判为状态写入、错误返回字符串丢失、截断摘录补省略标记、机制/路径事实去重与计数口径、语言分析器行数尾换行差一；单章评审包默认不再 300KB 截断，输入清单固定书级地图与源码目录；`book_claims` 支持换行句公开入口归属、文件 token 排除与按章节 selector 过滤的 outline 路径总数；单章复跑记录 12/12 门禁、0.986 元、零作用域泄漏与 5 份契约拒收待 `plan-145→149` 收口。
 
 - **plan-144 受控单章运行与批次预算治理**：`lib/_runscope.py` 统一章作用域、预算与追加式账目，`lib/_llm.py` 在每次调用前检查预算/失败账目与章作用域（域外或超限拒绝且不触发 provider，单次失败不自动重试并记录原因）；`audit/paid_gate.py`/`core/book_benchmark.py` 增加通用 `--chapter` 作用域、`--budget`/`--ledger`，报告记录作用域与受影响文件；新增 `core/controlled_run.py` 批次（离线闸门→受控单章运行→12/12 检查→自包含评审包→`data/tmp/controlled-runs/` 报告/账目，`run-long` 后台一次收结论），预算配置登记在 `llm_settings.json [budget]`；新增拒绝路径零调用、单次失败不重试、作用域与批次可重复性单测；未产生付费调用。
 
@@ -35,7 +27,6 @@
 
 - **plan-143 单章试点验证协议与评审包自包含**：`audit/review_packet.py --chapter` 增加自包含只读单章评审包（目标章、书末术语表、被明确引用章节快照、书级地图/目录、坐标源码快照与输入 sha256 清单），白名单输入不读基准报告/自动分/他评；`benchmark-rubric.md` 定义单章诊断与整书终验两级验收、双评审流程、折算与记录模板；只读复核区分测量偏差与真实缺陷并记录 64.2/100 可比基线；新增单测与文档门禁通过，未消耗付费额度。
 
-- **最新双盲评审结果与 WP-7 立项（rf-452/453/454）**：匿名双盲评审折算 63.2/100 与 65.3/100，均未达 80（分维门槛满足但总分不足）；核心缺陷为机制解释深度不足、图示边/坐标/API/计数不一致、模板/空壳图/碎句/术语定义缺失；归入 `plan-135` WP-7，先离线整改与回放验证，不再直接付费试错。
 
 
 
@@ -223,6 +214,7 @@
 
 ## 归档
 - [`archived_changelog.0.1.md`](../archive/v0.1/archived_changelog.0.1.md) — 0.1
+- [`archived_changelog.0.10.md`](../archive/v0.10/archived_changelog.0.10.md) — 0.10
 - [`archived_changelog.0.2.md`](../archive/v0.2/archived_changelog.0.2.md) — 0.2
 - [`archived_changelog.0.3.md`](../archive/v0.3/archived_changelog.0.3.md) — 0.3
 - [`archived_changelog.0.4.md`](../archive/v0.4/archived_changelog.0.4.md) — 0.4
