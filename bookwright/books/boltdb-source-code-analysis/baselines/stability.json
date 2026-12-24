@@ -8,27 +8,27 @@
   "artifacts": {
     "html": {
       "pages": 0.0,
-      "bytes": 642745.0,
-      "chars": 231469.0,
-      "cjk": 43519.0,
+      "bytes": 676481.0,
+      "chars": 250823.0,
+      "cjk": 44549.0,
       "lines": 0.0,
       "prose_pt": 0.0,
       "pitch": 0.0
     },
     "md": {
       "pages": 0.0,
-      "bytes": 410464.0,
+      "bytes": 437912.0,
       "chars": 0.0,
-      "cjk": 40809.0,
-      "lines": 5749.0,
+      "cjk": 41827.0,
+      "lines": 6139.0,
       "prose_pt": 0.0,
       "pitch": 0.0
     }
   },
   "reviewed": {
     "by": "评审人",
-    "at": "2026-12-24T07:26:37Z",
-    "commit": "218068a737",
-    "reason": "boltdb 确定性生成器按评审缺陷重生成，章节/图示/取舍叙述增补导致产物形变"
+    "at": "2026-12-24T10:32:13Z",
+    "commit": "0809d5d1a6",
+    "reason": "新增 boltdb 书名章内容第一次建立构建产物基线"
   }
 }
