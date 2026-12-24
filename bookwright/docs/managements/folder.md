@@ -656,6 +656,7 @@ bookwright/docs/managements/        # 管理文档；总索引在 bookwright/REA
 | `test_ingest_chapter_plan.py` | Fresh-book chapter planning: deterministic grouping and explanatory titles/blurbs, bounded architecture evidence in the LLM prompt, plan validation and TOML write. |
 | `test_ingest_chapter_plan_scale.py` | Scale-aware chapter planning: heavy dependency components split for balanced chapters, thin buckets merged in multi-chapter books, connected books split into readable chapters. |
 | `test_ingest_outline.py` | Outline: inventory -> chapter plan, conflicts, missing packages, whole-book overview projection and CLI. |
+| `test_ingest_mechanism_claims.py` | 机制事实与叙述主张回归：失败/恢复、计数、路径与取舍叙述。 |
 | `test_ingest_mechanism_integrity.py` | Multi-hop mechanism paths, domain chapter grouping and generated-text integrity. |
 | `test_ingest_mechanism_facts_edges.py` | Mechanism fact edge cases: parsing, deduplication and summary prompt facts. |
 | `test_ingest_narrative_plan.py` | Narrative/diagram plan contract: reusable facts become titles, mechanism plans and structured layers/structure/flow diagrams with source anchors; conditional branches stay out of the main path. |
