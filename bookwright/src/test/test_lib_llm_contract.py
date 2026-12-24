@@ -291,6 +291,19 @@ class ProseContractTest(FixtureCase):
         self.assertIn("tx.go:0", trimmed)
         self.assertNotIn("tx.go:50", trimmed)
 
+    def test_a_stray_closing_bracket_in_one_sentence_is_rejected(self):
+        contract = self.module("_llm_contract")
+        facts = {
+            "symbols": "Tx.Commit",
+            "anchors": "tx.go:144",
+            "excerpts": "func (tx *Tx) Commit() error { return nil }",
+        }
+        bad = "Tx.Commit 在 tx.go:144 调用 tx.db.page(tx.meta.freelist)) 释放旧页；随后完成收尾。"
+        self.assertIn(
+            "unbalanced brackets or code spans (truncated fragment)",
+            contract.check("tradeoffs", bad, facts),
+        )
+
     def test_a_negated_universal_cleanup_sentence_is_not_flagged(self):
         contract = self.module("_llm_contract")
         text = "各分支各自对应具体步骤的出错处理，不构成对所有失败路径的统一清理断言。"
