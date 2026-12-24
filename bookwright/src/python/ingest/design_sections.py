@@ -767,10 +767,10 @@ def tradeoffs_section(
     intro: str = "",
 ) -> list[str]:
     """The `经典设计与权衡` section: drafted design narrative plus grounded evidence."""
+    # Trade-offs come from the comment-level rationales (deterministic); the flows
+    # section above is the one place the model writes the step-level narrative.
     fallback = tradeoffs_fallback(evidence)
-    drafted = prose_fn("tradeoffs", fallback, **summary_facts(ctx, evidence))
-    if isinstance(ctx, dict) and drafted.strip() != fallback.strip():
-        drafted = dedupe_step_sentences(ctx, drafted)
+    drafted = fallback
     out = [f"## {cn}.{number} 经典设计与权衡", ""]
     out += [intro, ""] if intro else []
     out += [_subheading(cn, number, 1, "narrative_tradeoff_subhead", "设计取舍综述"), ""]
@@ -851,11 +851,10 @@ def design_section(
 ) -> list[str]:
     """The `经典设计与风险要点` section: drafted synthesis plus grounded evidence."""
     heading = f"## {cn}.{number} 经典设计与风险要点"
-    facts = summary_facts(ctx, evidence)
+    # The architecture section is fully deterministic: overview + flows already narrate
+    # the mechanism, and a second model rewrite of the same facts only repeated it.
     fallback = synthesis_fallback(evidence)
-    drafted = prose_fn("architecture", fallback, **facts)
-    if isinstance(ctx, dict) and drafted.strip() != fallback.strip():
-        drafted = dedupe_step_sentences(ctx, drafted)
+    drafted = fallback
     out = [
         heading,
         "",
