@@ -245,8 +245,10 @@ class LongformSectionsTest(unittest.TestCase):
             text = self.render()
         kinds = [call.args[0] for call in draft.call_args_list]
         self.assertIn("flows", kinds)
-        self.assertIn("tradeoffs", kinds)
-        for kind in ("flows", "tradeoffs"):
+        # Trade-offs are deterministic now: the flows section is the one model narrative.
+        self.assertNotIn("tradeoffs", kinds)
+        self.assertIn("设计取舍综述", text)
+        for kind in ("flows",):
             call = next(c for c in draft.call_args_list if c.args[0] == kind)
             for key in (
                 "symbols",

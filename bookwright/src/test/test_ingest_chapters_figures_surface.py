@@ -480,22 +480,20 @@ class ClassicDesignSectionTest(SectionsCase):
         self.assertIn("### 1.2.4 设计约束与风险要点", section)
         self.assertIn("<!-- generated:design-risks -->", section)
 
-    def test_design_section_uses_the_architecture_prose_kind_when_enabled(self):
+    def test_design_section_is_deterministic_and_does_not_call_the_model(self):
         with mock.patch.object(
             self.body, "prose", return_value="这是架构综述正文，引用 Engine0.start。"
         ) as draft:
             text = self.render()
-        self.assertIn("这是架构综述正文，引用 Engine0.start。", text)
+        # The architecture section no longer asks the model: overview and flows narrate
+        # the mechanism and a second rewrite only repeated the same facts.
         kinds = [call.args[0] for call in draft.call_args_list]
-        self.assertIn("architecture", kinds)
-        call = next(c for c in draft.call_args_list if c.args[0] == "architecture")
-        self.assertIn("symbols", call.kwargs)
-        self.assertIn("anchors", call.kwargs)
-        self.assertIn("roles", call.kwargs)
-        self.assertIn("units", call.kwargs)
-        self.assertIn("paths", call.kwargs)
-        self.assertIn("excerpts", call.kwargs)
-        self.assertIn("Engine0.start", call.kwargs["symbols"])
+        # Overview (mechanism) and flows still ask the model; the architecture and
+        # trade-off sections are deterministic now.
+        self.assertNotIn("architecture", kinds)
+        self.assertNotIn("tradeoffs", kinds)
+        self.assertIn("经典设计与风险要点", text)
+        self.assertIn("Engine0.start", text)
 
     def test_excerpt_block_reads_the_unit_file_and_first_api_line(self):
         unit = {"rel": "org/example/core/Engine0.java", "api_lines": {"start": 8}}
