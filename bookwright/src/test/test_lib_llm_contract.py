@@ -281,6 +281,16 @@ class LedgerTest(FixtureCase):
 
 
 class ProseContractTest(FixtureCase):
+    def test_a_citation_wall_keeps_only_the_budgeted_coordinates(self):
+        contract = self.module("_llm_contract")
+        text = "步骤：" + " ".join(f"调用 `tx.go:{index}`。" for index in range(60))
+        trimmed = contract.trim_citation_wall(text)
+        self.assertLessEqual(
+            len(contract.CITATION_SPAN_RE.findall(trimmed)), max(6, len(text) // 120)
+        )
+        self.assertIn("tx.go:0", trimmed)
+        self.assertNotIn("tx.go:50", trimmed)
+
     def test_a_negated_universal_cleanup_sentence_is_not_flagged(self):
         contract = self.module("_llm_contract")
         text = "各分支各自对应具体步骤的出错处理，不构成对所有失败路径的统一清理断言。"
