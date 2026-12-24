@@ -239,14 +239,18 @@ def _check_facts(task: dict) -> dict:
     return longform_apply._check_facts(task)
 
 
-def _accept_draft(task: dict, prompt: str, raw: str) -> tuple[str, list[str]]:
+def _accept_draft(
+    task: dict, prompt: str, raw: str, *, repair_of: str = ""
+) -> tuple[str, list[str]]:
     """Clean and validate one draft; returns ('', problems) when it must be dropped."""
     kind = str(task["prompt_kind"])
     facts = _check_facts(task)
     cleaned = _clean_reply(raw, kind, facts)
     rules = _llm_contract.contract(kind)
     if len(cleaned) < int(rules["min_chars"]):
-        _llm_contract.record(kind, prompt, cleaned, "provider", ["too short to use"])
+        _llm_contract.record(
+            kind, prompt, cleaned, "provider", ["too short to use"], repair_of=repair_of
+        )
         return "", ["too short to use"]
     problems = _llm_contract.check(kind, cleaned, facts)
     if (
@@ -255,7 +259,7 @@ def _accept_draft(task: dict, prompt: str, raw: str) -> tuple[str, list[str]]:
     ):
         problems.append("does not end at a sentence boundary")
     problems += _citation_problems(cleaned, task)
-    _llm_contract.record(kind, prompt, cleaned, "provider", problems)
+    _llm_contract.record(kind, prompt, cleaned, "provider", problems, repair_of=repair_of)
     return (cleaned if not problems else ""), problems
 
 
@@ -461,6 +465,20 @@ def _draft_task(
         chapter=str(task.get("file") or ""),
     )
     cleaned, problems = _accept_draft(task, prompt, reply)
+    if not cleaned and _llm_contract.repair_needed(problems):
+        repair_prompt = _llm_contract.repair_prompt(
+            prompt, cleaned or reply, problems, _check_facts(task)
+        )
+        repair_reply = _complete(
+            repair_prompt,
+            SCENARIO,
+            task["prompt_kind"],
+            f"task={task['kind']} contract-repair",
+            chapter=str(task.get("file") or ""),
+        )
+        cleaned, problems = _accept_draft(
+            task, repair_prompt, repair_reply, repair_of=_llm_contract.digest(prompt)
+        )
     accepted = bool(cleaned)
     call = {
         "task": task["kind"],
@@ -509,7 +527,9 @@ def _repair_task(
         f"task={task['kind']} repair",
         chapter=str(task.get("file") or ""),
     )
-    cleaned, problems = _accept_draft(task, prompt, reply)
+    cleaned, problems = _accept_draft(
+        task, prompt, reply, repair_of=_llm_contract.digest(base_prompt)
+    )
     accepted = bool(cleaned)
     calls.append(
         {

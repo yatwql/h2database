@@ -10,7 +10,7 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from lib import _errors, _fsutil
+from lib import _errors, _fsutil, _runscope
 
 
 def _rows(path: str) -> list[dict]:
@@ -58,7 +58,8 @@ def _totals(rows: list[dict]) -> dict:
         "currency": sorted(currency for currency in currencies if currency) or [],
         "providers": sorted(provider for provider in providers if provider),
         "by_scenario": by_scenario,
-        "rejected_drafts": sum(
+        "rejected_drafts": _runscope.unresolved_rejected_drafts(rows),
+        "rejected_attempts": sum(
             1 for row in rows if row.get("kind") == "draft" and row.get("accepted") is False
         ),
         "refusals": sum(1 for row in rows if row.get("kind") == "refusal"),

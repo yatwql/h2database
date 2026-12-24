@@ -1,23 +1,29 @@
 """Bounded source-excerpt helpers shared by design_sections and chapter renderers.
 
 Splitting these helpers out keeps `design_sections.py` under the file-length limit
-and caps oversized method bodies at a readable opening span (default 24 lines) so
+and caps oversized method bodies at a readable opening span (default 16 lines) so
 entry/CLI chapters keep a balanced narrative-to-code ratio without dropping anchors.
 """
 
 from __future__ import annotations
 
 import os
+import re
 from collections.abc import Mapping
 
 from lib import _config, _excerpt
 
 DEFAULT_MAX_EXCERPT_LINES = 16
+_BLOCK_HEADER_RE = re.compile(r"^(?://+|#+)\s*([^\s:]+:\d+(?:-\d+)?)\s*$")
+_DECL_RE = re.compile(
+    r"\b(?:func|fn|def|class|interface|struct|type)\s+"
+    r"(?:\([^)]*\)\s*)?(?:[A-Za-z_]\w*\s+)?([A-Za-z_]\w*)\s*[({:]"
+)
 
 
 def excerpt_limit() -> int:
     """How many source excerpts one narrative section may carry."""
-    return max(0, int((_config.POLICY.get("generation") or {}).get("max_section_excerpts", 3) or 0))
+    return max(0, int((_config.POLICY.get("generation") or {}).get("max_section_excerpts", 1) or 0))
 
 
 def excerpt_max_lines() -> int:
@@ -115,6 +121,41 @@ def _excerpt_lead(label: str) -> str:
     return lead.format(label=label)
 
 
+def _show_lead(ctx: Mapping | None) -> bool:
+    """Whether this excerpt subsection is the first to print the shared lead line."""
+    if not isinstance(ctx, dict):
+        return True
+    if ctx.get("_excerpt_lead_seen"):
+        return False
+    ctx["_excerpt_lead_seen"] = True
+    return True
+
+
+def _label(unit: Mapping) -> str:
+    return str(unit.get("declaration_anchor") or unit.get("anchor") or unit.get("name") or "")
+
+
+def block_label(block: list[str], fallback: str = "") -> str:
+    """The coordinate a rendered excerpt block actually covers, parsed from its fence head."""
+    for line in block[:2]:
+        match = _BLOCK_HEADER_RE.match(str(line).strip())
+        if match:
+            return match.group(1)
+    return fallback
+
+
+def block_subject(block: list[str]) -> str:
+    """The first declaration name inside a rendered excerpt block, when determinable."""
+    for line in block[1:]:
+        stripped = str(line).strip()
+        if not stripped or stripped.startswith(("```", "//", "#")):
+            continue
+        match = _DECL_RE.search(stripped)
+        if match:
+            return match.group(1)
+    return ""
+
+
 def excerpt_lines(
     cn: int,
     number: int,
@@ -129,6 +170,7 @@ def excerpt_lines(
     out: list[str] = []
     seen = ctx.setdefault("_excerpt_seen", set()) if isinstance(ctx, dict) else None
     limit = excerpt_limit()
+    first = True
     for unit in units:
         if len([row for row in out if row.startswith("```")]) // 2 >= limit:
             break
@@ -144,8 +186,13 @@ def excerpt_lines(
             out += [subheading_fn(cn, number, index, "narrative_excerpt_subhead", "源码摘录"), ""]
             if intro:
                 out += [intro, ""]
-        label = unit.get("anchor") or unit.get("name") or ""
-        out += [_excerpt_lead(str(label)), "", *block, ""]
+        label = block_label(block, _label(unit))
+        if first and _show_lead(ctx):
+            out += [_excerpt_lead(label), ""]
+        else:
+            out += [f"**`{label}`**", ""]
+        first = False
+        out += [*block, ""]
     return out
 
 
@@ -164,6 +211,7 @@ def mechanism_excerpt_lines(
         return []
     seen = ctx.setdefault("_excerpt_seen", set()) if isinstance(ctx, dict) else None
     out: list[str] = []
+    first = True
     for item in evidence.get("mechanisms") or []:
         for row in item.get("excerpts") or []:
             if len([line for line in out if line.startswith("```")]) // 2 >= limit:
@@ -187,8 +235,45 @@ def mechanism_excerpt_lines(
                     subheading_fn(cn, number, index, "narrative_excerpt_subhead", "源码摘录"),
                     "",
                 ]
-            label = f"{call}（{anchor}）" if call else anchor
-            out += [_excerpt_lead(label), "", *lines_block, ""]
+            span = block_label(lines_block, anchor)
+            label = f"{call}（{span}）" if call else span
+            if first and _show_lead(ctx):
+                out += [_excerpt_lead(label), ""]
+            else:
+                out += [f"**`{label}`**", ""]
+            first = False
+            out += [*lines_block, ""]
+    return out
+
+
+def excerpt_subsections(
+    cn: int,
+    number: int,
+    start: int,
+    evidence: Mapping,
+    *,
+    subheading_fn,
+    ctx: Mapping | None = None,
+) -> list[str]:
+    """Unit excerpts then mechanism excerpts, numbering only the emitted subsections."""
+    out = excerpt_lines(
+        cn,
+        number,
+        start,
+        list(evidence.get("units") or []),
+        subheading_fn=subheading_fn,
+        ctx=ctx,
+    )
+    next_no = start + (1 if out else 0)
+    mechanism_subheading = subheading_fn
+    if out:
+
+        def mechanism_subheading(c, n, i, _key, _default):
+            return subheading_fn(c, n, i, "narrative_mechanism_excerpt_subhead", "机制源码摘录")
+
+    out += mechanism_excerpt_lines(
+        cn, number, next_no, evidence, subheading_fn=mechanism_subheading, ctx=ctx
+    )
     return out
 
 

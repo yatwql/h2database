@@ -16,7 +16,7 @@ from __future__ import annotations
 import re
 from collections.abc import Callable
 
-from ingest import source_model
+from ingest import lead_terms, source_model
 from lib import _config, _errors, _excerpt, _fsutil, _glossary, _mdutil
 
 
@@ -48,13 +48,15 @@ def goals_block(
     scope = f"第{num}章" if num > 0 else "本章"
     goals: list[str] = []
     for pkg, info in sorted(packages.items(), key=lambda kv: -kv[1]["lines"]):
+        pkg_scope = source_model.chapter_scope({pkg: info})
         goals.append(
             render(
                 "goals_package",
-                "说清{scope} `{pkg}` 的职责边界（{files} 个文件、{lines} 行实现）",
+                "说清{scope} `{pkg}` 中本章 {units} 个单元的职责边界（{files} 个文件、{lines} 行实现）",
                 pkg=pkg,
-                files=info["files"],
-                lines=f"{info['lines']:,}",
+                units=pkg_scope["units"],
+                files=pkg_scope["files"] if pkg_scope["scoped"] else info["files"],
+                lines=f"{pkg_scope['lines']:,}",
                 scope=scope,
             )
         )
@@ -189,21 +191,33 @@ def term_sections(
             hit_terms.append(term)
     if hit_terms:
         render = tpl or _plain
+        definitions = lead_terms.glossary_definitions()
+        evidence = lead_terms.evidence_index(packages)
+        pattern = lead_terms.template_pattern()
+        lines: list[str] = []
+        for term in hit_terms:
+            line = lead_terms.term_line(
+                term_pair(term),
+                cn,
+                packages=packages,
+                definitions=definitions,
+                evidence=evidence,
+                pattern=pattern,
+            )
+            if line:
+                lines.append(line)
+            if len(lines) >= 8:
+                break
+        if not lines:
+            return L, number
         L += [
             f"## {cn}.{number} 术语对照",
             "",
             render("terms_intro", f"第{cn}章出现的专业术语与书末术语表的对应关系：", num=cn),
             "",
+            *lines,
+            "",
         ]
-        L += [
-            render(
-                "term_line",
-                "- **{term}**（第{num}章）：详见[术语表](back/glossary.md)对应条目。",
-                term=term_pair(t),
-                num=cn,
-            )
-            for t in hit_terms[:8]
-        ] + [""]
         return L, number + 1
     return L, number
 

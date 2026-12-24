@@ -19,7 +19,7 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 
-from ingest import design_fallbacks, mechanism_dossier, source_model
+from ingest import design_rationale, mechanism_dossier, source_model
 from lib import _mdutil
 
 # One language-neutral chapter skeleton: the roles, labels and purposes a
@@ -317,14 +317,21 @@ def _production_paths(pkgs_sorted: list) -> list[dict]:
                 call = str(item.get("call") or "").strip()
                 if not call:
                     continue
-                steps.append(
-                    {
-                        "call": call,
-                        "anchor": str(
-                            item.get("anchor") or _anchor(item.get("rel"), item.get("line")) or ""
-                        ),
-                    }
+                call_anchor = str(
+                    item.get("call_anchor")
+                    or item.get("anchor")
+                    or _anchor(item.get("rel"), item.get("line"))
+                    or ""
                 )
+                declaration = str(
+                    item.get("declaration_anchor")
+                    or _anchor(item.get("decl_rel"), item.get("decl_line"))
+                    or call_anchor
+                )
+                step = {"call": call, "anchor": declaration}
+                if call_anchor and call_anchor != declaration:
+                    step["call_anchor"] = call_anchor
+                steps.append(step)
             rows.append(
                 {
                     "package": pkg,
@@ -429,6 +436,11 @@ def _data_structures(pkgs_sorted: list, evidence: Mapping | None) -> list[dict]:
                     "anchor": str(raw.get("declaration_anchor") or raw.get("anchor") or ""),
                     "summary": _clip(raw.get("summary") or "", 120),
                     "api": [str(item) for item in (raw.get("api") or [])[:4]],
+                    "fields": [
+                        dict(item)
+                        for item in (raw.get("fields") or [])
+                        if isinstance(item, Mapping)
+                    ],
                 }
             )
     if rows:
@@ -453,6 +465,11 @@ def _data_structures(pkgs_sorted: list, evidence: Mapping | None) -> list[dict]:
                     ),
                     "summary": _clip(evidence_row.get("summary") or "", 120),
                     "api": [str(item) for item in (evidence_row.get("api") or [])[:4]],
+                    "fields": [
+                        dict(item)
+                        for item in (evidence_row.get("fields") or [])
+                        if isinstance(item, Mapping)
+                    ],
                 }
             )
     return [row for row in rows if row["name"]]
@@ -470,7 +487,7 @@ def _risk_rows(
                 "kind": "invariant",
                 "label": str(raw.get("kind") or "invariant"),
                 "anchor": anchor,
-                "text": _clip(raw.get("text") or "", 72),
+                "text": _clip(raw.get("text") or "", 120),
                 "priority": 0 if rel and rel in priority_files else 1,
             }
         )
@@ -482,7 +499,7 @@ def _risk_rows(
                 "kind": "failure",
                 "label": str(raw.get("mode") or raw.get("type") or "failure"),
                 "anchor": anchor,
-                "text": _clip(raw.get("reason") or raw.get("type") or "", 72),
+                "text": _clip(raw.get("reason") or raw.get("type") or "", 120),
                 "priority": 0 if rel and rel in priority_files else 1,
             }
         )
@@ -549,10 +566,11 @@ def _mechanism_design(mechanisms: list[dict]) -> dict | None:
     owners = "、".join(f"`{row['owner'] or '独立入口'}`" for row in groups[:3])
     detail = (
         f"机制 `{item['entry']}`（`{item['entry_anchor']}`）覆盖 "
-        f"{int(item.get('path_count') or 0)} 条路径与 {len(item.get('entries') or [])} 个同簇入口"
+        f"{int(item.get('path_count') or 0)} 条路径与 "
+        f"{mechanism_dossier.entry_count(item)} 个同簇入口"
     )
     if steps:
-        detail += f"，最长链跨 {steps} 步"
+        detail += f"，调用链最长 {steps} 跳"
     if owners:
         detail += f"，落点由 {len(groups)} 个实现单元承接（{owners}）"
     detail += "。"
@@ -625,8 +643,9 @@ def _priorities(brief: Mapping) -> list[dict]:
                 "name": row.get("entry") or "",
                 "anchor": row.get("entry_anchor") or "",
                 "reason": (
-                    f"{row.get('path_count', 0)} 条解析路径、"
-                    f"{len(row.get('flow') or [])} 步主链、{len(row.get('sinks') or [])} 个落点"
+                    f"{row.get('path_count', 0)} 条可解析路径、"
+                    f"{max(0, len(row.get('flow') or []) - 1)} 跳最长链、"
+                    f"{len(row.get('sinks') or [])} 个落点"
                 ),
             }
         )
@@ -717,6 +736,7 @@ def build_brief(
         "data_structures": data_structures,
         "key_flows": paths[: max(1, max_flows)],
         "path_count": int((evidence or {}).get("path_count") or len(paths)),
+        "scope": source_model.chapter_scope(clean),
         "risks": risks,
         "risk_counts": {"invariants": len(invariants), "failures": len(failures)},
         "expected_sections": expected_sections(include_book_overview=True),
@@ -730,64 +750,79 @@ def build_brief(
 def _mechanism_paragraph(item: Mapping) -> str:
     entry = str(item.get("entry") or "")
     anchor = str(item.get("entry_anchor") or entry)
-    steps = [step for step in (item.get("flow") or []) if step.get("call")]
-    chain = mechanism_dossier.chain_text(steps, anchors="endpoints")
-    sinks = mechanism_dossier.summarize_sinks(item.get("sinks") or [], max_owners=3, sample=2)
-    text = f"机制 `{entry}`（`{anchor}`）记录 {_int(item.get('path_count'))} 条可解析路径"
-    analysis = item.get("body_analysis")
-    if not isinstance(analysis, Mapping) or not analysis:
-        analysis = mechanism_dossier.analyze_body(
-            str(item.get("entry_body") or ""), anchor, limit=5
-        )
-    step_text = design_fallbacks.body_step_paragraph(
-        analysis, label=entry, anchor=anchor, sinks=sinks
-    ).rstrip("。")
-    if analysis.get("main") or analysis.get("conditional") or analysis.get("changes"):
-        text += "；" + step_text
-    elif chain:
-        text += f"，解析路径样本为 {chain}"
-    chains = mechanism_dossier.chains_of(item)
-    entries = item.get("entries") or item.get("entry_names") or []
-    extra: list[str] = []
-    for index, name in enumerate(entries[:12]):
-        if isinstance(name, Mapping):
-            name = name.get("name") or name.get("anchor")
-        name = str(name or "")
-        if not name:
-            continue
-        row = entries[index] if index < len(entries) and isinstance(entries[index], Mapping) else {}
-        row_chain = chains[index] if index < len(chains) else []
-        row_text = mechanism_dossier.chain_text(row_chain, anchors="none")
-        if row_text:
-            extra.append(f"`{name}` 依次经过 {row_text}（入口 `{entry}`）")
-        else:
-            extra.append(f"`{name}` 覆盖 {row.get('paths', 0)} 条路径、{row.get('hops', 0)} 跳")
-    if extra:
-        text += "；同族机制分步：" + "；".join(extra)
-    return text + "。"
+    text = (
+        f"机制 `{entry}`（`{anchor}`）聚合 {_int(item.get('path_count'))} 条可解析路径与 "
+        f"{mechanism_dossier.entry_count(item)} 个同簇入口。"
+    )
+    lifecycle = design_rationale.lifecycle_motivation(item, include_head=False)
+    if lifecycle:
+        text += lifecycle
+    else:
+        steps = [step for step in (item.get("flow") or []) if step.get("call")]
+        chain = mechanism_dossier.chain_text(steps, anchors="endpoints")
+        if chain:
+            text += f"解析路径样本为 {chain}。"
+    motivation = design_rationale.failure_motivation(item)
+    if motivation:
+        text += motivation + "。"
+    names = [
+        str(row.get("name") if isinstance(row, Mapping) else row or "")
+        for row in (item.get("entry_names") or item.get("entries") or [])
+    ]
+    others = [name for name in dict.fromkeys(names) if name and name != entry]
+    if others:
+        text += "同簇入口还包括 " + "、".join(f"`{name}`" for name in others[:3]) + " 等。"
+    return text
 
 
-def _overview_lead(cn: int, title: str, domains: list[dict], units: list[dict]) -> str:
+def _overview_lead(
+    cn: int, title: str, domains: list[dict], units: list[dict], scope: Mapping | None = None
+) -> str:
     total_lines = sum(_int(row.get("lines")) for row in domains)
-    lead = f"第{cn}章《{title}》覆盖 {len(domains)} 个包、{total_lines:,} 行实现。"
+    if isinstance(scope, Mapping) and scope.get("scoped"):
+        lead = (
+            f"第{cn}章《{title}》围绕 {len(domains)} 个包中的 "
+            f"{_int(scope.get('units'))} 个核心单元（{_int(scope.get('files'))} 个文件、"
+            f"{_int(scope.get('lines')):,} 行）展开。"
+        )
+    else:
+        lead = f"第{cn}章《{title}》覆盖 {len(domains)} 个包、{total_lines:,} 行实现。"
+    scoped = isinstance(scope, Mapping) and bool(scope.get("scoped"))
     domain_bits = [
-        f"`{row['name']}` 属{row['role_label']}（{row['lines']:,} 行、{row['files']} 个生产文件，"
-        f"被项目内包依赖 {row['fan_in']} 处）"
+        (
+            f"`{row['name']}` 属{row['role_label']}（被项目内包依赖 {row['fan_in']} 处）"
+            if scoped
+            else (
+                f"`{row['name']}` 属{row['role_label']}（{row['lines']:,} 行、"
+                f"{row['files']} 个生产文件，被项目内包依赖 {row['fan_in']} 处）"
+            )
+        )
         for row in domains[:3]
     ]
     if domain_bits:
         lead += "从组件职责看，" + "；".join(domain_bits) + "。"
     unit_bits = []
     for row in units[:3]:
-        summary = str(row.get("summary") or "")
-        note = (
-            f"源码注释写明：「{_clip(summary, 64)}」"
-            if summary
-            else source_model.unit_responsibility(row, limit=80)
-        )
+        lines = _int(row.get("lines"))
+        public = _int(row.get("public_api"))
+        kind = str(row.get("kind") or "type")
+        note = ""
+        if public == 0:
+            label = "类型" if kind == "type" else "单元"
+            name = str(row.get("name") or "")
+            note = (
+                f"，是 {lines:,} 行的包内{label}声明（0 个公开方法）；"
+                f"{name} 作为字段与参数引用的内部{label}，不构成对外 API 入口"
+            )
+        fields = [item for item in (row.get("fields") or []) if isinstance(item, Mapping)]
+        field_text = ""
+        if fields:
+            field_text = f"；共 {len(fields)} 个字段，如 " + "、".join(
+                f"`{field['name']}`: {field.get('type') or 'unknown'}" for field in fields[:6]
+            )
         unit_bits.append(
-            f"`{row['name']}`（`{row['anchor']}`，{row['lines']:,} 行、"
-            f"{row['public_api']} 个公开入口），{note}"
+            f"`{row['name']}`（`{row['anchor']}`，{lines:,} 行、"
+            f"{public} 个公开入口）{note}{field_text}"
         )
     if unit_bits:
         lead += "承载状态的核心类型包括 " + "；".join(unit_bits) + "。"
@@ -804,7 +839,7 @@ def _overview_flows(brief: Mapping, mechanisms: list[dict], max_mechanisms: int)
     bits = []
     for row in flows[: max(1, int(max_mechanisms))]:
         steps = " → ".join(
-            f"`{step['call']}`（`{step.get('anchor') or ''}`）"
+            f"`{step['call']}`（`{step.get('declaration_anchor') or step.get('anchor') or ''}`）"
             for step in (row.get("steps") or [])
             if step.get("call")
         )
@@ -819,15 +854,17 @@ def _overview_flows(brief: Mapping, mechanisms: list[dict], max_mechanisms: int)
 def _overview_risks(risks: list[dict], counts: Mapping) -> str:
     inv_rows = [row for row in risks if row.get("kind") == "invariant"]
     fail_rows = [row for row in risks if row.get("kind") == "failure"]
-    risk_bits = [
-        f"不变量 {counts.get('invariants', 0)} 条、失败入口 {counts.get('failures', 0)} 条"
-    ]
+    risk_bits: list[str] = []
     if inv_rows:
-        risk_bits.append(f"不变量示例 `{inv_rows[0]['anchor']}`：「{inv_rows[0]['text']}」")
+        risk_bits.append(f"不变量示例见 `{inv_rows[0]['anchor']}`：「{inv_rows[0]['text']}」")
     if fail_rows:
         risk_bits.append(f"失败入口示例 `{fail_rows[0]['anchor']}`：「{fail_rows[0]['text']}」")
     if inv_rows or fail_rows:
-        return "风险侧记录" + "；".join(risk_bits) + "。"
+        counts_text = (
+            f"本章共记录不变量 {int(counts.get('invariants', 0))} 条、"
+            f"失败入口 {int(counts.get('failures', 0))} 条。"
+        )
+        return "风险侧" + "；".join(risk_bits) + "；" + counts_text
     return "源码清单未记录不变量或失败入口，风险判断只覆盖已声明的类型与调用路径。"
 
 
@@ -848,13 +885,16 @@ def format_overview(
             "数据与控制流没有可解析的调用路径可供引用，风险侧也没有记录不变量或失败入口。",
         ]
     paragraphs = [
-        _overview_lead(cn, title, domains, units),
+        _overview_lead(cn, title, domains, units, brief.get("scope")),
+        "口径：可解析路径指源码清单记录的入口→落点调用路径；同簇入口指同一机制聚合的入口；"
+        "跳指跨函数调用边数；主干指入口顶层语句的调用步骤（实参求值单列）；"
+        "分支指条件头与失败分支；落点指路径终点。",
         _overview_flows(brief, mechanisms, max_mechanisms),
     ]
-    designs = brief.get("designs") or []
-    if designs:
-        design_bits = [f"{row['title']}：{str(row['detail']).rstrip('。')}" for row in designs[:4]]
-        paragraphs.append(f"第{cn}章经典设计取舍可从这些证据读出：" + "；".join(design_bits) + "。")
+    if brief.get("designs"):
+        paragraphs.append(
+            "设计选择、约束与代价的源码依据见后文经典设计一节；本节先给出机制、数据与控制流证据。"
+        )
     paragraphs.append(_overview_risks(brief.get("risks") or [], brief.get("risk_counts") or {}))
     return paragraphs
 

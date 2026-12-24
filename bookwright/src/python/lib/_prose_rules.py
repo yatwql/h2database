@@ -17,6 +17,40 @@ SUBJECTLESS_RE = re.compile(r"^是[^，。；]{1,20}[。]$")
 BROKEN_TOKEN_SPACE_RE = re.compile(r"\)\.\s+(?=[a-z_])")
 
 QUOTE_PAIRS = {"「": "」", "『": "』", "“": "”"}
+# Builtin/primitive names that read as calls in source but build values (type conversions).
+TYPE_CONVERSION_NAMES = frozenset(
+    {
+        "any",
+        "bool",
+        "byte",
+        "char",
+        "complex64",
+        "complex128",
+        "double",
+        "error",
+        "float",
+        "float32",
+        "float64",
+        "int",
+        "int8",
+        "int16",
+        "int32",
+        "int64",
+        "long",
+        "rune",
+        "short",
+        "size_t",
+        "string",
+        "str",
+        "uint",
+        "uint8",
+        "uint16",
+        "uint32",
+        "uint64",
+        "uintptr",
+        "unsafe.Pointer",
+    }
+)
 PLACEHOLDER_PATTERNS = (
     re.compile(r"详见(?:第[0-9一二三四五六七八九十百]+章|别章|其他章节|书末(?:的)?术语表|术语表)"),
     re.compile(r"参见(?:别章|其他章节|术语表)"),
@@ -33,6 +67,37 @@ COUNT_CLAIM_PATTERNS = {
     "packages": re.compile(r"(\d+)\s*个\s*包(?!级|内|含|装|括)"),
 }
 COUNT_KEYS = tuple(COUNT_CLAIM_PATTERNS)
+# Internal generator wording and template phrases that must never reach a reader.
+INTERNAL_JARGON_PATTERNS = (
+    re.compile(r"候选单元表同源|候选单元表"),
+    re.compile(r"\d+\s*行封顶|行封顶"),
+    re.compile(r"覆盖矩阵"),
+    re.compile(r"扫描命中行"),
+    re.compile(r"同源"),
+)
+# Evidence that a trade-off section states a constraint, choice or cost rather than
+# only restating counts/coordinates.
+TRADEOFF_CUE_RE = re.compile(
+    r"(?:约束|取舍|代价|换取|避免|否则|因为|宁可|而不是|风险边界|"
+    r"trade-?off|constraint|\bcost\b|otherwise|\bavoid(?:s|ed|ing)?\b)",
+    re.IGNORECASE,
+)
+
+
+def internal_jargon_fragments(text: str) -> list[str]:
+    """Internal generator wording/template phrases leaked into reader-facing prose."""
+    found: list[str] = []
+    for pattern in INTERNAL_JARGON_PATTERNS:
+        for match in pattern.finditer(text):
+            phrase = match.group(0)
+            if phrase and phrase not in found:
+                found.append(phrase)
+    return found
+
+
+def has_tradeoff_narrative(text: str) -> bool:
+    """Whether a trade-off section says why a design choice costs something."""
+    return bool(TRADEOFF_CUE_RE.search(text))
 
 
 def sentence_fragment_code(piece: str) -> str:

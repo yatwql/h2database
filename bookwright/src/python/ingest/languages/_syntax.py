@@ -19,6 +19,21 @@ from lib._clip import clip_complete
 
 INVARIANT_WORDS = ("never", "always", "must", "必须", "绝不", "只会")
 INVARIANT_LIMIT = 120
+# Assertion helpers (`assert`, `_assert`, `assertf`, ...) raise or panic on failure.
+ASSERT_CALL_RE = re.compile(r"(?<![\w.])(_?assert\w*)\s*\(", re.IGNORECASE)
+# Sentences that explain a design choice or its cost, independent of language and repo.
+RATIONALE_CUE_RE = re.compile(
+    r"(?:"
+    r"because|otherwise|avoid|prevent|instead(?:\s+of)?|rather\s+than|"
+    r"overestimate|underestimate|would\s+be\s+bad|at\s+the\s+cost|trade-?off|"
+    r"works?\s+well|by\s+default|so\s+that|in\s+order\s+to|"
+    r"safe(?:ly|ty)?|concurrent|early|lower\b|same\b.{0,40}\bboth|"
+    r"both\b.{0,40}\bsame|ignore\b.{0,30}\bif|if\b.{0,30}\bflag|since\b|"
+    r"only\s+(?:safe|used|for)|however|but\s+not|not\s+necessary|"
+    r"故意|避免|否则|因为|防止|代价|权衡|提前|安全|并发|高估|低估|保守|默认|只在|仅"
+    r")",
+    re.IGNORECASE,
+)
 
 
 @dataclass(frozen=True)
@@ -294,9 +309,23 @@ def _rule_word_pos(piece: str, words: Sequence[str]) -> int:
     return 0
 
 
-def _rule_rows_for_parts(
-    parts: list[tuple[int, str]], words: Sequence[str], limit: int
-) -> list[dict]:
+def _sentence_spans(text: str) -> list[tuple[int, int]]:
+    """(start, end) spans of sentences, keeping dots inside identifiers intact."""
+    spans: list[tuple[int, int]] = []
+    start = 0
+    for index, char in enumerate(text):
+        boundary = char in "。！？" or (
+            char in ".!?" and (index + 1 == len(text) or text[index + 1].isspace())
+        )
+        if boundary:
+            spans.append((start, index + 1))
+            start = index + 1
+    if start < len(text) and text[start:].strip():
+        spans.append((start, len(text)))
+    return spans
+
+
+def _joined_parts(parts: list[tuple[int, str]]) -> tuple[str, list[tuple[int, int]]]:
     joined_parts: list[str] = []
     starts: list[tuple[int, int]] = []
     offset = 0
@@ -307,19 +336,33 @@ def _rule_rows_for_parts(
         starts.append((offset, lineno))
         joined_parts.append(text)
         offset += len(text) + 1
-    joined = " ".join(joined_parts)
+    return " ".join(joined_parts), starts
+
+
+def _line_at_offset(starts: list[tuple[int, int]], offset: int, fallback: int = 0) -> int:
+    lineno = fallback
+    for part_offset, part_line in reversed(starts):
+        if part_offset <= offset:
+            lineno = part_line
+            break
+    return lineno
+
+
+def _rule_rows_for_parts(
+    parts: list[tuple[int, str]], words: Sequence[str], limit: int
+) -> list[dict]:
+    joined, starts = _joined_parts(parts)
+    fallback = parts[0][0] if parts else 0
     rows: list[dict] = []
-    for match in re.finditer(r"[^.!?。！？]+[.!?。！？]?", joined):
-        piece = match.group(0).strip()
+    for start_at, end_at in _sentence_spans(joined):
+        raw_piece = joined[start_at:end_at]
+        piece = raw_piece.strip()
         if not piece or not states_rule(piece, words):
             continue
-        lineno = parts[0][0] if parts else 0
-        for part_offset, part_line in reversed(starts):
-            if part_offset <= match.start():
-                lineno = part_line
-                break
+        lead = len(raw_piece) - len(raw_piece.lstrip())
+        word_at = _rule_word_pos(piece, words)
+        lineno = _line_at_offset(starts, start_at + lead + word_at, fallback)
         if len(piece) > limit:
-            word_at = _rule_word_pos(piece, words)
             start = max(0, word_at - 60)
             if start > 0:
                 space = piece.find(" ", start)
@@ -328,6 +371,29 @@ def _rule_rows_for_parts(
             piece = piece[start:]
         rows.append({"line": lineno, "text": clip_text(piece, limit)})
     return rows
+
+
+def _rationale_rows_for_parts(
+    parts: list[tuple[int, str]], limit: int, *, block_start: int = 0
+) -> list[dict]:
+    """One rationale row per comment paragraph, quoted verbatim in source order.
+
+    A paragraph is kept whole when any of its sentences carries a rationale cue, and
+    anchored at the paragraph's first source line. Slicing sentences out of one
+    paragraph and re-sorting them (the old behaviour gave every sentence the block
+    start line and tied on text) reversed sentence order and produced a quote the
+    source never contained.
+    """
+    joined, starts = _joined_parts(parts)
+    fallback = parts[0][0] if parts else 0
+    if not joined.strip():
+        return []
+    if not any(
+        RATIONALE_CUE_RE.search(joined[start:end]) for start, end in _sentence_spans(joined)
+    ):
+        return []
+    anchor_line = starts[0][1] if starts else (block_start or fallback)
+    return [{"line": anchor_line, "text": clip_text(joined, limit)}]
 
 
 def rule_rows(
@@ -373,6 +439,63 @@ def rule_rows(
         last_end = end_line
     flush()
     return sorted(rows, key=lambda row: row["line"])
+
+
+def rationale_rows(
+    comments: Sequence[tuple[int, str, bool]],
+    rel: str,
+    limit: int = 360,
+) -> list[dict]:
+    """Design-rationale comment paragraphs in the inventory's fact-row shape.
+
+    A comment block is read the same way as an invariant block: consecutive line comments
+    merge into one paragraph, blank lines split paragraphs, and a paragraph is kept when
+    any of its sentences carries a rationale cue (reason, alternative, cost or safety
+    boundary). Its text stays verbatim in source order and its anchor is the paragraph's
+    first source line.
+    """
+    rows: list[dict] = []
+    parts: list[tuple[int, str]] = []
+    last_end = 0
+    block_start = 0
+
+    def flush() -> None:
+        nonlocal parts
+        if parts:
+            rows.extend(_rationale_rows_for_parts(parts, limit, block_start=block_start))
+            parts = []
+
+    stored = getattr(comments, "ends", None)
+    spans: list[int] = stored if isinstance(stored, list) else []
+    if len(spans) != len(comments):
+        spans = []
+    for idx, (lineno, body, is_block) in enumerate([*comments, (0, "", True)]):
+        if is_block:
+            flush()
+            block_start = 0
+            if body:
+                rows.extend(_rationale_rows_for_parts([(lineno, body)], limit))
+            continue
+        end_line = spans[idx] if idx < len(spans) else lineno + body.count("\n")
+        if not body.strip():
+            flush()
+            last_end = end_line
+            continue
+        if last_end and lineno != last_end + 1:
+            flush()
+            block_start = 0
+        elif parts and lineno != last_end + 1:
+            flush()
+            block_start = 0
+        if block_start == 0:
+            block_start = lineno
+        parts.append((lineno, body))
+        last_end = end_line
+    flush()
+    return [
+        {"kind": "comment", "text": row["text"], "rel": rel, "line": row["line"]}
+        for row in sorted(rows, key=lambda row: row["line"])
+    ]
 
 
 def comment_invariants(

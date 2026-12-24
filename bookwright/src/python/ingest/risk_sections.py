@@ -31,13 +31,35 @@ TRIVIAL_SINKS = {
     "MathUtils",
     "SysProperties",
 }  # a reason the source does not state is a dash
-MODE_LABELS = {"throw": "`throw`", "throws": "声明 `throws`"}
+MODE_LABELS = {
+    "throw": "`throw`",
+    "throws": "声明 `throws`",
+    "panic": "panic",
+    "assert": "assert",
+    "raise": "raise",
+    "error": "error",
+}
 KIND_LABELS = {"assert": "`assert`", "comment": "注释"}
+FAILURE_SCOPE = (
+    "失败入口只统计适配器记录的显式终止点（panic / 断言 / throw 等）；"
+    "可恢复的错误返回见机制事实表。"
+)
 # A cell that stops mid-token reads as a typo or a different identifier. The adapter cuts
 # on a word boundary and appends `…`; the lead-in is where the elision is disclosed, since
 # the character alone does not say the text goes on.
 REASON_ELISION = ""
 TEXT_ELISION = ""
+
+
+def _in_selected(info: dict, rel: object) -> bool:
+    """Whether a row belongs to the chapter's selected files (all rows when unscoped)."""
+    files = [str(item).replace("\\", "/") for item in info.get("selected_files") or [] if item]
+    if not files:
+        return True
+    path = str(rel or "").replace("\\", "/")
+    return bool(path) and (
+        path in files or path.rsplit("/", 1)[-1] in {f.rsplit("/", 1)[-1] for f in files}
+    )
 
 
 def failure_rows(pkgs_sorted: list) -> list[tuple[str, str, str, str, str]]:
@@ -51,6 +73,8 @@ def failure_rows(pkgs_sorted: list) -> list[tuple[str, str, str, str, str]]:
     for pkg, info in pkgs_sorted:
         for item in info.get("failures") or []:
             rel = item.get("rel") or ""
+            if not _in_selected(info, rel):
+                continue
             rows.append(
                 (
                     pkg,
@@ -82,25 +106,31 @@ def path_rows(pkgs_sorted: list) -> list[tuple[str, str, str, str, str]]:
     entry-to-sink pair reached twice is one row. What survives is entry → logic, which is
     what the section is for; the intro sentence states both filters.
     """
-    seen: set[tuple[str, str, str]] = set()
-    rows: list[tuple[str, str, str, str, str]] = []
+    candidates: list[tuple[str, dict]] = []
     for pkg, info in pkgs_sorted:
         for item in info.get("paths") or []:
+            if not _in_selected(info, item.get("entry_rel")):
+                continue
             sink_class = item["sink"].split(".")[0]
             if sink_class.endswith(("Exception", "Error")) or sink_class in TRIVIAL_SINKS:
                 continue
-            key = (item["entry"], item["entry_rel"], item.get("broken_at") or item["sink"])
-            if key in seen:
-                continue
-            seen.add(key)
-            entry = f"`{item['entry']}` · `{item['entry_rel']}:{item['entry_line']}`"
-            if item.get("broken_at"):
-                sink = f"静态解析中断于 `{item['broken_at']}`"
-                coord = UNKNOWN_CELL
-            else:
-                sink = f"`{item['sink']}` · `{item['sink_rel']}:{item['sink_line']}`"
-                coord = f"`{item['sink_rel']}:{item['sink_line']}`"
-            rows.append((pkg, entry, sink, str(item["hops"]), coord))
+            candidates.append((pkg, dict(item)))
+    chosen: dict[tuple[str, str, str], tuple[str, dict]] = {}
+    for pkg, item in candidates:
+        key = (pkg, str(item.get("entry") or ""), str(item.get("sink") or ""))
+        current = chosen.get(key)
+        if current is None or int(item.get("hops") or 0) < int(current[1].get("hops") or 0):
+            chosen[key] = (pkg, item)
+    rows: list[tuple[str, str, str, str, str]] = []
+    for pkg, item in chosen.values():
+        entry = f"`{item['entry']}` · `{item['entry_rel']}:{item['entry_line']}`"
+        if item.get("broken_at"):
+            sink = f"静态解析中断于 `{item['broken_at']}`"
+            coord = UNKNOWN_CELL
+        else:
+            sink = f"`{item['sink']}` · `{item['sink_rel']}:{item['sink_line']}`"
+            coord = f"`{item['sink_rel']}:{item['sink_line']}`"
+        rows.append((pkg, entry, sink, str(item["hops"]), coord))
     # hops is written by the extractor as an int in a string cell; a row that lost it
     # sorts last instead of raising mid-render
     return sorted(rows, key=lambda row: -_as_int(row[3]))
@@ -112,6 +142,8 @@ def invariant_rows(pkgs_sorted: list) -> list[tuple[str, str, str, str]]:
     for pkg, info in pkgs_sorted:
         for item in info.get("invariants") or []:
             rel = item.get("rel") or ""
+            if not _in_selected(info, rel):
+                continue
             text = item.get("text") or UNKNOWN_CELL
             rows.append(
                 (
@@ -175,7 +207,7 @@ def _cap_sentence(rows: list[tuple], cap: int) -> str:
         return "下表全部列出。"
     shown = _shown(rows, cap)
     return (
-        f"下表按 {cap} 行封顶、按包轮流取行（包内按源码顺序），"
+        f"下表最多列出 {cap} 行、按包轮流取行（包内按源码顺序），"
         f"{counted_packages(shown)}；其余 {len(rows) - len(shown)} 条不在表内。"
     )
 
@@ -195,7 +227,7 @@ def failure_intro(rows: list[tuple[str, str, str, str, str]], cap: int) -> str:
     head = f"{_package_count(rows)}共 {len(rows)} 条失败入口"
     if counted:
         head = f"{head}（{counted}）"
-    return f"{head}。{_cap_sentence(rows, cap)}{REASON_ELISION}"
+    return f"{head}。{FAILURE_SCOPE}{_cap_sentence(rows, cap)}{REASON_ELISION}"
 
 
 def _filter_note(rows: list[tuple], words: list[str], cn: int = 0) -> str:
@@ -213,7 +245,7 @@ def _filter_note(rows: list[tuple], words: list[str], cn: int = 0) -> str:
     prefix = f"第{cn}章" if cn else "本章"
     return (
         f"注释一项由 {' / '.join(words)} 这组词匹配而来{at}："
-        f"{prefix}扫描命中行只列检测到的条目而不是源码里全部的不变量。"
+        f"{prefix}下表只列检测到的条目，并不是源码里全部的不变量。"
     )
 
 
@@ -238,7 +270,7 @@ def _block(
 
 
 def _failure_block(
-    cn: int, ctx: dict, cap: int, table: Callable, mark: Callable, parent: int
+    cn: int, ctx: dict, cap: int, table: Callable, mark: Callable, parent: int, number: int = 4
 ) -> list[str]:
     failures = failure_rows(ctx["pkgs_sorted"])
     intro = (
@@ -248,7 +280,7 @@ def _failure_block(
     )
     rows = [list(row[1:]) for row in _shown(failures, cap)]
     return [
-        f"### {cn}.{parent}.4 失败路径",
+        f"### {cn}.{parent}.{number} 失败路径",
         "",
         *mark(
             "failure", _block(intro, ["类型", "抛出方式", "触发点", "源码坐标"], rows, cap, table)
@@ -257,21 +289,36 @@ def _failure_block(
 
 
 def _path_block(
-    cn: int, ctx: dict, cap: int, table: Callable, mark: Callable, parent: int
+    cn: int,
+    ctx: dict,
+    cap: int,
+    table: Callable,
+    mark: Callable,
+    parent: int,
+    number: int = 5,
+    evidence: dict | None = None,
 ) -> tuple[list[str], int]:
     paths = path_rows(ctx["pkgs_sorted"])
     if not paths:
-        return [], 5
+        return [], number
     shown = paths[:cap]
+    if isinstance(evidence, dict):
+        counts = evidence.get("counts") or {}
+        total = int(counts.get("paths") or evidence.get("path_count") or len(paths))
+    else:
+        total = sum(len(info.get("paths") or []) for _pkg, info in ctx["pkgs_sorted"])
+    dedup = len(paths)
+    if dedup > cap:
+        scope_sentence = f"按跳数降序下表最多列出 {cap} 行，其余 {dedup - cap} 条不在表内。"
+    else:
+        scope_sentence = f"下表全部列出 {dedup} 行。"
     intro = (
-        "本章主责包中，从记录到的入口方法出发能沿本仓代码走通的调用链按跳数降序列出"
-        f"（下表取 {min(len(paths), cap)} 条）。只列以业务流程为终点的链："
-        "以异常工厂或纯工具类收尾的、以及同一入口重复抵达同一终点的，都不进表；"
-        "可解析路径总数以路径表与清单口径为准。"
+        f"本章源码清单共记录 {total} 条可解析路径；按入口→落点去重并剔除异常工厂与纯工具类终点后为 {dedup} 条，"
+        f"实际列出 {len(shown)} 条。\n{scope_sentence}"
         "每一跳都在源码里，断链处标为静态解析中断，不猜目标。"
     )
     lines = [
-        f"### {cn}.{parent}.5 调用路径",
+        f"### {cn}.{parent}.{number} 调用路径",
         "",
         *mark(
             "paths",
@@ -284,7 +331,7 @@ def _path_block(
             ),
         ),
     ]
-    return lines, 6
+    return lines, number + 1
 
 
 def _invariant_block(
@@ -313,17 +360,21 @@ def risk_sections(
     mark: Callable,
     cap: int,
     parent: int = 3,
+    start: int = 4,
+    evidence: dict | None = None,
 ) -> list[str]:
-    """§N.4 failure sites, §N.5 call paths and §N.6 invariants under the API appendix.
+    """Failure sites, call paths and invariants numbered from `start` under the appendix.
 
     `cap` is the table cap the renderer applies (`[generation].max_api_rows`); both
     blocks need it to say how much of themselves the cap kept. `ctx['invariant_words']`
     is the word list the adapter's comment scan matched, and is empty for a language that
     records no comment invariants. `parent` is the API appendix section number in the
-    mechanism-first skeleton (legacy 3 by default).
+    mechanism-first skeleton; `start` follows the subsections that appendix emitted.
     """
-    lines = _failure_block(cn, ctx, cap, table, mark, parent)
-    path_lines, invariant_no = _path_block(cn, ctx, cap, table, mark, parent)
+    lines = _failure_block(cn, ctx, cap, table, mark, parent, start)
+    path_lines, invariant_no = _path_block(
+        cn, ctx, cap, table, mark, parent, start + 1, evidence=evidence
+    )
     lines += path_lines
     lines += _invariant_block(cn, ctx, cap, table, mark, parent, invariant_no)
     return lines

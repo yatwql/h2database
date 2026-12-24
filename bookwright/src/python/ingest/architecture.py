@@ -148,7 +148,26 @@ def _dependency_rows(
     return internal, external
 
 
-def _arrow(source: str, target: str, weight: int, width: int) -> list[str]:
+def _inbound_rows(info: dict, package: str) -> list[tuple[str, str]]:
+    """(caller, label) inbound project dependencies recorded on one package."""
+    rows: list[tuple[str, str]] = []
+    reverse = info.get("reverse_dependencies")
+    if not isinstance(reverse, (list, tuple)):
+        return rows
+    for item in reverse:
+        label = "入向"
+        if isinstance(item, Mapping):
+            caller = str(item.get("name") or item.get("target") or item.get("package") or "")
+            weight = _int(item.get("weight"))
+            label = str(weight) if weight else label
+        else:
+            caller = str(item or "")
+        if caller and caller != package and (caller, label) not in rows:
+            rows.append((caller, label))
+    return rows
+
+
+def _arrow(source: str, target: str, weight: object, width: int) -> list[str]:
     return _wrap(f"  {source} ──{weight}──▶ {target}", width)
 
 
@@ -272,11 +291,17 @@ def _single_package_figure(
     internal, external = _dependency_rows([(pkg, info)])
     internal = [row for row in internal if row[0] == pkg and row[1] not in names]
     external = [row for row in external if row[0] == pkg and row[1] not in names]
+    inbound = _inbound_rows(info, pkg)
     if internal:
         lines.append("")
         _wrapped(lines, f"项目内依赖（{pkg} 引用的其他源码包）：", width)
         for _source, name, weight in internal:
             lines += _arrow(pkg, name, weight, width)
+    if inbound:
+        lines.append("")
+        _wrapped(lines, f"项目内入向依赖（依赖 {pkg} 的其他源码包）：", width)
+        for caller, label in inbound:
+            lines += _arrow(caller, pkg, label, width)
     if include_external:
         lines.append("")
         _wrapped(lines, f"外部依赖（{pkg} 引用的标准库/第三方包）：", width)
@@ -309,7 +334,7 @@ def _single_package_figure(
         {
             "pkgs": 1,
             "units": len(units),
-            "edges": len(internal) + (len(external) if include_external else 0),
+            "edges": len(internal) + len(inbound) + (len(external) if include_external else 0),
             "data": 1,
         },
     )
@@ -321,6 +346,12 @@ def _multi_package_figure(
     title = "模块分层与包依赖关系"
     caption = "展示模块分层与包依赖关系"
     internal, external = _dependency_rows(entries)
+    known = {name for name, _info in entries}
+    inbound: list[tuple[str, str, str]] = []
+    for name, info in entries:
+        for caller, label in _inbound_rows(info, name):
+            if caller not in known and (caller, name, label) not in inbound:
+                inbound.append((caller, name, label))
     fan_in = {name: 0 for name, _info in entries}
     internal_out = {name: 0 for name, _info in entries}
     for source, target, _weight in internal:
@@ -353,6 +384,10 @@ def _multi_package_figure(
             lines += _arrow(source, target, weight, width)
     else:
         _wrapped(lines, "（未记录到项目内包间依赖）", width)
+    if inbound:
+        _wrapped(lines, "项目内入向依赖（本章外的项目内调用方）：", width)
+        for caller, target, label in inbound:
+            lines += _arrow(caller, target, label, width)
     if include_external and external:
         _wrapped(lines, "外部依赖（标准库/第三方，按引用次数列出）：", width)
         for source, target, weight in external:
@@ -372,7 +407,7 @@ def _multi_package_figure(
         width,
         {
             "pkgs": len(entries),
-            "edges": len(internal) + (len(external) if include_external else 0),
+            "edges": len(internal) + len(inbound) + (len(external) if include_external else 0),
             "data": 1,
         },
     )

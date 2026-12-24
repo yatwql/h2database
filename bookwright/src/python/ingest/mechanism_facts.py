@@ -150,7 +150,7 @@ def _analysis(item: Mapping) -> dict:
     body = str(item.get("entry_body") or "")
     anchor = str(item.get("entry_anchor") or "")
     if body:
-        return mechanism_dossier.analyze_body(body, anchor, limit=10)
+        return mechanism_dossier.analyze_body(body, anchor, limit=10, change_limit=32)
     return {}
 
 
@@ -214,29 +214,46 @@ def _changes(label: str, analysis: Mapping) -> list[str]:
         assignment = f"{target} {operator}" + (f" {value}" if value else "")
         anchor = _anchor_of(row)
         out.append(f"{label}: `{assignment}`" + (f"（{anchor}）" if anchor else ""))
+    omitted = _int(analysis.get("changes_omitted"))
+    total = _int(analysis.get("changes_total"), len(out))
+    if omitted > 0 and out:
+        out.append(f"{label}: 另有 {omitted} 项状态写入未列出（共 {total} 项）")
     return out
 
 
+def branch_count(analysis: Mapping) -> int:
+    """Distinct condition branch sites; callback/nested calls without a condition are not branches."""
+    sites, _nested = mechanism_dossier.branch_sites(analysis)
+    return len(sites)
+
+
 def _branch_lines(label: str, analysis: Mapping) -> list[str]:
+    sites, nested = mechanism_dossier.branch_sites(analysis)
     out: list[str] = []
-    for row in analysis.get("conditions") or []:
-        if not isinstance(row, Mapping):
-            continue
+    for row in sites:
         condition = _clean(row.get("condition"))
-        if not condition:
-            continue
         anchor = _anchor_of(row)
-        out.append(f"{label}: 条件 `{condition}`" + (f"（{anchor}）" if anchor else ""))
-    for row in analysis.get("conditional") or []:
-        if not isinstance(row, Mapping):
-            continue
+        line = f"{label}: 条件 `{condition}`"
+        if anchor:
+            line += f"（{anchor}）"
+        details = []
+        for call_row in row.get("calls") or []:
+            if not isinstance(call_row, Mapping):
+                continue
+            call = _clean(call_row.get("call"))
+            if not call:
+                continue
+            call_anchor = _anchor_of(call_row)
+            details.append(f"`{call}`" + (f"（{call_anchor}）" if call_anchor else ""))
+        if details:
+            line += "；成立时调用 " + "、".join(details)
+        out.append(line)
+    for row in nested:
         call = _clean(row.get("call"))
         if not call:
             continue
-        condition = _clean(row.get("condition"))
         anchor = _anchor_of(row)
-        prefix = f"条件 `{condition}` 成立时调用 `{call}`" if condition else f"分支调用 `{call}`"
-        out.append(f"{label}: {prefix}" + (f"（{anchor}）" if anchor else ""))
+        out.append(f"{label}: 嵌套块内调用 `{call}`" + (f"（{anchor}）" if anchor else ""))
     return out
 
 
@@ -248,7 +265,8 @@ def _failure_lines(label: str, analysis: Mapping) -> list[str]:
         text = _clean(row.get("text"))
         if text:
             anchor = _anchor_of(row)
-            out.append(f"{label}: 失败返回 `{text}`" + (f"（{anchor}）" if anchor else ""))
+            kind = "断言" if text.lstrip().lower().startswith(("_assert", "assert")) else "失败返回"
+            out.append(f"{label}: {kind} `{text}`" + (f"（{anchor}）" if anchor else ""))
     return out
 
 
@@ -266,16 +284,51 @@ def _evidence_failure_lines(evidence: Mapping) -> list[str]:
 
 def _recovery_lines(label: str, analysis: Mapping) -> list[str]:
     out: list[str] = []
+    seen: set[tuple[str, str]] = set()
     for row in analysis.get("conditional") or []:
-        if not isinstance(row, Mapping):
+        if not isinstance(row, Mapping) or row.get("loop"):
             continue
         call = _clean(row.get("call"))
         if not call or not (set(mechanism_dossier.mechanism_name_parts(call)) & CLEANUP_VERBS):
             continue
         condition = _clean(row.get("condition"))
         anchor = _anchor_of(row)
+        if (call, anchor) in seen:
+            continue
+        seen.add((call, anchor))
         prefix = f"条件 `{condition}` 下调用 `{call}`" if condition else f"分支调用 `{call}`"
         out.append(f"{label}: 恢复/清理 {prefix}" + (f"（{anchor}）" if anchor else ""))
+    for row in analysis.get("errors") or []:
+        if not isinstance(row, Mapping):
+            continue
+        condition = _clean(row.get("condition"))
+        for recovery in row.get("recovery") or []:
+            if not isinstance(recovery, Mapping):
+                continue
+            call = _clean(recovery.get("call"))
+            if not call or not (set(mechanism_dossier.mechanism_name_parts(call)) & CLEANUP_VERBS):
+                continue
+            anchor = _clean(recovery.get("anchor")) or _anchor_of(row)
+            if (call, anchor) in seen:
+                continue
+            seen.add((call, anchor))
+            prefix = (
+                f"条件 `{condition}` 下调用 `{call}`" if condition else f"失败分支调用 `{call}`"
+            )
+            out.append(f"{label}: 恢复/清理 {prefix}" + (f"（{anchor}）" if anchor else ""))
+    return out
+
+
+def _loop_lines(label: str, analysis: Mapping) -> list[str]:
+    out: list[str] = []
+    for row in analysis.get("loops") or []:
+        if not isinstance(row, Mapping):
+            continue
+        text = _clean(row.get("condition") or row.get("text"))
+        if not text:
+            continue
+        anchor = _anchor_of(row)
+        out.append(f"{label}: 循环 `{text}`" + (f"（{anchor}）" if anchor else ""))
     return out
 
 
@@ -314,6 +367,82 @@ def _ordered_steps(analysis: Mapping) -> list[str]:
         )
     events.sort(key=lambda item: (item[0], item[1]))
     return [item[2] for item in events]
+
+
+def _normalise_fields(model: Mapping, fallback_anchor: str = "") -> list[dict]:
+    rows: list[dict] = []
+    for raw in model.get("fields") or []:
+        if not isinstance(raw, Mapping):
+            continue
+        name = _clean(raw.get("name"))
+        if not name:
+            continue
+        rows.append(
+            {
+                "name": name,
+                "type": _clean(raw.get("type")),
+                "comment": _clean(raw.get("comment")),
+                "anchor": _clean(raw.get("anchor") or fallback_anchor),
+            }
+        )
+    return rows
+
+
+def data_model_rows(evidence: Mapping) -> list[dict]:
+    """Type field models with field names, types, comments and declaration coordinates."""
+    raw_models = evidence.get("data_models")
+    candidates: list[Mapping] = []
+    if isinstance(raw_models, list):
+        candidates.extend(item for item in raw_models if isinstance(item, Mapping))
+    if not candidates:
+        candidates.extend(
+            item
+            for item in (evidence.get("units") or [])
+            if isinstance(item, Mapping) and item.get("fields")
+        )
+    rows: list[dict] = []
+    seen: set[tuple[str, str]] = set()
+    for model in candidates:
+        name = _clean(model.get("name"))
+        anchor = _clean(model.get("declaration_anchor") or model.get("anchor"))
+        fields = _normalise_fields(model)
+        if not name or not fields:
+            continue
+        key = (name, anchor)
+        if key in seen:
+            continue
+        seen.add(key)
+        rows.append(
+            {
+                "name": name,
+                "package": _clean(model.get("package")),
+                "anchor": anchor,
+                "fields": fields,
+            }
+        )
+    return rows
+
+
+def data_model_lines(evidence: Mapping) -> list[str]:
+    """One compact fact string per type field model, including field coordinates."""
+    out: list[str] = []
+    for model in data_model_rows(evidence):
+        parts: list[str] = []
+        for field in model["fields"]:
+            label = f"`{field['name']}`"
+            if field["type"]:
+                label += f": {field['type']}"
+            details = [field["anchor"]] if field["anchor"] else []
+            if field["comment"]:
+                details.append(field["comment"])
+            if details:
+                label += "（" + "，".join(details) + "）"
+            parts.append(label)
+        head = f"`{model['name']}`"
+        if model["anchor"]:
+            head += f"（`{model['anchor']}`）"
+        out.append(head + " 字段：" + "；".join(parts))
+    return out
 
 
 def _declarations(evidence: Mapping) -> list[str]:
@@ -440,6 +569,25 @@ def required_facts(evidence: Mapping) -> list[str]:
     return required[:12]
 
 
+def inbound_call_site(row: Mapping) -> str:
+    """The call-site coordinate of an inbound path's last resolved step."""
+    steps = [step for step in row.get("steps") or [] if isinstance(step, Mapping)]
+    for step in reversed(steps):
+        anchor = _clean(step.get("anchor") or step.get("call_anchor"))
+        if anchor and ":" in anchor:
+            return anchor
+    return ""
+
+
+def _inbound_fact(row: Mapping) -> str:
+    site = inbound_call_site(row)
+    where = f"，调用点 `{site}`" if site else ""
+    return (
+        f"`{row.get('entry')}`（`{row.get('entry_anchor')}`）→ `{row.get('sink')}`"
+        f"（`{row.get('sink_anchor')}`{where}，{_int(row.get('hops'))} 跳，跨单元被调）"
+    )
+
+
 def facts(evidence: Mapping) -> dict[str, str]:
     """Prompt-fact strings for the mechanism tasks and deterministic evidence blocks."""
     state: list[str] = []
@@ -457,10 +605,9 @@ def facts(evidence: Mapping) -> dict[str, str]:
         if steps:
             order.append(f"{label}: " + " → ".join(steps))
     failures.extend(_evidence_failure_lines(evidence))
-    declarations = _declarations(evidence)
+    declarations = [*_declarations(evidence), *data_model_lines(evidence)]
     inbound = [
-        f"`{row.get('entry')}`（`{row.get('entry_anchor')}`）→ `{row.get('sink')}`"
-        f"（`{row.get('sink_anchor')}`，{_int(row.get('hops'))} 跳，跨单元被调）"
+        _inbound_fact(row)
         for row in evidence.get("inbound_paths") or []
         if isinstance(row, Mapping)
     ]
@@ -470,35 +617,47 @@ def facts(evidence: Mapping) -> dict[str, str]:
         "failure_recovery": "；".join([*failures, *recovery]) or "无",
         "persistence_order": "；".join(order) or "无",
         "declarations": "；".join(declarations) or "无",
+        "data_models": "；".join(data_model_lines(evidence)) or "无",
         "counts": counts_text(evidence),
         "required_facts": "、".join(required_facts(evidence)),
         "inbound": "；".join(inbound) or "无",
     }
 
 
-def core_evidence_lines(evidence: Mapping) -> list[str]:
-    """Fact-table bullets for the core mechanism evidence appendix (no step narrative)."""
-    lines: list[str] = []
+def _chunked(values: list[str], size: int = 8) -> list[list[str]]:
+    return [values[start : start + size] for start in range(0, len(values), size)]
+
+
+def core_evidence_rows(evidence: Mapping) -> list[tuple[str, str, str, str]]:
+    """(mechanism, anchor, fact kind, detail) rows for the core-mechanism appendix."""
+    rows: list[tuple[str, str, str, str]] = []
     for label, item in _mechanism_rows(evidence):
         analysis = _analysis(item)
         anchor = _clean(item.get("entry_anchor") or item.get("anchor"))
+        sections = (
+            ("条件分支", _branch_lines(label, analysis), "；"),
+            ("循环", _loop_lines(label, analysis), "；"),
+            ("失败路径", _failure_lines(label, analysis), "；"),
+            ("恢复/清理", _recovery_lines(label, analysis), "；"),
+            ("源码顺序", _ordered_steps(analysis), " → "),
+        )
+        for kind, values, separator in sections:
+            for index, chunk in enumerate(_chunked(values)):
+                if not chunk:
+                    continue
+                suffix = "（续）" if index else ""
+                rows.append((label, anchor, kind + suffix, separator.join(chunk)))
+    return rows
+
+
+def core_evidence_lines(evidence: Mapping) -> list[str]:
+    """Fact-table bullets for the core mechanism evidence appendix (no step narrative)."""
+    grouped: dict[tuple[str, str], list[tuple[str, str]]] = {}
+    for label, anchor, kind, detail in core_evidence_rows(evidence):
+        grouped.setdefault((label, anchor), []).append((kind, detail))
+    lines: list[str] = []
+    for (label, anchor), sections in grouped.items():
         header = f"- `{label}`（`{anchor}`）" if anchor else f"- `{label}`"
-        bits: list[str] = []
-        changes = _changes(label, analysis)
-        if changes:
-            bits.append("状态变化：" + "；".join(changes))
-        branches = _branch_lines(label, analysis)
-        if branches:
-            bits.append("条件分支：" + "；".join(branches))
-        failures = _failure_lines(label, analysis)
-        if failures:
-            bits.append("失败路径：" + "；".join(failures))
-        recovery = _recovery_lines(label, analysis)
-        if recovery:
-            bits.append("恢复/清理：" + "；".join(recovery))
-        steps = _ordered_steps(analysis)
-        if steps:
-            bits.append("源码顺序：" + " → ".join(steps))
-        if bits:
-            lines.append(header + " " + "。".join(bits) + "。")
+        bits = [f"{kind}：{detail}" for kind, detail in sections]
+        lines.append(header + " " + "。".join(bits) + "。")
     return lines

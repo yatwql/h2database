@@ -191,9 +191,11 @@ def _classification_rows(pkgs_sorted: list, limit: int = 0) -> list[list[str]]:
 def _guide_entries(pkgs_sorted: list) -> list[tuple[str, dict]]:
     """(package, class) pairs the per-class guide walks through, largest first.
 
-    The section says it follows the chapter package's type scale and numbers each row
-    (`包内排名第 n`); ordering by importance while saying scale produced a ranking that
-    was not monotonic by lines, so the guide sorts by lines descending (name tie-break).
+    The section says it follows the chapter package's candidate scale and numbers each
+    row (`本章候选单元排名第 n`); ordering by importance while saying scale produced a
+    ranking that was not monotonic by lines, so the guide sorts by lines descending
+    (name tie-break). Ranks restart per package because candidates come from the chapter's
+    package slice, not the whole package.
     """
     take = 8 if len(pkgs_sorted) <= 2 else 4
     out: list[tuple[str, dict]] = []
@@ -204,6 +206,17 @@ def _guide_entries(pkgs_sorted: list) -> list[tuple[str, dict]]:
         )
         out.extend((pkg, cls) for cls in classes[:take])
     return out
+
+
+def _guide_duty(cls: dict, fallback: str) -> str:
+    """Whole-sentence duty text; a truncated clip is marked instead of ending mid-phrase."""
+    text = " ".join(str(cls.get("summary") or "").split()).rstrip("。.;；，,")
+    if not text:
+        return fallback
+    clipped = _mdutil.clip_complete(text, 120)
+    if clipped != text:
+        clipped = clipped.rstrip("。.;；，,：:") + "…"
+    return clipped.rstrip("。.;；，,：:")
 
 
 def _coord_rows(pkgs_sorted: list) -> list[tuple[str, str, str]]:
@@ -251,7 +264,7 @@ def _coord_intro(rows: list[tuple[str, str, str]], cap: int) -> str:
     shown, hidden = rows[:cap], rows[cap:]
     return (
         f"本章主责包中 {len(rows)} 个公开入口的坐标，按类聚簇；"
-        f"下表按 {cap} 行封顶，只列出 {counted_packages(shown)}。"
+        f"下表最多列出 {cap} 行，只列出 {counted_packages(shown)}。"
         f"其余 {len(hidden)} 条（{counted_packages(hidden)}）不在表内。"
     )
 
@@ -281,15 +294,35 @@ def api_section(
     L += [f"## {cn}.{number} 关键 API 与源码坐标", ""]
     surface_rows = _surface_rows(pkgs_sorted)
     rows = _api_rows(pkgs_sorted)
-    has_coords = bool(surface_rows) or bool(_coord_rows(pkgs_sorted))
-    has_units = bool(_unit_surface_rows(pkgs_sorted))
-    coords_ref = f"§{cn}.{number}.3" if has_coords else f"§{cn}.{number}"
-    units_ref = f"§{cn}.{number}.3.1" if has_units else coords_ref
+    coord_rows = _coord_rows(pkgs_sorted)
+    unit_rows = _unit_surface_rows(pkgs_sorted)
+    try:
+        take = int(facts.get("take") or 0)
+    except (TypeError, ValueError):
+        take = 0
+    class_rows = _classification_rows(pkgs_sorted, limit=take)
+    guide = _guide_entries(pkgs_sorted)
+    sub_no = 1
+    class_no = guide_no = coords_no = 0
+    if class_rows:
+        class_no, sub_no = sub_no, sub_no + 1
+    if guide:
+        guide_no, sub_no = sub_no, sub_no + 1
+    if surface_rows or coord_rows or unit_rows:
+        coords_no, sub_no = sub_no, sub_no + 1
+    coords_ref = f"§{cn}.{number}.{coords_no}" if coords_no else f"§{cn}.{number}"
     if surface_rows:
         start = surface_rows[: min(6, max(1, max_rows))]
+        surface_units = len({label.split(".")[0] for _p, label, _c in surface_rows})
+        total_units = sum(int(row[1]) + int(row[2]) + int(row[3]) for row in class_rows)
+        unit_note = (
+            f"（全章 {total_units} 个单元，其中 {total_units - surface_units} 个无公开入口）"
+            if total_units > surface_units
+            else ""
+        )
         api_lines = [
             (
-                f"本章范围内共 {len(surface_rows)} 个公开入口，分布在 {len({label.split('.')[0] for _p, label, _c in surface_rows})} 个类型或函数中；"
+                f"本章范围内共 {len(surface_rows)} 个公开入口，分布在 {surface_units} 个类型或函数中{unit_note}；"
                 f"下面先列 {len(start)} 项作为阅读起点，完整入口与源码坐标见 {coords_ref}。"
             ),
             "",
@@ -309,18 +342,13 @@ def api_section(
         api_lines = ["本章没有可列出的公开入口坐标。"]
     L += mark("api", api_lines)
 
-    try:
-        take = int(facts.get("take") or 0)
-    except (TypeError, ValueError):
-        take = 0
-    class_rows = _classification_rows(pkgs_sorted, limit=take)
     if class_rows:
-        L += [f"### {cn}.{number}.1 公开单元分类", ""]
+        L += [f"### {cn}.{number}.{class_no} 公开单元分类", ""]
         L += mark(
             "type-list",
             [
                 (
-                    f"下表按核心单元种类分开计数（类型 / 函数 / 常量，与 §{cn}.{types_number} 的候选单元表同源），"
+                    f"下表按核心单元种类分开计数（类型 / 函数 / 常量）；"
                     f"公开入口数列与 {coords_ref} 的入口清单一致。"
                 ),
                 "",
@@ -331,12 +359,11 @@ def api_section(
             ],
         )
 
-    guide = _guide_entries(pkgs_sorted)
     if guide:
         L += [
-            f"### {cn}.{number}.2 逐类导读",
+            f"### {cn}.{number}.{guide_no} 逐类导读",
             "",
-            (f'第{cn}章按主责包的类型规模顺序，给出每类"职责—规模—入口"三件事，便于按需下钻。'),
+            (f"第{cn}章按主责包的类型规模顺序，给出每类的规模与入口，便于按需下钻。"),
             "",
         ]
         dep_notes: list[str] = []
@@ -360,31 +387,39 @@ def api_section(
                 + "同包相邻类型可顺带对照。",
                 "",
             ]
-        for n, (pkg, cls) in enumerate(guide, start=1):
+        ranks: dict[str, int] = {}
+        for pkg, cls in guide:
             info = dict(pkgs_sorted)[pkg]
             share = round(100 * cls["lines"] / max(1, info["lines"]))
-            summary = _mdutil.clip_complete(str(cls.get("summary") or "").rstrip("。.;；，,"), 56)
-            duty = summary or f"源码未提供职责注释，按 {units_ref} 的声明坐标核对入口"
+            ranks[pkg] = ranks.get(pkg, 0) + 1
             kind = source_model.unit_kind(cls)
             kind_label = {"type": "类型", "function": "函数", "const": "常量"}.get(kind, "单元")
             entry_label = "公开方法" if kind == "type" else "公开入口"
+            entries = source_model.public_api_count(cls)
             L.append(
                 f"- **`{cls['name']}`**（{kind_label}，`{pkg}`）。"
-                f"规模：{cls['lines']:,} 行、{source_model.public_api_count(cls)} 个{entry_label}，"
-                f"占包实现 {share}%，包内排名第 {n}。职责：{duty}。"
+                f"规模：{cls['lines']:,} 行、{entries} 个{entry_label}，"
+                f"占包实现 {share}%，本章候选单元排名第 {ranks[pkg]}。"
             )
         L.append("")
 
     if surface_rows:
         shown = surface_rows[:max_rows]
-        L += [f"### {cn}.{number}.3 源码坐标明细", ""]
+        L += [f"### {cn}.{number}.{coords_no} 源码坐标明细", ""]
+        if len(surface_rows) <= len(shown):
+            coords_intro = (
+                f"本章范围内共 {len(surface_rows)} 个公开入口，"
+                f"下表全部列出 {len(shown)} 项入口与源码坐标。"
+            )
+        else:
+            coords_intro = (
+                f"本章范围内共 {len(surface_rows)} 个公开入口，"
+                f"下表列出前 {len(shown)} 项入口与源码坐标；其余入口列在表后。"
+            )
         L += mark(
             "coords",
             [
-                (
-                    f"本章范围内共 {len(surface_rows)} 个公开入口，下表按 {max_rows} 行封顶，"
-                    f"先列出前 {len(shown)} 项入口与源码坐标；完整索引按覆盖矩阵核对。"
-                ),
+                coords_intro,
                 "",
                 *table(
                     ["入口", "源码坐标"],
@@ -408,31 +443,27 @@ def api_section(
                 ),
             ],
         )
-    else:
-        coord_rows = _coord_rows(pkgs_sorted)
-        if coord_rows:
-            L += [f"### {cn}.{number}.3 源码坐标明细", ""]
-            L += mark(
-                "coords",
-                [
-                    _coord_intro(coord_rows, max_rows),
-                    "",
-                    *table(
-                        ["入口", "源码坐标"],
-                        [[entry, coord] for _pkg, entry, coord in coord_rows[:max_rows]],
-                    ),
-                ],
-            )
-    unit_rows = _unit_surface_rows(pkgs_sorted)
+    elif coord_rows:
+        L += [f"### {cn}.{number}.{coords_no} 源码坐标明细", ""]
+        L += mark(
+            "coords",
+            [
+                _coord_intro(coord_rows, max_rows),
+                "",
+                *table(
+                    ["入口", "源码坐标"],
+                    [[entry, coord] for _pkg, entry, coord in coord_rows[:max_rows]],
+                ),
+            ],
+        )
+    elif unit_rows:
+        L += [f"### {cn}.{number}.{coords_no} 源码坐标明细", ""]
     if unit_rows:
-        L += [f"#### {cn}.{number}.3.1 实质单元索引", ""]
+        L += [f"#### {cn}.{number}.{coords_no}.1 实质单元索引", ""]
         L += mark(
             "units",
             [
-                (
-                    f"本章公开的实质单元共 {len(unit_rows)} 个，逐项列出名称与源码坐标；"
-                    f"覆盖矩阵按第{cn}章这份索引核对单元证据。"
-                ),
+                (f"本章公开的实质单元共 {len(unit_rows)} 个，逐项列出名称与源码坐标。"),
                 "",
                 *_index_listing(
                     [
@@ -443,4 +474,5 @@ def api_section(
                 ),
             ],
         )
+    ctx["api_subcount"] = sub_no - 1
     return L

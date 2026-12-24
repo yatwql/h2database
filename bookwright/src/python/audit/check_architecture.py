@@ -237,7 +237,7 @@ CHECKOUT_ROOT = os.path.dirname(os.path.dirname(PY_ROOT))
 # Generic source-layout directories are not project names: reading `src` out of
 # `src/python` made `src_start` look like coupling to a repository called "src".
 # Maven/Gradle layouts add `main`/`java` (and their siblings) for the same reason:
-# `/work/h2/src/main` names `h2`, not the layout directory above its sources.
+# `/work/demo/src/main` names `demo`, not the layout directory above its sources.
 LAYOUT_ROOT_NAMES = frozenset({"src", "source", "sources", "main", "java", "kotlin", "resources"})
 
 
@@ -318,7 +318,7 @@ def source_names() -> tuple[str, ...]:
     """Directory names the configured source trees live under ('' when none).
 
     They are the one spelling of the analysed project that reaches code by accident:
-    `h2_version`, `h2Version`, `H2_RE` all derive from the tree's directory name, and a
+    `demo_version`, `demoVersion`, `DEMO_RE` all derive from the tree's directory name, and a
     hand-maintained vocabulary cannot hold the variants. Deriving them here means a book
     that points `[sources]` somewhere else is protected by the same rule.
 
@@ -378,10 +378,10 @@ def name_is_self(rel: str) -> bool:
 def tree_name_derivatives(name: str, text: str) -> list[re.Match]:
     """The spellings a name of the analysed tree takes once a text has absorbed it.
 
-    Bare occurrences are left alone: `"h2"` is also an HTML heading level, and flagging it
+    Bare occurrences are left alone: `"demo"` is also ordinary vocabulary, and flagging it
     would make the rule cry wolf. An identifier suffix — `_`, an uppercase letter — is the
-    shape a code that knows one repository takes (`h2_version`, `h2Version`); an upper-case
-    suffix alone is not (`H2_RE` is also heading level 2).
+    shape a code that knows one repository takes (`demo_version`, `demoVersion`); an upper-case
+    suffix alone is not (a constant such as `DEMO_RE` can mean anything).
     """
     lowered = re.compile(rf"\b(?i:{re.escape(name)})_[a-z]")
     camel = re.compile(rf"\b{re.escape(name)}[A-Z]")

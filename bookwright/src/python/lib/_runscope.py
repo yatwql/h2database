@@ -244,6 +244,42 @@ def _float(value: object) -> float:
         return 0.0
 
 
+def _unresolved_rejections(drafts: list[dict]) -> set[tuple[str, ...]]:
+    """Attempt identities rejected without a matching accepted repair.
+
+    A prompt digest is the attempt identity: two same-kind section drafts rejected on
+    different prompts stay two unresolved rejections even when a later accepted draft
+    shares their chapter and task. An accepted row whose `repair_of` matches the rejected
+    prompt resolves it; a rejected repair attempt does not add another original draft.
+    Legacy rows without a prompt digest keep the latest-per-(chapter, task) reading.
+    """
+    accepted_repairs = {
+        str(row.get("repair_of") or "")
+        for row in drafts
+        if row.get("accepted") is True and row.get("repair_of")
+    }
+    unresolved: set[tuple[str, ...]] = set()
+    legacy_latest: dict[tuple[str, str], dict] = {}
+    for row in drafts:
+        prompt = str(row.get("prompt") or "")
+        if not prompt:
+            legacy_latest[(str(row.get("chapter") or ""), str(row.get("task") or ""))] = row
+            continue
+        if row.get("accepted") is not False or row.get("repair_of"):
+            continue
+        if prompt not in accepted_repairs:
+            unresolved.add(("prompt", prompt))
+    for (chapter, task), row in legacy_latest.items():
+        if row.get("accepted") is False:
+            unresolved.add(("legacy", chapter, task))
+    return unresolved
+
+
+def unresolved_rejected_drafts(rows: list[dict]) -> int:
+    """Count unresolved draft rejections (same rule as summarize)."""
+    return len(_unresolved_rejections([row for row in rows if row.get("kind") == "draft"]))
+
+
 def summarize(rows: list[dict]) -> dict:
     """Aggregate ledger rows into the report's accounting block."""
     calls = [row for row in rows if _is_call(row)]
@@ -255,6 +291,9 @@ def summarize(rows: list[dict]) -> dict:
         for row in rows
         if row.get("kind") in ("failure", "refusal") or (_is_call(row) and row.get("ok") is False)
     ]
+    rejected_attempts = sum(1 for row in drafts if row.get("accepted") is False)
+    unresolved = _unresolved_rejections(drafts)
+    unresolved_rejections = len(unresolved)
     prompt = sum(_int(row.get("prompt_tokens")) for row in calls)
     completion = sum(_int(row.get("completion_tokens")) for row in calls)
     cost = 0.0
@@ -277,7 +316,8 @@ def summarize(rows: list[dict]) -> dict:
         "currency": currency,
         "duration_s": round(duration, 3),
         "drafts": len(drafts),
-        "rejected_drafts": sum(1 for row in drafts if row.get("accepted") is False),
+        "rejected_drafts": unresolved_rejections,
+        "rejected_attempts": rejected_attempts,
         "refusals": len(refusals),
         "failures": [
             {
@@ -308,6 +348,8 @@ def prior_failure(
     in-process call authorization only halts on provider failures so one rejected
     draft can fall back while the run continues.
     """
+    drafts = [row for row in rows if row.get("kind") == "draft"]
+    unresolved = _unresolved_rejections(drafts)
     for row in reversed(rows):
         kind = row.get("kind")
         if kind == "failure" or (_is_call(row) and row.get("ok") is False):
@@ -315,6 +357,9 @@ def prior_failure(
         if include_refusals and kind == "refusal":
             return str(row.get("error") or "run refused")
         if include_drafts and kind == "draft" and row.get("accepted") is False:
+            prompt = str(row.get("prompt") or "")
+            if prompt and ("prompt", prompt) not in unresolved:
+                continue
             problems = row.get("problems")
             detail = (
                 "; ".join(str(item) for item in problems)

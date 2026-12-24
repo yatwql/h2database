@@ -24,7 +24,7 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from audit import book_proxy
-from lib import _config, _errors, _fsutil, _llm_replay, _runscope
+from lib import _config, _errors, _fsutil, _llm_golden, _llm_replay, _runscope
 from lib._version import TOOL_VERSION
 
 
@@ -143,9 +143,11 @@ def evaluate(
     """Return the paid-gate decision for one round without calling any provider."""
     proxy = book_proxy.build_report(out_path)
     replay_problems = _llm_replay.verify()
-    allowed = bool(proxy.get("passed")) and not replay_problems
+    golden_problems = _llm_golden.verify()
+    allowed = bool(proxy.get("passed")) and not replay_problems and not golden_problems
     missing = list(proxy.get("missing") or [])
     missing.extend(f"offline LLM replay: {item}" for item in replay_problems)
+    missing.extend(f"offline LLM golden: {item}" for item in golden_problems)
     scope = _scope(chapter, missing)
     budget = _budget(budget_path, ledger_path, missing)
     if missing:

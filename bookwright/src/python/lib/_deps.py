@@ -22,11 +22,11 @@ def name_matches(target: str, candidate: str) -> bool:
 def resolve_dependency(target: str, packages: dict, exclude: str = "") -> tuple[str, bool]:
     """Resolve an import path to a project package, using path/prefix/suffix matches.
 
-    Go imports name the full module path (`github.com/acme/bolt`), while the package
-    key is the directory relative to the analysed root (`bolt` or `cmd/bolt`). Matching
+    Go imports name the full module path (`github.com/acme/demo`), while the package
+    key is the directory relative to the analysed root (`demo` or `cmd/demo`). Matching
     both the package name and its declared path by path segments resolves that without
     hard-coding a module prefix; the longest matching package key wins so
-    `.../cmd/bolt` prefers `cmd/bolt` over `bolt`. `exclude` is the importing package:
+    `.../cmd/demo` prefers `cmd/demo` over `demo`. `exclude` is the importing package:
     a short external name (`python`, `widget`) must not suffix-match the package itself.
     """
     raw = str(target or "")
@@ -63,5 +63,3 @@ def resolve_dependency(target: str, packages: dict, exclude: str = "") -> tuple[
         return raw, False
     scored.sort(key=lambda row: row[0], reverse=True)
     return scored[0][1], True
-
-

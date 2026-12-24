@@ -183,7 +183,7 @@ def join_wrapped(lines: list[str]) -> str:
     A soft break is layout, not text. Where the writer put a space, the space is already
     the last character of the line it follows; where two wide glyphs meet, and where a
     wide mark already closes the phrase (`、Parser`, `故事，让读者`), no space belongs;
-    everywhere else the break stands for one space (`共 403 条`, `H2 引擎`). Joining with
+    everywhere else the break stands for one space (`共 403 条`, `示例引擎`). Joining with
     a space everywhere prints a gap inside every Chinese phrase; joining with nothing
     melts the tokens of every English one.
     """

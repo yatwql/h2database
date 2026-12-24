@@ -8,6 +8,7 @@ import re
 
 from ingest.languages._base import Analyzer, Module, Unit, first_sentence
 from ingest.languages._syntax import (
+    ASSERT_CALL_RE,
     INVARIANT_WORDS,
     LexicalSpec,
     clip_text,
@@ -38,6 +39,7 @@ FUNC_SIG_RE = re.compile(
 )
 PANIC_RE = re.compile(r"\bpanic\s*\(")
 PANIC_MSG_RE = re.compile(r'panic\s*\(\s*"((?:[^"\\]|\\.)*)"')
+DECLARATION_RE = re.compile(r"^\s*(?:func|def|fn|function|type|class)\b")
 FUNC_DECL_RE = re.compile(
     r"^[ \t]*func[ \t]*(?:\(([^)\n]*)\)[ \t]*)?(\w+)[ \t]*(?:\[[^\]]*\][ \t]*)?\(",
     re.MULTILINE,
@@ -50,6 +52,9 @@ NAMED_TYPE_RE = re.compile(
     r"(\*?)([A-Za-z_]\w*)(?:[ \t]*\[[^\]]*\])?$"
 )
 STRUCT_FIELD_RE = NAMED_TYPE_RE
+FIELD_DECL_RE = re.compile(r"^([A-Za-z_]\w*(?:\s*,\s*[A-Za-z_]\w*)*)\s+(.+)$")
+EMBEDDED_FIELD_RE = re.compile(r"^\*?(?:[A-Za-z_]\w*\.)?([A-Za-z_]\w*)(?:\[[^\]]*\])?$")
+STRUCT_TAG_RE = re.compile(r"\s+`[^`]*`\s*$")
 VAR_DECL_RE = re.compile(
     r"\bvar[ \t]+([A-Za-z_]\w*(?:[ \t]*,[ \t]*[A-Za-z_]\w*)*)[ \t]+"
     r"(\*?)([A-Za-z_]\w*)(?:[ \t]*\[[^\]]*\])?(?=[ \t]*(?:=|;|$))",
@@ -126,14 +131,29 @@ def _facts(
     raw_lines = text.split("\n")
     failures: list[dict] = []
     for lineno, line in enumerate(code.split("\n"), start=1):
+        raw = raw_lines[lineno - 1] if lineno - 1 < len(raw_lines) else line
         if PANIC_RE.search(line):
-            raw = raw_lines[lineno - 1] if lineno - 1 < len(raw_lines) else line
             message = PANIC_MSG_RE.search(raw)
             failures.append(
                 {
                     "type": "panic",
                     "mode": "panic",
                     "reason": clip_text(message.group(1), 48) if message else first_quoted(raw),
+                    "rel": rel,
+                    "line": lineno,
+                }
+            )
+            continue
+        declared = DECLARATION_RE.match(raw)
+        assert_call = ASSERT_CALL_RE.search(line)
+        if assert_call and not declared:
+            after = raw[assert_call.end() - 1 :]
+            message = first_quoted(after) or first_quoted(raw)
+            failures.append(
+                {
+                    "type": str(assert_call.group(1)).lstrip("_") or "assert",
+                    "mode": "assert",
+                    "reason": clip_text(message, 48) if message else clip_text(raw.strip(), 48),
                     "rel": rel,
                     "line": lineno,
                 }
@@ -283,6 +303,7 @@ def _go_units(
             declared_lines += sum(
                 _span_at(code_lines, method_line) for method_line in package_methods.values()
             )
+        fields = _struct_field_rows(text, code, lineno) if kind == "type" else []
         units.append(
             Unit(
                 name=name,
@@ -294,6 +315,7 @@ def _go_units(
                 api=sorted(exported_methods) if kind == "type" else [],
                 api_lines=dict(sorted(exported_methods.items())) if kind == "type" else {},
                 method_lines=dict(sorted(package_methods.items())) if kind == "type" else {},
+                fields=fields,
                 rel=rel,
                 line=lineno,
             )
@@ -431,6 +453,100 @@ def _record_struct(
     close_index = _matching_delim(code, open_index, "{", "}")
     if close_index > open_index:
         structs.setdefault(name, _parse_struct_fields(code[open_index + 1 : close_index]))
+
+
+def _struct_field_rows(text: str, code: str, lineno: int) -> list[dict]:
+    """Direct field rows of a struct at ``lineno``: name, type, comment, line."""
+    lines = code.split("\n")
+    if not (1 <= lineno <= len(lines)):
+        return []
+    line_start = sum(len(line) + 1 for line in lines[: lineno - 1])
+    brace = code.find("{", line_start)
+    if brace < 0 or brace > line_start + len(lines[lineno - 1]):
+        return []
+    close = _matching_delim(code, brace, "{", "}")
+    if close <= brace:
+        return []
+    body_code = code[brace + 1 : close]
+    body_raw = text[brace + 1 : close]
+    rows: list[dict] = []
+    buf_code: list[str] = []
+    buf_raw: list[str] = []
+    depth = 0
+    for offset, code_char in enumerate(body_code):
+        raw_char = body_raw[offset] if offset < len(body_raw) else ""
+        if code_char == "{":
+            depth += 1
+        elif code_char == "}":
+            depth = max(0, depth - 1)
+        if code_char in "\n;" and depth == 0:
+            segment_code = "".join(buf_code)
+            segment_raw = "".join(buf_raw)
+            buf_code, buf_raw = [], []
+            if segment_code.strip():
+                row = _field_row(
+                    text,
+                    segment_raw,
+                    code.count("\n", 0, brace + 1 + offset - len(segment_code)) + 1,
+                )
+                rows.extend(row)
+            continue
+        buf_code.append(code_char)
+        buf_raw.append(raw_char)
+    if buf_code and depth == 0 and "".join(buf_code).strip():
+        rows.extend(
+            _field_row(
+                text,
+                "".join(buf_raw),
+                code.count("\n", 0, brace + 1 + len(body_code) - len(buf_code)) + 1,
+            )
+        )
+    return rows
+
+
+def _doc_above(text: str, lineno: int) -> str:
+    """Standalone comment block directly above a field line."""
+    lines = text.split("\n")
+    parts: list[str] = []
+    cursor = lineno - 2
+    while cursor >= 0:
+        stripped = lines[cursor].strip()
+        if not stripped:
+            break
+        if stripped.startswith("//"):
+            parts.append(stripped[2:].strip())
+            cursor -= 1
+            continue
+        break
+    return " ".join(reversed(parts))
+
+
+def _field_row(text: str, raw: str, lineno: int) -> list[dict]:
+    """Parse one struct field segment (raw text) into rows."""
+    comment = ""
+    if "//" in raw:
+        raw, comment = raw.split("//", 1)
+    line = STRUCT_TAG_RE.sub("", raw).strip()
+    if not line or "{" in line or "}" in line:
+        return []
+    match = FIELD_DECL_RE.match(line)
+    if match:
+        names = [name.strip() for name in match.group(1).split(",")]
+        type_text = match.group(2).strip()
+    else:
+        embedded = EMBEDDED_FIELD_RE.match(line)
+        if not embedded:
+            return []
+        names = [embedded.group(1)]
+        type_text = line
+    if not comment:
+        comment = _doc_above(text, lineno)
+    comment = " ".join(comment.split())
+    return [
+        {"name": name, "type": type_text, "comment": comment, "line": lineno}
+        for name in names
+        if name and name != "_"
+    ]
 
 
 INTERFACE_START_RE = re.compile(r"^\s*(?:type\s+)?([A-Za-z_]\w*)\s+interface\s*\{")

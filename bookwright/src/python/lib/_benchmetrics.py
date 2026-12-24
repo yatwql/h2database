@@ -12,7 +12,7 @@ import collections
 import json
 import os
 
-from lib import _fsutil, _gateclient
+from lib import _fsutil, _gateclient, _runscope
 
 FINDING_LIMIT = 20
 
@@ -59,9 +59,8 @@ def llm_metrics(cfg) -> dict:
     primary = currencies[-1] if currencies else None
     rejected_rows = [row for row in ledger_rows if row.get("accepted") is False]
     review_tasks = {"review", "review_technical", "review_structure"}
-    rejected_drafts = sum(
-        1 for row in rejected_rows if str(row.get("task") or "") not in review_tasks
-    )
+    draft_rows = [row for row in ledger_rows if str(row.get("task") or "") not in review_tasks]
+    rejected_drafts = _runscope.unresolved_rejected_drafts(draft_rows)
     rejected_reviews = len(rejected_rows) - rejected_drafts
     return {
         "available": os.path.isfile(usage_path),

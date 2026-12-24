@@ -73,9 +73,9 @@ def contract(task: str) -> dict:
     if task == "section":
         rules.update({"min_chars": 60, "max_chars": 1200})
     elif task == "architecture":
-        rules.update({"min_chars": 120, "max_chars": 1200})
+        rules.update({"min_chars": 120, "max_chars": 4000})
     elif task in ("flows", "tradeoffs", "mechanism"):
-        rules.update({"min_chars": 400, "max_chars": 1600})
+        rules.update({"min_chars": 400, "max_chars": 4000})
     overrides = (data.get("tasks") or {}).get(task) or {}
     rules.update({key: overrides[key] for key in DEFAULT_TASK if key in overrides})
     return rules
@@ -304,6 +304,9 @@ def _fragment_problems(text: str) -> list[str]:
         problems.append("ends on a dangling clause")
     if _prose_rules.BROKEN_TOKEN_SPACE_RE.search(text):
         problems.append("contains a broken token/space boundary")
+    for phrase in _prose_rules.internal_jargon_fragments(text):
+        problems.append(f"leaks internal generator jargon: {phrase}")
+        break
     for code, _piece in _prose_rules.sentence_fragments(text):
         label = (
             "subjectless sentence fragment"
@@ -403,6 +406,8 @@ def check(task: str, text: str, facts: dict) -> list[str]:
     problems.extend(_prose_rules.count_conflicts(body, facts.get("counts")))
     problems.extend(_foreign_symbol_problems(body, facts))
     problems.extend(_required_fact_problems(body, facts))
+    if task == "tradeoffs" and not _prose_rules.has_tradeoff_narrative(body):
+        problems.append("missing design-tradeoff narrative (constraint/choice/cost)")
     if rules.get("single_paragraph", True):
         stripped_end = body.rstrip("`\"'）)】」』》 ")
         if stripped_end and stripped_end[-1] not in SENTENCE_ENDS:
@@ -621,19 +626,21 @@ def _unknown_identifiers(text: str, facts: dict) -> list[str]:
     return found
 
 
-def enforce(task: str, prompt: str, cleaned: str, facts: dict) -> str:
+def enforce(task: str, prompt: str, cleaned: str, facts: dict, *, repair_of: str = "") -> str:
     """Record the attempt and return the text to keep, or '' when it must be dropped.
 
     The ledger records both outcomes, so a rejected draft stays explainable: the digest
     of what the model actually wrote survives even though the prose does not. A draft too
     short to be a paragraph, one that breaks the contract, and one that carries no fact
-    reference all take this same path — dropped, and recorded as dropped.
+    reference all take this same path — dropped, and recorded as dropped. A repaired
+    attempt carries the digest of the prompt it repairs, so accounting can match it to
+    the rejection that asked for it.
     """
     if len(cleaned) < int(contract(task)["min_chars"]):
-        record(task, prompt, cleaned, "provider", ["too short to use"])
+        record(task, prompt, cleaned, "provider", ["too short to use"], repair_of=repair_of)
         return ""
     problems = check(task, cleaned, facts)
-    record(task, prompt, cleaned, "provider", problems)
+    record(task, prompt, cleaned, "provider", problems, repair_of=repair_of)
     if problems:
         print(
             f"  [warn] drafted {task} violates its contract ({'; '.join(problems)}); "
@@ -642,6 +649,58 @@ def enforce(task: str, prompt: str, cleaned: str, facts: dict) -> str:
         )
         return ""
     return cleaned
+
+
+REPAIRABLE_PROBLEMS = (
+    "missing required mechanism facts",
+    "numbers absent from the facts",
+    "does not end at a sentence boundary",
+    "contains a broken token/space boundary",
+    "ends on a dangling clause",
+)
+
+
+def repair_needed(problems: list[str]) -> bool:
+    """Whether a bounded contract repair may fix this rejection."""
+    return any(
+        str(problem).startswith(prefix) for problem in problems for prefix in REPAIRABLE_PROBLEMS
+    )
+
+
+def repair_draft(complete, task: str, prompt: str, cleaned: str, facts: dict) -> str:
+    """One bounded repair call for a fixable contract rejection; '' when not repaired."""
+    if not cleaned:
+        return ""
+    try:
+        problems = check(task, cleaned, facts)
+    except (KeyError, TypeError):
+        return ""
+    if not repair_needed(problems):
+        return ""
+    repair = repair_prompt(prompt, cleaned, problems, facts)
+    reply = complete(repair)
+    repaired = clean_reply(reply or "", task, facts)
+    return enforce(task, repair, repaired, facts, repair_of=digest(prompt))
+
+
+def repair_prompt(base_prompt: str, draft: str, problems: list[str], facts: dict) -> str:
+    """A bounded repair prompt: keep the evidence rules, fix the listed violations."""
+    required = str(facts.get("required_facts") or "").strip()
+    lines = [
+        base_prompt,
+        "",
+        "上一版草稿未通过契约检查，请只重写这一段并修复以下问题：",
+        *[f"- {problem}" for problem in problems[:6]],
+        "",
+        "上一版草稿：",
+        "<<<",
+        draft,
+        ">>>",
+    ]
+    if required:
+        lines.append(f"重写时必须逐字包含全部必含事实：{required}")
+    lines.append("只输出重写后的正文，不要标题、列表、代码块或解释。")
+    return "\n".join(lines)
 
 
 def digest(value: str) -> str:
@@ -670,29 +729,42 @@ def verify_quotes(findings: list[dict], text: str) -> tuple[list[dict], int]:
     return kept, dropped
 
 
-def record(task: str, prompt: str, response: str, model: str, problems: list[str]) -> None:
+def record(
+    task: str,
+    prompt: str,
+    response: str,
+    model: str,
+    problems: list[str],
+    *,
+    repair_of: str = "",
+) -> None:
     """Append one attempt to the ledger; a ledger failure never breaks the ingest."""
     response_digest = digest(response)
+    prompt_digest = digest(prompt)
     entry = {
         "task": task,
-        "prompt": digest(prompt),
+        "prompt": prompt_digest,
         "response": response_digest,
         "model": model,
         "accepted": not problems,
         "problems": problems,
         "config": _config.fingerprint(),
     }
-    _runscope.append_row(
-        {
-            "at": _runscope.utcnow(),
-            "kind": "review" if task.startswith("review") else "draft",
-            "task": task,
-            "accepted": entry["accepted"],
-            "problems": problems,
-            "chapter": _runscope.current_chapter() or _runscope.scope_chapter(),
-            "scope": "chapter" if _runscope.scope_chapter() else "book",
-        }
-    )
+    if repair_of:
+        entry["repair_of"] = repair_of
+    run_row = {
+        "at": _runscope.utcnow(),
+        "kind": "review" if task.startswith("review") else "draft",
+        "task": task,
+        "prompt": prompt_digest,
+        "accepted": entry["accepted"],
+        "problems": problems,
+        "chapter": _runscope.current_chapter() or _runscope.scope_chapter(),
+        "scope": "chapter" if _runscope.scope_chapter() else "book",
+    }
+    if repair_of:
+        run_row["repair_of"] = repair_of
+    _runscope.append_row(run_row)
     path = ledger_path()
     response_dir = os.path.join(
         os.path.dirname(path), "llm-rejected" if problems else "llm-responses"

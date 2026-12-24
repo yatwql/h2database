@@ -65,6 +65,54 @@ def _clip(text: object, limit: int = DEFINITION_LIMIT) -> str:
     return _mdutil.clip_complete(value, limit)
 
 
+def _inventory_units() -> dict[str, dict]:
+    """Source-declared units by name, including ones a chapter table capped away."""
+    path = _config.state_path("source-inventory.json")
+    if not os.path.isfile(path):
+        return {}
+    try:
+        payload = json.loads(_fsutil.read_text(path))
+    except (OSError, ValueError, TypeError):
+        return {}
+    packages = payload.get("packages") if isinstance(payload, dict) else None
+    if not isinstance(packages, dict):
+        return {}
+    units: dict[str, dict] = {}
+    for raw_pkg, info in packages.items():
+        if not isinstance(info, dict):
+            continue
+        for unit in info.get("classes") or []:
+            if not isinstance(unit, dict) or not unit.get("name"):
+                continue
+            if source_model.is_test_unit(unit):
+                continue
+            name = str(unit["name"])
+            if name not in units:
+                units[name] = {**unit, "package": str(raw_pkg)}
+    return units
+
+
+def _unit_owner_numbers() -> dict[str, int]:
+    """Unit name -> chapter number that selected it in the book mapping."""
+    try:
+        mapping = _config.chapter_packages() or {}
+        numbering = _config.chapter_numbering() or {}
+    except Exception:
+        return {}
+    owners: dict[str, int] = {}
+    for chapter_file, selectors in mapping.items():
+        numbers = numbering.get(chapter_file) or []
+        try:
+            number = int(numbers[0])
+        except (TypeError, ValueError, IndexError):
+            continue
+        for selector in selectors or []:
+            _package, sep, unit = str(selector).partition("@")
+            if sep and unit and unit not in owners:
+                owners[unit] = number
+    return owners
+
+
 def _chapter_texts(chapters: Iterable[dict]) -> list[tuple[dict, str]]:
     rows: list[tuple[dict, str]] = []
     for chapter in chapters:
@@ -354,6 +402,22 @@ def select_entries(outline: dict) -> list[dict]:
             if term in selected:
                 continue
             selected[term] = {"term": term, "definition": definition, "chapters": []}
+    inventory = _inventory_units()
+    if inventory:
+        owners = _unit_owner_numbers()
+        for chapter, text, _rows in candidates:
+            number = _chapter_number(chapter)
+            for name, unit in inventory.items():
+                if name in selected or len(name) < 2 or len(selected) >= cap:
+                    continue
+                if not re.search(rf"(?<![A-Za-z0-9_]){re.escape(name)}(?![A-Za-z0-9_])", text):
+                    continue
+                owner = owners.get(name, number)
+                selected[name] = {
+                    "term": name,
+                    "definition": _unit_definition(unit, owner),
+                    "chapters": [],
+                }
     for entry in selected.values():
         term = entry["term"]
         refs: list[int] = []

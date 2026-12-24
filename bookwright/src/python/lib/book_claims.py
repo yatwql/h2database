@@ -23,12 +23,14 @@ from __future__ import annotations
 
 import os
 import re
+from collections import Counter
 
-from lib import _config, _fsutil, _prose_rules, figurequality
+from lib import _config, _fsutil, _prose_dedupe, _prose_format, _prose_rules, figurequality
 from lib._llm_contract import BOILERPLATE_PATTERNS
 
 READER_MARKER_RE = re.compile(r"<!--\s*generated:|<!--\s*/generated|<!--\s*围栏")
 TEMPLATE_LINE_MIN_CHARS = 16
+AGGREGATE_PUBLIC_RE = re.compile(r"(?:本章|全章|全书|清单|合计|总计|共)")
 
 MECHANISM_PATH_RE = re.compile(
     r"(?:机制\s*)?`?([A-Za-z_][\w.]*)`?"
@@ -56,6 +58,10 @@ SELF_REF_RE = re.compile(
 DOTTED_SPACE_RE = _prose_rules.BROKEN_TOKEN_SPACE_RE
 IMPOSSIBLE_RE = re.compile(r"0\s*(?:个|条|处)[^。\n]*?(?:各举一例|各举例|举例说明)")
 ANCHOR_RE = figurequality.DIAGRAM_ANCHOR_RE
+INVARIANT_TABLE_RE = re.compile(
+    r"^\|\s*(?:`?注释`?)\s*\|\s*`[^`]+`\s*\|\s*`([^`\s]+):(\d+)`\s*\|\s*$"
+)
+CONDITION_COORD_RE = re.compile(r"条件\s*`([^`]+)`\s*[（(](?:见\s*)?`?([^`\s）)]+):(\d+)`?[）)]")
 IDENT_RE = re.compile(r"[A-Za-z_]\w*(?:\.[A-Za-z_]\w*)*")
 FENCE_RE = re.compile(r"^```.*?^```", re.M | re.S)
 EDGE_MARKERS = ("▶", "▼", "├─", "→", "──")
@@ -103,6 +109,10 @@ def template_line_reading(texts: dict[str, str]) -> dict:
             stripped = line.strip()
             if not stripped or stripped.startswith(("#", "|", "<!--")):
                 continue
+            # A line whose evidence is its source coordinates is a citation, not a
+            # reusable template: the same path can legitimately appear in two chapters.
+            if _prose_dedupe._is_protected(stripped):
+                continue
             rows.append((name, stripped))
             if len(stripped) >= TEMPLATE_LINE_MIN_CHARS:
                 owners.setdefault(stripped, set()).add(name)
@@ -120,7 +130,48 @@ def template_line_reading(texts: dict[str, str]) -> dict:
         "template_lines": template_lines,
         "template_line_ratio": round(100 * template_lines / max(1, len(rows)), 1),
         "cross_chapter_template_lines": len(repeated),
+        "cross_section_template_lines": sum(
+            cross_section_template_lines(text) for text in texts.values()
+        ),
     }
+
+
+def _normalise_clause(clause: str) -> str:
+    return _prose_dedupe.clause_key(clause)
+
+
+def _is_quoted_evidence(clause: str) -> bool:
+    """A clause that quotes source text is evidence, not a reusable template."""
+    return _prose_dedupe.is_quoted_evidence(clause)
+
+
+def cross_section_template_lines(text: str) -> int:
+    """Excess occurrences of a clause repeated under two or more subsections."""
+    owners: dict[str, set[str]] = {}
+    counts: Counter[str] = Counter()
+    section = ""
+    in_fence = False
+    for raw in text.splitlines():
+        stripped = raw.strip()
+        if stripped.startswith("```"):
+            in_fence = not in_fence
+            continue
+        if in_fence:
+            continue
+        if not stripped or stripped.startswith(("#", "|", "<!--", ">")):
+            if stripped.startswith("#"):
+                section = stripped
+            continue
+        for clause in _prose_dedupe._split_clauses_outside_spans(stripped):
+            if _prose_dedupe._is_protected(clause) or _is_quoted_evidence(clause):
+                continue
+            key = _normalise_clause(clause)
+            if len(key) < TEMPLATE_LINE_MIN_CHARS:
+                continue
+            owners.setdefault(key, set()).add(section)
+            counts[key] += 1
+    repeated = sum(counts[key] - 1 for key, sections in owners.items() if len(sections) > 1)
+    return max(0, repeated)
 
 
 def _exported_name(name: str) -> bool:
@@ -174,7 +225,12 @@ def _prose_lines(text: str) -> list[str]:
 
 
 def _prose_paragraphs(text: str) -> list[str]:
-    """Join wrapped prose lines so a sentence split across lines keeps its unit name."""
+    """Join wrapped prose lines so a sentence split across lines keeps its unit name.
+
+    A list item starts a new paragraph: two adjacent bullets describe two different
+    units, and joining them would attribute one bullet's aggregate count to the
+    previous bullet's unit.
+    """
     text = FENCE_RE.sub("", text)
     paragraphs: list[str] = []
     current: list[str] = []
@@ -190,6 +246,9 @@ def _prose_paragraphs(text: str) -> list[str]:
             flush()
         elif line.startswith(("|", "<!--", "#")):
             flush()
+        elif _prose_format.LIST_MARK_RE.match(raw):
+            flush()
+            current.append(line)
         else:
             current.append(line)
     flush()
@@ -341,29 +400,45 @@ def _check_public_prose(
         return sorted(hits)
 
     for chapter, _number, text in rows:
-        for line in _prose_paragraphs(text):
-            if "公开入口" not in line and "公开方法" not in line:
+        for paragraph in _prose_paragraphs(text):
+            if "公开入口" not in paragraph and "公开方法" not in paragraph:
                 continue
-            hits = mentions(line)
-            for match in PUBLIC_COUNT_RE.finditer(line):
-                count = int(match.group(1) or match.group(2))
-                before = [name for start, end, name in hits if end <= match.start()]
-                if before:
-                    unit_name = before[-1]
-                else:
-                    found = {name for _start, _end, name in hits}
-                    if len(found) != 1:
+            recent_unit = ""
+            for sentence in _prose_dedupe.CLAUSE_SPLIT_RE.split(paragraph):
+                sentence = sentence.strip()
+                if not sentence:
+                    continue
+                hits = mentions(sentence)
+                distinct = list(dict.fromkeys(name for _start, _end, name in hits))
+                matches = list(PUBLIC_COUNT_RE.finditer(sentence))
+                for match in matches:
+                    count = int(match.group(1) or match.group(2))
+                    before = [name for start, end, name in hits if end <= match.start()]
+                    if before:
+                        unit_name = before[-1]
+                    elif AGGREGATE_PUBLIC_RE.search(sentence[: match.start()]):
+                        # "清单列出 11 个公开单元、58 个公开入口" is a chapter total,
+                        # not a claim about whichever unit was named earlier.
                         continue
-                    unit_name = found.pop()
-                expected = {public_api_count(unit) for unit in units[unit_name]}
-                if expected and count not in expected:
-                    violations.append(
-                        {
-                            "code": "unit-public-count",
-                            "file": chapter,
-                            "message": f"{unit_name}: prose public entries {count} != inventory {sorted(expected)}",
-                        }
-                    )
+                    elif recent_unit:
+                        unit_name = recent_unit
+                    elif len(distinct) == 1:
+                        unit_name = distinct[0]
+                    else:
+                        continue
+                    expected = {public_api_count(unit) for unit in units[unit_name]}
+                    if expected and count not in expected:
+                        violations.append(
+                            {
+                                "code": "unit-public-count",
+                                "file": chapter,
+                                "message": f"{unit_name}: prose public entries {count} != inventory {sorted(expected)}",
+                            }
+                        )
+                if len(distinct) == 1:
+                    recent_unit = distinct[0]
+                elif len(distinct) > 1:
+                    recent_unit = ""
 
 
 def _package_owners() -> dict[str, set[int]]:
@@ -524,6 +599,7 @@ def check_chapter_claims(
     _check_ownership(rows, outline, violations)
     for chapter, _number, text in rows:
         _check_hygiene(text, chapter, violations)
+    _check_fact_coordinates(rows, inventory, violations)
     _check_diagram_claims(rows, inventory, violations)
 
 
@@ -670,6 +746,83 @@ def _card_label_tokens(block_lines: list[str], line_index: int, column: int) -> 
         if tokens:
             return tokens
     return []
+
+
+def _normalise_source_text(text: str) -> str:
+    return re.sub(r"\s+", "", text)
+
+
+def _check_fact_coordinates(
+    rows: list[tuple[str, int, str]], inventory: dict, violations: list[dict]
+) -> None:
+    """Coordinates in fact tables/prose must land on the line that states the fact.
+
+    An invariant comment row must cite the line carrying the rule word, and a quoted
+    condition must cite the ``if`` line that contains the condition expression. This
+    catches off-by-one anchors that pointed at the return/body line instead.
+    """
+    try:
+        roots = figurequality.diagram_source_roots(inventory)
+    except Exception:
+        roots = []
+    if not roots:
+        return
+    source_index = figurequality.diagram_source_index(roots)
+    words = [str(word) for word in (inventory.get("invariant_words") or []) if str(word)]
+    cache: dict[str, list[str]] = {}
+    for chapter, _number, text in rows:
+        for raw in text.splitlines():
+            line = raw.strip()
+            table = INVARIANT_TABLE_RE.match(line)
+            if table and words:
+                rel, lineno = table.group(1), int(table.group(2))
+                located = _locate(rel, roots, source_index)
+                lines = _source_lines(located, cache) if located else []
+                if 0 < lineno <= len(lines):
+                    source_line = lines[lineno - 1]
+                    if not any(
+                        (word.lower() in source_line.lower())
+                        if word.isascii()
+                        else (word in source_line)
+                        for word in words
+                    ):
+                        violations.append(
+                            {
+                                "code": "fact-coordinate",
+                                "file": chapter,
+                                "message": (
+                                    f"不变量坐标 {rel}:{lineno} 不在含规则词的源码行：{source_line.strip()[:60]}"
+                                ),
+                            }
+                        )
+                continue
+            for match in CONDITION_COORD_RE.finditer(line):
+                condition, rel, lineno = match.group(1), match.group(2), int(match.group(3))
+                located = _locate(rel, roots, source_index)
+                lines = _source_lines(located, cache) if located else []
+                if lineno <= 0 or lineno > len(lines):
+                    continue
+                source_line = _normalise_source_text(lines[lineno - 1])
+                wanted = _normalise_source_text(condition)
+                tokens = [
+                    token
+                    for token in re.findall(r"[A-Za-z_]\w*(?:\.\w+)*", condition)
+                    if len(token) >= 2
+                ]
+                matched = bool(wanted and wanted in source_line)
+                if not matched and tokens:
+                    matched = all(_normalise_source_text(token) in source_line for token in tokens)
+                if not matched:
+                    violations.append(
+                        {
+                            "code": "fact-coordinate",
+                            "file": chapter,
+                            "message": (
+                                f"条件 `{condition}` 的坐标 {rel}:{lineno} 未落在该条件所在行："
+                                f"{lines[lineno - 1].strip()[:60]}"
+                            ),
+                        }
+                    )
 
 
 def _check_diagram_claims(

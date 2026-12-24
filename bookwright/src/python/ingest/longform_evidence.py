@@ -77,6 +77,7 @@ def _mechanism_terms(mechanisms: list[object]) -> tuple[list[str], list[str]]:
         for step in _mechanism_steps(mechanism):
             _add_unique(symbols, step.get("call"))
             _add_unique(anchors, step.get("anchor"))
+            _add_unique(anchors, step.get("call_anchor"))
         for key in MECHANISM_ROW_KEYS:
             for row in _dict_rows(mechanism.get(key)):
                 _add_unique(symbols, row.get("name") or row.get("call"))
@@ -257,9 +258,11 @@ def _public_evidence(evidence: dict) -> dict:
             "dependencies",
             "invariants",
             "failures",
+            "rationales",
             "symbols",
             "anchors",
             "mechanisms",
+            "data_models",
         )
     }
     payload["units"] = [
@@ -274,6 +277,7 @@ def _public_evidence(evidence: dict) -> dict:
                 "symbol",
                 "anchor",
                 "summary",
+                "fields",
             )
         }
         for unit in evidence.get("units") or []

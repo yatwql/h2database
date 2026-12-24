@@ -27,6 +27,7 @@ from collections.abc import Sequence
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
+from audit import quality_defects
 from lib import (
     _baseline,
     _config,
@@ -61,7 +62,6 @@ NARRATIVE_BASELINE = "narrative.json"
 # report says `n/a` rather than `0/4`, so a missing ladder cannot read as a missing layer.
 DEFAULT_LADDER = ("模块版图", "核心类型", "关键 API 与源码坐标", "阅读路径")
 
-
 def ladder_names() -> tuple[str, ...]:
     """The layer headings this book declares, or `()` when it uses none."""
     try:
@@ -72,28 +72,23 @@ def ladder_names() -> tuple[str, ...]:
         return DEFAULT_LADDER
     return tuple(str(name) for name in declared if str(name).strip())
 
-
 # The exercise shape lives in `_mdutil`, where the ledger that reports it per chapter also
 # reads it: one regex, one count of what an exercise line is.
 EXERCISE_RE = _mdutil.EXERCISE_RE
-
 
 H2_RE = re.compile(r"^## \d+\.(\d+)\s+(.+)$", re.MULTILINE)
 H3_RE = re.compile(r"^### \d+\.(\d+)\.(\d+)\s+", re.MULTILINE)
 TITLE_RE = re.compile(r"^#\s+(?:第\s*\d+\s*章\s*)?(.+)$", re.MULTILINE)
 FIGURE_CAPTION_RE = re.compile(r"^\*\*图\s*\d+-\d+[:：]", re.MULTILINE)
 
-
 def _title_chars(text: str) -> int:
     """Visible chapter title length after the chapter number, ignoring markup."""
     match = TITLE_RE.search(text)
     return len(match.group(1).strip()) if match else 0
 
-
 def _diagram_count(text: str) -> int:
     """Figure captions in one chapter file (numbered `图 N-M:` blocks)."""
     return len(FIGURE_CAPTION_RE.findall(text))
-
 
 def _max_section_coords(text: str) -> int:
     """Most source coordinates in the prose of one numbered section (tables/fences excluded)."""
@@ -116,7 +111,6 @@ def _max_section_coords(text: str) -> int:
         best = max(best, current)
     return best
 
-
 def _bare_diagrams(text: str) -> int:
     """Fenced box diagrams with several boxes but no relationship arrow/label.
 
@@ -136,14 +130,12 @@ def _bare_diagrams(text: str) -> int:
             count += 1
     return count
 
-
 # How long a chapter of *this* book runs is a property of its subject, not of the
 # toolchain: a band written for a short book judges a long one red forever, and widening
 # the global default only passes the next short book. So the book declares the pair in
 # `book.toml [quality] chapter_lines`, and `style.json [quality] min/max_chapter_lines`
 # is what a book that declares none falls back to — the report says which one judged it.
 DEFAULT_CHAPTER_LINES = (150, 450)
-
 
 def chapter_lines_band() -> tuple[int, int, bool]:
     """(floor, ceiling, declared?) for one body chapter's non-blank line count.
@@ -169,7 +161,6 @@ def chapter_lines_band() -> tuple[int, int, bool]:
         return (*fallback, False)
     return (floor, ceiling, True) if 0 < floor <= ceiling else (*fallback, False)
 
-
 def growth_limit_pct() -> float:
     """How much longer than its recorded count a body file may run, in percent.
 
@@ -179,13 +170,11 @@ def growth_limit_pct() -> float:
     """
     return float((_config.POLICY.get("quality") or {}).get("max_chapter_growth_pct", 10))
 
-
 # A line this long reads as a wall of characters rather than a sentence. The bounded
 # reading is the same one for every book, but the boundary is a property of the book's
 # typography, so `[toolchain] long_line_chars` decides it and this literal is only the
 # fallback a book that does not set the key gets.
 LONG_LINE_CHARS = 160
-
 
 def long_line_chars() -> int:
     """Chars above which a line counts as overlong (config first, declared fallback)."""
@@ -193,7 +182,6 @@ def long_line_chars() -> int:
         return int(_config.THRESHOLDS.get("long_line_chars", LONG_LINE_CHARS))
     except (TypeError, ValueError):  # a mistyped knob is not a reason to lose the report
         return LONG_LINE_CHARS
-
 
 def _measured_sentences(text: str) -> list[str]:
     """The sentences of the running prose, for the average-length reading.
@@ -207,7 +195,6 @@ def _measured_sentences(text: str) -> list[str]:
     """
     return _sentences.prose_sentences(text, min_chars=8)
 
-
 def _avg_sentence_limit(_quality: dict) -> float:
     """The one place a paragraph's average sentence length is judged too long.
 
@@ -215,7 +202,6 @@ def _avg_sentence_limit(_quality: dict) -> float:
     number; this gate reads it rather than keeping a second copy.
     """
     return float((_config.STYLE_POLICY.get("prose") or {}).get("avg_sentence_bad", 45))
-
 
 def _duplicate_limit() -> float:
     """The duplicated-sentence ceiling: `prose.dup_bad`, the score band's bad end.
@@ -225,7 +211,6 @@ def _duplicate_limit() -> float:
     different line and nothing said which one was meant.
     """
     return float((_config.STYLE_POLICY.get("prose") or {}).get("dup_bad", 20))
-
 
 def _duplicate_keys(sentences: list[str]) -> list[str]:
     """The key each sentence is deduplicated by; the same trim for every reading.
@@ -240,7 +225,6 @@ def _duplicate_keys(sentences: list[str]) -> list[str]:
         if len(key) > 20:
             keys.append(key)
     return keys
-
 
 def merged_duplicates() -> dict | None:
     """The duplicated-sentence reading of the merged document, or `None` if not built.
@@ -267,15 +251,12 @@ def merged_duplicates() -> dict | None:
         "duplicate_ratio": round(100 * repeated / max(1, len(counts)), 1),
     }
 
-
 reader_view_markers = book_claims.reader_view_markers
 template_line_reading = book_claims.template_line_reading
-
 
 def _prose_for_long_lines(line: str) -> bool:
     """Whether an overlong line is prose: the wrapper and this gate read one rule."""
     return _mdutil.long_line_prose(line, limit_chars=long_line_chars())
-
 
 NARRATIVE_SECTION_LABELS = (
     "机制总览",
@@ -284,7 +265,6 @@ NARRATIVE_SECTION_LABELS = (
     "经典设计与权衡",
     "深读要点",
 )
-
 
 def narrative_metrics(text: str) -> dict:
     """Narrative-vs-structure reading for one chapter file.
@@ -322,7 +302,6 @@ def narrative_metrics(text: str) -> dict:
         "narrative_ratio": round(narrative / max(1, total), 3) if total else 0.0,
     }
 
-
 def _mechanism_section_count(text: str) -> int:
     """Number of mechanism-first narrative headings present in one chapter file."""
     count = 0
@@ -332,7 +311,6 @@ def _mechanism_section_count(text: str) -> int:
         if any(label in line for label in NARRATIVE_SECTION_LABELS):
             count += 1
     return count
-
 
 def reviewer_readiness(report: dict, problems: Sequence[str] | None = None) -> dict:
     """Reviewer-readiness reading: narrative lead, mechanism sections and gate health."""
@@ -374,9 +352,7 @@ def reviewer_readiness(report: dict, problems: Sequence[str] | None = None) -> d
         },
     }
 
-
 FENCE_BLOCK_RE = re.compile(r"^```[^\n]*\n(.*?)\n```[ \t]*$", re.M | re.S)
-
 
 def _fence_bodies(text: str) -> list[str]:
     """Fenced block bodies long enough to be a source excerpt or a diagram."""
@@ -386,12 +362,10 @@ def _fence_bodies(text: str) -> list[str]:
         if len(match.group(1).strip()) >= 20
     ]
 
-
 def _duplicate_fences(text: str) -> int:
     """Excess identical fenced blocks inside one chapter file (same source excerpt twice)."""
     counts = Counter(_fence_bodies(text))
     return sum(count - 1 for count in counts.values() if count > 1)
-
 
 def _cross_chapter_duplicate_fences(blocks_by_file: dict[str, set[str]]) -> int:
     """Excess identical fenced blocks repeated in more than one chapter file."""
@@ -399,7 +373,6 @@ def _cross_chapter_duplicate_fences(blocks_by_file: dict[str, set[str]]) -> int:
     for block, files in blocks_by_file.items():
         owners.setdefault(block, set()).update(files)
     return sum(len(files) - 1 for files in owners.values() if len(files) > 1)
-
 
 def _outline_mechanism_stats() -> dict[str, dict]:
     """Per-chapter mechanism facts from the derived outline: entries, paths, steps, sinks."""
@@ -422,8 +395,13 @@ def _outline_mechanism_stats() -> dict[str, dict]:
             continue
         counts: dict[str, int] = {}
         sinks: set[str] = set()
+        summaries: list[str] = []
         paths = steps = 0
         clean_packages = {str(k): v for k, v in packages.items() if isinstance(v, dict)}
+        for info in clean_packages.values():
+            for cls in info.get("key_classes") or []:
+                if isinstance(cls, dict) and str(cls.get("summary") or "").strip():
+                    summaries.append(str(cls["summary"]))
         core_required = _core_method_demand(clean_packages)
         for info in clean_packages.values():
             for row in info.get("paths") or []:
@@ -437,7 +415,8 @@ def _outline_mechanism_stats() -> dict[str, dict]:
                     counts[entry] = counts.get(entry, 0) + 1
                 if sink:
                     sinks.add(sink)
-        if paths or core_required:
+        internal_edges, failure_count = quality_defects.chapter_expectations(clean_packages)
+        if paths or core_required or internal_edges or failure_count:
             ranked = sorted(counts.items(), key=lambda kv: (-kv[1], kv[0]))
             out[str(chapter.get("file") or "")] = {
                 "entries": [name for name, _count in ranked[:3]],
@@ -445,9 +424,12 @@ def _outline_mechanism_stats() -> dict[str, dict]:
                 "steps": steps,
                 "sinks": len(sinks),
                 "core_methods": core_required,
+                "internal_edges": internal_edges,
+                "failure_count": failure_count,
+                "unit_summaries": summaries,
+                "reference_packages": quality_defects.reference_packages(clean_packages),
             }
     return out
-
 
 def _mechanism_keyword_coverage(text: str, entries: list[str]) -> tuple[int, int]:
     """(covered, total): chapter mechanism entry names present in non-structural prose."""
@@ -467,9 +449,7 @@ def _mechanism_keyword_coverage(text: str, entries: list[str]) -> tuple[int, int
     covered = sum(1 for name in entries if name and name in joined)
     return covered, len(entries)
 
-
 CHAIN_ARROW_RE = re.compile(r"→|->")
-
 
 def _mechanism_chain_lines(text: str) -> int:
     """Prose lines that narrate an ordered call chain (two or more arrows outside fences/tables)."""
@@ -486,11 +466,9 @@ def _mechanism_chain_lines(text: str) -> int:
             count += 1
     return count
 
-
 def _fence_count(text: str) -> int:
     """Number of fenced blocks in one chapter file."""
     return sum(1 for line in text.splitlines() if line.lstrip().startswith("```")) // 2
-
 
 def _table_row_count(text: str) -> int:
     """Table body/header rows in one chapter file, separator rows excluded."""
@@ -503,7 +481,6 @@ def _table_row_count(text: str) -> int:
             continue
         count += 1
     return count
-
 
 def _shape_means(per_file: dict) -> dict:
     """Means over body chapters (``ch*`` files): the shape thresholds are book-level."""
@@ -520,7 +497,6 @@ def _shape_means(per_file: dict) -> dict:
         "fences": round(sum(int(row.get("fences") or 0) for row in body) / n, 2),
         "table_rows": round(sum(int(row.get("table_rows") or 0) for row in body) / n, 2),
     }
-
 
 def measure() -> dict:
     """Compute the metrics for the current manuscript."""
@@ -550,6 +526,14 @@ def measure() -> dict:
         for block in _fence_bodies(text):
             fence_files.setdefault(block, set()).add(name)
         chapter_mechanism = outline_stats.get(name) or {}
+        defects = quality_defects.chapter_defects(
+            text,
+            expected_edges=int(chapter_mechanism.get("internal_edges") or 0),
+            expected_failures=int(chapter_mechanism.get("failure_count") or 0),
+            unit_summaries=list(chapter_mechanism.get("unit_summaries") or []),
+            glossary_terms=terms,
+            expected_packages=chapter_mechanism.get("reference_packages") or [],
+        )
         covered, total = _mechanism_keyword_coverage(
             text, list(chapter_mechanism.get("entries") or [])
         )
@@ -605,6 +589,7 @@ def measure() -> dict:
             "h3": len(H3_RE.findall(text)),
             "fences": _fence_count(text),
             "table_rows": _table_row_count(text),
+            **defects,
         }
 
     duplicated = sum(1 for key, files in dup_index.items() if len(files) > 1)
@@ -652,6 +637,7 @@ def measure() -> dict:
             "template_line_ratio": template["template_line_ratio"],
             "cross_chapter_template_lines": template["cross_chapter_template_lines"],
             "shape": _shape_means(per_file),
+            "defects": quality_defects.totals(per_file),
         },
         "per_file": per_file,
         "merged": merged_duplicates(),
@@ -659,7 +645,6 @@ def measure() -> dict:
     }
     report["reviewer_readiness"] = reviewer_readiness(report, None)
     return report
-
 
 def _body_problems(body: dict, per_file: dict, ladder: Sequence[str], q: dict, check) -> None:
     """The per-chapter floors: coordinates, ladder, length, growth, tables, refs, terms."""
@@ -718,7 +703,6 @@ def _body_problems(body: dict, per_file: dict, ladder: Sequence[str], q: dict, c
         f"min {min(v['exercises'] for v in per_file.values())} < {floor}",
     )
 
-
 def _shape_problems(totals: dict, quality: dict, check) -> None:
     shape = totals.get("shape") or {}
     for label, key, bound, word in (
@@ -733,7 +717,6 @@ def _shape_problems(totals: dict, quality: dict, check) -> None:
         value = float(shape.get(bound) or 0.0)
         ok = value <= limit if word == ">" else value >= limit
         check(label, ok, f"mean {value} {word} {limit} per chapter")
-
 
 def failures(report: dict) -> list[str]:
     """Threshold checks from config.json -> [quality]."""
@@ -871,10 +854,13 @@ def failures(report: dict) -> list[str]:
         bare = sum(int(row.get("bare_diagrams") or 0) for row in body.values())
         check("bare_diagrams", bare <= max_bare, f"{bare} > {max_bare}")
     _shape_problems(totals, q, check)
+    defects = totals.get("defects") or {}
+    for label, key in quality_defects.GATE_DEFECT_LABELS:
+        value = int(defects.get(key) or 0)
+        check(label, value == 0, f"{value} 处")
     if body:
         _body_problems(body, per_file, ladder, q, check)
     return problems
-
 
 def record_growth_baseline(report: dict) -> int:
     """Write today's per-file non-blank line count as the growth ratchet's floor.
@@ -895,7 +881,6 @@ def record_growth_baseline(report: dict) -> int:
     )
     print(f"chapter-lines baseline updated: {len(files)} 个正文文件")
     return 0
-
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
@@ -971,7 +956,6 @@ def main(argv: list[str] | None = None) -> int:
     else:
         print("\n✅ 技术图书质量度量全部达标")
     return 0
-
 
 if __name__ == "__main__":
     sys.exit(_errors.run(main, sys.argv[1:]))

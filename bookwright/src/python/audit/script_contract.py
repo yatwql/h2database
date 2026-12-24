@@ -48,6 +48,8 @@ def scripts() -> list[str]:
         os.sep + "app" + os.sep + "keys.py",
         # architecture wiring checks split out of check_architecture.py
         os.sep + "audit" + os.sep + "arch_wiring.py",
+        # generated-chapter defect detectors used by book_quality
+        os.sep + "audit" + os.sep + "quality_defects.py",
         os.sep + "ingest" + os.sep + "languages" + os.sep,
         # chapter-body sections split out of chapters.py: pure helpers
         os.sep + "ingest" + os.sep + "api_sections.py",
@@ -56,15 +58,28 @@ def scripts() -> list[str]:
         # the chapter body those sections assemble into, driven by chapters.py
         os.sep + "ingest" + os.sep + "chapter_body.py",
         os.sep + "ingest" + os.sep + "chapter_sections.py",
+        os.sep + "ingest" + os.sep + "chapter_reading.py",
         # language-agnostic source model shared by plan/outline/body
         os.sep + "ingest" + os.sep + "source_model.py",
+        os.sep + "ingest" + os.sep + "source_activity.py",
+        os.sep + "ingest" + os.sep + "unit_summary_refs.py",
         # deterministic architecture figures built from the chapter's source facts
         os.sep + "ingest" + os.sep + "architecture.py",
         # whole-book overview section rendered into the first chapter
         os.sep + "ingest" + os.sep + "overview_sections.py",
         # chapter evidence context and classic-design analysis section
         os.sep + "ingest" + os.sep + "design_sections.py",
+        os.sep + "ingest" + os.sep + "design_bullets.py",
+        os.sep + "ingest" + os.sep + "design_evidence.py",
         os.sep + "ingest" + os.sep + "design_fallbacks.py",
+        os.sep + "ingest" + os.sep + "design_rationale.py",
+        os.sep + "ingest" + os.sep + "design_causal.py",
+        os.sep + "ingest" + os.sep + "design_comment_rationale.py",
+        os.sep + "ingest" + os.sep + "lead_terms.py",
+        os.sep + "ingest" + os.sep + "map_tables.py",
+        os.sep + "ingest" + os.sep + "narrative_layers.py",
+        os.sep + "ingest" + os.sep + "mechanism_body.py",
+        os.sep + "ingest" + os.sep + "mechanism_call_plan.py",
         os.sep + "ingest" + os.sep + "mechanism_dossier.py",
         os.sep + "ingest" + os.sep + "mechanism_facts.py",
         os.sep + "ingest" + os.sep + "narrative_plan.py",

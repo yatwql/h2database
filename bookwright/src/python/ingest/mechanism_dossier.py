@@ -16,6 +16,18 @@ import re
 from collections import defaultdict
 from collections.abc import Callable, Mapping
 
+from ingest import mechanism_body
+from ingest.mechanism_call_plan import (
+    _comment_note,
+    call_plan,
+    call_plan_steps,
+)
+from ingest.mechanism_call_plan import (
+    branch_sites as branch_sites,
+)
+from ingest.mechanism_call_plan import (
+    call_order as call_order,
+)
 from lib import write_checks
 
 MAX_DOSSIERS = 5
@@ -38,7 +50,7 @@ def _owner(symbol: str) -> str:
 
 
 def _step_rows(row: Mapping) -> list[dict]:
-    """Normalise one path's intermediate steps to `{call, anchor}` dicts."""
+    """Normalise path steps: declaration coordinate plus the call-site coordinate."""
     steps = row.get("steps")
     out: list[dict] = []
     if not isinstance(steps, (list, tuple)):
@@ -47,11 +59,24 @@ def _step_rows(row: Mapping) -> list[dict]:
         if not isinstance(item, Mapping):
             continue
         call = str(item.get("call") or "").strip()
-        anchor = item.get("anchor")
-        if not anchor and item.get("rel"):
-            anchor = f"{item.get('rel')}:{item.get('line') or 0}"
-        if call:
-            out.append({"call": call, "anchor": str(anchor or "")})
+        if not call:
+            continue
+        call_anchor = str(item.get("call_anchor") or item.get("anchor") or "").strip()
+        if not call_anchor and item.get("rel"):
+            call_anchor = f"{item.get('rel')}:{item.get('line') or 0}"
+        declaration = (
+            str(item.get("declaration_anchor") or "").strip()
+            or (
+                f"{item.get('decl_rel')}:{item.get('decl_line') or 0}"
+                if item.get("decl_rel")
+                else ""
+            )
+            or call_anchor
+        )
+        step = {"call": call, "anchor": declaration}
+        if call_anchor and call_anchor != declaration:
+            step["call_anchor"] = call_anchor
+        out.append(step)
     return out
 
 
@@ -202,8 +227,9 @@ def summarize_sinks(
     groups = sink_groups(sinks)
     if not groups:
         return ""
+    shown = max(1, int(max_owners))
     parts: list[str] = []
-    for row in groups[: max(1, int(max_owners))]:
+    for row in groups[:shown]:
         owner = str(row["owner"] or "")
         names = [str(name) for name in row["names"][: max(1, int(sample))]]
         anchor = str(row["anchors"][0]) if with_anchor and row["anchors"] else ""
@@ -216,10 +242,61 @@ def summarize_sinks(
         else:
             more = f"等 {row['count']} 个方法" if row["count"] > len(names) else ""
             parts.append(f"`{owner}` 的 {listed}{more}{suffix}")
-    hidden = len(groups) - min(len(groups), max(1, int(max_owners)))
-    if hidden > 0:
-        parts.append(f"另有 {hidden} 个实现单元")
+    hidden_groups = groups[shown:]
+    if hidden_groups:
+        hidden_sinks = sum(int(row["count"]) for row in hidden_groups)
+        parts.append(f"另有 {hidden_sinks} 个落点（{len(hidden_groups)} 个实现单元）")
     return "；".join(parts)
+
+
+def entry_count(item: Mapping) -> int:
+    """Total same-cluster entries the dossier grouped, including names past the row cap."""
+    names = [row for row in (item.get("entry_names") or []) if str(row or "").strip()]
+    entries = [row for row in (item.get("entries") or []) if row]
+    try:
+        declared = int(item.get("entry_count") or 0)
+    except (TypeError, ValueError):
+        declared = 0
+    return max(declared, len(names), len(entries))
+
+
+def distinct_path_rows(paths: list[dict], limit: int) -> list[dict]:
+    """One representative row per (entry, sink), preferring the direct call.
+
+    Inventories walk every call row, so the same entry/sink pair can appear through a
+    branch (longer chain) and through a direct call. Reader-facing tables list one row
+    per pair, choosing the shortest proved path, so hop counts match the direct source
+    call instead of the branch that happened to be discovered first.
+    """
+    best: dict[tuple[str, str], dict] = {}
+    for row in paths or []:
+        if not isinstance(row, Mapping):
+            continue
+        entry = str(row.get("entry") or "")
+        sink = str(row.get("sink") or "")
+        if not entry or not sink:
+            continue
+        key = (entry, sink)
+        current = best.get(key)
+        rank = (
+            int(row.get("hops") or 0),
+            len(row.get("steps") or []),
+            str(row.get("entry_anchor") or ""),
+            str(row.get("sink_anchor") or ""),
+        )
+        if current is None or rank < current["rank"]:
+            best[key] = {"rank": rank, "row": dict(row)}
+    rows = [item["row"] for item in best.values()]
+    rows.sort(
+        key=lambda row: (
+            -int(row.get("hops") or 0),
+            str(row.get("entry") or ""),
+            str(row.get("sink") or ""),
+            str(row.get("entry_anchor") or ""),
+            str(row.get("sink_anchor") or ""),
+        )
+    )
+    return rows[: max(0, int(limit))]
 
 
 def chains_of(item: Mapping) -> list[list[dict]]:
@@ -391,9 +468,10 @@ def _dossier_for_group(
         "key": top["name"],
         "entry": top["name"],
         "entry_anchor": top["anchor"],
+        "entry_count": len(entries),
         "entry_names": [item["name"] for item in entries],
         "entry_body": entry_body,
-        "body_analysis": analyze_body(entry_body, top["anchor"], limit=10),
+        "body_analysis": analyze_body(entry_body, top["anchor"], limit=10, change_limit=32),
         "state_changes": state_changes(entry_body),
         "entries": [
             {"name": i["name"], "anchor": i["anchor"], "paths": i["paths"], "hops": i["hops"]}
@@ -410,42 +488,7 @@ def _dossier_for_group(
     }
 
 
-CALL_ORDER_RE = re.compile(r"(?<![\w.])([A-Za-z_]\w*(?:\.[A-Za-z_]\w*)+)\s*\(")
-CALL_NOISE = frozenset({"time.Now", "time.Since", "os.Open", "strings.Join", "fmt.Errorf"})
-
-
-def _clean_source_lines(text: str) -> list[str]:
-    lines = []
-    for line in str(text).splitlines():
-        line = line.split("//", 1)[0]
-        line = re.sub(r"\"[^\"\n]*\"|'[^'\n]*'|`[^`\n]*`", "", line)
-        lines.append(line)
-    return lines
-
-
-def _commentless_lines(text: str) -> list[str]:
-    """Source lines with line comments removed but string literals kept intact."""
-    return [line.split("//", 1)[0] for line in str(text).splitlines()]
-
-
-def _calls_in(segment: str, out: list[str], limit: int) -> None:
-    for match in CALL_ORDER_RE.finditer(segment):
-        name = match.group(1)
-        if name in CALL_NOISE or name in out:
-            continue
-        out.append(name)
-        if len(out) >= limit:
-            return
-
-
-STATE_WRITE_RE = re.compile(
-    r"(?<![\w.])([A-Za-z_]\w*(?:(?:\.|->)[A-Za-z_]\w*|\[[^\]]+\])+)"
-    r"\s*(?:(?<![=!<>:])([+\-*/|&%^]?=(?![=>])|\+\+|--))"
-)
-STATE_CALL_RE = re.compile(
-    r"(?<![\w.])(append|delete|clear|close|free)\s*\(\s*"
-    r"([A-Za-z_]\w*(?:(?:\.|->)[A-Za-z_]\w*|\[[^\]]+\])+)"
-)
+_clean_source_lines = mechanism_body.clean_source_lines
 
 # Method names whose work is a core mechanism step (allocation, persistence, tree/split
 # invariants, transaction boundaries). The list is vocabulary for ranking, never a
@@ -540,293 +583,12 @@ def core_mechanism_rank(symbol: object, *, public: bool = True) -> int:
     return score + (1 if public else 0)
 
 
-def _state_changes_lines(text: str, *, limit: int = 8) -> list[dict]:
-    if not text:
-        return []
-    out: list[dict] = []
-    seen: set[tuple[str, str]] = set()
-    for lineno, line in enumerate(_clean_source_lines(text)):
-        for match in STATE_WRITE_RE.finditer(line):
-            target, op = match.group(1), match.group(2)
-            tail = line[match.end() :].strip().rstrip(";")
-            key = (target, op)
-            if key in seen:
-                continue
-            seen.add(key)
-            item = {"target": target, "operator": op, "line": lineno}
-            if tail and op not in ("++", "--"):
-                # The assignment's entire right-hand side is the fact a model needs;
-                # clipping it at a fixed width would drop the terminating call or value.
-                item["value"] = tail
-            out.append(item)
-            if len(out) >= limit:
-                return out
-        for match in STATE_CALL_RE.finditer(line):
-            target, call = match.group(2), match.group(1)
-            key = (target, call)
-            if key in seen:
-                continue
-            seen.add(key)
-            expression = line[match.start() :].strip().rstrip(";")
-            out.append(
-                {
-                    "target": target,
-                    "operator": call + "()",
-                    "value": expression,
-                    "line": lineno,
-                }
-            )
-            if len(out) >= limit:
-                return out
-    return out
+_state_changes_lines = mechanism_body.state_changes_lines
+state_changes = mechanism_body.state_changes
 
 
-def state_changes(text: str, *, limit: int = 8) -> list[dict]:
-    """Field/container writes observed in one method body, in source order.
-
-    Only dotted/indexed targets count as state: local-variable declarations are not
-    state facts, and equality checks are excluded by the operator lookbehind.
-    """
-    return [
-        {"target": row["target"], "operator": row["operator"]}
-        for row in _state_changes_lines(text, limit=limit)
-    ]
-
-
-CONTROL_RE = re.compile(r"^(?:else\s+if|else|if|switch|for|while)\b")
-DECL_RE = re.compile(r"^(?:pub(?:\([^)]*\))?\s+)?(?:func|fn|def|class|interface|struct)\b")
-
-
-def _call_plan_python(
-    lines: list[str],
-    limit: int,
-    record: Callable[[str, str, int, str], None],
-) -> list[dict]:
-    """Indentation-aware main/conditional call rows for a Python-like method body."""
-    conditions: list[dict] = []
-    def_index = next(
-        (index for index, line in enumerate(lines) if re.match(r"^\s*(?:async\s+)?def\b", line)),
-        None,
-    )
-    if def_index is None:
-        return conditions
-    def_indent = len(lines[def_index]) - len(lines[def_index].lstrip(" \t"))
-    base_indent: int | None = None
-    stack: list[tuple[int, str]] = []
-    control = re.compile(r"^(?:if|elif|else|for|while|try|except|with)\b")
-    for lineno in range(def_index + 1, len(lines)):
-        line = lines[lineno]
-        if not line.strip():
-            continue
-        indent = len(line) - len(line.lstrip(" \t"))
-        if base_indent is None:
-            if indent <= def_indent:
-                break
-            base_indent = indent
-        if indent < base_indent:
-            break
-        stack = [(level, cond) for level, cond in stack if level < indent]
-        stripped = line.strip()
-        match = control.match(stripped)
-        if match:
-            header, _sep, tail = stripped.partition(":")
-            keyword = match.group(0)
-            condition = (
-                re.sub(r"^(?:if|elif|else|for|while|try|except|with)\b", "", header).strip()
-                or keyword
-            )
-            record(header, "conditional", lineno, condition)
-            if tail.strip():
-                record(tail.strip(), "conditional", lineno, condition)
-            conditions.append({"line": lineno, "condition": condition, "keyword": keyword})
-            stack.append((indent, condition))
-            continue
-        active_condition = stack[-1][1] if stack else ""
-        bucket = "conditional" if (stack or indent > base_indent) else "main"
-        record(stripped, bucket, lineno, active_condition if bucket == "conditional" else "")
-    return conditions
-
-
-def _advance_pending(
-    pending: str,
-    pending_row: dict | None,
-    rest: str,
-    lineno: int,
-    depth: int,
-    base_depth: int,
-    active: list,
-    record,
-) -> tuple[str, dict | None, int]:
-    if rest.count("{"):
-        cont, _sep, body = rest.partition("{")
-        condition = " ".join(p for p in (pending, cont.strip()) if p)
-        if pending_row is not None:
-            pending_row["condition"] = condition
-        record(cont, "conditional", lineno, condition=condition)
-        if body:
-            record(body, "conditional", lineno, condition=condition)
-        depth += rest.count("{") - rest.count("}")
-        if depth > base_depth:
-            active.append((depth, condition))
-        return "", None, depth
-    condition = " ".join(p for p in (pending, rest.strip()) if p)
-    if pending_row is not None:
-        pending_row["condition"] = condition
-    record(rest, "conditional", lineno, condition=condition)
-    return ("", None, depth) if rest.rstrip().endswith(";") else (condition, pending_row, depth)
-
-
-def _advance_control(
-    head: str,
-    rest: str,
-    lineno: int,
-    depth: int,
-    base_depth: int,
-    active: list,
-    conditions: list,
-    record,
-) -> tuple[str, dict | None, int]:
-    m = re.match(r"^(else\s+if|else|if|switch|for|while)\b", head)
-    kw = (m.group(1) if m else head.split(None, 1)[0]).strip()
-    header, opens_brace, body = rest.partition("{")
-    raw = re.sub(r"^(?:else\s+if|else|if|switch|for|while)\b", "", header.strip()).strip()
-    cond = raw or kw
-    if kw in ("if", "else if", "switch"):
-        init_p, semi, cond_p = raw.rpartition(";")
-        if semi:
-            record(init_p, "main", lineno)
-            cond = cond_p.strip() or kw
-        record(cond, "conditional", lineno, condition=cond)
-    else:
-        record(raw, "conditional", lineno, condition=cond)
-    crow = {"line": lineno, "condition": cond, "keyword": kw} if cond else None
-    if crow:
-        conditions.append(crow)
-    if opens_brace:
-        if body:
-            record(body, "conditional", lineno, condition=cond)
-        depth += rest.count("{") - rest.count("}")
-        if depth > base_depth and cond:
-            active.append((depth, cond))
-        return "", None, depth
-    return ("", None, depth) if rest.rstrip().endswith(";") else (cond, crow, depth)
-
-
-def _scan_braced_call_plan(lines: list[str], conditions: list[dict], record) -> None:
-    depth = 0
-    base_depth = 0
-    inner = False
-    in_header = False
-    active: list[tuple[int, str]] = []
-    pending = ""
-    pending_row: dict | None = None
-    for lineno, line in enumerate(lines):
-        if not line.strip():
-            continue
-        index = 0
-        while index < len(line) and line[index] in " \t}":
-            if line[index] == "}":
-                depth = max(base_depth - 1 if inner else 0, depth - 1)
-            index += 1
-        active = [(level, cond) for level, cond in active if level <= depth]
-        rest = line[index:]
-        head = rest.strip()
-        if not inner:
-            if not in_header:
-                in_header = True
-            opens = rest.count("{")
-            if opens:
-                depth += opens - rest.count("}")
-                base_depth = depth
-                inner = True
-            continue
-        top = depth <= base_depth
-        if pending:
-            pending, pending_row, depth = _advance_pending(
-                pending, pending_row, rest, lineno, depth, base_depth, active, record
-            )
-            continue
-        if top and CONTROL_RE.match(head):
-            pending, pending_row, depth = _advance_control(
-                head, rest, lineno, depth, base_depth, active, conditions, record
-            )
-            continue
-        current = active[-1][1] if active else ""
-        record(rest, "main" if top else "conditional", lineno, condition=current)
-        depth += rest.count("{") - rest.count("}")
-
-
-def call_plan_steps(text: str, *, limit: int = 8) -> dict:
-    """Method-body calls with their line offset and control context.
-
-    Calls evaluated on the top-level statement path (including an ``if``/``switch``
-    initializer before the condition) are main steps. Calls inside a condition, a loop
-    header or any nested block are conditional/failure steps and carry the condition
-    text that gates them; mutually exclusive branches are never flattened into a linear
-    main sequence. Braced (Go/Java/C/Rust) and indentation (Python) bodies share the
-    same classification contract.
-    """
-    main: list[dict] = []
-    conditional: list[dict] = []
-    conditions: list[dict] = []
-    if not text:
-        return {"main": main, "conditional": conditional, "conditions": conditions}
-    lines = _clean_source_lines(text)
-    seen: dict[str, set[str]] = {"main": set(), "conditional": set()}
-
-    def record(segment: str, bucket: str, lineno: int, condition: str = "") -> None:
-        names: list[str] = []
-        _calls_in(segment, names, max(1, int(limit)))
-        rows = main if bucket == "main" else conditional
-        for name in names:
-            if name in seen[bucket]:
-                continue
-            seen[bucket].add(name)
-            row = {"call": name, "line": lineno, "phase": bucket}
-            if condition:
-                row["condition"] = condition
-            rows.append(row)
-            if len(rows) >= max(1, int(limit)) * 2:
-                break
-
-    first = next((line.strip() for line in lines if line.strip()), "")
-    python_like = bool(re.match(r"^(?:async\s+)?def\b", first)) or (
-        first.endswith(":") and not any("{" in line or "}" in line for line in lines)
-    )
-    if python_like:
-        conditions.extend(_call_plan_python(lines, limit, record))
-        return {"main": main, "conditional": conditional, "conditions": conditions}
-
-    _scan_braced_call_plan(lines, conditions, record)
-    return {"main": main, "conditional": conditional, "conditions": conditions}
-
-
-def call_plan(text: str, *, limit: int = 8) -> dict[str, list[str]]:
-    """Method-body calls split by control context: main vs conditional/failure.
-
-    Only calls evaluated on the top-level statement path (including an ``if``
-    initializer before the branch) are main calls. Calls inside any nested block —
-    error handlers such as ``tx.rollback`` or StrictMode-only checks — are collected
-    separately and never rendered as linear main-path steps.
-    """
-    steps = call_plan_steps(text, limit=limit)
-    return {
-        "main": [row["call"] for row in steps["main"]],
-        "conditional": [row["call"] for row in steps["conditional"]],
-    }
-
-
-def call_order(text: str, *, limit: int = 8) -> list[str]:
-    """Backward-compatible main-path call order (conditional branches excluded)."""
-    return call_plan(text, limit=limit)["main"]
-
-
-def _offset_anchor(anchor: object, offset: int) -> str:
-    """Move a declaration anchor forward by ``offset`` lines, or '' when not derivable."""
-    rel, sep, line = str(anchor or "").rpartition(":")
-    if not sep or not rel or not line.isdigit():
-        return ""
-    return f"{rel}:{max(1, int(line) + max(0, int(offset)))}"
+_offset_anchor = mechanism_body.offset_anchor
+step_label = mechanism_body.step_label
 
 
 def _method_inputs(text: str) -> tuple[list[str], list[str]]:
@@ -854,11 +616,13 @@ def _method_inputs(text: str) -> tuple[list[str], list[str]]:
         if candidate and candidate not in params and candidate not in {"self", "this", "_"}:
             params.append(candidate)
     changes = {row["target"] for row in _state_changes_lines(text, limit=12)}
+    bound = mechanism_body.bound_roots(lines, header, params)
     fields: list[str] = []
     for line in lines:
         for match in re.finditer(r"\b[A-Za-z_]\w*(?:\.[A-Za-z_]\w*)+\b", line):
             found = match.group(0)
-            if found in changes or line[match.end() : match.end() + 1] == "(":
+            root = found.split(".", 1)[0]
+            if root not in bound or found in changes or line[match.end() : match.end() + 1] == "(":
                 continue
             if found not in fields:
                 fields.append(found)
@@ -869,31 +633,53 @@ def _method_inputs(text: str) -> tuple[list[str], list[str]]:
     return params[:6], fields[:6]
 
 
-def analyze_body(text: str, anchor: object = "", *, limit: int = 8) -> dict:
+def analyze_body(
+    text: str, anchor: object = "", *, limit: int = 8, change_limit: int | None = None
+) -> dict:
     """Structured step analysis of one method body for narrative and figures.
 
     Every event carries the absolute source anchor derived by adding its line offset from
-    the declaration anchor; no event falls back to the entry line.
+    the declaration anchor; no event falls back to the entry line. ``changes_total`` keeps
+    the complete state-write count when ``change_limit`` caps the emitted rows.
     """
     plan = call_plan_steps(text, limit=limit)
-    changes = _state_changes_lines(text, limit=limit)
+    changes, changes_total = mechanism_body.state_changes_rows(
+        text, limit=limit if change_limit is None else change_limit
+    )
     lines = _clean_source_lines(text)
-    raw_lines = _commentless_lines(text)
+    raw_lines = str(text).splitlines()
     loops = [
-        {"line": index, "anchor": _offset_anchor(anchor, index), "text": line.strip()}
-        for index, line in enumerate(lines)
-        if re.match(r"^\s*(?:for|while)\b", line)
+        {
+            "line": int(row.get("line") or 0),
+            "anchor": _offset_anchor(anchor, int(row.get("line") or 0)),
+            "text": str(row.get("condition") or ""),
+            "condition": str(row.get("condition") or ""),
+            "keyword": str(row.get("keyword") or ""),
+        }
+        for row in plan.get("loops") or []
+        if isinstance(row, Mapping)
     ]
-    errors = [
-        {"line": index, "anchor": _offset_anchor(anchor, index), "text": line.strip()}
-        for index, line in enumerate(raw_lines)
-        if re.search(r"\b(?:return\s+[^;\n]*(?:err|error|false)|panic|raise|throw)", line, re.I)
-    ]
+    if not loops:
+        loops = [
+            {"line": index, "anchor": _offset_anchor(anchor, index), "text": line.strip()}
+            for index, line in enumerate(lines)
+            if re.match(r"^\s*(?:for|while)\b", line)
+        ]
+    errors = mechanism_body.failure_rows(text, anchor)
     params, fields = _method_inputs(text)
-    for row in plan["main"] + plan["conditional"]:
-        row["anchor"] = _offset_anchor(anchor, int(row.get("line") or 0))
-    for row in plan["conditions"]:
-        row["anchor"] = _offset_anchor(anchor, int(row.get("line") or 0))
+    plan_rows = (
+        plan["main"]
+        + plan["conditional"]
+        + plan["deferred"]
+        + plan["conditions"]
+        + list(plan.get("loops") or [])
+    )
+    for row in plan_rows:
+        line = int(row.get("line") or 0)
+        row.setdefault("anchor", _offset_anchor(anchor, line))
+        note = _comment_note(raw_lines, line)
+        if note:
+            row["note"] = note
     for row in changes:
         row["line"] = int(row.get("line") or 0)
         row["anchor"] = _offset_anchor(anchor, row["line"])
@@ -901,8 +687,11 @@ def analyze_body(text: str, anchor: object = "", *, limit: int = 8) -> dict:
         "source_anchor": str(anchor or ""),
         "main": plan["main"],
         "conditional": plan["conditional"],
+        "deferred": plan.get("deferred") or [],
         "conditions": plan["conditions"],
         "changes": changes,
+        "changes_total": changes_total,
+        "changes_omitted": max(0, changes_total - len(changes)),
         "loops": loops,
         "errors": errors,
         "inputs": params,
@@ -946,7 +735,7 @@ def format_mechanisms(mechanisms: list[dict]) -> str:
     parts: list[str] = []
     for item in mechanisms:
         chain = "→".join(
-            f"`{step['call']}`（{step['anchor']}）"
+            mechanism_body.step_label(step, anchor=True)
             for step in (item.get("flow") or [])
             if step.get("call")
         )
@@ -965,7 +754,7 @@ def format_mechanisms(mechanisms: list[dict]) -> str:
             strict=False,
         ):
             steps_text = "→".join(
-                f"`{step.get('call')}`（{step.get('anchor')}）"
+                mechanism_body.step_label(step, anchor=True)
                 for step in row_chain
                 if step.get("call")
             )

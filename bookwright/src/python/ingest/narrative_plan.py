@@ -10,14 +10,26 @@ stop assembling prose directly from package statistics.
 
 from __future__ import annotations
 
+import re
 from collections.abc import Mapping
 
 from ingest import mechanism_dossier, outline, source_model
-from lib import _config, _excerpt
+from ingest.narrative_layers import (
+    EXTERNAL_DEP_GROUP,
+    INBOUND_DEP_GROUP,
+    _anchor,
+    _in_scope,
+    _layers_diagram,
+    _path_anchor,
+    _scope_files,
+    _tpl,
+)
+from lib import _excerpt
 
 MAX_UNITS = 8
 MAX_FLOW_CALLS = 12
 MAX_MECHANISMS = 3
+OUT_OF_CHAPTER_GROUPS = frozenset((EXTERNAL_DEP_GROUP, INBOUND_DEP_GROUP))
 
 
 def _int(value: object, default: int = 0) -> int:
@@ -25,37 +37,6 @@ def _int(value: object, default: int = 0) -> int:
         return int(value)  # type: ignore[arg-type]
     except (TypeError, ValueError):
         return default
-
-
-def _tpl(key: str, fallback: str, **facts: str) -> str:
-    """Diagram title/caption pattern from templates.toml, or the built-in fallback."""
-    try:
-        raw = str(_config.templates().get(key) or fallback)
-    except (AttributeError, KeyError, OSError, TypeError, ValueError):
-        raw = fallback
-    try:
-        return raw.format(**facts)
-    except (KeyError, ValueError):
-        return fallback.format(**facts)
-
-
-def _role_label(info: Mapping) -> str:
-    explicit = str(info.get("role_label") or "").strip()
-    if explicit:
-        return explicit
-    role = str(info.get("role") or "module")
-    try:
-        return source_model.role_label(role)
-    except (AttributeError, KeyError, ValueError):
-        return role
-
-
-def _anchor(rel: object, line: object) -> str:
-    path = str(rel or "").replace("\\", "/").strip()
-    if not path or path == ".":
-        return ""
-    lineno = _int(line)
-    return f"{path}:{lineno}" if lineno > 0 else path
 
 
 def _normalise_path(row: Mapping) -> dict:
@@ -93,176 +74,8 @@ def _unit_anchor(unit: Mapping) -> str:
     return rel
 
 
-def _scope_files(info: Mapping) -> set[str] | None:
-    """Files named by a unit-split chapter package (None means the whole package)."""
-    scoped = {
-        str(rel).replace("\\", "/")
-        for rel in (info.get("selected_files") or [])
-        if str(rel).strip()
-    }
-    return scoped or None
-
-
-def _in_scope(rel: object, scope: set[str] | None) -> bool:
-    if scope is None:
-        return True
-    path = str(rel or "").replace("\\", "/")
-    if not path:
-        return False
-    return path in scope or path.rsplit("/", 1)[-1] in {item.rsplit("/", 1)[-1] for item in scope}
-
-
-def _package_nodes(packages: Mapping[str, Mapping]) -> list[dict]:
-    nodes: list[dict] = []
-    for name, info in sorted(packages.items()):
-        clean = info if isinstance(info, Mapping) else {}
-        scope = _scope_files(clean)
-        detail = f"{_int(clean.get('files'))} 文件 · {_int(clean.get('lines')):,} 行"
-        selected_lines = _int(clean.get("selected_lines"))
-        if selected_lines > 0:
-            detail += f"（本章 {selected_lines:,} 行）"
-        classes = [
-            str(unit.get("name"))
-            for unit in (clean.get("key_classes") or clean.get("unit_surface") or [])
-            if isinstance(unit, Mapping)
-            and str(unit.get("name") or "")
-            and unit.get("kind") != "const"
-            and _in_scope(unit.get("rel") or unit.get("file"), scope)
-        ][:3]
-        if classes:
-            detail += " · 核心：" + "、".join(classes)
-        nodes.append(
-            {
-                "id": f"pkg:{name}",
-                "label": str(name),
-                "kind": "package",
-                "group": _role_label(clean),
-                "detail": detail,
-                "anchor": _anchor(clean.get("path"), 0),
-            }
-        )
-    return nodes
-
-
-def _path_anchor(row: Mapping, *fields: str) -> str:
-    """First real source coordinate carried by a path-step row, or ''."""
-    for field in fields:
-        value = row.get(field)
-        if value:
-            text = str(value).strip()
-            if ":" in text:
-                rel, _sep, line = text.rpartition(":")
-                if rel and line.isdigit() and int(line) > 0:
-                    return text
-    return _anchor(row.get("rel"), row.get("line"))
-
-
 def _step_call(step: Mapping) -> str:
     return str(step.get("call") or "").strip()
-
-
-def _package_of_file(rel: object, packages: Mapping[str, Mapping]) -> str:
-    path = str(rel or "").replace("\\", "/").lstrip("./")
-    if not path:
-        return ""
-    best = ""
-    best_len = -1
-    for name, info in packages.items():
-        base = str((info or {}).get("path") or "").replace("\\", "/").strip("./")
-        if base in ("", "."):
-            if best_len < 0:
-                best, best_len = str(name), 0
-            continue
-        if path == base or path.startswith(base.rstrip("/") + "/"):
-            if len(base) > best_len:
-                best, best_len = str(name), len(base)
-    return best
-
-
-def _cross_package_anchors(
-    packages: Mapping[str, Mapping], paths: list[dict] | None
-) -> dict[tuple[str, str], str]:
-    cross_anchors: dict[tuple[str, str], str] = {}
-    extra = list(paths or [])
-    package_paths: list[tuple[str, Mapping]] = []
-    for pkg, info in sorted(packages.items()):
-        clean = info if isinstance(info, Mapping) else {}
-        package_paths.extend(
-            (str(pkg), r) for r in (clean.get("paths") or []) if isinstance(r, Mapping)
-        )
-        package_paths.extend(
-            (str(pkg), r)
-            for r in extra
-            if isinstance(r, Mapping) and str(r.get("package") or "") == str(pkg)
-        )
-    for source, row in package_paths:
-        if str(row.get("broken_at") or "").strip():
-            continue
-        target = _package_of_file(row.get("sink_rel"), packages)
-        if not target or target == source or target not in packages:
-            continue
-        for step in reversed([dict(s) for s in (row.get("steps") or []) if isinstance(s, Mapping)]):
-            anchor = _path_anchor(step, "anchor")
-            if anchor:
-                cross_anchors.setdefault((source, target), anchor)
-                break
-    return cross_anchors
-
-
-def _layers_diagram(
-    packages: Mapping[str, Mapping], paths: list[dict] | None = None
-) -> dict | None:
-    if not packages:
-        return None
-    nodes = _package_nodes(packages)
-    node_anchors = {
-        str(node["id"]).split(":", 1)[-1]: str(node.get("anchor") or "") for node in nodes
-    }
-    cross_anchors = _cross_package_anchors(packages, paths)
-    profiles = source_model.dependency_profiles(dict(packages))
-    edges: list[dict] = []
-    for source in sorted(packages):
-        profile = profiles.get(source) or {}
-        for row in profile.get("internal_dependencies") or []:
-            target = str(row.get("target") or "")
-            if not target or target not in packages or target == source:
-                continue
-            anchor = cross_anchors.get((source, target)) or node_anchors.get(source, "")
-            edges.append(
-                {
-                    "from": f"pkg:{source}",
-                    "to": f"pkg:{target}",
-                    "kind": "dependency",
-                    "label": str(_int(row.get("weight"))),
-                    "anchor": anchor,
-                }
-            )
-    edges.sort(key=lambda edge: (edge["from"], edge["to"], edge["anchor"]))
-    single = len(nodes) == 1 and not edges
-    return {
-        "kind": "layers",
-        "title": (
-            _tpl("diagram_layers_single_title", "单包职责与核心类型")
-            if single
-            else _tpl("diagram_layers_title", "模块分层与依赖方向")
-        ),
-        "caption": (
-            _tpl("diagram_layers_single_caption", "标注单包职责与核心类型")
-            if single
-            else _tpl("diagram_layers_caption", "标注模块分层与依赖方向")
-        ),
-        "nodes": nodes,
-        "edges": edges,
-        "legend": (
-            ["卡片列出单包职责与核心类型"]
-            if single
-            else ["分组框为职责层", "箭头为项目内包依赖（数字为引用次数）"]
-        ),
-        "evidence": sorted(
-            {node["anchor"] for node in nodes if node["anchor"]}
-            | {anchor for anchor in cross_anchors.values() if anchor}
-        ),
-    }
 
 
 def _substantive_pairs(
@@ -351,6 +164,9 @@ def _owner_at_anchor(units: list[dict], anchor: str) -> str:
             )
         ):
             continue
+        unit_line, unit_lines = _int(unit.get("line")), _int(unit.get("lines"))
+        if unit_line > 0 and unit_lines > 0 and not (unit_line <= line < unit_line + unit_lines):
+            continue
         raw_lines = unit.get("api_lines")
         api_lines: dict = raw_lines if isinstance(raw_lines, dict) else {}
         for raw in api_lines.values():
@@ -364,15 +180,89 @@ def _owner_at_anchor(units: list[dict], anchor: str) -> str:
     return best_owner
 
 
+def _field_type_refs(package: str, units: list[dict]) -> dict[str, dict]:
+    """Type names referenced by unit fields, with the field declaration anchor."""
+    builtin = {
+        "any",
+        "bool",
+        "byte",
+        "chan",
+        "complex64",
+        "complex128",
+        "error",
+        "float32",
+        "float64",
+        "func",
+        "int",
+        "int8",
+        "int16",
+        "int32",
+        "int64",
+        "interface",
+        "map",
+        "rune",
+        "string",
+        "struct",
+        "uint",
+        "uint8",
+        "uint16",
+        "uint32",
+        "uint64",
+        "uintptr",
+    }
+    refs: dict[str, dict] = {}
+    for unit in units:
+        owner = str(unit.get("name") or "")
+        rel = str(unit.get("rel") or unit.get("file") or "").replace("\\", "/")
+        if not owner or not rel:
+            continue
+        for field in unit.get("fields") or []:
+            if not isinstance(field, Mapping):
+                continue
+            field_name = str(field.get("name") or "")
+            field_type = str(field.get("type") or "")
+            for token in re.findall(r"[A-Za-z_]\w*", field_type):
+                if token in builtin or not token[:1].isupper():
+                    continue
+                refs.setdefault(
+                    token,
+                    {
+                        "package": package,
+                        "owner": owner,
+                        "field": field_name,
+                        "anchor": _anchor(rel, field.get("line")),
+                    },
+                )
+    return refs
+
+
+def _related_owner(symbol: str, related: Mapping[str, Mapping] | None) -> str:
+    if not related:
+        return ""
+    parts = [part for part in str(symbol or "").split(".") if part]
+    for part in parts[:-1]:
+        if part in related:
+            return part
+    return ""
+
+
 def _structure_edges(
     package: str,
     clean: Mapping,
     extra_paths: list[dict],
     units: list[dict],
+    related_types: Mapping[str, Mapping] | None = None,
 ) -> list[dict]:
     names = {str(unit.get("name") or "") for unit in units if str(unit.get("name") or "")}
+    related = {name: row for name, row in (related_types or {}).items() if name not in names}
     method_owners = _unique_method_owners(units)
-    rows = [_normalise_path(row) for row in (clean.get("paths") or []) if isinstance(row, Mapping)]
+    scope = _scope_files(clean)
+    rows = [
+        _normalise_path(row)
+        for row in (clean.get("paths") or [])
+        if isinstance(row, Mapping)
+        and _in_scope(row.get("entry_rel") or row.get("entry_file"), scope)
+    ]
     rows.extend(
         row
         for row in extra_paths
@@ -395,12 +285,20 @@ def _structure_edges(
             call = _step_call(step)
             if not call:
                 continue
-            callee = _owner_of_symbol(
-                call, units, names, method_owners, rel=step.get("rel"), line=step.get("line")
+            related_callee = _related_owner(call, related)
+            callee = related_callee or _owner_of_symbol(
+                call,
+                units,
+                names,
+                method_owners,
+                rel=step.get("decl_rel") or step.get("rel"),
+                line=step.get("decl_line") or step.get("line"),
             )
             if not callee and index == len(steps) - 1:
-                callee = _owner_of_symbol(
-                    str(row.get("sink") or call),
+                sink = str(row.get("sink") or call)
+                related_callee = _related_owner(sink, related)
+                callee = related_callee or _owner_of_symbol(
+                    sink,
                     units,
                     names,
                     method_owners,
@@ -430,14 +328,16 @@ def _structure_edges(
                     and not anchor_rel.endswith("/" + owner_rel)
                 ):
                     caller = ""
-            if caller and callee and caller != callee and ":" in anchor:
+            edge_rel = anchor.rpartition(":")[0]
+            in_scope_anchor = scope is None or _in_scope(edge_rel, scope)
+            if caller and callee and caller != callee and ":" in anchor and in_scope_anchor:
                 key = (caller, callee)
                 if key not in edges:
                     edges[key] = {
                         "from": f"type:{package}:{caller}",
                         "to": f"type:{package}:{callee}",
                         "kind": "calls",
-                        "label": "调用",
+                        "label": "字段调用" if related_callee else "调用",
                         "anchor": anchor,
                     }
             if callee:
@@ -451,6 +351,7 @@ def _structure_diagram(
     extra = [_normalise_path(row) for row in (paths or []) if isinstance(row, Mapping)]
     units_by_package: dict[str, list[dict]] = {}
     edges_all: list[dict] = []
+    related_by_package: dict[str, dict[str, dict]] = {}
     for package, info in sorted(packages.items()):
         clean: dict = dict(info) if isinstance(info, Mapping) else {}
         scope = _scope_files(clean)
@@ -462,7 +363,9 @@ def _structure_diagram(
             and _in_scope(unit.get("rel") or unit.get("file"), scope)
         ]
         units_by_package[str(package)] = units
-        edges_all.extend(_structure_edges(str(package), clean, extra, units))
+        related = _field_type_refs(str(package), units)
+        related_by_package[str(package)] = related
+        edges_all.extend(_structure_edges(str(package), clean, extra, units, related))
     ranked = [
         (package, unit)
         for package in sorted(units_by_package)
@@ -527,6 +430,32 @@ def _structure_diagram(
                 "anchor": _unit_anchor(unit),
             }
         )
+    used_related: list[tuple[str, str]] = []
+    for edge in edges_all:
+        for node_id in (edge["from"], edge["to"]):
+            parts = str(node_id).split(":", 2)
+            if len(parts) != 3 or parts[0] != "type":
+                continue
+            package, name = parts[1], parts[2]
+            if (package, name) in ids:
+                continue
+            if name in related_by_package.get(package, {}):
+                used_related.append((package, name))
+    for package, name in dict.fromkeys(used_related):
+        ref = related_by_package.get(package, {}).get(name) or {}
+        node_id = f"type:{package}:{name}"
+        ids[(package, name)] = node_id
+        nodes.append(
+            {
+                "id": node_id,
+                "label": name,
+                "kind": "type",
+                "group": package,
+                "detail": f"字段 `{ref.get('field') or name}` 的类型引用",
+                "anchor": str(ref.get("anchor") or ""),
+                "reference": True,
+            }
+        )
     valid_ids = set(ids.values())
     edges = [
         edge
@@ -540,7 +469,11 @@ def _structure_diagram(
         "caption": _tpl("diagram_structure_caption", "梳理核心类型与协作关系"),
         "nodes": nodes,
         "edges": edges[:MAX_UNITS],
-        "legend": ["分组为所属包", "节点为真实类型/函数", "箭头为可证源码调用点"],
+        "legend": [
+            "分组为所属包",
+            "节点为真实类型/函数；字段引用节点标记为字段类型引用",
+            "箭头为可证源码调用点",
+        ],
         "evidence": sorted(
             {node["anchor"] for node in nodes if node["anchor"]}
             | {edge["anchor"] for edge in edges if edge["anchor"]}
@@ -554,7 +487,7 @@ def _chain_anchor_map(item: Mapping, entry: str) -> dict[str, str]:
     for chain in mechanism_dossier.chains_of(item):
         for index, step in enumerate(chain):
             call = str(step.get("call") or "")
-            anchor = str(step.get("anchor") or "")
+            anchor = str(step.get("call_anchor") or step.get("anchor") or "")
             if not call or not anchor:
                 continue
             if index == 0 and call == entry:
@@ -594,12 +527,8 @@ def _flow_diagram(item: Mapping | None) -> dict | None:
     main_rows = [dict(row) for row in (analysis.get("main") or []) if isinstance(row, Mapping)]
     # Without a resolved body analysis, do not turn a path sample into a linear main
     # sequence: chain rows carry no branch context and may end at a declaration anchor.
-    main_rows = [row for row in main_rows if row.get("call")][:MAX_FLOW_CALLS]
-    conditional_rows = [
-        dict(row)
-        for row in (analysis.get("conditional") or [])
-        if isinstance(row, Mapping) and row.get("call")
-    ][:MAX_FLOW_CALLS]
+    main_rows = [row for row in main_rows if row.get("call")][: MAX_FLOW_CALLS * 2]
+    branch_nodes, _nested = mechanism_dossier.branch_sites(analysis)
     nodes: list[dict] = [
         {
             "id": f"call:{entry}",
@@ -611,7 +540,7 @@ def _flow_diagram(item: Mapping | None) -> dict | None:
         }
     ]
     edges: list[dict] = []
-    if not main_rows and not conditional_rows:
+    if not main_rows and not branch_nodes:
         # No body excerpt: draw only the chapter's recorded path samples (entry -> sink),
         # never an invented linear main sequence from chain rows.
         sample_rows = [dict(row) for row in (item.get("paths") or []) if isinstance(row, Mapping)]
@@ -654,17 +583,66 @@ def _flow_diagram(item: Mapping | None) -> dict | None:
                 }
             )
     previous = f"call:{entry}"
-    for index, row in enumerate(main_rows, start=1):
+    step_no = 0
+    main_index = 0
+    cursor = 0
+    while cursor < len(main_rows):
+        row = main_rows[cursor]
+        arguments: list[dict] = []
+        if row.get("argument"):
+            arguments = [row]
+            cursor += 1
+        else:
+            follow = cursor + 1
+            while (
+                follow < len(main_rows)
+                and main_rows[follow].get("argument")
+                and main_rows[follow].get("line") == row.get("line")
+            ):
+                arguments.append(main_rows[follow])
+                follow += 1
+            cursor = follow
+        # Go evaluates arguments before entering the call, so render each argument
+        # node ahead of its call and never give it a sequential step number.
+        for arg in arguments:
+            call = str(arg.get("call") or "")
+            anchor = _flow_step_anchor(arg, call, chain_anchors, entry_anchor)
+            main_index += 1
+            node_id = f"call:main:{main_index}:{call}"
+            nodes.append(
+                {
+                    "id": node_id,
+                    "label": call,
+                    "kind": "main",
+                    "group": "可证主干",
+                    "detail": "实参求值",
+                    "anchor": anchor,
+                }
+            )
+            edges.append(
+                {
+                    "from": previous,
+                    "to": node_id,
+                    "kind": "main",
+                    "label": "实参求值",
+                    "anchor": anchor,
+                }
+            )
+            previous = node_id
+        if row.get("argument"):
+            continue
         call = str(row.get("call") or "")
         anchor = _flow_step_anchor(row, call, chain_anchors, entry_anchor)
-        node_id = f"call:main:{index}:{call}"
+        step_no += 1
+        main_index += 1
+        node_id = f"call:main:{main_index}:{call}"
         nodes.append(
             {
                 "id": node_id,
                 "label": call,
                 "kind": "main",
                 "group": "可证主干",
-                "detail": f"第 {index} 步",
+                "detail": f"第 {step_no} 步",
                 "anchor": anchor,
             }
         )
@@ -678,16 +656,29 @@ def _flow_diagram(item: Mapping | None) -> dict | None:
             }
         )
         previous = node_id
-    for index, row in enumerate(conditional_rows, start=1):
-        call = str(row.get("call") or "")
-        anchor = _flow_step_anchor(row, call, chain_anchors, entry_anchor)
-        condition = str(row.get("condition") or "").strip()
-        detail = f"仅条件或失败路径进入：{condition}" if condition else "仅条件或失败路径进入"
-        node_id = f"call:conditional:{index}:{call}"
+    for index, site in enumerate(branch_nodes, start=1):
+        condition = " ".join(str(site.get("condition") or "").split())
+        calls = [
+            dict(call_row)
+            for call_row in (site.get("calls") or [])
+            if isinstance(call_row, Mapping) and str(call_row.get("call") or "")
+        ]
+        first_call = calls[0] if calls else {}
+        label = str(first_call.get("call") or condition or "分支")
+        anchor = str(first_call.get("anchor") or site.get("anchor") or "")
+        if condition:
+            detail = f"仅条件或失败路径进入：{condition}"
+        else:
+            detail = "仅条件或失败路径进入"
+        if len(calls) > 1:
+            detail += "；调用 " + "、".join(f"`{row['call']}`" for row in calls)
+        elif not calls:
+            detail = "仅条件路径进入（无调用）" + (f"：{condition}" if condition else "")
+        node_id = f"call:conditional:{index}:{label}"
         nodes.append(
             {
                 "id": node_id,
-                "label": call,
+                "label": label,
                 "kind": "conditional",
                 "group": "条件/失败分支",
                 "detail": detail,
@@ -703,6 +694,35 @@ def _flow_diagram(item: Mapping | None) -> dict | None:
                 "anchor": anchor,
             }
         )
+    loop_calls = [
+        dict(row)
+        for row in (analysis.get("conditional") or [])
+        if isinstance(row, Mapping) and row.get("loop") and str(row.get("call") or "")
+    ]
+    for index, row in enumerate(loop_calls, start=1):
+        call = str(row.get("call") or "")
+        anchor = _flow_step_anchor(row, call, chain_anchors, entry_anchor)
+        node_id = f"call:loop:{index}:{call}"
+        nodes.append(
+            {
+                "id": node_id,
+                "label": call,
+                "kind": "loop",
+                "group": "循环",
+                "detail": "循环内调用（不进入主干）",
+                "anchor": anchor,
+            }
+        )
+        edges.append(
+            {
+                "from": f"call:{entry}",
+                "to": node_id,
+                "kind": "loop",
+                "label": "循环内调用",
+                "anchor": anchor,
+            }
+        )
+    branch_count = len(branch_nodes)
     return {
         "kind": "flow",
         "title": _tpl("diagram_flow_title", "{entry} 主路径与条件分支", entry=entry),
@@ -714,9 +734,10 @@ def _flow_diagram(item: Mapping | None) -> dict | None:
         "nodes": nodes,
         "edges": edges,
         "legend": ["入口节点", "顺序实线为可证主干", "分支线为条件或失败路径"],
-        "step_count": len(main_rows),
-        "branch_count": len(conditional_rows),
-        "path_count": len(edges) if not main_rows and not conditional_rows else 0,
+        "step_count": step_no,
+        "branch_count": branch_count,
+        "loop_count": len(loop_calls),
+        "path_count": len(edges) if not main_rows and not branch_nodes and not loop_calls else 0,
         "sample_path_count": len([e for e in edges if e.get("kind") == "path"]),
         "evidence": sorted({node["anchor"] for node in nodes if node["anchor"]}),
     }
@@ -754,13 +775,14 @@ def _mechanism_plan(item: Mapping) -> dict:
         "conditional_calls": list(plan.get("conditional") or []),
         "state_effects": [row["name"] for row in sinks],
         "state_changes": mechanism_dossier.state_changes(
-            str(item.get("entry_body") or ""), limit=8
+            str(item.get("entry_body") or ""), limit=32
         ),
         "body_analysis": item.get("body_analysis")
         or mechanism_dossier.analyze_body(
             str(item.get("entry_body") or ""),
             str(item.get("entry_anchor") or ""),
             limit=MAX_FLOW_CALLS * 2,
+            change_limit=32,
         ),
         "sinks": sinks,
         "paths": [dict(row) for row in (item.get("paths") or []) if isinstance(row, Mapping)],
@@ -852,6 +874,29 @@ def _collect_chapter_facts(
     return list(collected.values()), all_inv, all_fail
 
 
+def _data_models(packages: Mapping[str, Mapping]) -> list[dict]:
+    """Type field models carried by the chapter's narrative plan."""
+    rows: list[dict] = []
+    for package, info in sorted(packages.items()):
+        if not isinstance(info, Mapping):
+            continue
+        for unit in source_model.substantive_units(dict(info), units_key="key_classes"):
+            evidence = source_model.evidence_for_unit(unit, package=str(package))
+            fields = [dict(row) for row in (evidence.get("fields") or []) if row.get("name")]
+            if not fields:
+                continue
+            rows.append(
+                {
+                    "name": str(evidence.get("name") or ""),
+                    "package": str(package),
+                    "anchor": str(evidence.get("declaration_anchor") or ""),
+                    "fields": fields,
+                }
+            )
+    rows.sort(key=lambda row: (-len(row["fields"]), row["package"], row["name"]))
+    return rows
+
+
 def build_narrative_plan(
     packages: Mapping | None,
     *,
@@ -904,6 +949,7 @@ def build_narrative_plan(
         "blurb": str(blurb).strip(),
         "packages": sorted(clean),
         "mechanisms": mechanism_plans,
+        "data_models": _data_models(clean),
         "diagrams": diagrams,
         "diagram_kinds": [str(diagram["kind"]) for diagram in diagrams],
         "evidence": sorted(

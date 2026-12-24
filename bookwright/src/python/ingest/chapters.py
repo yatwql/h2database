@@ -28,6 +28,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import re
 import sys
 import time
 
@@ -41,7 +42,17 @@ from chapter_body import _space
 from chapter_body import _spec_table as _chapter_spec_table
 from factblocks import backup_existing, line_delta, refresh_blocks
 from ingest import factblocks
-from lib import _config, _errors, _fsutil, _log, _prereq, _runscope, _source_state
+from lib import (
+    _config,
+    _errors,
+    _facts,
+    _fsutil,
+    _log,
+    _prereq,
+    _runscope,
+    _source_state,
+    chapter_defects,
+)
 
 CHAPTER_SPEC: dict[str, list[tuple[int, str]]] = _chapter_spec_table()
 
@@ -98,6 +109,23 @@ def _refresh_chapter(ch: dict, text: str, dry_run: bool) -> str:
     return "refresh"
 
 
+def _glossary_terms() -> list[str]:
+    path = _config.glossary_path()
+    if not os.path.isfile(path):
+        return []
+    text = _fsutil.read_text(path)
+    return [term.strip() for term in re.findall(r"^- \*\*([^*]+)\*\*", text, re.MULTILINE)]
+
+
+def generated_defects(ch: dict, text: str) -> dict[str, int]:
+    """Non-zero defect counts for one rendered chapter, before any file is written."""
+    return chapter_defects.validate_generated_chapter(
+        _facts.strip_type_index(text),
+        ch.get("packages") or {},
+        glossary_terms=_glossary_terms(),
+    )
+
+
 def _emit_chapter(
     ch: dict,
     args,
@@ -113,6 +141,10 @@ def _emit_chapter(
     the explicit "rewrite the whole chapter" path, and it backs the old file up.
     """
     text = _space(render_chapter(ch, overview=overview, seen=seen))
+    defects = generated_defects(ch, text)
+    if defects:
+        detail = "、".join(f"{key} {count} 处" for key, count in defects.items())
+        print(f"  ! {ch['file']} 生成前检查发现缺陷：{detail}")
     path = _config.manuscript(ch["file"])
     if args.refresh_facts:
         return _refresh_chapter(ch, text, args.dry_run)

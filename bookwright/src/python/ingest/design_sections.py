@@ -11,25 +11,32 @@ the provider is absent.
 
 from __future__ import annotations
 
-import os
 from collections.abc import Callable, Mapping
 
 from ingest import (
+    design_bullets,
     design_excerpts,
     design_fallbacks,
     mechanism_dossier,
     mechanism_facts,
     source_model,
 )
+from ingest.design_bullets import FLOWS_INTRO, TRADEOFFS_INTRO
+from ingest.design_evidence import (
+    _evidence_dependencies,
+    _evidence_facts,
+    _evidence_paths,
+    _method_excerpt,
+    _norm_rel,
+    _path_in_files,
+    _source_notes,
+)
+from ingest.design_evidence import (
+    _evidence_path_steps as _evidence_path_steps,
+)
 from ingest.design_fallbacks import (
-    FLOWS_INTRO,
-    TRADEOFFS_INTRO,
-    _clip,
-    _flow_bullets,
     _int,
     _prompt_facts,
-    _risk_bullets,
-    _tradeoff_bullets,
     flows_fallback,
     synthesis_fallback,
     tradeoffs_fallback,
@@ -72,39 +79,13 @@ def _excerpt_lines(
 UNKNOWN_CELL = _mdutil.UNKNOWN_CELL
 
 
-def _norm_rel(value: object) -> str:
-    return str(value or "").replace("\\", "/")
-
-
-def _is_test_rel(rel: object) -> bool:
-    path = _norm_rel(rel)
-    if not path:
-        return False
-    return source_model.is_test_unit({"file": os.path.basename(path), "rel": path})
-
-
-def _anchor(rel: object, line: object) -> str:
-    path = _norm_rel(rel)
-    lineno = _int(line)
-    if not path:
-        return ""
-    return f"{path}:{lineno}" if lineno > 0 else path
-
-
-def _fact_anchor(row: Mapping) -> str:
-    return _anchor(row.get("rel"), row.get("line")) or "无源码坐标"
-
-
 def _primary_line(unit: Mapping) -> int:
     """First public method/function definition line, else the unit's own declaration."""
     api_lines = unit.get("api_lines")
     lines = api_lines if isinstance(api_lines, Mapping) else {}
     for item in unit.get("api") or []:
-        value = lines.get(str(item))
-        try:
-            lineno = int(value)  # type: ignore[arg-type]
-        except (TypeError, ValueError):
-            lineno = 0
+        raw = str(lines.get(str(item)) or "").strip()
+        lineno = int(raw) if raw.isdigit() else 0
         if lineno > 0:
             return lineno
     for value in lines.values():
@@ -139,7 +120,12 @@ def source_excerpt(unit: dict, limit: int = 60) -> str:
     return complete if isinstance(complete, str) else ""
 
 
-def deterministic_unit_paragraph(unit: dict, *, package: str = "") -> str:
+def deterministic_unit_paragraph(
+    unit: dict,
+    *,
+    package: str = "",
+    summary_ref: str = "",
+) -> str:
     """Evidence-only walkthrough paragraph for one unit; never invents mechanism."""
     evidence = source_model.evidence_for_unit(unit, package=package)
     name = evidence["name"]
@@ -151,7 +137,6 @@ def deterministic_unit_paragraph(unit: dict, *, package: str = "") -> str:
     api = [str(item) for item in evidence.get("api") or []]
     method_bits = [f"`{item}`" for item in api[:3]]
     methods = "、".join(method_bits)
-    summary = _clip(" ".join(str(evidence["summary"] or "").split()), 64)
     parts = [
         f"`{name}` 是{kind}，声明于 `{anchor}`，源码跨度 {evidence['lines']:,} 行，"
         f"公开入口 {evidence['public_api']} 个。"
@@ -159,9 +144,12 @@ def deterministic_unit_paragraph(unit: dict, *, package: str = "") -> str:
     if methods:
         suffix = f" 等 {len(api)} 个" if len(api) > len(method_bits) else ""
         parts.append(f"源码记录的代表入口包括 {methods}{suffix}。")
-    if summary:
-        parts.append(f"源码注释写明的职责是：「{summary}」")
-    else:
+    if evidence["public_api"] == 0:
+        parts.append(
+            f"{name} 是 {evidence['lines']:,} 行的包内类型/标识符声明（0 个公开方法），"
+            "只作为字段与参数的内部类型使用，不构成对外 API 入口。"
+        )
+    elif not evidence.get("summary"):
         parts.append(f"`{name}` 未附职责注释；以上声明位置、公开入口与调用关联均来自源码清单。")
     return "".join(parts)
 
@@ -174,6 +162,7 @@ def walkthrough_paragraphs(
     prose_fn: Callable[..., str],
     excerpt_fn: Callable[[dict], str],
     limit: int,
+    summary_refs: dict[str, str] | None = None,
 ) -> list[str]:
     """Per-class walkthrough paragraphs grounded in a complete source excerpt.
 
@@ -184,6 +173,7 @@ def walkthrough_paragraphs(
     if not enabled:
         return []
     out: list[str] = []
+    refs = summary_refs or {}
     for pkg, unit in _ranked_walkthrough_units(pkgs_sorted):
         if len(out) >= limit:
             break
@@ -191,7 +181,11 @@ def walkthrough_paragraphs(
         name = evidence["name"]
         if not name:
             continue
-        fallback = deterministic_unit_paragraph(unit, package=pkg)
+        fallback = deterministic_unit_paragraph(
+            unit,
+            package=pkg,
+            summary_ref=refs.get(name, f"§{cn}.2.2" if cn else ""),
+        )
         excerpt = excerpt_fn(unit) or ""
         if not excerpt.strip():
             out.append(fallback)
@@ -213,13 +207,22 @@ def walkthrough_paragraphs(
     return out
 
 
-def deterministic_walkthroughs(cn: int, pkgs_sorted: list, *, limit: int = 6) -> list[str]:
+def deterministic_walkthroughs(
+    cn: int, pkgs_sorted: list, *, limit: int = 6, summary_refs: dict[str, str] | None = None
+) -> list[str]:
     """Always-available evidence walkthroughs; the chapter head unit is never skipped."""
     rows: list[str] = []
+    refs = summary_refs or {}
     for pkg, unit in _ranked_walkthrough_units(pkgs_sorted):
         if len(rows) >= limit:
             break
-        paragraph = deterministic_unit_paragraph(unit, package=pkg)
+        evidence = source_model.evidence_for_unit(unit, package=pkg)
+        name = str(evidence.get("name") or "")
+        paragraph = deterministic_unit_paragraph(
+            unit,
+            package=pkg,
+            summary_ref=refs.get(name, f"§{cn}.2.2" if cn else ""),
+        )
         if paragraph:
             rows.append(paragraph)
     return rows
@@ -274,166 +277,6 @@ def _role_rows(
     return rows
 
 
-def _path_in_files(rel: object, files: set[str] | None) -> bool:
-    if files is None:
-        return True
-    path = _norm_rel(rel)
-    return bool(path) and (path in files or os.path.basename(path) in files)
-
-
-def _evidence_path_steps(raw: Mapping) -> list[dict]:
-    steps: list[dict] = []
-    for item in raw.get("steps") or []:
-        if not isinstance(item, Mapping):
-            continue
-        call = str(item.get("call") or "").strip()
-        if call:
-            steps.append({"call": call, "anchor": _anchor(item.get("rel"), item.get("line"))})
-    return steps
-
-
-def _evidence_path_record(pkg: str, raw: Mapping) -> tuple[tuple, dict] | None:
-    entry = str(raw.get("entry") or "").strip()
-    sink = str(raw.get("sink") or "").strip()
-    if not entry or not sink:
-        return None
-    entry_anchor = _anchor(raw.get("entry_rel"), raw.get("entry_line")) or "无源码坐标"
-    sink_anchor = _anchor(raw.get("sink_rel"), raw.get("sink_line")) or "无源码坐标"
-    steps = _evidence_path_steps(raw)
-    hops = max(0, _int(raw.get("hops")))
-    key = (
-        pkg,
-        entry,
-        entry_anchor,
-        sink,
-        sink_anchor,
-        hops,
-        tuple((s["call"], s["anchor"]) for s in steps),
-    )
-    row = {
-        "package": pkg,
-        "entry": entry,
-        "entry_rel": raw.get("entry_rel"),
-        "entry_anchor": entry_anchor,
-        "sink": sink,
-        "sink_rel": raw.get("sink_rel"),
-        "sink_anchor": sink_anchor,
-        "hops": hops,
-        "steps": steps,
-    }
-    return key, row
-
-
-def _evidence_paths(
-    pkgs_sorted: list, limit: int, selected_files: set[str] | None = None
-) -> list[dict]:
-    rows: list[dict] = []
-    seen: set[tuple] = set()
-    for pkg, info in pkgs_sorted:
-        for raw in info.get("paths") or []:
-            if not isinstance(raw, dict):
-                continue
-            if _is_test_rel(raw.get("entry_rel")) or _is_test_rel(raw.get("sink_rel")):
-                continue
-            if str(raw.get("broken_at") or "").strip():
-                continue
-            if selected_files is not None and not (
-                _path_in_files(raw.get("entry_rel"), selected_files)
-                or _path_in_files(raw.get("sink_rel"), selected_files)
-            ):
-                continue
-            record = _evidence_path_record(pkg, raw)
-            if record is None:
-                continue
-            key, row = record
-            if key in seen:
-                continue
-            seen.add(key)
-            rows.append(row)
-    rows.sort(
-        key=lambda row: (
-            -row["hops"],
-            row["entry"],
-            row["sink"],
-            row["entry_anchor"],
-            row["sink_anchor"],
-            row["package"],
-        )
-    )
-    return rows[: max(0, int(limit))]
-
-
-def _evidence_facts(
-    pkgs_sorted: list, key: str, selected_files: set[str] | None = None
-) -> list[dict]:
-    rows: list[dict] = []
-    for pkg, info in pkgs_sorted:
-        for raw in info.get(key) or []:
-            if not isinstance(raw, dict):
-                continue
-            rel = _norm_rel(raw.get("rel"))
-            if rel and _is_test_rel(rel):
-                continue
-            if selected_files is not None and not _path_in_files(rel, selected_files):
-                continue
-            rows.append({**raw, "package": pkg, "anchor": _fact_anchor(raw)})
-    return rows
-
-
-def _evidence_dependencies(
-    clean: Mapping, limit: int = 12, global_packages: Mapping | None = None
-) -> list[dict]:
-    """Chapter-local dependency edges, split into project-internal vs external."""
-    source_map = dict(global_packages) if isinstance(global_packages, Mapping) else dict(clean)
-    profiles = source_model.dependency_profiles(source_map)
-    names = {str(name) for name in clean}
-    rows: list[dict] = []
-    for source in sorted(names):
-        profile = profiles.get(source) or {}
-        for row in profile.get("internal_dependencies") or []:
-            rows.append(
-                {
-                    "source": source,
-                    "target": str(row["target"]),
-                    "weight": _int(row.get("weight")),
-                    "internal": True,
-                    "target_role": str(row.get("role") or "module"),
-                    "target_role_label": str(row.get("role_label") or "模块层"),
-                }
-            )
-        for row in profile.get("external_dependencies") or []:
-            rows.append(
-                {
-                    "source": source,
-                    "target": str(row["target"]),
-                    "weight": _int(row.get("weight")),
-                    "internal": False,
-                    "target_role": "external",
-                    "target_role_label": "外部（标准库/第三方）",
-                }
-            )
-    rows.sort(
-        key=lambda row: (
-            0 if row.get("internal") else 1,
-            -row["weight"],
-            row["source"],
-            row["target"],
-        )
-    )
-    return rows[: max(0, int(limit))]
-
-
-def _method_excerpt(_call: str, anchor: str) -> str:
-    """Complete source text for one path step/sink declaration, or empty."""
-    rel, sep, line = str(anchor or "").rpartition(":")
-    if not sep or not rel or not line.isdigit():
-        return ""
-    try:
-        return _excerpt.complete_text(rel, int(line))
-    except (OSError, ValueError):
-        return ""
-
-
 def evidence_context(
     packages: Mapping,
     pkgs_sorted: list,
@@ -485,9 +328,11 @@ def evidence_context(
             if not _path_in_files(row.get("entry_rel"), selected_files)
             and _path_in_files(row.get("sink_rel"), selected_files)
         ]
-    paths = owned_paths[: max(0, int(max_paths))]
+    paths = mechanism_dossier.distinct_path_rows(owned_paths, max_paths)
     invariants = _evidence_facts(pkgs_sorted, "invariants", selected_files)
     failures = _evidence_facts(pkgs_sorted, "failures", selected_files)
+    rationales = _evidence_facts(pkgs_sorted, "rationales", selected_files)
+    data_models = source_model.evidence_data_models(pkgs_sorted, selected_files)
     preferred = {
         str(api)
         for _pkg, info in pkgs_sorted
@@ -518,7 +363,7 @@ def evidence_context(
         for anchor in unit["anchors"]:
             if anchor not in anchors:
                 anchors.append(anchor)
-    for row in [*paths, *invariants, *failures]:
+    for row in [*paths, *invariants, *failures, *rationales]:
         for key in ("entry_anchor", "sink_anchor", "anchor"):
             value = row.get(key)
             if value and value not in ("无源码坐标",) and value not in anchors:
@@ -537,6 +382,7 @@ def evidence_context(
                 anchors.append(value)
     payload = {
         "packages": _role_rows(clean, pkgs_sorted, global_map),
+        "scope": source_model.chapter_scope(clean),
         "units": units,
         "paths": paths,
         "path_count": len(owned_paths),
@@ -544,6 +390,7 @@ def evidence_context(
         "mechanisms": mechanisms,
         "mechanism_count": len(mechanisms),
         "core_mechanisms": core_mechanisms,
+        "data_models": data_models,
         "dependencies": dependencies,
         "dependency_counts": {
             "internal": internal_count,
@@ -552,8 +399,12 @@ def evidence_context(
         },
         "invariants": invariants,
         "failures": failures,
+        "rationales": rationales,
         "invariant_count": len(invariants),
         "failure_count": len(failures),
+        "source_notes": _source_notes(
+            pkgs_sorted, [*mechanisms, *core_mechanisms], selected_files=selected_files
+        ),
         "symbols": symbols,
         "anchors": anchors,
     }
@@ -694,18 +545,29 @@ def _dependency_rows(dependencies: list[dict], limit: int = 6) -> list[list[str]
 
 
 def _unique_path_displays(paths: list[dict], limit: int) -> list[dict]:
-    """One representative row per visible (entry, sink, hops) chain."""
-    seen: set[tuple[str, str, int]] = set()
-    rows: list[dict] = []
-    for row in paths:
-        key = (str(row.get("entry") or ""), str(row.get("sink") or ""), _int(row.get("hops")))
-        if key in seen:
+    """One representative row per visible (entry, sink) chain."""
+    return mechanism_dossier.distinct_path_rows(paths, limit)
+
+
+def _path_display_line(row: Mapping) -> str:
+    """One representative path with its intermediate call sites when the inventory records them."""
+    entry = f"`{row['entry']}`（`{row['entry_anchor']}`）"
+    steps = [step for step in row.get("steps") or [] if isinstance(step, Mapping)]
+    sink = str(row.get("sink") or "")
+    sink_short = sink.rsplit(".", 1)[-1]
+    shown: list[str] = []
+    for step in steps:
+        call = str(step.get("call") or "")
+        if not call:
             continue
-        seen.add(key)
-        rows.append(row)
-        if len(rows) >= limit:
-            break
-    return rows
+        shown.append(f"`{call}`")
+    if not shown or (steps and str(steps[-1].get("call") or "").rsplit(".", 1)[-1] != sink_short):
+        shown.append(f"`{sink}`")
+    return (
+        f"- {entry} → "
+        + " → ".join(shown)
+        + f"（终点坐标 `{row['sink_anchor']}`），{row['hops']} 跳"
+    )
 
 
 def _flow_evidence_lines(cn: int, evidence: dict) -> list[str]:
@@ -713,11 +575,7 @@ def _flow_evidence_lines(cn: int, evidence: dict) -> list[str]:
     lines: list[str] = ["**代表性调用路径**", ""]
     paths = evidence.get("paths") or []
     if paths:
-        lines += [
-            f"- `{row['entry']}`（`{row['entry_anchor']}`）→ `{row['sink']}`"
-            f"（`{row['sink_anchor']}`），{row['hops']} 跳"
-            for row in _unique_path_displays(paths, 8)
-        ]
+        lines += [_path_display_line(row) for row in _unique_path_displays(paths, 8)]
     else:
         lines.append(f"第{cn}章源码清单未记录可解析的生产调用路径。")
     inbound = evidence.get("inbound_paths") or []
@@ -728,7 +586,13 @@ def _flow_evidence_lines(cn: int, evidence: dict) -> list[str]:
             "",
             *[
                 f"- `{row['entry']}`（`{row['entry_anchor']}`）→ `{row['sink']}`"
-                f"（`{row['sink_anchor']}`），{row['hops']} 跳（跨单元被调）"
+                f"（`{row['sink_anchor']}`），{row['hops']} 跳"
+                + (
+                    f"，调用点 `{mechanism_facts.inbound_call_site(row)}`"
+                    if mechanism_facts.inbound_call_site(row)
+                    else ""
+                )
+                + "（跨单元被调）"
                 for row in inbound[:6]
             ],
         ]
@@ -736,8 +600,7 @@ def _flow_evidence_lines(cn: int, evidence: dict) -> list[str]:
     if mechanisms:
         lines += ["", f"**第{cn}章机制调用链**", ""]
         for item in mechanisms[:3]:
-            entries = item.get("entries") or item.get("entry_names") or []
-            entry_count = len([row for row in entries if row])
+            entry_count = mechanism_dossier.entry_count(item)
             sinks = mechanism_dossier.summarize_sinks(
                 item.get("sinks") or [], max_owners=3, sample=1, with_anchor=True
             )
@@ -753,9 +616,13 @@ def _flow_evidence_lines(cn: int, evidence: dict) -> list[str]:
         lines += ["", f"**依赖协作关系**（第{cn}章）", ""]
         if shared_with:
             counts = evidence.get("dependency_counts") or {}
+            internal_rows = [row for row in dependencies if row.get("internal")]
+            sample = internal_rows[0] if internal_rows else dependencies[0]
             lines.append(
-                f"第{cn}章记录的包级依赖共 {total} 条（项目内 {counts.get('internal', 0)} 条、"
-                f"外部 {counts.get('external', 0)} 条），明细不在本章重复展开。"
+                f"第{cn}章记录的包级依赖与第{shared_with}章所列相同，共 {total} 条"
+                f"（项目内 {counts.get('internal', 0)} 条、外部 {counts.get('external', 0)} 条）；"
+                f"其中引用次数最高的是 `{sample['source']}` → `{sample['target']}`，"
+                f"{sample['target_role_label']}，{sample['weight']} 次。"
             )
         else:
             shown = dependencies[:8]
@@ -763,8 +630,8 @@ def _flow_evidence_lines(cn: int, evidence: dict) -> list[str]:
                 f"第{cn}章记录的包级依赖共 {total} 条，以下为引用次数最高的 {len(shown)} 条：",
                 "",
                 *[
-                    f"- `{row['source']}` → `{row['target']}`（{row['target_role_label']}，"
-                    f"{row['weight']} 次，{'内部项目包' if row['internal'] else '外部/标准库'}）"
+                    f"- `{row['source']}` → `{row['target']}`，{row['target_role_label']}，"
+                    f"{row['weight']} 次"
                     for row in shown
                 ],
             ]
@@ -776,7 +643,7 @@ def _flow_evidence_lines(cn: int, evidence: dict) -> list[str]:
             "",
             f"第{cn}章在 {supplied or '所属包'} 范围内未记录包间依赖。",
         ]
-    lines += ["", "**流程约束与失败点**", "", *_flow_bullets(evidence)]
+    lines += ["", "**流程约束与失败点**", "", *design_bullets._flow_bullets(evidence)]
     return lines
 
 
@@ -800,8 +667,9 @@ def flows_section(
     out += [_subheading(cn, number, 2, "narrative_flow_evidence_subhead", "调用链与依赖证据"), ""]
     out += mark("flows-evidence", _flow_evidence_lines(cn, evidence))
     out.append("")
-    out += _excerpt_lines(cn, number, 3, list(evidence.get("units") or []), ctx=ctx)
-    out += _mechanism_excerpt_lines(cn, number, 4, evidence, ctx=ctx)
+    out += design_excerpts.excerpt_subsections(
+        cn, number, 3, evidence, subheading_fn=_subheading, ctx=ctx
+    )
     return out
 
 
@@ -830,17 +698,11 @@ def tradeoffs_section(
     units = evidence.get("units") or []
     if units:
         for unit in units[:8]:
-            summary = _clip(unit.get("summary") or "", 64)
-            suffix = (
-                f"。源码注释「{summary}」"
-                if summary
-                else f"。{source_model.unit_responsibility(unit, limit=64)}"
-            )
             lines.append(
                 f"- `{unit['name']}`（`{unit['package']}`，{unit.get('kind') or ''}）。"
-                f"{unit['lines']:,} 行、{unit['public_api']} 个公开入口、"
                 f"调用关联 {unit.get('call_degree', 0)} 条，"
-                f"坐标 `{unit.get('declaration_anchor') or unit['anchor']}`{suffix}。"
+                f"{int(unit.get('lines') or 0):,} 行、{int(unit.get('public_api') or 0)} 个公开入口，"
+                f"坐标 `{unit.get('declaration_anchor') or unit['anchor']}`。"
             )
     else:
         lines.append(f"第{cn}章未记录可列出的实质类型单元。")
@@ -848,12 +710,13 @@ def tradeoffs_section(
         "",
         _subheading(cn, number, 3, "narrative_tradeoff_points_subhead", "权衡与约束要点"),
         "",
-        *_tradeoff_bullets(evidence),
+        *design_bullets._tradeoff_bullets(evidence),
     ]
     out += mark("tradeoffs-evidence", lines)
     out.append("")
-    out += _excerpt_lines(cn, number, 4, units, ctx=ctx)
-    out += _mechanism_excerpt_lines(cn, number, 5, evidence, ctx=ctx)
+    out += design_excerpts.excerpt_subsections(
+        cn, number, 4, evidence, subheading_fn=_subheading, ctx=ctx
+    )
     return out
 
 
@@ -870,9 +733,11 @@ def longform_sections(
 ) -> list[str]:
     """The flows/collaboration section followed by the classic-design/trade-off section."""
     counts = evidence.get("counts") or mechanism_facts.counts(evidence)
+    shown_paths = len(mechanism_dossier.distinct_path_rows(evidence.get("paths") or [], 10**6))
     facts = {
         "num": cn,
-        "paths": _int(counts.get("paths")),
+        "paths": shown_paths or _int(counts.get("paths")),
+        "total_paths": _int(counts.get("paths")),
         "units": _int(counts.get("units")),
         "deps": _int(counts.get("dependencies")),
         "pkgs": _int(counts.get("packages")),
@@ -918,12 +783,9 @@ def design_section(
     out += [_subheading(cn, number, 2, "narrative_types_subhead", "核心类型与证据坐标"), ""]
     if units:
         for unit in units:
-            summary = _clip(unit.get("summary") or "", 64)
-            suffix = (
-                f"。源码注释「{summary}」"
-                if summary
-                else f"。{source_model.unit_responsibility(unit, limit=64)}"
-            )
+            suffix = ""
+            if int(unit.get("public_api") or 0) == 0:
+                suffix = "；包内类型/标识符声明，无公开入口"
             out.append(
                 f"- `{unit['name']}`（`{unit['package']}`）。{unit['lines']:,} 行、"
                 f"{unit['public_api']} 个公开入口，"
@@ -936,11 +798,21 @@ def design_section(
     paths = evidence.get("paths") or []
     out += [_subheading(cn, number, 3, "narrative_paths_subhead", "关键协作路径"), ""]
     if paths:
-        out += [
-            f"- `{row['entry']}`（`{row['entry_anchor']}`）→ `{row['sink']}`"
-            f"（`{row['sink_anchor']}`），{row['hops']} 跳"
-            for row in _unique_path_displays(paths, 6)
-        ]
+        from ingest import reference_brief  # noqa: PLC0415 - keeps the section import graph flat
+
+        api_ref = f"{reference_brief.section_ref('api_coords', cn)}.5"
+        shown = mechanism_dossier.distinct_path_rows(paths, 3)
+        for row in shown:
+            out.append(
+                f"- `{row['entry']}`（`{row['entry_anchor']}`）→ "
+                f"`{row['sink']}`（`{row['sink_anchor']}`），{row['hops']} 跳。"
+            )
+        total = _int(evidence.get("path_count", len(paths)))
+        if total > len(shown):
+            out.append(
+                f"- 清单共记录 {total} 条可解析路径；其余路径的入口与落点见 {api_ref}，"
+                "该节按去重与行数上限列出代表行，并在表前说明列出条数与未列条数。"
+            )
     else:
         out.append(f"第{cn}章源码清单未记录可解析的生产调用路径。")
     out.append("")
@@ -950,7 +822,7 @@ def design_section(
         [
             _subheading(cn, number, 4, "narrative_constraints_subhead", "设计约束与风险要点"),
             "",
-            *_risk_bullets(evidence),
+            *design_bullets._risk_bullets(evidence),
         ],
     )
     out.append("")
@@ -972,14 +844,16 @@ def design_section(
             continue
         if seen is not None and bkey:
             seen.add(bkey)
+        anchor = str(unit.get("declaration_anchor") or unit.get("anchor") or "")
+        if isinstance(block, (list, tuple)):
+            anchor = design_excerpts.block_label([str(line) for line in block], anchor)
         if shown == 0:
             out += [_subheading(cn, number, 5, "narrative_excerpt_subhead", "源码摘录"), ""]
-        out += [
-            f"以下摘录对应 `{unit['anchor']}`，用于核对实现与注释摘要是否一致：",
-            "",
-            *block,
-            "",
-        ]
+        if shown == 0 and design_excerpts._show_lead(ctx):
+            out += [f"以下摘录对应 `{anchor}`，用于核对实现与注释摘要是否一致：", ""]
+        else:
+            out += [f"**`{anchor}`**", ""]
+        out += [*block, ""]
         if shown == 0:
             out += [
                 (

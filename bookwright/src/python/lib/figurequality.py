@@ -578,7 +578,7 @@ def _diagram_edges_violations(chapter: str, block: str) -> list[dict]:
                 if (
                     "──▶" in line
                     and not DIAGRAM_ANCHOR_RE.search(line)
-                    and not re.search(r"──\d+──▶", line)
+                    and not re.search(r"──(?:\d+|入向)──▶", line)
                 ):
                     add("diagram-edge-unanchored", f"图边没有源码调用点坐标：{line.strip()[:80]}")
         if (is_structure or is_layers) and METHOD_NODE_RE.search(line):
@@ -600,6 +600,26 @@ def _diagram_edges_violations(chapter: str, block: str) -> list[dict]:
     return out
 
 
+def _layer_package_boxes(block: str) -> int:
+    """Count only source-package boxes; skip internal-group and out-of-chapter sections."""
+    count = 0
+    skipped = False
+    for raw in block.splitlines():
+        stripped = raw.strip()
+        if stripped.startswith("内部单元分组（按源码文件）"):
+            skipped = True
+            continue
+        if skipped and stripped.startswith(("入向依赖（", "章外依赖（")):
+            continue
+        if skipped:
+            continue
+        if stripped.startswith(("入向依赖（", "章外依赖（")):
+            skipped = True
+            continue
+        count += stripped.count("┌")
+    return count
+
+
 def _diagram_counts_violations(chapter: str, block: str, context: str) -> list[dict]:
     out: list[dict] = []
     is_flow = "主路径与条件分支" in block or "条件/失败分支" in block
@@ -614,7 +634,9 @@ def _diagram_counts_violations(chapter: str, block: str, context: str) -> list[d
         match = re.search(r"(\d+)\s*条(?:关键|代表性).*?(?:调用路径|路径)", context)
         if match:
             stated = int(match.group(1) or 0)
-            actual = sum(1 for line in block.splitlines() if "▼ [第" in line)
+            steps = sum(1 for line in block.splitlines() if "▼ [第" in line)
+            samples = sum(1 for line in block.splitlines() if "▼ [路径样本" in line)
+            actual = 1 if steps else samples
     elif is_structure:
         match = re.search(r"(\d+)\s*个核心类型", context)
         if match:
@@ -622,7 +644,7 @@ def _diagram_counts_violations(chapter: str, block: str, context: str) -> list[d
     elif is_layers:
         match = re.search(r"(\d+)\s*个源码包", context)
         if match:
-            stated, actual = int(match.group(1) or 0), block.count("┌")
+            stated, actual = int(match.group(1) or 0), _layer_package_boxes(block)
     if stated is not None and actual is not None and stated != actual:
         out.append(
             {

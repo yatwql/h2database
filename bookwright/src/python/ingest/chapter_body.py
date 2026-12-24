@@ -26,7 +26,6 @@ from chapter_sections import (
 from chapter_sections import (
     _checklist_sections,
     _pitfalls_sections,
-    external_dependencies,
     internal_dependencies,
 )
 from chapter_sections import (
@@ -38,8 +37,10 @@ from chapter_sections import (
 from factblocks import mark_block as _gen
 from ingest import (
     architecture,
+    chapter_reading,
     design_sections,
     lead_sections,
+    map_tables,
     narrative_figures,
     overview_sections,
     reference_brief,
@@ -68,27 +69,10 @@ def _spec_table() -> dict[str, list[tuple[int, str]]]:
     return table
 
 
-def _pkg_prefix() -> str:
-    """The source package prefix this book declares."""
-    return _config.SOURCES.get("package_prefix") or "unknown"
-
-
-def _generation() -> dict:
-    """Generation limits from the policy, read when asked."""
-    return _config.POLICY.get("generation", {})
-
-
-def _templates() -> dict:
-    """Prose templates, read when asked."""
-    return _config.templates()
-
-
-def _figure_width() -> int:
-    """Display-column budget for generated diagrams (`ascii_max_cols`)."""
-    try:
-        return int(_config.THRESHOLDS.get("ascii_max_cols", 100))
-    except (TypeError, ValueError):
-        return 100
+_pkg_prefix = _body_tail.pkg_prefix
+_generation = _body_tail.generation
+_templates = _body_tail.templates
+_figure_width = _body_tail.figure_width
 
 
 # Set once, from the CLI: whether prose may be written by the LLM.
@@ -156,22 +140,36 @@ def prose(kind: str, fallback: str, enabled: bool | None = None, **facts) -> str
     scenario = "chapter-draft" if kind in narrative else "summary"
     prompt = _prose_prompt(kind, facts)
     try:
-        # lazy: the offline path stays stdlib-only
         text = _llm.complete(prompt, scenario=scenario)
     except Exception as exc:
         _FALLBACK_COUNTS["unavailable"] += 1
         _llm_contract.record(kind, prompt, "", "provider", ["model call failed"])
         print(f"  [warn] LLM prose unavailable ({exc}); using deterministic text", file=sys.stderr)
         return fallback
-    # the task's own budget, not a constant: a list task asks for more room than a
-    # one-paragraph lead-in, and cutting it at the paragraph limit truncates mid-item.
-    # The cleaner preserves a fact reference when the reply's tail carried the only one.
     cleaned = _llm_contract.clean_reply(text or "", kind, facts)
     accepted = _llm_contract.enforce(kind, prompt, cleaned, facts)
-    if not accepted:
-        _FALLBACK_COUNTS["rejected"] += 1
-        return fallback
-    return accepted
+    if accepted:
+        return accepted
+    if cleaned and kind in narrative:
+        try:
+            repaired = _llm_contract.repair_draft(
+                lambda repair: _llm.complete(repair, scenario=scenario),
+                kind,
+                prompt,
+                cleaned,
+                facts,
+            )
+        except Exception as exc:
+            _FALLBACK_COUNTS["unavailable"] += 1
+            print(
+                f"  [warn] LLM prose repair unavailable ({exc}); using deterministic text",
+                file=sys.stderr,
+            )
+            return fallback
+        if repaired:
+            return repaired
+    _FALLBACK_COUNTS["rejected"] += 1
+    return fallback
 
 
 def _prose_prompt(kind: str, facts: dict) -> str:
@@ -228,7 +226,17 @@ def _appendix_sections(cn: int, packages: dict, ctx: dict, out: list[str], numbe
     out += _map_sections(cn, packages, ctx, map_no=map_no, types_no=types_no)
     api_no = int(numbers.get("api_coords", types_no + 1))
     out += _api_sections(cn, ctx, number=api_no, types_number=types_no)
-    out += risk_sections(cn, ctx, table=_table, mark=_gen, cap=MAX_TABLE_ROWS, parent=api_no)
+    risk_start = int(ctx.get("api_subcount", 3)) + 1
+    out += risk_sections(
+        cn,
+        ctx,
+        table=_table,
+        mark=_gen,
+        cap=MAX_TABLE_ROWS,
+        parent=api_no,
+        start=risk_start,
+        evidence=_evidence_for(ctx),
+    )
     reading_no = int(numbers.get("reading_path", api_no + 1))
     deps_no = int(numbers.get("dependencies", reading_no + 1))
     cross_num, cross_name = ctx["cross"]
@@ -353,6 +361,8 @@ def _mechanism_overview_sections(cn: int, ctx: dict, number: int) -> list[str]:
         fallback,
         **design_sections._prompt_facts(ctx, _evidence_for(ctx)),
     )
+    if drafted.strip() and drafted.strip() != fallback.strip():
+        _evidence_for(ctx)["llm_narrative"] = True
     out = [f"## {cn}.{number} 机制总览", "", intro, ""]
     for paragraph in (drafted or fallback).split("\n\n"):
         if paragraph.strip():
@@ -429,10 +439,12 @@ def _chapter_facts(
 ) -> tuple[dict, dict]:
     sig = "、".join(list(packages)[:3]) or "—"
     toplines = f"{top_info.get('lines', 0):,}"
+    scope = source_model.chapter_scope(packages)
     facts = {
         "num": cn,
         "pkgs": len(packages),
-        "lines": f"{total_lines:,}",
+        "units": scope["units"],
+        "lines": f"{scope['lines']:,}",
         "top": top_pkg,
         "toplines": toplines,
         "sig": sig,
@@ -441,13 +453,15 @@ def _chapter_facts(
         "take": int(_generation().get("max_classes_per_package", 6)),
         "others": max(0, len(packages) - 1),
         "files": top_info.get("files", 0),
+        "chapter_files": scope["files"] if scope.get("scoped") else top_info.get("files", 0),
         "dep": dep_head,
         "dep_scope": "项目内" if dep_is_internal else "外部/标准库",
     }
     intro = {
         "num": cn,
         "pkgs": len(packages),
-        "lines": f"{total_lines:,}",
+        "units": scope["units"],
+        "lines": f"{scope['lines']:,}",
         "toplines": toplines,
         "sig": sig,
         "top": next(iter(packages), "—"),
@@ -628,6 +642,12 @@ def _map_sections(
     L += _gen("packages", map_lines)
 
     single = len(packages) == 1
+    selections = map_tables.select_packages(
+        pkgs_sorted,
+        max_classes=int(_generation().get("max_classes_per_package", 6)),
+        max_rows=MAX_TABLE_ROWS,
+    )
+    take = map_tables.heading_count(selections, max_rows=MAX_TABLE_ROWS)
     fallback = (
         "下表列出 `{top}` 的前 {take} 个类型，按规模降序。"
         if single
@@ -636,19 +656,19 @@ def _map_sections(
     L += [
         f"## {cn}.{types_no} 核心类型",
         "",
-        tpl("types_intro_single" if single else "types_intro", fallback, **facts),
+        tpl("types_intro_single" if single else "types_intro", fallback, **{**facts, "take": take}),
         "",
     ]
-    for idx, (pkg, info) in enumerate(pkgs_sorted, start=1):
-        if not info["key_classes"]:
-            continue
-        classes = sorted(
-            info["key_classes"][: int(_generation().get("max_classes_per_package", 6))],
-            key=lambda c: (-int(c.get("lines") or 0), str(c.get("name") or "")),
+
+    def _duty(cls: dict) -> str:
+        return (
+            _mdutil.clip_complete(source_model.unit_responsibility(cls, limit=120), 120).rstrip(
+                "。；;，,"
+            )
+            or UNKNOWN_CELL
         )
-        types = [c for c in classes if source_model.unit_kind(c) in ("type", "unknown")]
-        functions = [c for c in classes if source_model.unit_kind(c) == "function"]
-        constants = [c for c in classes if source_model.unit_kind(c) == "const"]
+
+    for idx, (pkg, _info, classes, types, functions, constants) in enumerate(selections, start=1):
         L += [
             f"### {cn}.{types_no}.{idx} `{pkg}`",
             "",
@@ -665,7 +685,7 @@ def _map_sections(
                             f"`{c['name']}`",
                             f"{c['lines']:,}",
                             f"{source_model.public_api_count(c)}",
-                            c["summary"] or UNKNOWN_CELL,
+                            _duty(c),
                         ]
                         for c in types
                     ],
@@ -681,7 +701,7 @@ def _map_sections(
                             f"`{c['name']}`",
                             f"{c['lines']:,}",
                             f"{source_model.public_api_count(c)}",
-                            c["summary"] or UNKNOWN_CELL,
+                            _duty(c),
                         ]
                         for c in functions
                     ],
@@ -696,7 +716,7 @@ def _map_sections(
                         [
                             f"`{c['name']}`",
                             f"{c['lines']:,}",
-                            c["summary"] or UNKNOWN_CELL,
+                            _duty(c),
                         ]
                         for c in constants
                     ],
@@ -729,102 +749,17 @@ def _reading_sections(
     reading_no: int = 4,
     deps_no: int = 5,
 ) -> tuple[list[str], int]:
-    """Reading path and dependency-direction appendices; returns the next free number.
-
-    The dependency table separates project-internal package edges from standard-library
-    or third-party imports, so readers do not mistake an external import for coupling
-    inside the repository. The trade-off heading number depends on whether the table was
-    printed, so it leaves here as the second return value.
-    """
-    facts = ctx["facts"]
-    top_pkg = ctx["top_pkg"]
-    top_info = ctx["top_info"]
-    big = ctx["big"]
-    pkgs_sorted = ctx["pkgs_sorted"]
-    internal = internal_dependencies(top_info)
-    external = external_dependencies(top_info)
-    L: list[str] = []
-    first_pkg = pkgs_sorted[0][0] if pkgs_sorted else top_pkg
-    if len(pkgs_sorted) > 1:
-        last_pkg, last_info = min(
-            pkgs_sorted,
-            key=lambda item: (int(item[1].get("lines") or 0), item[0]),
-        )
-        last_lines = int(last_info.get("lines") or 0)
-    else:
-        last_pkg = pkgs_sorted[-1][0] if pkgs_sorted else top_pkg
-        last_lines = pkgs_sorted[-1][1].get("lines", 0) if pkgs_sorted else 0
-    if internal:
-        internal_head = next(iter(internal))
-        step2 = (
-            f"2. 再读 `{big['name']}` 的 {source_model.public_api_count(big)} 个公开入口，"
-            f"确认它调用项目内包 `{internal_head}` 的入口与返回边界。"
-        )
-    else:
-        external_head = next(iter(external), "")
-        if external_head:
-            step2 = (
-                f"2. 再读 `{big['name']}` 的 {source_model.public_api_count(big)} 个公开入口，"
-                f"确认它对标准库/外部包 `{external_head}` 的调用与失败返回边界。"
-            )
-        else:
-            step2 = (
-                f"2. 再读 `{big['name']}` 的 {source_model.public_api_count(big)} 个公开入口，"
-                "确认它的参数约束、返回值与失败边界。"
-            )
-    steps = [
-        f"1. 先读 `{first_pkg}` 的包入口说明与 `{big['name']}`，建立第{cn}章的职责边界。",
-        step2,
-    ]
-    if len(pkgs_sorted) > 1:
-        steps.append(
-            f"3. 最后读 `{last_pkg}`（本章最小包，{last_lines:,} 行）的实现，关注容量与失败路径。"
-        )
-    else:
-        steps.append(
-            f"3. 最后按 {reference_brief.section_ref('api_coords', cn)} 的坐标表补读 "
-            f"`{last_pkg}` 的其余实现，关注容量与失败路径。"
-        )
-    L += [
-        f"## {cn}.{reading_no} 阅读路径",
-        "",
-        tpl("path_intro", "从 `{top}` 先读骨架类，再沿依赖下钻。", **facts),
-        "",
-        *steps,
-        "",
-    ]
-    if cross_num and cross_name:
-        L += [f"第{cn}章跨章衔接详见第{cross_num}章《{cross_name}》。", ""]
-
-    if note := design_sections.shared_dependency_note(cn, ctx):
-        return [*L, f"## {cn}.{deps_no} 依赖方向", "", note, ""], deps_no + 1
-    dep_rows = []
-    for pkg, info in pkgs_sorted:
-        internal_deps = internal_dependencies(info)
-        external_deps = external_dependencies(info)
-        if not internal_deps and not external_deps:
-            continue
-        top_internal = ", ".join(f"`{d}`" for d, _n in list(internal_deps.items())[:4]) or "—"
-        top_external = ", ".join(f"`{d}`" for d, _n in list(external_deps.items())[:4]) or "—"
-        dep_rows.append([f"`{pkg}`", top_internal, top_external])
-    if dep_rows:
-        L += [f"## {cn}.{deps_no} 依赖方向", ""]
-        L += _gen(
-            "deps",
-            [
-                (
-                    f"下表把第{cn}章所在包的项目内包依赖与标准库/第三方导入分开列出："
-                    "项目内依赖参与反向依赖与改动传播判断，外部导入只说明运行依赖；"
-                    "括号内数字为 import 出现次数。"
-                ),
-                "",
-                *_table(["包", "项目内依赖（前 4）", "外部依赖（前 4，标准库/第三方）"], dep_rows),
-            ],
-        )
-        cn_tradeoff = deps_no + 1
-    else:
-        cn_tradeoff = deps_no
-    return L, cn_tradeoff
+    return chapter_reading.reading_sections(
+        cn,
+        cross_num,
+        cross_name,
+        ctx,
+        reading_no=reading_no,
+        deps_no=deps_no,
+        tpl=tpl,
+        table=_table,
+        mark=_gen,
+    )
 
 
 def _source_excerpt(cls: dict, limit: int = 60) -> str:
@@ -844,7 +779,9 @@ def _ranked_packages(packages: dict) -> list[tuple[str, dict]]:
     )
 
 
-def _walkthrough_paragraphs(cn: int, pkgs_sorted: list) -> list[str]:
+def _walkthrough_paragraphs(
+    cn: int, pkgs_sorted: list, *, summary_refs: dict[str, str] | None = None
+) -> list[str]:
     """Per-class walkthrough paragraphs grounded in a complete source excerpt."""
     return design_sections.walkthrough_paragraphs(
         cn,
@@ -853,6 +790,7 @@ def _walkthrough_paragraphs(cn: int, pkgs_sorted: list) -> list[str]:
         prose_fn=prose,
         excerpt_fn=_source_excerpt,
         limit=int(_generation().get("max_walkthrough_units", 6)),
+        summary_refs=summary_refs,
     )
 
 
@@ -929,15 +867,22 @@ def render_chapter(
         cross = _cross_target(chapters, num) or ("", "")
         out += [f"# 第{num}章 {title}", ""]
         if idx == 0:
+            scope = source_model.chapter_scope(packages)
+            if scope["scoped"]:
+                coverage = (
+                    f"{len(packages)} 个包中的 {scope['units']} 个核心单元"
+                    f"（{scope['files']} 个文件、{scope['lines']:,} 行）"
+                )
+            else:
+                coverage = f"{len(packages)} 个包、{scope['lines']:,} 行实现"
             lead = prose(
                 "lead",
                 (
-                    f"> **本章导读**：第{num}章围绕《{title}》的机制与边界展开，覆盖 "
-                    f"{len(packages)} 个包、{ch['source_lines']:,} 行实现；"
+                    f"> **本章导读**：第{num}章围绕《{title}》的机制与边界展开，覆盖 {coverage}；"
                     "读完应能说清主要机制如何调用、边界在哪里。"
                 ),
                 pkgs=len(packages),
-                lines=f"{ch['source_lines']:,}",
+                lines=f"{scope['lines']:,}",
                 title=title,
             )
             if not lead.startswith(">"):
@@ -962,7 +907,8 @@ def render_chapter(
         )
     from lib import _prose_dedupe  # noqa: PLC0415 - keeps the module import graph one-way
 
-    return "\n".join(_prose_dedupe.dedupe_markdown_lines(out, seen=seen))
+    lines = _prose_dedupe.dedupe_markdown_lines(out, seen=seen)
+    return "\n".join(_prose_dedupe.dedupe_cross_section_clauses(lines))
 
 
 def _cross_title(spec: list, num: int) -> str:

@@ -9,6 +9,9 @@ from collections.abc import Callable, Mapping
 from ingest import mechanism_dossier, source_model
 from lib import _excerpt, _fsutil, write_checks
 
+MAX_CHAIN_STEPS = 6
+MAX_PATH_CHAINS = 4
+
 
 def _int(value: object, default: int = 0) -> int:
     try:
@@ -307,32 +310,56 @@ def _rank_and_select_targets(
     for row in rows:
         paths = path_rows_by_owner.get((row["package"], row["owner"], row["method"])) or []
         chain: list[dict] = []
+        chains: list[list[dict]] = []
         seen_steps: set[tuple[str, str]] = set()
+        seen_chains: set[tuple[tuple[str, str], ...]] = set()
         for raw in paths:
             raw_steps = raw.get("steps")
             if not isinstance(raw_steps, list):
                 continue
+            path_chain: list[dict] = []
             for step in raw_steps:
                 if not isinstance(step, Mapping):
                     continue
                 call = step.get("call")
                 if not call:
                     continue
-                anchor = str(step.get("anchor") or _core_anchor(step.get("rel"), step.get("line")))
-                key = (str(call), anchor)
-                if key in seen_steps:
-                    continue
-                seen_steps.add(key)
-                chain.append({"call": str(call), "anchor": anchor})
-            if len(chain) >= 6:
-                break
-        row["chain"] = chain[:6]
+                call_anchor = str(
+                    step.get("call_anchor")
+                    or step.get("anchor")
+                    or _core_anchor(step.get("rel"), step.get("line"))
+                )
+                declaration = (
+                    str(step.get("declaration_anchor") or "")
+                    or _core_anchor(step.get("decl_rel"), step.get("decl_line"))
+                    or call_anchor
+                )
+                key = (str(call), declaration)
+                entry = {"call": str(call), "anchor": declaration}
+                if call_anchor and call_anchor != declaration:
+                    entry["call_anchor"] = call_anchor
+                path_chain.append(entry)
+                if key not in seen_steps:
+                    seen_steps.add(key)
+                    chain.append(entry)
+                if len(path_chain) >= MAX_CHAIN_STEPS:
+                    break
+            if path_chain:
+                signature = tuple((step["call"], step["anchor"]) for step in path_chain)
+                if signature not in seen_chains and len(chains) < MAX_PATH_CHAINS:
+                    seen_chains.add(signature)
+                    chains.append(path_chain)
+        row["chain"] = chain[:MAX_CHAIN_STEPS]
+        row["chains"] = chains
         row["rank"] = mechanism_dossier.core_mechanism_rank(
             row["method"], public=bool(row.get("public"))
         )
         lookup = excerpt_fn or _core_method_excerpt
         body = lookup(row["symbol"], row["anchor"]) or ""
-        row["body_analysis"] = mechanism_dossier.analyze_body(body, row["anchor"], limit=10)
+        row["entry_body"] = body
+        row["body_analysis"] = mechanism_dossier.analyze_body(
+            body, row["anchor"], limit=10, change_limit=32
+        )
     rows.sort(
         key=lambda r: (
             -int(r.get("rank") or 0),
@@ -370,11 +397,36 @@ def _rank_and_select_targets(
     return selected
 
 
-def _method_declaration(info: Mapping, call: str) -> tuple[str, str, str] | None:
-    """Locate a called method's complete body in the package's source files."""
+GO_FUNC_DECL_RE = re.compile(r"^\s*func\s*(?:\(([^)]*)\)\s*)?([A-Za-z_]\w*)\s*(?:\[[^\]]*\])?\s*\(")
+DEF_DECL_RE = re.compile(r"^\s*(?:async\s+)?def\s+([A-Za-z_]\w*)\s*\(")
+FN_DECL_RE = re.compile(r"^\s*(?:pub(?:\([^)]*\))?\s+)?(?:async\s+)?fn\s+([A-Za-z_]\w*)\b")
+C_METHOD_DECL_RE = re.compile(r"^\s*(?:[\w$<>\[\],*&?]+\s+)+([A-Za-z_]\w*)\s*\(")
+CONTROL_LINE_RE = re.compile(r"^\s*(?:if|for|while|switch|catch|return|new|case|select)\b")
+
+
+def _go_receiver_type(receiver: str) -> tuple[str, str]:
+    """(variable name, declared type) from a Go receiver parameter list."""
+    match = re.match(r"^\s*([A-Za-z_]\w*)?\s*\*?\s*([A-Za-z_]\w*)", receiver)
+    if not match:
+        return "", ""
+    return str(match.group(1) or ""), str(match.group(2) or "")
+
+
+def _declared_owner(owner: str) -> str:
+    parts = [part for part in str(owner or "").split(".") if part]
+    return parts[-1].lstrip("*&") if parts else ""
+
+
+def _method_declaration(info: Mapping, call: str) -> tuple[str, str, str, str] | None:
+    """Locate a called method's declaration, canonical owner and complete body.
+
+    Standard-library or unresolved receiver expressions (`f.Seek`, `os.OpenFile`) name
+    no declaration in the package and are rejected; a receiver alias (`tx.page`) is
+    canonicalised to the declared receiver type (`Tx.page`).
+    """
     method = call.rsplit(".", 1)[-1]
     parts = [part for part in call.split(".") if part]
-    owner = parts[-2].lstrip("*&") if len(parts) >= 2 else ""
+    owner = _declared_owner(parts[-2]) if len(parts) >= 2 else ""
     raw_files = info.get("file_lines")
     files = sorted(raw_files) if isinstance(raw_files, Mapping) else []
     for rel in files:
@@ -384,50 +436,66 @@ def _method_declaration(info: Mapping, call: str) -> tuple[str, str, str] | None
         except (OSError, FileNotFoundError):
             continue
         for lineno, raw in enumerate(lines, 1):
-            if not re.search(rf"\b{re.escape(method)}\s*\(", raw):
+            stripped = raw.strip()
+            if not stripped or re.search(rf"\b{re.escape(method)}\s*\(", raw) is None:
                 continue
-            if re.match(r"^\s*func\b", raw):
-                if not re.match(rf"^\s*func\s+(?:\([^)]*\)\s*)?{re.escape(method)}\s*\(", raw):
+            canonical = ""
+            go = GO_FUNC_DECL_RE.match(raw)
+            if go:
+                if go.group(2) != method:
                     continue
-                if owner and not re.match(
-                    rf"^\s*func\s+\([^)]*\b{re.escape(owner)}\b[^)]*\)\s*"
-                    rf"{re.escape(method)}\s*\(",
-                    raw,
-                    re.I,
-                ):
-                    continue
-            elif re.search(r"\b(?:def|fn)\b", raw):
-                if not re.match(rf"^\s*(?:async\s+)?(?:def|fn)\s+{re.escape(method)}\s*\(", raw):
+                if go.group(1) is not None:
+                    variable, receiver_type = _go_receiver_type(go.group(1))
+                    if owner and owner not in (variable, receiver_type):
+                        continue
+                    canonical = receiver_type
+                elif owner:
                     continue
             else:
-                stripped = raw.strip()
-                if not ("(" in stripped and stripped.endswith("{")):
-                    continue
-                if owner and owner.lower() not in raw.lower():
-                    continue
+                def_match = DEF_DECL_RE.match(raw)
+                fn_match = FN_DECL_RE.match(raw) if def_match is None else None
+                if def_match is not None or fn_match is not None:
+                    matched = def_match if def_match is not None else fn_match
+                    if matched is None or matched.group(1) != method:
+                        continue
+                    canonical = owner
+                else:
+                    if CONTROL_LINE_RE.match(raw) or not stripped.endswith("{"):
+                        continue
+                    if owner and owner.lower() not in raw.lower():
+                        continue
+                    if "=" in raw.split(method, 1)[0] or ";" in raw.split(method, 1)[0]:
+                        continue
+                    declaration = C_METHOD_DECL_RE.match(raw)
+                    if declaration is None or declaration.group(1) != method:
+                        continue
+                    canonical = owner
             try:
                 body = _excerpt.complete_text(rel, lineno)
             except (OSError, ValueError):
                 body = ""
             if body:
-                return method, f"{_core_norm_rel(rel)}:{lineno}", body
+                return canonical, method, f"{_core_norm_rel(rel)}:{lineno}", body
     return None
 
 
-def _callee_row(target: dict, call: str, method: str, anchor: str, body: str) -> dict:
+def _callee_row(target: dict, canonical_owner: str, method: str, anchor: str, body: str) -> dict:
+    owner = canonical_owner or str(target.get("owner") or "")
+    symbol = f"{owner}.{method}" if owner else method
     return {
         "package": str(target.get("package") or ""),
-        "owner": call.rsplit(".", 2)[-2] if "." in call else str(target.get("owner") or ""),
+        "owner": owner,
         "method": method,
-        "symbol": call if "." in call else method,
+        "symbol": symbol,
         "anchor": anchor,
         "paths": 0,
         "sinks": [],
         "chain": [],
+        "chains": [],
         "importance": 0.0,
         "lines": 0,
         "public": False,
-        "body_analysis": mechanism_dossier.analyze_body(body, anchor, limit=8),
+        "body_analysis": mechanism_dossier.analyze_body(body, anchor, limit=8, change_limit=32),
     }
 
 
@@ -459,13 +527,13 @@ def _expand_callee_targets(
                     found = _method_declaration(info, call)
                     if not found:
                         continue
-                    method, anchor, body = found
+                    canonical_owner, method, anchor, body = found
                     if selected_files is not None:
                         from ingest.design_sections import _path_in_files  # noqa: PLC0415
 
                         if not _path_in_files(anchor.rsplit(":", 1)[0], selected_files):
                             continue
-                    candidate = _callee_row(target, call, method, anchor, body)
+                    candidate = _callee_row(target, canonical_owner, method, anchor, body)
                     key = (candidate["package"], candidate["symbol"], anchor)
                     if key not in seen:
                         batch.append((key, candidate))

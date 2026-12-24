@@ -17,6 +17,7 @@ import math
 import os
 from collections.abc import Mapping
 
+from ingest.source_activity import _activity_date, activity_score
 from lib import _deps, _mdutil, _sourceclass
 
 _normalized_path = _deps.normalized_path
@@ -44,10 +45,6 @@ TYPE_KINDS = frozenset(
 FUNCTION_KINDS = frozenset({"function", "func", "method", "fn", "constructor", "proto"})
 DATA_KINDS = frozenset({"const", "constant", "var", "variable", "val", "static", "field"})
 KIND_WEIGHTS = {"type": 2.0, "function": 1.2, "unknown": 1.0, "const": 0.0}
-ACTIVITY_COMMIT_WEIGHT = 0.3
-ACTIVITY_RECENCY_WEIGHT = 0.6
-ACTIVITY_RECENCY_DAYS = 180.0
-ACTIVITY_COMMIT_CAP = 200
 ROLE_LABELS = {"entry": "入口层", "core": "核心层", "foundation": "基础层", "module": "模块层"}
 ROLE_PHRASES = {
     "entry": "入口编排",
@@ -55,41 +52,6 @@ ROLE_PHRASES = {
     "foundation": "基础支撑",
     "module": "组件实现",
 }
-
-
-def _activity_date(activity: object) -> datetime.date | None:
-    if not isinstance(activity, dict):
-        return None
-    raw = str(activity.get("last_change") or "").strip()[:10]
-    if not raw:
-        return None
-    try:
-        return datetime.date.fromisoformat(raw)
-    except ValueError:
-        return None
-
-
-def activity_score(activity: object, *, latest: datetime.date | None = None) -> float:
-    """Bounded bonus from recent commit volume and recency; missing activity is 0.
-
-    Recency is measured against the newest change among the model's packages when
-    ``latest`` is supplied, keeping the score deterministic for a given inventory.
-    """
-    if not isinstance(activity, dict):
-        return 0.0
-    try:
-        commits = max(0, int(activity.get("commits") or 0))
-    except (TypeError, ValueError):
-        commits = 0
-    if commits <= 0:
-        return 0.0
-    bonus = ACTIVITY_COMMIT_WEIGHT * math.log2(min(commits, ACTIVITY_COMMIT_CAP) + 1)
-    changed = _activity_date(activity)
-    if changed is not None:
-        reference = latest if isinstance(latest, datetime.date) else changed
-        age_days = max(0, (reference - changed).days)
-        bonus += ACTIVITY_RECENCY_WEIGHT * math.exp(-age_days / ACTIVITY_RECENCY_DAYS)
-    return bonus
 
 
 def is_test_dependency(name: str) -> bool:
@@ -165,6 +127,46 @@ def package_public_entries(info: dict) -> int:
         return len(keys)
     units = _units_of(info or {}, "unit_surface") or _units_of(info or {})
     return sum(public_api_count(unit) for unit in units if not is_test_unit(unit))
+
+
+def chapter_scope(packages: Mapping[str, object] | None) -> dict:
+    """What one chapter actually covers: selected units/lines vs the owning package totals.
+
+    The single definition used by the lead, goals, overview, map intro and summary so a
+    unit-scoped chapter never quotes its package's line count as its own coverage.
+    """
+    if isinstance(packages, Mapping):
+        raw_infos = list(packages.values())
+    elif isinstance(packages, (list, tuple)):
+        raw_infos = list(packages)
+    else:
+        raw_infos = []
+    infos = [info for info in raw_infos if isinstance(info, Mapping)]
+    package_lines = sum(int(info.get("lines") or 0) for info in infos)
+    package_files = sum(int(info.get("files") or 0) for info in infos)
+    selected_lines = sum(int(info.get("selected_lines") or 0) for info in infos)
+    selected_files: set[str] = set()
+    for info in infos:
+        for rel in info.get("selected_files") or []:
+            text = str(rel or "").replace("\\", "/")
+            if text:
+                selected_files.add(text)
+    units = 0
+    for info in infos:
+        members = substantive_units(dict(info), units_key="key_classes")
+        units += len(members)
+    scoped = selected_lines > 0 or bool(selected_files)
+    lines = selected_lines if selected_lines > 0 else package_lines
+    files = len(selected_files) if scoped and selected_files else package_files
+    return {
+        "packages": len(infos),
+        "units": units,
+        "lines": lines,
+        "files": files,
+        "package_lines": package_lines,
+        "package_files": package_files,
+        "scoped": scoped,
+    }
 
 
 def _documented(unit: dict) -> bool:
@@ -269,6 +271,8 @@ def resolve_path_unit(
             ]
             if len(spans) == 1:
                 return str(spans[0]["name"])
+    if where:
+        return None
     return head if head in names else None
 
 
@@ -297,10 +301,21 @@ def path_unit_edges(package_info: dict, units: list[dict] | None = None) -> list
     return edges
 
 
-def call_degrees(package_info: dict, units: list[dict]) -> dict[str, int]:
-    """Distinct call neighbours per unit name (in+out degree)."""
+def call_degrees(
+    package_info: dict, units: list[dict], *, include_self: bool = False
+) -> dict[str, int]:
+    """Distinct call neighbours per unit name (in+out degree).
+
+    The reader-facing degree excludes self calls: a self call is not a collaboration
+    edge between two units, so counting it made prose claim one more call association
+    than the type-collaboration diagram, which only draws edges between distinct
+    units. Ranking may keep the raw degree (``include_self=True``) so importance does
+    not shift with a prose-count definition change.
+    """
     neighbours: dict[str, set[str]] = {}
     for entry, sink in path_unit_edges(package_info, units):
+        if entry == sink and not include_self:
+            continue
         neighbours.setdefault(entry, set()).add(sink)
         neighbours.setdefault(sink, set()).add(entry)
     return {name: len(found) for name, found in neighbours.items()}
@@ -313,19 +328,21 @@ def _ranked(
     *,
     activity: dict | None = None,
     latest: datetime.date | None = None,
+    rank_degrees: dict[str, int] | None = None,
 ) -> list[dict]:
     ranked: list[dict] = []
     for unit in units:
         if is_test_unit(unit):
             continue
+        name = str(unit.get("name") or "")
         row = dict(unit)
         row["kind"] = unit_kind(unit)
         row["test"] = False
-        row["call_degree"] = int(degrees.get(str(unit.get("name") or ""), 0))
+        row["call_degree"] = int(degrees.get(name, 0))
         row["activity"] = dict(unit.get("activity") or activity or {})
         row["importance"] = unit_importance(
             unit,
-            call_degree=row["call_degree"],
+            call_degree=int((rank_degrees or degrees).get(name, 0)),
             fan_in=fan_in,
             activity=activity,
             latest=latest,
@@ -357,6 +374,7 @@ def ranked_units(
         fan_in,
         activity=activity if isinstance(activity, dict) else None,
         latest=latest,
+        rank_degrees=call_degrees(package_info, units, include_self=True),
     )
 
 
@@ -570,7 +588,9 @@ def package_importance(
     """Importance of a package from the same generic signals as its units."""
     lines = max(0, int(node.get("lines") or 0))
     public_api = sum(public_api_count(unit) for unit in units if not is_test_unit(unit))
-    call_degree = sum(int(unit.get("call_degree") or 0) for unit in units)
+    call_degree = sum(
+        int(unit.get("_call_degree_rank", unit.get("call_degree")) or 0) for unit in units
+    )
     return (
         math.log2(lines + 1)
         + min(public_api, 12)
@@ -649,14 +669,17 @@ class SourceModel:
             production = [unit for unit in units if not unit["test"]]
             info = {"paths": self._paths.get(name) or []}
             degrees = call_degrees(info, production)
+            rank_degrees = call_degrees(info, production, include_self=True)
             fan_in = int(self.packages[name]["fan_in"])
             activity = self.packages[name].get("activity") or {}
             for unit in production:
-                unit["call_degree"] = degrees.get(str(unit.get("name") or ""), 0)
+                unit_name = str(unit.get("name") or "")
+                unit["call_degree"] = degrees.get(unit_name, 0)
+                unit["_call_degree_rank"] = rank_degrees.get(unit_name, 0)
                 unit["activity"] = dict(unit.get("activity") or activity)
                 unit["importance"] = unit_importance(
                     unit,
-                    call_degree=unit["call_degree"],
+                    call_degree=unit["_call_degree_rank"],
                     fan_in=fan_in,
                     activity=activity,
                     latest=self._activity_latest,
@@ -747,6 +770,27 @@ def evidence_for_unit(unit: dict, package: str = "") -> dict:
         anchors.append(decl_anchor)
     if not anchors:
         anchors = [rel] if rel else [symbol]
+    fields: list[dict] = []
+    for raw_field in unit.get("fields") or []:
+        if not isinstance(raw_field, dict):
+            continue
+        field_name = str(raw_field.get("name") or "")
+        if not field_name:
+            continue
+        try:
+            field_line = int(raw_field.get("line") or 0)
+        except (TypeError, ValueError):
+            field_line = 0
+        field_anchor = f"{rel}:{field_line}" if rel and field_line > 0 else ""
+        fields.append(
+            {
+                "name": field_name,
+                "type": str(raw_field.get("type") or ""),
+                "comment": " ".join(str(raw_field.get("comment") or "").split()),
+                "line": field_line,
+                "anchor": field_anchor,
+            }
+        )
     return {
         "package": package or str(unit.get("package") or ""),
         "name": name,
@@ -760,7 +804,45 @@ def evidence_for_unit(unit: dict, package: str = "") -> dict:
         "lines": int(unit.get("lines") or 0),
         "public_api": public_api_count(unit),
         "api": api,
+        "fields": fields,
     }
+
+
+def evidence_data_models(
+    pkgs_sorted: list, selected_files: set[str] | None = None, limit: int = 8
+) -> list[dict]:
+    """Type field models for the chapter's substantive units, with declaration coords."""
+    rows: list[dict] = []
+    wanted = (
+        {str(item).replace("\\", "/") for item in selected_files}
+        if selected_files is not None
+        else None
+    )
+    for package, info in pkgs_sorted:
+        if not isinstance(info, Mapping):
+            continue
+        for unit in substantive_units(dict(info), units_key="key_classes"):
+            rel = str(unit.get("rel") or unit.get("file") or "").replace("\\", "/")
+            if wanted is not None and not (
+                rel and (rel in wanted or os.path.basename(rel) in wanted)
+            ):
+                continue
+            evidence = evidence_for_unit(unit, package=str(package))
+            fields = [row for row in (evidence.get("fields") or []) if row.get("name")]
+            if not fields:
+                continue
+            rows.append(
+                {
+                    "name": str(evidence.get("name") or ""),
+                    "package": str(package),
+                    "kind": str(evidence.get("kind") or ""),
+                    "anchor": str(evidence.get("declaration_anchor") or ""),
+                    "lines": int(evidence.get("lines") or 0),
+                    "fields": fields,
+                }
+            )
+    rows.sort(key=lambda row: (-row["lines"], row["package"], row["name"]))
+    return rows[: max(1, int(limit))]
 
 
 def _count_field(value: object) -> int:

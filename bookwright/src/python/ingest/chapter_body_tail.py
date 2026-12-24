@@ -11,6 +11,30 @@ from ingest import (
     reference_brief,
     source_model,
 )
+from lib._lazy import config as _config
+
+
+def pkg_prefix() -> str:
+    """The source package prefix this book declares."""
+    return _config.SOURCES.get("package_prefix") or "unknown"
+
+
+def generation() -> dict:
+    """Generation limits from the policy, read when asked."""
+    return _config.POLICY.get("generation", {})
+
+
+def templates() -> dict:
+    """Prose templates, read when asked."""
+    return _config.templates()
+
+
+def figure_width() -> int:
+    """Display-column budget for generated diagrams (`ascii_max_cols`)."""
+    try:
+        return int(_config.THRESHOLDS.get("ascii_max_cols", 100))
+    except (TypeError, ValueError):
+        return 100
 
 
 def _deep_dive_lines(
@@ -77,8 +101,8 @@ def _deep_dive_sections(
     dep_head = ctx["dep_head"]
     total_lines = ctx["total_lines"]
     pkgs_sorted = ctx["pkgs_sorted"]
-    internal = mod.internal_dependencies(top_info)
-    external = mod.external_dependencies(top_info)
+    internal = chapter_sections.internal_dependencies(top_info)
+    external = chapter_sections.external_dependencies(top_info)
     heading_no = cn_tradeoff + 2 if number is None else int(number)
     api_ref = reference_brief.section_ref("api_coords", cn)
     L: list[str] = []
@@ -97,16 +121,23 @@ def _deep_dive_sections(
             fallback = design_sections.deterministic_unit_paragraph(head[1], package=str(head[0]))
             if fallback:
                 walkthrough = [fallback, *walkthrough]
+    index = 1
     if walkthrough:
-        L += ["", f"### {cn}.{heading_no}.1 源码精读", ""]
+        L += ["", f"### {cn}.{heading_no}.{index} 源码精读", ""]
+        index += 1
         for paragraph in walkthrough:
             L += [paragraph, ""]
     else:
         L += [""]
-    L += design_sections.core_mechanism_section(cn, heading_no, mod._evidence_for(ctx))
+    core = design_sections.core_mechanism_section(
+        cn, heading_no, mod._evidence_for(ctx), sub_index=index
+    )
+    if core:
+        L += core
+        index += 1
     if design_sections._excerpt_limit() > 0 and candidates:
         extras = design_sections._excerpt_lines(
-            cn, heading_no, 3, [unit for _pkg, unit in candidates], ctx=ctx
+            cn, heading_no, index, [unit for _pkg, unit in candidates], ctx=ctx
         )
         if extras:
             L += ["", *extras]
@@ -125,11 +156,10 @@ def _summary_sections(
     pkgs_sorted = ctx["pkgs_sorted"]
     big = ctx["big"]
     big_name = str(big.get("name") or "")
-    internal = mod.internal_dependencies(top_info)
-    external = mod.external_dependencies(top_info)
+    internal = chapter_sections.internal_dependencies(top_info)
+    external = chapter_sections.external_dependencies(top_info)
     L: list[str] = []
-    scope_lines = sum(int((info or {}).get("selected_lines") or 0) for info in packages.values())
-    selected = f"（本章覆盖单元约 {scope_lines:,} 行）" if scope_lines > 0 else ""
+    scope = source_model.chapter_scope(packages)
     evidence = mod._evidence_for(ctx) if hasattr(mod, "_evidence_for") else {}
     unit_names = [
         str(unit.get("name") or "")
@@ -138,11 +168,20 @@ def _summary_sections(
     ]
     if not unit_names and big_name:
         unit_names = [big_name]
+    if scope["scoped"]:
+        coverage_sentence = (
+            f"本章覆盖 {scope['packages']} 个包中的 {scope['units']} 个核心单元"
+            f"（{scope['files']} 个文件、{scope['lines']:,} 行），主干为 `{top_pkg}`。"
+        )
+    else:
+        coverage_sentence = (
+            f"本章覆盖 {len(packages)} 个包、{total_lines:,} 行，主干为 `{top_pkg}`。"
+        )
     summary_line = mod.prose(
         "summary",
-        f"本章覆盖 {len(packages)} 个包、{total_lines:,} 行{selected}，主干为 `{top_pkg}`。",
+        coverage_sentence,
         pkgs=len(packages),
-        lines=f"{total_lines:,}",
+        lines=f"{scope['lines']:,}",
         top=top_pkg,
         chapter=str(ctx.get("chapter_title") or f"第{cn}章"),
         units="、".join(unit_names[:4]) or str(top_pkg),
@@ -164,7 +203,8 @@ def _summary_sections(
         "",
         summary_line,
         (
-            f"规模上，`{top_pkg}` 的 {top_info.get('files', 0)} 个生产文件与 {trunk} 构成主干，"
+            f"规模上，所属包 `{top_pkg}` 共 {top_info.get('files', 0)} 个生产文件、"
+            f"{total_lines:,} 行，与 {trunk} 构成本章主干范围；"
             f"记录项目内依赖 {len(internal)} 个、标准库/第三方导入 {len(external)} 个。"
         ),
         f"- 关键入口与源码坐标见 {api_ref}。",

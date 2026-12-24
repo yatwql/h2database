@@ -13,6 +13,7 @@ from __future__ import annotations
 import re
 
 from lib import _mdutil, _prose_format, _sentences
+from lib._lazy import config as _config
 
 LIST_PREFIX_RE = re.compile(r"^(\s*[-*+]\s+)(.*)$")
 # Exercise prompts are structural like headings: an identical stem in two chapters is
@@ -22,12 +23,31 @@ BOLD_EXERCISE_RE = re.compile(r"^\s*\*\*\d+\.")
 # dropping their later copy leaves an empty `4.` or a dangling `**为什么**：`.
 NUMBERED_ITEM_RE = re.compile(r"^\s*\d+\.\s")
 MISREADING_RE = re.compile(r"^\s*(?:[-*]\s+\*\*误区\*\*|\*\*为什么\*\*)")
+# Glossary term bullets are structural definitions: two different terms may share a
+# numeric clause, and dropping the tail of one would also drop its glossary link.
+TERM_LINE_RE = re.compile(r"^\s*[-*+]\s+\*\*(?!误区\*\*)[^*]+\*\*（第\d+章）：")
 # Sentences that carry navigation or evidence are always kept: dropping the later copy
 # could remove a chapter's only cross-reference or a gate-checked source coordinate.
 CROSS_REF_RE = re.compile(r"第\d+章|详见|§\d+")
 MIN_KEY_CHARS = 21
 # Align whole-line dedupe with the book-quality reader that flags repeated template lines.
 LINE_MIN_CHARS = 16
+TEMPLATE_CLAUSE_MIN_CHARS = 16
+QUOTE_SPAN_RE = re.compile(r"「[^」\n]+」|“[^”\n]+”|『[^』\n]+』")
+CLAUSE_SPLIT_RE = re.compile(r"(?<=[。；;！？!?])")
+
+
+def _split_clauses_outside_spans(text: str) -> list[str]:
+    """Split at sentence punctuation outside inline-code spans."""
+    masked = _mdutil.INLINE_CODE_RE.sub(lambda m: "＃" * len(m.group(0)), text)
+    parts: list[str] = []
+    start = 0
+    for match in CLAUSE_SPLIT_RE.finditer(masked):
+        cut = match.start()
+        parts.append(text[start:cut])
+        start = cut
+    parts.append(text[start:])
+    return parts
 
 
 def sentence_key(sentence: str) -> str:
@@ -37,6 +57,18 @@ def sentence_key(sentence: str) -> str:
 
 def _is_protected(sentence: str) -> bool:
     return bool(CROSS_REF_RE.search(sentence) or _mdutil.SOURCE_CITATION_RE.search(sentence))
+
+
+def clause_key(clause: str) -> str:
+    """Normalized clause identity: code spans become X, whitespace is ignored."""
+    text = re.sub(r"^\s*[-*+]\s+", "", clause.strip())
+    text = _mdutil.INLINE_CODE_RE.sub("X", text)
+    return re.sub(r"\s+", "", text)
+
+
+def is_quoted_evidence(clause: str) -> bool:
+    """A clause quoting source text is evidence, not a reusable template."""
+    return bool(QUOTE_SPAN_RE.search(clause))
 
 
 def _split_sentences(text: str) -> list[str]:
@@ -117,6 +149,7 @@ def _dedupe_line(line: str, seen: set[str]) -> str:
         or BOLD_EXERCISE_RE.match(line)
         or NUMBERED_ITEM_RE.match(line)
         or MISREADING_RE.match(line)
+        or TERM_LINE_RE.match(line)
     ):
         return line
     match = LIST_PREFIX_RE.match(line)
@@ -141,6 +174,79 @@ def _dedupe_line(line: str, seen: set[str]) -> str:
         return ""
     seen.update(added)
     return prefix + _join_sentences(parts)
+
+
+def _paragraph_limit() -> int:
+    """The book's paragraph budget; long generated blocks split at sentence boundaries."""
+    try:
+        rules = _config.STYLE_POLICY.get("style_rules") or {}
+        return int(rules.get("max_paragraph_chars") or 0)
+    except Exception:
+        return 0
+
+
+def dedupe_cross_section_clauses(lines: list[str]) -> list[str]:
+    """Drop repeated generated clauses from later sections, keeping their first copy.
+
+    The book-quality gate counts an excess occurrence when the same normalized clause
+    appears under two subsections. Removing those later copies at generation time keeps
+    template and step boilerplate from accumulating without touching protected facts,
+    source quotations, tables, fences or headings.
+    """
+    out: list[str] = []
+    owners: dict[str, str] = {}
+    section = ""
+    in_fence = False
+    for line in lines:
+        stripped = line.strip()
+        if stripped.startswith("```"):
+            in_fence = not in_fence
+            out.append(line)
+            continue
+        if in_fence:
+            out.append(line)
+            continue
+        if stripped.startswith("#"):
+            section = stripped
+            out.append(line)
+            continue
+        if not stripped or stripped.startswith(("|", "<!--", ">")):
+            out.append(line)
+            continue
+        match = LIST_PREFIX_RE.match(line)
+        prefix = match.group(1) if match else ""
+        content = line[len(prefix) :] if match else line
+        kept: list[str] = []
+        dropped = False
+        for segment in _split_clauses_outside_spans(content):
+            bare = segment.strip()
+            if not bare:
+                kept.append(segment)
+                continue
+            if _is_protected(bare) or is_quoted_evidence(bare):
+                kept.append(segment)
+                continue
+            key = clause_key(bare)
+            if len(key) < TEMPLATE_CLAUSE_MIN_CHARS:
+                kept.append(segment)
+                continue
+            owner = owners.get(key)
+            if owner is None:
+                owners[key] = section
+                kept.append(segment)
+                continue
+            if owner == section:
+                kept.append(segment)
+                continue
+            dropped = True
+        rebuilt = prefix + "".join(kept)
+        if not rebuilt.strip() or rebuilt.strip() == prefix.strip():
+            if dropped:
+                continue
+            out.append(line)
+            continue
+        out.append(rebuilt.rstrip())
+    return out
 
 
 def dedupe_markdown_lines(lines: list[str], seen: set[str] | None = None) -> list[str]:
@@ -182,6 +288,7 @@ def dedupe_markdown_lines(lines: list[str], seen: set[str] | None = None) -> lis
             BOLD_EXERCISE_RE.match(line)
             or NUMBERED_ITEM_RE.match(line)
             or MISREADING_RE.match(line)
+            or TERM_LINE_RE.match(line)
         )
         pieces = _line_pieces(content)
         protected = any(_is_protected(piece) for piece in pieces)
@@ -197,4 +304,6 @@ def dedupe_markdown_lines(lines: list[str], seen: set[str] | None = None) -> lis
             if line_key:
                 shared.add(line_key)
             out.append(rewritten)
-    return _prose_format.normalize_markdown("\n".join(out)).split("\n")
+    return _prose_format.normalize_markdown(
+        "\n".join(out), paragraph_limit=_paragraph_limit()
+    ).split("\n")

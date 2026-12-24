@@ -236,14 +236,25 @@ def _api_surface_rows(classes: list[dict]) -> list[dict]:
 
 def _init_merged_entry(target: dict, source: dict) -> None:
     # Keep package's real size even for unit-split chapters.
-    target.update({
-        "lines": source.get("lines", 0), "files": source.get("files", 0),
-        "selected_lines": 0, "path": source.get("path", ""),
-        "file_lines": dict(source.get("file_lines") or {}),
-        "summary": source.get("summary", ""), "depends_on": source.get("depends_on") or {},
-        "failures": [], "invariants": [], "paths": [], "key_classes": [],
-        "unit_surface": [], "api_surface": [], "selected_files": [],
-    })
+    target.update(
+        {
+            "lines": source.get("lines", 0),
+            "files": source.get("files", 0),
+            "selected_lines": 0,
+            "path": source.get("path", ""),
+            "file_lines": dict(source.get("file_lines") or {}),
+            "summary": source.get("summary", ""),
+            "depends_on": source.get("depends_on") or {},
+            "failures": [],
+            "invariants": [],
+            "rationales": [],
+            "paths": [],
+            "key_classes": [],
+            "unit_surface": [],
+            "api_surface": [],
+            "selected_files": [],
+        }
+    )
 
 
 def _merged_entry(
@@ -264,6 +275,10 @@ def _merged_entry(
     )
     _extend_unique(
         target, "invariants", _fact_rows(source.get("invariants"), selected, include_unscoped)
+    )
+    target.setdefault("rationales", [])
+    _extend_unique(
+        target, "rationales", _fact_rows(source.get("rationales"), selected, include_unscoped)
     )
     _extend_unique(target, "paths", paths)
     _extend_unique(target, "unit_surface", _unit_surface_rows(selected_classes))
@@ -305,8 +320,11 @@ def _class_rows(classes: list[dict], paths: list[dict] | None = None) -> list[di
             "api": c.get("api", []),
             "api_lines": c.get("api_lines", {}),
             **(
-                {"method_lines": dict(c.get("method_lines") or {})}
-                if c.get("method_lines")
+                {"method_lines": dict(c.get("method_lines") or {})} if c.get("method_lines") else {}
+            ),
+            **(
+                {"fields": [dict(row) for row in (c.get("fields") or []) if isinstance(row, dict)]}
+                if c.get("fields")
                 else {}
             ),
         }
@@ -341,6 +359,11 @@ def _overview_unit(unit: dict, package: str) -> dict:
         "file": _norm_path(unit.get("file")),
         "api": [str(item) for item in (unit.get("api") or [])],
         "api_lines": dict(unit.get("api_lines") or {}),
+        **(
+            {"fields": [dict(row) for row in (unit.get("fields") or []) if isinstance(row, dict)]}
+            if unit.get("fields")
+            else {}
+        ),
         **(
             {"method_lines": dict(unit.get("method_lines") or {})}
             if unit.get("method_lines")
@@ -632,8 +655,12 @@ def _attach_profiles(chapters: list[dict], packages: dict) -> None:
             entry["role_label"] = profile["role_label"]
             entry["fan_in"] = profile["fan_in"]
             entry["reverse_dependencies"] = profile["reverse_dependencies"]
-            entry["internal_depends_on"] = {row["target"]: row["weight"] for row in profile["internal_dependencies"]}
-            entry["external_depends_on"] = {row["target"]: row["weight"] for row in profile["external_dependencies"]}
+            entry["internal_depends_on"] = {
+                row["target"]: row["weight"] for row in profile["internal_dependencies"]
+            }
+            entry["external_depends_on"] = {
+                row["target"]: row["weight"] for row in profile["external_dependencies"]
+            }
 
 
 def build_outline() -> dict:

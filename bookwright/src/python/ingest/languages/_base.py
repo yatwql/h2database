@@ -26,6 +26,7 @@ import os
 import re
 from dataclasses import dataclass, field
 
+from ingest.languages import _syntax
 from lib import _fsutil, _sourceclass
 
 FIRST_SENTENCE = re.compile(r"[.!?。！？]+[\"')\]}」』】》〉）]*")
@@ -73,6 +74,7 @@ class Unit:
     api: list[str] = field(default_factory=list)
     api_lines: dict[str, int] = field(default_factory=dict)
     method_lines: dict[str, int] = field(default_factory=dict)
+    fields: list[dict] = field(default_factory=list)
     rel: str = ""
     line: int = 0
 
@@ -95,6 +97,7 @@ class Unit:
                 if self.method_lines
                 else {}
             ),
+            **({"fields": [dict(row) for row in self.fields]} if self.fields else {}),
         }
 
 
@@ -111,6 +114,8 @@ class Module:
     units: list[Unit] = field(default_factory=list)
     failures: list[dict] = field(default_factory=list)
     invariants: list[dict] = field(default_factory=list)
+    # Comment sentences that state a design rationale (why this choice, what it costs).
+    rationales: list[dict] = field(default_factory=list)
     # `entry -> call` rows a language adapter observed in method bodies, unresolved: only a
     # walk over the whole tree can say whether the called method is in this codebase, so the
     # resolution happens once, in `analyze`, not per file.
@@ -149,6 +154,8 @@ class Module:
             "classes": units,
             "public_classes": [u["name"] for u in units if u["public"]],
         }
+        if self.rationales:
+            data["rationales"] = self.rationales
         if self.interface_impls:
             data["interface_impls"] = self.interface_impls
         return data
@@ -270,6 +277,8 @@ def _follow_chain(
                 "call": _call_label(target),
                 "rel": pending["rel"],
                 "line": pending["line"],
+                "decl_rel": where["rel"],
+                "decl_line": where["line"],
             }
         )
         sink = {"call": _call_label(target), "rel": where["rel"], "line": where["line"]}
@@ -297,7 +306,14 @@ def _path_row(row: dict, steps: list[dict], sink: dict, broken: str) -> dict:
         "sink_line": sink["line"],
         "hops": len(steps),
         "steps": [
-            {"call": item["call"], "rel": item["rel"], "line": item["line"]} for item in steps
+            {
+                "call": item["call"],
+                "rel": item["rel"],
+                "line": item["line"],
+                "decl_rel": item.get("decl_rel", ""),
+                "decl_line": item.get("decl_line", 0),
+            }
+            for item in steps
         ],
         "broken_at": broken,
     }
@@ -427,12 +443,35 @@ class Analyzer:
         """Hook for tree-level adjustments to one file's fragment (default: none)."""
         return fragment
 
+    def rationale_spec(self) -> _syntax.LexicalSpec:
+        """Lexical rules for reading a file's comment text when extracting rationales."""
+        name = str(getattr(self, "name", ""))
+        if name == "python":
+            return _syntax.LexicalSpec(
+                line_comment="#",
+                block_start="",
+                block_end="",
+                strings=('"', "'"),
+                multiline=("'''", '"""'),
+            )
+        if name == "rust":
+            return _syntax.LexicalSpec(strings=('"',), nested_block_comments=True)
+        if name == "kotlin":
+            return _syntax.LexicalSpec(
+                strings=('"',), multiline=('"""',), nested_block_comments=True
+            )
+        if name == "go":
+            return _syntax.LexicalSpec(strings=('"', "'"), multiline=("`",))
+        if name == "c":
+            return _syntax.LexicalSpec(strings=('"', "'"), line_continuation=True)
+        return _syntax.LexicalSpec(strings=('"', "'"))
+
     def analyze(self, root: str) -> dict:
         """Digest the whole tree into the inventory structure.
 
         Test and auxiliary files are excluded from the production inventory: their
         lines and files are counted under ``test_totals`` instead, so a Go package's
-        same-package `*_test.go` files or a `cmd/bolt/main_test.go` never inflate the
+        same-package `*_test.go` files or a `cmd/demo/main_test.go` never inflate the
         production file/line totals the book quotes. Classification uses the shared
         path/filename rules in ``lib._sourceclass``.
         """
@@ -477,6 +516,14 @@ class Analyzer:
                 target.units.append(unit)
             target.failures.extend(coordinates(root, fragment.failures))
             target.invariants.extend(coordinates(root, fragment.invariants))
+            try:
+                source_text = _fsutil.read_text_raw(path)
+            except OSError:
+                source_text = ""
+            if source_text:
+                _code, comments = _syntax.scan(source_text, self.rationale_spec())
+                rationales = _syntax.rationale_rows(comments, rel_coord)
+                target.rationales.extend(rationales)
             target.calls.extend(coordinates(root, fragment.calls))
             target.declarations.extend(
                 {**row, "rel": coordinate_path(root, row["rel"])} for row in fragment.declarations
