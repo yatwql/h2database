@@ -252,34 +252,48 @@ def _truncate_with_reference(
     return ""
 
 
-CITATION_SPAN_RE = re.compile(r"`?[A-Za-z_][\w./-]*\.[A-Za-z0-9_]+:\d+(?:-\d+)?`?")
+CITATION_SPAN_RE = re.compile(r"`?[A-Za-z_][\w./-]*\.[A-Za-z0-9_]+:\d+(?:[-–—]\d+)?`?")
+CITATION_GROUP_RE = re.compile(r"[（(]([^（）()]{1,120})[）)]")
+
+
+def _citation_only_group(inner: str) -> bool:
+    """Whether a parenthetical holds nothing but source coordinates and separators."""
+    stripped = CITATION_SPAN_RE.sub("", inner)
+    return not stripped.strip(" \t、，,；;见")
 
 
 def trim_citation_wall(text: str, limit: int | None = None) -> str:
     """Keep a prose paragraph from becoming a wall of source coordinates.
 
-    A drafted paragraph that repeats every coordinate from its facts reads as a list and
-    pushes one section past the coordinate-density budget. Keep the first `limit`
-    citations and drop the rest; a parenthetical that held only dropped coordinates goes
-    with them.
+    Only parenthetical groups that hold nothing but coordinates are dropped, and only
+    once the paragraph carries more than `limit` citations; a coordinate that is part of
+    a sentence (`tx.go:37 说明…`) or a range using an en dash is never cut by hand —
+    cutting there leaves fragments like `（–290）` or missing subjects.
     """
-    citations = list(CITATION_SPAN_RE.finditer(text))
     if limit is None:
         limit = max(6, len(text) // 120)
-    if len(citations) <= limit:
+    groups = [
+        match
+        for match in CITATION_GROUP_RE.finditer(text)
+        if _citation_only_group(match.group(1))
+        and len(CITATION_SPAN_RE.findall(match.group(1))) > 0
+    ]
+    total = len(CITATION_SPAN_RE.findall(text))
+    if total <= limit or not groups:
         return text
-    drop = {id(match): match for match in citations[limit:]}
     out: list[str] = []
     cursor = 0
-    for match in citations:
-        if id(match) not in drop:
+    remaining = limit
+    budget_used = 0
+    for match in groups:
+        count = len(CITATION_SPAN_RE.findall(match.group(1)))
+        if budget_used + count > remaining:
+            out.append(text[cursor : match.start()])
+            cursor = match.end()
             continue
-        out.append(text[cursor : match.start()])
-        cursor = match.end()
+        budget_used += count
     out.append(text[cursor:])
     cleaned = "".join(out)
-    cleaned = re.sub(r"[（(][\s、，,；;见]*[）)]", "", cleaned)
-    cleaned = re.sub(r"[（(][\s、，,;；]*([）)])", r"\1", cleaned)
     cleaned = re.sub(r"([、，,；;])\s*(?=[。！？!?])", "", cleaned)
     cleaned = re.sub(r"[ \t]{2,}", " ", cleaned)
     return cleaned
