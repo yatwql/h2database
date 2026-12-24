@@ -281,6 +281,12 @@ class LedgerTest(FixtureCase):
 
 
 class ProseContractTest(FixtureCase):
+    def test_an_operator_bang_is_not_a_sentence_boundary_when_truncating(self):
+        contract = self.module("_llm_contract")
+        text = "(p.flags & branchPageFlag) != 0 时递归调用并继续读完以下步骤与边界。"
+        limit = text.index("=") + 1
+        self.assertEqual(contract._complete_prefix(text, limit, single_paragraph=True), "")
+
     def test_joined_reference_lists_are_checked_one_reference_at_a_time(self):
         contract = self.module("_llm_contract")
         facts = {

@@ -32,6 +32,11 @@ def _unit(name: str, public: int) -> dict:
     }
 
 
+class ReaderMarkerTest(unittest.TestCase):
+    def test_a_longform_marker_counts_as_a_reader_view_marker(self):
+        self.assertIsNotNone(book_claims.READER_MARKER_RE.search("正文<!-- /longform:flows -->"))
+
+
 class PublicProseClaimTest(unittest.TestCase):
     def _violations(self, text: str, inventory: dict) -> list[dict]:
         violations: list[dict] = []

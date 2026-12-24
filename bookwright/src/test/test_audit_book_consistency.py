@@ -163,6 +163,15 @@ class BookConsistencyTest(Base):
         with open(path, "w", encoding="utf-8") as fh:
             fh.write(text)
 
+    def test_truncated_prose_ending_on_an_operator_fails(self) -> None:
+        self.setup_clean()
+        text = _chapter_1() + "\n\n校验在 (p.flags & branchPageFlag) !\n"
+        self.put("data/manuscript/ch1-test.md", text)
+        code, report = self.report()
+        self.assertEqual(code, 1)
+        codes = {item["code"] for item in report["violations"]}
+        self.assertIn("truncated-prose", codes)
+
     def test_consistent_book_passes(self) -> None:
         self.setup_clean()
         code, report = self.report()

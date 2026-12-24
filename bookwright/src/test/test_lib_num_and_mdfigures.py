@@ -14,6 +14,19 @@ TAGS = ("layer:lib", "tier:fast")
 _fixture.ensure_tools_path()
 
 
+class InternalMarkerStripTest(unittest.TestCase):
+    def setUp(self):
+        self.mod = _fixture.load_module(_fixture.BOOK_ROOT, "_mdfigures")
+
+    def test_a_longform_marker_joined_to_prose_is_stripped_too(self):
+        text = "正文一句。<!-- /longform:architecture -->\n下一句。\n"
+        self.assertEqual(self.mod.strip_internal_markers(text), "正文一句。\n下一句。\n")
+
+    def test_a_standalone_marker_line_is_dropped(self):
+        text = "<!-- longform:flows -->\n正文。\n<!-- /longform:flows -->\n"
+        self.assertEqual(self.mod.strip_internal_markers(text), "正文。\n")
+
+
 class CoercionTest(unittest.TestCase):
     """A mistyped knob must not turn a report into a traceback."""
 
