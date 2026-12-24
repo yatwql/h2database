@@ -341,7 +341,6 @@
 
 ## 归档
 - [`archived_plan.0.1.md`](../archive/v0.1/archived_plan.0.1.md) — 0.1
-- [`archived_plan.0.10.md`](../archive/v0.10/archived_plan.0.10.md) — 0.10
 - [`archived_plan.0.2.md`](../archive/v0.2/archived_plan.0.2.md) — 0.2
 - [`archived_plan.0.3.md`](../archive/v0.3/archived_plan.0.3.md) — 0.3
 - [`archived_plan.0.4.md`](../archive/v0.4/archived_plan.0.4.md) — 0.4
