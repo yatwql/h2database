@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import importlib
 import unittest
+from unittest import mock
 
 import _fixture
 
@@ -521,6 +522,20 @@ class NarrativeFiguresTest(unittest.TestCase):
         self.assertIn("90 行 · 3 个公开入口", structure_text)
         self.assertIn("State", structure_text)
         self.assertIn("engine.go:10", structure_text)
+
+    def test_walkthrough_excerpt_prefers_the_most_substantial_public_method(self):
+        design = _fixture.load_module(_fixture.BOOK_ROOT, "design_sections")
+        unit = {
+            "name": "Thing",
+            "rel": "core.go",
+            "api": ["Tiny", "Commit"],
+            "api_lines": {"Tiny": 3, "Commit": 7},
+        }
+        bodies = {3: "func Tiny() {}", 7: "func Commit() { check(); write(); flush(); close() }"}
+        with mock.patch.object(
+            design._excerpt, "complete_text", side_effect=lambda rel, line: bodies.get(line, "")
+        ):
+            self.assertEqual(design._substantive_line(unit, "core.go"), 7)
 
     def test_flow_stats_count_the_chain_as_one_path_and_its_steps(self):
         item = {
