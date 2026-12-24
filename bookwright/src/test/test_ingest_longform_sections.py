@@ -987,5 +987,20 @@ class RationaleBulletTest(unittest.TestCase):
         self.assertIn("You must commit or rollback", joined)
 
 
+class StepDedupeTest(unittest.TestCase):
+    def test_a_repeated_step_chain_is_dropped_from_the_second_section(self):
+        from ingest import design_sections
+
+        ctx: dict = {}
+        first = "提交先调用 tx.root.spill（tx.go:163），再调用 tx.write（tx.go:198）写出脏页。"
+        second = (
+            "提交先调用 tx.root.spill（tx.go:163），再调用 tx.write（tx.go:198）写出脏页。"
+            "余下的收尾步骤说明了为什么页必须早于元页落盘的完整理由。"
+        )
+        self.assertEqual(design_sections.dedupe_step_sentences(ctx, first), first)
+        kept = design_sections.dedupe_step_sentences(ctx, second)
+        self.assertNotIn("tx.root.spill（tx.go:163）", kept)
+
+
 if __name__ == "__main__":
     unittest.main()
