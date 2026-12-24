@@ -283,13 +283,25 @@ class LedgerTest(FixtureCase):
 class ProseContractTest(FixtureCase):
     def test_a_citation_wall_keeps_only_the_budgeted_coordinates(self):
         contract = self.module("_llm_contract")
-        text = "步骤：" + " ".join(f"调用 `tx.go:{index}`。" for index in range(60))
+        text = "步骤：" + " ".join(f"调用（tx.go:{index}）。" for index in range(60))
         trimmed = contract.trim_citation_wall(text)
         self.assertLessEqual(
             len(contract.CITATION_SPAN_RE.findall(trimmed)), max(6, len(text) // 120)
         )
         self.assertIn("tx.go:0", trimmed)
         self.assertNotIn("tx.go:50", trimmed)
+        self.assertIn("调用。", trimmed)
+
+    def test_a_range_or_inline_coordinate_is_not_mangled_by_the_wall_trim(self):
+        contract = self.module("_llm_contract")
+        text = (
+            "范围见（tx.go:287–290），其中 tx.go:37 说明默认不设标志，"
+            + " ".join(f"（tx.go:{index}）" for index in range(40))
+            + "。"
+        )
+        trimmed = contract.trim_citation_wall(text)
+        self.assertIn("（tx.go:287–290）", trimmed)
+        self.assertIn("tx.go:37 说明默认不设标志", trimmed)
 
     def test_a_stray_closing_bracket_in_one_sentence_is_rejected(self):
         contract = self.module("_llm_contract")
