@@ -565,6 +565,16 @@ class DocsArchiveEdgeCaseTest(unittest.TestCase):
         self.assertIn("v0.1", changelog)
         self.assertNotIn("notes", changelog)
 
+    def test_archive_index_lists_versions_in_numeric_order(self):
+        for name in ("v0.1", "v0.2", "v0.10"):
+            os.makedirs(os.path.join(self.docs, "archive", name), exist_ok=True)
+        plan = self.mod.build_plan("0.10", self.docs, [], "2026-01-01")
+        self.mod._refresh_indexes(plan)
+        with open(os.path.join(self.docs, "managements", "changelog.md"), encoding="utf-8") as fh:
+            changelog = fh.read()
+        self.assertLess(changelog.index("v0.1"), changelog.index("v0.2"))
+        self.assertLess(changelog.index("v0.2"), changelog.index("v0.10"))
+
     def test_the_cli_reports_a_version_it_cannot_archive(self):
         buffer = io.StringIO()
         with redirect_stdout(buffer):

@@ -179,6 +179,25 @@ class ArchiveGateTest(unittest.TestCase):
         problems = self.mod.check(self.root, self.tmp)
         self.assertTrue(any("迭代目录名不合规" in p for p in problems))
 
+    def test_an_index_out_of_version_order_is_reported(self):
+        for name in ("v0.1", "v0.2", "v0.10"):
+            os.makedirs(os.path.join(self.tmp, "archive", name), exist_ok=True)
+            open(
+                os.path.join(self.tmp, "archive", name, f"archived_changelog.{name[1:]}.md"),
+                "w",
+                encoding="utf-8",
+            ).write(f"# c\n> 涵盖版本：{name[1:]}\n> 归档时间：2026-12-24\n")
+        path = os.path.join(self.tmp, "managements", "changelog.md")
+        text = open(path, encoding="utf-8").read()
+        text += (
+            "- [`archived_changelog.0.1.md`](../archive/v0.1/archived_changelog.0.1.md) — 0.1\n"
+            "- [`archived_changelog.0.10.md`](../archive/v0.10/archived_changelog.0.10.md) — 0.10\n"
+            "- [`archived_changelog.0.2.md`](../archive/v0.2/archived_changelog.0.2.md) — 0.2\n"
+        )
+        open(path, "w", encoding="utf-8").write(text)
+        problems = self.mod._ledger_problems("changelog", self.tmp, ["v0.1", "v0.2", "v0.10"])
+        self.assertTrue(any("升序" in problem for problem in problems), problems)
+
     def test_a_dangling_index_link_is_reported(self):
         self.archive()
         path = os.path.join(self.tmp, "managements", "changelog.md")
