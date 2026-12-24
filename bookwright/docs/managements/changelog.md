@@ -9,6 +9,14 @@
 
 ## [0.10-dev]
 
+- **复评缺陷整改与文档收口（rf-465～471）**：生成器/模板修复摘录标签与坐标、路径/任务/失败/汇点计数、设计取舍与生命周期因果叙述、图示去重/分类/截断标记、术语与索引口径；新增 `lib/chapter_defects.py` 生成前契约与 `book_quality` 五项缺陷门禁；单章复评 v6 均值 72.3 仍低于 ≥80；文档清理 `plan.md`/`review-findings.md`/`docs/plan/` 历史复盘痕迹，台账新增 rf-465～471，计划映射更新为`plan-145/150/151` 已完成、`plan-142/135` 并行整改、`plan-148` 复评、`plan-149/128` 后置。
+
+- **plan-135 生成缺陷门禁与质量缺陷回归（plan-142/135）**：新增 `audit/quality_defects.py` 与五项缺陷检查（分层图缺边/空壳、类型表计数、小节编号、术语占位、跨节模板），并入 `book_claims` 跨节模板统计；`figurequality` 计入/豁免分层图入向边；`_llm_contract` 有界修复与 `_runscope` 拒收口径统一；模板版本升至 10，`max_excerpt_lines` 配置登记，章节事实/坐标/字段模型与图示/template 回归覆盖。
+
+- **plan-147 单章纵向切片通过**：`data/tmp/plan147-slice6/` 一次授权运行达成零未解决拒收、12/12 门禁、仅改目标章、零作用域泄漏、完整评审包，21 次调用、55,028 token、1.139 元；进入 `plan-148` 双评审。
+
+- **契约有界修复与最终拒收统计（plan-146）**：`_llm_contract` 增加 `repair_needed`/`repair_prompt`，对必含事实缺失、越界数字、句末边界等可修复问题在生成/长文审稿入口做一次有界修复并计入调用账目；`_runscope.summarize` 以最终草稿状态统计 `rejected_drafts`，同时保留 `rejected_attempts`；`data/language/zh.json` 的 section 提示词明确禁止统计 facts 未给出的数量；新增 `lib/_llm_golden.py` 黄金语料并接入 `paid_gate` 付费前强制校验；长文任务契约 `max_chars` 统一提高到 4000，避免清理截断丢失必含事实（同步书配置与打包模板）。
+
 - **真实样本契约闭环与单章切片验收（plan-146/147、rf-454）**：`core/longform_apply.py` 将任务 facts 内的源码坐标视为有效证据，修复 `architecture`/`tradeoffs` 引用误拒；内容深度 PREREQ 忽略「的 `page`」等成员引用与机制列举段落，避免把方法/同族入口误判为前置类型；plan-147 完成一次授权单章复跑（`data/tmp/plan147-slice/`：15 次调用、22,859 token、0.540 元、12/12 门禁、零作用域泄漏、完整评审包），但仍有 5 份草稿被必含事实/引用契约拒收，已按规则停止，不追加付费复跑；随后修复契约优先级（书默认 max_chars 不再覆盖 mechanism 内置 1600 上限）并在机制/架构/流程/取舍提示词顶部重申必含事实。
 
 - **失败特征化与验收/成本治理（plan-145、rf-455/456/457）**：新增 `audit/failure_taxonomy.py` 离线分类真实拒收样本（5 份：必含事实缺失 3、引用缺失 2）并识别 mechanism 315 字节短文本 vs 2046 completion tokens 的 provider 侧异常，冻结脱敏夹具与回归；`lib/_llm.py` 用量账目记录 `stop_reason`/`response_bytes`/`content_types`；`core/controlled_run.py` 强制付费前显式预算上限，并在报告中强制 `acceptance`（零拒收、12/12 门禁、零作用域泄漏、完整评审包、零拒绝），任一失败退出 1；新增 `audit/cost_audit.py` 同配置成本对比与 ≤1/4 判定；plan-145 完成并归档验收记录。

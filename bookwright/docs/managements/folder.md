@@ -91,6 +91,7 @@ bookwright/docs/managements/        # 管理文档；总索引在 bookwright/REA
 | `llm_corpus.py` | 从书的 `state/llm-ledger.jsonl` 与已保存响应导出离线 replay 语料。 |
 | `llm_replay_sim.py` | 在临时书副本上通过 replay fixture 跑 `analyze-llm`/基准全链路离线仿真，不写原书。 |
 | `arch_wiring.py` | Wiring and script-name checks for `check_architecture`. |
+| `quality_defects.py` | 生成章节缺陷判据的审计侧入口（实现与生成前校验共享契约在 `lib/chapter_defects.py`）：分层图缺边、表头计数不符、缺小节编号、术语占位句、跨节重复模板句等。 |
 | `balance.py` | Balance metrics for the manuscript: how evenly the body files divide. |
 | `asset_orphans.py` | 孤儿图片资产：资产目录里没有任何图片行认领的文件。 |
 | `book_quality.py` | Book-level quality metrics for a generated manuscript. |
@@ -204,6 +205,8 @@ bookwright/docs/managements/        # 管理文档；总索引在 bookwright/REA
 | 文件 | 作用 |
 | --- | --- |
 | `chapter_body_tail.py` | `chapter_body` 拆出的深读与本章小结/Tail 小节构造器。 |
+| `chapter_reading.py` | `chapter_body` 拆出的阅读路径与依赖方向附录：阅读步骤、跨章指引、共享依赖提示与项目内/外部依赖表。 |
+| `design_bullets.py` | `design_sections` 的流程、权衡与风险要点列表，确定性装配且只读章节证据。 |
 | `design_excerpts.py` | `design_sections` 与章节渲染共用的有界源码摘录（16 行封顶、去重键与摘录块）。 |
 | `outline_targets.py` | 提纲章节的核心机制目标选择与白名单派生。 |
 | `api_sections.py` | §3 of a chapter body: the API table, the type list, the per-class guide, the complete public-API coordinate index from `api_surface` and the complete public substantive unit index from `unit_surface`. |
@@ -217,9 +220,15 @@ bookwright/docs/managements/        # 管理文档；总索引在 bookwright/REA
 | `type_index.py` | 维护每章公开类型的源码范围索引（按 `[chapters.packages]` 归属，只列未在正文出现的公开类型与精确源码范围）。 |
 | `chapter_plan.py` | Plan a fresh book's chapters from its source inventory (LLM or deterministic), writing the `[chapters]` tables: path-aware production package filtering, scale-bounded chapter budgets, dominant-package/unit titles, bounded architecture evidence (roles, public APIs, unit summaries/anchors, call paths, dependency roles, fact counts) and selector-covering LLM validation. |
 | `chapters.py` | Decide what to build: which chapter, when to rewrite, what to report (stage 1 -> manuscript). |
-| `design_fallbacks.py` | Deterministic fallback prose and prompt-fact formatting for design sections: synthesis/flows/trade-offs fallbacks (including mechanism dossier narratives), bullets, risk points and `_prompt_facts`. |
+| `design_comment_rationale.py` | Evidence-grounded trade-off notes from recorded source comments: verbatim paragraph quotes, substantive-rationale detection, source-sentence role labels and plain constraint notes for procedural comments. |
+| `design_causal.py` | Causal design notes grounded in mechanism order, sibling-file source notes and call contracts: commit write order, dual meta-page rotation and channel-returning API semantics. |
+| `design_evidence.py` | Design evidence extraction helpers: normalised anchors, test/auxiliary path filtering, representative paths, fact lists and project-internal versus external dependency edges. |
+| `design_fallbacks.py` | Deterministic fallback prose and prompt-fact formatting for design sections: synthesis/flows/trade-offs fallbacks (including mechanism dossier narratives) and `_prompt_facts`. |
+| `design_rationale.py` | Causal sentences for deterministic mechanism/design narratives derived from failure-branch recovery calls and recorded invariants. |
 | `design_sections.py` | Evidence context (top units with API/anchors/excerpts, call paths with intermediate steps, mechanism dossiers, dependency edges/roles, invariants/failures) and the `经典设计与风险要点`, `关键流程与协作机制`, `经典设计与权衡` sections: `architecture`/`flows`/`tradeoffs` LLM prompts with deterministic evidence and fallbacks. |
+| `mechanism_call_plan.py` | Method-body call plan and branch sites: main versus conditional/failure calls, deferred cleanup, conditions, condition-to-call attachment and backward-compatible call order. |
 | `mechanism_dossier.py` | Generic mechanism/state-machine dossiers from resolved multi-hop/private call paths: connected call-symbol/type-owner families, longest chains, all sinks, related invariants/failures and complete method excerpts for prompts and deterministic flow sections. |
+| `mechanism_body.py` | Line-level method-body analysis shared by mechanism dossiers and facts: state-write scanning with complete total when capped, conditional calls and failure branches paired with their in-branch recovery calls. |
 | `mechanism_facts.py` | Complete mechanism facts for prompts and deterministic evidence tables: full state assignments, conditions/branches, failure/recovery, ordered persistence/verification/cleanup steps, declaration coordinates, one count source and required-fact tokens; also unit-selector file scoping. |
 | `narrative_plan.py` | `NarrativePlan`/`DiagramSpec` extraction from existing facts: concise chapter/title slots, mechanism plans (main/conditional calls, state effects, anchors) and structured `layers`/`structure`/`flow` diagrams with source anchors for rendering. |
 | `narrative_figures.py` | Render `NarrativePlan` `DiagramSpec`s as deterministic ASCII figures: layered modules, core-type collaboration and entry-to-main/conditional flow with captions, legends and source evidence rows. |
@@ -228,12 +237,17 @@ bookwright/docs/managements/        # 管理文档；总索引在 bookwright/REA
 | `factblocks.py` | Marked fact blocks: the parts of a chapter that are re-derived from source. |
 | `figureblocks.py` | Write a generated diagram into a chapter, or print it. |
 | `lead_sections.py` | What a chapter's lead owes the reader before the first section (goals, one listing, terms), plus the grounded module/type narrative paragraphs. |
+| `lead_terms.py` | Glossary definition/anchor lookup and term-line rendering for the per-chapter term block. |
+| `map_tables.py` | Module-map core-type selection and actual-row heading count for the type tables. |
+| `narrative_layers.py` | Layered architecture diagram: package nodes, dependency and inbound edges, shared anchor/template helpers, single-package internal unit groups. |
 | `longform_evidence.py` | Evidence context seam for `core/longform_rounds.py`: chapter outline → `design_sections` facts, deterministic fallbacks, symbols/anchors and draft tasks as JSON. |
 | `outline.py` | Plan the manuscript outline from the source inventory (stage 1), including the whole-book `overview` projection (packages, ranked units, representative paths, fact counts, chapter ownership) and each package/unit selection's `unit_surface` (all public substantive production units) and `api_surface` (public production APIs only). |
 | `overview_sections.py` | Render the first chapter's `全书架构总览` section: module responsibility table, whole-book architecture/data-model/call-flow figures and architecture highlights. |
 | `realtree.py` | Snapshot and diff a real source tree's normalized digest. |
 | `risk_sections.py` | §3.4 and §3.5 of a chapter body: what the packages raise, and what must hold. |
+| `source_activity.py` | Recency scoring from source-inventory activity metadata for the source model. |
 | `source_model.py` | Language-agnostic source model: package/unit nodes, call and dependency edges, path-aware test/example/scaffold package and unit classification, and deterministic importance ranking. |
+| `unit_summary_refs.py` | Chapter-level first-occurrence references for unit source summaries (mechanism overview vs core-type evidence), shared by prose sections and the repetition gate. |
 
 ### `src/python/ingest/languages` 
 
@@ -254,6 +268,7 @@ bookwright/docs/managements/        # 管理文档；总索引在 bookwright/REA
 
 | 文件 | 作用 |
 | --- | --- |
+| `_llm_golden.py` | LLM 起草契约黄金语料：真实接受/拒收形状的最小离线回归，付费前由 `paid_gate` 强制校验。 |
 | `_llm_replay.py` | 付费复跑前离线回放已知 LLM 失败样本的硬闸门，校验契约仍能拦截。 |
 | `_prose_rules.py` | 草稿契约与手稿审计共用的句级残句规则（无主语残句、半句动作截断）。 |
 | `_mechanism_depth.py` | 核心机制方法需求清单与正文机制深度判定。 |
@@ -298,6 +313,7 @@ bookwright/docs/managements/        # 管理文档；总索引在 bookwright/REA
 | `render/artifact_manifest.py` | 交付记录与新鲜度判据：交付时把正文摘要与每份产物写进 `state/artifacts.json`，`--check` 比对摘要，产物来自别的正文或记录缺失即点名；`dist/` 里没有产物就没有可判的东西，不算失败。 |
 | `_browser.py` | One place that launches the browser the renderers need. |
 | `book_claims.py` | 跨节事实声明检查：路径/公开入口计数、章节归属、自指/断词/括号/逻辑题、图示坐标符号与类型文件校验，以及读者视图和模板行读数。 |
+| `chapter_defects.py` | 生成章节缺陷判据的共享契约：生成前预写校验（`validate_generated_chapter`）与 `book_quality` 门禁共用同一组检测器与期望计数。 |
 | `_gateclient.py` | 基准编排器调用离线代理/付费闸门子进程的薄客户端：统一超时、JSONL 读取、代理报告写出与协议字段。 |
 | `_config.py` | Single source of truth for one book's layout and toolchain policy. |
 | `_config_load.py` | 书目发现（根解析、容器书目、checkout 回落）与策略文件加载/合并；`_config.py` 转出这些名字并保留 `Config` 与活动书门面。 |
@@ -430,7 +446,7 @@ bookwright/docs/managements/        # 管理文档；总索引在 bookwright/REA
 
 夹具与工具以 `_` 开头，其余是测试模块；目的取模块 docstring 首行。
 
-共 352 个测试模块、8 个夹具/工具模块。
+共 356 个测试模块、8 个夹具/工具模块。
 
 ### 夹具与工具
 
@@ -626,6 +642,7 @@ bookwright/docs/managements/        # 管理文档；总索引在 bookwright/REA
 | `test_ingest_chapters_figures_surface.py` | Chapter body/figure surface splits: rendered figures, surface rows and template interactions. |
 | `test_ingest_chapters_sections.py` | Section rendering above the single-package case: truncated maps, empty type |
 | `test_ingest_longform_evidence.py` | Longform evidence carries mechanism dossier anchors and symbols into its tasks and keeps citations inside the evidence whitelist. |
+| `test_ingest_causal_notes.py` | Causal mechanism notes: write/meta ordering, dual meta-page rotation, channel contract and verbatim rationale framing. |
 | `test_ingest_longform_sections.py` | Longform evidence sections: deterministic flows/collaboration and classic-design/trade-off sections, generated blocks, citation facts and empty-chapter fallbacks. |
 | `test_ingest_digest_and_archive_cli.py` | The inventory merge and the docs-archive CLI: the two paths nothing drove. |
 | `test_ingest_factblocks_markers.py` | Marker planning: put generated blocks into a chapter that was written first. |
@@ -657,6 +674,7 @@ bookwright/docs/managements/        # 管理文档；总索引在 bookwright/REA
 | `test_lib_write_checks.py` | Write-time checks: the shape registry and a write that must not land. |
 | `test_lib_write_checks_bridges.py` | 桥接句词表从 `[clusters].min_figures` 生成，与写出侧共用一处定义：计数词与量词只定义一次，任意张数下写出侧发的句子都被判定读作桥接。 |
 | `test_lib_bookdecl.py` | 一本书声明的三样东西（章节名、模板句、图号）各判一类问题，占位符不判红，`is_self` 恒为空；三份读法在配置缺失时返回空而不抛。 |
+| `test_lib_book_claims.py` | Cross-section claim matching in lib.book_claims: list-scoped unit public counts and quoted evidence template exclusions. |
 | `test_lib_baselines.py` | Baseline files: the configured path, the edition scope, and the fallback. |
 | `test_lib_book_editions.py` | Two editions of one book: separate state, mappings and archives. |
 | `test_lib_book_isolation.py` | Two books with identically named files: nothing leaks between them. |
@@ -672,6 +690,7 @@ bookwright/docs/managements/        # 管理文档；总索引在 bookwright/REA
 | `test_lib_frontmatter.py` | The cover/body split is shared, so the renderer and the outline check agree. |
 | `test_lib_layout.py` | The layout object is the single place density numbers are read and checked. |
 | `test_lib_excerpt_complete.py` | Complete source excerpts: full brace/indentation spans, fenced blocks, and no fragment for unclosed braces or missing files. |
+| `test_lib_llm_golden.py` | LLM 契约黄金语料与付费前闸门拒绝回归。 |
 | `test_lib_llm_metadata.py` | LLM 用量账目记录 stop_reason/response_bytes/content_types 诊断元数据。 |
 | `test_lib_llm_contract.py` | Tests for the drafting contract and the call ledger, including unknown-identifier, unbalanced-bracket, sentence-boundary, missing-excerpt and complete-sentence truncation checks. |
 | `test_lib_llm_guards.py` | lib._llm: the configurations and provider answers that must not be trusted. |

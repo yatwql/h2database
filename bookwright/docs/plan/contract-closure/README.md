@@ -17,7 +17,8 @@
 ## 回归与边界
 
 - `_task_citations(task)` 汇总 `anchors` 与 `facts` 中的源码坐标；任务事实之外的坐标仍被拒收（`test_core_longform_rounds.py` 覆盖）。
-- 默认不自动重试；有界修复由 longform rounds 的 `--rounds` 控制并计入调用账目。
+- 默认不自动重试；对可修复契约问题（必含事实缺失、越界数字、句末边界）允许一次有界修复调用，计入调用账目与预算；账目以最终草稿状态统计未解决拒收，同时保留 `rejected_attempts` 记录尝试拒收。
+- 有界修复由 `_llm_contract.repair_needed`/`repair_prompt` 统一驱动，生成入口与长文审稿入口共用同一规则。
 - 未弱化覆盖校验：缺失必含事实仍判失败；mechanism 的 220 字符误截断已从契约优先级修复。
 - 必含事实在机制/架构/流程/取舍提示词顶部再次逐字列出，减少长提示词尾部被忽略。
 

@@ -27,7 +27,6 @@ Rust 调用提取覆盖路径限定关联调用、模块限定函数与 turbofis
 
 ## 动作
 
-按语言适配器逐项补调用边、声明解析、包/模块归属、可见性与边界测试，更新黄金夹具并复跑真实语料基准记录双次读数；保持语言无关公共模型。真实语料基准重跑入口 `src/python/core/book_benchmark.py`（确定性模式，无付费 LLM），真实源树路径见 `data/tmp/bench-corpora/provenance.json`、`data/tmp/c`、`data/tmp/rust`。
 
 ## 验收
 

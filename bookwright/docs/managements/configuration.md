@@ -60,6 +60,10 @@ llm_provider.json    providers / routing.scenario
 出现只有 `base.json`/`style.json` 认的键才会被判成 `UNREGISTERED`。改这一节时先看 `config_schema.py`
 认可的位置，别把正在生效的书级声明删掉。
 
+登记表里 `style.json` 的生成容量键由 `ingest/design_excerpts.py` 读取：`generation.max_section_excerpts`
+管每节附带的摘录数量，`generation.max_excerpt_lines` 管单段方法摘录的最大行数；两行都登记在
+`lib/_defaults/config-schema.json`，键的语义与缺省值只在 `../manuals/how-to-config.md` 说明。
+
 ## 5. 怎么跑
 
 ```bash
