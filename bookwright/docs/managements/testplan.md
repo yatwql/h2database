@@ -446,6 +446,3 @@ compare`（两个状态的手稿与产物全维度比对，报告写到 `[report
 本文只在判据变化时更新：新增一道门禁补一行（§2.2）、改级别改一处（§2.1）、新增需求补 §2.4
 一行。日常与发布的运行节奏见 `docs/manuals/how-to-use.md`；基线的建立与收缩见
 `content-quality-policy.md` §4。
-
-
-生成章节缺陷契约（`lib/chapter_defects.py`，`audit/book_quality.py` 读取）：`architecture_figure_edges`、`table_heading_count`、`subsection_numbering`、`placeholder_glossary_lines`、`cross_section_template_lines`、`repeated_unit_summaries` 等硬零项由生成前写前校验与 `book_quality` 报告门禁共用；`audit/quality_defects.py` 为审计侧兼容入口。
