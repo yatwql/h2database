@@ -136,7 +136,7 @@ class ArchitectureFiguresInChapterTest(SectionsCase):
         }
         text = self.render(packages)
         self.assertIn("org.example.cli ──入向──▶ org.example", text)
-        self.assertIn("内部单元分组", text)
+        self.assertNotIn("内部单元分组", text)
         self.assertNotIn("未记录到项目内跨包调用", text)
 
     def test_the_skeleton_offers_the_new_block_names(self):

@@ -182,7 +182,8 @@ class NarrativePlanTest(unittest.TestCase):
         fig = narrative_figures.architecture_figure({"core": info}, width=90)
         text = "\n".join(fig.ascii)
         self.assertIn("cli/tool ──入向──▶ core", text)
-        self.assertIn("内部单元分组", text)
+        # Per-type cards live in the structure figure; the layer figure no longer repeats them.
+        self.assertNotIn("内部单元分组", text)
         self.assertNotIn("未记录到项目内跨包调用", text)
         self.assertEqual(fig.stats["pkgs"], 1)
         self.assertTrue(fig.has_data)
@@ -513,12 +514,13 @@ class NarrativeFiguresTest(unittest.TestCase):
         layers = narrative_figures.architecture_figure(packages, width=90)
         structure = narrative_figures.data_model_figure(packages, width=90)
         layer_text = "\n".join(layers.ascii)
-        self.assertIn("内部单元分组", layer_text)
-        self.assertIn("engine.go：1 个单元", layer_text)
-        self.assertIn("Engine", layer_text)
-        self.assertIn("类型 · 90 行 · 3 公开入口", layer_text)
-        self.assertIn("State", layer_text)
-        self.assertIn("engine.go:10", "\n".join(structure.ascii))
+        structure_text = "\n".join(structure.ascii)
+        # Per-type cards belong to the structure figure; the layer figure keeps the package view.
+        self.assertNotIn("内部单元分组", layer_text)
+        self.assertIn("Engine", structure_text)
+        self.assertIn("90 行 · 3 个公开入口", structure_text)
+        self.assertIn("State", structure_text)
+        self.assertIn("engine.go:10", structure_text)
 
     def test_flow_stats_count_the_chain_as_one_path_and_its_steps(self):
         item = {
