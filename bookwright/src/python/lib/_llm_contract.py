@@ -727,11 +727,15 @@ def repair_prompt(base_prompt: str, draft: str, problems: list[str], facts: dict
         for key in (
             "boilerplate sentence",
             "unverified absolute/ranking claim",
-            "unproven failure-branch cleanup claim",
             "unverified architectural concept",
         )
     ):
-        guidance.append("删除无依据的套话、绝对排名与未证明的全称清理判断")
+        guidance.append("删除无依据的套话、绝对排名与未证明的判断")
+    if "unproven failure-branch cleanup claim" in joined:
+        guidance.append(
+            "把「所有/任一…失败…清理、关闭或回滚」的全称句改写为证据里具体的一步："
+            "写明哪个调用点失败时返回什么、或调用哪个清理函数，不写覆盖所有分支的判断"
+        )
     if "count conflict" in joined:
         guidance.append("计数必须与给定 counts 完全一致")
     if "placeholder" in joined:
