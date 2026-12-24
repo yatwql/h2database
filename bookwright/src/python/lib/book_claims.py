@@ -530,7 +530,8 @@ def _check_ownership(
 
 
 def _check_unbalanced_delimiters(body: str, chapter: str, violations: list[dict]) -> None:
-    prose = re.sub(r"`[^`\n]*`", "", body)
+    prose = re.sub(r"<!--.*?-->", "", body, flags=re.S)
+    prose = re.sub(r"`[^`\n]*`", "", prose)
     for paragraph in re.split(r"\n\s*\n", prose):
         lines = [
             line.strip()
