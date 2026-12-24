@@ -122,11 +122,13 @@ def _unit_path_refs(info: dict, name: str) -> list[dict]:
 
 
 def _zero_entry_units(info: dict) -> list[dict]:
+    """Substantive zero-entry units: one-line declarations are not worth an exercise."""
     return [
         unit
         for unit in _unit_rows(info)
         if source_model.public_api_count(unit) == 0
         and source_model.unit_kind(unit) not in ("const",)
+        and int(unit.get("lines") or 0) > 1
     ]
 
 

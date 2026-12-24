@@ -117,17 +117,87 @@ def _sentence_labels(sentence: str) -> list[str]:
     return labels
 
 
-def _rationale_frame(text: str, anchor: str = "") -> str:
-    """Label each source sentence with the role it actually states, verbatim."""
+def _translate_terms(text: str) -> str:
+    """Turn the common rationale terms into reader-facing Chinese, keeping code names."""
+    replacements = (
+        (r"\bby default\b", "默认"),
+        (r"\bthe flag is unset\b", "不设置该标志"),
+        (r"\bworks? well for\b", "适合"),
+        (r"\bmostly in-memory workloads?\b", "以内存为主的负载"),
+        (r"\bmuch larger than available RAM\b", "远大于可用内存"),
+        (r"\bset the flag to\b", "把标志设为"),
+        (r"\bto avoid trashing the page cache\b", "以避免冲刷操作系统页缓存"),
+        (r"\boverestimate\b", "偏大估算"),
+        (r"\bunderestimate\b", "偏小估算"),
+        (r"\bwhich would be bad\b", "这会带来更坏后果"),
+        (r"\bhigh cost\b", "较高开销"),
+        (r"\bbecause of caching\b", "原因是缓存"),
+        (r"\bread-only transaction\b", "只读事务"),
+        (r"\bwritable transaction\b", "写事务"),
+        (r"\bnot safe\b", "不安全"),
+        (r"\bcan be safely run concurrently\b", "可以并发安全运行"),
+        (r"\breader transaction is maintained\b", "保持一个读事务"),
+        (r"\bsafe to continue using the database\b", "数据库仍可被安全使用"),
+        (r"\bThis overhead can be removed\b", "这一开销可以移除"),
+        (r"\bwhile a copy is in progress\b", "复制进行期间"),
+    )
+    out = " ".join(str(text or "").split())
+    for pattern, value in replacements:
+        out = re.sub(pattern, value, out, flags=re.IGNORECASE)
+    out = out.replace("However, ", "但").replace("however, ", "但")
+    return out.strip(" 。.;；，,")
+
+
+def _rationale_conclusion(text: str) -> tuple[str, str]:
+    """A conclusion + why reading of a substantive rationale comment, not a raw quote."""
+    low = text.lower()
+    if "overestimate" in low and "underestimate" in low:
+        return (
+            "按偏大的上界估算并分配所需页数",
+            "高估只会多占一些空间，低估会破坏后续页分配安全，后果更坏",
+        )
+    if "copy" in low and ("reader transaction" in low or "safe" in low):
+        return (
+            "复制整库期间保持一个读事务",
+            "使复制进行期间数据库仍可被安全继续使用",
+        )
+    if "concurr" in low and ("cost" in low or "overhead" in low or "expensive" in low):
+        lead = "写事务上可并发执行该检查" if "writable" in low else "满足前提时可并发执行该检查"
+        why = "大库或子桶很多时会因缓存产生较高开销"
+        if "read-only" in low:
+            why += "；只读事务可移除该开销，但代价是不能同时运行其他写事务"
+        return lead, why
+    if "by default" in low and ("in-memory" in low or "o_direct" in low or "page cache" in low):
+        why = "适合以内存为主的负载"
+        if "o_direct" in low:
+            why = "默认不设置标志，适合以内存为主的负载；数据库远大于可用内存时改用 O_DIRECT，避免冲刷操作系统页缓存"
+        return "默认不启用该标志，按负载需要再显式设置", why
     sentences = _sentences(text)
-    parts: list[str] = []
-    for sentence in sentences:
-        labels = _sentence_labels(sentence)
-        if labels:
-            parts.append(f"{'、'.join(labels)}：「{sentence}」")
-        else:
-            parts.append(f"说明：「{sentence}」")
-    base = "；".join(parts) if parts else "说明：源码注释未给出取舍理由。"
+    conclusion = next(
+        (
+            sentence
+            for sentence in sentences
+            if CHOICE_RE.search(sentence) or CONDITION_RE.search(sentence)
+        ),
+        sentences[0] if sentences else text,
+    )
+    why = next(
+        (sentence for sentence in sentences if COST_RE.search(sentence) and sentence != conclusion),
+        "",
+    )
+    return _translate_terms(conclusion), _translate_terms(why) if why else ""
+
+
+def _rationale_frame(text: str, anchor: str = "", context: Mapping | None = None) -> str:
+    """Label a substantive comment as a conclusion plus the evidence-backed reason."""
+    conclusion, why = _rationale_conclusion(text)
+    base = f"结论：{conclusion}"
+    if why:
+        base += f"；理由：{why}"
+    if context:
+        note = _context_note(context).rstrip("。")
+        if note:
+            base += f"；代码依据：{note}"
     if anchor:
         return f"{base}（`{anchor}`）"
     return base
@@ -248,8 +318,8 @@ def tradeoff_points(
         quote = clip_complete(group["text"], 360)
         context = _group_context(group, facts)
         if _is_substantive(quote):
-            frame = _rationale_frame(quote)
-            points.append(f"- **约束→取舍→代价**（`{anchor}`）：{frame}")
+            frame = _rationale_frame(quote, context=context)
+            points.append(f"- **取舍结论**（`{anchor}`）：{frame}。")
             continue
         note = _context_note(context).rstrip("。")
         suffix = f"；{note}" if note else ""

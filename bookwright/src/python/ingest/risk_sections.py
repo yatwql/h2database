@@ -17,7 +17,7 @@ table can silently break.
 
 from __future__ import annotations
 
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 
 from api_sections import counted_packages
 from lib import _mdutil
@@ -95,8 +95,25 @@ def _as_int(value: str) -> int:
         return 0
 
 
-def path_rows(pkgs_sorted: list) -> list[tuple[str, str, str, str, str]]:
-    """(package, entry, sink, hops, coordinate pair) for the chains worth printing.
+def _intermediate_sites(item: Mapping) -> str:
+    """Call-site coordinates of intermediate hops (never the declaration line)."""
+    steps = [step for step in (item.get("steps") or []) if isinstance(step, Mapping)]
+    sink = str(item.get("sink") or "").rsplit(".", 1)[-1]
+    parts: list[str] = []
+    for index, step in enumerate(steps):
+        call = str(step.get("call") or "")
+        if not call or not step.get("rel") or not step.get("line"):
+            continue
+        if index == len(steps) - 1 and call.rsplit(".", 1)[-1] == sink:
+            continue
+        parts.append(f"`{call}`（`{step.get('rel')}:{step.get('line')}`）")
+        if len(parts) >= 3:
+            break
+    return " → ".join(parts) if parts else UNKNOWN_CELL
+
+
+def path_rows(pkgs_sorted: list) -> list[tuple[str, str, str, str, str, str]]:
+    """(package, entry, sink, hops, coordinate pair, intermediate call sites) for a chain.
 
     A chain is only a chain when both ends are in the tree: `broken_at` marks where static
     resolution stopped, and the cell says so instead of naming a target the scan guessed.
@@ -121,7 +138,7 @@ def path_rows(pkgs_sorted: list) -> list[tuple[str, str, str, str, str]]:
         current = chosen.get(key)
         if current is None or int(item.get("hops") or 0) < int(current[1].get("hops") or 0):
             chosen[key] = (pkg, item)
-    rows: list[tuple[str, str, str, str, str]] = []
+    rows: list[tuple[str, str, str, str, str, str]] = []
     for pkg, item in chosen.values():
         entry = f"`{item['entry']}` · `{item['entry_rel']}:{item['entry_line']}`"
         if item.get("broken_at"):
@@ -130,7 +147,7 @@ def path_rows(pkgs_sorted: list) -> list[tuple[str, str, str, str, str]]:
         else:
             sink = f"`{item['sink']}` · `{item['sink_rel']}:{item['sink_line']}`"
             coord = f"`{item['sink_rel']}:{item['sink_line']}`"
-        rows.append((pkg, entry, sink, str(item["hops"]), coord))
+        rows.append((pkg, entry, sink, str(item["hops"]), coord, _intermediate_sites(item)))
     # hops is written by the extractor as an int in a string cell; a row that lost it
     # sorts last instead of raising mid-render
     return sorted(rows, key=lambda row: -_as_int(row[3]))
@@ -324,7 +341,7 @@ def _path_block(
             "paths",
             _block(
                 intro,
-                ["入口", "关键一跳/终点", "跳数", "终点坐标"],
+                ["入口", "关键一跳/终点", "跳数", "终点坐标", "中间跳调用点"],
                 [list(row[1:]) for row in shown],
                 cap,
                 table,

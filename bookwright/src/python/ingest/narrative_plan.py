@@ -665,7 +665,20 @@ def _flow_diagram(item: Mapping | None) -> dict | None:
         ]
         first_call = calls[0] if calls else {}
         label = str(first_call.get("call") or condition or "分支")
-        anchor = str(first_call.get("anchor") or site.get("anchor") or "")
+        # The branch belongs to its condition header when the gated call sits on that
+        # line or the next; a call deeper in the body keeps its own call-site anchor.
+        cond_anchor = str(site.get("anchor") or "")
+        call_anchor = str(first_call.get("anchor") or "")
+
+        def _line_of(value: str) -> int:
+            _rel, _sep, raw = value.rpartition(":")
+            return int(raw) if raw.isdigit() else 0
+
+        if cond_anchor and call_anchor:
+            cond_line, call_line = _line_of(cond_anchor), _line_of(call_anchor)
+            anchor = cond_anchor if call_line in (0, cond_line, cond_line + 1) else call_anchor
+        else:
+            anchor = cond_anchor or call_anchor
         if condition:
             detail = f"仅条件或失败路径进入：{condition}"
         else:

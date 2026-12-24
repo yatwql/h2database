@@ -18,7 +18,7 @@ from collections.abc import Callable, Mapping
 
 from ingest import mechanism_body
 from ingest.mechanism_call_plan import (
-    _comment_note,
+    _comment_span,
     call_plan,
     call_plan_steps,
 )
@@ -591,8 +591,8 @@ _offset_anchor = mechanism_body.offset_anchor
 step_label = mechanism_body.step_label
 
 
-def _method_inputs(text: str) -> tuple[list[str], list[str]]:
-    """Parameter names and dotted fields read in one method body."""
+def _method_inputs(text: str) -> tuple[list[str], list[str], int]:
+    """Parameter names, shown dotted fields and the complete field-read count."""
     lines = _clean_source_lines(text)
     header = " ".join(line.strip() for line in lines[:4])
     params: list[str] = []
@@ -617,20 +617,16 @@ def _method_inputs(text: str) -> tuple[list[str], list[str]]:
             params.append(candidate)
     changes = {row["target"] for row in _state_changes_lines(text, limit=12)}
     bound = mechanism_body.bound_roots(lines, header, params)
-    fields: list[str] = []
+    all_fields: list[str] = []
     for line in lines:
         for match in re.finditer(r"\b[A-Za-z_]\w*(?:\.[A-Za-z_]\w*)+\b", line):
             found = match.group(0)
             root = found.split(".", 1)[0]
             if root not in bound or found in changes or line[match.end() : match.end() + 1] == "(":
                 continue
-            if found not in fields:
-                fields.append(found)
-            if len(fields) >= 6:
-                break
-        if len(fields) >= 6:
-            break
-    return params[:6], fields[:6]
+            if found not in all_fields:
+                all_fields.append(found)
+    return params[:6], all_fields[:6], len(all_fields)
 
 
 def analyze_body(
@@ -666,7 +662,7 @@ def analyze_body(
             if re.match(r"^\s*(?:for|while)\b", line)
         ]
     errors = mechanism_body.failure_rows(text, anchor)
-    params, fields = _method_inputs(text)
+    params, fields, fields_total = _method_inputs(text)
     plan_rows = (
         plan["main"]
         + plan["conditional"]
@@ -677,9 +673,11 @@ def analyze_body(
     for row in plan_rows:
         line = int(row.get("line") or 0)
         row.setdefault("anchor", _offset_anchor(anchor, line))
-        note = _comment_note(raw_lines, line)
+        note, note_line = _comment_span(raw_lines, line)
         if note:
             row["note"] = note
+            if note_line >= 0:
+                row["note_anchor"] = _offset_anchor(anchor, note_line)
     for row in changes:
         row["line"] = int(row.get("line") or 0)
         row["anchor"] = _offset_anchor(anchor, row["line"])
@@ -696,6 +694,7 @@ def analyze_body(
         "errors": errors,
         "inputs": params,
         "fields_read": fields,
+        "fields_read_total": fields_total,
     }
 
 

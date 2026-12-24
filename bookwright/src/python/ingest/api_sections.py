@@ -12,6 +12,7 @@ from collections.abc import Callable
 
 from ingest import source_model
 from lib import _config, _mdutil
+from lib._clip import clip_complete
 
 UNKNOWN_CELL = _mdutil.UNKNOWN_CELL  # one definition, in the shared shapes module
 
@@ -56,9 +57,20 @@ def _unit_surface_rows(pkgs_sorted: list) -> list[tuple[str, str, str, str]]:
     return rows
 
 
-def _surface_rows(pkgs_sorted: list) -> list[tuple[str, str, str]]:
-    """Every public API entry the outline carries, as (package, label, coordinate)."""
-    rows: list[tuple[str, str, str]] = []
+def _purpose(text: object, limit: int = 96) -> str:
+    """One concise, bracket-balanced purpose cell from a source summary."""
+    raw = " ".join(str(text or "").split()).rstrip("。.;；，,")
+    if not raw:
+        return "公开入口（源码未附职责注释）"
+    clipped = clip_complete(raw, limit, mark="…").rstrip("。.;；，,")
+    if clipped != raw and not clipped.endswith("…"):
+        clipped += "…"
+    return clipped
+
+
+def _surface_rows(pkgs_sorted: list) -> list[tuple[str, str, str, str]]:
+    """Every public API entry the outline carries: (package, label, coordinate, purpose)."""
+    rows: list[tuple[str, str, str, str]] = []
     for pkg, info in pkgs_sorted:
         for item in info.get("api_surface") or []:
             if not isinstance(item, dict):
@@ -78,15 +90,15 @@ def _surface_rows(pkgs_sorted: list) -> list[tuple[str, str, str]]:
             except (TypeError, ValueError):
                 lineno = 0
             coord = f"`{rel}:{lineno}`" if lineno > 0 else f"`{rel}`"
-            rows.append((str(pkg), label, coord))
+            rows.append((str(pkg), label, coord, _purpose(item.get("summary"))))
     return rows
 
 
 def _api_rows(pkgs_sorted: list) -> list[list[str]]:
-    """Entry -> source coordinates, the rows of the §3 table."""
+    """Entry -> source coordinate and purpose, the rows of the §3 table."""
     surface = _surface_rows(pkgs_sorted)
     if surface:
-        return [[label, coord] for _pkg, label, coord in surface]
+        return [[label, coord, purpose] for _pkg, label, coord, purpose in surface]
     rows: list[list[str]] = []
     for _pkg, info in pkgs_sorted:
         for cls in (info.get("key_classes") or [])[:6]:
@@ -94,12 +106,16 @@ def _api_rows(pkgs_sorted: list) -> list[list[str]]:
             api_lines = cls.get("api_lines") or {}
             if not rel:
                 continue
+            raw_summaries = cls.get("api_summaries") or {}
             for api in (cls.get("api") or [])[:6]:
                 lineno = api_lines.get(api)
                 rows.append(
                     [
                         f"`{cls['name']}.{api}()`",
                         f"`{rel}:{lineno}`" if lineno else f"`{rel}`",
+                        _purpose(raw_summaries.get(api))
+                        if isinstance(raw_summaries, dict)
+                        else _purpose(""),
                     ]
                 )
     return rows
@@ -219,24 +235,33 @@ def _guide_duty(cls: dict, fallback: str) -> str:
     return clipped.rstrip("。.;；，,：:")
 
 
-def _coord_rows(pkgs_sorted: list) -> list[tuple[str, str, str]]:
-    """(package, entry, coordinate) for every entry that has a line number.
+def _coord_rows(pkgs_sorted: list) -> list[tuple[str, str, str, str]]:
+    """(package, entry, coordinate, purpose) for every entry that has a line number.
 
     The package travels with the row so the block can say which packages its capped
     table actually shows: the rows arrive in package order, so one package can fill the
     cap and leave the chapter's other 主责包 without a single row.
     """
-    rows: list[tuple[str, str, str]] = []
+    rows: list[tuple[str, str, str, str]] = []
     for pkg, info in pkgs_sorted:
         for cls in (info.get("key_classes") or [])[:6]:
             rel = cls.get("rel") or ""
             api_lines = cls.get("api_lines") or {}
             if not rel:
                 continue
+            raw_summaries = cls.get("api_summaries") or {}
             for api in cls.get("api", [])[:6]:
                 lineno = api_lines.get(api)
                 if lineno:
-                    rows.append((pkg, f"`{cls['name']}.{api}()`", f"`{rel}:{lineno}`"))
+                    summary = raw_summaries.get(api) if isinstance(raw_summaries, dict) else None
+                    rows.append(
+                        (
+                            pkg,
+                            f"`{cls['name']}.{api}()`",
+                            f"`{rel}:{lineno}`",
+                            _purpose(summary),
+                        )
+                    )
     return rows
 
 
@@ -252,7 +277,7 @@ def counted_packages(rows: list[tuple]) -> str:
     return "、".join(f"`{pkg}`（{n} 条）" for pkg, n in counts.items())
 
 
-def _coord_intro(rows: list[tuple[str, str, str]], cap: int) -> str:
+def _coord_intro(rows: list[tuple[str, str, str, str]], cap: int) -> str:
     """What the coordinate block lists — and, when it is capped, what it leaves out.
 
     A lead-in that only counts the entries promises rows the reader will not find, and
@@ -313,7 +338,7 @@ def api_section(
     coords_ref = f"§{cn}.{number}.{coords_no}" if coords_no else f"§{cn}.{number}"
     if surface_rows:
         start = surface_rows[: min(6, max(1, max_rows))]
-        surface_units = len({label.split(".")[0] for _p, label, _c in surface_rows})
+        surface_units = len({label.split(".")[0] for _p, label, _c, _s in surface_rows})
         total_units = sum(int(row[1]) + int(row[2]) + int(row[3]) for row in class_rows)
         unit_note = (
             f"（全章 {total_units} 个单元，其中 {total_units - surface_units} 个无公开入口）"
@@ -326,7 +351,7 @@ def api_section(
                 f"下面先列 {len(start)} 项作为阅读起点，完整入口与源码坐标见 {coords_ref}。"
             ),
             "",
-            *[f"- {label} — {coord}" for _pkg, label, coord in start],
+            *[f"- {label} — {coord}" for _pkg, label, coord, _purpose_text in start],
         ]
     elif rows:
         api_lines = [
@@ -399,7 +424,7 @@ def api_section(
             L.append(
                 f"- **`{cls['name']}`**（{kind_label}，`{pkg}`）。"
                 f"规模：{cls['lines']:,} 行、{entries} 个{entry_label}，"
-                f"占包实现 {share}%，本章候选单元排名第 {ranks[pkg]}。"
+                f"占包实现 {share}%，本章规模第 {ranks[pkg]}。"
             )
         L.append("")
 
@@ -422,8 +447,8 @@ def api_section(
                 coords_intro,
                 "",
                 *table(
-                    ["入口", "源码坐标"],
-                    [[label, coord] for _pkg, label, coord in shown],
+                    ["入口", "源码坐标", "职责/用途"],
+                    [[label, coord, purpose] for _pkg, label, coord, purpose in shown],
                 ),
                 *(
                     [
@@ -433,7 +458,7 @@ def api_section(
                         *_index_listing(
                             [
                                 f"{label} — {coord}"
-                                for _pkg, label, coord in surface_rows[len(shown) :]
+                                for _pkg, label, coord, _purpose_text in surface_rows[len(shown) :]
                             ],
                             chapter=f"ch-{cn}",
                         ),
@@ -451,8 +476,11 @@ def api_section(
                 _coord_intro(coord_rows, max_rows),
                 "",
                 *table(
-                    ["入口", "源码坐标"],
-                    [[entry, coord] for _pkg, entry, coord in coord_rows[:max_rows]],
+                    ["入口", "源码坐标", "职责/用途"],
+                    [
+                        [entry, coord, purpose]
+                        for _pkg, entry, coord, purpose in coord_rows[:max_rows]
+                    ],
                 ),
             ],
         )

@@ -195,14 +195,26 @@ def _package_definition(pkg: str, info: dict, number: int, numbers: list[int] | 
 
 
 def _api_definition(
-    unit_name: str, api: str, rel: str, line: int, number: int, label: str = ""
+    unit_name: str,
+    api: str,
+    rel: str,
+    line: int,
+    number: int,
+    label: str = "",
+    summary: object = "",
 ) -> str:
     where = f"`{rel}:{line}`" if rel and line > 0 else (f"`{rel}`" if rel else "源码坐标未记录")
     api_ref = reference_brief.section_ref("api_coords", number)
-    if label and label == unit_name:
-        return f"`{label}` 是公开入口，定义于 {where}（第{number}章 {api_ref}）。"
-    shown = f"`{label}`" if label else f"`{unit_name}` 的入口 `{api}`"
-    return f"{shown} 是 `{unit_name}` 的公开入口，定义于 {where}（第{number}章 {api_ref}）。"
+    head = (
+        f"`{label}` 是公开入口"
+        if label and label == unit_name
+        else (
+            f"{f'`{label}`' if label else f'`{unit_name}` 的入口 `{api}`'} 是 `{unit_name}` 的公开入口"
+        )
+    )
+    duty = _clip(summary, DEFINITION_LIMIT - 20).rstrip("。.;；，,") if summary else ""
+    suffix = f"；职责：{duty}" if duty else ""
+    return f"{head}，定义于 {where}{suffix}（第{number}章 {api_ref}）。"
 
 
 def _candidates(chapter: dict, text: str) -> list[tuple[str, str]]:
@@ -242,6 +254,8 @@ def _candidates(chapter: dict, text: str) -> list[tuple[str, str]]:
             apis = [str(item) for item in (unit.get("api") or []) if str(item)]
             apis.extend(str(item) for item in api_lines if str(item) not in apis)
             rel = str(unit.get("rel") or unit.get("file") or "")
+            raw_summaries = unit.get("api_summaries")
+            summaries: dict = dict(raw_summaries) if isinstance(raw_summaries, dict) else {}
             for api in apis[:24]:
                 label = api if api == name else f"{name}.{api}"
                 if not (2 <= len(label) <= TERM_LIMIT) or label not in text:
@@ -255,7 +269,15 @@ def _candidates(chapter: dict, text: str) -> list[tuple[str, str]]:
                     (
                         max(0.5, weight * 0.2),
                         label,
-                        _api_definition(name, api, rel, lineno, number, label=label),
+                        _api_definition(
+                            name,
+                            api,
+                            rel,
+                            lineno,
+                            number,
+                            label=label,
+                            summary=summaries.get(api),
+                        ),
                     )
                 )
         surface = info.get("api_surface")
@@ -274,7 +296,13 @@ def _candidates(chapter: dict, text: str) -> list[tuple[str, str]]:
                         0.4,
                         label,
                         _api_definition(
-                            unit_name, api, rel, int(row.get("line") or 0), number, label=label
+                            unit_name,
+                            api,
+                            rel,
+                            int(row.get("line") or 0),
+                            number,
+                            label=label,
+                            summary=row.get("summary"),
                         ),
                     )
                 )

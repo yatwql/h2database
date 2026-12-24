@@ -839,5 +839,7 @@ from lib._mechanism_depth import (  # noqa: E402,F401
     core_method_demand,
     is_core_mechanism,
     mechanism_depth,
+    mechanism_depth_details,
+    mechanism_entry_coverage,
     mechanism_name_parts,
 )

@@ -454,9 +454,10 @@ def branch_sites(analysis: Mapping) -> tuple[list[dict], list[dict]]:
     return sites, nested
 
 
-def _comment_note(raw_lines: list[str], line_index: int, lookback: int = 5) -> str:
-    """The nearest comment block above a call line, for source-grounded rationale."""
+def _comment_span(raw_lines: list[str], line_index: int, lookback: int = 5) -> tuple[str, int]:
+    """The nearest comment block above a call line, plus the first comment's line index."""
     picked: list[str] = []
+    first = -1
     cursor = line_index - 1
     steps = 0
     while cursor >= 0 and steps <= lookback:
@@ -465,6 +466,7 @@ def _comment_note(raw_lines: list[str], line_index: int, lookback: int = 5) -> s
             content = stripped[2:].strip()
             if content:
                 picked.append(content)
+                first = cursor
             cursor -= 1
             steps += 1
             continue
@@ -479,8 +481,13 @@ def _comment_note(raw_lines: list[str], line_index: int, lookback: int = 5) -> s
         cursor -= 1
         steps += 1
     if not picked:
-        return ""
-    return " ".join(reversed(picked))
+        return "", -1
+    return " ".join(reversed(picked)), first
+
+
+def _comment_note(raw_lines: list[str], line_index: int, lookback: int = 5) -> str:
+    """The nearest comment block above a call line, for source-grounded rationale."""
+    return _comment_span(raw_lines, line_index, lookback)[0]
 
 
 def call_order(text: str, *, limit: int = 8) -> list[str]:

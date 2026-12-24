@@ -212,37 +212,63 @@ def mechanism_excerpt_lines(
     seen = ctx.setdefault("_excerpt_seen", set()) if isinstance(ctx, dict) else None
     out: list[str] = []
     first = True
+    candidates: list[dict] = []
     for item in evidence.get("mechanisms") or []:
+        if not isinstance(item, Mapping):
+            continue
+        anchor = str(item.get("entry_anchor") or "")
+        call = str(item.get("entry") or "")
+        if anchor and call and str(item.get("entry_body") or "").strip():
+            candidates.append({"anchor": anchor, "call": call, "entry": True})
         for row in item.get("excerpts") or []:
-            if len([line for line in out if line.startswith("```")]) // 2 >= limit:
-                break
-            anchor = str(row.get("anchor") or "")
-            call = str(row.get("call") or "")
-            rel, sep, lineno = anchor.rpartition(":")
-            if not (sep and rel and lineno.isdigit()):
-                continue
-            block = capped_block(rel, int(lineno))
-            if not block:
-                continue
-            lines_block = block.splitlines()
-            bkey = lines_block[1].strip() if len(lines_block) > 1 else lines_block[0].strip()
-            if seen is not None and bkey in seen:
-                continue
-            if seen is not None and bkey:
-                seen.add(bkey)
-            if not out:
-                out += [
-                    subheading_fn(cn, number, index, "narrative_excerpt_subhead", "源码摘录"),
-                    "",
-                ]
-            span = block_label(lines_block, anchor)
-            label = f"{call}（{span}）" if call else span
-            if first and _show_lead(ctx):
-                out += [_excerpt_lead(label), ""]
-            else:
-                out += [f"**`{label}`**", ""]
-            first = False
-            out += [*lines_block, ""]
+            if isinstance(row, Mapping):
+                candidates.append(
+                    {
+                        "anchor": str(row.get("anchor") or ""),
+                        "call": str(row.get("call") or ""),
+                        "entry": False,
+                    }
+                )
+    for row in candidates:
+        if len([line for line in out if line.startswith("```")]) // 2 >= limit:
+            break
+        anchor = row["anchor"]
+        call = row["call"]
+        rel, sep, lineno = anchor.rpartition(":")
+        if not (sep and rel and lineno.isdigit()):
+            continue
+        if row.get("entry"):
+            block = _excerpt.complete_block(rel, int(lineno))
+            if block and len(block.splitlines()) > 120:
+                block = ""
+        else:
+            block = _excerpt.complete_block(rel, int(lineno))
+            cap = excerpt_max_lines() + 2
+            if block and len(block.splitlines()) > cap:
+                block = ""
+            elif not block:
+                block = capped_block(rel, int(lineno))
+        if not block:
+            continue
+        lines_block = block.splitlines()
+        bkey = lines_block[1].strip() if len(lines_block) > 1 else lines_block[0].strip()
+        if seen is not None and bkey in seen:
+            continue
+        if seen is not None and bkey:
+            seen.add(bkey)
+        if not out:
+            out += [
+                subheading_fn(cn, number, index, "narrative_excerpt_subhead", "源码摘录"),
+                "",
+            ]
+        span = block_label(lines_block, anchor)
+        label = f"{call}（{span}）" if call else span
+        if first and _show_lead(ctx):
+            out += [_excerpt_lead(label), ""]
+        else:
+            out += [f"**`{label}`**", ""]
+        first = False
+        out += [*lines_block, ""]
     return out
 
 

@@ -196,11 +196,7 @@ def concurrency_contract_note(evidence: Mapping) -> str:
         chan_type = chan_match.group(1).replace("->", "")
     spawn_anchor = _body_anchor_line(anchor, producer_body, rf"\bgo\s+{re.escape(spawn)}\s*\(")
     chan_anchor = _body_anchor_line(anchor, producer_body, r"(?:make|new)\s*\(?\s*chan\b") or anchor
-    ret = (
-        f"`{symbol}`（`{anchor}`）返回 `{chan_type or '<-chan'}`"
-        if chan_type
-        else f"`{symbol}`（`{anchor}`）返回 channel"
-    )
+    ret = f"`{symbol}` 返回 `{chan_type or '<-chan'}`" if chan_type else f"`{symbol}` 返回 channel"
     sentence = f"并发契约：{ret}，入口在 `{chan_anchor}` 创建 channel 并以 `go {spawn}` 在 goroutine 中运行（`{spawn_anchor or anchor}`），随后把 channel 返回给调用方。"
     consumers = [
         row

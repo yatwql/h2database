@@ -304,6 +304,10 @@ def _go_units(
                 _span_at(code_lines, method_line) for method_line in package_methods.values()
             )
         fields = _struct_field_rows(text, code, lineno) if kind == "type" else []
+        method_summaries = {
+            method: _doc_summary(text, comments, method_line, "")
+            for method, method_line in exported_methods.items()
+        }
         units.append(
             Unit(
                 name=name,
@@ -314,6 +318,11 @@ def _go_units(
                 summary=_doc_summary(text, comments, lineno, summary),
                 api=sorted(exported_methods) if kind == "type" else [],
                 api_lines=dict(sorted(exported_methods.items())) if kind == "type" else {},
+                api_summaries=(
+                    {key: value for key, value in sorted(method_summaries.items()) if value}
+                    if kind == "type"
+                    else {}
+                ),
                 method_lines=dict(sorted(package_methods.items())) if kind == "type" else {},
                 fields=fields,
                 rel=rel,
@@ -323,6 +332,7 @@ def _go_units(
     for fn_name, lineno in package_funcs:
         if not _exported(fn_name):
             continue
+        fn_summary = _doc_summary(text, comments, lineno, summary)
         units.append(
             Unit(
                 name=fn_name,
@@ -330,9 +340,10 @@ def _go_units(
                 lines=_span_at(code_lines, lineno),
                 public=True,
                 kind="function",
-                summary=_doc_summary(text, comments, lineno, summary),
+                summary=fn_summary,
                 api=[fn_name],
                 api_lines={fn_name: lineno},
+                api_summaries={fn_name: fn_summary} if fn_summary else {},
                 rel=rel,
                 line=lineno,
             )

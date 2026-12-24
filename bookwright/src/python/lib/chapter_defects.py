@@ -44,6 +44,8 @@ DEFECT_KEYS = (
     "missing_glossary_references",
     "missing_index_references",
     "template_scope_conflicts",
+    "field_count_mismatches",
+    "unclosed_quote_lines",
 )
 GATE_DEFECT_LABELS = (
     ("architecture_figure_edges", "edgeless_architecture_figures"),
@@ -68,6 +70,8 @@ GATE_DEFECT_LABELS = (
     ("glossary_references", "missing_glossary_references"),
     ("cross_index_references", "missing_index_references"),
     ("template_scope_consistency", "template_scope_conflicts"),
+    ("field_count_consistency", "field_count_mismatches"),
+    ("quotation_completeness", "unclosed_quote_lines"),
 )
 CONDITION_EXPR_RE = re.compile(r"条件 `([^`\n]*)`")
 PATH_BULLET_RE = re.compile(r"^\s*[-*+]\s+.*→.*跳")
@@ -76,7 +80,7 @@ ARCH_BLOCK_RE = re.compile(
     r"<!--\s*generated:architecture-map\s*-->(.*?)<!--\s*/generated\s*-->", re.S
 )
 ARROW_TOKENS = ("▶", "→", "->")
-COUNT_CLAIM_RE = re.compile(r"前\s*(\d+)\s*(?:个|项)")
+COUNT_CLAIM_RE = re.compile(r"(?<!节选)(?<!只列)前\s*(\d+)\s*(?:个|项)")
 CAP_CLAIM_RE = re.compile(r"每包|最多|上限")
 FAILURE_CAP_RE = re.compile(r"最多列出\s*(\d+)\s*行")
 FAILURE_OMITTED_RE = re.compile(r"其余\s*(\d+)\s*条不在表内")
@@ -97,7 +101,9 @@ CALL_DEGREE_PAIR_RE = re.compile(
 CALL_DEGREE_MAX_RE = re.compile(r"调用关联最多的是\s*`([A-Za-z_]\w*)`\s*[（(]?\s*(\d+)\s*条")
 FAILURE_BLOCK_RE = re.compile(r"<!--\s*generated:failure\s*-->(.*?)<!--\s*/generated\s*-->", re.S)
 FAILURE_SECTION_RE = re.compile(r"(?m)^###[^\n]*失败路径[^\n]*\n(.*?)(?=^###\s|\Z)", re.S)
-COST_LINE_RE = re.compile(r"`([A-Za-z_][\w.]*)`\s*代价与边界：主干\s*(\d+)\s*步、分支\s*(\d+)\s*个")
+COST_LINE_RE = re.compile(
+    r"`([A-Za-z_][\w.]*)`\s*代价与边界：\s*主干\s*(\d+)\s*步\s*、\s*分支\s*(\d+)\s*个"
+)
 TRADEOFF_HEADING_RE = re.compile(r"(?m)^##\s+[^\n]*(?:经典设计与权衡|设计取舍)[^\n]*$")
 MAIN_COUNT_RE = re.compile(r"可证主干共\s*(\d+)\s*步")
 PHASE_COUNT_RE = re.compile(r"共\s*(\d+)\s*个阶段")
@@ -107,7 +113,7 @@ LOOP_HEADER_COND_RE = re.compile(r"条件\s*`(?:for|while)\b[^`]*`")
 POINTER_RE = re.compile(r"(?:职责|注释|实现|明细|原文|摘要)见\s*§\d+(?:\.\d+)*")
 POINTER_TABLE_RE = re.compile(r"其余\s*(\d+)\s*条(?:可解析)?(?:调用)?路径[^。\n]*?见\s*§([\d.]+)")
 COST_FACT_RE = re.compile(
-    r"`([A-Za-z_][\w.]*)`\s*代价与边界：\s*主干\s*(\d+)\s*步、分支\s*(\d+)\s*个、(\d+)\s*写入"
+    r"`([A-Za-z_][\w.]*)`\s*代价与边界：\s*主干\s*(\d+)\s*步\s*、\s*分支\s*(\d+)\s*个\s*、\s*(\d+)\s*写入"
 )
 TERM_LINK_RE = re.compile(r"^\s*-\s+\*\*(?!误区\*\*)([^*]+)\*\*（第\d+章）：")
 GLOSSARY_REF_RE = re.compile(r"`([A-Za-z_]\w*)`（第(\d+)章）")
@@ -115,6 +121,13 @@ READ_SCOPE_RE = re.compile(r"读第\d+章\s*`([^`]+)`\s*的\s*(\d+)\s*个生产�
 LEAD_SCOPE_RE = re.compile(r"(?:覆盖|围绕)\s*\d+\s*个包中的\s*\d+\s*个核心单元（(\d+)\s*个文件")
 HEADING_SECTION_RE = re.compile(r"^#{2,4}\s+")
 QUOTED_COMMENT_RE = re.compile(r"源码注释(?:写明|称|写|为|是)?[:：]?「([^」]{12,})」")
+FIELDS_CLAIM_RE = re.compile(r"读取字段\s+([^（。；\n]+?)（共\s*(\d+)\s*个([^）]*)）")
+GRAPH_ARG_RE = re.compile(r"\[实参求值\]\s*`?([A-Za-z_][\w.]*)`?（([\w./-]+:\d+)）")
+GRAPH_STEP_RE = re.compile(r"\[第\s*\d+\s*步\]\s*`?([A-Za-z_][\w.]*)`?（([\w./-]+:\d+)）")
+FACT_LABEL_RE = re.compile(
+    r"\[(主干|清理|持久化|校验|状态写入|实参求值)\]\s*`([A-Za-z_][\w.]*)`（([\w./-]+:\d+)）"
+)
+BRANCH_EXCERPT_RE = re.compile(r"节选\s*(\d+)\s*/\s*(\d+)\s*个分支条件")
 
 
 def _lines_outside_fences(text: str) -> list[tuple[int, str]]:
@@ -360,14 +373,14 @@ def failure_entry_mismatches(text: str, expected_failures: int = 0) -> int:
             only_panic
             and claims_all
             and not expected_matches
-            and re.search(r"(?<![\w.])_?assert\w*\s*\(|断言", text)
+            and re.search(r"(?<![\w.])(?:_?assert\w*\s*\(|断言\s*`)", text)
         ):
             mismatches += 1
     return mismatches
 
 
 def branch_count_mismatches(text: str) -> int:
-    """`分支 N 个` cost claims that disagree with the branch rows in the fact table."""
+    """`分支 N 个` claims, excerpt denominators and branch rows that disagree."""
     entries: dict[str, int] = {}
     occurrences: dict[str, int] = {}
     for raw in text.splitlines():
@@ -393,8 +406,14 @@ def branch_count_mismatches(text: str) -> int:
             candidates = [key for key in entries if key.rsplit(".", 1)[-1] == short]
             if len(candidates) == 1 and occurrences.get(candidates[0]) == 1:
                 actual = entries[candidates[0]]
-        if actual is not None and actual != int(match.group(3)):
+        claimed = int(match.group(3))
+        if actual is not None and actual != claimed:
             mismatches += 1
+        # The paragraph just before the cost line must quote the same branch total.
+        prefix = text[: match.start()].rsplit("\n\n", 1)[-1]
+        for excerpt in BRANCH_EXCERPT_RE.finditer(prefix):
+            if int(excerpt.group(2)) != claimed:
+                mismatches += 1
     return mismatches
 
 
@@ -443,7 +462,9 @@ def repeated_unit_summaries(text: str, summaries: Sequence[str] | None = None) -
     if not keys:
         return 0
     body = " ".join(
-        line.strip() for _index, line in _lines_outside_fences(text) if line.strip()
+        line.strip()
+        for _index, line in _lines_outside_fences(text)
+        if line.strip() and not line.lstrip().startswith("|")
     ).lower()
     excess = 0
     for key in keys:
@@ -593,14 +614,54 @@ def repeated_comment_clauses(text: str, summaries: Sequence[str] | None = None) 
 
 
 def fact_classification_errors(text: str) -> int:
-    """Type conversions rendered as calls and loop headers rendered as conditions."""
+    """Misclassified calls/conditions: type conversions, loop headers and graph/table labels."""
     errors = 0
     for _index, line in _lines_outside_fences(text):
         for match in FACT_CALL_RE.finditer(line):
             if match.group(1) in _prose_rules.TYPE_CONVERSION_NAMES:
                 errors += 1
         errors += len(LOOP_HEADER_COND_RE.findall(line))
+    argument_calls = set(GRAPH_ARG_RE.findall(text))
+    main_steps = set(GRAPH_STEP_RE.findall(text))
+    for raw in text.splitlines():
+        line = raw.strip()
+        if not line.startswith("|"):
+            continue
+        for label, call, anchor in FACT_LABEL_RE.findall(line):
+            if (call, anchor) in argument_calls and label in ("主干", "清理", "持久化", "校验"):
+                errors += 1
+            elif (
+                label == "清理"
+                and (call, anchor) in main_steps
+                and call.rsplit(".", 1)[-1] != "close"
+            ):
+                errors += 1
     return errors
+
+
+def field_count_mismatches(text: str) -> int:
+    """`读取字段 ...（共 N 个）` claims whose listed names count differs without a marker."""
+    mismatches = 0
+    for _index, line in _lines_outside_fences(text):
+        for match in FIELDS_CLAIM_RE.finditer(line):
+            segment = match.group(1)
+            claimed = int(match.group(2))
+            marker = match.group(3) or ""
+            names = [item for item in re.split(r"[、,，]", segment) if item.strip()]
+            if "节选" in marker or "只列" in marker:
+                continue
+            if len(names) != claimed:
+                mismatches += 1
+    return mismatches
+
+
+def unclosed_quote_lines(text: str) -> int:
+    """Reader-facing prose lines with an unclosed quotation mark (truncated quote)."""
+    count = 0
+    for _index, line in _lines_outside_fences(text):
+        if _prose_rules.unclosed_quote(line):
+            count += 1
+    return count
 
 
 def truncated_facts_without_omission(text: str) -> int:
@@ -762,6 +823,8 @@ def chapter_defects(
         "missing_glossary_references": missing_glossary_references(text, glossary_terms),
         "missing_index_references": missing_index_references(text, packages, expected_packages),
         "template_scope_conflicts": template_scope_conflicts(text),
+        "field_count_mismatches": field_count_mismatches(text),
+        "unclosed_quote_lines": unclosed_quote_lines(text),
     }
 
 

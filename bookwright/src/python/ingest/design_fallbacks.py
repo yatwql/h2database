@@ -320,8 +320,13 @@ def body_step_paragraph(
     else:
         io_bits.append(f"`{label}`{_ref(anchor)}的输入侧无参数")
     if fields:
-        more = f"（共 {len(fields)} 个）" if len(fields) > 4 else ""
-        io_bits.append("读取字段 " + "、".join(f"`{name}`" for name in fields[:4]) + more)
+        shown_fields = fields[:4]
+        total_fields = int(analysis.get("fields_read_total") or len(fields))
+        if total_fields > len(shown_fields):
+            more = f"（共 {total_fields} 个，节选前 {len(shown_fields)} 个）"
+        else:
+            more = ""
+        io_bits.append("读取字段 " + "、".join(f"`{name}`" for name in shown_fields) + more)
     sentences.append("；".join(io_bits))
     step_total = sum(1 for row in main if not row.get("argument"))
     if main:
@@ -375,10 +380,11 @@ def body_step_paragraph(
             change_bits.append(f"节选 {shown_changes}/{total_changes} 项写入，完整见下表")
         sentences.append("；".join(change_bits))
     branch_rows = [row for row in conditional if not row.get("loop")]
+    branch_total = mechanism_facts.branch_count(analysis)
     if conditions or branch_rows:
         cond_bits = _condition_sentences(conditions, branch_rows)
-        if len(branch_rows) > 2:
-            cond_bits.append(f"节选 2/{len(branch_rows)} 个分支条件，完整见下表")
+        if branch_total > 2:
+            cond_bits.append(f"节选 2/{branch_total} 个分支条件，完整见下表")
         sentences.append("；".join(cond_bits))
     if sinks:
         sink_parts = [s.strip() for s in sinks.split("、") if s.strip()]
@@ -836,7 +842,7 @@ def tradeoffs_fallback(evidence: dict) -> str:
         paragraphs.extend(insights)
     points = design_comment_rationale.tradeoff_points(rationales, limit=4, evidence=evidence)
     if points:
-        paragraphs.append("以下按「约束→取舍→代价」归纳源码注释写明的设计理由：")
+        paragraphs.append("以下按结论与理由归纳源码注释写明的设计取向：")
         paragraphs.extend(points)
     elif roles:
         top_role = _top_role(roles)

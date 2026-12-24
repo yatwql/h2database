@@ -13,6 +13,7 @@ import re
 from collections.abc import Mapping, Sequence
 
 from ingest import mechanism_dossier
+from ingest.design_lifecycle import close_lifecycle_notes, lifecycle_and_read_path_notes
 
 UNDO_CALL_RE = re.compile(r"(?:^|[._])(?:rollback|restore|revert|undo)", re.IGNORECASE)
 PRECONDITION_RE = re.compile(
@@ -170,7 +171,7 @@ def _phase_reason_sentence(rows: Sequence[Mapping], limit: int = 8) -> str:
         if not call or not note or note in seen_notes:
             continue
         seen_notes.add(note)
-        anchor = str(row.get("anchor") or "")
+        anchor = str(row.get("note_anchor") or row.get("anchor") or "")
         where = f"（`{anchor}`）" if anchor else ""
         bits.append(f"`{call.rsplit('.', 1)[-1]}`{where}「{note}」")
         if len(bits) >= limit:
@@ -274,7 +275,6 @@ def tradeoff_motivation(item: Mapping) -> str:
     """Why the failure and cleanup order trades complexity for a recoverable state."""
     analysis = _analysis(item)
     entry = str(item.get("entry") or item.get("key") or "")
-    anchor = str(item.get("entry_anchor") or item.get("anchor") or "")
     main = _rows(analysis, "main")
     changes = _rows(analysis, "changes")
     conditions = _rows(analysis, "conditions")
@@ -295,7 +295,7 @@ def tradeoff_motivation(item: Mapping) -> str:
     ]
     sentences: list[str] = []
     has_undo = False
-    head = f"`{entry}`（`{anchor}`）" if anchor else f"`{entry}`"
+    head = f"`{entry}`"
     if early or asserts:
         parts: list[str] = []
         if asserts:
@@ -519,13 +519,12 @@ def persistence_motivation(evidence: Mapping, item: Mapping) -> str:
     if not found:
         return ""
     entry = str(item.get("entry") or item.get("key") or "")
-    anchor = str(item.get("entry_anchor") or item.get("anchor") or "")
     phases = _unique_sync_phases(found)
     if len(phases) >= 2:
         order = " → ".join(f"`{row['main_call']}`" for row in phases)
     else:
         order = f"`{phases[0]['main_call']}`"
-    sentences: list[str] = [f"持久化边界：`{entry}`（`{anchor}`）的主干写盘阶段依次为 {order}。"]
+    sentences: list[str] = [f"持久化边界：`{entry}` 的主干写盘阶段依次为 {order}。"]
     for row in found:
         item_text = f"`{row['main_call']}`在 `{row['call_anchor']}` 调用 `{row['call']}`"
         if row.get("condition"):
@@ -606,7 +605,7 @@ def assertion_field_motivation(evidence: Mapping) -> str:
                 fields.append((str(field["name"]), str(field.get("anchor") or "")))
     unique_fields = list(dict.fromkeys(fields))
     sentences: list[str] = []
-    for name, anchor in unique_fields:
+    for name, _anchor in unique_fields:
         if len(name) < 3:
             continue
         matched = [
@@ -627,154 +626,12 @@ def assertion_field_motivation(evidence: Mapping) -> str:
             reason = " ".join(str(row.get("reason") or "").split())
             if reason:
                 examples.append(f"`{coord}`「{reason}」" if coord else f"「{reason}」")
-        field_anchor = f"（`{anchor}`）" if anchor else ""
         sentences.append(
-            f"失败入口的 {len(matched)} 条断言围绕字段 `{name}`{field_anchor}："
+            f"失败入口的 {len(matched)} 条断言围绕字段 `{name}`："
             + "、".join(examples[:3])
             + "，在调用入口处直接以断言拒绝。"
         )
     return "".join(sentences)
-
-
-def close_lifecycle_notes(evidence: Mapping) -> list[str]:
-    """Lock release, reference clearing and statistics merge from the cleanup mechanism."""
-    chosen: tuple[int, Mapping, Mapping, list[Mapping], list[Mapping], list[Mapping]] | None = None
-    for target in evidence.get("core_mechanisms") or []:
-        if not isinstance(target, Mapping):
-            continue
-        analysis = target.get("body_analysis")
-        if not isinstance(analysis, Mapping) or not analysis:
-            analysis = _analysis(target)
-        conditional = _rows(analysis, "conditional")
-        locks = [row for row in conditional if _call_parts(row.get("call")) & {"lock", "unlock"}]
-        merges = [
-            row
-            for row in conditional
-            if _call_parts(row.get("call")) & {"add", "merge", "accumulate", "sum", "aggregate"}
-        ]
-        resets = [
-            row
-            for row in _rows(analysis, "changes")
-            if str(row.get("value") or "").strip().lower() in {"nil", "null", "none", "{}"}
-        ]
-        if not locks or not (merges or resets):
-            continue
-        score = len(locks) + len(merges) + len(resets)
-        if chosen is None or score > chosen[0]:
-            chosen = (score, target, analysis, locks, merges, resets)
-    if chosen is None:
-        return []
-    _score, target, analysis, locks, merges, resets = chosen
-    entry = str(target.get("symbol") or target.get("method") or "")
-    anchor = str(target.get("anchor") or "")
-    conditions = _rows(analysis, "conditions")
-    condition = " ".join(str(locks[0].get("condition") or "").split())
-    cond_anchor = ""
-    for site in conditions:
-        if " ".join(str(site.get("condition") or "").split()) == condition:
-            cond_anchor = str(site.get("anchor") or "")
-    key_calls = [*locks, *merges]
-    key_calls.sort(key=lambda row: _anchor_line(row.get("anchor"))[1])
-    shown_calls = []
-    seen_calls: set[str] = set()
-    for row in key_calls:
-        call = str(row.get("call") or "")
-        if call in seen_calls:
-            continue
-        seen_calls.add(call)
-        call_anchor = str(row.get("anchor") or "")
-        shown_calls.append(f"`{call}`" + (f"（`{call_anchor}`）" if call_anchor else ""))
-    if condition:
-        sentences: list[str] = [
-            f"收束路径：`{entry}`（`{anchor}`）在条件 `{condition}`"
-            + (f"（`{cond_anchor}`）" if cond_anchor else "")
-            + "成立时进入。"
-        ]
-        sentences.append("该分支依次执行 " + "、".join(shown_calls[:5]) + "。")
-    else:
-        sentences = [
-            f"收束路径：`{entry}`（`{anchor}`）依次执行 " + "、".join(shown_calls[:5]) + "。"
-        ]
-    else_calls = [
-        row
-        for row in _rows(analysis, "conditional")
-        if "else" in str(row.get("condition") or "").lower()
-    ]
-    other_branch = [
-        row
-        for row in _rows(analysis, "conditional")
-        if row not in key_calls and "else" not in str(row.get("condition") or "").lower()
-    ]
-    if else_calls:
-        call = str(else_calls[0].get("call") or "")
-        call_anchor = str(else_calls[0].get("anchor") or "")
-        if call:
-            sentences.append(
-                f"另一分支走 `{call}`" + (f"（`{call_anchor}`）" if call_anchor else "") + "。"
-            )
-    elif other_branch:
-        call = str(other_branch[0].get("call") or "")
-        call_anchor = str(other_branch[0].get("anchor") or "")
-        if call and call not in seen_calls:
-            sentences.append(
-                f"该分支还调用 `{call}`" + (f"（`{call_anchor}`）" if call_anchor else "") + "。"
-            )
-    if resets:
-        cleared = list(
-            dict.fromkeys(
-                f"`{row.get('target')}`"
-                + (f"（`{row.get('anchor')}`）" if row.get("anchor") else "")
-                for row in resets
-            )
-        )
-        sentences.append("随后清空 " + "、".join(cleared[:4]) + "。")
-    paragraphs = ["".join(sentences)]
-    if merges:
-        merge = merges[0]
-        merge_call = str(merge.get("call") or "")
-        merge_anchor = str(merge.get("anchor") or "")
-        fields = []
-        for model in evidence.get("data_models") or []:
-            if isinstance(model, Mapping):
-                for field in model.get("fields") or []:
-                    if isinstance(field, Mapping) and str(field.get("name") or ""):
-                        fields.append(str(field["name"]))
-        matched = sorted({name for name in fields if len(name) >= 3 and name in merge_call})
-        accumulators: list[str] = []
-        seen_symbol: set[str] = set()
-        for other in evidence.get("core_mechanisms") or []:
-            if not isinstance(other, Mapping) or other is target:
-                continue
-            symbol = str(other.get("symbol") or other.get("method") or "")
-            if symbol in seen_symbol:
-                continue
-            other_analysis = other.get("body_analysis")
-            if not isinstance(other_analysis, Mapping) or not other_analysis:
-                other_analysis = _analysis(other)
-            for row in _rows(other_analysis, "changes"):
-                change_target = str(row.get("target") or "")
-                segments = set(change_target.replace("[", ".").replace("]", "").split("."))
-                if not (segments & set(matched)):
-                    continue
-                anchor_text = str(row.get("anchor") or "")
-                accumulators.append(
-                    f"`{symbol}` 的 `{change_target}`"
-                    + (f"（`{anchor_text}`）" if anchor_text else "")
-                )
-                seen_symbol.add(symbol)
-                break
-            if len(accumulators) >= 2:
-                break
-        merge_text = f"`{merge_call}`" + (f"（`{merge_anchor}`）" if merge_anchor else "")
-        if accumulators:
-            paragraphs.append(
-                "统计归并："
-                + "；".join(accumulators)
-                + f" 等累计写入在 `{entry}` 内通过 {merge_text} 合并。"
-            )
-        else:
-            paragraphs.append(f"统计归并：`{entry}` 内调用 {merge_text} 合并累计值。")
-    return [paragraph for paragraph in paragraphs if paragraph]
 
 
 def initialization_motivation(evidence: Mapping) -> str:
@@ -793,11 +650,10 @@ def initialization_motivation(evidence: Mapping) -> str:
             if not call:
                 continue
             entry = str(target.get("symbol") or target.get("method") or "")
-            anchor = str(target.get("anchor") or "")
             call_anchor = str(row.get("anchor") or "")
             quote = _first_sentence(note)
             text = (
-                f"初始化边界：`{entry}`（`{anchor}`）在 `{call}`"
+                f"初始化边界：`{entry}` 在 `{call}`"
                 + (f"（`{call_anchor}`）" if call_anchor else "")
                 + f"处复制状态（注释「{quote}」）"
             )
@@ -855,4 +711,5 @@ def mechanism_design_notes(evidence: Mapping) -> list[str]:
     if initialization:
         notes.append(initialization)
     notes.extend(close_lifecycle_notes(evidence))
+    notes.extend(lifecycle_and_read_path_notes(evidence))
     return notes

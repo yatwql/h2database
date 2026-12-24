@@ -215,6 +215,8 @@ def _api_surface_rows(classes: list[dict]) -> list[dict]:
             continue
         raw_lines = unit.get("api_lines")
         api_lines: dict = raw_lines if isinstance(raw_lines, dict) else {}
+        raw_summaries = unit.get("api_summaries")
+        summaries: dict = raw_summaries if isinstance(raw_summaries, dict) else {}
         names = {str(item) for item in (unit.get("api") or []) if str(item)}
         names.update(str(item) for item in api_lines if str(item))
         for api in sorted(names):
@@ -229,6 +231,7 @@ def _api_surface_rows(classes: list[dict]) -> list[dict]:
                     "kind": str(unit.get("kind") or ""),
                     "rel": rel,
                     "line": _int(api_lines.get(api)),
+                    "summary": str(summaries.get(api) or ""),
                 }
             )
     return rows
@@ -319,6 +322,11 @@ def _class_rows(classes: list[dict], paths: list[dict] | None = None) -> list[di
             "rel": c.get("rel", ""),
             "api": c.get("api", []),
             "api_lines": c.get("api_lines", {}),
+            **(
+                {"api_summaries": dict(c.get("api_summaries") or {})}
+                if c.get("api_summaries")
+                else {}
+            ),
             **(
                 {"method_lines": dict(c.get("method_lines") or {})} if c.get("method_lines") else {}
             ),

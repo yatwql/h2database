@@ -550,7 +550,7 @@ def _unique_path_displays(paths: list[dict], limit: int) -> list[dict]:
 
 
 def _path_display_line(row: Mapping) -> str:
-    """One representative path with its intermediate call sites when the inventory records them."""
+    """One representative path with its declared endpoints and hop names."""
     entry = f"`{row['entry']}`（`{row['entry_anchor']}`）"
     steps = [step for step in row.get("steps") or [] if isinstance(step, Mapping)]
     sink = str(row.get("sink") or "")
@@ -558,9 +558,8 @@ def _path_display_line(row: Mapping) -> str:
     shown: list[str] = []
     for step in steps:
         call = str(step.get("call") or "")
-        if not call:
-            continue
-        shown.append(f"`{call}`")
+        if call:
+            shown.append(f"`{call}`")
     if not shown or (steps and str(steps[-1].get("call") or "").rsplit(".", 1)[-1] != sink_short):
         shown.append(f"`{sink}`")
     return (
@@ -811,7 +810,7 @@ def design_section(
         if total > len(shown):
             out.append(
                 f"- 清单共记录 {total} 条可解析路径；其余路径的入口与落点见 {api_ref}，"
-                "该节按去重与行数上限列出代表行，并在表前说明列出条数与未列条数。"
+                "该节在表前说明列出条数与未列条数。"
             )
     else:
         out.append(f"第{cn}章源码清单未记录可解析的生产调用路径。")

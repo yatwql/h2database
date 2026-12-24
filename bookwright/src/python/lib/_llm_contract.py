@@ -657,6 +657,19 @@ REPAIRABLE_PROBLEMS = (
     "does not end at a sentence boundary",
     "contains a broken token/space boundary",
     "ends on a dangling clause",
+    "citations absent from the evidence",
+    "identifiers absent from facts/excerpts",
+    "boilerplate sentence",
+    "unverified absolute/ranking claim",
+    "unproven failure-branch cleanup claim",
+    "unverified architectural concept",
+    "count conflict",
+    "placeholder",
+    "unbalanced quotation marks",
+    "unbalanced brackets",
+    "contains truncation ellipsis",
+    "leaks internal generator jargon",
+    "missing design-tradeoff narrative",
 )
 
 
@@ -699,6 +712,34 @@ def repair_prompt(base_prompt: str, draft: str, problems: list[str], facts: dict
     ]
     if required:
         lines.append(f"重写时必须逐字包含全部必含事实：{required}")
+    guidance: list[str] = []
+    joined = " ".join(problems)
+    if "numbers absent from the facts" in joined:
+        guidance.append("只使用给定事实中已经出现的数字，不写任何未经提供的新数字")
+    if "missing required mechanism facts" in joined:
+        guidance.append("逐字补齐必含事实中的符号与坐标")
+    if "citations absent from the evidence" in joined:
+        guidance.append("只引用事实清单中出现的源码坐标")
+    if "identifiers absent from facts/excerpts" in joined:
+        guidance.append("只使用给定事实和源码节选中出现的标识符")
+    if any(
+        key in joined
+        for key in (
+            "boilerplate sentence",
+            "unverified absolute/ranking claim",
+            "unproven failure-branch cleanup claim",
+            "unverified architectural concept",
+        )
+    ):
+        guidance.append("删除无依据的套话、绝对排名与未证明的全称清理判断")
+    if "count conflict" in joined:
+        guidance.append("计数必须与给定 counts 完全一致")
+    if "placeholder" in joined:
+        guidance.append("不得使用详见第X章/详见术语表等占位指向")
+    if "missing design-tradeoff narrative" in joined:
+        guidance.append("写清约束、取舍与代价")
+    if guidance:
+        lines.append("修复要求：" + "；".join(guidance) + "。")
     lines.append("只输出重写后的正文，不要标题、列表、代码块或解释。")
     return "\n".join(lines)
 

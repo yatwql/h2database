@@ -132,6 +132,9 @@ def _anchor_of(row: Mapping, fallback: str = "") -> str:
     return _clean(row.get("anchor") or fallback)
 
 
+IMPLEMENTATION_CLEANUP_VERBS = CLEANUP_VERBS - frozenset({"free", "remove"})
+
+
 def _verb_kind(call: object) -> str:
     parts = set(mechanism_dossier.mechanism_name_parts(call))
     if parts & PERSIST_VERBS:
@@ -139,6 +142,18 @@ def _verb_kind(call: object) -> str:
     if parts & VERIFY_VERBS:
         return "校验"
     if parts & CLEANUP_VERBS:
+        return "清理"
+    return "主干"
+
+
+def _step_kind(call: object) -> str:
+    """Kind for a main-sequence call: resource release inside the algorithm is a step."""
+    parts = set(mechanism_dossier.mechanism_name_parts(call))
+    if parts & PERSIST_VERBS:
+        return "持久化"
+    if parts & VERIFY_VERBS:
+        return "校验"
+    if parts & IMPLEMENTATION_CLEANUP_VERBS:
         return "清理"
     return "主干"
 
@@ -333,8 +348,8 @@ def _loop_lines(label: str, analysis: Mapping) -> list[str]:
 
 
 def _ordered_steps(analysis: Mapping) -> list[str]:
-    events: list[tuple[int, int, str]] = []
-    for row in analysis.get("main") or []:
+    events: list[tuple[int, int, int, str]] = []
+    for order, row in enumerate(analysis.get("main") or []):
         if not isinstance(row, Mapping):
             continue
         call = _clean(row.get("call"))
@@ -342,14 +357,21 @@ def _ordered_steps(analysis: Mapping) -> list[str]:
             continue
         anchor = _anchor_of(row)
         line = _int(row.get("line"))
+        if row.get("argument"):
+            kind = "实参求值"
+            priority = 0
+        else:
+            kind = _step_kind(call)
+            priority = 1
         events.append(
             (
                 line,
-                0,
-                f"[{_verb_kind(call)}] `{call}`" + (f"（{anchor}）" if anchor else ""),
+                priority,
+                order,
+                f"[{kind}] `{call}`" + (f"（{anchor}）" if anchor else ""),
             )
         )
-    for row in _change_rows(analysis):
+    for order, row in enumerate(_change_rows(analysis)):
         target = _clean(row.get("target"))
         operator = _clean(row.get("operator"))
         value = _clean(row.get("value"))
@@ -361,12 +383,13 @@ def _ordered_steps(analysis: Mapping) -> list[str]:
         events.append(
             (
                 line,
-                1,
+                2,
+                order,
                 f"[状态写入] `{assignment}`" + (f"（{anchor}）" if anchor else ""),
             )
         )
-    events.sort(key=lambda item: (item[0], item[1]))
-    return [item[2] for item in events]
+    events.sort(key=lambda item: (item[0], item[1], item[2]))
+    return [item[3] for item in events]
 
 
 def _normalise_fields(model: Mapping, fallback_anchor: str = "") -> list[dict]:
@@ -611,7 +634,7 @@ def facts(evidence: Mapping) -> dict[str, str]:
         for row in evidence.get("inbound_paths") or []
         if isinstance(row, Mapping)
     ]
-    return {
+    payload = {
         "state_changes": "；".join(state) or "无",
         "branches": "；".join(branches) or "无",
         "failure_recovery": "；".join([*failures, *recovery]) or "无",
@@ -619,9 +642,18 @@ def facts(evidence: Mapping) -> dict[str, str]:
         "declarations": "；".join(declarations) or "无",
         "data_models": "；".join(data_model_lines(evidence)) or "无",
         "counts": counts_text(evidence),
-        "required_facts": "、".join(required_facts(evidence)),
         "inbound": "；".join(inbound) or "无",
     }
+    corpus = "\n".join(
+        [
+            *payload.values(),
+            "、".join(str(item) for item in (evidence.get("symbols") or [])),
+            "、".join(str(item) for item in (evidence.get("anchors") or [])),
+        ]
+    )
+    aligned = [token for token in required_facts(evidence) if token in corpus]
+    payload["required_facts"] = "、".join(aligned)
+    return payload
 
 
 def _chunked(values: list[str], size: int = 8) -> list[list[str]]:

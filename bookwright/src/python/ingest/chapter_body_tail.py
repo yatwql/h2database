@@ -177,9 +177,32 @@ def _summary_sections(
         coverage_sentence = (
             f"本章覆盖 {len(packages)} 个包、{total_lines:,} 行，主干为 `{top_pkg}`。"
         )
+    unit_bits = []
+    for unit in (evidence.get("units") or [])[:3]:
+        if not isinstance(unit, dict):
+            continue
+        name = str(unit.get("name") or "")
+        if not name:
+            continue
+        entries = int(unit.get("public_api") or 0)
+        kind = str(unit.get("kind") or "unit")
+        if entries:
+            unit_bits.append(f"`{name}`（{kind}，{entries} 个公开入口）")
+        else:
+            unit_bits.append(f"`{name}`（包内{kind}，无公开入口）")
+    mechanisms = [m for m in (evidence.get("mechanisms") or []) if isinstance(m, dict)]
+    mechanism_name = str(mechanisms[0].get("entry") or "") if mechanisms else ""
+    mechanism_anchor = str(mechanisms[0].get("entry_anchor") or "") if mechanisms else ""
+    topic_bits = [coverage_sentence.rstrip("。")]
+    if unit_bits:
+        topic_bits.append("核心单元包括 " + "、".join(unit_bits[:3]))
+    if mechanism_name:
+        where = f"（`{mechanism_anchor}`）" if mechanism_anchor else ""
+        topic_bits.append(f"主路径围绕机制 `{mechanism_name}`{where} 展开")
+    summary_fallback = "；".join(topic_bits) + "。"
     summary_line = mod.prose(
         "summary",
-        coverage_sentence,
+        summary_fallback,
         pkgs=len(packages),
         lines=f"{scope['lines']:,}",
         top=top_pkg,
@@ -207,8 +230,9 @@ def _summary_sections(
             f"{total_lines:,} 行，与 {trunk} 构成本章主干范围；"
             f"记录项目内依赖 {len(internal)} 个、标准库/第三方导入 {len(external)} 个。"
         ),
-        f"- 关键入口与源码坐标见 {api_ref}。",
-        f"- 职责描述优先取源码注释，未注释单元在 {types_ref} 表格列出。",
+        f"- 关键入口与源码坐标见 {api_ref}；本章记录不变量 {len(evidence.get('invariants') or [])} 条、"
+        f"失败入口 {len(evidence.get('failures') or [])} 条。",
+        f"- 单元规模与源码注释职责在 {types_ref} 表格列出。",
         "",
     ]
 

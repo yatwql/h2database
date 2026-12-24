@@ -73,6 +73,7 @@ def scripts() -> list[str]:
         os.sep + "ingest" + os.sep + "design_evidence.py",
         os.sep + "ingest" + os.sep + "design_fallbacks.py",
         os.sep + "ingest" + os.sep + "design_rationale.py",
+        os.sep + "ingest" + os.sep + "design_lifecycle.py",
         os.sep + "ingest" + os.sep + "design_causal.py",
         os.sep + "ingest" + os.sep + "design_comment_rationale.py",
         os.sep + "ingest" + os.sep + "lead_terms.py",

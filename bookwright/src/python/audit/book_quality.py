@@ -432,22 +432,11 @@ def _outline_mechanism_stats() -> dict[str, dict]:
     return out
 
 def _mechanism_keyword_coverage(text: str, entries: list[str]) -> tuple[int, int]:
-    """(covered, total): chapter mechanism entry names present in non-structural prose."""
+    """(covered, total): top mechanism entries explained with state/branch/step evidence."""
     if not entries:
         return 0, 0
-    prose: list[str] = []
-    in_fence = False
-    for line in text.splitlines():
-        stripped = line.strip()
-        if stripped.startswith("```"):
-            in_fence = not in_fence
-            continue
-        if in_fence or not stripped or stripped.startswith(("|", "#", "<!--")):
-            continue
-        prose.append(line)
-    joined = "\n".join(prose)
-    covered = sum(1 for name in entries if name and name in joined)
-    return covered, len(entries)
+    return write_checks.mechanism_entry_coverage(text, list(entries))
+
 
 CHAIN_ARROW_RE = re.compile(r"→|->")
 
@@ -538,7 +527,10 @@ def measure() -> dict:
             text, list(chapter_mechanism.get("entries") or [])
         )
         core_required = list(chapter_mechanism.get("core_methods") or [])
-        depth_covered, depth_total, depth_methods = _mechanism_depth(text, core_required)
+        depth_details = write_checks.mechanism_depth_details(text, core_required)
+        depth_covered = len(depth_details["covered"])
+        depth_total = depth_details["total"]
+        depth_methods = depth_details["covered"]
         file_lines = [line for line in text.split("\n") if line.strip()]
         lines += file_lines
         # The overlong-line reading is about prose that reads as a wall of characters. A
@@ -578,6 +570,10 @@ def measure() -> dict:
             "mechanism_depth_total": depth_total,
             "mechanism_depth_covered": depth_covered,
             "mechanism_depth_methods": depth_methods,
+            "mechanism_depth_state": len(depth_details["state"]),
+            "mechanism_depth_branch": len(depth_details["branch"]),
+            "mechanism_depth_step": len(depth_details["step"]),
+            "mechanism_depth_missing": depth_details["missing"],
             "mechanism_depth_pct": (
                 round(100 * depth_covered / depth_total, 1) if depth_total else None
             ),
@@ -828,6 +824,18 @@ def failures(report: dict) -> list[str]:
                 "mechanism_depth",
                 low_pct >= depth_floor,
                 f"core mechanism entry/state coverage {low_pct:.1f}% < {depth_floor:g}%",
+            )
+        if depth_rows:
+            thin = []
+            for dim in ("state", "branch", "step"):
+                covered_dim = sum(int(row.get(f"mechanism_depth_{dim}") or 0) for row in depth_rows)
+                total_dim = sum(int(row.get("mechanism_depth_total") or 0) for row in depth_rows)
+                if total_dim and covered_dim / total_dim < 0.5:
+                    thin.append(f"{dim} {covered_dim}/{total_dim}")
+            check(
+                "mechanism_dimensions",
+                not thin,
+                "core methods lack concrete evidence: " + "、".join(thin),
             )
     min_diagrams = int(q.get("min_diagrams_per_chapter", 0) or 0)
     if min_diagrams > 0 and body:

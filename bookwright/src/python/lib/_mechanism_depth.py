@@ -185,25 +185,112 @@ def core_method_demand(packages: dict) -> list[str]:
     return _select_required_methods(unit_meta, owner_entries, unit_methods)
 
 
-def mechanism_depth(text: str, required: list[str]) -> tuple[int, int, list[str]]:
-    """Core method names present in prose with a state/branch action for that step."""
-    if not required:
-        return 0, 0, []
-    prose: list[str] = []
+CONCRETE_STATE_RE = re.compile(
+    r"(?<![=!<>])=(?!=)|\+\+|--|\+=|-=|"
+    r"(?:状态变化|状态写入|写入|置为|清空|累加|追加|记录为|设为)\s*`?[A-Za-z_][A-Za-z0-9_.\[\]]*"
+)
+CONCRETE_BRANCH_RE = re.compile(
+    r"条件\s*`[^`]+`|成立时(?:调用|执行)|失败返回|失败分支|panic\s*\(|err\s*!=\s*nil"
+)
+CONCRETE_STEP_RE = re.compile(
+    r"步骤\s*\d+|第\s*\d+\s*步|主干上|依次|随后|然后|再写|→"
+)
+NO_MAIN_RE = re.compile(r"无主干调用|无主干|不发起主干调用")
+
+
+def prose_paragraphs(text: str) -> list[str]:
+    """Reader-facing prose blocks, with fences, tables and structural lines removed."""
+    paras: list[str] = []
+    buf: list[str] = []
     in_fence = False
-    for line in text.splitlines():
-        stripped = line.strip()
+
+    def flush() -> None:
+        if buf:
+            paras.append(" ".join(buf))
+            buf.clear()
+
+    for raw in str(text or "").splitlines():
+        stripped = raw.strip()
         if stripped.startswith("```"):
+            flush()
             in_fence = not in_fence
             continue
-        if in_fence or not stripped or stripped.startswith(("|", "#", "<!--")):
+        if in_fence:
             continue
-        prose.append(stripped)
+        if not stripped or stripped.startswith(("#", "|", "<!--")):
+            flush()
+            continue
+        buf.append(stripped)
+    flush()
+    return paras
+
+
+def _method_paragraphs(paragraphs: list[str], method: str) -> list[str]:
+    pattern = re.compile(rf"(?<![A-Za-z0-9_]){re.escape(method)}(?![A-Za-z0-9_])")
+    return [para for para in paragraphs if pattern.search(para)]
+
+
+def _paragraph_dims(para: str) -> dict[str, bool]:
+    return {
+        "state": bool(CONCRETE_STATE_RE.search(para)),
+        "branch": bool(CONCRETE_BRANCH_RE.search(para)),
+        "step": bool(CONCRETE_STEP_RE.search(para)),
+    }
+
+
+def mechanism_depth_details(text: str, required: list[str]) -> dict:
+    """Per-method concrete state-change, branch and ordered-step evidence in prose."""
+    paragraphs = prose_paragraphs(text)
     covered: list[str] = []
+    missing: list[str] = []
+    state_methods: list[str] = []
+    branch_methods: list[str] = []
+    step_methods: list[str] = []
     for method in required:
-        pattern = re.compile(rf"(?<![A-Za-z0-9_]){re.escape(method)}(?![A-Za-z0-9_])")
-        for line in prose:
-            if pattern.search(line) and any(cue in line for cue in MECHANISM_ACTION_CUES):
-                covered.append(method)
-                break
-    return len(covered), len(required), covered
+        hits = _method_paragraphs(paragraphs, method)
+        dims = {"state": False, "branch": False, "step": False}
+        no_main = False
+        for para in hits:
+            found = _paragraph_dims(para)
+            for key in dims:
+                dims[key] = dims[key] or found[key]
+            no_main = no_main or bool(NO_MAIN_RE.search(para))
+        if dims["state"]:
+            state_methods.append(method)
+        if dims["branch"]:
+            branch_methods.append(method)
+        if dims["step"]:
+            step_methods.append(method)
+        explained = sum(1 for value in dims.values() if value) >= 2 or (
+            dims["state"] and no_main
+        )
+        (covered if explained else missing).append(method)
+    return {
+        "covered": covered,
+        "missing": missing,
+        "state": state_methods,
+        "branch": branch_methods,
+        "step": step_methods,
+        "total": len(required),
+    }
+
+
+def mechanism_entry_coverage(text: str, entries: list[str]) -> tuple[int, int]:
+    """(covered, total): key mechanism entries explained with a concrete state/branch/step."""
+    if not entries:
+        return 0, 0
+    paragraphs = prose_paragraphs(text)
+    covered = 0
+    for entry in entries:
+        hits = _method_paragraphs(paragraphs, entry)
+        if any(any(_paragraph_dims(para).values()) for para in hits):
+            covered += 1
+    return covered, len(entries)
+
+
+def mechanism_depth(text: str, required: list[str]) -> tuple[int, int, list[str]]:
+    """Core method names that have concrete state/branch/order evidence in prose."""
+    if not required:
+        return 0, 0, []
+    details = mechanism_depth_details(text, required)
+    return len(details["covered"]), details["total"], details["covered"]

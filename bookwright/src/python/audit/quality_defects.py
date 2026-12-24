@@ -17,6 +17,7 @@ from lib.chapter_defects import (  # noqa: F401
     edgeless_architecture_figures,
     fact_classification_errors,
     failure_entry_mismatches,
+    field_count_mismatches,
     internal_jargon_lines,
     mangled_condition_expressions,
     missing_glossary_references,
@@ -34,5 +35,6 @@ from lib.chapter_defects import (  # noqa: F401
     template_scope_conflicts,
     totals,
     truncated_facts_without_omission,
+    unclosed_quote_lines,
     validate_generated_chapter,
 )

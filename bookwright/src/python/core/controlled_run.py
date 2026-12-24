@@ -45,6 +45,13 @@ REVIEW_PACKET = os.path.join(PY_ROOT, "audit", "review_packet.py")
 CHILD_TIMEOUT_S = 3600
 EXPECTED_GATES = 12
 TAIL_CHARS = 400
+ACCEPTANCE_KEYS = (
+    "zero_rejected_drafts",
+    "gates_12_of_12",
+    "scope_clean",
+    "review_packet_complete",
+    "zero_refusals",
+)
 
 
 def _slug(root: str) -> str:
@@ -263,6 +270,44 @@ def _packet_complete(path: str) -> bool:
     return "已达 --max-bytes" not in text and "其余文件未纳入" not in text
 
 
+def acceptance_summary(
+    ledger_summary: dict,
+    gate_summary: dict,
+    scope_violations: list[str],
+    packet_ok: bool,
+) -> dict:
+    """The five acceptance criteria a controlled slice must satisfy."""
+    return {
+        "zero_rejected_drafts": int(ledger_summary.get("rejected_drafts") or 0) == 0,
+        "gates_12_of_12": bool(gate_summary.get("all_ok")),
+        "scope_clean": not scope_violations,
+        "review_packet_complete": bool(packet_ok),
+        "zero_refusals": int(ledger_summary.get("refusals") or 0) == 0,
+    }
+
+
+def acceptance_failures(acceptance: dict, ledger_summary: dict, gate_summary: dict) -> list[str]:
+    """Human-readable failures for every unsatisfied acceptance criterion."""
+    failures: list[str] = []
+    if not acceptance.get("zero_rejected_drafts"):
+        failures.append(
+            f"rejected drafts: {ledger_summary.get('rejected_drafts')} (must be 0 for a slice)"
+        )
+    if not acceptance.get("gates_12_of_12"):
+        failures.append(
+            f"benchmark gates {gate_summary.get('passed')}/{gate_summary.get('expected')} passed"
+        )
+    if not acceptance.get("scope_clean"):
+        failures.append("chapter scope changed non-target chapter")
+    if not acceptance.get("review_packet_complete"):
+        failures.append("review packet is missing or truncated")
+    if not acceptance.get("zero_refusals"):
+        failures.append(
+            f"controlled run had {ledger_summary.get('refusals')} budget/scope refusals"
+        )
+    return failures
+
+
 def _run_batch(root: str, chapter: str, args, out_dir: str) -> tuple[int, dict]:
     started = time.perf_counter()
     report_path = os.path.join(out_dir, "report.json")
@@ -418,30 +463,9 @@ def _run_batch(root: str, chapter: str, args, out_dir: str) -> tuple[int, dict]:
     scope_violations = list((report["scope"] or {}).get("scope_violations") or [])
     packet = report.get("review_packet") or {}
     packet_ok = bool(packet.get("ok")) and _packet_complete(packet_path)
-    acceptance = {
-        "zero_rejected_drafts": int(ledger_summary.get("rejected_drafts") or 0) == 0,
-        "gates_12_of_12": bool(gate_summary.get("all_ok")),
-        "scope_clean": not scope_violations,
-        "review_packet_complete": packet_ok,
-        "zero_refusals": int(ledger_summary.get("refusals") or 0) == 0,
-    }
+    acceptance = acceptance_summary(ledger_summary, gate_summary, scope_violations, packet_ok)
     report["acceptance"] = acceptance
-    if not acceptance["zero_rejected_drafts"]:
-        failures.append(
-            f"rejected drafts: {ledger_summary.get('rejected_drafts')} (must be 0 for a slice)"
-        )
-    if not acceptance["gates_12_of_12"]:
-        failures.append(
-            f"benchmark gates {gate_summary['passed']}/{gate_summary['expected']} passed"
-        )
-    if not acceptance["scope_clean"]:
-        failures.append("chapter scope changed non-target chapter")
-    if not acceptance["review_packet_complete"]:
-        failures.append("review packet is missing or truncated")
-    if not acceptance["zero_refusals"]:
-        failures.append(
-            f"controlled run had {ledger_summary.get('refusals')} budget/scope refusals"
-        )
+    failures.extend(acceptance_failures(acceptance, ledger_summary, gate_summary))
     report["failures"] = failures
     report["outcome"] = "ok" if all(acceptance.values()) and not failures else "failed"
     report["duration_s"] = round(time.perf_counter() - started, 3)
