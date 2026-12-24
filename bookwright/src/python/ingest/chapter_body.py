@@ -363,6 +363,8 @@ def _mechanism_overview_sections(cn: int, ctx: dict, number: int) -> list[str]:
     )
     if isinstance(ctx, dict) and drafted.strip() != fallback.strip():
         drafted = design_sections.dedupe_step_sentences(ctx, drafted)
+    if isinstance(ctx, dict):
+        drafted = design_sections.trim_draft_coordinates(drafted)
     if drafted.strip() and drafted.strip() != fallback.strip():
         _evidence_for(ctx)["llm_narrative"] = True
     out = [f"## {cn}.{number} 机制总览", "", intro, ""]

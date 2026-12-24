@@ -82,6 +82,37 @@ UNKNOWN_CELL = _mdutil.UNKNOWN_CELL
 _STEP_COORD_RE = re.compile(r"[A-Za-z_][\w./-]*\.[A-Za-z0-9_]+:\d+(?:[-–—]\d+)?")
 
 
+def trim_draft_coordinates(text: str, limit_groups: int = 12) -> str:
+    """Keep the overview draft inside the coordinate-density budget.
+
+    The mechanism overview cites symbols and coordinates; a draft that repeats every
+    coordinate of the chapter turns the lead section into a citation wall. Only
+    coordinate-only parenthetical groups beyond `limit_groups` are dropped.
+    """
+    from lib import _llm_contract
+
+    groups = [
+        match
+        for match in _llm_contract.CITATION_GROUP_RE.finditer(text)
+        if _llm_contract._citation_only_group(match.group(1))
+    ]
+    if len(groups) <= limit_groups:
+        return text
+    drop = {id(match) for match in groups[limit_groups:]}
+    out: list[str] = []
+    cursor = 0
+    for match in groups:
+        if id(match) not in drop:
+            continue
+        out.append(text[cursor : match.start()])
+        cursor = match.end()
+    out.append(text[cursor:])
+    cleaned = "".join(out)
+    cleaned = re.sub(r"([、，,；;])\s*(?=[。！？!?])", "", cleaned)
+    cleaned = re.sub(r"[ \t]{2,}", " ", cleaned)
+    return cleaned
+
+
 def dedupe_step_sentences(ctx: dict, text: str) -> str:
     """Drop sentences that restate a step chain already told in another section.
 
