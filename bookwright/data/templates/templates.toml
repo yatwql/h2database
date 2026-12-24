@@ -24,7 +24,7 @@ overview_data_model_intro = "如图 {figure} 所示，全书 {units} 个核心�
 
 overview_flow_intro = "如图 {figure} 所示，全书 {paths} 条代表性生产调用路径按起止顺序列出，箭头标注跳数与源码坐标。"
 
-flows_intro = "本节先按机制档案说明组件做什么、数据与控制如何流动、状态在哪里收束，再以 {paths} 条代表性生产调用路径和不变量/失败坐标为据。"
+flows_intro = "第{num}章先按机制档案说明组件做什么、数据与控制如何流动、状态在哪里收束，再以 {paths} 条代表性生产调用路径和不变量/失败坐标为据。"
 
 tradeoffs_intro = "第{num}章围绕 {units} 个核心单元与 {deps} 条依赖关系，归纳机制链背后的经典设计选择、约束、代价与适用边界。"
 
@@ -33,7 +33,7 @@ mechanism_overview_intro = "第{num}章先按机制解释 {pkgs} 个包（{sig}�
 deep_dive = [
     "- `{top}` 占本章 {share}% 的包实现行数，公开单元 {units} 个；入口坐标见 {api_ref}。",
     "- 第{num}章的 `{top}` 记录项目内依赖 {deps} 个、标准库/第三方导入 {external} 个；反向依赖只按项目内包边统计。",
-    "- 主单元 `{big}` 有 {methods} 个公开入口、调用关联 {degree} 条。",
+    "- 主单元 `{big}` 有 {methods} 个公开入口，调用关联见类型协作图。",
 ]
 
 # 章标题模式：短主题句，不把协作关系拼成长串；占位符来自规划结果。
