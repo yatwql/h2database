@@ -85,40 +85,45 @@ _STEP_COORD_RE = re.compile(r"[A-Za-z_][\w./-]*\.[A-Za-z0-9_]+:\d+(?:[-–—]\d
 def trim_draft_coordinates(
     text: str, limit_groups: int = 8, limit_inline: int = 20
 ) -> str:
-    """Keep a drafted overview inside the coordinate-density budget of its section.
+    """Keep the model-written overview inside its section's coordinate budget.
 
-    Coordinate-only parenthetical groups are dropped after `limit_groups` and bare
-    `file:line` citations after `limit_inline`, so a chapter's lead section stops being a
-    citation wall; a citation that is a clause's subject keeps its symbol.
+    Past the budget a citation loses its `file:line` and keeps its symbol
+    (`Tx.Commit（tx.go:144）` -> `Tx.Commit`); a coordinate-only parenthetical goes with
+    it. Symbols stay: the depth reading needs them, a bare number is the wall.
     """
     from lib import _llm_contract
+
+    def drop(text: str, spans: list) -> str:
+        pieces: list[str] = []
+        cursor = 0
+        for match in spans:
+            pieces.append(text[cursor : match.start()])
+            cursor = match.end()
+        return "".join(pieces) + text[cursor:]
+
+    def tidy(text: str) -> str:
+        for pattern in (
+            r"`\s+`",
+            r"(?<=`)\s+(?=[\u4e00-\u9fff])",
+            r"\s+`",
+            r"`(\s*[、，,；;。])",
+            r"([、，,；;])\s*(?=[。！？!?])",
+            r"[（(]\s*[）)]",
+            r"[ \t]{2,}",
+        ):
+            text = re.sub(pattern, r"\1" if "\1" in pattern else "", text)
+        return text
 
     groups = [
         match
         for match in _llm_contract.CITATION_GROUP_RE.finditer(text)
         if _llm_contract._citation_only_group(match.group(1))
     ]
-    cleaned = text
-    if len(groups) > limit_groups:
-        pieces: list[str] = []
-        cursor = 0
-        for match in groups[limit_groups:]:
-            pieces.append(cleaned[cursor : match.start()])
-            cursor = match.end()
-        pieces.append(cleaned[cursor:])
-        cleaned = "".join(pieces)
+    cleaned = drop(text, groups[limit_groups:]) if len(groups) > limit_groups else text
     matches = list(_STEP_COORD_RE.finditer(cleaned))
     if len(matches) > limit_inline:
-        pieces = []
-        cursor = 0
-        for match in matches[limit_inline:]:
-            pieces.append(cleaned[cursor : match.start()])
-            cursor = match.end()
-        pieces.append(cleaned[cursor:])
-        cleaned = "".join(pieces)
-    cleaned = re.sub(r"([、，,；;])\s*(?=[。！？!?])", "", cleaned)
-    cleaned = re.sub(r"[（(]\s*[）)]", "", cleaned)
-    return re.sub(r"[ \t]{2,}", " ", cleaned)
+        cleaned = tidy(drop(cleaned, matches[limit_inline:]))
+    return tidy(cleaned)
 
 
 def dedupe_step_sentences(ctx: dict, text: str) -> str:
