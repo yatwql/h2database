@@ -307,6 +307,9 @@ def _fragment_problems(text: str) -> list[str]:
                     break
     if re.search(r"[，,、；;]\s*$", text.rstrip()):
         problems.append("ends on a dangling clause")
+    tail = text.rstrip()
+    if re.search(r"[&|=+<>]$", tail) or re.search(r"(?<![A-Za-z0-9*])\s*!$", tail):
+        problems.append("ends on a dangling operator")
     if _prose_rules.BROKEN_TOKEN_SPACE_RE.search(text):
         problems.append("contains a broken token/space boundary")
     for phrase in _prose_rules.internal_jargon_fragments(text):
@@ -340,9 +343,13 @@ def _claim_problems(text: str, facts: dict) -> list[str]:
         if phrase and phrase not in allowed:
             problems.append(f"unverified absolute/ranking claim: {phrase}")
             break
+    negations = ("不构成", "不是", "并非", "不等于", "不声称", "不保证", "不覆盖", "without", "not ")
     for match in UNIVERSAL_CLEANUP_RE.finditer(text):
         phrase = match.group(0)
+        window = text[max(0, match.start() - 14) : match.start()] + phrase[:24]
         if phrase and phrase not in allowed:
+            if any(word in window for word in negations):
+                continue
             problems.append(f"unproven failure-branch cleanup claim: {phrase}")
             break
     for match in UNSUPPORTED_CONCEPT_RE.finditer(text):
@@ -662,6 +669,7 @@ REPAIRABLE_PROBLEMS = (
     "does not end at a sentence boundary",
     "contains a broken token/space boundary",
     "ends on a dangling clause",
+    "ends on a dangling operator",
     "citations absent from the evidence",
     "identifiers absent from facts/excerpts",
     "boilerplate sentence",
@@ -721,6 +729,8 @@ def repair_prompt(base_prompt: str, draft: str, problems: list[str], facts: dict
     joined = " ".join(problems)
     if "numbers absent from the facts" in joined:
         guidance.append("只使用给定事实中已经出现的数字，不写任何未经提供的新数字")
+    if "ends on a dangling operator" in joined:
+        guidance.append("删掉被截断的末尾运算符片段，把该句补成完整陈述")
     if "missing required mechanism facts" in joined:
         guidance.append("逐字补齐必含事实中的符号与坐标")
     if "citations absent from the evidence" in joined:
