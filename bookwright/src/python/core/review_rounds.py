@@ -168,12 +168,14 @@ def _review_call(
     kind = LENS_PROMPTS[lens]
     prompt = _llm_prompts.render(kind, _call_facts(target, context, lens, round_no))
     try:
-        reply = _llm.complete(prompt, scenario=SCENARIO)
+        asked, reply, raw, repaired = review_paragraph.findings_with_repair(
+            lambda text: _llm.complete(text, scenario=SCENARIO), prompt
+        )
     except _llm.LLMError as exc:
         _llm_contract.record(kind, prompt, "", "provider", ["model call failed"])
         exc.add_note(f"lens={lens} round={round_no} file={target['file']}")
         raise
-    raw = review_paragraph.parse_findings(reply)
+    repair_of = _llm_contract.digest(prompt) if repaired else ""
     call = {
         "lens": lens,
         "prompt": kind,
@@ -184,7 +186,12 @@ def _review_call(
     }
     if raw is None:
         _llm_contract.record(
-            kind, prompt, reply, "provider", ["reply is not an array of finding objects"]
+            kind,
+            asked,
+            reply,
+            "provider",
+            ["reply is not an array of finding objects"],
+            repair_of=repair_of,
         )
         call.update({"kept": 0, "dropped": 0, "accepted": False})
         error = {
@@ -194,7 +201,7 @@ def _review_call(
         return call, 0, error
     kept, dropped = review_paragraph.verify(raw, target["block_text"])
     problems = [f"{dropped} finding(s) quoted text that is not in the chapter"] if dropped else []
-    _llm_contract.record(kind, prompt, reply, "provider", problems)
+    _llm_contract.record(kind, asked, reply, "provider", problems, repair_of=repair_of)
     call.update({"kept": len(kept), "dropped": dropped, "accepted": not problems})
     duplicates = sum(
         1 for item in kept if _merge_finding(target, item, lens, round_no, seen, findings)

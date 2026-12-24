@@ -333,17 +333,16 @@ def _review_call(
     facts["lens"] = lens
     facts["round"] = round_no
     prompt = _llm_prompts.render(kind, facts)
+    note = f"lens={lens} round={round_no} task={task['kind']}"
+    chapter = str(task.get("file") or "")
     try:
-        reply = _complete(
-            prompt,
-            REVIEW_SCENARIO,
-            kind,
-            f"lens={lens} round={round_no} task={task['kind']}",
-            chapter=str(task.get("file") or ""),
+        asked, reply, raw, repaired = review_paragraph.findings_with_repair(
+            lambda text: _complete(text, REVIEW_SCENARIO, kind, note, chapter=chapter), prompt
         )
     except _llm.LLMError:
         raise
-    raw = review_paragraph.parse_findings(reply)
+    repair_of = _llm_contract.digest(prompt) if repaired else ""
+    prompt = asked
     call = {
         "task": task["kind"],
         "kind": task["kind"],
@@ -357,7 +356,12 @@ def _review_call(
     }
     if raw is None:
         _llm_contract.record(
-            kind, prompt, reply, "provider", ["reply is not an array of finding objects"]
+            kind,
+            prompt,
+            reply,
+            "provider",
+            ["reply is not an array of finding objects"],
+            repair_of=repair_of,
         )
         call.update({"kept": 0, "dropped": 0, "accepted": False})
         error = {
@@ -374,7 +378,7 @@ def _review_call(
         return call, 0, [], error
     kept, dropped = review_paragraph.verify(raw, text)
     problems = [f"{dropped} finding(s) quoted text that is not in the draft"] if dropped else []
-    _llm_contract.record(kind, prompt, reply, "provider", problems)
+    _llm_contract.record(kind, prompt, reply, "provider", problems, repair_of=repair_of)
     call.update({"kept": len(kept), "dropped": dropped, "accepted": not problems})
     duplicates = 0
     added: list[dict] = []

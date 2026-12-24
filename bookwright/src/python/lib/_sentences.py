@@ -31,9 +31,14 @@ def sentence_split_re() -> re.Pattern[str]:
     of the next sentence; the prose audits split on mark plus space. Two readers of one
     rule, so the second spelling lives here as well. The mark is matched by a lookbehind
     and only the space is consumed, so `finditer`'s spans say where a sentence begins.
+
+    The language's own endings split on the mark alone (no space follows them). The Latin
+    `.`, `!` and `?` split only where whitespace or the end of the text follows: `!` is
+    also the negation inside a call (`_assert(!tx.managed`), and splitting there cut one
+    sentence into two paragraphs.
     """
-    endings = re.escape(_mdutil._conf().sentence_endings()) + r".!?"
-    return re.compile(rf"(?<=[{endings}])\s*")
+    endings = re.escape(_mdutil._conf().sentence_endings())
+    return re.compile(rf"(?<=[{endings}])\s*|(?<=[.!?])(?=\s|$)\s*")
 
 
 # A letter or a digit: the two sides of a break that stood for a space in English prose.

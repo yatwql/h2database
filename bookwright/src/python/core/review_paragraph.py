@@ -150,6 +150,31 @@ def parse_findings(reply: str) -> list[dict] | None:
     return None
 
 
+REPAIR_NOTE = (
+    "\n\n上一次回复不能被读成 findings 数组。重新回答：只输出 JSON 数组，"
+    '每一项形如 {"section": "…", "quote": "…", "reason": "…", "evidence": "…"}；'
+    "没有发现就输出 []，不要输出数组以外的任何文字。"
+)
+
+
+def findings_with_repair(ask, prompt: str) -> tuple[str, str, list[dict] | None, bool]:
+    """Ask for findings; an unreadable reply gets one bounded shape repair.
+
+    `ask(prompt)` sends one prompt and returns the reply text. A reply that cannot be read
+    as a findings array is asked once more with `REPAIR_NOTE`, because a review that came
+    back as prose is a reply-shape miss, not a reason to leave the section unreviewed. A
+    second unreadable reply stays `None`, so a broken provider bound is reported rather
+    than hidden. Returns `(used_prompt, reply, findings or None, repaired)`.
+    """
+    reply = ask(prompt)
+    raw = parse_findings(reply)
+    if raw is not None:
+        return prompt, reply, raw, False
+    second = prompt + REPAIR_NOTE
+    reply = ask(second)
+    return second, reply, parse_findings(reply), True
+
+
 def _finding_objects(payload: object) -> list[dict] | None:
     """The finding objects in a decoded reply, or None when it is not that shape.
 
@@ -235,16 +260,22 @@ def main(argv: list[str] | None = None) -> int:
     prompt = _llm_prompts.render(TASK, prompt_facts(target, context))
 
     try:
-        reply = _llm.complete(prompt, scenario=TASK)
+        asked, reply, raw, repaired = findings_with_repair(
+            lambda text: _llm.complete(text, scenario=TASK), prompt
+        )
     except _llm.LLMError as exc:
         # the ledger keeps digests, not provider payloads: the cause goes to stderr, the
         # fact that this prompt was attempted and failed goes to the ledger
         _llm_contract.record(TASK, prompt, "", "provider", ["model call failed"])
         return _unusable(args.json, f"模型调用失败：{exc}")
-    raw = parse_findings(reply)
     if raw is None:
         _llm_contract.record(
-            TASK, prompt, reply, "provider", ["reply is not an array of finding objects"]
+            TASK,
+            asked,
+            reply,
+            "provider",
+            ["reply is not an array of finding objects"],
+            repair_of=_llm_contract.digest(prompt) if repaired else "",
         )
         return _unusable(
             args.json,
@@ -255,8 +286,15 @@ def main(argv: list[str] | None = None) -> int:
     # a dropped finding is a run that did not honour its contract: the ledger says so,
     # otherwise "accepted" would claim the model proved something it did not
     problems = [f"{dropped} finding(s) quoted text that is not in the chapter"] if dropped else []
-    _llm_contract.record(TASK, prompt, reply, "provider", problems)
-    written = write_review(target, kept, dropped, context, prompt)
+    _llm_contract.record(
+        TASK,
+        asked,
+        reply,
+        "provider",
+        problems,
+        repair_of=_llm_contract.digest(prompt) if repaired else "",
+    )
+    written = write_review(target, kept, dropped, context, asked)
 
     if args.json:
         print(
