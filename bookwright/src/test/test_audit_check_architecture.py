@@ -185,7 +185,10 @@ class SourceFileNameTest(unittest.TestCase):
         cls.mod = _fixture.load_module(BOOK_ROOT, "check_architecture")
 
     def problems(self, rel: str, body: str, suffixes: tuple[str, ...] = (".java",)) -> list[str]:
-        with mock.patch.object(self.mod, "source_suffixes", return_value=suffixes):
+        with (
+            mock.patch.object(self.mod, "source_suffixes", return_value=suffixes),
+            mock.patch.object(self.mod, "_self_source_tree", return_value=False),
+        ):
             return self.mod.source_file_problems(rel, body)
 
     def test_a_comment_naming_a_source_file_is_reported(self):
@@ -229,9 +232,12 @@ class SourceFileNameTest(unittest.TestCase):
             )
 
     def test_a_self_tree_placeholder_is_not_a_source_file_claim(self):
-        with mock.patch.object(self.mod, "_self_source_tree", return_value=True):
+        with (
+            mock.patch.object(self.mod, "source_suffixes", return_value=(".py",)),
+            mock.patch.object(self.mod, "_self_source_tree", return_value=True),
+        ):
             self.assertEqual(
-                self.problems("audit/x.py", '"""`src/python/audit/x.py`."""\n', (".py",)),
+                self.mod.source_file_problems("audit/x.py", '"""`src/python/audit/x.py`."""\n'),
                 [],
             )
 

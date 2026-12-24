@@ -62,7 +62,22 @@ def _tracked_books() -> list[str]:
         root = os.path.dirname(os.path.dirname(os.path.join(repo, rel.strip())))
         if _books.config_file_of(root) and root not in roots:
             roots.append(os.path.abspath(root))
-    return sorted(roots)
+    return sorted(roots, key=lambda root: (_first_tracked(root, repo), root))
+
+
+def _first_tracked(root: str, repo: str) -> int:
+    """When a book entered the index: the original book is the fixture's first choice."""
+    rel = os.path.relpath(root, repo).replace(os.sep, "/")
+    try:
+        done = subprocess.run(
+            ["git", "-C", repo, "log", "--diff-filter=A", "--reverse",
+             "--format=%ct", "--", f"{rel}/meta/book.toml", f"{rel}/book.toml"],
+            capture_output=True, text=True, timeout=10,
+        )
+    except (OSError, subprocess.SubprocessError):
+        return 0
+    stamps = [line.strip() for line in done.stdout.splitlines() if line.strip().isdigit()]
+    return int(stamps[0]) if stamps else 0
 
 
 def _book_root() -> str:

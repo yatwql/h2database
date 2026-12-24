@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import importlib
 import unittest
+from unittest import mock
 
 import _fixture
 
@@ -87,6 +88,11 @@ EXCERPT = [
 class ExcerptChainTest(unittest.TestCase):
     def setUp(self):
         self.kit = importlib.import_module("lib.figurekit")
+        from lib import _config
+
+        patcher = mock.patch.object(_config, "source_suffixes", return_value=(".java",))
+        patcher.start()
+        self.addCleanup(patcher.stop)
 
     def test_only_anchored_calls_are_steps(self):
         steps = self.kit.excerpt_chain(EXCERPT)

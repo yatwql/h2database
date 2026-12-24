@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import unittest
+from unittest import mock
 
 import _fixture
 
@@ -231,7 +232,8 @@ class ProseDedupeTest(unittest.TestCase):
         cleaned = _llm_contract.clean_reply(raw, "section", facts)
         self.assertEqual(cleaned.count("DB.Open 打开数据文件并建立锁边界"), 1)
         self.assertIn("DB.Open", cleaned)
-        self.assertEqual(_llm_contract.check("section", cleaned, facts), [])
+        with mock.patch.object(_llm_contract, "task_table", return_value={}):
+            self.assertEqual(_llm_contract.check("section", cleaned, facts), [])
 
 
 class CrossSectionClauseDedupeSpanTest(unittest.TestCase):
