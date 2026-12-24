@@ -646,6 +646,22 @@ def _flow_evidence_lines(cn: int, evidence: dict) -> list[str]:
     return lines
 
 
+def summary_facts(ctx: Mapping, evidence: dict) -> dict:
+    """Prompt facts for narrative sections that must not restate the step sequence.
+
+    The flows section owns the step-level walkthrough; the overview, architecture and
+    trade-off sections keep symbols, anchors, invariants, rationales and required facts,
+    but the enumerations that invited a second copy of the call chain are replaced by a
+    pointer. Required-fact tokens still come from the facts dict, so the contract stays
+    satisfiable without echoing every step.
+    """
+    facts = dict(_prompt_facts(ctx, evidence))
+    facts["state_changes"] = "（逐步状态变化见关键流程小节，本段不复述）"
+    facts["branches"] = "（分支清单见关键流程小节，本段不复述）"
+    facts["persistence_order"] = "（持久化顺序见关键流程小节，本段不复述）"
+    return facts
+
+
 def flows_section(
     cn: int,
     number: int,
@@ -684,7 +700,7 @@ def tradeoffs_section(
     intro: str = "",
 ) -> list[str]:
     """The `经典设计与权衡` section: drafted design narrative plus grounded evidence."""
-    drafted = prose_fn("tradeoffs", tradeoffs_fallback(evidence), **_prompt_facts(ctx, evidence))
+    drafted = prose_fn("tradeoffs", tradeoffs_fallback(evidence), **summary_facts(ctx, evidence))
     out = [f"## {cn}.{number} 经典设计与权衡", ""]
     out += [intro, ""] if intro else []
     out += [_subheading(cn, number, 1, "narrative_tradeoff_subhead", "设计取舍综述"), ""]
@@ -765,7 +781,7 @@ def design_section(
 ) -> list[str]:
     """The `经典设计与风险要点` section: drafted synthesis plus grounded evidence."""
     heading = f"## {cn}.{number} 经典设计与风险要点"
-    facts = _prompt_facts(ctx, evidence)
+    facts = summary_facts(ctx, evidence)
     drafted = prose_fn("architecture", synthesis_fallback(evidence), **facts)
     out = [
         heading,
