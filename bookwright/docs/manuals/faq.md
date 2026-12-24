@@ -142,6 +142,14 @@ WARNING 以上，避免刷屏。
 在 `llm_provider.json` 的 `routing.chapter` 里按章节文件名指定；优先级
 `chapter > book > scenario > default_provider`。
 
+## 只改一章并付一次模型费用，怎么做？
+
+`src/python/core/controlled_run.py --book books/<书标识> --chapter <章节文件>`：先离线付费闸门（章作用域、预算与失败前置，拒绝时零调用），再只对目标章跑模型，随后核对 12/12 基准门禁、生成自包含单章评审包（目标章 + 术语表 + 被引用章节快照 + 书级目录 + 坐标源码），并写报告与追加式账目。报告里的 `acceptance`（零未解决拒收、12/12 门禁、零作用域泄漏、评审包完整、零拒绝）任一不满足即失败退出；成本拆解与 ≤1/4 判定看 `src/python/audit/cost_audit.py`。长时间运行用 `scripts/run-long.sh start <标签> -- ...` 后台启动、`status` 一次取结论。
+
+## 生成出来的章节有低级错误，怎么在写盘前拦住？
+
+生成与检查共用一份缺陷契约 `src/python/lib/chapter_defects.py`：写盘前由 `ingest/chapters.py` 校验（不过即报错并给行号），`src/python/audit/book_quality.py` 用同一组检测器出报告，`src/python/audit/quality_defects.py` 是审计侧入口。覆盖分层图缺边、表头计数不符、小节编号断号、术语占位句、跨节重复模板句、类型注释重复与字段/分支计数不符等硬零项。
+
 ## 一套工具链能同时管几本书吗？
 
 能。每本书是一个**书根**（目录里有 `book.toml`），互不共享 `dist/`、`books/<书标识>/manuscript/`、

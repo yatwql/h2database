@@ -236,7 +236,7 @@ bookwright/scripts/install-hooks.sh     # core.hooksPath=.githooks
 | `core/menu.py` | 菜单模型、确认策略、运行回报（库） |
 | `core/settings.py` | 可改配置项的读写与校验（库） |
 | `core/scaffold.py <目标目录>` | 新书脚手架：五份文档侧配置 + 派生 `style.json` 与打包默认基线种子；`--lang`、`--title`、`--from-manuscript` |
-| `core/controlled_run.py --book <书> --chapter <章节文件> [--budget <JSON>] [--out-dir <目录>] [--round N] [--prior <JSON>] [--gate-timeout S] [--json]` | 受控单章批次：先跑 `audit/paid_gate.py --chapter`（章作用域过滤、预算/失败前置；拒绝时零调用），再经 `core/book_benchmark.py --chapter --generate llm` 只改目标章，检查 12/12 基准门禁、生成 `audit/review_packet.py --chapter` 自包含评审包，写 `report.json` 与追加式 `ledger.jsonl` 到 `data/tmp/controlled-runs/`；预算从 `llm_settings.json [budget]` 或 `--budget` 读，单次失败不自动重试；长跑经 `scripts/run-long.sh start <标签> -- ...` 启动、一次 `status` 收结论 |
+| `core/controlled_run.py --book <书> --chapter <章节文件> [--budget <JSON>] [--out-dir <目录>] [--round N] [--prior <JSON>] [--gate-timeout S] [--json]` | 受控单章批次：先跑 `audit/paid_gate.py --chapter`（章作用域过滤、预算/失败前置；拒绝时零调用），再经 `core/book_benchmark.py --chapter --generate llm` 只改目标章，检查 12/12 基准门禁、生成 `audit/review_packet.py --chapter` 自包含评审包，写 `report.json` 与追加式 `ledger.jsonl` 到 `data/tmp/controlled-runs/`；报告里的 `acceptance`（零未解决拒收、12/12 门禁、零作用域泄漏、评审包完整、零拒绝）任一不满足即退出 1；预算从 `llm_settings.json [budget]` 或 `--budget` 读，单次失败不自动重试；长跑经 `scripts/run-long.sh start <标签> -- ...` 启动、一次 `status` 收结论 |
 | `core/review_rounds.py [--chapter <文件>] [--lens technical,structure,reader] [--rounds N] [--dry-run] [--json]` | 多轮审稿：按三视角与各轮调用模型，逐字引用过滤后跨视角/各轮去重，报告写 `state/review-report.json`，不写手稿或基线 |
 | `core/longform_rounds.py [--chapter <文件>] [--section <种类或标题>] [--rounds N] [--dry-run] [--json]` | 长文起草—审稿—修复编排：经 `ingest/longform_evidence.py` 取章节证据上下文，用 `architecture`/`flows`/`tradeoffs`/`section` 提示词与契约起草（证据外坐标拒收并回退确定性文本），三视角逐字引用审校后带 findings 有界修复重试并按指定键去重，报告写 `state/longform-report.json`；默认只读不写手稿、基线与门禁结论；`bounded_review`/`post_generation_files` 供生成后置审稿使用（前 3 章、每章最多 3 个长文任务、总计 6 个任务） |
 | `core/ingest_report.py` | 生成后报告与长文后置审稿：体量判定行、`LLM 长文审稿：…` 摘要与报告路径、`book.toml [llm]` 开关/轮数读取、异常非致命；`longform-review` 独立动作也走它（库模块） |
@@ -346,7 +346,7 @@ bookwright/scripts/install-hooks.sh     # core.hooksPath=.githooks
 共用 Markdown——TUI 传终端列数走 `--width N` 的竖排折行模式，Agent 与 Web 用 `--json`）、`review_packet.py`
 （失败集合；`--chapter <章节文件>` 生成自包含单章评审包，`--json` 输出输入清单）、`failure_extract.py`（从日志提取失败项）、`compare.py`（两版对比）、
 `pdf_invariants.py`（PDF 不变式读数）、`epub_diff.py`（EPUB 对比）、
-`font_coverage.py`（候选字体覆盖）、`pdf_metrics.py`（版式度量）、`paid_gate.py`（付费闸门：`--round`/`--prior`/`--chapter`/`--budget`/`--ledger`，`--json` 给出决定与作用域/预算账目）。只读判定工具另含：
+`font_coverage.py`（候选字体覆盖）、`pdf_metrics.py`（版式度量）、`paid_gate.py`（付费闸门：`--round`/`--prior`/`--chapter`/`--budget`/`--ledger`，`--json` 给出决定与作用域/预算账目）、`cost_audit.py`（同配置成本拆解与 ≤1/4 判定）、`quality_defects.py`（生成章节缺陷判据的审计侧入口，共享契约在 `lib/chapter_defects.py`）。只读判定工具另含：
 `source_coverage.py`（覆盖矩阵：公开包/实质单元/关键 API 对章节映射与正文证据；`--report-only` 只报不判，无源码清单写明 `no-inventory` 退出 0）与 `book_score.py`
 （确定性 0–100 分：覆盖/跨章引用/空壳图/测试污染/章节深度，`--json`）。
 
@@ -393,7 +393,7 @@ LLM 客户端、版式与字体、基线与快照的存储。脚本一律经 `_c
 | 看公开包/单元/API 的章节覆盖与正文证据 | `bookctl make report` 之外单跑 `audit/source_coverage.py`（`--report-only` 只报不判） |
 | 给整本书打质量分 | `audit/book_score.py [--json]` |
 | 跑陌生仓库成书质量基准并出报告 | `src/python/core/book_benchmark.py --book books/<书标识> --out data/tmp/benchmarks/<名>.json`；从源码树新建临时书并确定性生成用 `--scaffold --source <源码树> --slug <名> --generate deterministic`；`--chapter <章节文件>` 限定单章生成并记录作用域与受影响文件；人工评分按基准评分表逐维记录 |
-| 受控单章付费运行与账目 | `src/python/core/controlled_run.py --book books/<书标识> --chapter <章节文件>`（先离线闸门与预算检查，再单章运行/12/12 检查/评审包/报告账目）；`scripts/run-long.sh start <标签> -- ...` 后台启动，`status` 一次取结论 |
+| 受控单章付费运行与账目 | `src/python/core/controlled_run.py --book books/<书标识> --chapter <章节文件>`（先离线闸门与预算检查，再单章运行/12/12 检查/评审包/报告账目，`acceptance` 任一项不满足即失败退出）；`scripts/run-long.sh start <标签> -- ...` 后台启动，`status` 一次取结论 |
 | 三视角多轮审稿 | `core/review_rounds.py [--chapter <文件>] [--lens technical,structure,reader] [--rounds N]` |
 | 长文起草、审稿与有界修复 | `bookctl longform-review`（CLI/TUI 质量屏 `3`/Web 按钮同源；LLM 计费动作），或 `core/longform_rounds.py [--chapter <文件>] [--section <种类或标题>] [--rounds N] [--dry-run] [--json]`（只读报告） |
 

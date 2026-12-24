@@ -51,11 +51,11 @@ bookwright/docs/managements/        # 管理文档；总索引在 bookwright/REA
   test-coverage.md           # 测试覆盖率的读数与分解（由 `make.py cover` 生成；发布档必跑）
   benchmark-rubric.md        # 陌生仓库成书质量基准：盲测协议、人工评分维度、通过阈值与记录模板
   content-quality-policy.md  # 内容质量方针（判定分工、三种起点、基线生命周期、成本）
+  content-standard.md        # 内容标准（跨项目复用；见 README「文档总索引」的轴分工）
   changelog.md               # 版本历史
   configuration.md           # 配置键登记表与三条判据（哪个键属于哪个文件、谁读它）
   folder.md                  # 本文件：目录结构
   technical.md               # 工具链架构约束（可机检部分由 check_architecture 守卫）
-  content-standard.md        # 内容标准（跨项目复用）
   DESIGN.md                  # 设计契约总纲（三处呈现面共有规则）
   DESIGN-TUI.md              # 终端交互契约
   DESIGN-WEB.md              # 网页控制台契约
@@ -225,6 +225,7 @@ bookwright/docs/managements/        # 管理文档；总索引在 bookwright/REA
 | `design_evidence.py` | Design evidence extraction helpers: normalised anchors, test/auxiliary path filtering, representative paths, fact lists and project-internal versus external dependency edges. |
 | `design_fallbacks.py` | Deterministic fallback prose and prompt-fact formatting for design sections: synthesis/flows/trade-offs fallbacks (including mechanism dossier narratives) and `_prompt_facts`. |
 | `design_rationale.py` | Causal sentences for deterministic mechanism/design narratives derived from failure-branch recovery calls and recorded invariants. |
+| `design_lifecycle.py` | Lifecycle, lock and dirty-cache notes derived from the evidence bodies (`design_rationale.py` split-out): close-path ordering, managed flag, page cache read path and lock release semantics. |
 | `design_sections.py` | Evidence context (top units with API/anchors/excerpts, call paths with intermediate steps, mechanism dossiers, dependency edges/roles, invariants/failures) and the `经典设计与风险要点`, `关键流程与协作机制`, `经典设计与权衡` sections: `architecture`/`flows`/`tradeoffs` LLM prompts with deterministic evidence and fallbacks. |
 | `mechanism_call_plan.py` | Method-body call plan and branch sites: main versus conditional/failure calls, deferred cleanup, conditions, condition-to-call attachment and backward-compatible call order. |
 | `mechanism_dossier.py` | Generic mechanism/state-machine dossiers from resolved multi-hop/private call paths: connected call-symbol/type-owner families, longest chains, all sinks, related invariants/failures and complete method excerpts for prompts and deterministic flow sections. |
@@ -838,8 +839,8 @@ bookwright/docs/managements/        # 管理文档；总索引在 bookwright/REA
 | `DESIGN.md` | **呈现面的共同契约**。它规定三处呈现面共享的视觉与语义规则，以及各自的 |
 | `changelog.md` | 写“变了什么”；问题编号与修复细节见 |
 | `configuration.md` | 哪个键属于哪个文件、谁读它、哪些键可以自由命名。 |
-| `content-quality-policy.md` | 内容质量由谁判、什么时候判、基线怎么记、代价多少。它不管"内容必须有什么" |
-| `content-standard.md` | 一本"读源码 → 出文档"的书，内容上必须满足什么。与语言、 |
+| `content-quality-policy.md` | 内容质量由谁判、什么时候判、基线怎么记、代价多少。它不管"内容必须有什么"（那是 `content-standard.md`） |
+| `content-standard.md` | 一本"读源码 → 出文档"的书，内容上必须满足什么（跨项目可复用的标准）。与语言、 |
 | `folder.md` | 哪里放什么、什么不入库；不重复命令清单（看 |
 | `plan.md` | 每项现状 / 动作 / 验收 / 事实位只在这里； |
 | `requirements.md` | 需求只说可观察的结果；不定义怎么做（看 |

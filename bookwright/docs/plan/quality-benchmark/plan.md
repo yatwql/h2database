@@ -22,12 +22,16 @@
 
 ## 当前语料
 
+- 活动书 `boltdb-source-code-analysis` 的确定性基准；`data/tmp/bench-corpora/` 与 `data/tmp/benchmarks/` 下的快照不入库。
+- 大型 Java 语料 `data/tmp/skywalking` 的压力读数（64 章、35,400 非空行、覆盖 100%、`book_score` 100）已登记，完整复验见 `plan-120`。
 
 ## 当前缺口
 
+- 固定语料的两次独立基准读数尚未全部录齐；长文/机制质量读数靠 `plan-145` 的失败样本与 `plan-148` 的复评校准。
 
 ## 验收
 
+评估协议与评分表可复跑、语料只落 `data/tmp/`；多语言报告可对比且重复实验读数稳定；机制事实/读者失败读数进入 `metrics.quality`。
 
 ## 事实位
 

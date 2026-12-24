@@ -63,15 +63,18 @@ python bookwright/src/python/make.py deliver   # 交付：PDF + EPUB + 校验
 
 目录结构、文件归属与清理规则只看 [`folder.md`](docs/managements/folder.md)；本节只登记"哪份文档负责什么"。
 
-文档按三个轴分工：**要求**（要交付什么、内容必须有什么）、**判定**（谁判、判在几级、基线怎么记）、
-**做法**（系统怎么实现、怎么写、怎么用）。同一件事只在一份文档里定义。
+文档按四个轴分工：**要求**（要交付什么、内容必须有什么）、**判定**（谁判、判在几级、基线怎么记）、
+**做法**（系统怎么实现、怎么写、怎么用）、**记录**（在办事项、问题台账、版本历史）。同一件事只在一份文档里定义。
+轴内的边界：`content-standard.md` 说内容「必须有什么」且可跨项目复用，`content-quality-policy.md` 说「谁判、
+什么时候判、基线怎么记、代价多少」，`benchmark-rubric.md` 说陌生仓库盲评「怎么评、多少分通过、怎么留证」，
+三者互不复制清单，只互相引用。
 
 | 类别 | 文档 | 职责 |
 | --- | --- | --- |
 | 要求 | [requirements.md](docs/managements/requirements.md) | 本项目的需求与验收：FR / IR / NFR |
 | 要求 | [content-standard.md](docs/managements/content-standard.md) | 内容标准（跨项目复用）：信息阶梯、事实要求、章节骨架、图示与练习 |
 | 判定 | [testplan.md](docs/managements/testplan.md) | 判据与级别：每道门禁判什么、几级、怎么跑（验证的唯一权威） |
-| 判定 | [content-quality-policy.md](docs/managements/content-quality-policy.md) | 内容质量方针：谁判、什么时候判、基线怎么记、代价多少 |
+| 判定 | [content-quality-policy.md](docs/managements/content-quality-policy.md) | 内容质量方针：谁判、什么时候判、基线怎么记、代价多少（与内容标准的关系见该文 §5） |
 | 判定 | [benchmark-rubric.md](docs/managements/benchmark-rubric.md) | 陌生仓库成书质量基准：盲测协议、人工评分维度、通过阈值与记录模板 |
 | 判定 | [configuration.md](docs/managements/configuration.md) | 配置登记表：每个键属于哪个文件、谁读它、三条判据 |
 | 做法 | [technical.md](docs/managements/technical.md) | 技术设计：分层、依赖矩阵、配置合并、关键决策、扩展点 |

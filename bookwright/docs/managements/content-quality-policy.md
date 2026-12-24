@@ -143,7 +143,7 @@ python bookwright/src/python/audit/content_volume.py --update-baseline \
 
 | 想知道 | 去哪看 |
 | --- | --- |
-| 一本书的内容必须有什么（与项目无关的标准） | 内容标准（`content-standard.md`） |
+| 一本书的内容必须有什么（与项目无关的标准） | 内容标准（`content-standard.md`）；标准与本方针的关系见该文 §10——内容由标准定义，判定由本项目注册 |
 | 某道门禁的判据、级别、验证命令 | 质量计划（`testplan.md`） |
 | 门禁的实现位置、依赖方向、可达性要求 | 技术设计（`technical.md`） |
 | 阈值、词表、预算取值的文件与键 | 技术设计 §3.2「阈值归属」 |

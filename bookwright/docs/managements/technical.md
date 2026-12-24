@@ -451,15 +451,17 @@ sources、paths、logging、budgets、阈值、术语、limits 与自定义值�
 表格排版共用 `lib/_mdutil.table()`。
 
 章节体的装配在 `ingest/chapter_body.py`：九组小节按顺序拼成正文，`render_chapter` 是唯一入口；单包章节的类型表文案取模板 `types_intro_single`，多包章节取 `types_intro`。渲染结果经 `lib/_prose_dedupe` 去掉相邻小节及共享 `seen` 下的跨章重复句（标题、表格、围栏、图注与块引用保持原样；含 `第N章`/`详见` 或源码坐标的导航与证据句受保护）。
+
+生成前后共用一份缺陷契约：`lib/chapter_defects.py` 持有分层图缺边、表头计数不符、小节编号断号、术语占位句、跨节重复模板句、类型注释重复、字段/分支计数不符等检测器与期望计数；`ingest/chapters.py` 在写盘前用它校验本章（不通过即报错并给行号），`audit/book_quality.py` 用同一组检测器出报告，`audit/quality_defects.py` 是审计侧入口。生成器与检查器因此不再各自解释一遍「什么算缺陷」，新模板或新生成句必须先通过同一份契约。
 其中三组小节各有自己的模块，装配只调用它们：`ingest/api_sections.py`（§3 关键 API 与坐标）、
 `ingest/risk_sections.py`（§3.4 失败路径、§3.5 不变量、§3.6 调用路径）、`ingest/lead_sections.py`
 （章首三形态与术语对照）。拆开的理由与门禁一致：这些小节全是「按清单拼表」，不读正文。
 
-架构图由 `ingest/architecture.py` 从章内包、单元与调用路径生成：多包画分层框与依赖箭头，单包画内部单元分组与外部依赖框，另出关键调用路径图与核心类型协作图；所有行按显示列宽裁剪（CJK 记两列），含读图说明与 `<!-- 示意：… -->` 来源行（跨包/跨文件不渲染单一源码区间，按图源门禁约定写作示意而非虚假的 `源：` 区间）。`chapter_body` 把它们写进 `architecture-map`/`data-model`/`call-flow` 生成块，导语取 `architecture_intro`/`data_model_intro`/`flow_intro` 模板，图号按章 `1…N` 递增并带 `如图 X-Y 所示` 引用；生成块随 `--refresh-facts` 刷新。
+架构图由 `ingest/architecture.py` 与 `ingest/narrative_figures.py` 从章内包、单元与调用路径生成：多包画分层框与依赖箭头，单包画内部单元分组、章外依赖节点与入向调用方（`章外依赖`/`入向依赖` 分组不计入本章包数），另出关键调用路径图与核心类型协作图；所有行按显示列宽裁剪（CJK 记两列），含读图说明与 `<!-- 示意：… -->` 来源行（跨包/跨文件不渲染单一源码区间，按图源门禁约定写作示意而非虚假的 `源：` 区间）。`chapter_body` 把它们写进 `architecture-map`/`data-model`/`call-flow` 生成块，导语取 `architecture_intro`/`data_model_intro`/`flow_intro` 模板，图号按章 `1…N` 递增并带 `如图 X-Y 所示` 引用；生成块随 `--refresh-facts` 刷新。
 
 全书面貌走同一条清单投影：`outline.py` 在 `outline.json` 里附 `overview`（非测试包的汇总/依赖与分层角色、全局排序的实质单元、跨包代表性生产调用路径、不变量/失败计数与主题示例，并标注单元/路径的归属章）；`ingest/overview_sections.py` 在首章生成 `全书架构总览` 小节，依次写入 `overview-packages` 模块责任表、`overview-architecture-map`/`overview-data-model`/`overview-call-flow` 三张全书级图示（按既有图号/示意图/围栏约定）与 `overview-highlights` 架构要点（核心包、核心类型、调用主线、风险主题）；跨章类型按归属章写「第 N 章」指路。单包、单章与空清单分别退化为内部单元分组+外部依赖框、首章单节与一句安全说明。
 
-章节级设计叙事由 `ingest/design_sections.py` 从同一章的证据上下文（前若干实质单元的摘要/API/坐标与源码摘录、代表性调用路径、依赖边与目标角色、不变量/失败行、包依赖角色；单元拆分章按所选单元文件收窄路径）生成三节：`经典设计与风险要点`（`architecture` 任务）、`关键流程与协作机制`（`flows` 任务）与 `经典设计与权衡`（`tradeoffs` 任务）。LLM 打开时各任务以语言包提示词起草（契约确认至少引用给定符号或 `file:line`，默认 `section` 300–1200 字、`architecture` 120–1200 字、`flows`/`tradeoffs` 400–1600 字，可由书 `[llm_tasks.tasks.*]` 覆盖），关闭或失败时用确定性综述/流程/权衡叙述、证据表、路径/依赖表、约束与风险要点及源码摘录；`chapter_body` 保留 `design-risks`、`flows-evidence`、`tradeoffs-evidence` 生成块，默认 `generation.max_walkthrough_units=6`、`generation.max_flow_paths=8`，模板提供 `flows_intro`/`tradeoffs_intro`。
+章节级设计叙事由 `ingest/design_sections.py`（配套 `design_fallbacks.py`、`design_rationale.py`、`design_comment_rationale.py`、`design_causal.py`、`design_lifecycle.py`、`design_bullets.py`、`design_evidence.py`）从同一章的证据上下文（前若干实质单元的摘要/API/坐标与源码摘录、代表性调用路径、依赖边与目标角色、不变量/失败行、包依赖角色；单元拆分章按所选单元文件收窄路径）生成三节：`经典设计与风险要点`（`architecture` 任务）、`关键流程与协作机制`（`flows` 任务）与 `经典设计与权衡`（`tradeoffs` 任务）。LLM 打开时各任务以语言包提示词起草（契约确认至少引用给定符号或 `file:line`，默认 `section` 300–1200 字、`architecture` 120–1200 字、`flows`/`tradeoffs` 400–1600 字，可由书 `[llm_tasks.tasks.*]` 覆盖），关闭或失败时用确定性综述/流程/权衡叙述、证据表、路径/依赖表、约束与风险要点及源码摘录；`chapter_body` 保留 `design-risks`、`flows-evidence`、`tradeoffs-evidence` 生成块，默认 `generation.max_walkthrough_units=6`、`generation.max_flow_paths=8`，模板提供 `flows_intro`/`tradeoffs_intro`。
 
 新生成的一章自带编辑要素档要求的三样东西，否则新书一开始就低于教程档下限：章首「学习目标」
 条目块（标签取语言包 `sections.goals`，一条一个包，包不够时用类型补到 3 条）、一条由

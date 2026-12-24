@@ -2,9 +2,9 @@
 
 > 状态：已完成（离线、零付费）。
 
-## 真实拒收样本的处理结论
+## 真实拒收样本结论
 
-来源：`data/tmp/plan144-controlled-ch3-r3/` 的 5 份拒收与 `state/llm-rejected/` 原文，分类见 `docs/plan/failure-characterization/README.md`。
+来源：`data/tmp/plan144-controlled-ch3-r3/` 的拒收样本与真实响应，分类见 `docs/plan/failure-characterization/README.md`。
 
 | 样本 | 问题 | 归类 | 处理 |
 | --- | --- | --- | --- |
@@ -22,14 +22,14 @@
 - 未弱化覆盖校验：缺失必含事实仍判失败；mechanism 的 220 字符误截断已从契约优先级修复。
 - 必含事实在机制/架构/流程/取舍提示词顶部再次逐字列出，减少长提示词尾部被忽略。
 
-## 后续真实样本复核
+## 其余真实样本
 
 | 样本 | 问题 | 归类 | 处理 |
 | --- | --- | --- | --- |
 | architecture | missing tx.stats.WriteTime / tx.Check | 真实错误（输出确未包含必含事实） | 保持拒收；提示词顶部已重申必含事实；不弱化覆盖校验 |
 | architecture | missing tx.stats.RebalanceTime / SpillTime / tx.meta.root.root / tx.meta.freelist / WriteTime | 真实错误 | 保持拒收 |
 | flows | missing tx.rollback | 真实错误 | 保持拒收 |
-| section | numbers absent from the facts: 12 | 真实错误（源字段数并非 12） | 保持拒收；中文 section 提示词补充“不得统计 facts 未给出的数量” |
+| section | numbers absent from the facts: 12 | 真实错误（源字段数并非 12） | 保持拒收；中文 section 提示词补充「不得统计 facts 未给出的数量」 |
 
 ## 验证命令
 
