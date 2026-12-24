@@ -24,18 +24,36 @@ class ContractTest(FixtureCase):
         self.assertEqual(rules["max_chars"], 220)
         self.assertFalse(rules["allow_unknown_digits"])
 
+    def test_internal_jargon_and_missing_tradeoff_reasoning_are_rejected(self):
+        contract = self.module("_llm_contract")
+        facts = {"chapter": "第1章", "symbols": "Engine", "anchors": "engine.go:1"}
+        text = (
+            "`Engine`（`engine.go:1`）的主干调用说明表按 20 行封顶，"
+            "完整索引按覆盖矩阵核对，并与候选单元表同源；本章围绕 `Engine` 展开。"
+        )
+        problems = contract.check("architecture", text, facts)
+        self.assertTrue(any("internal generator jargon" in item for item in problems), problems)
+        tradeoff_text = (
+            "`Engine`（`engine.go:1`）共有 1 个核心单元，覆盖 1 条路径、1 条依赖，"
+            "记录 1 条不变量与 1 条失败入口，调用关联为 1 条，本章据此归纳设计证据。"
+        )
+        tradeoff = contract.check("tradeoffs", tradeoff_text, facts)
+        self.assertTrue(
+            any("missing design-tradeoff narrative" in item for item in tradeoff), tradeoff
+        )
+
     def test_section_and_architecture_budgets_are_raised_for_deeper_prose(self):
         contract = self.module("_llm_contract")
         self.assertEqual(contract.contract("section")["max_chars"], 1200)
         self.assertEqual(contract.contract("architecture")["min_chars"], 120)
-        self.assertEqual(contract.contract("architecture")["max_chars"], 1200)
+        self.assertEqual(contract.contract("architecture")["max_chars"], 4000)
 
     def test_longform_flows_and_tradeoffs_have_substantial_budgets(self):
         contract = self.module("_llm_contract")
         for task in ("flows", "tradeoffs"):
             rules = contract.contract(task)
             self.assertGreaterEqual(rules["min_chars"], 400)
-            self.assertEqual(rules["max_chars"], 1600)
+            self.assertEqual(rules["max_chars"], 4000)
             self.assertTrue(rules["single_paragraph"])
             self.assertFalse(rules["allow_unknown_digits"])
 
@@ -43,7 +61,7 @@ class ContractTest(FixtureCase):
         self.append_book_toml("[llm_tasks.tasks.flows]\nmax_chars = 1200\n")
         contract = self.module("_llm_contract")
         self.assertEqual(contract.contract("flows")["max_chars"], 1200)
-        self.assertEqual(contract.contract("tradeoffs")["max_chars"], 1600)
+        self.assertEqual(contract.contract("tradeoffs")["max_chars"], 4000)
 
     def test_a_book_override_wins_over_the_defaults(self):
         self.append_book_toml(
@@ -141,6 +159,79 @@ class LedgerTest(FixtureCase):
             fh.write("not a directory")
         contract.record("lead", "p", "r", "provider", [])  # must not raise
         self.assertTrue(os.path.isfile(blocker))
+
+    def test_run_ledger_rejections_are_counted_per_attempt_not_masked_by_task(self):
+        contract = self.module("_llm_contract")
+        runscope = contract._runscope
+        ledger = os.path.join(self.root, "data", "tmp", "attempt-ledger.jsonl")
+        with runscope.environment(ledger=ledger):
+            contract.record("section", "prompt one", "draft one", "provider", ["bad"])
+            contract.record("section", "prompt two", "draft two", "provider", ["bad"])
+            contract.record("section", "prompt three", "draft three", "provider", [])
+            rows = runscope.read_ledger(ledger)
+            summary = runscope.summarize(rows)
+        self.assertEqual(summary["rejected_drafts"], 2)
+        self.assertEqual(summary["rejected_attempts"], 2)
+        self.assertEqual(rows[0]["prompt"], contract.digest("prompt one"))
+        self.assertEqual(rows[1]["prompt"], contract.digest("prompt two"))
+
+    def test_matching_accepted_repair_resolves_its_rejected_attempt(self):
+        contract = self.module("_llm_contract")
+        runscope = contract._runscope
+        original = "section prompt"
+        ledger = os.path.join(self.root, "data", "tmp", "repair-close-ledger.jsonl")
+        with runscope.environment(ledger=ledger):
+            contract.record("section", original, "draft", "provider", ["bad"])
+            contract.record(
+                "section",
+                "repair prompt",
+                "fixed",
+                "provider",
+                [],
+                repair_of=contract.digest(original),
+            )
+            rows = runscope.read_ledger(ledger)
+            summary = runscope.summarize(rows)
+        self.assertEqual(summary["rejected_attempts"], 1)
+        self.assertEqual(summary["rejected_drafts"], 0)
+        self.assertEqual(rows[1]["repair_of"], contract.digest(original))
+
+    def test_dangling_clause_problem_is_repairable_and_repair_draft_links_its_prompt(self):
+        contract = self.module("_llm_contract")
+        facts = {
+            "symbols": "Engine.Start",
+            "anchors": "src/Engine.java:8",
+            "excerpts": "func start() {}",
+        }
+        dangling = (
+            "Engine.Start 打开入口并检查参数，坐标 src/Engine.java:8，说明组件职责与边界条件，"
+        )
+        self.assertEqual(contract._fragment_problems(dangling), ["ends on a dangling clause"])
+        self.assertTrue(contract.repair_needed(["ends on a dangling clause"]))
+        self.assertFalse(contract.repair_needed(["contains a dangling clause"]))
+        fixed = (
+            "Engine.Start 打开入口并检查参数，坐标 src/Engine.java:8，"
+            "说明组件职责与边界条件，并沿调用链继续推进。"
+        )
+        seen: list[str] = []
+
+        def complete(prompt: str) -> str:
+            seen.append(prompt)
+            return fixed
+
+        ledger = os.path.join(self.root, "data", "tmp", "repair-draft-ledger.jsonl")
+        with contract._runscope.environment(ledger=ledger):
+            repaired = contract.repair_draft(complete, "section", "原始提示词", dangling, facts)
+            rows = contract._runscope.read_ledger(ledger)
+        self.assertEqual(repaired, contract.clean_reply(fixed, "section", facts))
+        self.assertEqual(len(seen), 1)
+        self.assertIn(dangling, seen[0])
+        self.assertTrue(rows[-1]["accepted"])
+        self.assertEqual(rows[-1]["repair_of"], contract.digest("原始提示词"))
+        with open(contract.ledger_path(), encoding="utf-8") as fh:
+            book_rows = [json.loads(line) for line in fh if line.strip()]
+        linked = next(row for row in book_rows if row.get("repair_of"))
+        self.assertEqual(linked["repair_of"], contract.digest("原始提示词"))
 
 
 class ProseContractTest(FixtureCase):

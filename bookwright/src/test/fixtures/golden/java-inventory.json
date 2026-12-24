@@ -127,6 +127,8 @@
      "steps": [
       {
        "call": "Widget.describe",
+       "decl_line": 13,
+       "decl_rel": "org/example/Widget.java",
        "line": 10,
        "rel": "org/example/core/Engine.java"
       }

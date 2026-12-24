@@ -276,5 +276,29 @@ class LongformConfigTest(unittest.TestCase):
         self.assertEqual(config.current().llm_longform_rounds(), 1)
 
 
+class GenerationConfigTest(unittest.TestCase):
+    """Generation capacities read by the narrative builders are declared and registered."""
+
+    REGISTRY = os.path.join(REPO, "src", "python", "lib", "_defaults", "config-schema.json")
+    STYLE = os.path.join(REPO, "src", "python", "lib", "_defaults", "style.json")
+
+    def test_every_generation_capacity_has_a_row_and_a_default(self):
+        with open(self.REGISTRY, encoding="utf-8") as fh:
+            rows = json.load(fh)["entries"]["style.json"]
+        with open(self.STYLE, encoding="utf-8") as fh:
+            generation = json.load(fh)["generation"]
+        readers = {
+            "generation.max_data_structures": "ingest/reference_brief.py",
+            "generation.max_mechanism_dossiers": "ingest/design_sections.py",
+            "generation.max_excerpt_lines": "ingest/design_excerpts.py",
+            "generation.max_flow_paths": "ingest/design_sections.py",
+        }
+        for key, reader in readers.items():
+            self.assertEqual(rows.get(key), reader)
+        self.assertEqual(generation.get("max_data_structures"), 8)
+        self.assertEqual(generation.get("max_mechanism_dossiers"), 5)
+        self.assertEqual(generation.get("max_excerpt_lines"), 16)
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -199,7 +199,7 @@ class TemplateSyncTest(TemplateSyncBase):
         self.assertEqual(style["generation"]["max_walkthrough_units"], 6)
         self.assertEqual(style["generation"]["max_flow_paths"], 8)
         self.assertEqual(style["generation"]["max_classes_per_package"], 4)
-        self.assertEqual(self.sync.TEMPLATE_VERSION, 9)
+        self.assertEqual(self.sync.TEMPLATE_VERSION, 10)
 
     def test_second_sync_is_a_no_op(self):
         self.make_outdated()

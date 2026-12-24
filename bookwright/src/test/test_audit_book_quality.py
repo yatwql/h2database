@@ -676,5 +676,280 @@ class ReaderSurfaceGateTest(FixtureCase):
                 quality["max_template_line_ratio"] = saved
 
 
+class GeneratedDefectGateTest(FixtureCase):
+    """Generated-chapter defect classes fail the quality gate and clean output passes."""
+
+    def append(self, text: str) -> None:
+        path = os.path.join(self.root, "data", "manuscript", "ch1-test.md")
+        with open(path, "a", encoding="utf-8") as fh:
+            fh.write(text)
+
+    def problems(self) -> tuple[dict, str]:
+        module = self.module("book_quality")
+        report = module.measure()
+        return report, " ".join(module.failures(report))
+
+    def test_table_heading_count_mismatch_fails_the_gate(self):
+        self.append(
+            "\n## 1.12 类型\n\n下表列出 `p` 的前 6 个类型。\n\n"
+            "| 类型 | 行数 |\n| --- | --- |\n| `A` | 1 |\n| `B` | 2 |\n| `C` | 3 |\n"
+        )
+        report, problems = self.problems()
+        self.assertEqual(report["totals"]["defects"]["table_count_mismatches"], 1)
+        self.assertIn("table_heading_count", problems)
+
+    def test_missing_subsection_number_fails_the_gate(self):
+        self.append("\n## 1.12 小节\n\n### 1.12.1 甲\n\n正文。\n\n### 1.12.3 丙\n\n正文。\n")
+        report, problems = self.problems()
+        self.assertEqual(report["totals"]["defects"]["missing_subsection_numbers"], 1)
+        self.assertIn("subsection_numbering", problems)
+
+    def test_placeholder_only_glossary_line_fails_the_gate(self):
+        self.append("\n- **Term**（第1章）：详见[术语表](back/glossary.md)对应条目。\n")
+        report, problems = self.problems()
+        self.assertEqual(report["totals"]["defects"]["placeholder_glossary_lines"], 1)
+        self.assertIn("placeholder_glossary_lines", problems)
+
+    def test_cross_section_duplicate_template_line_fails_the_gate(self):
+        line = "这一句模板说明重复出现在多个小节中以示范模板句问题。"
+        self.append(f"\n## 1.12 第一节\n\n{line}\n\n## 1.13 第二节\n\n{line}\n")
+        report, problems = self.problems()
+        self.assertEqual(report["totals"]["defects"]["cross_section_template_lines"], 1)
+        self.assertIn("cross_section_template_lines", problems)
+
+    def test_excerpt_leads_with_source_coordinates_are_not_template_repeats(self):
+        lead = "以下摘录对应 `core/engine.go:40`，用于核对实现与职责摘要是否一致："
+        repeated = "这一句模板说明重复出现在多个小节中以示范模板句问题。"
+        text = (
+            f"\n## 1.12 第一节\n\n{lead}\n\n{repeated}\n"
+            f"\n## 1.13 第二节\n\n{lead.replace('40', '80')}\n\n{repeated}\n"
+        )
+        counts = self.module("quality_defects").chapter_defects(text)
+        self.assertEqual(counts["cross_section_template_lines"], 1)
+
+    def test_edgeless_architecture_figure_fails_the_gate(self):
+        outline = {
+            "chapters": [
+                {
+                    "file": "ch1-test.md",
+                    "packages": {"p": {"paths": [], "reverse_dependencies": ["caller"]}},
+                }
+            ]
+        }
+        self.write("data/state/outline.json", json.dumps(outline, ensure_ascii=False))
+        self.append(
+            "\n<!-- generated:architecture-map -->\n\n**图 1-1: 模块分层**\n\n"
+            "```text\n模块分层：\n基础层（1）\n┌────┐\n│ p  │\n└────┘\n```\n"
+            "<!-- /generated -->\n"
+        )
+        report, problems = self.problems()
+        self.assertEqual(report["totals"]["defects"]["edgeless_architecture_figures"], 1)
+        self.assertIn("architecture_figure_edges", problems)
+
+    def test_internal_jargon_leak_fails_the_gate(self):
+        self.append("\n下表按 20 行封顶，完整索引按覆盖矩阵核对单元证据，并与候选单元表同源。\n")
+        report, problems = self.problems()
+        self.assertGreaterEqual(report["totals"]["defects"]["internal_jargon_lines"], 1)
+        self.assertIn("internal_jargon", problems)
+
+    def test_diagram_edge_and_call_degree_contradiction_fails(self):
+        self.append(
+            "\n<!-- generated:data-model -->\n\n**图 1-9: 核心类型**\n\n"
+            "```text\n核心类型与协作关系：\n  Txn ──调用──▶ Stats（core.go:10）\n```\n"
+            "<!-- /generated -->\n\n`Txn` 调用关联 2 条。\n"
+        )
+        report, problems = self.problems()
+        self.assertGreaterEqual(report["totals"]["defects"]["diagram_count_mismatches"], 1)
+        self.assertIn("diagram_edge_count", problems)
+
+    def test_tradeoff_section_without_reasoning_fails(self):
+        self.append("\n## 1.12 经典设计与权衡\n\n本章围绕 `Txn` 展开，共 2 条不变量。\n")
+        report, problems = self.problems()
+        self.assertEqual(report["totals"]["defects"]["missing_tradeoff_narratives"], 1)
+        self.assertIn("tradeoff_narrative", problems)
+
+    def test_panic_only_failure_claim_missing_assertion_fails(self):
+        self.append(
+            "\n<!-- generated:failure -->\n\n"
+            "本章源码切片来自 `p` 1 个包共 1 条失败入口。下表全部列出。\n\n"
+            "| 类型 | 抛出方式 | 触发点 | 源码坐标 |\n| --- | --- | --- | --- |\n"
+            "| `panic` | panic | boom | `core.go:3` |\n<!-- /generated -->\n\n"
+            '源码另有 `_assert(!tx.managed, "managed")` 断言。\n'
+        )
+        report, problems = self.problems()
+        self.assertGreaterEqual(report["totals"]["defects"]["failure_entry_mismatches"], 1)
+        self.assertIn("failure_entry_claims", problems)
+
+    def test_capped_failure_table_with_remainder_is_not_a_mismatch(self):
+        defects = self.module("quality_defects")
+        head = (
+            "本章源码切片来自 `p` 1 个包共 25 条失败入口（assert 25 条）。"
+            "下表最多列出 20 行、按包轮流取行（包内按源码顺序），`p`（20 条）；"
+            "其余 5 条不在表内。"
+        )
+        rows = "\n".join(
+            f"| `assert` | assert | boom {index} | `core.go:{index}` |" for index in range(1, 21)
+        )
+        block = (
+            "<!-- generated:failure -->\n\n"
+            f"{head}\n\n"
+            "| 类型 | 抛出方式 | 触发点 | 源码坐标 |\n| --- | --- | --- | --- |\n"
+            f"{rows}\n<!-- /generated -->"
+        )
+        self.assertEqual(defects.failure_entry_mismatches(block, expected_failures=25), 0)
+        broken = block.replace("其余 5 条", "其余 4 条")
+        self.assertEqual(defects.failure_entry_mismatches(broken, expected_failures=25), 1)
+
+    def test_branch_count_claim_disagreeing_with_fact_table_fails(self):
+        self.append(
+            "\n`Commit` 代价与边界：主干 2 步、分支 3 个、0 写入、无循环。\n\n"
+            "| 机制 | 坐标 | 事实 |\n| --- | --- | --- |\n"
+            "| `Commit` | `core.go:1` | 条件分支：Commit: 条件 `a`（core.go:2）；Commit: 条件 `b`（core.go:3） |\n"
+        )
+        report, problems = self.problems()
+        self.assertEqual(report["totals"]["defects"]["branch_count_mismatches"], 1)
+        self.assertIn("branch_count_consistency", problems)
+
+    def test_mangled_condition_expression_fails_the_gate(self):
+        self.append(
+            "\n| 机制 | 坐标 | 事实 |\n| --- | --- | --- |\n"
+            "| `Commit` | `tx.go:144` | 条件分支：Commit: 条件 `!tx.db.NoSync // IgnoreNoSync`（tx.go:557） |\n"
+        )
+        report, problems = self.problems()
+        self.assertGreaterEqual(report["totals"]["defects"]["mangled_condition_expressions"], 1)
+        self.assertIn("condition_expression_fidelity", problems)
+
+    def test_escaped_or_operator_is_not_a_mangled_condition(self):
+        defects = self.module("quality_defects")
+        good = (
+            "| 机制 | 坐标 | 事实 |\n| --- | --- | --- |\n"
+            "| `Commit` | `tx.go:144` | 条件分支：条件 `!tx.db.NoSync \\|\\| IgnoreNoSync`（tx.go:557） |\n"
+        )
+        self.assertEqual(defects.mangled_condition_expressions(good), 0)
+
+    def test_repeated_evidence_path_bullet_fails_the_gate(self):
+        bullet = "- `Check`（`tx.go:377`）→ `freelist.free_count`（`freelist.go:41`），3 跳"
+        self.append(f"\n## 1.12 甲\n\n{bullet}\n\n## 1.13 乙\n\n{bullet}\n")
+        report, problems = self.problems()
+        self.assertEqual(report["totals"]["defects"]["repeated_evidence_paths"], 1)
+        self.assertIn("repeated_evidence_paths", problems)
+
+    def test_repeated_unit_summary_fails_the_gate(self):
+        defects = self.module("quality_defects")
+        summary = "Engine coordinates parsing, planning and execution for requests."
+        once = f"## 1.1 总览\n\n`Engine` 的职责：「{summary}」。\n"
+        twice = once + f"\n## 1.2 再看\n\n职责：{summary}\n"
+        self.assertEqual(
+            defects.chapter_defects(once, unit_summaries=[summary])["repeated_unit_summaries"],
+            0,
+        )
+        self.assertEqual(
+            defects.chapter_defects(twice, unit_summaries=[summary])["repeated_unit_summaries"],
+            1,
+        )
+
+    def test_fixed_generated_patterns_pass_the_defect_checks(self):
+        defects = self.module("quality_defects")
+        good = (
+            "## 1.1 小节\n\n下表列出 `p` 的前 2 个类型。\n\n"
+            "| 类型 | 行数 |\n| --- | --- |\n| `A` | 1 |\n| `B` | 2 |\n\n"
+            "### 1.1.1 甲\n\n### 1.1.2 乙\n\n"
+            "- **Term**（第1章）：源码定义的类型（[术语表](back/glossary.md)）。\n\n"
+            "<!-- generated:architecture-map -->\n\n"
+            "```text\ncaller ──入向──▶ p\n```\n<!-- /generated -->\n"
+        )
+        counts = defects.chapter_defects(good, expected_edges=1)
+        self.assertEqual(set(counts.values()), {0})
+
+
+class GeneratedDefectContractNegativeTest(unittest.TestCase):
+    """RF-470 negative fixtures: every pre-write detector fires on its defect class."""
+
+    def counts(self, text: str, **kwargs) -> dict:
+        defects = importlib.import_module("audit.quality_defects")
+        return defects.chapter_defects(text, **kwargs)
+
+    def test_phase_and_conditional_mix_is_counted(self):
+        text = (
+            "可证主干共 8 步，从 `tx.start` 起依次推进。\n"
+            "机制 `Commit`（`tx.go:1`）按源码顺序的可证主干依次调用：`tx.start` → `tx.db.grow`（共 10 个阶段）。\n"
+            "| `Commit` | `tx.go:1` | 条件分支：条件 `tx.grow`（tx.go:2）；成立时调用 `tx.db.grow`（tx.go:2） |\n"
+        )
+        self.assertGreaterEqual(self.counts(text)["phase_flow_conflicts"], 1)
+
+    def test_pointer_claiming_more_rows_than_capped_table_is_counted(self):
+        rows = "\n".join(f"| `E{i}` | `S{i}` | 1 | `a.go:{i}` |" for i in range(3))
+        text = (
+            "- 其余 60 条路径的入口与落点见 §3.8.5。\n\n"
+            "### 3.8.5 调用路径\n\n"
+            "| 入口 | 旁支 | 跳数 | 终点坐标 |\n| --- | --- | --- | --- |\n" + rows + "\n"
+        )
+        self.assertGreaterEqual(self.counts(text)["pointer_table_count_mismatches"], 1)
+
+    def test_repeated_pointer_and_comment_clauses_are_counted(self):
+        text = (
+            "- `Tx`（`bolt`）。517 行。职责见 §3.1。\n"
+            "- `TxStats`（`bolt`）。55 行。职责见 §3.1。\n"
+            "源码注释写明「同一段长源码注释被重复引用了两次以上用于测试」。\n"
+            "源码注释写明「同一段长源码注释被重复引用了两次以上用于测试」。\n"
+        )
+        self.assertGreaterEqual(self.counts(text)["repeated_pointer_clauses"], 1)
+        self.assertGreaterEqual(self.counts(text)["repeated_comment_clauses"], 1)
+
+    def test_type_as_call_and_for_header_as_condition_are_counted(self):
+        text = (
+            "成立时调用 `int64`（a.go:2）；[主干] `unsafe.Pointer`（a.go:3）；\n"
+            "条件 `for _, p := range items`（a.go:4）；条件 `uint32(0)`（a.go:5）。\n"
+        )
+        self.assertGreaterEqual(self.counts(text)["fact_classification_errors"], 2)
+
+    def test_truncated_fact_without_marker_is_counted_and_marker_clears_it(self):
+        body = (
+            "`Run` 的输入侧无参数。主干上步骤 1 调用 `s.one`；步骤 2 调用 `s.two`。\n"
+            "状态变化写入 `s.a` = 1；再写 `s.b` = 2。\n\n"
+            "`Run` 代价与边界：主干 4 步、分支 0 个、3 写入、无循环。"
+        )
+        self.assertGreaterEqual(self.counts(body)["truncated_facts_without_omission"], 1)
+        marked = body.replace("步骤 2 调用 `s.two`。", "步骤 2 调用 `s.two`；节选 2/4 步，完整见下表。")
+        marked = marked.replace("再写 `s.b` = 2。", "再写 `s.b` = 2；节选 2/3 项写入，完整见下表。")
+        self.assertEqual(self.counts(marked)["truncated_facts_without_omission"], 0)
+
+    def test_missing_glossary_and_index_references_are_counted(self):
+        text = (
+            "事实表引用 `pgid`（第5章）。\n\n"
+            "## 3.12 术语对照\n\n"
+            "- **TxStats**（第3章）：定义于 `tx.go:627`。\n\n"
+            "### 3.13.4 跨章索引\n\n"
+            "| 包 | 主责章节 |\n| --- | --- |\n| `bolt` | 第3章 |\n"
+        )
+        counts = self.counts(
+            text,
+            packages={"bolt": {"reverse_dependencies": ["cmd/bolt"]}},
+            glossary_terms=["TxStats"],
+        )
+        self.assertGreaterEqual(counts["missing_glossary_references"], 2)
+        self.assertGreaterEqual(counts["missing_index_references"], 1)
+        fixed = text.replace("`pgid`（第5章）", "`pgid`（第5章）")
+        fixed = fixed.replace("- **TxStats**（第3章）：定义于 `tx.go:627`。", "- **TxStats**（第3章）：定义于 `tx.go:627`（[术语表](back/glossary.md)）。")
+        fixed = fixed.replace("| `bolt` | 第3章 |", "| `bolt` | 第3章 |\n| `cmd/bolt` | 第6章 |")
+        self.assertEqual(
+            self.counts(fixed, packages={"bolt": {"reverse_dependencies": ["cmd/bolt"]}}, glossary_terms=["TxStats"])["missing_glossary_references"],
+            1,
+        )
+        self.assertEqual(
+            self.counts(fixed, packages={"bolt": {"reverse_dependencies": ["cmd/bolt"]}}, glossary_terms=["TxStats", "pgid"])["missing_index_references"],
+            0,
+        )
+
+    def test_template_scope_conflict_is_counted(self):
+        text = (
+            "第3章围绕 1 个包中的 3 个核心单元（1 个文件、573 行）展开。\n"
+            "读第3章 `bolt` 的 23 个生产文件时，先看机制叙事里的主调用链。\n"
+        )
+        self.assertGreaterEqual(self.counts(text)["template_scope_conflicts"], 1)
+        fixed = "第3章围绕 1 个包中的 3 个核心单元（1 个文件、573 行）展开。本章先读 `bolt` 的 1 个源码文件（所在包共 23 个生产文件）。"
+        self.assertEqual(self.counts(fixed)["template_scope_conflicts"], 0)
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import importlib
+import os
 import tempfile
 import unittest
 from unittest import mock
@@ -11,6 +12,18 @@ from unittest import mock
 import _fixture
 
 TAGS = ("layer:ingest", "tier:fast")
+
+
+def _write_go(root: str, name: str, text: str) -> None:
+    with open(os.path.join(root, name), "w", encoding="utf-8") as handle:
+        handle.write(text)
+
+
+def _line_of(text: str, needle: str) -> int:
+    for lineno, line in enumerate(text.splitlines(), 1):
+        if needle in line:
+            return lineno
+    raise AssertionError(f"missing fixture line: {needle}")
 
 
 class MechanismFactEdgeTest(unittest.TestCase):
@@ -64,7 +77,56 @@ class MechanismFactEdgeTest(unittest.TestCase):
             "}\n"
         )
         changes = dossier.state_changes(text)
-        self.assertNotIn(("tx.meta.txid", "free()"), [(c["target"], c["operator"]) for c in changes])
+        self.assertNotIn(
+            ("tx.meta.txid", "free()"), [(c["target"], c["operator"]) for c in changes]
+        )
+
+    def test_state_assignment_with_append_counts_once(self):
+        dossier = importlib.import_module("ingest.mechanism_dossier")
+        fallbacks = importlib.import_module("ingest.design_fallbacks")
+        body = (
+            "func (tx *Tx) OnCommit(fn func()) {\n"
+            "\ttx.commitHandlers = append(tx.commitHandlers, fn)\n"
+            "}\n"
+        )
+        analysis = dossier.analyze_body(body, "tx.go:137")
+        self.assertEqual(analysis["changes_total"], 1)
+        self.assertEqual(len(analysis["changes"]), 1)
+        paragraph = fallbacks.body_step_paragraph(analysis, label="Tx.OnCommit", anchor="tx.go:137")
+        self.assertIn("1 写入", paragraph)
+
+    def test_fields_read_exclude_package_qualified_types_and_constants(self):
+        dossier = importlib.import_module("ingest.mechanism_dossier")
+        body = (
+            "func (tx *Tx) WriteTo(w io.Writer) (int64, error) {\n"
+            "  f, err := os.OpenFile(tx.db.path, os.O_RDONLY|tx.WriteFlag, 0)\n"
+            "  if err != nil { return 0, err }\n"
+            "  defer func() { _ = f.Close() }()\n"
+            "  return 0, nil\n"
+            "}\n"
+        )
+        analysis = dossier.analyze_body(body, "tx.go:304")
+        fields = analysis["fields_read"]
+        self.assertNotIn("io.Writer", fields)
+        self.assertNotIn("os.O_RDONLY", fields)
+        self.assertIn("tx.db.path", fields)
+        self.assertIn("tx.WriteFlag", fields)
+
+    def test_call_plan_marks_argument_calls_and_loop_callback(self):
+        dossier = importlib.import_module("ingest.mechanism_dossier")
+        body = (
+            "func (tx *Tx) Commit() {\n"
+            "  tx.db.freelist.free(tx.meta.txid, tx.db.page(tx.meta.freelist))\n"
+            "  for _, fn := range tx.commitHandlers {\n"
+            "    fn()\n"
+            "  }\n"
+            "}\n"
+        )
+        steps = dossier.call_plan_steps(body, limit=8)
+        page = next(row for row in steps["main"] if row["call"] == "tx.db.page")
+        self.assertTrue(page.get("argument"))
+        loop = next(row for row in steps["conditional"] if row["call"] == "fn")
+        self.assertIn("commitHandlers", loop["condition"])
 
     def test_errors_keep_string_literals_and_exclude_return_nil(self):
         dossier = importlib.import_module("ingest.mechanism_dossier")
@@ -84,9 +146,7 @@ class MechanismFactEdgeTest(unittest.TestCase):
     def test_core_mechanism_rows_deduplicate_call_site_aliases_by_short_name(self):
         facts = importlib.import_module("ingest.mechanism_facts")
         evidence = {
-            "mechanisms": [
-                {"entry": "Commit", "entry_anchor": "tx.go:144", "body_analysis": {}}
-            ],
+            "mechanisms": [{"entry": "Commit", "entry_anchor": "tx.go:144", "body_analysis": {}}],
             "core_mechanisms": [
                 {"symbol": "Tx.Commit", "anchor": "tx.go:144"},
                 {"symbol": "tx.write", "anchor": "tx.go:182"},
@@ -94,6 +154,186 @@ class MechanismFactEdgeTest(unittest.TestCase):
         }
         labels = [label for label, _row in facts._mechanism_rows(evidence)]
         self.assertEqual(labels, ["Commit", "tx.write"])
+
+    def test_failure_branches_keep_every_rollback_and_cleanup_anchor(self):
+        dossier = importlib.import_module("ingest.mechanism_dossier")
+        facts = importlib.import_module("ingest.mechanism_facts")
+        body = (
+            "func (t *Tx) Commit() error {\n"
+            "  if err := t.prepare(); err != nil {\n"
+            "    t.rollback()\n"
+            "    return err\n"
+            "  }\n"
+            "  if err := t.write(); err != nil {\n"
+            "    t.rollback()\n"
+            "    return err\n"
+            "  }\n"
+            "  return nil\n"
+            "}\n"
+        )
+        analysis = dossier.analyze_body(body, "tx.go:10")
+        recovery = facts._recovery_lines("Commit", analysis)
+        self.assertEqual(len(recovery), 2)
+        self.assertIn("tx.go:12", recovery[0])
+        self.assertIn("tx.go:16", recovery[1])
+        self.assertTrue(all("t.rollback" in row for row in recovery))
+
+    def test_capped_state_changes_state_the_omitted_count(self):
+        facts = importlib.import_module("ingest.mechanism_facts")
+        body = "\n".join(
+            ["func (s *S) apply(other S) {"] + [f"  s.f{i} = other.f{i}" for i in range(6)] + ["}"]
+        )
+        analysis = importlib.import_module("ingest.mechanism_dossier").analyze_body(
+            body, "s.go:10", limit=3, change_limit=3
+        )
+        self.assertEqual(analysis["changes_total"], 6)
+        self.assertEqual(analysis["changes_omitted"], 3)
+        rows = facts._changes("S.apply", analysis)
+        self.assertTrue(any("另有 3 项状态写入未列出" in row for row in rows), rows)
+
+    def test_path_steps_separate_declaration_from_call_site(self):
+        languages = importlib.import_module("ingest.languages")
+        dossier = importlib.import_module("ingest.mechanism_dossier")
+        design = importlib.import_module("ingest.design_sections")
+        source = (
+            "package demo\n\n"
+            "type Store struct{ current int }\n\n"
+            "func (s *Store) Cursor() int { return s.current }\n\n"
+            "func (s *Store) Spill() int { return s.Cursor() }\n"
+        )
+        with tempfile.TemporaryDirectory() as root:
+            _write_go(root, "store.go", source)
+            package = languages.get("go").analyze(root)["packages"]["demo"]
+        paths = package["paths"]
+        path = next(row for row in paths if row["sink"].endswith("Cursor"))
+        step = next(item for item in path["steps"] if item["call"].endswith("Cursor"))
+        cursor_line = _line_of(source, "func (s *Store) Cursor() int")
+        spill_line = _line_of(source, "func (s *Store) Spill() int")
+        call_line = _line_of(source, "return s.Cursor()")
+        self.assertEqual((step["decl_rel"], step["decl_line"]), ("store.go", cursor_line))
+        self.assertEqual(step["line"], call_line)
+        self.assertNotEqual(step["line"], cursor_line)
+        normalised = design._evidence_path_steps(path)
+        self.assertEqual(normalised[0]["anchor"], f"store.go:{call_line}")
+        self.assertEqual(normalised[0]["declaration_anchor"], f"store.go:{cursor_line}")
+        dossier_rows = dossier.build_mechanisms(paths, package["invariants"], package["failures"])
+        chain_steps = [
+            row for item in dossier_rows for chain in dossier.chains_of(item) for row in chain
+        ]
+        cursor = next(row for row in chain_steps if row["call"].endswith("Cursor"))
+        self.assertEqual(cursor["anchor"], f"store.go:{cursor_line}")
+        self.assertEqual(cursor.get("call_anchor"), f"store.go:{call_line}")
+        self.assertEqual(_line_of(source, "func (s *Store) Spill"), spill_line)
+
+    def test_core_mechanism_rows_drop_stdlib_and_call_site_aliases(self):
+        languages = importlib.import_module("ingest.languages")
+        outline_targets = importlib.import_module("ingest.outline_targets")
+        mechanism_facts = importlib.import_module("ingest.mechanism_facts")
+        source = (
+            "package demo\n\n"
+            "type Tx struct{ slot int }\n\n"
+            "func (tx *Tx) Commit() error {\n"
+            "  if _, err := f.Seek(0, 0); err != nil {\n"
+            "    return err\n"
+            "  }\n"
+            "  tx.sync()\n"
+            "  return nil\n"
+            "}\n\n"
+            "func (tx *Tx) sync() {\n"
+            "  tx.page(0)\n"
+            "}\n\n"
+            "func (tx *Tx) page(n int) int {\n"
+            "  tx.slot = n\n"
+            "  return tx.slot\n"
+            "}\n"
+        )
+        with tempfile.TemporaryDirectory() as root:
+            _write_go(root, "demo.go", source)
+            package = languages.get("go").analyze(root)["packages"]["demo"]
+            info = {**package, "key_classes": package["classes"]}
+
+            def _locate(name, root=None):
+                return os.path.join(tmp_dir, name)
+
+            tmp_dir = root
+            with mock.patch.object(outline_targets._excerpt, "locate", side_effect=_locate):
+                targets = outline_targets.core_mechanism_targets([("demo", info)], limit=10)
+        labels = [row["symbol"] for row in targets]
+        self.assertNotIn("f.Seek", labels)
+        self.assertFalse(any(label.startswith(("tx.", "b.")) for label in labels), labels)
+        commit = next(row for row in targets if row["symbol"] == "Tx.Commit")
+        sync_step = next(step for step in commit["chain"] if step["call"] == "Tx.sync")
+        self.assertEqual(sync_step["anchor"], f"demo.go:{_line_of(source, 'func (tx *Tx) sync()')}")
+        self.assertEqual(sync_step["call_anchor"], f"demo.go:{_line_of(source, '  tx.sync()')}")
+        if "Tx.page" in labels:
+            page = next(row for row in targets if row["symbol"] == "Tx.page")
+            self.assertEqual(
+                page["anchor"], f"demo.go:{_line_of(source, 'func (tx *Tx) page(n int)')}"
+            )
+        facts = mechanism_facts.core_evidence_lines({"mechanisms": [], "core_mechanisms": targets})
+        joined = "\n".join(facts)
+        self.assertNotIn("- `f.Seek`", joined)
+        self.assertNotIn("- `tx.page`", joined)
+        self.assertIn("- `Tx.Commit`", joined)
+
+    def test_type_field_data_model_flows_into_evidence_and_mechanism_facts(self):
+        languages = importlib.import_module("ingest.languages")
+        design_sections = importlib.import_module("ingest.design_sections")
+        design_fallbacks = importlib.import_module("ingest.design_fallbacks")
+        mechanism_facts = importlib.import_module("ingest.mechanism_facts")
+        narrative_plan = importlib.import_module("ingest.narrative_plan")
+        source = (
+            "package demo\n\n"
+            "// Ledger keeps pending writes.\n"
+            "type Ledger struct {\n"
+            "  // Mode selects the write mode.\n"
+            "  Mode string\n"
+            "  Retries int // maximum retry count\n"
+            "  Pending []int // queued items\n"
+            "  Labels map[string]string\n"
+            "  ready bool\n"
+            "}\n"
+        )
+        with tempfile.TemporaryDirectory() as root:
+            _write_go(root, "ledger.go", source)
+            package = languages.get("go").analyze(root)["packages"]["demo"]
+        unit = next(row for row in package["classes"] if row["name"] == "Ledger")
+        fields = {row["name"]: row for row in unit["fields"]}
+        self.assertEqual(
+            (fields["Retries"]["type"], fields["Retries"]["comment"]),
+            ("int", "maximum retry count"),
+        )
+        self.assertEqual(
+            (fields["Pending"]["type"], fields["Pending"]["comment"]),
+            ("[]int", "queued items"),
+        )
+        self.assertEqual(fields["Labels"]["type"], "map[string]string")
+        self.assertEqual(fields["Mode"]["comment"], "Mode selects the write mode.")
+        self.assertEqual(fields["Retries"]["line"], _line_of(source, "Retries int"))
+        info = {**package, "key_classes": package["classes"]}
+        evidence = design_sections.evidence_context(
+            {"demo": info}, [("demo", info)], max_units=4, max_paths=0, max_mechanisms=1
+        )
+        models = mechanism_facts.data_model_rows(evidence)
+        self.assertEqual([row["name"] for row in models], ["Ledger"])
+        ledger = models[0]
+        self.assertEqual(ledger["anchor"], f"ledger.go:{_line_of(source, 'type Ledger struct')}")
+        self.assertEqual(
+            {row["name"]: row["anchor"] for row in ledger["fields"]}["Retries"],
+            f"ledger.go:{_line_of(source, 'Retries int')}",
+        )
+        fact = mechanism_facts.facts(evidence)
+        self.assertIn("`Retries`: int", fact["data_models"])
+        self.assertIn("maximum retry count", fact["data_models"])
+        self.assertIn("`Retries`: int", fact["declarations"])
+        section = "\n".join(design_fallbacks.core_mechanism_section(1, 1, evidence))
+        self.assertIn("Ledger", section)
+        self.assertIn("Retries", section)
+        self.assertIn("maximum retry count", section)
+        self.assertIn("Retries", design_fallbacks.synthesis_fallback(evidence))
+        plan = narrative_plan.build_narrative_plan({"demo": info})
+        self.assertEqual(plan["data_models"][0]["name"], "Ledger")
+        self.assertIn("Retries", [row["name"] for row in plan["data_models"][0]["fields"]])
 
     def test_summary_prompt_carries_chapter_units_and_foreign_symbols(self):
         packages = self._packages()
@@ -122,6 +362,432 @@ class MechanismFactEdgeTest(unittest.TestCase):
         self.assertIn("Engine", captured["symbols"])
         self.assertIn("foreign_symbols", captured)
 
+    def test_diverging_paths_from_one_entry_keep_separate_chains(self):
+        design_sections = importlib.import_module("ingest.design_sections")
+        design_fallbacks = importlib.import_module("ingest.design_fallbacks")
+        packages = [
+            (
+                "demo",
+                {
+                    "lines": 120,
+                    "files": 1,
+                    "key_classes": [
+                        {
+                            "name": "ReadPage",
+                            "kind": "type",
+                            "lines": 80,
+                            "importance": 3.0,
+                            "rel": "reader.go",
+                            "api": ["ReadPage"],
+                            "api_lines": {"ReadPage": 10},
+                        }
+                    ],
+                    "paths": [
+                        {
+                            "entry": "ReadPage",
+                            "entry_rel": "reader.go",
+                            "entry_line": 10,
+                            "sink": "ReadPageSize",
+                            "sink_rel": "reader.go",
+                            "sink_line": 20,
+                            "hops": 1,
+                            "steps": [{"call": "ReadPageSize", "rel": "reader.go", "line": 12}],
+                            "broken_at": "",
+                        },
+                        {
+                            "entry": "ReadPage",
+                            "entry_rel": "reader.go",
+                            "entry_line": 10,
+                            "sink": "PageCommand.PrintLeaf",
+                            "sink_rel": "reader.go",
+                            "sink_line": 30,
+                            "hops": 1,
+                            "steps": [
+                                {"call": "PageCommand.PrintLeaf", "rel": "reader.go", "line": 14}
+                            ],
+                            "broken_at": "",
+                        },
+                    ],
+                },
+            )
+        ]
+        targets = design_sections.core_mechanism_targets(
+            packages, limit=4, excerpt_fn=lambda _call, _anchor: ""
+        )
+        target = next(row for row in targets if row["method"] == "ReadPage")
+        chain_calls = [[step["call"] for step in chain] for chain in target["chains"]]
+        self.assertEqual(chain_calls, [["ReadPageSize"], ["PageCommand.PrintLeaf"]])
+        paragraphs = design_fallbacks.core_mechanism_paragraphs(
+            {"core_mechanisms": targets}, limit=6
+        )
+        joined = "\n".join(paragraphs)
+        self.assertIn("路径 1：`ReadPageSize`", joined)
+        self.assertIn("路径 2：`PageCommand.PrintLeaf`", joined)
+        self.assertNotIn("接 `PageCommand.PrintLeaf`", joined)
+
+
+class MechanismRenderingRegressionTest(unittest.TestCase):
+    """Source expressions, branch attribution and cleanup render from the record."""
+
+    def test_or_expression_survives_markdown_table_and_defect_check(self):
+        dossier = importlib.import_module("ingest.mechanism_dossier")
+        fallbacks = importlib.import_module("ingest.design_fallbacks")
+        mdutil = importlib.import_module("lib._mdutil")
+        defects = importlib.import_module("lib.chapter_defects")
+        body = (
+            "func (tx *Tx) write() error {\n"
+            "  if !tx.db.NoSync || IgnoreNoSync {\n"
+            "    if err := fdatasync(tx.db); err != nil { return err }\n"
+            "  }\n"
+            "  return nil\n"
+            "}\n"
+        )
+        analysis = dossier.analyze_body(body, "tx.go:10")
+        evidence = {
+            "mechanisms": [],
+            "core_mechanisms": [
+                {"symbol": "Tx.write", "anchor": "tx.go:10", "body_analysis": analysis}
+            ],
+        }
+        section = "\n".join(fallbacks.core_mechanism_section(1, 5, evidence))
+        row = next(
+            line for line in section.splitlines() if line.startswith("|") and "条件 `" in line
+        )
+        rendered = " | ".join(mdutil.table_cells(row))
+        self.assertIn("!tx.db.NoSync || IgnoreNoSync", rendered)
+        self.assertNotIn("//", rendered)
+        self.assertEqual(defects.mangled_condition_expressions(section), 0)
+
+    def test_guard_condition_does_not_claim_closure_calls(self):
+        dossier = importlib.import_module("ingest.mechanism_dossier")
+        facts = importlib.import_module("ingest.mechanism_facts")
+        body = (
+            "func (tx *Tx) checkBucket(b *Bucket) {\n"
+            "  if b.root == 0 {\n"
+            "    return\n"
+            "  }\n"
+            "  b.tx.forEachPage(b.root, func(p *page) {\n"
+            "    use(p.typ)\n"
+            "  })\n"
+            "}\n"
+        )
+        analysis = dossier.analyze_body(body, "tx.go:418")
+        sites, nested = dossier.branch_sites(analysis)
+        self.assertEqual(len(sites), 1)
+        self.assertEqual(sites[0]["condition"], "b.root == 0")
+        self.assertEqual(sites[0]["calls"], [])
+        self.assertTrue(any(row["call"] == "use" for row in nested))
+        lines = facts._branch_lines("Tx.checkBucket", analysis)
+        guard = next(line for line in lines if "条件 `b.root == 0`" in line)
+        self.assertNotIn("成立时调用", guard)
+        self.assertTrue(any("嵌套块内调用" in line and "use" in line for line in lines))
+        self.assertEqual(facts.branch_count(analysis), 1)
+
+    def test_repeated_recovery_branches_are_kept_with_their_own_conditions(self):
+        dossier = importlib.import_module("ingest.mechanism_dossier")
+        facts = importlib.import_module("ingest.mechanism_facts")
+        body = (
+            "func (t *Tx) Commit() error {\n"
+            "  if err := t.a(); err != nil {\n"
+            "    t.rollback()\n"
+            "    return err\n"
+            "  }\n"
+            "  if err := t.b(); err != nil {\n"
+            "    t.rollback()\n"
+            "    return err\n"
+            "  }\n"
+            "  return nil\n"
+            "}\n"
+        )
+        analysis = dossier.analyze_body(body, "tx.go:10")
+        sites, _nested = dossier.branch_sites(analysis)
+        self.assertEqual(facts.branch_count(analysis), 2)
+        rollbacks = [
+            call for site in sites for call in site["calls"] if call["call"] == "t.rollback"
+        ]
+        self.assertEqual([row["anchor"] for row in rollbacks], ["tx.go:12", "tx.go:16"])
+        lines = facts._branch_lines("Commit", analysis)
+        self.assertEqual(sum("t.rollback" in line for line in lines), 2)
+
+    def test_defer_call_is_cleanup_and_not_a_main_step(self):
+        dossier = importlib.import_module("ingest.mechanism_dossier")
+        fallbacks = importlib.import_module("ingest.design_fallbacks")
+        body = (
+            "func (f *F) Run() error {\n"
+            "  f.prepare()\n"
+            "  defer func() { _ = f.Close() }()\n"
+            "  f.write()\n"
+            "  return nil\n"
+            "}\n"
+        )
+        analysis = dossier.analyze_body(body, "f.go:1")
+        self.assertEqual([row["call"] for row in analysis["main"]], ["f.prepare", "f.write"])
+        self.assertEqual([row["call"] for row in analysis["deferred"]], ["f.Close"])
+        paragraph = fallbacks.body_step_paragraph(analysis, label="F.Run", anchor="f.go:1")
+        self.assertIn("延迟清理 `f.Close`", paragraph)
+        self.assertIn("主干 2 步", paragraph)
+
+    def test_single_path_chain_names_entry_instead_of_path_starts_at_sink(self):
+        fallbacks = importlib.import_module("ingest.design_fallbacks")
+        paragraphs = fallbacks.core_mechanism_paragraphs(
+            {
+                "core_mechanisms": [
+                    {
+                        "symbol": "Tx.write",
+                        "anchor": "tx.go:474",
+                        "paths": 1,
+                        "sinks": ["fdatasync"],
+                        "chain": [],
+                        "chains": [[{"call": "fdatasync", "anchor": "tx.go:521"}]],
+                        "body_analysis": {},
+                    }
+                ]
+            }
+        )
+        text = "\n".join(paragraphs)
+        self.assertIn("解析路径：`Tx.write` → `fdatasync`", text)
+        self.assertNotIn("路径起于", text)
+
+    def test_persistence_boundary_attributes_sync_to_the_matching_core_target(self):
+        dossier = importlib.import_module("ingest.mechanism_dossier")
+        rationale = importlib.import_module("ingest.design_rationale")
+        body = (
+            "func (tx *Tx) write() error {\n"
+            "  if !tx.db.NoSync || IgnoreNoSync {\n"
+            "    if err := fdatasync(tx.db); err != nil { return err }\n"
+            "  }\n"
+            "  return nil\n"
+            "}\n"
+        )
+        meta = (
+            "func (tx *Tx) writeMeta() error {\n"
+            "  if !tx.db.NoSync || IgnoreNoSync {\n"
+            "    if err := fdatasync(tx.db); err != nil { return err }\n"
+            "  }\n"
+            "  return nil\n"
+            "}\n"
+        )
+        commit = (
+            "func (tx *Tx) Commit() error {\n"
+            "  tx.db.freelist.write(nil)\n"
+            "  tx.write()\n"
+            "  tx.writeMeta()\n"
+            "  return nil\n"
+            "}\n"
+        )
+        evidence = {
+            "mechanisms": [
+                {
+                    "entry": "Commit",
+                    "entry_anchor": "tx.go:144",
+                    "body_analysis": dossier.analyze_body(commit, "tx.go:144"),
+                }
+            ],
+            "core_mechanisms": [
+                {
+                    "symbol": "Tx.write",
+                    "method": "write",
+                    "anchor": "tx.go:474",
+                    "body_analysis": dossier.analyze_body(body, "tx.go:474"),
+                },
+                {
+                    "symbol": "Tx.writeMeta",
+                    "method": "writeMeta",
+                    "anchor": "tx.go:547",
+                    "body_analysis": dossier.analyze_body(meta, "tx.go:547"),
+                },
+            ],
+        }
+        notes = rationale.mechanism_design_notes(evidence)
+        persistence = next(note for note in notes if note.startswith("持久化边界"))
+        self.assertIn("tx.write", persistence)
+        self.assertIn("tx.writeMeta", persistence)
+        self.assertIn("fdatasync", persistence)
+        self.assertIn("!tx.db.NoSync || IgnoreNoSync", persistence)
+        self.assertNotIn("freelist.write", persistence)
+
+    def test_close_lifecycle_and_stats_merge_are_grounded(self):
+        dossier = importlib.import_module("ingest.mechanism_dossier")
+        rationale = importlib.import_module("ingest.design_rationale")
+        body = (
+            "func (tx *Tx) close() {\n"
+            "  if tx.writable {\n"
+            "    tx.db.rwlock.Unlock()\n"
+            "    tx.db.statlock.Lock()\n"
+            "    tx.db.stats.TxStats.add(&tx.stats)\n"
+            "    tx.db.statlock.Unlock()\n"
+            "  } else {\n"
+            "    tx.db.removeTx(tx)\n"
+            "  }\n"
+            "  tx.db = nil\n"
+            "}\n"
+        )
+        evidence = {
+            "core_mechanisms": [
+                {
+                    "symbol": "Tx.close",
+                    "anchor": "tx.go:260",
+                    "body_analysis": dossier.analyze_body(body, "tx.go:260"),
+                }
+            ],
+            "data_models": [
+                {
+                    "name": "Tx",
+                    "fields": [{"name": "stats", "type": "TxStats", "anchor": "tx.go:31"}],
+                }
+            ],
+        }
+        notes = rationale.close_lifecycle_notes(evidence)
+        joined = "\n".join(notes)
+        for token in (
+            "rwlock.Unlock",
+            "statlock.Lock",
+            "TxStats.add",
+            "statlock.Unlock",
+            "removeTx",
+        ):
+            self.assertIn(token, joined)
+        self.assertIn("统计归并", joined)
+        self.assertIn("清空 `tx.db`", joined)
+
+
+class MechanismFactContractRegressionTest(unittest.TestCase):
+    """RF-469/470: classification, omission, phase labeling and stale-comment checks."""
+
+    def test_type_conversions_and_loop_headers_are_neither_calls_nor_conditions(self):
+        dossier = importlib.import_module("ingest.mechanism_dossier")
+        facts = importlib.import_module("ingest.mechanism_facts")
+        defects = importlib.import_module("lib.chapter_defects")
+        body = (
+            "func (s *Store) flush() error {\n"
+            "  for _, p := range s.pages {\n"
+            "    n := int64(len(p.data))\n"
+            "    if err := writeAt(unsafe.Pointer(&p), uint32(n)); err != nil { return err }\n"
+            "  }\n"
+            "  return nil\n"
+            "}\n"
+        )
+        analysis = dossier.analyze_body(body, "store.go:10")
+        plan = dossier.call_plan_steps(body, limit=8)
+        calls = [
+            row["call"]
+            for row in (analysis["main"] + analysis["conditional"])
+            if row.get("call")
+        ]
+        for type_name in ("int64", "unsafe.Pointer", "uint32"):
+            self.assertNotIn(type_name, calls)
+        self.assertTrue(plan["loops"])
+        self.assertFalse(
+            [row for row in plan["conditions"] if str(row.get("condition", "")).startswith("for ")]
+        )
+        sites, _nested = dossier.branch_sites(analysis)
+        self.assertFalse([site for site in sites if site["condition"].startswith("for ")])
+        rows = facts.core_evidence_rows({"core_mechanisms": [{"symbol": "Store.flush", "anchor": "store.go:10", "body_analysis": analysis}]})
+        section = "\n".join(f"{label} {kind} {detail}" for label, _anchor, kind, detail in rows)
+        self.assertIn("循环", section)
+        self.assertNotIn("条件 `for ", section)
+        self.assertNotIn("`int64`", section)
+        self.assertEqual(defects.fact_classification_errors(section), 0)
+        bad = "| `M` | `a.go:1` | 条件分支：成立时调用 `int64`（a.go:2）；条件 `for _, p := range ps`（a.go:3） |"
+        self.assertGreaterEqual(defects.fact_classification_errors(bad), 2)
+
+    def test_truncated_fact_paragraph_marks_omitted_steps_and_writes(self):
+        dossier = importlib.import_module("ingest.mechanism_dossier")
+        fallbacks = importlib.import_module("ingest.design_fallbacks")
+        defects = importlib.import_module("lib.chapter_defects")
+        body = (
+            "func (s *Store) run() {\n"
+            "  s.one()\n  s.two()\n  s.three()\n  s.four()\n  s.five()\n  s.six()\n"
+            "  s.a = 1\n  s.b = 2\n  s.c = 3\n  s.d = 4\n  s.e = 5\n"
+            "}\n"
+        )
+        analysis = dossier.analyze_body(body, "store.go:10", limit=12, change_limit=12)
+        paragraph = fallbacks.body_step_paragraph(analysis, label="Store.run", anchor="store.go:10")
+        self.assertIn("节选 4/6 步", paragraph)
+        self.assertIn("节选 3/5 项写入", paragraph)
+        self.assertEqual(defects.truncated_facts_without_omission(paragraph), 0)
+        stripped = paragraph.replace("节选 4/6 步", "").replace("节选 3/5 项写入", "")
+        self.assertGreaterEqual(defects.truncated_facts_without_omission(stripped), 1)
+
+    def test_main_step_count_and_phase_count_share_one_source_with_conditional_label(self):
+        rationale = importlib.import_module("ingest.design_rationale")
+        defects = importlib.import_module("lib.chapter_defects")
+        item = {
+            "entry": "Commit",
+            "entry_anchor": "tx.go:10",
+            "path_count": 1,
+            "entry_body": (
+                "func (tx *Tx) Commit() error {\n"
+                "  tx.prepare()\n"
+                "  tx.flush()\n"
+                "  // Only when strict mode is enabled.\n"
+                "  if tx.strict {\n"
+                "    tx.check()\n"
+                "  }\n"
+                "  tx.close()\n"
+                "  return nil\n"
+                "}\n"
+            ),
+            "flow": [],
+            "entries": [],
+            "sinks": [],
+            "invariants": [],
+            "failures": [],
+        }
+        lifecycle = rationale.lifecycle_motivation(item)
+        sequence = rationale.sequence_motivation(item)
+        self.assertIn("可证主干共 3 步", lifecycle)
+        self.assertIn("共 3 个阶段", sequence)
+        self.assertIn("条件阶段", lifecycle)
+        self.assertIn("tx.check", lifecycle)
+        self.assertIn("条件调用", sequence)
+        self.assertIn("tx.check", sequence)
+        self.assertNotIn("4 个阶段", sequence)
+        combined = lifecycle + "\n" + sequence
+        self.assertEqual(defects.repeated_pointer_clauses(combined), 0)
+        self.assertEqual(defects.phase_flow_conflicts(combined), 0)
+
+    def test_stale_only_first_comment_is_reconciled_with_actual_collection(self):
+        causal = importlib.import_module("ingest.design_causal")
+        producer = (
+            "func (tx *Tx) Check() <-chan error {\n"
+            "  ch := make(chan error)\n"
+            "  go tx.check(ch)\n"
+            "  return ch\n"
+            "}\n"
+        )
+        consumer = (
+            "func (tx *Tx) Commit() error {\n"
+            "  // If strict mode is enabled then perform a consistency check. Only the first consistency error is reported in the panic.\n"
+            "  if tx.db.StrictMode {\n"
+            "    ch := tx.Check()\n"
+            "    var errs []string\n"
+            "    for {\n"
+            "      err, ok := <-ch\n"
+            "      if !ok { break }\n"
+            "      errs = append(errs, err.Error())\n"
+            "    }\n"
+            "    if len(errs) > 0 {\n"
+            "      panic(\"check fail: \" + strings.Join(errs, \"\\n\"))\n"
+            "    }\n"
+            "  }\n"
+            "  return nil\n"
+            "}\n"
+        )
+        evidence = {
+            "core_mechanisms": [
+                {"symbol": "Tx.Check", "anchor": "tx.go:377", "entry_body": producer}
+            ],
+            "mechanisms": [
+                {"entry": "Commit", "entry_anchor": "tx.go:144", "entry_body": consumer}
+            ],
+        }
+        note = causal.concurrency_contract_note(evidence)
+        self.assertIn("注释称只报告首个错误", note)
+        self.assertIn("实际实现", note)
+        self.assertIn("收集全部错误", note)
+        self.assertIn("不一致", note)
+        self.assertNotIn("Only the first consistency error is reported", note)
 
 
 if __name__ == "__main__":

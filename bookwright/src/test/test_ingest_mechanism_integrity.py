@@ -611,9 +611,8 @@ class GeneratedTextIntegrityTest(unittest.TestCase):
                 max_rows=20,
             )
         )
-        self.assertNotIn("§2 的候选单元表", api_text)
-        self.assertIn("§2.2 的候选单元表", api_text)
-        self.assertIn("§2.3.3", api_text)
+        self.assertNotIn("候选单元表同源", api_text)
+        self.assertIn("公开入口数列与 §2.3.3", api_text)
 
     def test_state_changes_extract_dotted_and_indexed_writes(self):
         text = (

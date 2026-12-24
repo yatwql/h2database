@@ -110,7 +110,8 @@ class ClassificationAndSectionsTest(unittest.TestCase):
             + self.body._deep_dive_sections(1, ctx, 2)
         )
         self.assertNotIn("职责一句话", text)
-        self.assertIn("职责：Engine 的职责", text)
+        self.assertNotIn("职责见 §", text)
+        self.assertIn("Engine 的职责", text)
         start = text.index("源码精读")
         walkthrough = text[start:]
         self.assertIn("Engine", walkthrough)

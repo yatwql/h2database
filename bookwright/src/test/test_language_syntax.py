@@ -84,6 +84,33 @@ class RuleRowsTest(unittest.TestCase):
         self.assertEqual(_syntax.first_quoted('throw new Error("boom: x");'), "boom: x")
         self.assertEqual(_syntax.first_quoted("no literal here"), "")
 
+    def test_rule_row_anchors_to_the_line_carrying_the_rule_word(self):
+        comments = [
+            (238, "Rollback closes the transaction. Read-only", False),
+            (239, "transactions must be rolled back and not committed.", False),
+        ]
+        rows = _syntax.rule_rows(comments)
+        self.assertEqual(
+            rows,
+            [
+                {
+                    "line": 239,
+                    "text": "Read-only transactions must be rolled back and not committed.",
+                }
+            ],
+        )
+
+    def test_rationale_rows_keep_source_reasons_and_dotted_identifiers(self):
+        comments = [
+            (10, "Free the old pages. This will overestimate", False),
+            (11, "the size but not underestimate it (which would be bad).", False),
+            (14, "Set the flag to syscall.O_DIRECT to avoid trashing the cache.", False),
+        ]
+        rows = _syntax.rationale_rows(comments, "tx.go")
+        self.assertTrue(any("overestimate" in row["text"] for row in rows))
+        self.assertTrue(any("syscall.O_DIRECT" in row["text"] for row in rows))
+        self.assertTrue(all(row["rel"] == "tx.go" and row["line"] > 0 for row in rows))
+
 
 class DocBeforeTest(unittest.TestCase):
     def test_line_comment_block_above_a_declaration_is_its_doc(self):

@@ -835,6 +835,42 @@ class BookConsistencyTest(Base):
         self.assertEqual(code, 0, report["violations"])
         self.assertNotIn("unit-public-count", {item["code"] for item in report["violations"]})
 
+    def test_list_aggregate_public_counts_are_not_attributed_to_a_previous_unit(self) -> None:
+        self.setup_clean()
+        inventory = _inventory()
+        inventory["packages"]["bolt"]["classes"].extend(
+            [
+                _unit("batch", 50, [], public=False),
+                {
+                    **_unit(
+                        "BenchResults",
+                        32,
+                        [
+                            "ReadOpDuration",
+                            "ReadOpsPerSecond",
+                            "WriteOpDuration",
+                            "WriteOpsPerSecond",
+                        ],
+                    ),
+                    "file": "main.go",
+                    "rel": "main.go",
+                },
+            ]
+        )
+        self.put("data/state/source-inventory.json", json.dumps(inventory))
+        text = _chapter_1().replace(
+            "## 1.4 本章小结",
+            "## 1.4 本章小结\n\n"
+            "- **batch**（第1章）：第1章涉及的类型 `batch`。50 行、0 个公开入口。\n"
+            "- **bolt**（第1章）：第 1、2 章主责源码包。清单列出 11 个公开单元、58 个公开入口。\n"
+            "- **BenchResults**（第2章）：第2章涉及的类型 `BenchResults`。32 行、4 个公开入口。\n"
+            "\n本章范围内共 32 个公开入口，分布在 14 个类型或函数中。",
+        )
+        self.put("data/manuscript/ch1-test.md", text)
+        code, report = self.report()
+        self.assertEqual(code, 0, report["violations"])
+        self.assertNotIn("unit-public-count", {item["code"] for item in report["violations"]})
+
     def test_cross_chapter_ownership_claim_fails_against_declared_unit_owner(self) -> None:
         self.setup_clean()
         outline = {

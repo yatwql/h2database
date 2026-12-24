@@ -266,5 +266,36 @@ class BackGlossaryTest(unittest.TestCase):
         self.assertEqual(open(self.glossary, encoding="utf-8").read(), "# 术语表\n\n## A\n")
 
 
+class ReferencedInventoryUnitTest(BackGlossaryTest):
+    def test_referenced_inventory_unit_is_glossed_even_when_chapter_tables_cap_it(self):
+        state = os.path.join(self.root, "data", "state")
+        inventory = {
+            "packages": {
+                "org.example": {
+                    "classes": [
+                        {
+                            "name": "pgid",
+                            "kind": "type",
+                            "lines": 1,
+                            "rel": "page.go",
+                            "file": "page.go",
+                            "line": 28,
+                            "summary": "",
+                            "public": False,
+                            "api": [],
+                        }
+                    ]
+                }
+            }
+        }
+        with open(os.path.join(state, "source-inventory.json"), "w", encoding="utf-8") as fh:
+            json.dump(inventory, fh, ensure_ascii=False)
+        with open(self.ch1, "a", encoding="utf-8") as fh:
+            fh.write("事实表引用 `pgid`（第1章）。\n")
+        entries = {row["term"]: row for row in self.mod.select_entries(_outline())}
+        self.assertIn("pgid", entries)
+        self.assertIn("page.go:28", entries["pgid"]["definition"])
+
+
 if __name__ == "__main__":
     unittest.main()

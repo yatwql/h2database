@@ -101,6 +101,19 @@ class DryRunOverMarkedFileTest(CliCase):
         self.assertIn("wrote ch1-test.md", printed)
         self.assertNotIn("备份", printed)
 
+    def test_generated_chapter_defects_are_reported_before_write(self):
+        os.remove(self.path())
+        self.args.force = True
+        bad = (
+            "## 1.1 节\n\n下表列出 `p` 的前 3 个类型。\n\n"
+            "| 类型 | 行数 |\n| --- | --- |\n| `A` | 1 |\n"
+        )
+        with mock.patch.object(self.chapters, "render_chapter", return_value=bad):
+            status, printed = self.run_emit(self.args)
+        self.assertEqual(status, "written")
+        self.assertIn("生成前检查发现缺陷", printed)
+        self.assertIn("table_count_mismatches", printed)
+
 
 class CountersReportTest(CliCase):
     def test_the_summary_names_refreshed_and_unchanged_chapters(self):
@@ -117,7 +130,10 @@ class CountersReportTest(CliCase):
 
     def test_a_run_that_wrote_nothing_says_the_llm_had_nothing_to_polish(self):
         buffer = io.StringIO()
-        with redirect_stdout(buffer), mock.patch.object(self.chapters.chapter_body, "_USE_LLM", True):
+        with (
+            redirect_stdout(buffer),
+            mock.patch.object(self.chapters.chapter_body, "_USE_LLM", True),
+        ):
             self.chapters._report(
                 {"written": 0, "skipped": 1, "refreshed": 0, "unchanged": 0, "unmarked": 0},
                 self.args,
@@ -249,6 +265,20 @@ class MainGuardTest(CliCase):
             code = self.chapters.main(["--llm"])
         self.assertEqual(code, 0)
         self.assertIn("不会生成或重写任何章节", buffer.getvalue())
+
+
+class PreWriteDefectContractTest(CliCase):
+    def test_pre_write_report_includes_new_contract_defects(self):
+        os.remove(self.path())
+        self.args.force = True
+        bad = (
+            "## 1.1 节\n\n"
+            "- `Tx` 职责见 §1.1。\n- `TxStats` 职责见 §1.1。\n"
+        )
+        with mock.patch.object(self.chapters, "render_chapter", return_value=bad):
+            status, printed = self.run_emit(self.args)
+        self.assertEqual(status, "written")
+        self.assertIn("repeated_pointer_clauses", printed)
 
 
 if __name__ == "__main__":

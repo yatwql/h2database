@@ -142,6 +142,21 @@ class ArchitectureFigureTest(unittest.TestCase):
         self.assertIn("pkg.only ──10──▶ fmt", text)
         self.assertIn("展示内部单元分组与外部依赖", fig.caption)
 
+    def test_single_package_figure_draws_inbound_dependency_arrow(self):
+        packages = {
+            "pkg.only": {
+                "lines": 80,
+                "files": 1,
+                "reverse_dependencies": ["cmd/tool"],
+                "key_classes": [unit("Thing", 20, 1, "thing.py")],
+            }
+        }
+        fig = architecture.architecture_figure(packages, width=100)
+        text = "\n".join(fig.ascii)
+        self.assertIn("cmd/tool ──入向──▶ pkg.only", text)
+        self.assertIn("项目内入向依赖", text)
+        self.assertGreaterEqual(fig.stats["edges"], 1)
+
     def test_call_flow_keeps_production_representative_paths_with_coordinates(self):
         fig = architecture.call_flow_figure(multi_packages(), width=100)
         text = "\n".join(fig.ascii)

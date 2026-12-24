@@ -201,6 +201,26 @@ class ProseDedupeTest(unittest.TestCase):
         self.assertEqual(out.count("」"), 1)
         self.assertIn("Split nodes into appropriate sizes. The first node will always be n.", out)
 
+    def test_long_generated_paragraph_splits_at_sentence_boundaries(self):
+        from lib import _config  # noqa: PLC0415
+
+        rules = _config.STYLE_POLICY.get("style_rules") or {}
+        limit = int(rules.get("max_paragraph_chars") or 420)
+        paragraph = "".join(
+            f"第{index}句说明这个机制的状态归属与调用顺序，不能跨越源码边界推断。"
+            for index in range(20)
+        )
+        self.assertGreater(len(paragraph), limit)
+        out = "\n".join(_prose_dedupe.dedupe_markdown_lines([paragraph]))
+        blocks = [block.strip() for block in out.split("\n\n") if block.strip()]
+        self.assertGreater(len(blocks), 1)
+        for block in blocks:
+            self.assertLessEqual(len("".join(block.splitlines())), limit)
+            for line in block.splitlines():
+                self.assertLessEqual(len(line), limit)
+        for index in range(20):
+            self.assertIn(f"第{index}句", out)
+
     def test_clean_reply_dedupes_before_the_contract_and_keeps_the_reference(self):
         facts = {"symbols": ["DB.Open"], "anchors": ["db.go:10"], "lines": "10"}
         raw = (
@@ -212,6 +232,37 @@ class ProseDedupeTest(unittest.TestCase):
         self.assertEqual(cleaned.count("DB.Open 打开数据文件并建立锁边界"), 1)
         self.assertIn("DB.Open", cleaned)
         self.assertEqual(_llm_contract.check("section", cleaned, facts), [])
+
+
+class CrossSectionClauseDedupeSpanTest(unittest.TestCase):
+    def test_semicolon_or_bang_inside_inline_code_is_not_split(self):
+        import importlib
+
+        mod = importlib.import_module("lib._prose_dedupe")
+        lines = [
+            "## 4.2 机制",
+            "条件 `(flags & uint32(bucketLeafFlag)) != 0`（见 `cursor.go:64`）；落点为 `DB.page`；",
+            "## 4.5 流程",
+            "条件 `(flags & uint32(bucketLeafFlag)) != 0`（见 `cursor.go:64`）；落点为 `DB.page`；",
+        ]
+        out = mod.dedupe_cross_section_clauses(lines)
+        self.assertTrue(any("!= 0" in line for line in out))
+        self.assertFalse(any("= 0`" in line and "!= 0" not in line for line in out))
+
+
+class TermLineDedupeTest(unittest.TestCase):
+    def test_glossary_term_line_keeps_its_link_when_another_term_shares_a_tail(self):
+        import importlib
+
+        mod = importlib.import_module("lib._prose_dedupe")
+        lines = [
+            "## 3.12 术语对照",
+            "- **Stats**（第3章）：公开入口 1 个（如 `Sub`）（[术语表](back/glossary.md)）。",
+            "- **TxStats**（第3章）：公开入口 1 个（如 `Sub`）（[术语表](back/glossary.md)）。",
+        ]
+        out = "\n".join(mod.dedupe_markdown_lines(lines))
+        self.assertEqual(out.count("[术语表](back/glossary.md)"), 2)
+        self.assertIn("- **TxStats**（第3章）：", out)
 
 
 if __name__ == "__main__":

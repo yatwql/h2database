@@ -98,6 +98,8 @@
      "steps": [
       {
        "call": "Builder.append",
+       "decl_line": 43,
+       "decl_rel": "org/example/Edge.java",
        "line": 36,
        "rel": "org/example/Edge.java"
       }

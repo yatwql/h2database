@@ -117,6 +117,23 @@ class PackageMapTest(SectionsCase):
 
 
 class TermBlockTest(SectionsCase):
+    def test_term_lines_define_the_term_instead_of_only_linking_it(self):
+        packages = {"org.example": package(50, summary="ACID 事务的载体")}
+        terms, _number = self.terms(1, packages, 4)
+        bullet = next(line for line in terms if line.startswith("- **ACID**"))
+        self.assertIn("事务特性", bullet)
+        self.assertNotIn("对应条目", bullet)
+
+    def test_term_line_takes_its_definition_from_unit_evidence(self):
+        packages = {"org.example": package(50)}
+        lead = _fixture.load_module(self.root, "lead_sections")
+        index = lead.lead_terms.evidence_index(packages)
+        line = lead.lead_terms.term_line(
+            "Widget0", 1, packages=packages, definitions={}, evidence=index
+        )
+        self.assertIn("Widget0", line)
+        self.assertIn("示例类型", line)
+
     def test_a_chapter_no_glossary_entry_cites_keeps_the_plain_summary_number(self):
         packages = {"org.example": package(50, summary="与术语无关的包")}
         terms, cn_summary = self.terms(9, packages, 4)
@@ -176,9 +193,21 @@ class SinglePackageProseTest(SectionsCase):
         ):
             text = "\n".join(self.body._map_sections(1, packages, self.ctx(1, packages)))
         self.assertIn("## 1.2 核心类型", text)
-        self.assertIn("下表列出 `org.example` 的前 4 个类型", text)
+        self.assertIn("下表列出 `org.example` 的前 1 个类型", text)
         self.assertNotIn("还有 0 个包", text)
         self.assertIn("### 1.2.1 `org.example`", text)
+
+    def test_single_package_types_intro_count_comes_from_actual_rows(self):
+        packages = {"org.example": package(80, classes=3)}
+        with mock.patch.object(
+            self.body, "_generation", return_value={"max_classes_per_package": 6}
+        ):
+            text = "\n".join(self.body._map_sections(1, packages, self.ctx(1, packages)))
+        self.assertIn("下表列出 `org.example` 的前 3 个类型", text)
+        self.assertNotIn("前 6 个类型", text)
+        table = text.split("| 类型 | 行数 | 公开方法 | 职责 |")[1]
+        rows = [line for line in table.splitlines() if line.startswith("| `")]
+        self.assertEqual(len(rows), 3)
 
     def test_unknown_template_prefix_falls_back_without_leaking_unknown(self):
         packages = {"org.example": package(80)}
@@ -304,7 +333,7 @@ class ApiSectionTest(SectionsCase):
     def test_a_capped_coordinate_table_names_what_it_left_out(self):
         with mock.patch.object(self.body, "MAX_TABLE_ROWS", 2):
             text = self.api_text(self.many_rows(3))
-        self.assertIn("2 行封顶", text)
+        self.assertIn("最多列出 2 行", text)
         self.assertIn("只列出 `org.example.p0`（2 条）", text)
         self.assertIn("其余 4 条（`org.example.p0`（1 条）、`org.example.p1`（3 条））", text)
 
@@ -355,10 +384,34 @@ class ApiSectionTest(SectionsCase):
         ]
         with mock.patch.object(self.body, "MAX_TABLE_ROWS", 2):
             text = self.api_text({"org.example": package_info})
-        self.assertIn("2 行封顶", text)
+        self.assertIn("下表列出前 2 项入口与源码坐标；其余入口列在表后", text)
         self.assertIn("其余公开入口与源码坐标：", text)
         for row in range(4):
             self.assertIn(f"`Widget{row}.call{row}()`", text)
+
+    def test_guide_ranks_candidates_per_package_and_keeps_duty_whole(self):
+        packages = {}
+        for pkg_index, (pkg, lines) in enumerate(
+            [("org.example.p0", 120), ("org.example.p1", 100)]
+        ):
+            info = package(lines)
+            template = info["key_classes"][0]
+            info["key_classes"] = [
+                {
+                    **template,
+                    "name": f"Type{pkg_index}A",
+                    "lines": 60,
+                    "summary": "Tx represents a read-only or read/write transaction on the database.",
+                },
+                {**template, "name": f"Type{pkg_index}B", "lines": 20, "summary": "短职责"},
+            ]
+            packages[pkg] = info
+        text = self.api_text(packages)
+        self.assertNotIn("包内排名", text)
+        self.assertEqual(text.count("本章候选单元排名第 1"), 2)
+        self.assertEqual(text.count("本章候选单元排名第 2"), 2)
+        self.assertNotIn("职责见 §", text)
+        self.assertNotIn("transaction on。", text)
 
     def test_private_units_never_fall_back_into_the_public_index(self):
         package_info = package(80)
@@ -457,7 +510,7 @@ class RiskSectionTest(SectionsCase):
         }
         text = self.text(packages, cap=2)
         self.assertIn("5 条失败入口", text)
-        self.assertIn("2 行封顶", text)
+        self.assertIn("最多列出 2 行", text)
         # one row per package in turn, so the second package is in the table at all
         self.assertIn("按包轮流取行", text)
         self.assertIn("`org.example.p0`（1 条）、`org.example.p1`（1 条）", text)
@@ -592,7 +645,7 @@ class RiskSectionTest(SectionsCase):
             "org.example.p2": self.with_rows(package(40), failures=self.rows(1)),
         }
         text = self.text(packages, cap=2)
-        self.assertIn("2 行封顶", text)
+        self.assertIn("最多列出 2 行", text)
 
     def test_an_exhausted_package_is_skipped_in_the_next_round(self):
         packages = {
@@ -600,7 +653,7 @@ class RiskSectionTest(SectionsCase):
             "org.example.p1": self.with_rows(package(50), failures=self.rows(3)),
         }
         text = self.text(packages, cap=3)
-        self.assertIn("3 行封顶", text)
+        self.assertIn("最多列出 3 行", text)
 
     def test_a_failure_mode_outside_the_labels_adds_no_breakdown(self):
         text = self.text(
@@ -864,3 +917,39 @@ class ChapterUnitIsolationTest(SectionsCase):
         self.assertIn("Job", facts["foreign_symbols"])
         self.assertIn("engine rule", facts["invariants"])
         self.assertNotIn("job rule", facts["invariants"])
+
+
+class CrossIndexInboundTest(SectionsCase):
+    def test_cross_index_includes_reverse_dependency_package(self):
+        info = {**package(80), "reverse_dependencies": ["org.inbound"]}
+        packages = {"org.example": info}
+        ctx = self.ctx(1, packages)
+        ctx["cross"] = ("2", "核心")
+        mapping = {"ch1-test.md": ["org.example"], "ch2-test.md": ["org.inbound"]}
+        numbering = {"ch1-test.md": [1], "ch2-test.md": [2]}
+        titles = {"ch1-test.md": ["甲"], "ch2-test.md": ["乙"]}
+        with (
+            mock.patch.object(self.body._config, "chapter_packages", return_value=mapping),
+            mock.patch.object(self.body._config, "chapter_numbering", return_value=numbering),
+            mock.patch.object(self.body._config, "chapter_titles", return_value=titles),
+        ):
+            text = "\n".join(self.body._checklist_sections(1, packages, ctx, 4))
+        self.assertIn("| `org.inbound` | 第2章《乙》 |", text)
+        self.assertIn("| `org.example` | 第1章《甲》 |", text)
+
+
+class ReadingPathScopeTest(SectionsCase):
+    def test_reading_path_quotes_chapter_files_not_the_whole_package(self):
+        info = {
+            **package(120, classes=1),
+            "files": 23,
+            "selected_files": ["tx.go"],
+            "selected_lines": 40,
+        }
+        packages = {"org.example": info}
+        ctx = self.ctx(1, packages)
+        ctx["cross"] = ("2", "核心")
+        reading, _ = self.body._reading_sections(1, "2", "核心", ctx)
+        text = "\n".join(reading)
+        self.assertIn("本章先读 `org.example` 的 1 个源码文件（所在包共 23 个生产文件）", text)
+        self.assertNotIn("读第1章 `org.example` 的 23 个生产文件时", text)

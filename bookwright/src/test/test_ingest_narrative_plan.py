@@ -14,6 +14,7 @@ _fixture.ensure_tools_path()
 
 narrative_plan = importlib.import_module("ingest.narrative_plan")
 narrative_figures = importlib.import_module("ingest.narrative_figures")
+figurequality = importlib.import_module("lib.figurequality")
 
 
 def _packages() -> dict:
@@ -165,6 +166,52 @@ class NarrativePlanTest(unittest.TestCase):
         self.assertEqual([node["id"] for node in layers["nodes"]], ["pkg:core"])
         self.assertEqual(layers["edges"], [])
         self.assertTrue(all(node["kind"] == "package" for node in layers["nodes"]))
+
+    def test_single_package_layers_add_inbound_nodes_and_internal_groups(self):
+        packages = _packages()
+        info = packages["core"]
+        info["reverse_dependencies"] = ["cli/tool"]
+        plan = narrative_plan.build_narrative_plan({"core": info})
+        layers = next(row for row in plan["diagrams"] if row["kind"] == "layers")
+        self.assertIn("pkg:cli/tool", [node["id"] for node in layers["nodes"]])
+        self.assertEqual(
+            [(edge["from"], edge["to"], edge["kind"]) for edge in layers["edges"]],
+            [("pkg:cli/tool", "pkg:core", "inbound")],
+        )
+        self.assertTrue(layers["internal_groups"])
+        fig = narrative_figures.architecture_figure({"core": info}, width=90)
+        text = "\n".join(fig.ascii)
+        self.assertIn("cli/tool ──入向──▶ core", text)
+        self.assertIn("内部单元分组", text)
+        self.assertNotIn("未记录到项目内跨包调用", text)
+        self.assertEqual(fig.stats["pkgs"], 1)
+        self.assertTrue(fig.has_data)
+        violations = figurequality.diagram_block_violations(
+            "ch1-test.md", text, "如图 1-1 所示，本章 1 个源码包按职责分层。", [], {}
+        )
+        self.assertEqual(violations, [])
+
+    def test_single_package_layers_render_out_of_chapter_dependencies(self):
+        packages = _packages()
+        info = packages["core"]
+        info["internal_depends_on"] = {"bolt": 2}
+        plan = narrative_plan.build_narrative_plan({"core": info})
+        layers = next(row for row in plan["diagrams"] if row["kind"] == "layers")
+        nodes = {node["id"]: node for node in layers["nodes"]}
+        self.assertEqual(nodes["pkg:bolt"]["label"], "bolt（章外）")
+        self.assertEqual(
+            [(edge["from"], edge["to"], edge["kind"], edge["label"]) for edge in layers["edges"]],
+            [("pkg:core", "pkg:bolt", "dependency", "2")],
+        )
+        fig = narrative_figures.architecture_figure({"core": info}, width=90)
+        text = "\n".join(fig.ascii)
+        self.assertIn("core ──2──▶ bolt（章外）", text)
+        self.assertEqual(fig.stats["pkgs"], 1)
+        self.assertTrue(fig.has_data)
+        violations = figurequality.diagram_block_violations(
+            "ch6-test.md", text, "如图 6-1 所示，本章 1 个源码包按职责分层。", [], {}
+        )
+        self.assertEqual(violations, [])
 
     def test_flow_keeps_conditional_branch_out_of_main_path(self):
         item = {
@@ -461,6 +508,34 @@ class NarrativeFiguresTest(unittest.TestCase):
         self.assertIn("engine.go:40", flow_text)
         self.assertIn("入口：Commit", flow_text)
 
+    def test_layers_show_file_and_unit_layering_beyond_the_package_box(self):
+        packages = {"core": _packages()["core"]}
+        layers = narrative_figures.architecture_figure(packages, width=90)
+        structure = narrative_figures.data_model_figure(packages, width=90)
+        layer_text = "\n".join(layers.ascii)
+        self.assertIn("内部单元分组", layer_text)
+        self.assertIn("engine.go：1 个单元", layer_text)
+        self.assertIn("Engine", layer_text)
+        self.assertIn("类型 · 90 行 · 3 公开入口", layer_text)
+        self.assertIn("State", layer_text)
+        self.assertIn("engine.go:10", "\n".join(structure.ascii))
+
+    def test_flow_stats_count_the_chain_as_one_path_and_its_steps(self):
+        item = {
+            "entry": "Commit",
+            "entry_anchor": "tx.go:10",
+            "path_count": 1,
+            "chains": [],
+            "entry_body": (
+                "func (tx *Tx) Commit() error {\n  tx.write()\n  tx.close()\n  return nil\n}\n"
+            ),
+        }
+        diagram = narrative_plan._flow_diagram(item)
+        assert diagram is not None
+        fig = narrative_figures._render_flow(diagram, 90)
+        self.assertEqual(fig.stats["paths"], 1)
+        self.assertEqual(fig.stats["steps"], 2)
+
     def test_mutually_exclusive_conditions_are_not_linear_main_steps(self):
         item = {
             "entry": "rebalance",
@@ -558,6 +633,39 @@ class NarrativeFiguresTest(unittest.TestCase):
         self.assertNotIn("ReadOpDuratio\n", text)
         self.assertNotIn("ReadOpDuratio（", text)
 
+    def test_flow_marks_argument_steps_and_lists_loop_callback(self):
+        item = {
+            "entry": "Commit",
+            "entry_anchor": "tx.go:144",
+            "path_count": 1,
+            "chains": [],
+            "entry_body": (
+                "func (tx *Tx) Commit() {\n"
+                "  tx.db.freelist.free(tx.meta.txid, tx.db.page(tx.meta.freelist))\n"
+                "  for _, fn := range tx.commitHandlers {\n"
+                "    fn()\n"
+                "  }\n"
+                "}\n"
+            ),
+        }
+        diagram = narrative_plan._flow_diagram(item)
+        assert diagram is not None
+        page = next(node for node in diagram["nodes"] if node["label"] == "tx.db.page")
+        # Arguments evaluate before the call and never take a sequential step number.
+        self.assertEqual(page["detail"], "实参求值")
+        edge = next(edge for edge in diagram["edges"] if edge["to"] == page["id"])
+        self.assertEqual(edge["label"], "实参求值")
+        free = next(node for node in diagram["nodes"] if node["label"] == "tx.db.freelist.free")
+        self.assertEqual(free["detail"], "第 1 步")
+        self.assertLess(
+            [node["id"] for node in diagram["nodes"]].index(page["id"]),
+            [node["id"] for node in diagram["nodes"]].index(free["id"]),
+        )
+        loop_nodes = [node["label"] for node in diagram["nodes"] if node["kind"] == "loop"]
+        self.assertIn("fn", loop_nodes)
+        conditional = [node["label"] for node in diagram["nodes"] if node["kind"] == "conditional"]
+        self.assertNotIn("for _, fn := range tx.commitHandlers", conditional)
+
     def test_flow_render_separates_conditional_branch_from_main_sequence(self):
         item = {
             "entry": "Commit",
@@ -651,6 +759,114 @@ class NarrativeSelectorIsolationTest(unittest.TestCase):
         self.assertTrue(rows(plain))
         self.assertTrue(all(row[1] == "engine.go" for row in rows(plain)))
         self.assertFalse(any(row[0] == "Other.run" for row in rows(plain)))
+
+
+class NarrativeOwnershipRegressionTest(unittest.TestCase):
+    """Field references and condition branches keep the chapter's own scope."""
+
+    def test_field_type_references_add_collaboration_edges_without_importing_other_files(self):
+        info = {
+            "path": "demo",
+            "files": 2,
+            "lines": 160,
+            "selected_files": ["tx.go"],
+            "key_classes": [
+                {
+                    "name": "Tx",
+                    "kind": "type",
+                    "line": 10,
+                    "rel": "tx.go",
+                    "lines": 100,
+                    "api": ["Commit"],
+                    "api_lines": {"Commit": 11},
+                    "importance": 2.0,
+                    "fields": [
+                        {"name": "db", "type": "*DB", "line": 12},
+                        {"name": "root", "type": "Bucket", "line": 13},
+                    ],
+                },
+                {
+                    "name": "TxStats",
+                    "kind": "type",
+                    "line": 50,
+                    "rel": "tx.go",
+                    "lines": 20,
+                    "importance": 1.0,
+                    "fields": [],
+                },
+            ],
+            "paths": [
+                {
+                    "entry": "Tx.Commit",
+                    "entry_rel": "tx.go",
+                    "entry_line": 11,
+                    "sink": "DB.page",
+                    "sink_rel": "db.go",
+                    "sink_line": 5,
+                    "hops": 1,
+                    "steps": [{"call": "DB.page", "rel": "tx.go", "line": 15}],
+                },
+                {
+                    "entry": "Tx.Commit",
+                    "entry_rel": "tx.go",
+                    "entry_line": 11,
+                    "sink": "Bucket.Cursor",
+                    "sink_rel": "bucket.go",
+                    "sink_line": 6,
+                    "hops": 1,
+                    "steps": [{"call": "Bucket.Cursor", "rel": "tx.go", "line": 16}],
+                },
+                {
+                    "entry": "removeTx",
+                    "entry_rel": "db.go",
+                    "entry_line": 20,
+                    "sink": "TxStats.add",
+                    "sink_rel": "tx.go",
+                    "sink_line": 60,
+                    "hops": 1,
+                    "steps": [{"call": "TxStats.add", "rel": "db.go", "line": 21}],
+                },
+            ],
+        }
+        plan = narrative_plan.build_narrative_plan({"demo": info})
+        structure = next(row for row in plan["diagrams"] if row["kind"] == "structure")
+        edges = {(edge["from"], edge["to"]): edge for edge in structure["edges"]}
+        self.assertEqual(
+            edges[("type:demo:Tx", "type:demo:DB")]["anchor"],
+            "tx.go:15",
+        )
+        self.assertEqual(
+            edges[("type:demo:Tx", "type:demo:Bucket")]["anchor"],
+            "tx.go:16",
+        )
+        self.assertNotIn(("type:demo:DB", "type:demo:TxStats"), edges)
+        ref_nodes = {node["label"]: node for node in structure["nodes"] if node.get("reference")}
+        self.assertEqual(set(ref_nodes), {"DB", "Bucket"})
+        self.assertEqual(ref_nodes["DB"]["anchor"], "tx.go:12")
+
+    def test_condition_only_guard_is_a_branch_node_and_counts_once(self):
+        item = {
+            "entry": "Commit",
+            "entry_anchor": "tx.go:144",
+            "path_count": 1,
+            "chains": [],
+            "entry_body": (
+                "func (tx *Tx) Commit() error {\n"
+                "  if tx.closed {\n"
+                "    return ErrClosed\n"
+                "  }\n"
+                "  tx.write()\n"
+                "  return nil\n"
+                "}\n"
+            ),
+        }
+        diagram = narrative_plan._flow_diagram(item)
+        assert diagram is not None
+        branches = [node for node in diagram["nodes"] if node["kind"] == "conditional"]
+        self.assertEqual(len(branches), 1)
+        self.assertEqual(branches[0]["label"], "tx.closed")
+        self.assertEqual(branches[0]["anchor"], "tx.go:145")
+        self.assertEqual(diagram["branch_count"], 1)
 
 
 if __name__ == "__main__":

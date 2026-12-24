@@ -212,7 +212,7 @@ class LexicalExtraTest(unittest.TestCase):
         _code, comments = _syntax.scan(text, _syntax.LexicalSpec(line_continuation=True))
         self.assertEqual(
             _syntax.rule_rows(comments),
-            [{"line": 1, "text": "Widget must live here always"}],
+            [{"line": 3, "text": "Widget must live here always"}],
         )
 
     def test_nested_block_comments_span_every_line_they_cover(self):

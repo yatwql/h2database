@@ -207,7 +207,9 @@ class LongformRoundsTest(unittest.TestCase):
 
     def test_an_unknown_coordinate_is_rejected_even_with_known_symbols(self):
         task = {"anchors": ["tx.go:585"]}
-        problems = self.mod._citation_problems("经 Tx.forEachPage（tx.go:488）到 Tx.page（tx.go:585）。", task)
+        problems = self.mod._citation_problems(
+            "经 Tx.forEachPage（tx.go:488）到 Tx.page（tx.go:585）。", task
+        )
         self.assertTrue(any("tx.go:488" in p for p in problems), problems)
 
     def test_a_citation_present_in_the_task_facts_is_accepted(self):
@@ -215,9 +217,7 @@ class LongformRoundsTest(unittest.TestCase):
             "anchors": ["tx.go:585"],
             "facts": {"failure_recovery": "tx.rollback（tx.go:164）"},
         }
-        self.assertEqual(
-            self.mod._citation_problems("经 tx.rollback（tx.go:164）清理。", task), []
-        )
+        self.assertEqual(self.mod._citation_problems("经 tx.rollback（tx.go:164）清理。", task), [])
         self.assertTrue(
             any(
                 "tx.go:999" in problem
@@ -255,6 +255,27 @@ class LongformRoundsTest(unittest.TestCase):
         self.assertFalse(self.ledger()[-1]["accepted"])
         self.assertEqual(_fixture.digest(self.ch1), before)
         self.assertTrue(report["read_only"])
+
+    def test_contract_repair_records_the_original_prompt_digest(self):
+        dangling = _draft().rstrip("。") + "，"
+        code, out, err, calls = self.run_rounds(
+            "--chapter",
+            "ch1-test.md",
+            "--section",
+            "architecture",
+            "--rounds",
+            "1",
+            "--json",
+            replies=[dangling, _draft(), _reply([]), _reply([]), _reply([])],
+        )
+        self.assertEqual(code, 0, err or out[-300:])
+        self.assertEqual(len(calls), 5)
+        report = self.read_report()
+        self.assertEqual(report["tasks"][0]["status"], "accepted")
+        linked = [row for row in self.ledger() if row.get("repair_of")]
+        self.assertEqual(len(linked), 1)
+        self.assertTrue(linked[0]["accepted"])
+        self.assertEqual(linked[0]["repair_of"], self.mod._llm_contract.digest(calls[0]["prompt"]))
 
     def test_review_lenses_aggregate_dedupe_and_repair_retry_is_bounded(self):
         before = _fixture.digest(self.ch1)

@@ -127,6 +127,18 @@ class ArchitectureFiguresInChapterTest(SectionsCase):
         packages = figure_packages()
         self.assertEqual(self.render(packages), self.render(packages))
 
+    def test_single_package_chapter_draws_inbound_dependency_and_internal_groups(self):
+        packages = {
+            "org.example": {
+                **package(80, classes=2),
+                "reverse_dependencies": ["org.example.cli"],
+            }
+        }
+        text = self.render(packages)
+        self.assertIn("org.example.cli ──入向──▶ org.example", text)
+        self.assertIn("内部单元分组", text)
+        self.assertNotIn("未记录到项目内跨包调用", text)
+
     def test_the_skeleton_offers_the_new_block_names(self):
         text = self.render(figure_packages())
         names = self.chapters.factblocks.blocks_from_skeleton(text)
@@ -503,6 +515,7 @@ class ClassicDesignSectionTest(SectionsCase):
         start = text.index("经典设计与风险要点")
         section = text[start:]
         self.assertIn("// Engine0.java:8-10", section)
+        self.assertIn("以下摘录对应 `Engine0.java:8-10`", section)
         self.assertIn("该摘录来自 `Engine0` 的主入口附近", section)
 
     def test_section_numbers_stay_unique_and_sequential(self):

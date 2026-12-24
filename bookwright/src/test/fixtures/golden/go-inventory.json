@@ -18,6 +18,14 @@
      "api_lines": {
       "Render": 15
      },
+     "fields": [
+      {
+       "comment": "",
+       "line": 10,
+       "name": "Name",
+       "type": "string"
+      }
+     ],
      "file": "widget.go",
      "kind": "type",
      "line": 9,

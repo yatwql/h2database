@@ -153,6 +153,8 @@
      "steps": [
       {
        "call": "widget_note",
+       "decl_line": 8,
+       "decl_rel": "src/widget.c",
        "line": 18,
        "rel": "src/widget.c"
       }
@@ -210,6 +212,8 @@
      "steps": [
       {
        "call": "widget_render",
+       "decl_line": 20,
+       "decl_rel": "src/widget.h",
        "line": 6,
        "rel": "tools/run.c"
       }

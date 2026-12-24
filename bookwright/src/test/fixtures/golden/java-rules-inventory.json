@@ -92,6 +92,8 @@
      "steps": [
       {
        "call": "Helper.check",
+       "decl_line": 6,
+       "decl_rel": "org/example/Helper.java",
        "line": 10,
        "rel": "org/example/Store.java"
       }

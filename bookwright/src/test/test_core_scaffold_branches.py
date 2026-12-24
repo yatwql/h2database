@@ -469,7 +469,7 @@ class DefaultPackageTest(unittest.TestCase):
         self.assertIn("max_chars = 1200", book)
         self.assertIn("[llm_tasks.tasks.flows]", book)
         self.assertIn("[llm_tasks.tasks.tradeoffs]", book)
-        self.assertIn("max_chars = 1600", book)
+        self.assertIn("max_chars = 4000", book)
         with open(os.path.join(target, "data", "config", "style.json"), encoding="utf-8") as fh:
             style = json.load(fh)
         self.assertEqual(style["generation"]["max_classes_per_package"], 6)
@@ -498,7 +498,7 @@ class DefaultPackageTest(unittest.TestCase):
             self.assertIn(key, templates)
         self.assertIn("longform_review = true", book)
         self.assertIn("longform_rounds = 1", book)
-        self.assertIn("template_version = 9", book)
+        self.assertIn("template_version = 10", book)
 
     def test_the_packaged_default_package_is_complete(self):
         for name in (

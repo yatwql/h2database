@@ -111,6 +111,8 @@
      "steps": [
       {
        "call": "Registry.lookup",
+       "decl_line": 22,
+       "decl_rel": "src/main/kotlin/com/example/Widget.kt",
        "line": 25,
        "rel": "src/main/kotlin/com/example/Widget.kt"
       }

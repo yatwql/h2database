@@ -155,14 +155,32 @@ class RiskBlockRefreshTest(unittest.TestCase):
         self.factblocks = _fixture.load_module(self.root, "factblocks")
 
     def chapter(self, rows: int) -> dict:
-        package = {"lines": 120, "files": 3, "summary": "示例包", "depends_on": {},
-                   "key_classes": [],
-                   "failures": [{"type": "DbException", "mode": "throw",
-                                 "reason": f"CODE_{index}", "rel": "org/example/Fail.java",
-                                 "line": index + 1} for index in range(rows)],
-                   "invariants": [{"kind": "assert", "text": f"v > {index}",
-                                   "rel": "org/example/Fail.java", "line": index + 1}
-                                  for index in range(rows)]}
+        package = {
+            "lines": 120,
+            "files": 3,
+            "summary": "示例包",
+            "depends_on": {},
+            "key_classes": [],
+            "failures": [
+                {
+                    "type": "DbException",
+                    "mode": "throw",
+                    "reason": f"CODE_{index}",
+                    "rel": "org/example/Fail.java",
+                    "line": index + 1,
+                }
+                for index in range(rows)
+            ],
+            "invariants": [
+                {
+                    "kind": "assert",
+                    "text": f"v > {index}",
+                    "rel": "org/example/Fail.java",
+                    "line": index + 1,
+                }
+                for index in range(rows)
+            ],
+        }
         return {"file": "ch1-test.md", "source_lines": 120, "packages": {"org.example": package}}
 
     def test_unchanged_rows_refresh_byte_identically(self):
@@ -175,13 +193,21 @@ class RiskBlockRefreshTest(unittest.TestCase):
     def test_a_moved_row_changes_the_block_and_nothing_else(self):
         old = self.chapters.render_chapter(self.chapter(2))
         prose = "作者写在这句话后面的是自己的判断：CRC 校验通过不代表内容正确。"
-        injected = old.replace("### 1.8.4 失败路径", prose + "\n\n### 1.8.4 失败路径", 1)
+        marker = next(
+            line
+            for line in old.splitlines()
+            if line.startswith("### 1.8.") and line.endswith("失败路径")
+        )
+        injected = old.replace(marker, prose + "\n\n" + marker, 1)
         refreshed, _removed, _added = self.factblocks.refresh_blocks(
-            injected, self.chapters.render_chapter(self.chapter(3)))
+            injected, self.chapters.render_chapter(self.chapter(3))
+        )
         self.assertIn(prose, refreshed)
         self.assertIn("`org/example/Fail.java:3`", refreshed)
-        self.assertNotIn("`org/example/Fail.java:4`", injected.split("generated:failure")[1]
-                         .split("/generated")[0])
+        self.assertNotIn(
+            "`org/example/Fail.java:4`",
+            injected.split("generated:failure")[1].split("/generated")[0],
+        )
 
 
 class ForceAndRefreshRunTest(unittest.TestCase):
@@ -516,7 +542,7 @@ class InsertThenRefreshTest(unittest.TestCase):
         self.assertEqual(_fixture.digest(self.path()), before)
         self.assertEqual(self.refresh(), "unchanged")
         self.assertEqual(_fixture.digest(self.path()), before)
-        self.insert()   # the marker is present, so the plan has nothing left to add
+        self.insert()  # the marker is present, so the plan has nothing left to add
         self.assertEqual(_fixture.digest(self.path()), before)
 
     def test_a_changed_inventory_moves_the_block_and_nothing_else(self):

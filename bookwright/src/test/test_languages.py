@@ -331,6 +331,21 @@ class TestAnalyzers(unittest.TestCase):
         module = languages.get("go").parse(path)
         self.assertEqual([f["reason"] for f in module.failures], ["boom"])
 
+    def test_go_assertion_helper_call_is_recorded_as_a_failure_site(self):
+        path = os.path.join(self.tmp.name, "assertion.go")
+        with open(path, "w", encoding="utf-8") as fh:
+            fh.write(
+                "package p\n\nfunc _assert(ok bool, msg string) {}\n\n"
+                'func F(managed bool) {\n\t_assert(!managed, "managed tx commit not allowed")\n}\n'
+            )
+        module = languages.get("go").parse(path)
+        rows = [row for row in module.failures if row["line"] == 6]
+        self.assertEqual(len(rows), 1)
+        self.assertEqual(rows[0]["type"], "assert")
+        self.assertEqual(rows[0]["mode"], "assert")
+        self.assertEqual(rows[0]["reason"], "managed tx commit not allowed")
+        self.assertFalse(any(row["line"] == 3 for row in module.failures))
+
     def test_go_grouped_declarations_and_exported_const_var_units(self):
         path = os.path.join(self.tmp.name, "grouped.go")
         with open(path, "w", encoding="utf-8") as fh:

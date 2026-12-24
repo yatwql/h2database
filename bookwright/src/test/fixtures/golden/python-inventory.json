@@ -182,6 +182,8 @@
      "steps": [
       {
        "call": "Widget.describe",
+       "decl_line": 17,
+       "decl_rel": "pkg/widget.py",
        "line": 22,
        "rel": "pkg/core/engine.py"
       }
