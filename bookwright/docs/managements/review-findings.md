@@ -81,11 +81,9 @@
 | rf-457 | 验收口径漂移风险：离线 replay/12 门禁/低基线可被误当作完成 | `controlled_run` 集中五项 `acceptance` 并以退出码 1 拒绝，`plan-148` 验收绑定 ≥80 与无维度 <2 | `core/controlled_run.py`、`docs/managements/plan.md` | 已修复（`test_core_controlled_run`） |
 | rf-454 | 可读性/样板问题：固定 14 节、重复附录表与模板问句、机器拼接碎句/截断引文、单包空壳图、术语表只有坐标无定义、章末小结与章节主题脱节 | 去重与按章事实生成、术语表补定义、模板/空壳图/截断句门禁收口 | 术语职责/分层图标题/提示词模板测试 | 已修复（`test_ingest_back_glossary`、`GeneratedDefectContractNegativeTest`，重建内容门禁全绿） |
 
-本版本的已修复条目已归档：见 [`archived_review-findings.0.9.md`](../archive/v0.9/archived_review-findings.0.9.md)。
 
 ## 归档
 - [`archived_review-findings.0.1.md`](../archive/v0.1/archived_review-findings.0.1.md) — 0.1
-- [`archived_review-findings.0.10.md`](../archive/v0.10/archived_review-findings.0.10.md) — 0.10
 - [`archived_review-findings.0.2.md`](../archive/v0.2/archived_review-findings.0.2.md) — 0.2
 - [`archived_review-findings.0.3.md`](../archive/v0.3/archived_review-findings.0.3.md) — 0.3
 - [`archived_review-findings.0.4.md`](../archive/v0.4/archived_review-findings.0.4.md) — 0.4
@@ -94,3 +92,4 @@
 - [`archived_review-findings.0.7.md`](../archive/v0.7/archived_review-findings.0.7.md) — 0.7
 - [`archived_review-findings.0.8.md`](../archive/v0.8/archived_review-findings.0.8.md) — 0.8
 - [`archived_review-findings.0.9.md`](../archive/v0.9/archived_review-findings.0.9.md) — 0.9
+- [`archived_review-findings.0.10.md`](../archive/v0.10/archived_review-findings.0.10.md) — 0.10
