@@ -620,10 +620,11 @@ class LongformRoundsTest(unittest.TestCase):
             "--rounds",
             "1",
             "--json",
-            replies=[_draft(), "我说不准。", _reply([]), _reply([])],
+            replies=[_draft(), "我说不准。", "我仍说不准。", _reply([]), _reply([])],
         )
         self.assertEqual(code, 1, out[-300:])
-        self.assertEqual(len(calls), 4)
+        self.assertEqual(len(calls), 5)
+        self.assertIn("JSON", calls[2]["prompt"])
         report = self.read_report()
         self.assertEqual(report["counts"]["errors"], 1)
         self.assertEqual(report["findings"], [])

@@ -220,10 +220,11 @@ class ReviewRoundsTest(unittest.TestCase):
         code, _out, _err, calls = self.run_rounds(
             "--chapter",
             "ch1-test.md",
-            replies=["我说不准。", _reply([]), _reply([])],
+            replies=["我说不准。", "我仍说不准。", _reply([]), _reply([])],
         )
         self.assertEqual(code, 1)
-        self.assertEqual(len(calls), 3)
+        self.assertEqual(len(calls), 4)
+        self.assertIn("JSON", calls[1]["prompt"])
         report = self.read_report()
         self.assertEqual(report["counts"]["errors"], 1)
         self.assertEqual(report["counts"]["findings"], 0)

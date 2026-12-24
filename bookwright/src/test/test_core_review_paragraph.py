@@ -390,6 +390,29 @@ class ReviewHelperEdgesTest(unittest.TestCase):
     def test_a_reply_that_is_not_findings_has_no_objects(self):
         self.assertIsNone(self.mod._finding_objects({"a": 1}))
 
+    def test_an_unreadable_reply_is_asked_once_more_with_the_shape_reminder(self):
+        asked: list[str] = []
+
+        def ask(text: str) -> str:
+            asked.append(text)
+            return '美文' if len(asked) == 1 else '[{"section": "1.1", "quote": "正文一段。"}]'
+
+        used, _reply, found, repaired = self.mod.findings_with_repair(ask, "原提示")
+        self.assertTrue(repaired)
+        self.assertEqual(len(asked), 2)
+        self.assertEqual(used, "原提示" + self.mod.REPAIR_NOTE)
+        self.assertEqual(len(found or []), 1)
+
+    def test_a_second_unreadable_reply_stays_none(self):
+        asked: list[str] = []
+        used, _reply, found, repaired = self.mod.findings_with_repair(
+            lambda text: asked.append(text) or "美文", "原提示"
+        )
+        self.assertEqual(len(asked), 2)
+        self.assertTrue(repaired)
+        self.assertEqual(used, "原提示" + self.mod.REPAIR_NOTE)
+        self.assertIsNone(found)
+
     def test_a_provider_failure_is_recorded_and_reported(self):
         stderr = io.StringIO()
         with (
