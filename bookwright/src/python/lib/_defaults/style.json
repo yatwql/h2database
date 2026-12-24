@@ -109,9 +109,12 @@
   "exercises_per_chapter": 4,
   "checklist_items": 5,
   "max_walkthrough_units": 6,
+  "max_data_structures": 8,
   "max_flow_paths": 8,
+  "max_mechanism_dossiers": 5,
   "max_mechanism_overviews": 3,
-  "max_section_excerpts": 1
+  "max_section_excerpts": 1,
+  "max_excerpt_lines": 16
  },
  "thresholds": {
   "exercises_min_total": 50,

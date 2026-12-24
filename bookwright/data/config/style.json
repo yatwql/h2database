@@ -99,9 +99,12 @@
   "exercises_per_chapter": 4,
   "checklist_items": 5,
   "max_walkthrough_units": 6,
+  "max_data_structures": 8,
   "max_flow_paths": 8,
+  "max_mechanism_dossiers": 5,
   "max_mechanism_overviews": 3,
-  "max_section_excerpts": 3
+  "max_section_excerpts": 3,
+  "max_excerpt_lines": 16
  },
  "thresholds": {
   "_note": "本书尺度的门禁下限（索引条目数、跨章引用、练习数与术语表），打包默认在 lib/_defaults/style.json：那是「短书」的值，这里按这本书的实测调高。两个值不一致是设计，但改动其中一个都要在 changelog 里写清为什么。",

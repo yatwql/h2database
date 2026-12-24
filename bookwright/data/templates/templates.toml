@@ -1,6 +1,6 @@
 # 文体模板：章节骨架的文案。属于「文档」侧：改这里只影响叙述，不影响判定。
 
-map_intro = "第{num}章覆盖 {pkgs} 个包（{sig}）、{lines} 行实现；规模居前的是 `{top}`（{toplines} 行）。"
+map_intro = "第{num}章覆盖 {pkgs} 个包（{sig}）中的 {units} 个核心单元、{lines} 行实现；所在包规模是 `{top}`（{toplines} 行）。"
 
 types_intro = "作为数据结构说明的支撑附录，在 `{top}` 之外本章还有 {others} 个包；下表每包取前 {take} 个类型，按规模降序（第{num}章）。"
 
@@ -8,7 +8,7 @@ types_intro_single = "下表按规模列出 `{top}` 的前 {take} 个类型（�
 
 api_intro = "把 {pkgcount} 个包的关键入口与源码位置对应起来，共 {rows} 条坐标，行号由脚本核验（第{num}章），供按需跳转核对。"
 
-path_intro = "读第{num}章 `{top}` 的 {files} 个生产文件时，先看机制叙事里的主调用链，再按项目内依赖与调用坐标下钻。"
+path_intro = "本章先读 `{top}` 的 {chapter_files} 个源码文件（所在包共 {files} 个生产文件），再看机制叙事里的主调用链，最后按项目内依赖与调用坐标下钻。"
 
 architecture_intro = "如图 {figure} 所示，本章 {pkgs} 个源码包按职责分层，箭头标注包依赖方向，先据此建立第{num}章的系统地图。"
 
@@ -53,13 +53,13 @@ diagram_flow_title = "{entry} 主路径与条件分支"
 diagram_flow_caption = "梳理{entry} 主路径与条件分支"
 
 # 章首条目的文案：学习目标、源码围栏导语、术语对照行（占位符是事实，改文案不改占位符）
-goals_package = "说清{scope} `{pkg}` 的职责边界（{files} 个文件、{lines} 行实现）"
+goals_package = "说清{scope} `{pkg}` 中本章 {units} 个单元的职责边界（{files} 个文件、{lines} 行实现）"
 goals_type = "说清{scope} `{cls}` 的入口与它在 `{pkg}` 里的位置"
 fence_lead = "先从 `{pkg}` 的 `{cls}` 入口看起："
 
 # 术语对照：一行一个术语，括号里是术语表登记的英文原名
 terms_intro = "第{num}章出现的专业术语与书末术语表的对应关系："
-term_line = "- **{term}**（第{num}章）：详见[术语表](back/glossary.md)对应条目。"
+term_line = "- **{term}**（第{num}章）：{definition}{anchor}（{link}）。"
 
 # 整段通稿：手稿里留令牌（{{名称}}），合并时由 lib/_facts.py 用这里的文字回填。
 # 放这里的理由只有一条：换一本书、换一种语言时，这段文字可以整份替换而不动正文。
