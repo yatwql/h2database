@@ -53,7 +53,7 @@ def _deep_dive_lines(
         items = [
             "- `{top}` 占本章 {share}% 的包实现行数，公开单元 {units} 个；坐标见 {api_ref}。",
             "- 项目内依赖 {deps} 个、外部/标准库导入 {external} 个；反向依赖只按项目内包图统计。",
-            "- 主单元 `{big}` 有 {methods} 个公开入口、调用关联 {degree} 条。",
+            "- 主单元 `{big}` 有 {methods} 个公开入口，调用关联见类型协作图。",
         ]
     prefix = mod._pkg_prefix()
     scope = f" `{prefix}` " if prefix != "unknown" else "外部依赖"

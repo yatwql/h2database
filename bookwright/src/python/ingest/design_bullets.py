@@ -84,7 +84,7 @@ def _tradeoff_bullets(evidence: dict) -> list[str]:
         top = units[0]
         declaration = top.get("declaration_anchor") or top["anchor"]
         lines.append(
-            f"- **核心单元**：`{top['name']}`（`{declaration}`，调用关联 {top.get('call_degree', 0)} 条）。"
+            f"- **核心单元**：`{top['name']}`（`{declaration}`），调用关联见类型协作图。"
         )
     else:
         lines.append(f"- **核心单元**：{tag}未记录可列出的实质单元。")

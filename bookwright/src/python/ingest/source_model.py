@@ -889,7 +889,7 @@ def unit_responsibility(unit: Mapping[str, object], *, limit: int = 120) -> str:
     degree = _count_field(unit.get("call_degree"))
     bits = [f"源码未附注释，按声明为{label}，{lines:,} 行、{public} 个公开入口"]
     if degree:
-        bits.append(f"调用关联 {degree} 条")
+        bits.append("调用关联见类型协作图")
     raw_api = unit.get("api")
     names: list[str] = []
     if isinstance(raw_api, list):

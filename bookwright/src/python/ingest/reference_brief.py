@@ -597,7 +597,7 @@ def _unit_design(units: list[dict]) -> dict | None:
             f"，与 `{second['name']}`（{second.get('kind') or 'unit'}，"
             f"{second['public_api']} 个公开入口）共同承载本章的数据模型"
         )
-    detail += f"；两者调用关联分别为 {top.get('call_degree', 0)}"
+    detail += "；调用关联见类型协作图"
     if len(units) > 1:
         detail += f" 与 {units[1].get('call_degree', 0)}"
     detail += " 条。"
@@ -886,14 +886,14 @@ def format_overview(
         ]
     paragraphs = [
         _overview_lead(cn, title, domains, units, brief.get("scope")),
-        "口径：可解析路径指源码清单记录的入口→落点调用路径；同簇入口指同一机制聚合的入口；"
+        f"第{cn}章口径：可解析路径指源码清单记录的入口→落点调用路径；同簇入口指同一机制聚合的入口；"
         "跳指跨函数调用边数；主干指入口顶层语句的调用步骤（实参求值单列）；"
         "分支指条件头与失败分支；落点指路径终点。",
         _overview_flows(brief, mechanisms, max_mechanisms),
     ]
     if brief.get("designs"):
         paragraphs.append(
-            "设计选择、约束与代价的源码依据见后文经典设计一节；本节先给出机制、数据与控制流证据。"
+            f"第{cn}章的设计选择、约束与代价依据见后文经典设计一节；本节先给出机制、数据与控制流证据。"
         )
     paragraphs.append(_overview_risks(brief.get("risks") or [], brief.get("risk_counts") or {}))
     return paragraphs

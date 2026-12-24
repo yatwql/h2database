@@ -746,7 +746,7 @@ def tradeoffs_section(
         for unit in units[:8]:
             lines.append(
                 f"- `{unit['name']}`（`{unit['package']}`，{unit.get('kind') or ''}）。"
-                f"调用关联 {unit.get('call_degree', 0)} 条，"
+                "调用关联见类型协作图，"
                 f"{int(unit.get('lines') or 0):,} 行、{int(unit.get('public_api') or 0)} 个公开入口，"
                 f"坐标 `{unit.get('declaration_anchor') or unit['anchor']}`。"
             )

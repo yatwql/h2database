@@ -252,6 +252,39 @@ def _truncate_with_reference(
     return ""
 
 
+CITATION_SPAN_RE = re.compile(r"`?[A-Za-z_][\w./-]*\.[A-Za-z0-9_]+:\d+(?:-\d+)?`?")
+
+
+def trim_citation_wall(text: str, limit: int | None = None) -> str:
+    """Keep a prose paragraph from becoming a wall of source coordinates.
+
+    A drafted paragraph that repeats every coordinate from its facts reads as a list and
+    pushes one section past the coordinate-density budget. Keep the first `limit`
+    citations and drop the rest; a parenthetical that held only dropped coordinates goes
+    with them.
+    """
+    citations = list(CITATION_SPAN_RE.finditer(text))
+    if limit is None:
+        limit = max(6, len(text) // 120)
+    if len(citations) <= limit:
+        return text
+    drop = {id(match): match for match in citations[limit:]}
+    out: list[str] = []
+    cursor = 0
+    for match in citations:
+        if id(match) not in drop:
+            continue
+        out.append(text[cursor : match.start()])
+        cursor = match.end()
+    out.append(text[cursor:])
+    cleaned = "".join(out)
+    cleaned = re.sub(r"[（(][\s、，,；;见]*[）)]", "", cleaned)
+    cleaned = re.sub(r"[（(][\s、，,;；]*([）)])", r"\1", cleaned)
+    cleaned = re.sub(r"([、，,；;])\s*(?=[。！？!?])", "", cleaned)
+    cleaned = re.sub(r"[ \t]{2,}", " ", cleaned)
+    return cleaned
+
+
 def clean_reply(raw: str, kind: str, facts: dict | None = None) -> str:
     """Reduce a model reply to one paragraph/list under the task budget.
 
@@ -286,6 +319,8 @@ def clean_reply(raw: str, kind: str, facts: dict | None = None) -> str:
             cleaned_item = _prose_dedupe.dedupe_sentences(text_item)
             items.append(f"- {_prose_format.normalize_text(cleaned_item)}")
         cleaned = "\n".join(items)
+    if single:
+        cleaned = trim_citation_wall(cleaned)
     return _truncate_with_reference(
         cleaned, limit, fact_references(facts or {}), single_paragraph=single
     )

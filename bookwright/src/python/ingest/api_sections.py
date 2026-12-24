@@ -491,7 +491,7 @@ def api_section(
         L += mark(
             "units",
             [
-                (f"本章公开的实质单元共 {len(unit_rows)} 个，逐项列出名称与源码坐标。"),
+                (f"第{cn}章公开的实质单元共 {len(unit_rows)} 个，逐项列出名称与源码坐标。"),
                 "",
                 *_index_listing(
                     [

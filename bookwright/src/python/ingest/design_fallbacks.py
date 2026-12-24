@@ -94,12 +94,14 @@ def synthesis_fallback(evidence: dict) -> str:
             for row in roles[:4]
         )
         scope = evidence.get("scope") or source_model.chapter_scope(evidence.get("packages") or {})
+        chapter_no = _int(evidence.get("chapter"))
+        lead = f"第{chapter_no}章" if chapter_no else "本章"
         if isinstance(scope, Mapping) and scope.get("scoped"):
             paragraphs.append(
-                f"本章涉及 {len(roles)} 个包中的 {scope['units']} 个核心单元：{role_detail}。"
+                f"{lead}涉及 {len(roles)} 个包中的 {scope['units']} 个核心单元：{role_detail}。"
             )
         else:
-            paragraphs.append(f"本章覆盖 {len(roles)} 个包：{role_detail}。")
+            paragraphs.append(f"{lead}覆盖 {len(roles)} 个包：{role_detail}。")
     if units:
         top = units[0]
         second = units[1] if len(units) > 1 else None
@@ -558,7 +560,7 @@ def _unit_fact(unit: Mapping) -> str:
     detail = (
         f"`{unit['package']}@{unit['name']}`（{unit.get('kind', 'unknown')}，"
         f"声明 {declaration}，{unit['lines']:,} 行、"
-        f"{unit['public_api']} 个公开入口、调用关联 {unit.get('call_degree', 0)} 条；"
+        f"{unit['public_api']} 个公开入口；"
         f"示例方法 {unit['symbol']} @ {unit['anchor']}"
     )
     if api:
@@ -711,8 +713,7 @@ def _flow_units_paragraph(units: list[dict]) -> str:
             f"、`{second['name']}`（{second['lines']:,} 行、{second['public_api']} 个公开入口）"
         )
     more = f"等 {len(units)} 个核心单元" if len(units) > 2 else ""
-    degrees = "；".join(f"`{unit['name']}` {unit.get('call_degree', 0)} 条" for unit in units[:3])
-    return f"核心单元为 {leaders}{more}；调用关联分别为 {degrees}。"
+    return f"核心单元为 {leaders}{more}。"
 
 
 def _chapter_tag(evidence: Mapping) -> str:
@@ -838,11 +839,13 @@ def tradeoffs_fallback(evidence: dict) -> str:
         paragraphs.append("本章未记录可列出的实质单元。设计取舍需结合完整源码清单判断。")
     insights = design_rationale.mechanism_design_notes(evidence)
     if insights:
-        paragraphs.append("以下先按机制主干与源码注释归纳设计依据，再列注释层面的权衡：")
+        chapter_no = _int(evidence.get("chapter"))
+        paragraphs.append(f"第{chapter_no or 0}章以下先按机制主干与源码注释归纳设计依据，再列注释层面的权衡：")
         paragraphs.extend(insights)
     points = design_comment_rationale.tradeoff_points(rationales, limit=4, evidence=evidence)
     if points:
-        paragraphs.append("以下按结论与理由归纳源码注释写明的设计取向：")
+        chapter_no = _int(evidence.get("chapter"))
+        paragraphs.append(f"第{chapter_no or 0}章以下按结论与理由归纳源码注释写明的设计取向：")
         paragraphs.extend(points)
     elif roles:
         top_role = _top_role(roles)

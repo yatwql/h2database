@@ -326,9 +326,9 @@ def _path_block(
         total = sum(len(info.get("paths") or []) for _pkg, info in ctx["pkgs_sorted"])
     dedup = len(paths)
     if dedup > cap:
-        scope_sentence = f"按跳数降序下表最多列出 {cap} 行，其余 {dedup - cap} 条不在表内。"
+        scope_sentence = f"第{cn}章按跳数降序下表最多列出 {cap} 行，其余 {dedup - cap} 条不在表内。"
     else:
-        scope_sentence = f"下表全部列出 {dedup} 行。"
+        scope_sentence = f"第{cn}章下表全部列出 {dedup} 行。"
     intro = (
         f"本章源码清单共记录 {total} 条可解析路径；按入口→落点去重并剔除异常工厂与纯工具类终点后为 {dedup} 条，"
         f"实际列出 {len(shown)} 条。\n{scope_sentence}"
