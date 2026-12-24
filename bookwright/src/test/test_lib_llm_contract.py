@@ -271,6 +271,14 @@ class LedgerTest(FixtureCase):
         self.assertTrue(rows[-1]["accepted"])
         self.assertEqual(rows[-1]["repair_of"], contract.digest("原始提示词"))
 
+    def test_universal_cleanup_rejection_guides_concrete_rewrite(self):
+        contract = self.module("_llm_contract")
+        problems = ["unproven failure-branch cleanup claim: 所有失败路径的统一清理"]
+        self.assertTrue(contract.repair_needed(problems))
+        prompt = contract.repair_prompt("原始提示词", "草稿正文", problems, {})
+        self.assertIn("所有失败路径的统一清理", prompt)
+        self.assertIn("具体的一步", prompt)
+
 
 class ProseContractTest(FixtureCase):
     def test_joined_reference_lists_are_checked_one_reference_at_a_time(self):
