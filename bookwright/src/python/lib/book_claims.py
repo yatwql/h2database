@@ -28,7 +28,7 @@ from collections import Counter
 from lib import _config, _fsutil, _prose_dedupe, _prose_format, _prose_rules, figurequality
 from lib._llm_contract import BOILERPLATE_PATTERNS
 
-READER_MARKER_RE = re.compile(r"<!--\s*generated:|<!--\s*/generated|<!--\s*围栏")
+READER_MARKER_RE = re.compile(r"<!--\s*generated:|<!--\s*/generated|<!--\s*围栏|<!--\s*/?longform:")
 TEMPLATE_LINE_MIN_CHARS = 16
 AGGREGATE_PUBLIC_RE = re.compile(r"(?:本章|全章|全书|清单|合计|总计|共)")
 
@@ -542,6 +542,17 @@ def _check_unbalanced_delimiters(body: str, chapter: str, violations: list[dict]
         if not lines:
             continue
         joined = "".join(lines)
+        tail = joined.rstrip()
+        op_end = re.search(r"[&|=+<>-]$", tail) or re.search(r"(?<![A-Za-z0-9*])\s*!$", tail)
+        if op_end and not tail.startswith(("**", "-", "*")):
+            violations.append(
+                {
+                    "code": "truncated-prose",
+                    "file": chapter,
+                    "message": f"句子截断在运算符或 token 中途：{joined[-80:]}",
+                }
+            )
+            continue
         if not any(mark in joined for mark in "。！？.!?"):
             continue
         if joined.count("（") != joined.count("）") or joined.count("(") != joined.count(")"):

@@ -191,8 +191,13 @@ def _complete_prefix(text: str, limit: int, *, single_paragraph: bool) -> str:
     window = text[:limit]
     boundaries: list[int] = []
     for index, char in enumerate(window):
-        if char in "。！？!?…":
+        if char in "。！？…":
             boundaries.append(index + 1)
+        elif char in "!?":
+            after = index + 1
+            # `!` in `!= 0` is an operator, not a sentence end: only whitespace/end closes.
+            if after >= len(text) or text[after].isspace():
+                boundaries.append(after)
         elif char == ".":
             after = index + 1
             before_ok = index > 0 and not window[index - 1].isspace()

@@ -662,7 +662,7 @@ def flows_section(
     out = [f"## {cn}.{number} 关键流程与协作机制", ""]
     out += [intro, ""] if intro else []
     out += [_subheading(cn, number, 1, "narrative_flow_subhead", "机制综述"), ""]
-    out += ["<!-- longform:flows -->", drafted, "<!-- /longform:flows -->", ""]
+    out += ["<!-- longform:flows -->", "", drafted, "", "<!-- /longform:flows -->", ""]
     out += [_subheading(cn, number, 2, "narrative_flow_evidence_subhead", "调用链与依赖证据"), ""]
     out += mark("flows-evidence", _flow_evidence_lines(cn, evidence))
     out.append("")
@@ -688,7 +688,7 @@ def tradeoffs_section(
     out = [f"## {cn}.{number} 经典设计与权衡", ""]
     out += [intro, ""] if intro else []
     out += [_subheading(cn, number, 1, "narrative_tradeoff_subhead", "设计取舍综述"), ""]
-    out += ["<!-- longform:tradeoffs -->", drafted, "<!-- /longform:tradeoffs -->", ""]
+    out += ["<!-- longform:tradeoffs -->", "", drafted, "", "<!-- /longform:tradeoffs -->", ""]
 
     lines: list[str] = [
         _subheading(cn, number, 2, "narrative_design_evidence_subhead", "核心设计证据"),
@@ -773,7 +773,9 @@ def design_section(
         _subheading(cn, number, 1, "narrative_design_subhead", "证据约束综述"),
         "",
         "<!-- longform:architecture -->",
+        "",
         drafted,
+        "",
         "<!-- /longform:architecture -->",
         "",
     ]

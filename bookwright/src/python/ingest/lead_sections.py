@@ -294,7 +294,7 @@ def type_narrative(pkg: str, classes: list[dict]) -> str:
     lead_names = "、".join(f"`{row['name']}`" for row in classes[:2])
     return (
         f"`{pkg}` 的{kind_text}以 {lead_names} 为先导；"
-        "下表按规模列出候选类型，行数与公开入口数用于安排阅读顺序。"
+        "下表按规模列出核心类型，行数与公开入口数用于安排阅读顺序。"
     )
 
 

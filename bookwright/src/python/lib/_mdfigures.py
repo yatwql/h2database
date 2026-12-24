@@ -44,15 +44,28 @@ OMISSION_MARK = "省略"
 OMISSION_SEP = "、"
 
 
+MARKER_RE = re.compile(
+    r"<!--\s*(?:/?generated[^>]*|/?longform[^>]*|围栏[^>]*|type-index[^>]*|"
+    r"示意[^>]*|源[：:][^>]*|ascii-fallback)\s*-->"
+)
+
+
 def strip_internal_markers(text: str) -> str:
-    """Drop refresh markers, fence ids and generator notes from a reader-facing copy."""
-    return re.sub(
-        r"^[ \t]*<!--\s*(?:/?generated[^>]*|/?longform[^>]*|围栏[^>]*|type-index[^>]*|"
-        r"示意[^>]*|源[：:][^>]*|ascii-fallback)\s*-->[ \t]*\n?",
-        "",
-        text,
-        flags=re.M,
-    )
+    """Drop refresh markers, fence ids and generator notes from a reader-facing copy.
+
+    A marker is stripped wherever it sits, not only at the head of a line: a marker
+    joined to the tail of a prose line (because the drafted paragraph and the closing
+    marker shared a line) still must not reach the reader. A line left empty by a
+    standalone marker is dropped; every other line keeps its place.
+    """
+    kept: list[str] = []
+    for line in text.splitlines():
+        stripped = MARKER_RE.sub("", line)
+        if stripped.strip() == "" and stripped != line:
+            continue
+        kept.append(stripped.rstrip() if stripped != line else line)
+    out = "\n".join(kept)
+    return out + ("\n" if text.endswith("\n") else "")
 
 
 # The one fence that draws a figure: a `text` fence. Ownership (`owned_fence`), the form

@@ -72,7 +72,7 @@ def _replace_marked(text: str, marker_kind: str, draft_lines: list[str]) -> tupl
     ends = [i for i, line in enumerate(lines) if line.strip() == end_mark]
     if len(starts) != 1 or len(ends) != 1 or ends[0] <= starts[0]:
         return None
-    new_lines = lines[: starts[0] + 1] + draft_lines + lines[ends[0] :]
+    new_lines = lines[: starts[0] + 1] + ["", *draft_lines, ""] + lines[ends[0] :]
     return "\n".join(new_lines), "marker"
 
 
