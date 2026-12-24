@@ -443,7 +443,7 @@ def check(task: str, text: str, facts: dict) -> list[str]:
         )
     if not balanced_text(body) or any(
         not balanced_text(sentence)
-        for sentence in re.split(r"[。！？!?；;]", body)
+        for sentence in re.split(r"[。！？；]", body)
         if sentence.strip()
     ):
         problems.append("unbalanced brackets or code spans (truncated fragment)")
