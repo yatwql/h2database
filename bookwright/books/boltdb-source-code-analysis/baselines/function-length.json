@@ -1,0 +1,9 @@
+{
+  "schema": 1,
+  "gate": "function_length",
+  "kind": "counts",
+  "keyed_by": "source-path",
+  "note": "Book-agnostic baseline seeds: each file starts with its envelope and empty data, and its gate records reviewed values later.",
+  "seeded": true,
+  "files": {}
+}

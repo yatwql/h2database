@@ -1,0 +1,9 @@
+{
+  "schema": 1,
+  "gate": "test-redundancy",
+  "kind": "accepted",
+  "keyed_by": "kind::file::case-or-module",
+  "note": "Book-agnostic baseline seeds: each file starts with its envelope and empty data, and its gate records reviewed values later.",
+  "seeded": true,
+  "accepted": []
+}

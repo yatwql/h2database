@@ -1,0 +1,9 @@
+{
+  "schema": 1,
+  "gate": "captions",
+  "kind": "accepted",
+  "keyed_by": "manuscript-path::caption-identity::violation-kind",
+  "note": "Book-agnostic baseline seeds: each file starts with its envelope and empty data, and its gate records reviewed values later.",
+  "seeded": true,
+  "accepted": []
+}

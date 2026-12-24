@@ -1,0 +1,9 @@
+{
+  "schema": 1,
+  "gate": "source_symbol",
+  "kind": "accepted",
+  "keyed_by": "manuscript-path::class::method",
+  "note": "Book-agnostic baseline seeds: each file starts with its envelope and empty data, and its gate records reviewed values later.",
+  "seeded": true,
+  "accepted": []
+}

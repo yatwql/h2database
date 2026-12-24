@@ -1,0 +1,9 @@
+{
+  "schema": 1,
+  "gate": "content-depth",
+  "kind": "accepted",
+  "keyed_by": "free-form key",
+  "note": "Book-agnostic baseline seeds: each file starts with its envelope and empty data, and its gate records reviewed values later.",
+  "seeded": true,
+  "accepted": []
+}

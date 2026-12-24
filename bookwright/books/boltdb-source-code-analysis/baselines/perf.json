@@ -1,0 +1,9 @@
+{
+  "schema": 1,
+  "gate": "perf",
+  "kind": "records",
+  "keyed_by": "step-name",
+  "note": "Book-agnostic baseline seeds: each file starts with its envelope and empty data, and its gate records reviewed values later.",
+  "seeded": true,
+  "steps": {}
+}

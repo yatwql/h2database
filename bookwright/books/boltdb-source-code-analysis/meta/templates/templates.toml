@@ -1,0 +1,104 @@
+# 文体模板：章节骨架的文案。属于「文档」侧：改这里只影响叙述，不影响判定。
+
+map_intro = "第{num}章覆盖 {pkgs} 个包（{sig}）中的 {units} 个核心单元、{lines} 行实现；所在包规模是 `{top}`（{toplines} 行）。"
+
+types_intro = "作为数据结构说明的支撑附录，在 `{top}` 之外本章还有 {others} 个包；下表每包取前 {take} 个类型，按规模降序（第{num}章）。"
+
+types_intro_single = "下表按规模列出 `{top}` 的前 {take} 个类型（第{num}章）。"
+
+api_intro = "把 {pkgcount} 个包的关键入口与源码位置对应起来，共 {rows} 条坐标，行号由脚本核验（第{num}章），供按需跳转核对。"
+
+path_intro = "本章先读 `{top}` 的 {chapter_files} 个源码文件（所在包共 {files} 个生产文件），再看机制叙事里的主调用链，最后按项目内依赖与调用坐标下钻。"
+
+architecture_intro = "如图 {figure} 所示，本章 {pkgs} 个源码包按职责分层，箭头标注包依赖方向，先据此建立第{num}章的系统地图。"
+
+flow_intro = "如图 {figure} 所示，{paths} 条关键调用路径按起止顺序列出，箭头区分可证主干与条件分支，坐标可回查第{num}章源码。"
+
+data_model_intro = "如图 {figure} 所示，{units} 个核心类型按调用协作关系排列，标注规模与公开入口数，帮助定位第{num}章的状态承载者。"
+
+overview_intro = "全书共 {pkgs} 个包、{files} 个文件、{lines} 行实现；下表按重要性列出各包职责与分层角色。"
+
+overview_architecture_intro = "如图 {figure} 所示，全书的 {pkgs} 个源码包按入口、核心与基础分层，箭头标注包依赖方向。"
+
+overview_data_model_intro = "如图 {figure} 所示，全书 {units} 个核心类型按调用协作关系排列，标注规模与公开入口数。"
+
+overview_flow_intro = "如图 {figure} 所示，全书 {paths} 条代表性生产调用路径按起止顺序列出，箭头标注跳数与源码坐标。"
+
+flows_intro = "本节先按机制档案说明组件做什么、数据与控制如何流动、状态在哪里收束，再以 {paths} 条代表性生产调用路径和不变量/失败坐标为据。"
+
+tradeoffs_intro = "第{num}章围绕 {units} 个核心单元与 {deps} 条依赖关系，归纳机制链背后的经典设计选择、约束、代价与适用边界。"
+
+mechanism_overview_intro = "第{num}章先按机制解释 {pkgs} 个包（{sig}）的职责与数据、控制流，再给出不变量、风险与设计取舍；包表、类型表与入口坐标作为支撑附录列在后面。"
+
+deep_dive = [
+    "- `{top}` 占本章 {share}% 的包实现行数，公开单元 {units} 个；入口坐标见 {api_ref}。",
+    "- 第{num}章的 `{top}` 记录项目内依赖 {deps} 个、标准库/第三方导入 {external} 个；反向依赖只按项目内包边统计。",
+    "- 主单元 `{big}` 有 {methods} 个公开入口、调用关联 {degree} 条。",
+]
+
+# 章标题模式：短主题句，不把协作关系拼成长串；占位符来自规划结果。
+chapter_title_unit = "{package}｜{first}：{theme}"
+chapter_title_unit_pair = "{package}｜{first}、{second}：{theme}"
+chapter_title_unit_plain = "{package}：{theme}"
+chapter_title_package = "{scope}：{lead}的{theme}"
+chapter_title_package_plain = "{scope}：{theme}"
+
+# 机制图题与图例模式：图题写主题/结论，不写「展示…」。
+diagram_bridge_lead = "以下三张图共同说明第{num}章的机制骨架与调用路径：先看分层和核心类型，再沿主路径核对条件分支。"
+diagram_layers_title = "模块分层与依赖方向"
+diagram_layers_caption = "标注模块分层与依赖方向"
+diagram_structure_title = "核心类型与协作关系"
+diagram_structure_caption = "梳理核心类型与协作关系"
+diagram_flow_title = "{entry} 主路径与条件分支"
+diagram_flow_caption = "梳理{entry} 主路径与条件分支"
+
+# 章首条目的文案：学习目标、源码围栏导语、术语对照行（占位符是事实，改文案不改占位符）
+goals_package = "说清{scope} `{pkg}` 中本章 {units} 个单元的职责边界（{files} 个文件、{lines} 行实现）"
+goals_type = "说清{scope} `{cls}` 的入口与它在 `{pkg}` 里的位置"
+fence_lead = "先从 `{pkg}` 的 `{cls}` 入口看起："
+
+# 术语对照：一行一个术语，括号里是术语表登记的英文原名
+terms_intro = "第{num}章出现的专业术语与书末术语表的对应关系："
+term_line = "- **{term}**（第{num}章）：详见[术语表](back/glossary.md)对应条目。"
+
+# 整段通稿：手稿里留令牌（{{名称}}），合并时由 lib/_facts.py 用这里的文字回填。
+# 放这里的理由只有一条：换一本书、换一种语言时，这段文字可以整份替换而不动正文。
+
+# 机制叙事小节内的编号子标题与源码摘录导语（角色名跨书通用，措辞可整份改写）。
+narrative_overview_subhead = "机制综述"
+narrative_flow_subhead = "机制综述"
+narrative_flow_evidence_subhead = "调用链与依赖证据"
+narrative_tradeoff_subhead = "设计取舍综述"
+narrative_design_evidence_subhead = "核心设计证据"
+narrative_tradeoff_points_subhead = "权衡与约束要点"
+narrative_design_subhead = "证据约束综述"
+narrative_types_subhead = "核心类型与证据坐标"
+narrative_paths_subhead = "关键协作路径"
+narrative_constraints_subhead = "设计约束与风险要点"
+narrative_excerpt_subhead = "源码摘录"
+narrative_excerpt_lead = "以下摘录对应 `{label}`，用于核对实现与职责摘要是否一致："
+
+# 章末支撑尾节的统一二级标题（小结/延伸思考/检查清单/跨章索引/延展阅读归在其下）。
+support_group = "回顾与导航"
+
+[tokens]
+
+# 致谢里的工具署名：{tool} 与 {tool_zh} 取自 lib/_version.py，书里不写死名字。
+ack_toolchain = """**致工具作者**：本书由 **{tool_zh}**（{tool}）产出。它是一套**通用**的源码分析成书工具链，不是为某一本书写的脚本：先读取被分析的源码树，产出事实清单（包、类型、公开 API、源码坐标、依赖方向），据此生成章节骨架，再渲染为 Markdown、HTML、PDF 与 EPUB；门禁在每一步之后复核图号唯一性、术语表完整性、以及每条源码引用是否仍能回源码核对。工具链本身不认识某一本书——源码树、包前缀、章节映射都取自配置，换一个项目只换配置、不改代码。没有这条流水线，全书数万行内容的一致性与可核验性几乎不可能维持。"""
+
+# 与未来版本的兼容性：{source_upstream} 取自 book.toml [project]，{source_checker} 是工具链自带的坐标核验脚本。
+source_compat = "**与未来版本的兼容性**：{source_upstream} 上游每个小版本可能引入行号偏移、类重命名或方法签名调整。本书附带 `{source_checker}`，可对照新版本源码自动检测过期引用。建议每月或每次升级 {source_upstream} 版本后运行一次。"
+
+# 每章/每篇末尾的术语参考行：10 个文件里逐字重复，只差「本章/本篇」两个字。
+# 措辞属于书，句式属于这本书的套路，所以放模板、正文只留令牌。
+glossary_ref_chapter = "> **术语参考**: 第{num}章涉及的专业术语详见书末[术语表](back/glossary.md)。"
+glossary_ref_part = "> **术语参考**: 本篇涉及的专业术语详见书末[术语表](back/glossary.md)。"
+
+# 阅读指南开篇：讲的是「怎么用这本书」，与具体项目无关；下面的阅读路径图是内容，不进模板。
+reading_guide_open = "本书各章节之间存在前置知识依赖。以下示意图展示了建议的阅读路径："
+
+# 评审者致谢：句式与工具链无关，措辞随书。
+ack_reviewers = "**致评审者**：本书按架构师、文档工程师、源码引用核对者、图书编辑四个视角并行复核，逐行反馈直接作用于源码引用、章节衔接与术语一致性；复核结论以门禁与测试固化，不随正文长期保留。"
+
+# 文末免责声明：措辞属于书，不写进任何脚本。
+disclaimer = "*本书为源码分析文档，不代表被分析项目的官方立场。书中分析基于特定版本源码，可能与您使用的版本存在差异。当本书内容与官方文档冲突时，请以官方文档为准。*"

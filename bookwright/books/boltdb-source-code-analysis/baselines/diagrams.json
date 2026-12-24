@@ -1,0 +1,9 @@
+{
+  "schema": 1,
+  "gate": "ascii",
+  "kind": "accepted",
+  "keyed_by": "file::rule::content-hash",
+  "note": "Book-agnostic baseline seeds: each file starts with its envelope and empty data, and its gate records reviewed values later.",
+  "seeded": true,
+  "accepted": []
+}
