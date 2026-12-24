@@ -281,6 +281,22 @@ class LedgerTest(FixtureCase):
 
 
 class ProseContractTest(FixtureCase):
+    def test_a_negated_universal_cleanup_sentence_is_not_flagged(self):
+        contract = self.module("_llm_contract")
+        text = "各分支各自对应具体步骤的出错处理，不构成对所有失败路径的统一清理断言。"
+        self.assertFalse(
+            any("failure-branch cleanup" in p for p in contract._claim_problems(text, {}))
+        )
+        claim = "所有失败路径的统一清理由单一函数承担。"
+        self.assertTrue(
+            any("failure-branch cleanup" in p for p in contract._claim_problems(claim, {}))
+        )
+
+    def test_a_draft_ending_on_an_operator_is_a_repairable_fragment(self):
+        contract = self.module("_llm_contract")
+        self.assertIn("ends on a dangling operator", contract._fragment_problems("先以 !"))
+        self.assertTrue(contract.repair_needed(["ends on a dangling operator"]))
+
     def test_an_operator_bang_is_not_a_sentence_boundary_when_truncating(self):
         contract = self.module("_llm_contract")
         text = "(p.flags & branchPageFlag) != 0 时递归调用并继续读完以下步骤与边界。"
