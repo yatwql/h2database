@@ -610,16 +610,18 @@ def _map_sections(
             "本章暂无公开类型可列出。",
         ]
     L: list[str] = []
-    L += [
-        f"## {cn}.{map_no} 模块版图",
-        "",
-        tpl(
-            "map_intro",
-            "第{num}章覆盖 {pkgs} 个包（{sig}）、{lines} 行实现；规模居前的是 `{top}`（{toplines} 行）。",
-            **facts_intro,
-        ),
-        "",
-    ]
+    intro = tpl(
+        "map_intro",
+        "第{num}章覆盖 {pkgs} 个包（{sig}）、{lines} 行实现；规模居前的是 `{top}`（{toplines} 行）。",
+        **facts_intro,
+    )
+    scope = source_model.chapter_scope(packages)
+    if scope.get("scoped") and int(scope.get("package_lines") or 0) != int(scope.get("lines") or 0):
+        intro += (
+            f"（{scope['files']} 个文件合计 {int(scope['package_lines']):,} 行，"
+            f"{int(scope['lines']):,} 行为所选单元的声明跨度。）"
+        )
+    L += [f"## {cn}.{map_no} 模块版图", "", intro, ""]
     top_pkg, top_info = pkgs_sorted[0]
     L += [lead_sections.map_narrative(top_pkg, top_info, cn), ""]
     keep = int(_generation().get("max_packages_per_table", 12))

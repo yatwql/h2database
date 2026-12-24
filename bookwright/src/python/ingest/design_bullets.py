@@ -9,6 +9,7 @@ and role selection owned by the fallback module.
 from __future__ import annotations
 
 from ingest.design_fallbacks import _chapter_tag, _int, _top_role
+from lib._clip import clip_complete
 
 FLOWS_INTRO = (
     "本节沿 {paths} 条代表性生产调用路径梳理组件协作，并标注不变量与失败点所在的源码坐标。"
@@ -106,8 +107,24 @@ def _tradeoff_bullets(evidence: dict) -> list[str]:
             f"- **不变量约束**：{tag}共 {len(invariants)} 条，写在 {_anchors(invariants)}，"
             "设计取舍以这些边界为前提。"
         )
+        for row in invariants[:2]:
+            text = " ".join(str(row.get("text") or "").split())
+            anchor = str(row.get("anchor") or "").strip()
+            if text and anchor:
+                lines.append(f"  - `{anchor}`「{clip_complete(text, 100)}」")
     else:
         lines.append(f"- **不变量约束**：{tag}源码清单未记录不变量。")
+    rationales = evidence.get("rationales") or []
+    basis: list[str] = []
+    for row in rationales:
+        text = " ".join(str(row.get("text") or "").split())
+        anchor = str(row.get("anchor") or "").strip()
+        if text and anchor and len(text) >= 8:
+            basis.append(f"`{anchor}`「{clip_complete(text, 110)}」")
+        if len(basis) >= 3:
+            break
+    if basis:
+        lines.append("- **注释级取舍依据**：" + "；".join(basis) + "。")
     if failures:
         lines.append(
             f"- **失败处理**：{tag}共 {len(failures)} 条，位于 {_anchors(failures)}，"
