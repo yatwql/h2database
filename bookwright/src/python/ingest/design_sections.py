@@ -82,12 +82,14 @@ UNKNOWN_CELL = _mdutil.UNKNOWN_CELL
 _STEP_COORD_RE = re.compile(r"[A-Za-z_][\w./-]*\.[A-Za-z0-9_]+:\d+(?:[-–—]\d+)?")
 
 
-def trim_draft_coordinates(text: str, limit_groups: int = 12) -> str:
-    """Keep the overview draft inside the coordinate-density budget.
+def trim_draft_coordinates(
+    text: str, limit_groups: int = 8, limit_inline: int = 20
+) -> str:
+    """Keep a drafted overview inside the coordinate-density budget of its section.
 
-    The mechanism overview cites symbols and coordinates; a draft that repeats every
-    coordinate of the chapter turns the lead section into a citation wall. Only
-    coordinate-only parenthetical groups beyond `limit_groups` are dropped.
+    Coordinate-only parenthetical groups are dropped after `limit_groups` and bare
+    `file:line` citations after `limit_inline`, so a chapter's lead section stops being a
+    citation wall; a citation that is a clause's subject keeps its symbol.
     """
     from lib import _llm_contract
 
@@ -96,21 +98,27 @@ def trim_draft_coordinates(text: str, limit_groups: int = 12) -> str:
         for match in _llm_contract.CITATION_GROUP_RE.finditer(text)
         if _llm_contract._citation_only_group(match.group(1))
     ]
-    if len(groups) <= limit_groups:
-        return text
-    drop = {id(match) for match in groups[limit_groups:]}
-    out: list[str] = []
-    cursor = 0
-    for match in groups:
-        if id(match) not in drop:
-            continue
-        out.append(text[cursor : match.start()])
-        cursor = match.end()
-    out.append(text[cursor:])
-    cleaned = "".join(out)
+    cleaned = text
+    if len(groups) > limit_groups:
+        pieces: list[str] = []
+        cursor = 0
+        for match in groups[limit_groups:]:
+            pieces.append(cleaned[cursor : match.start()])
+            cursor = match.end()
+        pieces.append(cleaned[cursor:])
+        cleaned = "".join(pieces)
+    matches = list(_STEP_COORD_RE.finditer(cleaned))
+    if len(matches) > limit_inline:
+        pieces = []
+        cursor = 0
+        for match in matches[limit_inline:]:
+            pieces.append(cleaned[cursor : match.start()])
+            cursor = match.end()
+        pieces.append(cleaned[cursor:])
+        cleaned = "".join(pieces)
     cleaned = re.sub(r"([、，,；;])\s*(?=[。！？!?])", "", cleaned)
-    cleaned = re.sub(r"[ \t]{2,}", " ", cleaned)
-    return cleaned
+    cleaned = re.sub(r"[（(]\s*[）)]", "", cleaned)
+    return re.sub(r"[ \t]{2,}", " ", cleaned)
 
 
 def dedupe_step_sentences(ctx: dict, text: str) -> str:
