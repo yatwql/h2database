@@ -11,6 +11,7 @@ the provider is absent.
 
 from __future__ import annotations
 
+import re
 from collections.abc import Callable, Mapping
 
 from ingest import (
@@ -43,6 +44,7 @@ from ingest.design_fallbacks import (
 )
 from ingest.outline import core_mechanism_targets, core_mechanism_terms
 from lib import _excerpt, _mdutil
+from lib import _sentences as _sentences_mod
 from lib._lazy import config as _config
 
 
@@ -77,6 +79,37 @@ def _excerpt_lines(
 
 
 UNKNOWN_CELL = _mdutil.UNKNOWN_CELL
+_STEP_COORD_RE = re.compile(r"[A-Za-z_][\w./-]*\.[A-Za-z0-9_]+:\d+(?:[-–—]\d+)?")
+
+
+def dedupe_step_sentences(ctx: dict, text: str) -> str:
+    """Drop sentences that restate a step chain already told in another section.
+
+    Overview, architecture, flows and trade-offs all receive the same mechanism facts;
+    without this the same Commit chain is written four times. A sentence whose coordinate
+    set mostly repeats one already seen (or is a verbatim repeat) is dropped from the
+    later section; the first section keeps the walkthrough. When everything would be
+    dropped the text is returned untouched so an empty draft is never produced.
+    """
+    if not text.strip():
+        return text
+    state = ctx.setdefault("_step_dedupe", {"sentences": set(), "coords": []})
+    kept: list[str] = []
+    for sentence in _sentences_mod.split_sentences(text):
+        key = " ".join(sentence.split())
+        coords = set(_STEP_COORD_RE.findall(sentence))
+        if key in state["sentences"]:
+            continue
+        if len(coords) >= 2 and any(
+            len(coords & prev) >= max(2, int(0.6 * len(coords))) for prev in state["coords"]
+        ):
+            continue
+        if len(coords) >= 2:
+            state["coords"].append(coords)
+        state["sentences"].add(key)
+        kept.append(sentence)
+    out = "".join(item for item in kept if item.strip()).strip()
+    return out if len(out) >= 20 else text
 
 
 def _primary_line(unit: Mapping) -> int:
@@ -705,7 +738,10 @@ def flows_section(
     intro: str = "",
 ) -> list[str]:
     """The `关键流程与协作机制` section: drafted flow narrative plus grounded evidence."""
-    drafted = prose_fn("flows", flows_fallback(evidence), **_prompt_facts(ctx, evidence))
+    fallback = flows_fallback(evidence)
+    drafted = prose_fn("flows", fallback, **_prompt_facts(ctx, evidence))
+    if isinstance(ctx, dict) and drafted.strip() != fallback.strip():
+        drafted = dedupe_step_sentences(ctx, drafted)
     out = [f"## {cn}.{number} 关键流程与协作机制", ""]
     out += [intro, ""] if intro else []
     out += [_subheading(cn, number, 1, "narrative_flow_subhead", "机制综述"), ""]
@@ -731,7 +767,10 @@ def tradeoffs_section(
     intro: str = "",
 ) -> list[str]:
     """The `经典设计与权衡` section: drafted design narrative plus grounded evidence."""
-    drafted = prose_fn("tradeoffs", tradeoffs_fallback(evidence), **summary_facts(ctx, evidence))
+    fallback = tradeoffs_fallback(evidence)
+    drafted = prose_fn("tradeoffs", fallback, **summary_facts(ctx, evidence))
+    if isinstance(ctx, dict) and drafted.strip() != fallback.strip():
+        drafted = dedupe_step_sentences(ctx, drafted)
     out = [f"## {cn}.{number} 经典设计与权衡", ""]
     out += [intro, ""] if intro else []
     out += [_subheading(cn, number, 1, "narrative_tradeoff_subhead", "设计取舍综述"), ""]
@@ -813,7 +852,10 @@ def design_section(
     """The `经典设计与风险要点` section: drafted synthesis plus grounded evidence."""
     heading = f"## {cn}.{number} 经典设计与风险要点"
     facts = summary_facts(ctx, evidence)
-    drafted = prose_fn("architecture", synthesis_fallback(evidence), **facts)
+    fallback = synthesis_fallback(evidence)
+    drafted = prose_fn("architecture", fallback, **facts)
+    if isinstance(ctx, dict) and drafted.strip() != fallback.strip():
+        drafted = dedupe_step_sentences(ctx, drafted)
     out = [
         heading,
         "",

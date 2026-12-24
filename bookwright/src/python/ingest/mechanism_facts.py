@@ -656,7 +656,7 @@ def facts(evidence: Mapping) -> dict[str, str]:
     return payload
 
 
-def _chunked(values: list[str], size: int = 8) -> list[list[str]]:
+def _chunked(values: list[str], size: int = 30) -> list[list[str]]:
     return [values[start : start + size] for start in range(0, len(values), size)]
 
 
