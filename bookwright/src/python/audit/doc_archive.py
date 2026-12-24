@@ -140,6 +140,25 @@ def _version_content_problems(name: str, directory: str, names: dict) -> list[st
     return problems
 
 
+def _index_order_problems(ledger: str, text: str) -> list[str]:
+    """The archive index lists each version once, in ascending version order."""
+    section = re.search(r"^## 归档\n(?:(?!^## ).*\n)*", text, re.M)
+    if not section:
+        return []
+    seen: list[str] = []
+    problems: list[str] = []
+    for match in re.finditer(r"\.\./archive/(v\d+\.\d+)/", section.group(0)):
+        name = match.group(1)
+        if name in seen:
+            problems.append(f"{ledger}.md：归档索引重复列出 {name}")
+        seen.append(name)
+    keys = [tuple(int(part) if part.isdigit() else 0 for part in name.lstrip("v").split(".")) for name in seen]
+    for prev, cur, prev_key, cur_key in zip(seen[:-1], seen[1:], keys[:-1], keys[1:], strict=True):
+        if cur_key < prev_key:
+            problems.append(f"{ledger}.md：归档索引未按版本号升序排列（{cur} 在 {prev} 之后）")
+    return problems
+
+
 def _ledger_problems(ledger: str, docs: str, versions: list[str]) -> list[str]:
     """One live ledger: index links, archived versions it still carries."""
     path = live_path(ledger, docs)
@@ -151,6 +170,7 @@ def _ledger_problems(ledger: str, docs: str, versions: list[str]) -> list[str]:
     for link in links:
         if not os.path.isfile(os.path.normpath(os.path.join(os.path.dirname(path), link))):
             problems.append(f"{ledger}.md：归档索引指向不存在的文件 {link}")
+    problems += _index_order_problems(ledger, text)
     for name in versions:
         expected = archived_names(name.lstrip("v"))[ledger]
         if f"../archive/{name}/{expected}" not in links:
