@@ -683,7 +683,10 @@ def _checklist_sections(
     L += cross_block
     further = number + (2 if cross_block else 1)
     if cross_num and cross_name:
-        reading_line = f"- 第{cn}章延伸阅读：详见第{cross_num}章《{cross_name}》。"
+        reading_line = (
+            f"- 读完第{cn}章后，详见第{cross_num}章《{cross_name}》，"
+            f"对照本章的调用落点查看下一层的实现与边界。"
+        )
     else:
         reading_line = f"- 第{cn}章是本书唯一章节，暂无相邻章节可延伸。"
     L += [
@@ -812,8 +815,8 @@ def _pg_exercises(
         share = round(100 * lines1 / max(1, file_lines))
         rows.append(
             (
-                f"`{first_name}` 有 {lines1:,} 行，占它所在文件 `{file_name}`（{file_lines:,} 行）的 {share}%："
-                f"同文件其余实现承担什么职责？",
+                f"`{first_name}` 的声明跨度 {lines1:,} 行，占它所在文件 `{file_name}`（{file_lines:,} 行）的 {share}%"
+                "（按声明首尾计，不含同学体内章内其他单元的方法）：同文件其余实现承担什么职责？",
                 f"> 提示：对照 {types_ref} 的单元规模，再打开 `{file_name}` 核对同文件其余代码与 `{first_name}` 的分工。",
                 f"> 回顾：{types_ref} 的规模列",
             )

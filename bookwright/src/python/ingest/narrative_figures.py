@@ -67,22 +67,7 @@ def _render_layers(diagram: Mapping, width: int, include_external: bool) -> arch
             for node in nodes
         ]
         lines += _pack_boxes(cards, width)
-    internal = [row for row in (diagram.get("internal_groups") or []) if isinstance(row, Mapping)]
-    if internal:
-        lines.append("")
-        _wrapped(lines, "内部单元分组（按源码文件）：", width)
-        for group in internal:
-            summary = str(group.get("summary") or "").strip()
-            label = str(group.get("label") or "")
-            items = [item for item in (group.get("items") or []) if isinstance(item, Mapping)]
-            if summary:
-                _wrapped(lines, f"  {label}：{summary}", width)
-            if items:
-                cards = [
-                    _card(str(item.get("name") or ""), [str(item.get("detail") or "")], width)
-                    for item in items[:6]
-                ]
-                lines += _pack_boxes(cards, width)
+    # The structure figure carries the per-type cards; repeating them here duplicated its cards.
     edges = [dict(edge) for edge in (diagram.get("edges") or []) if isinstance(edge, Mapping)]
     labels = {
         str(node.get("id") or ""): str(node.get("label") or "")

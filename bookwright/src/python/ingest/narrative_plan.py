@@ -337,7 +337,7 @@ def _structure_edges(
                         "from": f"type:{package}:{caller}",
                         "to": f"type:{package}:{callee}",
                         "kind": "calls",
-                        "label": "字段调用" if related_callee else "调用",
+                        "label": "方法调用",
                         "anchor": anchor,
                     }
             if callee:

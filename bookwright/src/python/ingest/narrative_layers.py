@@ -319,7 +319,7 @@ def _layers_diagram(
             internal_groups(packages[sorted(packages)[0]]) if len(packages) == 1 else []
         ),
         "legend": (
-            ["方框为源码包与内部单元分组，标注文件数、行数与核心单元"]
+            ["方框为源码包，标注文件数、行数与核心单元；类型级分组见结构图"]
             if single
             else [
                 "分组框为职责层",

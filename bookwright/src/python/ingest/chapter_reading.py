@@ -96,7 +96,20 @@ def reading_sections(
         L += [f"第{cn}章跨章衔接详见第{cross_num}章《{cross_name}》。", ""]
 
     if note := design_sections.shared_dependency_note(cn, ctx):
-        return [*L, f"## {cn}.{deps_no} 依赖方向", "", note, ""], deps_no + 1
+        lines = [f"## {cn}.{deps_no} 依赖方向", "", note, ""]
+        for pkg, info in pkgs_sorted:
+            internal_deps = chapter_sections.internal_dependencies(info)
+            external_deps = chapter_sections.external_dependencies(info)
+            if not internal_deps and not external_deps:
+                continue
+            internal_text = "、".join(f"`{d}`" for d in list(internal_deps)[:4]) or "无"
+            external_text = "、".join(f"`{d}`" for d in list(external_deps)[:6]) or "无"
+            lines.append(
+                f"- `{pkg}`：项目内出边 {len(internal_deps)} 条（{internal_text}）；"
+                f"外部导入 {len(external_deps)} 条（{external_text}…）。"
+            )
+        lines.append("")
+        return [*L, *lines], deps_no + 1
     dep_rows = []
     for pkg, info in pkgs_sorted:
         internal_deps = chapter_sections.internal_dependencies(info)

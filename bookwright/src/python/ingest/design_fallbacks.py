@@ -913,18 +913,23 @@ def core_mechanism_section(
     for paragraph in paragraphs:
         out += [paragraph, ""]
     if models:
-
-        def compact_model(model: Mapping) -> list[str]:
-            fields = "；".join(
-                f"`{field['name']}`: {field['type']}"
-                + (f"（`{field['anchor']}`）" if field["anchor"] else "")
-                + (f"，{field['comment']}" if field["comment"] else "")
-                for field in model["fields"]
-            )
-            return [f"`{model['name']}`", f"`{model['anchor']}`", fields]
-
-        model_rows = [compact_model(model) for model in models]
-        out += _chunked_table(["类型", "声明坐标", "字段（名称: 类型，坐标，注释）"], model_rows)
+        model_rows: list[list[str]] = []
+        for model in models:
+            for field in model["fields"]:
+                comment = " ".join(str(field.get("comment") or "").split())
+                model_rows.append(
+                    [
+                        f"`{model['name']}`",
+                        f"`{model['anchor']}`",
+                        f"`{field['name']}`",
+                        f"`{field['type']}`" if field["type"] else "—",
+                        f"`{field['anchor']}`" if field["anchor"] else "—",
+                        comment[:60] or "—",
+                    ]
+                )
+        out += _chunked_table(
+            ["类型", "声明坐标", "字段", "类型", "字段坐标", "注释摘要"], model_rows
+        )
     if rows:
         out += _chunked_table(
             ["机制", "坐标", "事实"],
