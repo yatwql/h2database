@@ -9,6 +9,8 @@
 
 ## [0.10-dev]
 
+- **单章重建缺陷修正**：`lib/_sentences.sentence_split_re` 的拉丁句末 `.` `!` `?` 只在后接空白或文末时切句，不再把 `_assert(!tx.managed` 内的 `!` 当句末（rf-473）；评审回稿无法读成 findings 数组时按同上下文有界重问一次并记账 `repair_of`（`review_paragraph.findings_with_repair`，接入单章评审与长文评审路径）；补句切分与回稿修复回归。
+
 - **归档索引数值排序**：`## 归档` 索引按版本号数值升序排列并去重，`audit/doc_archive.py` 增加顺序与重复判据，补回归测试。
 
 - **测试隔离与书籍基线**：工具链测试对活动书的后缀/任务契约/自源码树判定改为显式桩；记录 boltdb 书首份构建产物基线。
