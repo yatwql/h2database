@@ -989,6 +989,16 @@ class RationaleBulletTest(unittest.TestCase):
         self.assertIn("You must commit or rollback", joined)
 
 
+class DraftCoordinateTrimTest(unittest.TestCase):
+    def test_an_overview_draft_keeps_only_the_budgeted_coordinate_groups(self):
+        from ingest import design_sections
+
+        text = "总览。" + " ".join(f"（tx.go:{index}）" for index in range(40)) + "完。"
+        trimmed = design_sections.trim_draft_coordinates(text, limit_groups=12)
+        self.assertLessEqual(trimmed.count("（tx.go:"), 12)
+        self.assertIn("总览。", trimmed)
+
+
 class StepDedupeTest(unittest.TestCase):
     def test_a_repeated_step_chain_is_dropped_from_the_second_section(self):
         from ingest import design_sections
