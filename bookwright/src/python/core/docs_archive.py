@@ -344,11 +344,17 @@ def _refresh_indexes(plan: ArchivePlan) -> None:
         archived = sorted(os.listdir(os.path.join(plan.docs, "archive")))
     except OSError as exc:
         raise ArchiveError(f"无法读取归档目录：{exc}") from exc
-    versions = [
-        name
-        for name in archived
-        if os.path.isdir(os.path.join(plan.docs, "archive", name)) and VERSION_DIR_RE.match(name)
-    ]
+    versions = sorted(
+        (
+            name
+            for name in archived
+            if os.path.isdir(os.path.join(plan.docs, "archive", name))
+            and VERSION_DIR_RE.match(name)
+        ),
+        key=lambda name: tuple(
+            int(part) if part.isdigit() else 0 for part in name.lstrip("v").split(".")
+        ),
+    )
     # Each ledger indexes its own archived file: a changelog entry under the finding
     # ledger points at a file that ledger never wrote, which is what the archive gate
     # reports as a missing index line.
