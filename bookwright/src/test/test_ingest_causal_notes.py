@@ -30,7 +30,7 @@ class CausalNotesTest(unittest.TestCase):
             "  if tx.strict {\n"
             "    ch := tx.Check()\n"
             "    err := <-ch\n"
-            "    if err != nil { panic(\"check fail\") }\n"
+            '    if err != nil { panic("check fail") }\n'
             "  }\n"
             "  // Write meta to disk.\n"
             "  if err := tx.writeMeta(); err != nil { tx.rollback(); return err }\n"
@@ -151,15 +151,12 @@ class CausalNotesTest(unittest.TestCase):
             [{"kind": "comment", "text": text, "rel": "tx.go", "line": 372}], limit=4
         )
         self.assertEqual(len(points), 1)
-        self.assertIn("约束→取舍→代价", points[0])
-        self.assertIn("It can be safely run concurrently on a writable transaction.", points[0])
-        self.assertIn("However, this incurs a high cost", points[0])
-        self.assertLess(
-            points[0].index("It can be safely"),
-            points[0].index("However, this incurs a high cost"),
-        )
-        self.assertNotIn("约束是并发读写期间结果仍须稳定", points[0])
-
+        self.assertIn("取舍结论", points[0])
+        self.assertIn("结论：写事务上可并发执行该检查", points[0])
+        self.assertIn("理由：", points[0])
+        self.assertIn("大库或子桶很多时会因缓存产生较高开销", points[0])
+        self.assertNotIn("约束→取舍→代价", points[0])
+        self.assertNotIn("However, this incurs a high cost", points[0])
 
 
 if __name__ == "__main__":

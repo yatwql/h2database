@@ -304,6 +304,44 @@ class CrossChapterReferenceTest(SectionsCase):
         self.assertIn("延展阅读", text)
 
 
+class SummaryAndExerciseTest(SectionsCase):
+    def render(self, packages: dict) -> str:
+        return self.chapters.render_chapter(
+            {"file": "ch1-test.md", "source_lines": 80, "packages": packages}
+        )
+
+    def test_summary_names_core_units_and_main_mechanism(self):
+        packages = {"org.example": package(80)}
+        packages["org.example"]["paths"] = [
+            {
+                "entry": "Widget0.run",
+                "entry_rel": "org/example/Widget0.java",
+                "entry_line": 8,
+                "sink": "Widget0.render",
+                "sink_rel": "org/example/Widget0.java",
+                "sink_line": 20,
+                "hops": 1,
+                "steps": [],
+            }
+        ]
+        text = self.render(packages)
+        summary = text.split("### 1.13.1 本章小结", 1)[1]
+        self.assertIn("核心单元包括 `Widget0`", summary)
+        self.assertIn("主路径围绕机制", summary)
+
+    def test_one_line_zero_entry_declarations_do_not_become_exercises(self):
+        import importlib
+
+        sections = importlib.import_module("ingest.chapter_sections")
+        info = {
+            "key_classes": [
+                {"name": "Tiny", "kind": "type", "lines": 1, "api": [], "api_lines": {}},
+                {"name": "Substantive", "kind": "type", "lines": 12, "api": [], "api_lines": {}},
+            ]
+        }
+        self.assertEqual([u["name"] for u in sections._zero_entry_units(info)], ["Substantive"])
+
+
 class ExcerptDedupeTest(SectionsCase):
     def test_same_source_excerpt_is_fenced_once_per_chapter(self):
         ctx: dict = {}
@@ -370,6 +408,22 @@ class ApiSectionTest(SectionsCase):
             self.assertIn(f"`Widget{row}`", text)
             self.assertIn(f"org/example/Widget{row}.java:{row + 1}", text)
 
+    def test_surface_coordinate_table_carries_a_concise_purpose(self):
+        package_info = package(80)
+        package_info["api_surface"] = [
+            {
+                "unit": "Widget0",
+                "api": "call0",
+                "kind": "method",
+                "rel": "org/example/Widget0.java",
+                "line": 1,
+                "summary": "Computes the widget value.",
+            }
+        ]
+        text = self.api_text({"org.example": package_info})
+        self.assertIn("| 入口 | 源码坐标 | 职责/用途 |", text)
+        self.assertIn("Computes the widget value", text)
+
     def test_capped_surface_coordinate_table_lists_remaining_entries(self):
         package_info = package(80)
         package_info["api_surface"] = [
@@ -408,8 +462,8 @@ class ApiSectionTest(SectionsCase):
             packages[pkg] = info
         text = self.api_text(packages)
         self.assertNotIn("包内排名", text)
-        self.assertEqual(text.count("本章候选单元排名第 1"), 2)
-        self.assertEqual(text.count("本章候选单元排名第 2"), 2)
+        self.assertEqual(text.count("本章规模第 1"), 2)
+        self.assertEqual(text.count("本章规模第 2"), 2)
         self.assertNotIn("职责见 §", text)
         self.assertNotIn("transaction on。", text)
 

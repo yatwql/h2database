@@ -670,9 +670,7 @@ class MechanismFactContractRegressionTest(unittest.TestCase):
         analysis = dossier.analyze_body(body, "store.go:10")
         plan = dossier.call_plan_steps(body, limit=8)
         calls = [
-            row["call"]
-            for row in (analysis["main"] + analysis["conditional"])
-            if row.get("call")
+            row["call"] for row in (analysis["main"] + analysis["conditional"]) if row.get("call")
         ]
         for type_name in ("int64", "unsafe.Pointer", "uint32"):
             self.assertNotIn(type_name, calls)
@@ -682,7 +680,13 @@ class MechanismFactContractRegressionTest(unittest.TestCase):
         )
         sites, _nested = dossier.branch_sites(analysis)
         self.assertFalse([site for site in sites if site["condition"].startswith("for ")])
-        rows = facts.core_evidence_rows({"core_mechanisms": [{"symbol": "Store.flush", "anchor": "store.go:10", "body_analysis": analysis}]})
+        rows = facts.core_evidence_rows(
+            {
+                "core_mechanisms": [
+                    {"symbol": "Store.flush", "anchor": "store.go:10", "body_analysis": analysis}
+                ]
+            }
+        )
         section = "\n".join(f"{label} {kind} {detail}" for label, _anchor, kind, detail in rows)
         self.assertIn("循环", section)
         self.assertNotIn("条件 `for ", section)
@@ -747,6 +751,222 @@ class MechanismFactContractRegressionTest(unittest.TestCase):
         self.assertEqual(defects.repeated_pointer_clauses(combined), 0)
         self.assertEqual(defects.phase_flow_conflicts(combined), 0)
 
+    def test_required_facts_align_with_prompt_fact_payload(self):
+        dossier = importlib.import_module("ingest.mechanism_dossier")
+        facts = importlib.import_module("ingest.mechanism_facts")
+        body = (
+            "func (tx *Tx) Commit() error {\n"
+            "  tx.meta = nil\n"
+            "  if err != nil { tx.rollback(); return err }\n"
+            "  tx.close()\n"
+            "  return nil\n"
+            "}\n"
+        )
+        analysis = dossier.analyze_body(body, "tx.go:144")
+        evidence = {
+            "mechanisms": [
+                {"entry": "Commit", "entry_anchor": "tx.go:144", "body_analysis": analysis}
+            ],
+            "symbols": ["Commit"],
+            "anchors": ["tx.go:144"],
+        }
+        payload = facts.facts(evidence)
+        required = [item for item in payload["required_facts"].split("、") if item]
+        self.assertTrue(required)
+        corpus = "\n".join(
+            [value for key, value in payload.items() if key != "required_facts"]
+            + ["、".join(evidence["symbols"]), "、".join(evidence["anchors"])]
+        )
+        for token in required:
+            self.assertIn(token, corpus)
+
+    def test_argument_calls_and_main_free_keep_separate_labels(self):
+        dossier = importlib.import_module("ingest.mechanism_dossier")
+        facts = importlib.import_module("ingest.mechanism_facts")
+        body = (
+            "func (tx *Tx) Commit() error {\n"
+            "  tx.db.freelist.free(tx.meta.txid, tx.db.page(tx.meta.freelist))\n"
+            "  p, err := tx.allocate((tx.db.freelist.size() / tx.db.pageSize) + 1)\n"
+            "  return err\n"
+            "}\n"
+        )
+        analysis = dossier.analyze_body(body, "tx.go:144")
+        rows = facts.core_evidence_rows(
+            {
+                "mechanisms": [
+                    {"entry": "Commit", "entry_anchor": "tx.go:144", "body_analysis": analysis}
+                ]
+            }
+        )
+        order = next(detail for _label, _anchor, kind, detail in rows if kind == "源码顺序")
+        self.assertIn("[实参求值] `tx.db.page`", order)
+        self.assertIn("[主干] `tx.db.freelist.free`", order)
+        self.assertIn("[实参求值] `tx.db.freelist.size`", order)
+        self.assertNotIn("[清理] `tx.db.freelist.free`", order)
+
+    def test_comment_note_anchor_points_at_the_comment_line(self):
+        dossier = importlib.import_module("ingest.mechanism_dossier")
+        body = (
+            "func (tx *Tx) Commit() error {\n"
+            "  // Rebalance nodes which have had deletions.\n"
+            "  var start = time.Now()\n"
+            "  tx.root.rebalance()\n"
+            "  return nil\n"
+            "}\n"
+        )
+        analysis = dossier.analyze_body(body, "tx.go:150")
+        row = next(row for row in analysis["main"] if row.get("call") == "tx.root.rebalance")
+        self.assertEqual(row.get("note"), "Rebalance nodes which have had deletions.")
+        self.assertEqual(row.get("note_anchor"), "tx.go:151")
+        self.assertEqual(row.get("anchor"), "tx.go:153")
+
+    def test_close_lifecycle_keeps_sampling_before_unlock_and_clear(self):
+        dossier = importlib.import_module("ingest.mechanism_dossier")
+        rationale = importlib.import_module("ingest.design_rationale")
+        body = (
+            "func (tx *Tx) close() {\n"
+            "  if tx.writable {\n"
+            "    free := tx.db.freelist.free_count()\n"
+            "    tx.db.rwtx = nil\n"
+            "    tx.db.rwlock.Unlock()\n"
+            "    tx.db.statlock.Lock()\n"
+            "    tx.db.stats.TxStats.add(&tx.stats)\n"
+            "    tx.db.statlock.Unlock()\n"
+            "  } else {\n"
+            "    tx.db.removeTx(tx)\n"
+            "  }\n"
+            "  tx.db = nil\n"
+            "  tx.pages = nil\n"
+            "}\n"
+        )
+        evidence = {
+            "core_mechanisms": [
+                {
+                    "symbol": "Tx.close",
+                    "anchor": "tx.go:260",
+                    "body_analysis": dossier.analyze_body(body, "tx.go:260"),
+                }
+            ]
+        }
+        joined = "\n".join(rationale.close_lifecycle_notes(evidence))
+        order = [
+            joined.index("free_count"),
+            joined.index("tx.db.rwtx = nil"),
+            joined.index("rwlock.Unlock"),
+            joined.index("statlock.Lock"),
+            joined.index("TxStats.add"),
+            joined.index("收尾清空 `tx.db`"),
+        ]
+        self.assertEqual(order, sorted(order))
+        self.assertIn("清空", joined)
+
+    def test_lifecycle_notes_explain_managed_cache_and_locks(self):
+        dossier = importlib.import_module("ingest.mechanism_dossier")
+        rationale = importlib.import_module("ingest.design_rationale")
+        commit = (
+            "func (tx *Tx) Commit() error {\n"
+            '  _assert(!tx.managed, "managed tx commit not allowed")\n'
+            "  return nil\n"
+            "}\n"
+        )
+        page = (
+            "func (tx *Tx) page(id pgid) *page {\n"
+            "  if tx.pages != nil { return tx.pages[id] }\n"
+            "  return tx.db.page(id)\n"
+            "}\n"
+        )
+        close = (
+            "func (tx *Tx) close() {\n"
+            "  if tx.writable { tx.db.rwlock.Unlock() } else { tx.db.removeTx(tx) }\n"
+            "}\n"
+        )
+        remove = "func (db *DB) removeTx(tx *Tx) {\n  db.mmaplock.RUnlock()\n}\n"
+        evidence = {
+            "data_models": [
+                {
+                    "name": "Tx",
+                    "fields": [
+                        {"name": "managed", "anchor": "tx.go:26"},
+                        {"name": "pages", "type": "map[pgid]*page", "anchor": "tx.go:30"},
+                    ],
+                }
+            ],
+            "core_mechanisms": [
+                {
+                    "symbol": "Tx.Commit",
+                    "anchor": "tx.go:144",
+                    "body_analysis": dossier.analyze_body(commit, "tx.go:144"),
+                },
+                {
+                    "symbol": "Tx.page",
+                    "anchor": "tx.go:571",
+                    "body_analysis": dossier.analyze_body(page, "tx.go:571"),
+                },
+                {
+                    "symbol": "Tx.close",
+                    "anchor": "tx.go:260",
+                    "body_analysis": dossier.analyze_body(close, "tx.go:260"),
+                },
+                {
+                    "symbol": "DB.removeTx",
+                    "anchor": "db.go:545",
+                    "body_analysis": dossier.analyze_body(remove, "db.go:545"),
+                },
+            ],
+        }
+        notes = "\n".join(rationale.lifecycle_and_read_path_notes(evidence))
+        self.assertIn("受管标记", notes)
+        self.assertIn("`managed`", notes)
+        self.assertIn("脏页缓存", notes)
+        self.assertIn("条件 `tx.pages != nil`", notes)
+        self.assertIn("tx.db.page", notes)
+        self.assertIn("rwlock.Unlock", notes)
+        self.assertIn("mmaplock.RUnlock", notes)
+
+    def test_path_table_marks_intermediate_call_site_not_declaration(self):
+        risks = importlib.import_module("ingest.risk_sections")
+        rows = risks.path_rows(
+            [
+                (
+                    "bolt",
+                    {
+                        "paths": [
+                            {
+                                "entry": "CopyFile",
+                                "entry_rel": "tx.go",
+                                "entry_line": 355,
+                                "sink": "Tx.Size",
+                                "sink_rel": "tx.go",
+                                "sink_line": 75,
+                                "hops": 3,
+                                "steps": [
+                                    {
+                                        "call": "Tx.Copy",
+                                        "rel": "tx.go",
+                                        "line": 361,
+                                        "decl_rel": "tx.go",
+                                        "decl_line": 297,
+                                    },
+                                    {
+                                        "call": "Tx.WriteTo",
+                                        "rel": "tx.go",
+                                        "line": 298,
+                                        "decl_rel": "tx.go",
+                                        "decl_line": 304,
+                                    },
+                                ],
+                            }
+                        ]
+                    },
+                )
+            ]
+        )
+        self.assertEqual(len(rows), 1)
+        self.assertIn("Tx.Copy", rows[0][5])
+        self.assertIn("`tx.go:361`", rows[0][5])
+        self.assertIn("`tx.go:298`", rows[0][5])
+        self.assertNotIn("tx.go:297", rows[0][5])
+
     def test_stale_only_first_comment_is_reconciled_with_actual_collection(self):
         causal = importlib.import_module("ingest.design_causal")
         producer = (
@@ -768,7 +988,7 @@ class MechanismFactContractRegressionTest(unittest.TestCase):
             "      errs = append(errs, err.Error())\n"
             "    }\n"
             "    if len(errs) > 0 {\n"
-            "      panic(\"check fail: \" + strings.Join(errs, \"\\n\"))\n"
+            '      panic("check fail: " + strings.Join(errs, "\\n"))\n'
             "    }\n"
             "  }\n"
             "  return nil\n"

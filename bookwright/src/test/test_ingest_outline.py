@@ -136,6 +136,7 @@ class OutlineTest(unittest.TestCase):
                         "rel": "bolt/db.go",
                         "api": ["Open"],
                         "api_lines": {"Open": 10},
+                        "api_summaries": {"Open": "Open prepares the store."},
                     },
                     {
                         "name": "Tx",
@@ -188,6 +189,7 @@ class OutlineTest(unittest.TestCase):
                         "rel": "pkg/db.go",
                         "api": ["Open"],
                         "api_lines": {"Open": 10},
+                        "api_summaries": {"Open": "Open prepares the store."},
                     },
                     {
                         "name": "helper",
@@ -222,6 +224,7 @@ class OutlineTest(unittest.TestCase):
             [(row["unit"], row["api"], row["rel"], row["line"]) for row in entry["api_surface"]],
             [("DB", "Open", "pkg/db.go", 10)],
         )
+        self.assertEqual(entry["api_surface"][0]["summary"], "Open prepares the store.")
         self.assertEqual(
             [(row["unit"], row["rel"], row["line"]) for row in entry["unit_surface"]],
             [("DB", "pkg/db.go", 10)],
@@ -353,6 +356,7 @@ class OutlineTest(unittest.TestCase):
                         "rel": "bolt/db.go",
                         "api": ["Open"],
                         "api_lines": {"Open": 10},
+                        "api_summaries": {"Open": "Open prepares the store."},
                     },
                     {
                         "name": "Tx",

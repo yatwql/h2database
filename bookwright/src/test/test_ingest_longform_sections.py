@@ -771,12 +771,13 @@ class CausalNarrativeTest(unittest.TestCase):
             ],
         }
         narrative = self.fallbacks.tradeoffs_fallback(evidence)
-        self.assertIn("约束→取舍→代价", narrative)
+        self.assertIn("取舍结论", narrative)
         self.assertIn("engine.go:24", narrative)
-        self.assertIn("overestimate", narrative)
-        self.assertIn("代价/收益：「This will overestimate", narrative)
+        self.assertIn("结论：按偏大的上界估算", narrative)
+        self.assertIn("理由：高估只会多占一些空间", narrative)
         self.assertIn("engine.go:36", narrative)
         self.assertIn("约束注释", narrative)
+        self.assertNotIn("约束→取舍→代价", narrative)
         self.assertNotIn("取舍是把释放动作提前到读取之前", narrative)
         self.assertNotIn("Clear out the page cache early.」。取", narrative)
 
@@ -850,7 +851,7 @@ class CausalNarrativeTest(unittest.TestCase):
             ],
         }
         narrative = self.fallbacks.tradeoffs_fallback(evidence)
-        self.assertIn("约束→取舍→代价", narrative)
+        self.assertNotIn("约束→取舍→代价", narrative)
         self.assertIn("约束与失败边界", narrative)
         self.assertNotIn("约束侧记录", narrative)
         self.assertNotIn("IMPORTANT", narrative)

@@ -233,6 +233,44 @@ class LedgerTest(FixtureCase):
         linked = next(row for row in book_rows if row.get("repair_of"))
         self.assertEqual(linked["repair_of"], contract.digest("原始提示词"))
 
+    def test_real_rejections_are_repaired_once_with_prompt_guidance(self):
+        contract = self.module("_llm_contract")
+        facts = {
+            "symbols": "Engine.Start",
+            "anchors": "src/Engine.java:8",
+            "excerpts": "func (e *Engine) Start() { e.verify() }",
+            "required_facts": "Engine.Start、Engine.verify",
+            "counts": "paths=2；mechanisms=1；units=3；packages=2",
+        }
+        bad = (
+            "Engine.Start 在 src/Engine.java:8 打开入口，随后进入 12 个阶段并继续处理请求与状态。"
+            " 这段草稿没有写出必含的校验入口。"
+        )
+        problems = contract.check("section", bad, facts)
+        self.assertTrue(any("numbers absent from the facts" in p for p in problems), problems)
+        self.assertTrue(any("missing required mechanism facts" in p for p in problems), problems)
+        self.assertTrue(contract.repair_needed(problems))
+        fixed = (
+            "Engine.Start 在 src/Engine.java:8 打开入口，随后调用 Engine.verify 校验状态，"
+            "并在失败分支返回错误前完成收尾。"
+        )
+        seen: list[str] = []
+
+        def complete(prompt: str) -> str:
+            seen.append(prompt)
+            return fixed
+
+        ledger = os.path.join(self.root, "data", "tmp", "repair-real-ledger.jsonl")
+        with contract._runscope.environment(ledger=ledger):
+            repaired = contract.repair_draft(complete, "section", "原始提示词", bad, facts)
+            rows = contract._runscope.read_ledger(ledger)
+        self.assertEqual(len(seen), 1)
+        self.assertIn("只使用给定事实中已经出现的数字", seen[0])
+        self.assertIn("Engine.Start、Engine.verify", seen[0])
+        self.assertEqual(repaired, contract.clean_reply(fixed, "section", facts))
+        self.assertTrue(rows[-1]["accepted"])
+        self.assertEqual(rows[-1]["repair_of"], contract.digest("原始提示词"))
+
 
 class ProseContractTest(FixtureCase):
     def test_joined_reference_lists_are_checked_one_reference_at_a_time(self):

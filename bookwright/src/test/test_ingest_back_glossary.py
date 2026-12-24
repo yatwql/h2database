@@ -258,6 +258,26 @@ class BackGlossaryTest(unittest.TestCase):
         self.assertNotIn("`NewMain` 是 `NewMain` 的公开入口", definition)
         self.assertIn("公开入口", definition)
 
+    def test_api_entry_definition_carries_source_summary_duty(self):
+        with open(self.ch1, "a", encoding="utf-8") as fh:
+            fh.write("\n`Engine.start`\n")
+        outline = _outline()
+        outline["chapters"][0]["packages"]["org.example"]["key_classes"][0].update(
+            {
+                "api": ["start"],
+                "api_lines": {"start": 12},
+                "api_summaries": {"start": "Starts the engine loop."},
+            }
+        )
+        with open(
+            os.path.join(self.root, "data", "state", "outline.json"), "w", encoding="utf-8"
+        ) as fh:
+            json.dump(outline, fh, ensure_ascii=False)
+        self.mod.write_glossary()
+        text = open(self.glossary, encoding="utf-8").read()
+        self.assertIn("Engine.start", text)
+        self.assertIn("职责：Starts the engine loop", text)
+
     def test_empty_outline_leaves_existing_skeleton_untouched(self):
         with open(self.glossary, "w", encoding="utf-8") as fh:
             fh.write("# 术语表\n\n## A\n")

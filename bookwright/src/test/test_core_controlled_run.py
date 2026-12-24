@@ -734,6 +734,72 @@ class BatchSuccessTest(ControlledBase):
         self.assertEqual(summary["passed"], 11)
         self.assertFalse(summary["all_ok"])
 
+    def test_acceptance_summary_and_failures_cover_every_criterion(self) -> None:
+        module = _fixture.load_module(self.root, "controlled_run", sub="core")
+        self.assertEqual(
+            module.ACCEPTANCE_KEYS,
+            (
+                "zero_rejected_drafts",
+                "gates_12_of_12",
+                "scope_clean",
+                "review_packet_complete",
+                "zero_refusals",
+            ),
+        )
+        ledger = {
+            "rejected_drafts": 0,
+            "refusals": 0,
+        }
+        gates = {"all_ok": True, "passed": 12, "expected": 12}
+        acceptance = module.acceptance_summary(ledger, gates, [], True)
+        self.assertTrue(all(acceptance[key] for key in module.ACCEPTANCE_KEYS))
+        self.assertEqual(module.acceptance_failures(acceptance, ledger, gates), [])
+        broken = module.acceptance_summary(
+            {"rejected_drafts": 2, "refusals": 1},
+            {"all_ok": False, "passed": 11, "expected": 12},
+            ["ch2-test.md"],
+            False,
+        )
+        failures = " ".join(
+            module.acceptance_failures(
+                broken,
+                {"rejected_drafts": 2, "refusals": 1},
+                {"all_ok": False, "passed": 11, "expected": 12},
+            )
+        )
+        for token in (
+            "rejected drafts",
+            "benchmark gates 11/12",
+            "chapter scope changed",
+            "review packet is missing",
+            "budget/scope refusals",
+        ):
+            self.assertIn(token, failures)
+
+    def test_plan_148_and_149_acceptance_bindings_match_the_contract(self) -> None:
+        import os
+
+        root = _fixture.TOOLCHAIN_ROOT
+        quality = open(
+            os.path.join(root, "docs", "plan", "review-quality-loop", "plan.md"),
+            encoding="utf-8",
+        ).read()
+        cost = open(
+            os.path.join(root, "docs", "plan", "cost-scale", "plan.md"),
+            encoding="utf-8",
+        ).read()
+        for phrase in ("≥80/100", "无维度 <2", "架构/覆盖/样板均 ≥3", "64.2", "acceptance"):
+            self.assertIn(phrase, quality)
+        for phrase in (
+            "provider",
+            "model",
+            "display_currency",
+            "未定价",
+            "≤ 整书成本 × 1/4",
+            "quarter_bound",
+        ):
+            self.assertIn(phrase, cost)
+
     def test_verdict_lines_are_recognized_by_run_long_status(self) -> None:
         import contextlib
         import io

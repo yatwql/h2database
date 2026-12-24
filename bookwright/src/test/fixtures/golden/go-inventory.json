@@ -46,6 +46,9 @@
      "api_lines": {
       "Fail": 19
      },
+     "api_summaries": {
+      "Fail": "Widget must never be nil."
+     },
      "file": "widget.go",
      "kind": "function",
      "line": 19,

@@ -275,9 +275,26 @@ class CoreMethodDemandTest(unittest.TestCase):
         }
         required = write_checks.core_method_demand(packages)
         covered, total, _missing = write_checks.mechanism_depth(
-            "Commit 先写入状态，再提交。", required
+            "Commit 先写入 `tx.meta` = nil，再在 `err != nil` 时回滚。", required
         )
         self.assertEqual((covered, total), (1, 1))
+        vague, _total, _methods = write_checks.mechanism_depth(
+            "Commit 状态 分支 步骤 提交。", required
+        )
+        self.assertEqual(vague, 0)
+        details = write_checks.mechanism_depth_details(
+            "Commit 条件 `err != nil` 成立时回滚，随后写入 `tx.meta` = nil。", required
+        )
+        self.assertEqual(details["state"], ["Commit"])
+        self.assertEqual(details["branch"], ["Commit"])
+        self.assertEqual(details["step"], ["Commit"])
+        entry_covered, entry_total = write_checks.mechanism_entry_coverage(
+            "| 表格 | Commit |\n\nCommit 先写入 `tx.meta` = nil，再在条件 `err != nil` 时回滚。",
+            ["Commit"],
+        )
+        self.assertEqual((entry_covered, entry_total), (1, 1))
+        table_only = write_checks.mechanism_entry_coverage("| 表格 | Commit |\n", ["Commit"])
+        self.assertEqual(table_only, (0, 1))
 
 
 if __name__ == "__main__":

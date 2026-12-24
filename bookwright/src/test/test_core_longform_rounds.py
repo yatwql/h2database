@@ -235,10 +235,13 @@ class LongformRoundsTest(unittest.TestCase):
             "--rounds",
             "1",
             "--json",
-            replies=[_draft("org/example/core/Engine.java:999")],
+            replies=[
+                _draft("org/example/core/Engine.java:999"),
+                _draft("org/example/core/Engine.java:999"),
+            ],
         )
         self.assertEqual(code, 0, out[-400:])
-        self.assertEqual(len(calls), 1)
+        self.assertEqual(len(calls), 2)
         report = self.read_report()
         self.assertEqual(json.loads(out), report)
         self.assertEqual(report["counts"]["draft_calls"], 1)
@@ -255,6 +258,28 @@ class LongformRoundsTest(unittest.TestCase):
         self.assertFalse(self.ledger()[-1]["accepted"])
         self.assertEqual(_fixture.digest(self.ch1), before)
         self.assertTrue(report["read_only"])
+
+    def test_invented_number_draft_is_repaired_once_before_acceptance(self):
+        invented = _draft().replace("依据", "共经历 9999 个阶段，依据", 1)
+        code, out, err, calls = self.run_rounds(
+            "--chapter",
+            "ch1-test.md",
+            "--section",
+            "architecture",
+            "--rounds",
+            "1",
+            "--json",
+            replies=[invented, _draft(), _reply([]), _reply([]), _reply([])],
+        )
+        self.assertEqual(code, 0, err or out[-300:])
+        self.assertEqual(len(calls), 5)
+        self.assertIn("只使用给定事实中已经出现的数字", calls[1]["prompt"])
+        report = self.read_report()
+        self.assertEqual(report["tasks"][0]["status"], "accepted")
+        linked = [row for row in self.ledger() if row.get("repair_of")]
+        self.assertEqual(len(linked), 1)
+        self.assertTrue(linked[0]["accepted"])
+        self.assertEqual(linked[0]["repair_of"], self.mod._llm_contract.digest(calls[0]["prompt"]))
 
     def test_contract_repair_records_the_original_prompt_digest(self):
         dangling = _draft().rstrip("。") + "，"
@@ -551,7 +576,10 @@ class LongformRoundsTest(unittest.TestCase):
                 "1",
                 "--apply",
                 "--json",
-                replies=[_draft("org/example/core/Engine.java:999")],
+                replies=[
+                    _draft("org/example/core/Engine.java:999"),
+                    _draft("org/example/core/Engine.java:999"),
+                ],
             )
         self.assertEqual(code, 0)
         report = self.read_report()

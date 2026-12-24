@@ -77,5 +77,23 @@ class CrossTitleTest(unittest.TestCase):
         self.assertEqual(self.body._cross_title([(1, "一"), (2, "二")], 9), "一")
 
 
+class GeneratedDefectsPrewriteTest(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.root = _fixture.build_book(self.tmp.name)
+        self.chapters = _fixture.load_module(self.root, "chapters")
+
+    def test_prewrite_validation_uses_the_shared_defect_contract(self):
+        bad = "读取字段 `a`、`b`、`c`（共 6 个）。源码注释写明「截断。\n"
+        defects = self.chapters.generated_defects({"file": "ch1-test.md", "packages": {}}, bad)
+        self.assertIn("field_count_mismatches", defects)
+        self.assertIn("unclosed_quote_lines", defects)
+        clean = self.chapters.generated_defects(
+            {"file": "ch1-test.md", "packages": {}}, "读取字段 `a`、`b`（共 2 个）。源码注释写明「完整」。\n"
+        )
+        self.assertEqual(clean, {})
+
+
 if __name__ == "__main__":
     unittest.main()

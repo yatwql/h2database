@@ -626,9 +626,19 @@ class MechanismDepthGateTest(FixtureCase):
 
     def test_step_prose_with_state_and_branch_actions_passes(self) -> None:
         self.write_outline()
-        self.append("\n`Tx.Commit` 先写入状态并回滚失败分支，再调用 `Tx.write` 写入状态并刷新。\n")
+        self.append(
+            "\n`Tx.Commit` 先写入 `tx.meta.root` = nil，再在 `err != nil` 条件成立时回滚，"
+            "随后调用 `Tx.write` 写入 `tx.stats.Write` ++。\n"
+        )
         problems = " ".join(self.problems())
         self.assertNotIn("mechanism_depth", problems)
+        self.assertNotIn("mechanism_dimensions", problems)
+
+    def test_vague_cue_words_without_concrete_state_or_branch_are_not_depth(self) -> None:
+        self.write_outline()
+        self.append("\n`Tx.Commit` 状态 写入 条件 步骤 主干 落点，`Tx.write` 同样只有动作词。\n")
+        problems = " ".join(self.problems())
+        self.assertIn("mechanism_depth", problems)
 
 
 class ReaderSurfaceGateTest(FixtureCase):
@@ -810,6 +820,25 @@ class GeneratedDefectGateTest(FixtureCase):
         self.assertEqual(report["totals"]["defects"]["branch_count_mismatches"], 1)
         self.assertIn("branch_count_consistency", problems)
 
+    def test_branch_excerpt_denominator_disagreeing_with_cost_line_fails(self):
+        self.append(
+            "\n`Commit` 先检查条件 `a` 与条件 `b`；节选 2/9 个分支条件，完整见下表。"
+            "`Commit` 代价与边界：主干 2 步、分支 3 个、0 写入、无循环。\n\n"
+            "| 机制 | 坐标 | 事实 |\n| --- | --- | --- |\n"
+            "| `Commit` | `core.go:1` | 条件分支：Commit: 条件 `a`（core.go:2）；Commit: 条件 `b`（core.go:3）；条件 `c`（core.go:4） |\n"
+        )
+        report, problems = self.problems()
+        self.assertGreaterEqual(report["totals"]["defects"]["branch_count_mismatches"], 1)
+        self.assertIn("branch_count_consistency", problems)
+
+    def test_field_count_claim_and_truncated_quote_fail_the_gate(self):
+        self.append("\n读取字段 `a`、`b`、`c`（共 6 个）。源码注释写明「未闭合的引文。\n")
+        report, problems = self.problems()
+        self.assertEqual(report["totals"]["defects"]["field_count_mismatches"], 1)
+        self.assertGreaterEqual(report["totals"]["defects"]["unclosed_quote_lines"], 1)
+        self.assertIn("field_count_consistency", problems)
+        self.assertIn("quotation_completeness", problems)
+
     def test_mangled_condition_expression_fails_the_gate(self):
         self.append(
             "\n| 机制 | 坐标 | 事实 |\n| --- | --- | --- |\n"
@@ -903,6 +932,24 @@ class GeneratedDefectContractNegativeTest(unittest.TestCase):
         )
         self.assertGreaterEqual(self.counts(text)["fact_classification_errors"], 2)
 
+    def test_argument_evaluation_labeled_as_main_in_fact_table_is_counted(self):
+        text = (
+            "▼ [实参求值] page（a.go:10）\n"
+            "| `M` | `a.go:1` | 源码顺序：[主干] `page`（a.go:10） → [主干] `free`（a.go:11） |\n"
+        )
+        self.assertGreaterEqual(self.counts(text)["fact_classification_errors"], 1)
+        fixed = text.replace("[主干] `page`（a.go:10）", "[实参求值] `page`（a.go:10）")
+        self.assertEqual(self.counts(fixed)["fact_classification_errors"], 0)
+
+    def test_unclosed_quote_and_unmarked_field_count_are_counted(self):
+        text = "读取字段 `a`、`b`、`c`（共 6 个）。源码注释写明「截断。\n"
+        counts = self.counts(text)
+        self.assertGreaterEqual(counts["field_count_mismatches"], 1)
+        self.assertGreaterEqual(counts["unclosed_quote_lines"], 1)
+        marked = "读取字段 `a`、`b`、`c`（共 6 个，节选前 3 个）。源码注释写明「完整」。\n"
+        self.assertEqual(self.counts(marked)["field_count_mismatches"], 0)
+        self.assertEqual(self.counts(marked)["unclosed_quote_lines"], 0)
+
     def test_truncated_fact_without_marker_is_counted_and_marker_clears_it(self):
         body = (
             "`Run` 的输入侧无参数。主干上步骤 1 调用 `s.one`；步骤 2 调用 `s.two`。\n"
@@ -910,7 +957,9 @@ class GeneratedDefectContractNegativeTest(unittest.TestCase):
             "`Run` 代价与边界：主干 4 步、分支 0 个、3 写入、无循环。"
         )
         self.assertGreaterEqual(self.counts(body)["truncated_facts_without_omission"], 1)
-        marked = body.replace("步骤 2 调用 `s.two`。", "步骤 2 调用 `s.two`；节选 2/4 步，完整见下表。")
+        marked = body.replace(
+            "步骤 2 调用 `s.two`。", "步骤 2 调用 `s.two`；节选 2/4 步，完整见下表。"
+        )
         marked = marked.replace("再写 `s.b` = 2。", "再写 `s.b` = 2；节选 2/3 项写入，完整见下表。")
         self.assertEqual(self.counts(marked)["truncated_facts_without_omission"], 0)
 
@@ -930,14 +979,25 @@ class GeneratedDefectContractNegativeTest(unittest.TestCase):
         self.assertGreaterEqual(counts["missing_glossary_references"], 2)
         self.assertGreaterEqual(counts["missing_index_references"], 1)
         fixed = text.replace("`pgid`（第5章）", "`pgid`（第5章）")
-        fixed = fixed.replace("- **TxStats**（第3章）：定义于 `tx.go:627`。", "- **TxStats**（第3章）：定义于 `tx.go:627`（[术语表](back/glossary.md)）。")
+        fixed = fixed.replace(
+            "- **TxStats**（第3章）：定义于 `tx.go:627`。",
+            "- **TxStats**（第3章）：定义于 `tx.go:627`（[术语表](back/glossary.md)）。",
+        )
         fixed = fixed.replace("| `bolt` | 第3章 |", "| `bolt` | 第3章 |\n| `cmd/bolt` | 第6章 |")
         self.assertEqual(
-            self.counts(fixed, packages={"bolt": {"reverse_dependencies": ["cmd/bolt"]}}, glossary_terms=["TxStats"])["missing_glossary_references"],
+            self.counts(
+                fixed,
+                packages={"bolt": {"reverse_dependencies": ["cmd/bolt"]}},
+                glossary_terms=["TxStats"],
+            )["missing_glossary_references"],
             1,
         )
         self.assertEqual(
-            self.counts(fixed, packages={"bolt": {"reverse_dependencies": ["cmd/bolt"]}}, glossary_terms=["TxStats", "pgid"])["missing_index_references"],
+            self.counts(
+                fixed,
+                packages={"bolt": {"reverse_dependencies": ["cmd/bolt"]}},
+                glossary_terms=["TxStats", "pgid"],
+            )["missing_index_references"],
             0,
         )
 
