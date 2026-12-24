@@ -101,17 +101,48 @@ def _primary_line(unit: Mapping) -> int:
         return 0
 
 
+def _substantive_line(unit: Mapping, rel: str) -> int:
+    """Definition line of the unit's most substantial public method, not the first one.
+
+    Deep-read excerpts were landing on a one-line forwarder (the first public method);
+    picking the longest complete body among the recorded API lines gives the draft the
+    method that carries the mechanism.
+    """
+    api_lines = unit.get("api_lines")
+    lines = api_lines if isinstance(api_lines, Mapping) else {}
+    candidates: list[int] = []
+    for item in unit.get("api") or []:
+        raw = str(lines.get(str(item)) or "").strip()
+        lineno = int(raw) if raw.isdigit() else 0
+        if lineno > 0 and lineno not in candidates:
+            candidates.append(lineno)
+        if len(candidates) >= 12:
+            break
+    if not candidates:
+        return _primary_line(unit)
+    best, best_len = candidates[0], -1
+    for lineno in candidates:
+        try:
+            text = _excerpt.complete_text(rel, lineno)
+        except (OSError, ValueError):
+            text = ""
+        size = len(text) if isinstance(text, str) else 0
+        if size > best_len:
+            best, best_len = lineno, size
+    return best
+
+
 def source_excerpt(unit: dict, limit: int = 60) -> str:
     """A complete method/declaration excerpt for a walkthrough draft.
 
-    Prefers the whole method body whose definition line the inventory recorded (never a
-    fixed-width slice that stops mid-statement) and falls back to the unit declaration;
-    no excerpt is produced when the complete span cannot be established.
+    Picks the complete method body of the unit's most substantial public method and falls
+    back to the unit declaration; no excerpt is produced when the complete span cannot be
+    established.
     """
     rel = str(unit.get("rel") or unit.get("file") or "")
     if not rel:
         return ""
-    line = _primary_line(unit)
+    line = _substantive_line(unit, rel)
     if line <= 0:
         return ""
     # Never fall back to a fixed-width slice: an incomplete method body would let the
