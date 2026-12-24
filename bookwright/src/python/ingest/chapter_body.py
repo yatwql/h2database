@@ -616,10 +616,11 @@ def _map_sections(
         **facts_intro,
     )
     scope = source_model.chapter_scope(packages)
-    if scope.get("scoped") and int(scope.get("package_lines") or 0) != int(scope.get("lines") or 0):
+    file_lines = int(scope.get("selected_file_lines") or 0)
+    if scope.get("scoped") and file_lines and file_lines != int(scope.get("lines") or 0):
         intro += (
-            f"（{scope['files']} 个文件合计 {int(scope['package_lines']):,} 行，"
-            f"{int(scope['lines']):,} 行为所选单元的声明跨度。）"
+            f"（所选单元所在 {scope['files']} 个文件共 {file_lines:,} 行，"
+            f"{int(scope['lines']):,} 行为单元声明跨度。）"
         )
     L += [f"## {cn}.{map_no} 模块版图", "", intro, ""]
     top_pkg, top_info = pkgs_sorted[0]

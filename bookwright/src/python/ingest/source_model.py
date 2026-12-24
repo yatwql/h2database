@@ -158,6 +158,13 @@ def chapter_scope(packages: Mapping[str, object] | None) -> dict:
     scoped = selected_lines > 0 or bool(selected_files)
     lines = selected_lines if selected_lines > 0 else package_lines
     files = len(selected_files) if scoped and selected_files else package_files
+    selected_file_lines = 0
+    for info in infos:
+        detail = info.get("file_lines")
+        if not isinstance(detail, Mapping):
+            continue
+        for name in info.get("selected_files") or []:
+            selected_file_lines += int(detail.get(str(name)) or 0)
     return {
         "packages": len(infos),
         "units": units,
@@ -165,6 +172,7 @@ def chapter_scope(packages: Mapping[str, object] | None) -> dict:
         "files": files,
         "package_lines": package_lines,
         "package_files": package_files,
+        "selected_file_lines": selected_file_lines,
         "scoped": scoped,
     }
 
