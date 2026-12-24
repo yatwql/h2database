@@ -441,7 +441,11 @@ def check(task: str, text: str, facts: dict) -> list[str]:
         problems.append(
             "carries none of the facts' symbols or source coordinates: " + ", ".join(references[:3])
         )
-    if not balanced_text(body):
+    if not balanced_text(body) or any(
+        not balanced_text(sentence)
+        for sentence in re.split(r"[。！？!?；;]", body)
+        if sentence.strip()
+    ):
         problems.append("unbalanced brackets or code spans (truncated fragment)")
     problems.extend(_boilerplate_problems(body))
     problems.extend(_fragment_problems(body))
@@ -764,6 +768,8 @@ def repair_prompt(base_prompt: str, draft: str, problems: list[str], facts: dict
     joined = " ".join(problems)
     if "numbers absent from the facts" in joined:
         guidance.append("只使用给定事实中已经出现的数字，不写任何未经提供的新数字")
+    if "unbalanced brackets" in joined:
+        guidance.append("补齐或删除多余的括号/反引号，确保每一句内的括号与代码标记成对")
     if "ends on a dangling operator" in joined:
         guidance.append("删掉被截断的末尾运算符片段，把该句补成完整陈述")
     if "missing required mechanism facts" in joined:
