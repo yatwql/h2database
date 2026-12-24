@@ -79,7 +79,7 @@
     "min_chapter_lines": 150,
     "max_chapter_lines": 450,
     "max_chapter_growth_pct": 10,
-    "max_table_rows": 20,
+    "max_table_rows": 40,
     "max_level2_per_chapter": 14,
     "min_level3_per_chapter": 10,
     "min_fences_per_chapter": 10,
