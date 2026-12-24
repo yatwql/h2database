@@ -968,5 +968,24 @@ class CausalNarrativeTest(unittest.TestCase):
         self.assertIn("独立视图", joined)
 
 
+class RationaleBulletTest(unittest.TestCase):
+    def test_tradeoff_bullets_carry_comment_level_rationale_and_invariant_text(self):
+        from ingest import design_bullets
+
+        evidence = {
+            "invariants": [
+                {"anchor": "tx.go:20", "text": "IMPORTANT: You must commit or rollback transactions."}
+            ],
+            "rationales": [
+                {"anchor": "tx.go:174", "text": "This will overestimate the size of the freelist."}
+            ],
+        }
+        joined = "\n".join(design_bullets._tradeoff_bullets(evidence))
+        self.assertIn("tx.go:174", joined)
+        self.assertIn("overestimate the size of the freelist", joined)
+        self.assertIn("tx.go:20", joined)
+        self.assertIn("You must commit or rollback", joined)
+
+
 if __name__ == "__main__":
     unittest.main()
