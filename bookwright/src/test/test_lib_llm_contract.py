@@ -303,6 +303,13 @@ class ProseContractTest(FixtureCase):
         self.assertIn("（tx.go:287–290）", trimmed)
         self.assertIn("tx.go:37 说明默认不设标志", trimmed)
 
+    def test_excerpt_meta_discourse_in_reader_prose_is_rejected(self):
+        contract = self.module("_llm_contract")
+        self.assertIn(
+            "meta discourse about the excerpt in reader prose",
+            contract._fragment_problems("因此其状态变化与调用顺序无法从现有摘录中进一步展开。"),
+        )
+
     def test_a_call_argument_torn_by_a_space_is_a_broken_boundary(self):
         contract = self.module("_llm_contract")
         self.assertIn(
