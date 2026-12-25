@@ -1,7 +1,7 @@
 # 第3章 bolt｜Tx、TxStats：基础支撑
 
-> **本章导读**：本章解释 Tx 与 TxStats 作为基础支撑组件的职责：Tx 封装对底层数据库的读写操作入口。TxStats 记录事务期间的计时与计数统计。阅读时需关注 Tx 如何将操作委托给底层事务并维护统计状态。
-> 以及 TxStats 的字段更新与 Tx 生命周期之间的数据流关系。同时留意统计采集对事务路径施加的约束与设计取舍。
+> **本章导读**：本章解释 Tx 与 TxStats 如何为 bolt 的读写操作提供基础支撑：Tx 承载事务状态与资源访问。TxStats 记录事务相关的统计信息。阅读时需关注两者之间的数据与控制流，
+> 以及它们在并发访问和资源管理上的约束与设计取舍。
 
 > **术语参考**: 第3章涉及的专业术语详见书末[术语表](back/glossary.md)。
 
@@ -23,53 +23,58 @@ func (tx *Tx) ID() int {
 
 第3章先按机制解释 1 个包（bolt）的职责与数据、控制流，再给出不变量、风险与设计取舍；包表、类型表与入口坐标作为支撑附录列在后面。
 
-在 bolt 包中，Tx 声明于 tx.go:24。TxStats 声明于 tx.go:627，txid 声明于 tx.go:14。三者共同构成事务执行与统计的基础支撑。Tx 的字段包括 writable、managed、db、meta、
-root、pages、stats、commitHandlers 与 WriteFlag。其中 WriteFlag 指定 WriteTo 等写相关方法打开数据库文件时使用的标志。默认未设置，适合以内存为主的工作负载，
-对于远大于可用 RAM 的数据库可设为 syscall.O_DIRECT 以避免冲刷页缓存。Tx.init 在 tx.go:44 建立事务初始状态：tx.db = db、tx.pages = nil，
-随后 tx.meta = &meta{} 并通过 db.meta 复制元数据。
+在 bolt 包中，Tx（tx.go:24）与 TxStats（tx.go:627）构成事务层的基础支撑：前者承载一次事务的读写状态、页面缓存、元数据副本与提交处理器。后者以 PageCount、PageAlloc、CursorCount、
+NodeCount、NodeDeref、Rebalance、RebalanceTime、Split、Spill、SpillTime、Write、WriteTime 十二个字段记录页面分配、节点重平衡与溢出、磁盘写入的次数与耗时。
+事务标识 txid 声明于 tx.go:14，为 uint64 类型。
 
-tx.root = newBucket(tx)、tx.root.bucket = &bucket{} 并复制 tx.meta.root；当 tx.writable 成立时，
-tx.pages = make(map[pgid]*page) 且 tx.meta.txid += txid(1)。
-Tx.OnCommit 在 tx.go:137 通过 tx.commitHandlers = append(tx.commitHandlers, fn) 登记提交后回调。核心机制 Commit 声明于 tx.go:144。
-入口先以 _assert(!tx.managed, "managed tx commit not allowed") 拒绝托管事务提交。若 tx.db == nil 返回 ErrTxClosed。
-若 !tx.writable 返回 ErrTxNotWritable。
+Tx 的字段包括 writable、managed、db、meta、root、pages、stats、
+commitHandlers 与 WriteFlag（tx.go:40，用于指定 WriteTo 等写相关方法打开数据库文件的标志，默认未设置，适合以内存为主的工作负载，对于远大于可用内存的数据库可设为 syscall.O_DIRECT 以避免冲刷页缓存）。
 
-随后按持久化顺序推进：先执行 tx.root.rebalance。若 tx.stats.Rebalance > 0 则 tx.stats.RebalanceTime += time.Since(startTime)；
-接着 tx.root.spill，失败时调用 tx.rollback 并返回 err。成功后 tx.stats.SpillTime += time.Since(startTime)；
-然后写入 tx.meta.root.root = tx.root.root。记录 opgid := tx.meta.pgid。
-通过 tx.db.freelist.free(tx.meta.txid, tx.db.page(tx.meta.freelist)) 释放旧空闲列表页，
-再以 tx.allocate((tx.db.freelist.size / tx.db.pageSize) + 1) 分配新页。
 
-失败即 tx.rollback 并返回 err；随后 tx.db.freelist.write(p) 失败同样回滚返回。成功后 tx.meta.freelist = p.id。若 tx.meta.pgid > opgid，
-则调用 tx.db.grow(int(tx.meta.pgid+1) * tx.db.pageSize)。失败时 tx.rollback 并返回 err。接着 tx.write 写脏页，失败回滚返回；
-若 tx.db.StrictMode 成立，则调用 tx.Check 收集错误。len(errs) > 0 时 panic("check fail: " + strings.Join(errs, "\n"))。
-之后 tx.writeMeta 失败回滚返回，成功后 tx.stats.WriteTime += time.Since(startTime)。
+TxStats 的字段依次为 PageCount（tx.go:629）、PageAlloc（tx.go:630）、CursorCount（tx.go:633）、NodeCount（tx.go:636）、
+NodeDeref（tx.go:637）、Rebalance（tx.go:640）、RebalanceTime、Split、Spill、
+SpillTime、Write、WriteTime。事务的初始化由 Tx.init 完成：它先置 tx.db = db、
+tx.pages = nil，再以 tx.meta = &meta{}建立元数据副本并通过 db.meta 复制当前元数据。
 
-最后 tx.close 收尾并依次执行 commitHandlers 中的 fn。Tx.allocate 在 tx.go:457 调用 tx.db.allocate。失败返回 nil, err，成功则 tx.pages[p.id] = p、
-tx.stats.PageCount ++、
-tx.stats.PageAlloc += count * tx.db.pageSize。Tx.writeMeta 在 tx.go:547 通过 tx.db.pageInBuffer 与 tx.meta.write 构造元数据页。tx.db.ops.writeAt 写入失败返回 err。当 !tx.db.NoSync || IgnoreNoSync 成立时调用 fdatasync。失败返回 err，最后 tx.stats.Write ++。Tx.write 在 tx.go:474 先 tx.pages = make(map[pgid]*page)。
+随后置 tx.root = newBucket(tx)与 tx.root.bucket = &bucket{}并复制元数据中的根桶；若 tx.writable 成立，
+则为可写事务建立页缓存并执行 tx.meta.txid += txid(1)。页面分配入口 Tx.allocate 调用 tx.db.allocate。
+失败时返回 return nil, err。成功则把页面记入缓存 tx.pages[p.id] = p，
+并累加 tx.stats.PageCount ++与 tx.stats.PageAlloc += count * tx.db.pageSize。
 
-排序后 tx.stats.Write ++，并在缓冲区中执行 buf[i] = 0。写盘失败返回 err，同步条件同样为 !tx.db.NoSync || IgnoreNoSync 时调用 fdatasync。
-回滚与关闭路径由 Tx.Rollback（tx.go:240）进入 Tx.rollback（tx.go:249）：若 tx.db == nil 直接返回；若 tx.writable 成立，
-则调用 tx.db.freelist.rollback(tx.meta.txid) 与 tx.db.freelist.reload(tx.db.page(tx.db.meta.freelist))。随后 tx.close。
-Tx.close 在 tx.go:260 中，若 tx.db == nil 返回；可写事务先取 freelistFreeN、freelistPendingN、freelistAlloc。
+Tx.page 在 tx.pages != nil 时优先取事务页缓存。否则回落到 tx.db.page，
+而 DB.page 以 id * pgid(db.pageSize) 的偏移把数据库数据切片转换为页指针。
+Tx.OnCommit 通过 tx.commitHandlers = append(tx.commitHandlers, fn)登记提交后回调。提交机制的核心是 Commit，
+即 Tx.Commit。声明于 tx.go:144。入口先以 _assert(!tx.managed, "managed tx commit not allowed")拒绝托管事务提交。
+随后检查 tx.db == nil 返回 ErrTxClosed。
 
-置 tx.db.rwtx = nil 并 tx.db.rwlock.Unlock，再在 statlock 保护下写入 tx.db.stats.FreePageN = freelistFreeN、
-tx.db.stats.PendingPageN = freelistPendingN、tx.db.stats.FreeAlloc = (freelistFreeN + freelistPendingN) * tx.db.pageSize、
-tx.db.stats.FreelistInuse = freelistAlloc，并 tx.db.stats.TxStats.add(&tx.stats)；只读事务则调用 tx.db.removeTx(tx)。最后清空引用：
-tx.db = nil、tx.meta = nil、tx.root = Bucket{tx: tx}、tx.pages = nil。
+检查 !tx.writable 返回 ErrTxNotWritable。主干按固定顺序推进：先对删除过的节点做重平衡 tx.root.rebalance。
+若 tx.stats.Rebalance > 0 则执行 tx.stats.RebalanceTime += time.Since(startTime)；
+接着把数据溢出到脏页 tx.root.spill。成功后执行 tx.stats.SpillTime += time.Since(startTime)。
+随后把新根写入元数据 tx.meta.root.root = tx.root.root。
 
-Tx.Check 在 tx.go:377 调用 Tx.check（tx.go:383）。后者通过 tx.db.freelist.count 与 copyall 建立 freed 标记。置 reachable[0] = tx.page(0)、
-reachable[1] = tx.page(1)、reachable[tx.meta.freelist+pgid(i)] = tx.page(tx.meta.freelist)，再调用 tx.checkBucket；
-checkBucket 在 tx.go:418 对 b.root == 0 直接返回。通过 b.tx.forEachPage 遍历并置 reachable[id] = p，再经 b.ForEach 递归。
-Tx.page 在 tx.go:571 在 tx.pages != nil 时查缓存。否则 tx.db.page。
+记录旧高水位 opgid := tx.meta.pgid，
+再释放旧 freelist 页 tx.db.freelist.free（tx.go:176，实参求值 tx.db.page 于 tx.go:176）并按 tx.db.freelist.size 估算页数调用 tx.allocate。
+分配失败（err != nil，tx.go:178）则 tx.rollback 并返回 err。接着把 freelist 写入新页 tx.db.freelist.write。
+失败（err != nil，tx.go:182）则 tx.rollback 并返回 err。成功后置 tx.meta.freelist = p.id。若高水位上移即 tx.meta.pgid > opgid，则调用 tx.db.grow。
+其返回 err != nil 时 tx.rollback 并返回 err。
 
-Tx.WriteTo 在 tx.go:304 以 os.OpenFile 打开文件。设置 page.flags = metaPageFlag、page.id = 0 后写出元数据页，再 f.Seek 与 io.CopyN 复制数据。
-失败分别返回带 meta 0 copy、meta 1 copy、seek 前缀的错误，最后 f.Close；Tx.Copy 在 tx.go:297 委托 Tx.WriteTo。Tx.Size 在 tx.go:75 提供大小。
-TxStats.Sub 在 tx.go:671 逐字段相减得到 diff。TxStats.add 在逐字段累加。供 db.go 中的 Sub、add 与 removeTx 跨单元调用。
-不变量要求事务用毕必须提交或回滚。只读事务必须回滚而非提交。
+随后把脏页写盘 tx.write，失败（err != nil，tx.go:198）则 tx.rollback 并返回 err。若 tx.db.StrictMode 成立，
+则调用 tx.Check 收集错误字符串（err.Error，tx.go:213）。当 len(errs) > 0 时以 panic("check fail: " + strings.Join(errs, "\n")) 中止。
+最后写元数据 tx.writeMeta，失败（err != nil，tx.go:221）则 tx.rollback 并返回 err。成功后执行 tx.stats.WriteTime += time.Since(startTime)。
+调用 tx.close 收尾，并在锁释放后依次执行 commitHandlers 中的回调。这一顺序体现了持久化与验证的取舍：重平衡与溢出先于 freelist 与根元数据的改写。
 
-失败入口包括 managed tx commit not allowed、check fail:与 managed tx rollback not allowed。
+脏页写盘先于严格模式一致性检查，元数据页最后落盘，而 WriteTime 覆盖从写脏页到写元数据的整段耗时。写路径的细节由 Tx.write 与 Tx.writeMeta 承担。
+Tx.write 先重置页缓存 tx.pages = make(map[pgid]*page)。经 sort.Sort 排序后逐页写出，写失败（err != nil，tx.go:500）返回 err，
+并执行 tx.stats.Write ++；在 !tx.db.NoSync || IgnoreNoSync 成立时调用 fdatasync（tx.go:521，声明于 ）。
+缓冲填充处以 buf[i] = 0 清零。Tx.writeMeta 通过 tx.db.pageInBuffer 在临时缓冲中构造元数据页并调用 tx.meta.write，再以 tx.db.ops.writeAt 写入文件。
+
+失败（err != nil，）返回 err；在 !tx.db.NoSync || IgnoreNoSync 成立时调用 fdatasync。失败（err != nil，）返回 err。
+最后执行 tx.stats.Write ++。回滚与关闭构成失败恢复与资源清理路径。Tx.Rollback 在托管事务上以 _assert 触发 managed tx rollback not allowed，
+并委托 Tx.rollback；Tx.rollback 在 tx.db == nil 时直接返回。若 tx.writable 成立则调用 tx.db.freelist.rollback 撤销该事务的待释放页，
+并以 tx.db.freelist.reload 配合 tx.db.page 与 tx.db.meta 从磁盘元数据重建 freelist。最后调用 tx.close。
+
+Tx.close 在 tx.db == nil 时直接返回；若 tx.writable 成立，先取 tx.db.freelist.free_count、
+tx.db.freelist.pending_count 与 tx.db.freelist.size，再置 tx.db.rwtx = nil 并释放写锁。
 
 以下三张图共同说明第3章的机制骨架与调用路径：先看分层和核心类型，再沿主路径核对条件分支。
 
@@ -251,36 +256,48 @@ func (tx *Tx) Bucket(name []byte) *Bucket {
 
 <!-- longform:flows -->
 
-用 newBucket(tx) 建立 tx.root 并复制 tx.meta.root。在 tx.writable 成立时建立 tx.pages 映射并把 tx.meta.txid 加一。
-随后 Commit 调用 tx.root.rebalance。在 tx.stats.Rebalance > 0 时执行 tx.stats.RebalanceTime += time.Since(startTime)；
-接着调用 tx.root.spill，失败时调用 tx.rollback 并返回 err。成功后执行 tx.stats.SpillTime += time.Since(startTime)。
-Commit 把 tx.meta.root.root = tx.root.root 写回元数据。
+复制 db.meta() 到 tx.meta，用 newBucket(tx) 建立 tx.root 并把 tx.meta.root 赋给 tx.root.bucket；当 tx.writable 成立时，
+Tx.init 建立 tx.pages 映射并把 tx.meta.txid 增加 txid(1)。Tx.Bucket（tx.go:100）把根桶查询转给 Bucket.Bucket。
+Tx.Cursor（tx.go:88）转给 Bucket.Cursor（bucket.go:89）。Tx.CreateBucket（tx.go:107）、Tx.CreateBucketIfNotExists（tx.go:114）、
+Tx.DeleteBucket（tx.go:120）与 Tx.ForEach（tx.go:127）分别把操作交给根桶的对应方法。
 
-记录 opgid，再通过 tx.db.freelist.free 释放旧 freelist 页、用 tx.allocate 分配新页、用 tx.db.freelist.write 写回 freelist，
-并把 tx.meta.freelist = p.id 收束到元数据；这些步骤中 err != nil 时分别调用 tx.rollback 并返回 err。
-当 tx.meta.pgid > opgid 时 Commit 调用 tx.db.grow。失败同样调用 tx.rollback。之后 Commit 调用 tx.write 写脏页。失败调用 tx.rollback；
-在 tx.db.StrictMode 成立时调用 tx.Check 收集错误。len(errs) > 0 时以 panic("check fail: " + strings.Join(errs, "\n")) 终止。
-Commit 再调用 tx.writeMeta。
+DeleteBucket 经 Bucket.DeleteBucket（bucket.go:217）到 Bucket.Writable（bucket.go:82）。
+Commit 先以 _assert(!tx.managed, "managed tx commit not allowed") 拒绝托管事务，再在 tx.db == nil 时返回 ErrTxClosed、
+在 !tx.writable 时返回 ErrTxNotWritable。主路径从 tx.root.rebalance() 开始。若 tx.stats.Rebalance > 0 则把耗时累加到 tx.stats.RebalanceTime；
+随后 tx.root.spill() 把数据溢出到脏页。成功后把耗时累加到 tx.stats.SpillTime，并把 tx.meta.root.root 设为 tx.root.root。
 
-失败调用 tx.rollback，成功后执行 tx.stats.WriteTime += time.Since(startTime)。然后调用 tx.close 并依次执行 tx.commitHandlers 中的 fn。
-失败返回 nil, err，成功后写入 tx.pages[p.id] = p、执行 tx.stats.PageCount ++ 与 tx.stats.PageAlloc += count * tx.db.pageSize。
-在 !最后执行 tx.stats.Write ++。
-在 tx.writable 成立时调用 tx.db.freelist.rollback 与 tx.db.freelist.reload。随后调用 tx.close；清空 tx.db.rwtx、释放 tx.db.rwlock。
+接着 Commit 用 tx.db.freelist.free(tx.meta.txid, tx.db.page(tx.meta.freelist)) 释放旧空闲列表页。
+按 tx.db.freelist.size() / tx.db.pageSize + 1 调用 tx.allocate 取得新页，
+再由 tx.db.freelist.write(p) 写出空闲列表并把 tx.meta.freelist 设为 p.id；若 tx.meta.pgid > opgid，则调用 tx.db.grow 扩展数据库文件。
+之后 tx.write() 把脏页写到磁盘，tx.writeMeta() 写出元数据页。成功后把耗时累加到 tx.stats.WriteTime。最后 tx.close() 收尾并依次执行 tx.commitHandlers 中的回调。
 
-在 tx.db.statlock 下写入 tx.db.stats.FreePageN、PendingPageN、FreeAlloc、FreelistInuse 并调用 tx.db.stats.TxStats.add。
-否则调用 tx.db.removeTx；最后把 tx.db、tx.meta、tx.pages 置空并把 tx.root 重置为 Bucket{tx: tx}。Tx.page 在 tx.pages != nil 时查映射。
-否则调用 tx.db.page（db.go:792）。包括 diff.RebalanceTime = s.RebalanceTime - other.RebalanceTime、
-diff.SpillTime = s.SpillTime - other.SpillTime、diff.WriteTime = s.WriteTime - other.WriteTime；
+Commit 的失败分支按步骤分布：tx.root.spill()、tx.allocate、tx.db.freelist.write、tx.db.grow、tx.write、tx.writeMeta 返回错误时。
+Commit 调用 tx.rollback 并返回该错误；当 tx.db.StrictMode 成立时，Commit 调用 tx.Check 收集错误。
+若 len(errs) > 0 则 panic("check fail: " + strings.Join(errs, "\n"))。Tx.rollback（tx.go:249）在 tx.db == nil 时直接返回；
+当 tx.writable 成立时，
+它调用 tx.db.freelist.rollback(tx.meta.txid) 并调用 tx.db.freelist.reload(tx.db.page(tx.db.meta().freelist))。
 
-包括 s.RebalanceTime += other.RebalanceTime、s.SpillTime += other.SpillTime、s.WriteTime += other.WriteTime。
-Tx.Bucket（tx.go:100）经 Bucket.Bucket 与 Bucket.Cursor（bucket.go:89）定位桶。
-CreateBucketIfNotExists（tx.go:114）经 Bucket.CreateBucketIfNotExists、Bucket.CreateBucket 到 Bucket.Cursor。
-DeleteBucket（tx.go:120）经 Bucket.DeleteBucket 到 Bucket.Writable。Commit 在 tx.db == nil、!tx.writable 时直接返回错误。
+随后调用 tx.close。Tx.Rollback（tx.go:240）以 _assert(!tx.managed, "managed tx rollback not allowed") 拒绝托管事务后转给 tx.rollback。
+Tx.close（tx.go:260）在 tx.db == nil 时返回；写事务分支先取 tx.db.freelist.free_count()、
 
-在 tx.root.spill、tx.allocate、tx.db.freelist.write、tx.db.grow、tx.write、tx.writeMeta 的 err != nil 分支调用 tx.rollback 并返回 err。
-在 StrictMode 下由 tx.Check 收集错误并以 check fail: 触发 panic。Tx.WriteTo 的取舍注释说明默认不设 WriteFlag 适合以内存为主的工作负载。
-数据库远大于可用内存时可设为 syscall.O_DIRECT 以避免冲刷页缓存；Tx.init 的注释说明复制元页是因为写者可能改动它；Tx.allocate 所在流程的注释说明释放并重新分配 freelist 会高估其大小而不会低估。
-bolt 包对外部标准库/第三方依赖包括 unsafe、fmt、os、sort、syscall、time、bytes、errors，项目内无出边依赖。
+把 tx.db.rwtx 置空并解锁 tx.db.rwlock，再在 tx.db.statlock 保护下写入 tx.db.stats.FreePageN、tx.db.stats.PendingPageN、
+tx.db.stats.FreeAlloc、tx.db.stats.FreelistInuse 并调用 tx.db.stats.TxStats.add(&tx.stats)；只读分支调用 tx.db.removeTx(tx)。
+Tx.close 随后把 tx.db、tx.meta、tx.pages 置空并把 tx.root 重置为 Bucket{tx: tx}。把页记入 tx.pages[p.id]，
+递增 tx.stats.PageCount 并按 count * tx.db.pageSize 累加 tx.stats.PageAlloc。
+
+Tx.writeMeta（tx.go:547）用 tx.db.pageInBuffer 取得缓冲区页、调用 tx.meta.write、经 tx.db.ops.writeAt 写出元数据页。最后递增 tx.stats.Write。
+Tx.Check（tx.go:377）返回错误通道并转给 Tx.check（tx.go:383）；
+Tx.check 通过 tx.db.freelist.count（freelist.go:36）到 freelist.free_count（freelist.go:41）取得空闲页数量。
+用 tx.db.freelist.copyall 复制空闲列表并标记 freed[id]。把页 0、页 1 与 tx.meta.freelist 对应页记入 reachable，
+再调用 tx.checkBucket（tx.go:418）遍历桶；把可达页记入 reachable[id]，并递归检查子桶。
+
+= nil 时从 tx.pages 取页。Tx.WriteTo（tx.go:304）打开目标文件、
+构造元数据页（page.flags = metaPageFlag、page.id = 0）并写出两份元数据页，再 f.Seek 到数据区并用 io.CopyN 复制 tx.Size（tx.go:75）指定的字节数，最后关闭文件；
+Tx.Copy（tx.go:297）转给 Tx.WriteTo。CopyFile 经 Tx.Copy 到 Tx.WriteTo 再到 Tx.Size。TxStats.Sub 对 PageCount、PageAlloc、CursorCount、
+
+TxStats.add 把另一份统计逐项累加到接收者。Tx.close 通过 tx.db.stats.TxStats.add(&tx.stats) 把事务统计并入数据库统计。
+Tx.Page 在 tx.db == nil 时返回 ErrTxClosed。在 pgid(id) >= tx.meta.pgid 时返回 nil, nil，
+否则用 tx.db.page 构造 PageInfo 并以 tx.db.freelist.freed 判断页是否空闲。流程约束来自两处注释：tx.go:20 要求事务用完后必须提交或回滚。
 
 <!-- /longform:flows -->
 
@@ -558,32 +575,36 @@ func (tx *Tx) DeleteBucket(name []byte) error {
 
 ### 3.5.1 源码精读
 
-Tx 位于 bolt 包，代表数据库上的只读或读写事务。公开方法 19 个，实现 517 行；Tx.Bucket 位于 tx.go:100。Commit 是写事务把内存中的修改落到数据库的提交入口：
-它先以 _assert(!tx.managed, "managed tx commit not allowed") 拒绝托管事务提交，再在 tx.db == nil 时返回 ErrTxClosed、
-在 !tx.writable 时返回 ErrTxNotWritable。从而把提交限定在数据库仍打开且事务可写的前提下。提交路径先处理删除带来的结构变化：tx.root.rebalance() 重平衡发生过删除的节点。
-若 tx.stats.Rebalance > 0 则把耗时累加到 tx.stats.RebalanceTime。随后 tx.root.spill() 把数据溢出到脏页。返回错误时调用 tx.rollback() 并返回该错误。
+Tx 位于 bolt 包，代表数据库上的只读或读写事务。公开方法 19 个，实现 517 行；Tx.Bucket 位于 tx.go:100，是事务内访问桶的公开入口。Commit 是写事务提交的核心路径：
+它先以 _assert(!tx.managed, ...) 排除托管事务，再以 tx.db == nil 返回 ErrTxClosed、以 !
+从而把提交限定在已打开的可写事务上。随后 tx.root.rebalance() 处理发生过删除的节点，并在 tx.stats.Rebalance > 0 时把耗时累加到 tx.stats.RebalanceTime；
+tx.root.spill() 把数据溢出到脏页。出错时调用 tx.rollback() 并返回该错误。成功则把耗时累加到 tx.stats.SpillTime。
 
-成功则把耗时累加到 tx.stats.SpillTime。接着 tx.meta.root.root = tx.root.root 释放旧根 bucket 的引用。opgid := tx.meta.pgid 记录分配前的页号高水位。
-空闲页列表在提交中被重写：tx.db.freelist.free(tx.meta.txid, tx.db.page(tx.meta.freelist)) 释放旧的 freelist 页。
-tx.allocate((tx.db.freelist.size() / tx.db.pageSize) + 1) 为新 freelist 分配页。分配失败时 tx.rollback() 并返回错误；
-tx.db.freelist.write(p) 写入失败同样回滚并返回错误。成功后 tx.meta.freelist = p.id 指向新页。
+接着 tx.meta.root.root = tx.root.root 释放旧根桶。opgid := tx.meta.pgid 记录当前页号水位；
+tx.db.freelist.free(tx.meta.txid, tx.db.page(tx.meta.freelist)) 释放旧 freelist 页。
+tx.allocate((tx.db.freelist.size() / tx.db.pageSize) + 1) 为新 freelist 分配页。
+tx.db.freelist.write(p) 写入后把 tx.meta.freelist = p.id。这两步出错时同样调用 tx.rollback() 并返回错误。若 tx.meta.pgid > opgid，
+则调用 tx.db.grow(int(tx.meta.pgid+1) * tx.db.pageSize) 扩展数据库。出错时调用 tx.rollback() 并返回错误。
 
-源码注释说明这种按 size() / pageSize + 1 的估算会高估 freelist 大小但不会低估，因为低估会造成问题。若 tx.meta.pgid > opgid，即高水位上移，
-则调用 tx.db.grow(int(tx.meta.pgid+1) * tx.db.pageSize) 尝试扩展数据库，失败时回滚并返回错误。脏页落盘由 tx.write() 完成，失败时回滚并返回错误。
-若 tx.db.StrictMode 开启，提交会通过 tx.Check() 做一致性检查。把通道中的错误收集到 errs，非空时以 panic("check fail: " + strings.Join(errs, "\n"))
- 报告首个一致性错误。随后 tx.writeMeta() 写元数据，失败时回滚并返回错误。成功则把耗时累加到 tx.stats.WriteTime。
+之后 tx.write() 把脏页写到磁盘，出错时调用 tx.rollback() 并返回错误；若 tx.db.StrictMode 为真，则通过 tx.Check() 收集一致性错误。
+非空时以 panic("check fail: " + strings.Join(errs, "\n")) 报告。最后 tx.writeMeta() 写元数据，出错时调用 tx.rollback() 并返回错误。
+成功则把耗时累加到 tx.stats.WriteTime；tx.close() 结束事务，随后依次执行 tx.commitHandlers 中的函数并返回 nil。该路径的不变量体现在提交前先完成节点再平衡与溢出、
+再更新根与 freelist 元数据、再落盘脏页与元数据。
 
-TxStats 位于 bolt 包中，注释说明其表示事务所执行动作的统计信息。承担在事务层面汇总各类动作计数的职责。其公开方法 TxStats.Sub 定义于 tx.go:671。接收另一个 *TxStats 作为输入，
-返回一个 TxStats 值。用于计算两个统计快照之间的差值。关键路径上，TxStats.Sub 逐字段执行减法：PageCount、PageAlloc、CursorCount、NodeCount、NodeDeref、Rebalance、
-RebalanceTime、Split、Spill、SpillTime、Write、WriteTime 均以接收者 s 的对应字段减去 other 的对应字段。结果写入局部变量 diff 的相应字段，最后返回 diff；
-该过程不修改 s 或 other 的状态，只产生新的 TxStats 值。不变量方面，返回值的每个字段等于 s 与 other 对应字段之差。
+TxStats 位于 bolt 包中，注释说明它表示事务所执行动作的统计信息。承担在事务层面记录各项动作计数的职责。其公开方法 TxStats.Sub（tx.go:671）接收另一个 *TxStats。返回一个 TxStats 值，
+用于计算两者之间的差值。Sub 的控制流是顺序执行的：它先声明一个局部变量 diff。然后逐字段用接收者 s 的对应字段减去 other 的对应字段。把结果写入 diff，最后返回 diff。被相减的字段包括 PageCount、
+PageAlloc、CursorCount、NodeCount、NodeDeref、Rebalance、RebalanceTime、Split、Spill、SpillTime、Write 和 WriteTime。
+其中 RebalanceTime、SpillTime、WriteTime 承载时间类统计。其余字段承载计数类统计。
 
-因此当 s 与 other 为同一快照时各字段差值为零；由于减法直接作用于字段值，调用方需保证传入的 other 在语义上先于 s，否则差值方向相反。设计取舍上，Sub 以值返回而非原地修改，
-使调用方能在保留两个原始统计快照的同时获得区间差值。代价是每次调用都构造并复制一份 TxStats。
+状态变化只发生在局部 diff 上，接收者 s 与参数 other 的字段在 Sub 执行过程中不被改写。因此 Sub 是只读的差值计算。该机制的不变量在于差值按字段一一对应相减，
+返回值的每个字段都等于 s 对应字段与 other 对应字段之差；由于差值可以为负，调用方需要保证 s 与 other 的先后顺序符合其统计语义。Sub 不包含分支，也不返回错误，其边界仅由调用方传入的 other 是否为 nil 决定，
+而摘录中的实现直接解引用 other 的字段。设计取舍上，Sub 返回 TxStats 值而非指针。使差值成为独立的统计快照，与两个输入对象解耦；代价是每次调用都复制全部字段，但这一复制与逐字段相减在同一循环式顺序中完成。
+结构简单且不引入额外状态。
 
-在 bolt 包中，txid 位于 tx.go:14。其定义为 type txid uint64，注释说明 txid represents the internal transaction identifier。
-该组件承担内部事务标识的职责，以 uint64 类型承载事务编号，本身不包含公开方法。由于 txid 是内部标识类型，其设计取舍在于用基础整数类型表达事务身份，避免引入额外结构；代价是标识的语义完全依赖使用方对 uint64 值的约定。
-类型本身不提供约束或校验。
+在 bolt 包中，txid 定义于 tx.go:14。源码为 type txid uint64，其注释说明 txid represents the internal transaction identifier。
+txid 以 uint64 为底层类型，承担内部事务标识的职责。处于事务相关类型体系的基础位置。就数据形态而言，txid 的取值空间由 uint64 承载。标识本身以该整数类型表示；注释将其定位为内部事务标识，
+说明它服务于包内事务的标识用途。从设计取舍看，将事务标识定义为独立的 uint64 命名类型，而非直接使用裸整数。使 txid 在类型层面与普通 uint64 值区分开。代价是涉及该标识的运算或转换需以 txid 类型参与；
+这一取舍的依据来自注释对内部事务标识职责的界定。
 
 ### 3.5.2 核心机制事实
 
@@ -867,7 +888,7 @@ type Tx struct {
 
 ## 3.11 常见误区
 
-- **误区**（第3章）：容易把第3章 2 条注释/断言型不变量当成 `bolt` 的全部约束。
+- **误区**（第3章）：容易把第3章 2 条注释型不变量当成 `bolt` 的全部约束。
 **为什么**：清单只收录源码中可直接定位的线索。
 例如 `tx.go:20` 的「IMPORTANT: You must commit or rollback transactions when you are done with them」；`Tx` 的参数前置条件不会全部出现在表里。
 
@@ -892,7 +913,8 @@ type Tx struct {
 
 ### 3.13.1 本章小结
 
-- 本章以 Tx 与 TxStats 为基础支撑。围绕 txid 标识与统计信息组织事务相关状态；TxStats 的字段与 Tx 的 txid 共同构成后续机制依赖的不变量。设计上以轻量结构承载标识与统计，避免引入额外状态管理开销。
+- 本章以 Tx 与 TxStats 为基础支撑。围绕 txid 标识与统计信息组织事务处理的核心机制。Tx 通过 txid 提供事务标识，TxStats 则承载事务相关的统计状态。
+  二者共同构成 bolt 包中事务处理的基础不变量与设计取舍。
 规模上，所属包 `bolt` 共 23 个生产文件、4,541 行，与 `Tx`（19 个公开入口） 构成本章主干范围；记录项目内依赖 0 个、标准库/第三方导入 16 个。
 - 关键入口与源码坐标见 §3.8；本章记录不变量 2 条、失败入口 3 条。
 - 单元规模与源码注释职责在 §3.7 表格列出。
