@@ -135,6 +135,11 @@ UNIVERSAL_CLEANUP_RE = re.compile(
     r"all\s+(?:failure\s+)?(?:branches?|paths?)\s+.{0,12}(?:close|cleanup))",
     re.IGNORECASE,
 )
+# A mechanism claim that asserts a design guarantee (`这保证了…`, `因此一定…`) the
+# source never states: it reads as proof of behaviour the excerpt does not show.
+UNPROVEN_GUARANTEE_RE = re.compile(
+    r"(?:这一?[^。]{0,6}顺序|这一?[^。]{0,6}设计|这一?[^。]{0,6}结构|这样)[^。]{0,6}(?:保证了|确保了|避免了|杜绝了)"
+)
 UNSUPPORTED_CONCEPT_RE = re.compile(r"事务日志|WAL|页面引用计数|引用计数|页面级锁|MVCC|快照隔离")
 KNOWN_TYPE_RE = re.compile(
     r"\b(?:type|class|struct|interface|trait|enum|record|object|union)\s+([A-Za-z_]\w*)"
@@ -354,6 +359,8 @@ def _fragment_problems(text: str) -> list[str]:
                 if not tail or tail in "。；;，,":
                     problems.append("contains a half-written explanation")
                     break
+    if re.search(r"[A-Za-z_]\.[ \t]+[A-Za-z_]", text):
+        problems.append("contains a broken token/space boundary")
     if re.search(r"[，,、；;]\s*$", text.rstrip()):
         problems.append("ends on a dangling clause")
     tail = text.rstrip()
@@ -400,6 +407,11 @@ def _claim_problems(text: str, facts: dict) -> list[str]:
             if any(word in window for word in negations):
                 continue
             problems.append(f"unproven failure-branch cleanup claim: {phrase}")
+            break
+    for match in UNPROVEN_GUARANTEE_RE.finditer(text):
+        phrase = match.group(0)
+        if phrase and phrase not in allowed:
+            problems.append(f"unproven design guarantee: {phrase}")
             break
     for match in UNSUPPORTED_CONCEPT_RE.finditer(text):
         phrase = match.group(0)
@@ -729,6 +741,7 @@ REPAIRABLE_PROBLEMS = (
     "unverified absolute/ranking claim",
     "unproven failure-branch cleanup claim",
     "unverified architectural concept",
+    "unproven design guarantee",
     "count conflict",
     "placeholder",
     "unbalanced quotation marks",
@@ -801,6 +814,8 @@ def repair_prompt(base_prompt: str, draft: str, problems: list[str], facts: dict
         )
     ):
         guidance.append("删除无依据的套话、绝对排名与未证明的判断")
+    if "unproven design guarantee" in joined:
+        guidance.append("把「这保证了/这避免了」改成源码实际做的事与坐标，不写未证明的设计保证")
     if "unproven failure-branch cleanup claim" in joined:
         guidance.append(
             "把「所有/任一…失败…清理、关闭或回滚」的全称句改写为证据里具体的一步："
