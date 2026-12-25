@@ -237,6 +237,21 @@ class ProseDedupeTest(unittest.TestCase):
 
 
 class CrossSectionClauseDedupeSpanTest(unittest.TestCase):
+    def test_a_spaced_operator_bang_does_not_split_a_clause(self):
+        import importlib
+
+        mod = importlib.import_module("lib._prose_dedupe")
+        lines = [
+            "## 3.1 机制总览",
+            "Tx.page 在 tx.pages != nil 时优先取事务页缓存。否则回落到 tx.db.page，读取页数据。",
+            "## 3.3.1 机制综述",
+            "把可达页记入 reachable[id]，并递归检查子桶。Tx.page 在 tx.pages != nil 时从 tx.pages 取页。否则调用 tx.db.page（db.go:792）。",
+        ]
+        out = mod.dedupe_cross_section_clauses(lines)
+        text = "\n".join(out)
+        self.assertNotIn("\n= nil 时从 tx.pages", text)
+        self.assertIn("!= nil 时从 tx.pages 取页", text)
+
     def test_semicolon_or_bang_inside_inline_code_is_not_split(self):
         import importlib
 
