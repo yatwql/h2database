@@ -165,7 +165,13 @@ def _profiles(inventory: dict) -> dict[str, dict]:
 
 STAT_ROW_RE = re.compile(r"^\|\s*`?([^|`]+?)`?\s*\|")
 FULL_TOTALS_RE = re.compile(r"全书共\s*(\d+)\s*个包、\s*([\d,]+)\s*个文件、\s*([\d,]+)\s*行实现")
-CHAPTER_COVER_RE = re.compile(r"本章覆盖\s*(\d+)\s*个包、\s*([\d,]+)\s*行实现")
+# `本章覆盖 N 个包、M 行实现` is the covering claim; a scoped chapter reports the
+# span of its selected units, so the optional `（…行…单元声明跨度）` clause marks it.
+CHAPTER_COVER_RE = re.compile(r"(?<![\u4e00-\u9fff])本章覆盖\s*(\d+)\s*个包、\s*([\d,]+)\s*行实现")
+# A scoped chapter states the declaration span of its units, not the package total, and
+# says so in the same sentence: those lines are already explained, so the package-total
+# comparison does not apply to them.
+SCOPED_SPAN_RE = re.compile(r"\d[\d,]*\s*行为(?:单元)?声明跨度")
 SECTION_REF_RE = re.compile(r"§\s*(\d+(?:\.\d+)*)")
 # A fact-table row ends with one source coordinate; a `§` inside its quoted source
 # text is an upstream comment reference, not a chapter section citation.
@@ -469,7 +475,11 @@ def _check_chapter_prose(
         packages = inventory.get("packages") if isinstance(inventory.get("packages"), dict) else {}
         if isinstance(packages, dict) and isinstance(packages.get(owned), dict):
             raw = packages[owned]
-            if (_int(cover.group(1)), _int(cover.group(2))) != (1, _int(raw.get("lines"))):
+            # A scoped chapter states its units' declaration span, not the package total:
+            # the next clause names that span explicitly, so compare against it.
+            declared = _int(raw.get("selected_lines")) or _int(raw.get("lines"))
+            scoped_span = bool(SCOPED_SPAN_RE.search(text))
+            if not scoped_span and (_int(cover.group(1)), _int(cover.group(2))) != (1, declared):
                 _add(
                     violations,
                     "chapter-cover",
