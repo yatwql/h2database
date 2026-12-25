@@ -359,7 +359,7 @@ def _fragment_problems(text: str) -> list[str]:
                 if not tail or tail in "。；;，,":
                     problems.append("contains a half-written explanation")
                     break
-    if re.search(r"[A-Za-z_]\.[ \t]+[A-Za-z_]", text):
+    if re.search(r"[A-Za-z_]\.int\b|\bnil\.[ \t]+[A-Za-z_]|[A-Za-z_][A-Za-z0-9_]{2,}\.[ \t]+[A-Za-z_]", text):
         problems.append("contains a broken token/space boundary")
     if re.search(r"[，,、；;]\s*$", text.rstrip()):
         problems.append("ends on a dangling clause")
