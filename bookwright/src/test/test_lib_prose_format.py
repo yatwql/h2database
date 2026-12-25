@@ -15,6 +15,15 @@ _fixture.ensure_tools_path()
 from lib import _llm_contract, _prose_format, _sentences  # noqa: E402
 
 
+class CallArgumentSplitTest(unittest.TestCase):
+    def test_a_comma_inside_a_call_never_splits_the_sentence(self):
+        mod = importlib.import_module("lib._prose_format")
+        text = "落盘：tx.db.freelist.free(tx.meta.txid, tx.db.page(tx.meta.freelist)) 释放旧空闲列表页。"
+        out = mod.normalize_text(text)
+        self.assertIn("free(tx.meta.txid, tx.db.page(tx.meta.freelist))", out)
+        self.assertNotIn("txid.", out)
+
+
 class ConditionGlueTest(unittest.TestCase):
     def test_a_negation_glued_to_the_previous_sentence_becomes_a_clause(self):
         mod = importlib.import_module("lib._prose_format")
