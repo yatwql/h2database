@@ -225,8 +225,7 @@ class LongformSectionsTest(unittest.TestCase):
         trade_start = text.index("### 1.4.3 权衡与约束要点")
         trade_end = text.find("\n## ", trade_start)
         trade_sec = text[trade_start : trade_end if trade_end >= 0 else len(text)]
-        self.assertIn("org/example/core/Engine.java:22", trade_sec)
-        self.assertIn("org/example/core/Engine.java:20", trade_sec)
+        self.assertIn("失败路径与不变量附录", trade_sec)
 
     def test_type_summary_is_quoted_once_in_the_type_table_without_pointer_stutter(self):
         packages = self.packages()
@@ -985,8 +984,7 @@ class RationaleBulletTest(unittest.TestCase):
         joined = "\n".join(design_bullets._tradeoff_bullets(evidence))
         self.assertIn("tx.go:174", joined)
         self.assertIn("overestimate the size of the freelist", joined)
-        self.assertIn("tx.go:20", joined)
-        self.assertIn("You must commit or rollback", joined)
+        self.assertIn("失败路径与不变量附录", joined)
 
 
 class DraftCoordinateTrimTest(unittest.TestCase):

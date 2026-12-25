@@ -29,7 +29,7 @@ class ConditionGlueTest(unittest.TestCase):
         mod = importlib.import_module("lib._prose_format")
         text = "检查 tx.db == nil 返回 ErrTxClosed!tx.writable 返回 ErrTxNotWritable。"
         fixed = mod.repair_condition_glue(text)
-        self.assertIn("ErrTxClosed，若 tx.writable", fixed)
+        self.assertIn("ErrTxClosed，若 !tx.writable", fixed)
         self.assertNotIn("ErrTxClosed!tx", fixed)
 
     def test_an_inline_negation_after_a_space_is_left_alone(self):
