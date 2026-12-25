@@ -397,6 +397,8 @@ def _fragment_problems(text: str) -> list[str]:
         problems.append("contains a broken token/space boundary")
     # 交易 is a wrong synonym for 事务 in this book's language; new drafts are corrected
     # in clean_reply, while a draft that still carries it is reported here.
+    if re.search(r"(?:无法从|不能从)[^。]{0,12}(?:摘录|节选|快照)|未展示[^。]{0,8}(?:的)?(?:赋值|调用|路径)|节选未展示", text):
+        problems.append("meta discourse about the excerpt in reader prose")
     if re.search(r"交易", text):
         problems.append("uses 交易 for a transaction; this book writes 事务")
     if re.search(r"\([A-Za-z_][\w.]*\.[ \t]+[A-Za-z_]", text):
@@ -432,7 +434,17 @@ def _claim_problems(text: str, facts: dict) -> list[str]:
         if phrase and phrase not in allowed:
             problems.append(f"unverified absolute/ranking claim: {phrase}")
             break
-    negations = ("不构成", "不是", "并非", "不等于", "不声称", "不保证", "不覆盖", "without", "not ")
+    negations = (
+        "不构成",
+        "不是",
+        "并非",
+        "不等于",
+        "不声称",
+        "不保证",
+        "不覆盖",
+        "without",
+        "not ",
+    )
     for match in UNIVERSAL_CLEANUP_RE.finditer(text):
         phrase = match.group(0)
         window = text[max(0, match.start() - 14) : match.start()] + phrase[:24]
