@@ -373,6 +373,13 @@ class SplitSentencesTest(unittest.TestCase):
             ["看 `foo.bar` 这个名字。", "下一句。", ""],
         )
 
+    def test_a_spaced_negation_bang_is_not_a_sentence_boundary(self):
+        text = "在 ! tx.db.NoSync || IgnoreNoSync 成立时调用 fdatasync。最后执行 tx.stats.Write ++。"
+        self.assertEqual(
+            self.sentences.split_sentences(text),
+            ["在 ! tx.db.NoSync || IgnoreNoSync 成立时调用 fdatasync。", "最后执行 tx.stats.Write ++。", ""],
+        )
+
     def test_a_negation_bang_inside_a_call_is_not_a_sentence_boundary(self):
         text = '其前置约束由断言 _assert(!tx.managed, "managed")（tx.go:145）守住。'
         self.assertEqual(self.sentences.split_sentences(text), [text, ""])
