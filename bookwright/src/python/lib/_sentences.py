@@ -33,12 +33,12 @@ def sentence_split_re() -> re.Pattern[str]:
     and only the space is consumed, so `finditer`'s spans say where a sentence begins.
 
     The language's own endings split on the mark alone (no space follows them). The Latin
-    `.`, `!` and `?` split only where whitespace or the end of the text follows: `!` is
-    also the negation inside a call (`_assert(!tx.managed`), and splitting there cut one
-    sentence into two paragraphs.
+    `.`, `!` and `?` split only where whitespace or the end of the text follows AND the
+    mark is attached to a word: `!` is also the negation inside a condition
+    (`在 ! tx.db.NoSync`), and a space before it means an operator, not a sentence end.
     """
     endings = re.escape(_mdutil._conf().sentence_endings())
-    return re.compile(rf"(?<=[{endings}])\s*|(?<=[.!?])(?=\s|$)\s*")
+    return re.compile(rf"(?<=[{endings}])\s*|(?<=[A-Za-z0-9_)\]][.!?])(?=\s|$)\s*")
 
 
 # A letter or a digit: the two sides of a break that stood for a space in English prose.
