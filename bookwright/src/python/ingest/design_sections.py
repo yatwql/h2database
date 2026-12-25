@@ -81,15 +81,13 @@ def _excerpt_lines(
 UNKNOWN_CELL = _mdutil.UNKNOWN_CELL
 _STEP_COORD_RE = re.compile(r"[A-Za-z_][\w./-]*\.[A-Za-z0-9_]+:\d+(?:[-–—]\d+)?")
 
-
 def trim_draft_coordinates(
     text: str, limit_groups: int = 8, limit_inline: int = 20
 ) -> str:
     """Keep the model-written overview inside its section's coordinate budget.
 
-    Past the budget a citation loses its `file:line` and keeps its symbol
-    (`Tx.Commit（tx.go:144）` -> `Tx.Commit`); a coordinate-only parenthetical goes with
-    it. Symbols stay: the depth reading needs them, a bare number is the wall.
+    Past the budget a citation loses its `file:line` and keeps its symbol; a
+    coordinate-only parenthetical goes with it. A bare number is the wall.
     """
     from lib import _llm_contract
 
@@ -129,11 +127,9 @@ def trim_draft_coordinates(
 def dedupe_step_sentences(ctx: dict, text: str) -> str:
     """Drop sentences that restate a step chain already told in another section.
 
-    Overview, architecture, flows and trade-offs all receive the same mechanism facts;
-    without this the same Commit chain is written four times. A sentence whose coordinate
-    set mostly repeats one already seen (or is a verbatim repeat) is dropped from the
-    later section; the first section keeps the walkthrough. When everything would be
-    dropped the text is returned untouched so an empty draft is never produced.
+    A sentence whose coordinate set mostly repeats one already seen (or is a verbatim
+    repeat) is dropped from the later section; the first one keeps the walkthrough, and
+    nothing is dropped when that would empty the draft.
     """
     if not text.strip():
         return text
@@ -153,7 +149,11 @@ def dedupe_step_sentences(ctx: dict, text: str) -> str:
         state["sentences"].add(key)
         kept.append(sentence)
     out = "".join(item for item in kept if item.strip()).strip()
-    return out if len(out) >= 20 else text
+    final = out if len(out) >= 20 else text
+    from lib import _prose_dedupe, _prose_format
+
+    limit = _prose_dedupe._paragraph_limit()
+    return _prose_format.normalize_markdown(final, paragraph_limit=limit) if limit else final
 
 
 def _primary_line(unit: Mapping) -> int:
