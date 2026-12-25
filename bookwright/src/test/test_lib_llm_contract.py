@@ -303,6 +303,24 @@ class ProseContractTest(FixtureCase):
         self.assertIn("（tx.go:287–290）", trimmed)
         self.assertIn("tx.go:37 说明默认不设标志", trimmed)
 
+    def test_a_dotted_token_split_by_a_space_is_a_broken_boundary(self):
+        contract = self.module("_llm_contract")
+        self.assertIn(
+            "contains a broken token/space boundary",
+            contract._fragment_problems("失败时返回 nil. err 后继续。"),
+        )
+
+    def test_an_unproven_design_guarantee_claim_is_flagged(self):
+        contract = self.module("_llm_contract")
+        text = "这一初始化顺序保证了只读事务共享元页快照。"
+        self.assertTrue(
+            any("unproven design guarantee" in p for p in contract._claim_problems(text, {}))
+        )
+        backed = "tx.init（tx.go:44）复制元页，随后递增 txid（tx.go:60）。"
+        self.assertFalse(
+            any("unproven design guarantee" in p for p in contract._claim_problems(backed, {}))
+        )
+
     def test_a_stray_closing_bracket_in_one_sentence_is_rejected(self):
         contract = self.module("_llm_contract")
         facts = {
