@@ -304,6 +304,21 @@ def trim_citation_wall(text: str, limit: int | None = None) -> str:
     return cleaned
 
 
+CALL_DOT_GAP_RE = re.compile(r"(\([A-Za-z_][\w.]*|,)\.[ \t]+(?=[A-Za-z_])")
+
+
+def repair_call_arguments(text: str) -> str:
+    """Put back the comma a model lost inside a call argument list.
+
+    A reply that writes `free(tx.meta.txid. tx.db.page(x))` has turned the argument
+    separator into a full stop; the call it describes is the source's own, and the
+    coordinate in it still holds, so the separator is restored before the contract
+    checks the sentence. Only a dot right after `(` or `,` — followed by a name — is
+    touched, so an ordinary sentence stop (`... ). Then`) is left alone.
+    """
+    return CALL_DOT_GAP_RE.sub(lambda m: f"{m.group(1)}, ", text)
+
+
 def clean_reply(raw: str, kind: str, facts: dict | None = None) -> str:
     """Reduce a model reply to one paragraph/list under the task budget.
 
@@ -327,6 +342,8 @@ def clean_reply(raw: str, kind: str, facts: dict | None = None) -> str:
     single = bool(rules.get("single_paragraph", True))
     if single:
         cleaned = " ".join(item.lstrip("- ").strip() for item in body)
+        cleaned = repair_call_arguments(cleaned)
+        cleaned = cleaned.replace("交易", "事务")
         cleaned = _prose_dedupe.dedupe_sentences(cleaned).replace("`", "")
         cleaned = _prose_format.normalize_text(cleaned)
     else:
@@ -335,6 +352,7 @@ def clean_reply(raw: str, kind: str, facts: dict | None = None) -> str:
             text_item = item.lstrip("- ").strip()
             if not text_item:
                 continue
+            text_item = repair_call_arguments(text_item).replace("交易", "事务")
             cleaned_item = _prose_dedupe.dedupe_sentences(text_item)
             items.append(f"- {_prose_format.normalize_text(cleaned_item)}")
         cleaned = "\n".join(items)
@@ -377,6 +395,8 @@ def _fragment_problems(text: str) -> list[str]:
         r"[A-Za-z_][A-Za-z0-9_]*\.[ \t]+[a-z_]", text
     ):
         problems.append("contains a broken token/space boundary")
+    # 交易 is a wrong synonym for 事务 in this book's language; new drafts are corrected
+    # in clean_reply, while a draft that still carries it is reported here.
     if re.search(r"交易", text):
         problems.append("uses 交易 for a transaction; this book writes 事务")
     if re.search(r"\([A-Za-z_][\w.]*\.[ \t]+[A-Za-z_]", text):
