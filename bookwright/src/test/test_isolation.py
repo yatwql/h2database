@@ -41,6 +41,19 @@ class IsolationTest(unittest.TestCase):
         with self.assertRaises(RuntimeError):
             self.fsutil.write_text(target, "x")
 
+    def test_the_runners_own_gate_reports_are_not_leaks(self):
+        import _isolation as iso
+        diff = {
+            "tree/logs/check-p1-2026-12-26.log": "rewritten",
+            "tree/logs/gate/tests-junit.xml": "added",
+            "tree/logs/bookwright.log": "rewritten",
+            "tree/logs/notes.txt": "added",
+        }
+        self.assertEqual(
+            iso.strip_runner_reports(diff),
+            {"tree/logs/bookwright.log": "rewritten", "tree/logs/notes.txt": "added"},
+        )
+
     def test_writing_the_real_log_or_artifact_directory_is_refused(self):
         # the suite used to feed 919 `check p0` lines into bookwright/logs/bookwright.log
         # next to six real deliveries, and could rebuild bookwright/dist in place

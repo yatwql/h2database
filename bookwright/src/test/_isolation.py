@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import importlib
 import os
+import re
 import sys
 
 # The directories a test run must leave alone: derived outputs of real runs. Any
@@ -294,6 +295,25 @@ def install_check_runner_redirect(module=None) -> bool:
         vars(record)["_isolation_redirect"] = True
     vars(module)["_isolation_redirect"] = True
     return True
+
+
+_RUNNER_REPORT = re.compile(r"^(?:tree[\\/])?logs[\\/]check-[a-z0-9]+-\d{4}-\d{2}-\d{2}\.(?:log|jsonl)$")
+
+
+def strip_runner_reports(diff: dict[str, str]) -> dict[str, str]:
+    """Drop the runner's own gate reports (`logs/gate/…`, `check-<mode>-<date>.*`).
+
+    The tree snapshot prefixes its paths with ``tree/``, so the report pattern has to
+    accept that prefix; filtering only the bare form let the day's own check log read as
+    a leak whenever the same gate ran twice.
+    """
+    gate_prefix = os.path.join("tree", "logs", "gate") + os.sep
+    return {
+        path: what
+        for path, what in diff.items()
+        if not path.startswith(gate_prefix)
+        and not _RUNNER_REPORT.match(path.replace(os.sep, "/"))
+    }
 
 
 def report(diff: dict[str, str]) -> str:

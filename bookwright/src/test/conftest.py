@@ -17,7 +17,6 @@ from __future__ import annotations
 
 import importlib
 import os
-import re
 import sys
 
 TEST_DIR = os.path.dirname(os.path.abspath(__file__))
@@ -123,17 +122,7 @@ def pytest_sessionfinish(session, exitstatus) -> None:
     ).items():
         diff[f"tree/{path}"] = what
     if os.environ.get("BOOK_LOG_DIR"):
-        # The runner's own reports (`logs/gate/…`, `logs/check-<mode>-<date>.{log,jsonl}`)
-        # are the gate reporting on itself, not a case writing production data. Filter
-        # exactly those, so a case touching the run log or perf history still fails.
-        gate_prefix = os.path.join("tree", "logs", "gate") + os.sep
-        runner_report = re.compile(r"^logs[\\/]check-[a-z0-9]+-\d{4}-\d{2}-\d{2}\.(?:log|jsonl)$")
-        diff = {
-            path: what
-            for path, what in diff.items()
-            if not path.startswith(gate_prefix)
-            and not runner_report.match(path.replace(os.sep, "/"))
-        }
+        diff = _isolation.strip_runner_reports(diff)
     if not diff:
         return
     print("\nthe suite wrote into the production directories:")
