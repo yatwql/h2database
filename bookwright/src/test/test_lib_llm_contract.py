@@ -303,6 +303,13 @@ class ProseContractTest(FixtureCase):
         self.assertIn("（tx.go:287–290）", trimmed)
         self.assertIn("tx.go:37 说明默认不设标志", trimmed)
 
+    def test_a_truncated_assertion_is_completed_before_the_contract_checks(self):
+        contract = self.module("_llm_contract")
+        text = "入口先用 _assert(!再对 tx.db == nil 返回 ErrTxClosed。"
+        repaired = contract.repair_truncated_assert(text)
+        self.assertTrue(contract.balanced_text(repaired))
+        self.assertIn("managed tx commit not allowed", repaired)
+
     def test_a_call_argument_torn_by_a_space_is_a_broken_boundary(self):
         contract = self.module("_llm_contract")
         self.assertIn(
