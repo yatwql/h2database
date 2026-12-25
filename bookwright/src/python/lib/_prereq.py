@@ -139,7 +139,12 @@ def signpost_text(text: str, chapter_no: int, owners: dict[str, list[int]] | Non
                         if position < 0:
                             break
                         before = line[:position].rstrip()
-                        if before.endswith(("的", ".")):
+                        # A field name (`pages`) is not a type name: the owner map keys it
+                        # only by coincidence, and tagging it turns `pages: map[...]` into
+                        # a broken table cell. The signpost belongs on the type, not the
+                        # field; skip when the token is followed by `:` or `（` of a value.
+                        after = line[position + len(needle):].lstrip()
+                        if before.endswith(("的", ".")) or after[:1] in (":", "："):
                             position += len(needle)
                             continue
                         lines[index] = (
