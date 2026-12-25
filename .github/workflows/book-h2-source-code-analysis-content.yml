@@ -36,6 +36,9 @@ jobs:
     env:
       # CI installs into the runner's interpreter; there is no .venv to find.
       BOOK_ALLOW_SYSTEM_PYTHON: "1"
+      # This workflow judges exactly one book; with two tracked books and no .active
+      # in CI, the book is named rather than discovered.
+      BOOK_ROOT: ${{ github.workspace }}/bookwright/books/h2-source-code-analysis
     steps:
       - uses: actions/checkout@v4
         with:

@@ -32,6 +32,13 @@ concurrency:
   # jobs cost two minutes and the queue is the cheaper price.
   cancel-in-progress: false
 
+env:
+  # Two tracked books now live under books/, and CI has no .active to disambiguate:
+  # the toolchain's own gates judge the toolchain against the reference book, named
+  # explicitly instead of discovered. Each book's content gates run in its own
+  # workflow with its own BOOK_ROOT.
+  BOOK_ROOT: ${{ github.workspace }}/bookwright/books/h2-source-code-analysis
+
 jobs:
   lint:
     name: Lint and types
