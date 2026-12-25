@@ -143,7 +143,7 @@ def _outline() -> dict:
     }
 
 
-def _draft(anchor: str = ANCHOR, length: int = 140) -> str:
+def _draft(anchor: str = ANCHOR, length: int = 400) -> str:
     labels = "甲乙丙丁戊己庚辛壬癸子丑寅卯辰巳午未申酉戌亥"
     sentences: list[str] = []
     while sum(len(item) for item in sentences) < length:
@@ -231,7 +231,7 @@ class LongformRoundsTest(unittest.TestCase):
             "--chapter",
             "ch1-test.md",
             "--section",
-            "architecture",
+            "flows",
             "--rounds",
             "1",
             "--json",
@@ -265,7 +265,7 @@ class LongformRoundsTest(unittest.TestCase):
             "--chapter",
             "ch1-test.md",
             "--section",
-            "architecture",
+            "flows",
             "--rounds",
             "1",
             "--json",
@@ -287,7 +287,7 @@ class LongformRoundsTest(unittest.TestCase):
             "--chapter",
             "ch1-test.md",
             "--section",
-            "architecture",
+            "flows",
             "--rounds",
             "1",
             "--json",
@@ -305,12 +305,12 @@ class LongformRoundsTest(unittest.TestCase):
     def test_review_lenses_aggregate_dedupe_and_repair_retry_is_bounded(self):
         before = _fixture.digest(self.ch1)
         before2 = _fixture.digest(self.ch2)
-        repaired = _draft(length=150) + " 修复后补充承接句。"
+        repaired = _draft(length=420) + " 修复后补充承接句。"
         args = (
             "--chapter",
             "ch1-test.md",
             "--section",
-            "architecture",
+            "flows",
             "--rounds",
             "2",
             "--json",
@@ -383,7 +383,7 @@ class LongformRoundsTest(unittest.TestCase):
             "--chapter",
             "ch1-test.md",
             "--section",
-            "architecture",
+            "flows",
             "--rounds",
             "2",
             "--json",
@@ -427,7 +427,7 @@ class LongformRoundsTest(unittest.TestCase):
             "--chapter",
             "ch1-test.md",
             "--section",
-            "architecture",
+            "flows",
             "--rounds",
             "1",
             "--json",
@@ -457,9 +457,9 @@ class LongformRoundsTest(unittest.TestCase):
         self.assertEqual(plan["rounds"], 2)
         self.assertEqual(
             plan["sections"],
-            ["architecture", "flows", "tradeoffs", "section", "section"],
+            ["flows", "section", "section"],
         )
-        self.assertEqual(len(plan["targets"]), 5)
+        self.assertEqual(len(plan["targets"]), 3)
         self.assertEqual(plan["targets"][0]["file"], "ch1-test.md")
         self.assertFalse(os.path.exists(self.report))
         self.assertEqual(_fixture.digest(self.ch1), before)
@@ -470,7 +470,7 @@ class LongformRoundsTest(unittest.TestCase):
             "--chapter",
             "ch1-test.md",
             "--section",
-            "architecture",
+            "flows",
             replies=[self.mod._llm.LLMError("provider down")],
         )
         self.assertEqual(code, 1)
@@ -481,7 +481,7 @@ class LongformRoundsTest(unittest.TestCase):
             "--chapter",
             "ch1-test.md",
             "--section",
-            "architecture",
+            "flows",
             "--json",
             replies=[self.mod._llm.LLMError("down")],
         )
@@ -499,10 +499,10 @@ class LongformRoundsTest(unittest.TestCase):
         text = (
             "# 第1章 示例总览\n\n"
             "人工撰写的导入段落。\n\n"
-            "## 1.5 经典设计与风险要点\n\n"
-            "<!-- longform:architecture -->\n"
+            "## 1.5 关键流程与协作机制\n\n"
+            "<!-- longform:flows -->\n"
             "旧草稿正文，等待审稿后的新文本替换。\n"
-            "<!-- /longform:architecture -->\n\n"
+            "<!-- /longform:flows -->\n\n"
             "**核心类型与证据坐标**\n\n"
             "- `Engine`。\n"
             f"{suffix}"
@@ -517,7 +517,7 @@ class LongformRoundsTest(unittest.TestCase):
             "--chapter",
             "ch1-test.md",
             "--section",
-            "architecture",
+            "flows",
             "--rounds",
             "1",
             "--json",
@@ -537,7 +537,7 @@ class LongformRoundsTest(unittest.TestCase):
                 "--chapter",
                 "ch1-test.md",
                 "--section",
-                "architecture",
+                "flows",
                 "--rounds",
                 "1",
                 "--apply",
@@ -551,14 +551,14 @@ class LongformRoundsTest(unittest.TestCase):
         self.assertEqual(len(report["apply"]["applied"]), 1)
         applied = report["apply"]["applied"][0]
         self.assertEqual(applied["file"], "ch1-test.md")
-        self.assertEqual(applied["section"], "经典设计与风险要点")
+        self.assertEqual(applied["section"], "关键流程与协作机制")
         self.assertEqual(applied["method"], "marker")
         backup = os.path.join(self.root, report["apply"]["backups"][0])
         self.assertTrue(os.path.isfile(backup))
         text = open(self.ch1, encoding="utf-8").read()
         self.assertIn("人工撰写的导入段落", text)
-        self.assertIn("<!-- longform:architecture -->", text)
-        self.assertIn("<!-- /longform:architecture -->", text)
+        self.assertIn("<!-- longform:flows -->", text)
+        self.assertIn("<!-- /longform:flows -->", text)
         self.assertIn("Engine.java:8", text)
         self.assertNotIn("旧草稿正文", text)
         self.assertIn("旧草稿正文", open(backup, encoding="utf-8").read())
@@ -571,7 +571,7 @@ class LongformRoundsTest(unittest.TestCase):
                 "--chapter",
                 "ch1-test.md",
                 "--section",
-                "architecture",
+                "flows",
                 "--rounds",
                 "1",
                 "--apply",
@@ -596,7 +596,7 @@ class LongformRoundsTest(unittest.TestCase):
                 "--chapter",
                 "ch1-test.md",
                 "--section",
-                "architecture",
+                "flows",
                 "--rounds",
                 "1",
                 "--apply",
@@ -616,7 +616,7 @@ class LongformRoundsTest(unittest.TestCase):
             "--chapter",
             "ch1-test.md",
             "--section",
-            "architecture",
+            "flows",
             "--rounds",
             "1",
             "--json",
@@ -648,14 +648,16 @@ class LongformRoundsTest(unittest.TestCase):
         with mock.patch.object(self.mod._llm, "complete", side_effect=self.bounded_complete(calls)):
             report, path = self.mod.bounded_review(None, 1)
         self.assertEqual(report["chapters"], ["ch1-test.md", "ch2-test.md"])
-        self.assertEqual(report["counts"]["tasks"], self.mod.POST_TASK_LIMIT)
-        self.assertEqual(report["counts"]["calls"], self.mod.POST_TASK_LIMIT * 4)
-        self.assertEqual(len(report["targets"]), self.mod.POST_TASK_LIMIT)
-        self.assertTrue(
-            all(
-                target["kind"] in ("architecture", "flows", "tradeoffs")
-                for target in report["targets"]
-            )
+        # Two chapters: one flows task each plus the section walkthroughs (3 + 2 = 5).
+        self.assertEqual(report["counts"]["tasks"], 5)
+        self.assertEqual(report["counts"]["calls"], 5 * 4)
+        self.assertEqual(len(report["targets"]), 5)
+        # Task kinds are the one model-written section (flows) plus the section
+        # walkthroughs; architecture and trade-offs are deterministic and not targeted.
+        self.assertNotIn("architecture", [t["kind"] for t in report["targets"]])
+        self.assertNotIn("tradeoffs", [t["kind"] for t in report["targets"]])
+        self.assertEqual(
+            sorted({t["kind"] for t in report["targets"]}), ["flows", "section"]
         )
         self.assertEqual(path, self.report)
         self.assertTrue(os.path.isfile(path))
