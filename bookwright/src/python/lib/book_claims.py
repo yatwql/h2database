@@ -764,6 +764,72 @@ def _normalise_source_text(text: str) -> str:
     return re.sub(r"\s+", "", text)
 
 
+def _invariant_off_anchor(
+    chapter: str,
+    rel: str,
+    lineno: int,
+    words: list[str],
+    roots: list[str],
+    source_index: dict,
+    cache: dict[str, list[str]],
+) -> dict | None:
+    """Violation dict when an invariant-table coordinate misses the rule-word line."""
+    located = _locate(rel, roots, source_index)
+    lines = _source_lines(located, cache) if located else []
+    if not 0 < lineno <= len(lines):
+        return None
+    source_line = lines[lineno - 1]
+    hit = any(
+        (word.lower() in source_line.lower()) if word.isascii() else (word in source_line)
+        for word in words
+    )
+    if hit:
+        return None
+    return {
+        "code": "fact-coordinate",
+        "file": chapter,
+        "message": (
+            f"不变量坐标 {rel}:{lineno} 不在含规则词的源码行：{source_line.strip()[:60]}"
+        ),
+    }
+
+
+def _condition_off_anchor(
+    chapter: str,
+    condition: str,
+    rel: str,
+    lineno: int,
+    roots: list[str],
+    source_index: dict,
+    cache: dict[str, list[str]],
+) -> dict | None:
+    """Violation dict when a quoted condition's coordinate misses the condition line."""
+    located = _locate(rel, roots, source_index)
+    lines = _source_lines(located, cache) if located else []
+    if lineno <= 0 or lineno > len(lines):
+        return None
+    source_line = _normalise_source_text(lines[lineno - 1])
+    wanted = _normalise_source_text(condition)
+    tokens = [
+        token
+        for token in re.findall(r"[A-Za-z_]\w*(?:\.\w+)*", condition)
+        if len(token) >= 2
+    ]
+    matched = bool(wanted and wanted in source_line)
+    if not matched and tokens:
+        matched = all(_normalise_source_text(token) in source_line for token in tokens)
+    if matched:
+        return None
+    return {
+        "code": "fact-coordinate",
+        "file": chapter,
+        "message": (
+            f"条件 `{condition}` 的坐标 {rel}:{lineno} 未落在该条件所在行："
+            f"{lines[lineno - 1].strip()[:60]}"
+        ),
+    }
+
+
 def _check_fact_coordinates(
     rows: list[tuple[str, int, str]], inventory: dict, violations: list[dict]
 ) -> None:
@@ -787,54 +853,20 @@ def _check_fact_coordinates(
             line = raw.strip()
             table = INVARIANT_TABLE_RE.match(line)
             if table and words:
-                rel, lineno = table.group(1), int(table.group(2))
-                located = _locate(rel, roots, source_index)
-                lines = _source_lines(located, cache) if located else []
-                if 0 < lineno <= len(lines):
-                    source_line = lines[lineno - 1]
-                    if not any(
-                        (word.lower() in source_line.lower())
-                        if word.isascii()
-                        else (word in source_line)
-                        for word in words
-                    ):
-                        violations.append(
-                            {
-                                "code": "fact-coordinate",
-                                "file": chapter,
-                                "message": (
-                                    f"不变量坐标 {rel}:{lineno} 不在含规则词的源码行：{source_line.strip()[:60]}"
-                                ),
-                            }
-                        )
+                bad = _invariant_off_anchor(
+                    chapter, table.group(1), int(table.group(2)),
+                    words, roots, source_index, cache,
+                )
+                if bad:
+                    violations.append(bad)
                 continue
             for match in CONDITION_COORD_RE.finditer(line):
-                condition, rel, lineno = match.group(1), match.group(2), int(match.group(3))
-                located = _locate(rel, roots, source_index)
-                lines = _source_lines(located, cache) if located else []
-                if lineno <= 0 or lineno > len(lines):
-                    continue
-                source_line = _normalise_source_text(lines[lineno - 1])
-                wanted = _normalise_source_text(condition)
-                tokens = [
-                    token
-                    for token in re.findall(r"[A-Za-z_]\w*(?:\.\w+)*", condition)
-                    if len(token) >= 2
-                ]
-                matched = bool(wanted and wanted in source_line)
-                if not matched and tokens:
-                    matched = all(_normalise_source_text(token) in source_line for token in tokens)
-                if not matched:
-                    violations.append(
-                        {
-                            "code": "fact-coordinate",
-                            "file": chapter,
-                            "message": (
-                                f"条件 `{condition}` 的坐标 {rel}:{lineno} 未落在该条件所在行："
-                                f"{lines[lineno - 1].strip()[:60]}"
-                            ),
-                        }
-                    )
+                bad = _condition_off_anchor(
+                    chapter, match.group(1), match.group(2), int(match.group(3)),
+                    roots, source_index, cache,
+                )
+                if bad:
+                    violations.append(bad)
 
 
 def _check_diagram_claims(
