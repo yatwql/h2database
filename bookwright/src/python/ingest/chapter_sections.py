@@ -816,7 +816,7 @@ def _pg_exercises(
         rows.append(
             (
                 f"`{first_name}` 的声明跨度 {lines1:,} 行，占它所在文件 `{file_name}`（{file_lines:,} 行）的 {share}%"
-                "（按声明首尾计，不含同学体内章内其他单元的方法）：同文件其余实现承担什么职责？",
+                "（按声明首尾计，不含同文件内章内其他单元的方法）：同文件其余实现承担什么职责？",
                 f"> 提示：对照 {types_ref} 的单元规模，再打开 `{file_name}` 核对同文件其余代码与 `{first_name}` 的分工。",
                 f"> 回顾：{types_ref} 的规模列",
             )

@@ -377,6 +377,10 @@ def _fragment_problems(text: str) -> list[str]:
         r"[A-Za-z_][A-Za-z0-9_]*\.[ \t]+[a-z_]", text
     ):
         problems.append("contains a broken token/space boundary")
+    if re.search(r"交易", text):
+        problems.append("uses 交易 for a transaction; this book writes 事务")
+    if re.search(r"\([A-Za-z_][\w.]*\.[ \t]+[A-Za-z_]", text):
+        problems.append("contains a broken token/space boundary")
     for phrase in _prose_rules.internal_jargon_fragments(text):
         problems.append(f"leaks internal generator jargon: {phrase}")
         break
