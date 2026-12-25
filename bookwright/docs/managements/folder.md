@@ -867,29 +867,29 @@ bookwright/docs/managements/        # 管理文档；总索引在 bookwright/REA
 
 | 文件 | 说明 |
 | --- | --- |
+| `adapter-boundaries/plan.md` | 多语言适配器边界补齐（进行中） |
 | `adapter-matrix/plan.md` | 多语言适配器能力矩阵与注册表治理（待办） |
 | `blind-review-remediation/plan.md` | 盲评缺口整改：机制深度、图示与自洽性（进行中） |
-| `consistency-gates/plan.md` | 一致性门禁与离线代理分闸门（已完成） |
 | `controlled-run-governance/plan.md` | 受控单章运行与批次预算治理（进行中） |
 | `c-language/plan.md` | C 语言分析器与真实树验收（阶段 5 已验证，剩余缺口见计划） |
-| `diagram-truth/plan.md` | 图示生成真实性与语义重做（已完成） |
-| `diagram-upgrade/plan.md` | 图示升级：ASCII → 结构化图 |
+| `cost-scale/plan.md` | 单章成本与规模达标（进行中） |
+| `diagram-upgrade/plan.md` | 图示升级：ASCII → 结构化图（待办） |
 | `doc-architecture/plan.md` | 工具链文档的松耦合约束与架构说明 |
 | `fact-contract/plan.md` | 通用文档块与事实语义契约（待办） |
-| `figure-design/plan.md` | 图的版式与字体 |
-| `hidden-image-refs/plan.md` | 移出隐藏图片引用 |
+| `figure-design/plan.md` | 图的版式与字体（待办，不排期） |
+| `generator-structure/plan.md` | 生成器结构整改：跨节去重、图示协作者与计数单一来源（进行中） |
+| `hidden-image-refs/plan.md` | 移出隐藏图片引用（待办，不排期） |
 | `java-foundation/plan.md` | Java 解析保障与共享词法基座 |
 | `kotlin-language/plan.md` | Kotlin 语言真实源码树验收 |
-| `language-pack/plan.md` | 第二语种与判据解耦（待决策） |
-| `llm-mechanism-rewrite/plan.md` | 机制段模型重写与单章生成架构（已完成） |
-| `mechanism-narrative/plan.md` | 核心机制步骤叙事与覆盖（已完成） |
+| `language-pack/plan.md` | 第二语种与判据解耦（待办） |
+| `llm-mechanism-rewrite/plan.md` | 机制段模型重写与单章生成架构（进行中） |
 | `launcher-compat/plan.md` | 启动器与渠道使用习惯兼容 |
 | `quality-benchmark/plan.md` | 陌生仓库成书质量基准与迭代打磨 |
-| `reader-surface/plan.md` | 读者视图与模板/呈现清理（已完成） |
-| `reference-method/plan.md` | 参照标定的机制优先成书方法重置（进行中，第一评审节点已落地） |
+| `reference-method/plan.md` | 参照标定的机制优先成书方法重置（进行中） |
+| `review-quality-loop/plan.md` | 单章评审与质量闭环（进行中） |
+| `self-corpus-fixes/plan.md` | 工具链自身语料自审缺陷整改（进行中） |
 | `single-chapter-pilot-protocol/plan.md` | 单章试点验证协议与评审包自包含（进行中） |
-| `source-sync-refresh/plan.md` | 源码更新后的手稿同步刷新（1-2/1-1）（待办） |
-| `toolchain-baseline/plan.md` | 工具链基础门禁与 CI 稳定性修复 |
+| `skywalking-validation/plan.md` | SkyWalking 大型 Java 语料复验（待办） |
 
 部分主题目录另含 `design.md`（如 `c-language/`、`diagram-upgrade/`、`figure-design/`、`hidden-image-refs/`、`language-pack/`），命名与允许文件由 `doc_drift.py` 的 `PLANNAME` 检查把守。
 

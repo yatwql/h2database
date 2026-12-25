@@ -31,7 +31,7 @@ bookwright/scripts/launch.sh web --host 0.0.0.0  # 仅在你明确需要外部�
 | GET | `/api/archives/trash` | 归档回收站 |
 | POST | `/api/archives/delete` · `/restore` · `/empty-trash` | 把一份日期归档移进回收站 / 按原日期放回 / 清空回收站 |
 
-路径与方法以本表为准；`make.py check` 的 `web_routes` 一步保证这里的每一条都真的在服务端存在，实现里新增的路由也必须补到本表。
+路径与方法以本表为准；`make.py check` 的 `web_routes` 一步对账的是 `DESIGN-WEB.md` 的路由表——保证那里的每一条都真的在服务端存在，实现里新增的路由也必须补到该表；本表与该表保持同一套路由。
 
 ```bash
 curl -s localhost:8080/api/status | python -m json.tool

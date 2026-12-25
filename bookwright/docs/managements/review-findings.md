@@ -35,7 +35,7 @@
 
 | # | 问题 | 修复方向 | 依据 | 状态 |
 | --- | --- | --- | --- | --- |
-| rf-476 | recheck39 三评 77.9/62.1/77.9（中位数 77.9）未达 ≥80：Commit 走查在 §3.1/§3.3.1/§3.5.1 三处逐句重复；三处拼接破损句（`ErrTxClosed!tx.writable`、`tx.db == nil!tx.writable`、`opgid。tx.db.grow` 句读断裂）；图 3-2 缺 `freelist`/`meta` 边、图 3-1 单包单框；计数值重复 9 次、表头重复、`（第5章）` 插入类型名单元格、摘录导语跨章套话 | 生成器/模板/风格模板/基线模板层整改：跨节重复句在生成器侧去重（不靠提示词）；分支拼接句以调用行坐标与标点为边界重建；图示生成补 freelist/meta 协作边并把单包分层图升级为事务层协作者图；计数披露单一来源；表头重复与类型名内括注由模板修；摘录导语模板化；补回归与负向门禁 | `data/tmp/plan148-recheck39/reviews/reviewer-{1,2,3}.md`、`review-packet.md` | 进行中 |
+| rf-476 | recheck48 三评 71.6/68.4/60.0（均值 66.7）未达 ≥80：Commit 走查在 §3.1/§3.3.1/§3.5.1 重复；`!=` 断句破损（`= nil 时从 tx.pages 取页` 残句）；图 3-1 单包单框、图 3-2 缺 freelist/meta 边；模板槽位重复率高、只读调用链套「标出每一跳改变状态」失配模板；`pages` 字段误标（第5章）；计数值与表头重复 | 生成器/模板/风格模板/基线模板层整改：跨节重复句在生成器侧去重（不靠提示词）；断句边界以运算符与标点为界修正；图示生成补 freelist/meta 协作边并把单包分层图升级为事务层协作者图；计数披露单一来源；表头重复与类型名内括注由模板修；只读链模板按调用链形态适配；补回归与负向门禁 | `data/tmp/plan148-recheck48/reviews/reviewer-{1,2,3}.md`、`review-packet.md` | 进行中 |
 
 ### H3 — 持续监控：兼容残留
 
@@ -63,8 +63,8 @@
 | # | 问题 | 修复方向 | 依据 | 状态 |
 | --- | --- | --- | --- | --- |
 | rf-473 | 单章重建出两处缺陷：正文把 `_assert(!tx.managed` 的 `!` 当句末切句，一句被拆成两段（`book_consistency` 报括号不成对）；review 回稿不是 findings 数组时整次评审记错且无补救 | 拉丁句末 `. ! ?` 只在后接空白或文末时切句；评审回稿形状不可读时按同上下文有界重问一次并记账（`repair_of`）；补回归 | `data/tmp/plan148-recheck10/report.json`（12/12 门禁、零拒收草稿）、`src/test/test_lib_mdutil.py`、`src/test/test_core_review_paragraph.py` | 已修复（重跑验证） |
-| rf-472 | 单章生成/模板缺陷（recheck7） | 计数披露与表行同步、图-正文坐标同源、模板句去重、延伸题去重、类型/方法解释证据化、字段归因闭环；补回归与负向门禁 | `data/tmp/plan148-recheck7/reviews/` | 已修复（recheck7 起逐轮清零，见 rf-474/475 后续项） |
-| rf-474 | 单章读者视图与重复缺陷（recheck10） | 剥离 longform 标记、整句边界裁剪、主干与计数去重、取舍注释依据注入、行数口径声明、深读选样按机制代表 | `data/tmp/plan148-recheck10/reviews/`、`data/tmp/plan148-recheck38/reviews/` | 已修复（recheck38 复评 74.7，判据与回归落地） |
+| rf-472 | 单章生成/模板缺陷（recheck7） | 计数披露与表行同步、图-正文坐标同源、模板句去重、延伸题去重、类型/方法解释证据化、字段归因闭环；补回归与负向门禁 | `data/tmp/plan148-recheck7/reviews/` | 已修复（recheck7 起逐轮清零，后续项见 rf-474） |
+| rf-474 | 单章读者视图与重复缺陷（recheck10） | 剥离 longform 标记、整句边界裁剪、主干与计数去重、取舍注释依据注入、行数口径声明、深读选样按机制代表 | `data/tmp/plan148-recheck10/reviews/`、`data/tmp/plan148-recheck38/reviews/` | 已修复（判据与回归落地） |
 
 
 ## 归档

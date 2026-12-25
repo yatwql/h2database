@@ -110,10 +110,6 @@
 | `new-book.sh` / `.ps1` | 脚手架：生成新书（或翻译版）的五份文档侧配置 + 按目标语言派生的 `style.json` 与打包默认基线种子 |
 | `check-churn.sh` / `.ps1` | 列出被格式化器改过、没有人做过决定的文件，用于提交前复原：空白差异，以及 `.py` 两版语法树逐字相等（引号归一化也算） |
 | `check-content-edit.sh` / `.ps1` | 改手稿后提交前的四问：事实没丢、术语定义没被拆走、图与引用一致、没有新增无据断言 |
-| `src/python/manuscript/wrap_lines.py` | 正文长行折行：只在「，」「、」之后断，避开行内代码／粗体／链接／列表项／图注，写完逐字复核；`--write` 落盘 |
-| `src/python/manuscript/split_long.py` | 拆长句：按段落合并后在子句边界把「，」「、」「；」改成句号，冒号不切，每条只改一个字 |
-| `src/python/core/commit_domain.py` | 一次提交只落在一个域里：按暂存路径判工具链代码／测试／配置／文档、书籍、基础设施六个域，跨域即拒绝（`pre-commit` 调用，秒级） |
-| `src/python/audit/judgement_map.py` | 判据读物表：各门禁的 `READS` 声明汇成 `technical.md` §4.5 的表，缺声明或表过时即红 |
 | `run-long.sh` / `.ps1` | 长命令后台化：`start <标签> -- <命令>` 起一个带日志与 pid 的步骤，`status` 读结论、`stop` 停进程组 |
 | `check.sh` / `check.ps1` | 唯一档位入口：`p0`、`p1`、`p2`（或 `fast`、`full`、`release`）与 `docs`、`manuscript`、`config`、`tests`、`code`、`quick`，其余参数透传 |
 | `release.sh` / `.ps1` | 发布流程：`status` / `gate`（P2）/ `publish --title`（P2 + 写发布清单）/ `manifest` |
@@ -234,6 +230,7 @@ bookwright/scripts/install-hooks.sh     # core.hooksPath=.githooks
 | --- | --- |
 | `core/actions.py` | 动作执行（库）；`analyze(use_llm=…)` 等 |
 | `core/menu.py` | 菜单模型、确认策略、运行回报（库） |
+| `core/commit_domain.py` | 提交域判定：按暂存路径判工具链代码／测试／配置／文档、书籍、基础设施六个域，跨域即拒绝（`pre-commit` 调用，秒级） |
 | `core/settings.py` | 可改配置项的读写与校验（库） |
 | `core/scaffold.py <目标目录>` | 新书脚手架：五份文档侧配置 + 派生 `style.json` 与打包默认基线种子；`--lang`、`--title`、`--from-manuscript` |
 | `core/controlled_run.py --book <书> --chapter <章节文件> [--budget <JSON>] [--out-dir <目录>] [--round N] [--prior <JSON>] [--gate-timeout S] [--json]` | 受控单章批次：先跑 `audit/paid_gate.py --chapter`（章作用域过滤、预算/失败前置；拒绝时零调用），再经 `core/book_benchmark.py --chapter --generate llm` 只改目标章，检查 12/12 基准门禁、生成 `audit/review_packet.py --chapter` 自包含评审包，写 `report.json` 与追加式 `ledger.jsonl` 到 `data/tmp/controlled-runs/`；报告里的 `acceptance`（零未解决拒收、12/12 门禁、零作用域泄漏、评审包完整、零拒绝）任一不满足即退出 1；预算从 `llm_settings.json [budget]` 或 `--budget` 读，单次失败不自动重试；长跑经 `scripts/run-long.sh start <标签> -- ...` 启动、一次 `status` 收结论 |
@@ -267,6 +264,8 @@ bookwright/scripts/install-hooks.sh     # core.hooksPath=.githooks
 | `glossary.py` | 术语表：默认按章文件生成草稿、`--coverage` 覆盖率、`--validate` 章节引用 |
 | `index.py` | 索引：生成与层级检查 |
 | `terms.py` | 给每章导读块补术语表引用；`--check` 只报告 |
+| `wrap_lines.py` | 正文长行折行：只在「，」「、」之后断，避开行内代码／粗体／链接／列表项／图注，写完逐字复核；`--write` 落盘 |
+| `split_long.py` | 拆长句：按段落合并后在子句边界把「，」「、」「；」改成句号，冒号不切，每条只改一个字 |
 | `case_studies.py` | 案例研究章节大纲 |
 | `excerpt.py` | 源码摘录工具：`--file <路径> --lines <起>-<止>` 从源码打印可直接粘贴的摘录块（含出处头与围栏）；`--check <手稿>` 报告与出处不符的摘录；`--repair <手稿>` 按源码重定位出处并补 `// ...`（不改代码），修不动的摘录不改并以 1 退出。校验规则与 `audit/content_depth.py` 一致 |
 | `baselines.py` | 基线账本：列出现有基线、形态与归属门禁（`--check` 报空账本/读不出/无门禁认领，`--json`） |
