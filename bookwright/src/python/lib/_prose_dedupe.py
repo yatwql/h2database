@@ -34,20 +34,41 @@ MIN_KEY_CHARS = 21
 LINE_MIN_CHARS = 16
 TEMPLATE_CLAUSE_MIN_CHARS = 16
 QUOTE_SPAN_RE = re.compile(r"「[^」\n]+」|“[^”\n]+”|『[^』\n]+』")
-CLAUSE_SPLIT_RE = re.compile(r"(?<=[。；;！？!?])")
-
-
 def _split_clauses_outside_spans(text: str) -> list[str]:
-    """Split at sentence punctuation outside inline-code spans."""
+    """Split at sentence punctuation outside inline-code spans.
+
+    Latin `!` and `?` close a clause only when they are attached to a word and whitespace
+    or the end follows; a spaced or operator `!` (`tx.pages != nil`, `在 ! tx.writable`)
+    is part of the code, and splitting there cut a sentence into `Tx.page 在 tx.pages !`
+    and `= nil 时从 tx.pages 取页。`.
+    """
     masked = _mdutil.INLINE_CODE_RE.sub(lambda m: "＃" * len(m.group(0)), text)
+    endings = set(_mdutil._conf().sentence_endings())
+    latin = set(".!?")
     parts: list[str] = []
     start = 0
-    for match in CLAUSE_SPLIT_RE.finditer(masked):
-        cut = match.start()
+    for index, char in enumerate(masked):
+        if char in endings:
+            cut = index + 1
+        elif (
+            char in latin
+            and index > 0
+            and not masked[index - 1].isspace()
+            and (index + 1 == len(masked) or masked[index + 1].isspace())
+        ):
+            cut = index + 1
+        else:
+            continue
         parts.append(text[start:cut])
         start = cut
     parts.append(text[start:])
     return parts
+
+
+
+def split_clauses(text: str) -> list[str]:
+    """Clauses of one paragraph, split at real sentence ends (outside inline code)."""
+    return [piece for piece in _split_clauses_outside_spans(text) if piece.strip()]
 
 
 def sentence_key(sentence: str) -> str:

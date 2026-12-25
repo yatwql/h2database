@@ -300,7 +300,9 @@ def _layers_diagram(
             }
         )
     edges.sort(key=lambda edge: (edge["from"], edge["to"], edge["kind"], edge["anchor"]))
-    single = len(nodes) == 1 and not edges
+    # One package is covered by the chapter: its map is the package's internal units, not
+    # a two-box chart of itself and an inbound caller; the caller stays as an outside box.
+    single = len(packages) == 1
     return {
         "kind": "layers",
         "title": (

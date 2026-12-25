@@ -18,7 +18,16 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from lib import _config, _fsutil, _llm_contract, _mdutil, _prereq, _prose_format, reader
+from lib import (
+    _config,
+    _fsutil,
+    _llm_contract,
+    _mdutil,
+    _prereq,
+    _prose_dedupe,
+    _prose_format,
+    reader,
+)
 
 PY_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 BACKUP_SUBDIR = "longform-backup"
@@ -257,7 +266,12 @@ def _collect_candidates(
     numbering = _config.chapter_numbering()
     for path, text in list(candidates.items()):
         numbers = numbering.get(os.path.basename(path)) or [0]
-        candidates[path] = _prereq.signpost_text(text, int(numbers[0]), owners)
+        signed = _prereq.signpost_text(text, int(numbers[0]), owners)
+        # A longform draft replaces one section of an already assembled chapter: run the
+        # same cross-section clause dedupe the first render uses, so a walkthrough that
+        # earlier sections already tell is not told again by the replacement text.
+        lines = _prose_dedupe.dedupe_cross_section_clauses(signed.splitlines())
+        candidates[path] = "\n".join(lines)
     return candidates, originals, applied_rows
 
 

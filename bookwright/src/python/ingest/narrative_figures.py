@@ -10,7 +10,7 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 
-from ingest import architecture, narrative_plan
+from ingest import architecture, narrative_plan, narrative_structure
 from lib._asciilayout import _card, _pack_boxes, _wrap, _wrapped
 
 
@@ -54,13 +54,37 @@ def _chapter_package_count(diagram: Mapping) -> int:
         1
         for node in (diagram.get("nodes") or [])
         if isinstance(node, Mapping)
-        and str(node.get("group") or "") not in narrative_plan.OUT_OF_CHAPTER_GROUPS
+        and str(node.get("group") or "") not in narrative_structure.OUT_OF_CHAPTER_GROUPS
     )
+
+
+def _render_internal_groups(groups: list[Mapping], width: int) -> list[str]:
+    """Single-package map: one card per source file with its size and core units."""
+    lines: list[str] = []
+    for group in groups[:6]:
+        names = "、".join(str(item.get("name") or "") for item in group.get("items") or [])
+        lines += _pack_boxes(
+            [
+                _card(
+                    str(group.get("label") or ""),
+                    [str(group.get("summary") or ""), names],
+                    width,
+                    max_width=width,
+                )
+            ],
+            width,
+        )
+    return lines
 
 
 def _render_layers(diagram: Mapping, width: int, include_external: bool) -> architecture.Figure:
     lines = _wrap(f"{diagram.get('title')}：", width)
+    groups = [group for group in (diagram.get("internal_groups") or []) if isinstance(group, Mapping)]
+    if groups:
+        lines += _render_internal_groups(groups, width)
     for group, nodes in _nodes_by_group(diagram):
+        if groups and str(group) == "package":
+            continue
         _wrapped(lines, f"{group}（{len(nodes)}）", width)
         cards = [
             _card(str(node["label"]), [str(node.get("detail") or "")], width, max_width=width)

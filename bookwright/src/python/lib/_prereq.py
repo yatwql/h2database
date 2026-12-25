@@ -114,10 +114,12 @@ def _units(lines: list[str]) -> list[list[int]]:
 def signpost_text(text: str, chapter_no: int, owners: dict[str, list[int]] | None = None) -> str:
     """Point earlier chapters at later owners: `` `Name` `` -> `` `Name`（第N章）``."""
     owners = owner_map() if owners is None else owners
+    # Only exported type names carry a forward signpost: a lowercase identifier is a
+    # field, parameter or package name (`pages`, `pgid`), not the type the owner map names.
     forward = {
         name: nos
         for name, nos in owners.items()
-        if len(name) >= 4 and nos and min(nos) > chapter_no
+        if len(name) >= 4 and nos and min(nos) > chapter_no and name[:1].isupper()
     }
     if not forward:
         return text

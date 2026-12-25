@@ -404,7 +404,7 @@ def _check_public_prose(
             if "公开入口" not in paragraph and "公开方法" not in paragraph:
                 continue
             recent_unit = ""
-            for sentence in _prose_dedupe.CLAUSE_SPLIT_RE.split(paragraph):
+            for sentence in _prose_dedupe.split_clauses(paragraph):
                 sentence = sentence.strip()
                 if not sentence:
                     continue
@@ -788,9 +788,7 @@ def _invariant_off_anchor(
     return {
         "code": "fact-coordinate",
         "file": chapter,
-        "message": (
-            f"不变量坐标 {rel}:{lineno} 不在含规则词的源码行：{source_line.strip()[:60]}"
-        ),
+        "message": (f"不变量坐标 {rel}:{lineno} 不在含规则词的源码行：{source_line.strip()[:60]}"),
     }
 
 
@@ -811,9 +809,7 @@ def _condition_off_anchor(
     source_line = _normalise_source_text(lines[lineno - 1])
     wanted = _normalise_source_text(condition)
     tokens = [
-        token
-        for token in re.findall(r"[A-Za-z_]\w*(?:\.\w+)*", condition)
-        if len(token) >= 2
+        token for token in re.findall(r"[A-Za-z_]\w*(?:\.\w+)*", condition) if len(token) >= 2
     ]
     matched = bool(wanted and wanted in source_line)
     if not matched and tokens:
@@ -854,16 +850,26 @@ def _check_fact_coordinates(
             table = INVARIANT_TABLE_RE.match(line)
             if table and words:
                 bad = _invariant_off_anchor(
-                    chapter, table.group(1), int(table.group(2)),
-                    words, roots, source_index, cache,
+                    chapter,
+                    table.group(1),
+                    int(table.group(2)),
+                    words,
+                    roots,
+                    source_index,
+                    cache,
                 )
                 if bad:
                     violations.append(bad)
                 continue
             for match in CONDITION_COORD_RE.finditer(line):
                 bad = _condition_off_anchor(
-                    chapter, match.group(1), match.group(2), int(match.group(3)),
-                    roots, source_index, cache,
+                    chapter,
+                    match.group(1),
+                    match.group(2),
+                    int(match.group(3)),
+                    roots,
+                    source_index,
+                    cache,
                 )
                 if bad:
                     violations.append(bad)
