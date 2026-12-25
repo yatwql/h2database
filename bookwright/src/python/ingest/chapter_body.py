@@ -37,10 +37,10 @@ from chapter_sections import (
 from factblocks import mark_block as _gen
 from ingest import (
     architecture,
+    chapter_map,
     chapter_reading,
     design_sections,
     lead_sections,
-    map_tables,
     narrative_figures,
     overview_sections,
     reference_brief,
@@ -599,136 +599,15 @@ def _longform_sections(cn: int, ctx: dict, number: int) -> list[str]:
 def _map_sections(
     cn: int, packages: dict, ctx: dict, *, map_no: int = 1, types_no: int = 2
 ) -> list[str]:
-    """Module map and core types appendices: what the chapter is made of."""
-    facts = ctx["facts"]
-    facts_intro = ctx["facts_intro"]
-    pkgs_sorted = ctx["pkgs_sorted"]
-    if not packages:
-        return [
-            f"## {cn}.{map_no} 模块版图",
-            "",
-            *_gen("packages", ["本章暂无源码包可列出。"]),
-            f"## {cn}.{types_no} 核心类型",
-            "",
-            "本章暂无公开类型可列出。",
-        ]
-    L: list[str] = []
-    intro = tpl(
-        "map_intro",
-        "第{num}章覆盖 {pkgs} 个包（{sig}）、{lines} 行实现；规模居前的是 `{top}`（{toplines} 行）。",
-        **facts_intro,
+    """Module map and core types appendices; the assembly lives in `ingest/chapter_map`."""
+    return chapter_map.map_sections(
+        cn,
+        packages,
+        ctx,
+        map_no=map_no,
+        types_no=types_no,
+        mod=__import__(__name__, fromlist=["*"]),
     )
-    scope = source_model.chapter_scope(packages)
-    file_lines = int(scope.get("selected_file_lines") or 0)
-    if scope.get("scoped") and file_lines and file_lines != int(scope.get("lines") or 0):
-        intro += (
-            f"（所选单元所在 {scope['files']} 个文件共 {file_lines:,} 行，"
-            f"{int(scope['lines']):,} 行为单元声明跨度。）"
-        )
-    L += [f"## {cn}.{map_no} 模块版图", "", intro, ""]
-    top_pkg, top_info = pkgs_sorted[0]
-    L += [lead_sections.map_narrative(top_pkg, top_info, cn), ""]
-    keep = int(_generation().get("max_packages_per_table", 12))
-    map_lines = _table(
-        ["包", "文件数", "行数", "职责"],
-        [
-            [f"`{p}`", f"{i['files']}", f"{i['lines']:,}", i["summary"] or UNKNOWN_CELL]
-            for p, i in pkgs_sorted[:keep]
-        ],
-    )
-    if len(pkgs_sorted) > keep:
-        labels: list[str] = []
-        for name, _info in pkgs_sorted[keep:]:
-            if labels and sum(map(len, labels)) + 2 * len(labels) + len(name) + 2 > 140:
-                break
-            labels.append(f"`{name}`")
-        left = len(pkgs_sorted) - keep
-        more = f" 等 {left} 个" if left > len(labels) else ""
-        map_lines += [f"其余 {left} 个包规模较小：{'、'.join(labels)}{more}。", ""]
-    L += _gen("packages", map_lines)
-
-    single = len(packages) == 1
-    selections = map_tables.select_packages(
-        pkgs_sorted,
-        max_classes=int(_generation().get("max_classes_per_package", 6)),
-        max_rows=MAX_TABLE_ROWS,
-    )
-    take = map_tables.heading_count(selections, max_rows=MAX_TABLE_ROWS)
-    fallback = (
-        "下表列出 `{top}` 的前 {take} 个类型，按规模降序。"
-        if single
-        else "每个包取规模最大的若干类型，列出规模、公开方法数与自述职责。"
-    )
-    L += [
-        f"## {cn}.{types_no} 核心类型",
-        "",
-        tpl("types_intro_single" if single else "types_intro", fallback, **{**facts, "take": take}),
-        "",
-    ]
-
-    def _duty(cls: dict) -> str:
-        return (
-            _mdutil.clip_complete(source_model.unit_responsibility(cls, limit=120), 120).rstrip(
-                "。；;，,"
-            )
-            or UNKNOWN_CELL
-        )
-
-    for idx, (pkg, _info, classes, types, functions, constants) in enumerate(selections, start=1):
-        L += [
-            f"### {cn}.{types_no}.{idx} `{pkg}`",
-            "",
-            lead_sections.type_narrative(pkg, classes),
-            "",
-        ]
-        if types:
-            L += _gen(
-                f"types-{idx}",
-                _table(
-                    ["类型", "行数", "公开方法", "职责"],
-                    [
-                        [
-                            f"`{c['name']}`",
-                            f"{c['lines']:,}",
-                            f"{source_model.public_api_count(c)}",
-                            _duty(c),
-                        ]
-                        for c in types
-                    ],
-                ),
-            )
-        if functions:
-            L += _gen(
-                f"functions-{idx}",
-                _table(
-                    ["函数", "行数", "公开入口", "职责"],
-                    [
-                        [
-                            f"`{c['name']}`",
-                            f"{c['lines']:,}",
-                            f"{source_model.public_api_count(c)}",
-                            _duty(c),
-                        ]
-                        for c in functions
-                    ],
-                ),
-            )
-        if constants:
-            L += _gen(
-                f"constants-{idx}",
-                _table(
-                    ["常量/错误变量", "行数", "职责"],
-                    [
-                        [
-                            f"`{c['name']}`",
-                            f"{c['lines']:,}",
-                            _duty(c),
-                        ]
-                        for c in constants
-                    ],
-                ),
-            )
-    return L
 
 
 def _api_sections(cn: int, ctx: dict, *, number: int = 3, types_number: int = 2) -> list[str]:

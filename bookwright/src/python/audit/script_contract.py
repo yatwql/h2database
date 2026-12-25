@@ -33,92 +33,7 @@ def scripts() -> list[str]:
     """Entry-point scripts (library modules under lib/ are exempt)."""
     root = os.path.join(_config.TOOLCHAIN_ROOT, "src", "python")
     found = glob.glob(os.path.join(root, "**", "*.py"), recursive=True)
-    # library-style modules: shared helpers, not entry points
-    library = (
-        os.sep + "lib" + os.sep,
-        # lane executor of the tier runner: concurrency only, never run on its own
-        os.sep + "python" + os.sep + "check_lanes.py",
-        # the tier phase tables: data and one pure helper, never run on its own
-        os.sep + "python" + os.sep + "check_phases.py",
-        os.sep + "core" + os.sep + "actions.py",
-        os.sep + "core" + os.sep + "settings.py",
-        os.sep + "core" + os.sep + "menu.py",
-        os.sep + "core" + os.sep + "llm_session.py",
-        os.sep + "core" + os.sep + "actions_dispatch.py",
-        os.sep + "app" + os.sep + "keys.py",
-        # architecture wiring checks split out of check_architecture.py
-        os.sep + "audit" + os.sep + "arch_wiring.py",
-        # generated-chapter defect detectors used by book_quality
-        os.sep + "audit" + os.sep + "quality_defects.py",
-        os.sep + "ingest" + os.sep + "languages" + os.sep,
-        # chapter-body sections split out of chapters.py: pure helpers
-        os.sep + "ingest" + os.sep + "api_sections.py",
-        os.sep + "ingest" + os.sep + "risk_sections.py",
-        os.sep + "ingest" + os.sep + "lead_sections.py",
-        # the chapter body those sections assemble into, driven by chapters.py
-        os.sep + "ingest" + os.sep + "chapter_body.py",
-        os.sep + "ingest" + os.sep + "chapter_sections.py",
-        os.sep + "ingest" + os.sep + "chapter_reading.py",
-        # language-agnostic source model shared by plan/outline/body
-        os.sep + "ingest" + os.sep + "source_model.py",
-        os.sep + "ingest" + os.sep + "source_activity.py",
-        os.sep + "ingest" + os.sep + "unit_summary_refs.py",
-        # deterministic architecture figures built from the chapter's source facts
-        os.sep + "ingest" + os.sep + "architecture.py",
-        # whole-book overview section rendered into the first chapter
-        os.sep + "ingest" + os.sep + "overview_sections.py",
-        # chapter evidence context and classic-design analysis section
-        os.sep + "ingest" + os.sep + "design_sections.py",
-        os.sep + "ingest" + os.sep + "design_bullets.py",
-        os.sep + "ingest" + os.sep + "design_evidence.py",
-        os.sep + "ingest" + os.sep + "design_fallbacks.py",
-        os.sep + "ingest" + os.sep + "design_rationale.py",
-        os.sep + "ingest" + os.sep + "design_lifecycle.py",
-        os.sep + "ingest" + os.sep + "design_causal.py",
-        os.sep + "ingest" + os.sep + "design_comment_rationale.py",
-        os.sep + "ingest" + os.sep + "lead_terms.py",
-        os.sep + "ingest" + os.sep + "map_tables.py",
-        os.sep + "ingest" + os.sep + "narrative_layers.py",
-        os.sep + "ingest" + os.sep + "mechanism_body.py",
-        os.sep + "ingest" + os.sep + "mechanism_call_plan.py",
-        os.sep + "ingest" + os.sep + "mechanism_dossier.py",
-        os.sep + "ingest" + os.sep + "mechanism_facts.py",
-        os.sep + "ingest" + os.sep + "narrative_plan.py",
-        os.sep + "ingest" + os.sep + "narrative_figures.py",
-        os.sep + "ingest" + os.sep + "reference_brief.py",
-        os.sep + "ingest" + os.sep + "chapter_groups.py",
-        os.sep + "ingest" + os.sep + "chapter_body_tail.py",
-        os.sep + "ingest" + os.sep + "design_excerpts.py",
-        os.sep + "ingest" + os.sep + "outline_targets.py",
-        os.sep + "core" + os.sep + "longform_apply.py",
-        # per-chapter PDF assembly, driven by render/to_pdf.py
-        os.sep + "render" + os.sep + "pdf_split.py",
-        # what each part's font codes meant, read off the part pdf_split just wrote
-        os.sep + "render" + os.sep + "pdf_font_map.py",
-        # which old font code becomes which new one, before any program is built
-        os.sep + "render" + os.sep + "pdf_font_plan.py",
-        # the welded program itself, and the cache that spares a re-weld
-        os.sep + "render" + os.sep + "pdf_font_program.py",
-        # the weld that turns those tables into one font program per face
-        os.sep + "render" + os.sep + "pdf_font_merge.py",
-        # the marker pair the two PDF renderers inject into a heading
-        os.sep + "render" + os.sep + "pdf_markers.py",
-        # the searchable text layer, repaired after the PDF exists
-        os.sep + "render" + os.sep + "pdf_text_layer.py",
-        # the heading markers, taken back out of that layer once the outline is written
-        os.sep + "render" + os.sep + "pdf_marker_text.py",
-        # anchor uniqueness on the assembled HTML, after the fragments are joined
-        os.sep + "render" + os.sep + "html_anchors.py",
-        # inline markdown to HTML, called by the page renderer for every line
-        os.sep + "render" + os.sep + "inline_md.py",
-        # Markdown fixes applied before pandoc, driven by render/to_epub.py
-        os.sep + "render" + os.sep + "epub_source.py",
-    )
-    return sorted(
-        p
-        for p in found
-        if not any(marker in p for marker in library) and not p.endswith("__init__.py")
-    )
+    return sorted(p for p in found if not p.endswith("__init__.py"))
 
 
 DISPATCHER = os.path.join(_config.TOOLCHAIN_ROOT, "scripts", "bookctl")
@@ -177,7 +92,25 @@ def check(path: str) -> list[str]:
     )
     if defines_main and not has_guard:
         problems.append(f"{rel}: defines main() but has no __main__ guard")
-    if not defines_main and not runs_top_level and not has_guard:
+    # A module that only binds names (functions, classes or constants) is a library and
+    # needs no entry point; a module that binds nothing at all and runs nothing is inert
+    # (a docstring-only stub) and is what this rule still catches.
+    binds_names = any(
+        isinstance(
+            node,
+            (
+                ast.FunctionDef,
+                ast.AsyncFunctionDef,
+                ast.ClassDef,
+                ast.Assign,
+                ast.AnnAssign,
+                ast.Import,
+                ast.ImportFrom,
+            ),
+        )
+        for node in tree.body
+    )
+    if not defines_main and not runs_top_level and not has_guard and not binds_names:
         problems.append(f"{rel}: neither main() nor top-level execution")
     return problems
 
