@@ -254,8 +254,10 @@ def _invariant_misreading(cn: int, ctx: dict, verb: str) -> tuple[str, str]:
     types_ref = reference_brief.section_ref("core_types", cn)
     invariant = _invariant_sample(ctx["top_info"])
     if invariant:
+        kinds = sorted({str(row.get("kind") or "不变量") for row in (ctx["top_info"].get("invariants") or []) if isinstance(row, dict)})
+        kind_label = "注释" if kinds == ["comment"] else ("断言" if kinds == ["assert"] else "注释/断言")
         claim = (
-            f"{verb}第{cn}章 {invariant['count']} 条注释/断言型不变量当成 `{top_pkg}` 的全部约束"
+            f"{verb}第{cn}章 {invariant['count']} 条{kind_label}型不变量当成 `{top_pkg}` 的全部约束"
         )
         why = (
             f"清单只收录源码中可直接定位的线索，例如 {invariant['coord']} 的"
