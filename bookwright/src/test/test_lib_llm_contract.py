@@ -303,6 +303,20 @@ class ProseContractTest(FixtureCase):
         self.assertIn("（tx.go:287–290）", trimmed)
         self.assertIn("tx.go:37 说明默认不设标志", trimmed)
 
+    def test_a_call_argument_torn_by_a_space_is_a_broken_boundary(self):
+        contract = self.module("_llm_contract")
+        self.assertIn(
+            "contains a broken token/space boundary",
+            contract._fragment_problems("调用 freelist.free(tx.meta.txid. tx.db.page(x))。"),
+        )
+
+    def test_the_transaction_word_交易_is_rejected(self):
+        contract = self.module("_llm_contract")
+        self.assertIn(
+            "uses 交易 for a transaction; this book writes 事务",
+            contract._fragment_problems("它们构成交易的基础支撑。"),
+        )
+
     def test_a_dotted_token_split_by_a_space_is_a_broken_boundary(self):
         contract = self.module("_llm_contract")
         self.assertIn(
