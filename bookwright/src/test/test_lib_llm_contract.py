@@ -310,11 +310,22 @@ class ProseContractTest(FixtureCase):
             contract._fragment_problems("调用 freelist.free(tx.meta.txid. tx.db.page(x))。"),
         )
 
-    def test_the_transaction_word_交易_is_rejected(self):
+    def test_the_transaction_word_交易_is_corrected_in_place(self):
         contract = self.module("_llm_contract")
+        text = "它们构成交易的基础支撑。"
+        # The reply is normalised before the check: the draft the contract sees is the
+        # corrected one, and a sentence that still carries 交易 is reported.
+        self.assertIn("事务", contract.clean_reply(text, "summary", {}))
+        corrected = contract.clean_reply(text, "flows", {})
+        self.assertIn("事务", corrected)
+        self.assertNotIn("交易", corrected)
+        self.assertNotIn(
+            "uses 交易 for a transaction; this book writes 事务",
+            contract._fragment_problems(corrected),
+        )
         self.assertIn(
             "uses 交易 for a transaction; this book writes 事务",
-            contract._fragment_problems("它们构成交易的基础支撑。"),
+            contract._fragment_problems(text),
         )
 
     def test_a_dotted_token_split_by_a_space_is_a_broken_boundary(self):
