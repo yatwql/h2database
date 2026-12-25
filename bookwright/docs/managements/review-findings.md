@@ -63,10 +63,6 @@
 
 | # | 问题 | 修复方向 | 依据 | 状态 |
 | --- | --- | --- | --- | --- |
-| rf-473 | 单章重建出两处缺陷：正文把 `_assert(!tx.managed` 的 `!` 当句末切句，一句被拆成两段（`book_consistency` 报括号不成对）；review 回稿不是 findings 数组时整次评审记错且无补救 | 拉丁句末 `. ! ?` 只在后接空白或文末时切句；评审回稿形状不可读时按同上下文有界重问一次并记账（`repair_of`）；补回归 | `data/tmp/plan148-recheck10/report.json`（12/12 门禁、零拒收草稿）、`src/test/test_lib_mdutil.py`、`src/test/test_core_review_paragraph.py` | 已修复（重跑验证） |
-| rf-472 | 单章生成/模板缺陷（recheck7） | 计数披露与表行同步、图-正文坐标同源、模板句去重、延伸题去重、类型/方法解释证据化、字段归因闭环；补回归与负向门禁 | `data/tmp/plan148-recheck7/reviews/` | 已修复（recheck7 起逐轮清零，后续项见 rf-474） |
-| rf-474 | 单章读者视图与重复缺陷（recheck10） | 剥离 longform 标记、整句边界裁剪、主干与计数去重、取舍注释依据注入、行数口径声明、深读选样按机制代表 | `data/tmp/plan148-recheck10/reviews/`、`data/tmp/plan148-recheck38/reviews/` | 已修复（判据与回归落地） |
-
 
 ## 归档
 - [`archived_review-findings.0.1.md`](../archive/v0.1/archived_review-findings.0.1.md) — 0.1
