@@ -514,7 +514,7 @@ class ClassicDesignSectionTest(SectionsCase):
         section = text[start:]
         self.assertIn("// Engine0.java:8-10", section)
         self.assertIn("以下摘录对应 `Engine0.java:8-10`", section)
-        self.assertIn("该摘录来自 `Engine0` 的主入口附近", section)
+        self.assertIn("该摘录取自 `Engine0` 的定义处", section)
 
     def test_section_numbers_stay_unique_and_sequential(self):
         import re
