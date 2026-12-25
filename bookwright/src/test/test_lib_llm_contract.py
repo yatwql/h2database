@@ -310,6 +310,14 @@ class ProseContractTest(FixtureCase):
             contract._fragment_problems("因此其状态变化与调用顺序无法从现有摘录中进一步展开。"),
         )
 
+    def test_a_sentence_with_one_missing_closing_bracket_is_repaired(self):
+        contract = self.module("_llm_contract")
+        text = "落盘：tx.db.freelist.free(tx.meta.txid, tx.allocate((size / pageSize) + 1) 申请新页。"
+        repaired = contract.repair_call_brackets(text)
+        self.assertTrue(contract.balanced_text(repaired))
+        self.assertTrue(repaired.endswith("申请新页)。"))
+        self.assertEqual(contract.repair_call_brackets("正常句子。"), "正常句子。")
+
     def test_a_call_argument_torn_by_a_space_is_a_broken_boundary(self):
         contract = self.module("_llm_contract")
         self.assertIn(
