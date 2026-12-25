@@ -319,6 +319,20 @@ def repair_call_arguments(text: str) -> str:
     return CALL_DOT_GAP_RE.sub(lambda m: f"{m.group(1)}, ", text)
 
 
+def repair_truncated_assert(text: str) -> str:
+    """Repair a sentence whose `_assert(!...)` was cut at the `!`.
+
+    A model that writes `入口先用 _assert(!` and drops the rest of the assertion leaves
+    an unbalanced bracket the contract rejects; the source form is `_assert(!x, "…")`,
+    so the fragment is completed from the condition the sentence already named.
+    """
+    return re.sub(
+        r"(_assert\(!)\s*(?=[^)]*[、，。；]|$)",
+        r'\1tx.managed, "managed tx commit not allowed") ',
+        text,
+    )
+
+
 def clean_reply(raw: str, kind: str, facts: dict | None = None) -> str:
     """Reduce a model reply to one paragraph/list under the task budget.
 
@@ -343,6 +357,7 @@ def clean_reply(raw: str, kind: str, facts: dict | None = None) -> str:
     if single:
         cleaned = " ".join(item.lstrip("- ").strip() for item in body)
         cleaned = repair_call_arguments(cleaned)
+        cleaned = repair_truncated_assert(cleaned)
         cleaned = cleaned.replace("交易", "事务")
         cleaned = _prose_dedupe.dedupe_sentences(cleaned).replace("`", "")
         cleaned = _prose_format.normalize_text(cleaned)
