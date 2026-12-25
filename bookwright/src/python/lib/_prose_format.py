@@ -149,6 +149,18 @@ def repair_call_dots(text: str) -> str:
     return CALL_DOT_GAP_RE.sub(".", text)
 
 
+def repair_argument_dots(text: str) -> str:
+    """Restore a comma the sentence split turned into a full stop inside a call.
+
+    A long sentence split at an argument separator leaves `free(tx.meta.txid. tx.db.page)`;
+    the comma after `txid` was the only thing separating two arguments. Putting the comma
+    back keeps a call expression legal instead of shipping the torn text to the reader.
+    """
+    return re.sub(
+        r"(\([A-Za-z_][\w.]*|,)[ \t]?\.[ \t]+(?=[A-Za-z_])", r"\1, ", text
+    )
+
+
 def split_sentence_list(text: str, limit: int = SENTENCE_LIMIT) -> list[str]:
     """The sentences of one prose string after the long-sentence split.
 
@@ -184,7 +196,7 @@ def split_sentences(text: str, limit: int = SENTENCE_LIMIT) -> str:
         if out and _sentences.needs_space(out[-1], piece[0]):
             out += " "
         out += piece
-    return out
+    return repair_argument_dots(out)
 
 
 def _cut_points(line: str, *, after_sentence: bool) -> list[int]:
