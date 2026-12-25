@@ -118,7 +118,11 @@ def prose_units(lines: list[str]) -> list[tuple[int, str]]:
 
 
 def _mentions_type(paragraph: str, name: str) -> bool:
-    """Whether `name` appears as a type mention (not a member after 「的」 or a dot)."""
+    """Whether `name` appears as a type mention (not a member after 「的」 or a dot).
+
+    A Go field line (`pages`: map[pgid]*page) names the field, not the type: it is a
+    table/list cell and carries no signpost, so it is not a forward type reference.
+    """
     needle = f"`{name}`"
     position = 0
     while True:
@@ -126,6 +130,10 @@ def _mentions_type(paragraph: str, name: str) -> bool:
         if position < 0:
             return False
         if not paragraph[:position].rstrip().endswith(("的", ".")):
+            tail = paragraph[position + len(needle):].lstrip()
+            if tail[:1] in (":", "："):
+                position += len(needle)
+                continue
             return True
         position += len(needle)
 
