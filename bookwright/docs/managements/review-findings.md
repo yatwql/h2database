@@ -20,7 +20,7 @@
 按**风险**分档，`plan.md` 按**时机**分档（P1–P4）；两套名字不交互，引用时带前缀
 （`rf-N` / `plan-N`）。新问题先取 `rf-next` 编号，再按下列标准入档。
 
-待处理 1 项（H1 0 项、H2 1 项）。「登记」一表只留拆分方向，不阻塞。
+待处理 0 项（H1 0 项、H2 0 项）。「登记」一表只留拆分方向，不阻塞。
 
 ### H1 — 高风险：不做的风险高（尽快执行）
 
@@ -36,7 +36,6 @@
 | # | 问题 | 修复方向 | 依据 | 状态 |
 | --- | --- | --- | --- | --- |
 | rf-476 | recheck48 三评 71.6/68.4/60.0（均值 66.7）未达 ≥80：Commit 走查在 §3.1/§3.3.1/§3.5.1 重复；`!=` 断句破损（`= nil 时从 tx.pages 取页` 残句）；图 3-1 单包单框、图 3-2 缺 freelist/meta 边；模板槽位重复率高、只读调用链套「标出每一跳改变状态」失配模板；`pages` 字段误标（第5章）；计数值与表头重复 | 生成器/模板/风格模板/基线模板层整改：跨节重复句在生成器侧去重（不靠提示词）；断句边界以运算符与标点为界修正；图示生成补 freelist/meta 协作边并把单包分层图升级为事务层协作者图；计数披露单一来源；表头重复与类型名内括注由模板修；只读链模板按调用链形态适配；补回归与负向门禁 | `data/tmp/plan148-recheck48/reviews/reviewer-{1,2,3}.md`、`review-packet.md` | 进行中 |
-| rf-477 | pre-push mixed 档在同日已有 `logs/check-mixed-<日期>.log` 时重写该文件，被 `_fsutil` 仓库写守卫判红（首次创建放行、重写判红），推送被拒；删当日日志后重推即过 | 守卫口径修正：同日同档日志允许重写或按次轮转文件名，补回归 | `logs/run/push-docs.log` | 待处理 |
 
 ### H3 — 持续监控：兼容残留
 
@@ -66,6 +65,7 @@
 | rf-478 | CI 在第二本书入库后全红：三个 workflow 解析活动书时无 `.active`、两本书歧义即拒绝（`books 里有 2 本书…用 --book 指定`），自 boltdb 书入库起所有推送均红 | workflow 显式钉 `BOOK_ROOT`：工具链 CI 钉参照书 h2，两本书各自的内容 workflow 钉各自书 | `.github/workflows/{bookwright,book-h2-source-code-analysis-content,book-boltdb-source-code-analysis-content}.yml` | 已修复（本地同口径演练通过，CI 复跑验证） |
 | rf-479 | `chapter_body.py` 944 行逼近预算（占比 94%），模块版图与核心类型两个表格式附录（`_map_sections` 133 行）与散文小节挤在一处 | 拆出 `ingest/chapter_map.py`（`map_sections` + `_map_intro`/`_package_table`/`_type_blocks`/`_empty_sections`，依赖经 `mod` 传入与 `chapter_body_tail` 同模式），`chapter_body._map_sections` 改为薄委派；`chapter_body.py` 944→826 行，无超长函数新增；同步文件夹地图与登记行 | `src/python/ingest/chapter_map.py`、`src/python/ingest/chapter_body.py`、`src/test/test_ingest_chapters_sections.py` 等 109 项 | 已修复（拆分回归通过） |
 | rf-480 | `audit/script_contract.py` 的 `library` 免检清单硬编码 60 余条模块路径，每拆一个新库模块都要改审计表，属维护债务 | 改为形状规则：只定义名字（函数/类/常量）或只做导入的模块即库模块免检，无任何绑定且不执行才判「无入口」；免检清单整段删除；补回归 | `src/python/audit/script_contract.py`、`src/test/test_audit_script_contract.py`（16 项） | 已修复（脚本契约全树通过） |
+| rf-477 | pre-push mixed 档在同日已有 `logs/check-mixed-<日期>.log` 时重写该文件，被 `_fsutil` 仓库写守卫判红（首次创建放行、重写判红），推送被拒；删当日日志后重推即过 | conftest 的豁免正则未接受 `tree/` 前缀（树快照路径带前缀），把当日自己的 `check-<mode>-<date>.{log,jsonl}` 误当泄漏；抽取 `_isolation.strip_runner_reports` 并接受前缀，补回归 | `src/test/_isolation.py`、`src/test/conftest.py`、`src/test/test_isolation.py` | 已修复（同档重跑不再误判） |
 
 ## 归档
 - [`archived_review-findings.0.1.md`](../archive/v0.1/archived_review-findings.0.1.md) — 0.1
