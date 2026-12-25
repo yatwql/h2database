@@ -4,7 +4,7 @@
 > 版本：v0.10-dev
 > 定位：**问题台账**——发现了什么、怎么修、修到哪；不记设计决策（看
 > `technical.md`），不复述变更清单（看 `changelog.md`）。
-> **编号源**：`rf-next = 478`（新增问题提出后取此编号，写入后更新为 +1；已用最大 rf-477，
+> **编号源**：`rf-next = 481`（新增问题提出后取此编号，写入后更新为 +1；已用最大 rf-480，
 > 递增保证唯一，归档不回收。编号与 `plan.md` 的 `plan-N` 是两套，互不占用）
 
 **状态词只有四个**：`待处理`（未开工；含 H1/H2/H3 分档与文件膨胀登记）、`进行中`（已有
@@ -20,7 +20,7 @@
 按**风险**分档，`plan.md` 按**时机**分档（P1–P4）；两套名字不交互，引用时带前缀
 （`rf-N` / `plan-N`）。新问题先取 `rf-next` 编号，再按下列标准入档。
 
-待处理 2 项（H1 0 项、H2 2 项）。「登记」一表只留拆分方向，不阻塞。
+待处理 1 项（H1 0 项、H2 1 项）。「登记」一表只留拆分方向，不阻塞。
 
 ### H1 — 高风险：不做的风险高（尽快执行）
 
@@ -54,7 +54,7 @@
 | 文件 | 现状与拆分方向 |
 | --- | --- |
 | `src/python/manuscript/diagram_assets.py` 893 行 | 占比 89%，围栏定位与锚回（`owned_fence`/`gaps`/`normalise`）、SVG 与 ascii 两种写法的装配（`write_asset`/`render_*`）、CLI 与批处理编排挤在一处。拆分方向：把「动作分发与批处理」留在原文件，把「写 asset 的两种形态」拆出去；`DRAWN_ELEMENTS` 的空图判据与两种形态一起走 |
-| `src/python/ingest/chapter_body.py` 991 行 | 占比 99%（已拆出 `chapter_body_tail.py`），正文的九组小节、习题与术语块、`render_chapter` 都在这里；驱动那半（生成哪些章、何时重写、报告什么）留在 `ingest/chapters.py`。拆分方向是「表格式小节」与「散文式小节（导读、小结、视角）」两段——后者只经 `prose()` 取词，前者纯表格装配。`_chapter_context` 仍是每章唯一的事实计算处 |
+| `src/python/ingest/chapter_body.py` 826 行 | 占比 83%（已拆出 `chapter_body_tail.py` 与 `chapter_map.py`），正文的其余小节、习题与术语块、`render_chapter` 都在这里；驱动那半（生成哪些章、何时重写、报告什么）留在 `ingest/chapters.py`。剩余拆分方向是「表格式小节」的 `_api_sections`/`_reading_sections` 薄包装与「散文式小节（导读、小结、视角）」；`_chapter_context` 仍是每章唯一的事实计算处 |
 | `src/python/audit/style.py` 609 行 | 占比 61%，已低于 65% 的登记线；句式规则按规则族拆开（单调／重复／段落各自成函数），行扫描与围栏判定在 `lib/_mdutil`（`fence_mask()`）。剩余方向是句切分 |
 | `src/python/audit/review_packet.py` 668 行 | 占比 67%，单章评审包输入快照（术语表、被引用章节、书级地图、源码坐标与清单）与通用门禁复核包共用一份文件。拆分方向：把单章评审包的收集与渲染拆到独立模块，文件内只留通用门禁复核包与 CLI 入口 |
 | `src/python/lib/_config.py` 920 行 | 占比 91%；书目发现与策略加载已拆到 `lib/_config_load.py`，余下为 `Config` 本体、活动书门面与转发 |
@@ -63,6 +63,9 @@
 
 | # | 问题 | 修复方向 | 依据 | 状态 |
 | --- | --- | --- | --- | --- |
+| rf-478 | CI 在第二本书入库后全红：三个 workflow 解析活动书时无 `.active`、两本书歧义即拒绝（`books 里有 2 本书…用 --book 指定`），自 boltdb 书入库起所有推送均红 | workflow 显式钉 `BOOK_ROOT`：工具链 CI 钉参照书 h2，两本书各自的内容 workflow 钉各自书 | `.github/workflows/{bookwright,book-h2-source-code-analysis-content,book-boltdb-source-code-analysis-content}.yml` | 已修复（本地同口径演练通过，CI 复跑验证） |
+| rf-479 | `chapter_body.py` 944 行逼近预算（占比 94%），模块版图与核心类型两个表格式附录（`_map_sections` 133 行）与散文小节挤在一处 | 拆出 `ingest/chapter_map.py`（`map_sections` + `_map_intro`/`_package_table`/`_type_blocks`/`_empty_sections`，依赖经 `mod` 传入与 `chapter_body_tail` 同模式），`chapter_body._map_sections` 改为薄委派；`chapter_body.py` 944→826 行，无超长函数新增；同步文件夹地图与登记行 | `src/python/ingest/chapter_map.py`、`src/python/ingest/chapter_body.py`、`src/test/test_ingest_chapters_sections.py` 等 109 项 | 已修复（拆分回归通过） |
+| rf-480 | `audit/script_contract.py` 的 `library` 免检清单硬编码 60 余条模块路径，每拆一个新库模块都要改审计表，属维护债务 | 改为形状规则：只定义名字（函数/类/常量）或只做导入的模块即库模块免检，无任何绑定且不执行才判「无入口」；免检清单整段删除；补回归 | `src/python/audit/script_contract.py`、`src/test/test_audit_script_contract.py`（16 项） | 已修复（脚本契约全树通过） |
 
 ## 归档
 - [`archived_review-findings.0.1.md`](../archive/v0.1/archived_review-findings.0.1.md) — 0.1

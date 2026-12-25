@@ -205,6 +205,7 @@ bookwright/docs/managements/        # 管理文档；总索引在 bookwright/REA
 | 文件 | 作用 |
 | --- | --- |
 | `chapter_body_tail.py` | `chapter_body` 拆出的深读与本章小结/Tail 小节构造器。 |
+| `chapter_map.py` | `chapter_body` 拆出的模块版图与核心类型两个表格式附录：包表（行数封顶与尾部一行）、按包类型/函数/常量分表与规模排序。 |
 | `chapter_reading.py` | `chapter_body` 拆出的阅读路径与依赖方向附录：阅读步骤、跨章指引、共享依赖提示与项目内/外部依赖表。 |
 | `design_bullets.py` | `design_sections` 的流程、权衡与风险要点列表，确定性装配且只读章节证据。 |
 | `design_excerpts.py` | `design_sections` 与章节渲染共用的有界源码摘录（16 行封顶、去重键与摘录块）。 |
