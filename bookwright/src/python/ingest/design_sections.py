@@ -140,11 +140,11 @@ def dedupe_step_sentences(ctx: dict, text: str) -> str:
         coords = set(_STEP_COORD_RE.findall(sentence))
         if key in state["sentences"]:
             continue
-        if len(coords) >= 2 and any(
-            len(coords & prev) >= max(2, int(0.6 * len(coords))) for prev in state["coords"]
+        if coords and any(
+            len(coords & prev) >= max(1, int(0.6 * len(coords))) for prev in state["coords"]
         ):
             continue
-        if len(coords) >= 2:
+        if coords:
             state["coords"].append(coords)
         state["sentences"].add(key)
         kept.append(sentence)

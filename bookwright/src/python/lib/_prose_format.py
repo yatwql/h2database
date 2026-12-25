@@ -149,6 +149,17 @@ def repair_call_dots(text: str) -> str:
     return CALL_DOT_GAP_RE.sub(".", text)
 
 
+def repair_condition_glue(text: str) -> str:
+    """Split a condition glued to the previous sentence by a lost comma.
+
+    The model often writes `... 返回 ErrTxClosed!tx.writable 返回 ...`: the `!` negation
+    of the next comma clause was attached to the previous sentence. Restore the comma
+    and a clause lead (`，若`) so the reader sees a second condition, not a broken
+    token.
+    """
+    return re.sub(r"(?<=[A-Za-z0-9_])(?<![！])(?<=[^!])!(?=[A-Za-z_][\w.]*\s)", "，若 ", text)
+
+
 def repair_argument_dots(text: str) -> str:
     """Restore a comma the sentence split turned into a full stop inside a call.
 
@@ -196,7 +207,8 @@ def split_sentences(text: str, limit: int = SENTENCE_LIMIT) -> str:
         if out and _sentences.needs_space(out[-1], piece[0]):
             out += " "
         out += piece
-    return repair_argument_dots(out)
+    out = repair_argument_dots(out)
+    return repair_condition_glue(out)
 
 
 def _cut_points(line: str, *, after_sentence: bool) -> list[int]:
