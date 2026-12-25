@@ -149,6 +149,10 @@ def check_prerequisites(path: str, chapter_no: int, owners: dict[str, list[int]]
             if (
                 min(chapter_nos) <= chapter_no
                 or len(name) < 4
+                # A lowercase identifier is a field, parameter or package name (`pages`,
+                # `pgid`), not the type the owner map names; only exported type names
+                # take a forward signpost (same rule as `_prereq.signpost_text`).
+                or not name[:1].isupper()
                 or not _mentions_type(paragraph, name)
             ):
                 continue
