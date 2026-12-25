@@ -26,7 +26,7 @@ overview_flow_intro = "如图 {figure} 所示，全书 {paths} 条代表性生�
 
 flows_intro = "第{num}章先按机制档案说明组件做什么、数据与控制如何流动、状态在哪里收束，再以 {paths} 条代表性生产调用路径和不变量/失败坐标为据。"
 
-tradeoffs_intro = "第{num}章围绕 {units} 个核心单元与 {deps} 条依赖关系，归纳机制链背后的经典设计选择、约束、代价与适用边界。"
+tradeoffs_intro = "第{num}章围绕 {units} 个核心单元归纳机制链背后的经典设计选择、约束、代价与适用边界；依赖计数见“依赖方向”一节。"
 
 mechanism_overview_intro = "第{num}章先按机制解释 {pkgs} 个包（{sig}）的职责与数据、控制流，再给出不变量、风险与设计取舍；包表、类型表与入口坐标作为支撑附录列在后面。"
 
