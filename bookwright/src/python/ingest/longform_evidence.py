@@ -231,7 +231,9 @@ def build_evidence(chapter_file: str) -> dict:
             "anchors": anchors,
             "grounded": grounded,
         }
-        for kind in ("architecture", "flows", "tradeoffs")
+        # Only the flows section is model-written; architecture and trade-offs are
+        # deterministic in the chapter builder and must not be re-drafted here.
+        for kind in ("flows",)
     ]
     for unit in (evidence.get("units") or [])[:SECTION_TASK_LIMIT]:
         task = _section_task(ctx, unit)
