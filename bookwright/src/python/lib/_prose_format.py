@@ -135,6 +135,11 @@ def _split_one_sentence(sentence: str, limit: int) -> list[str]:
             # `nil, err` / `nil, nil` is a Go two-value return, not two clauses: the comma
             # is a separator inside the expression whether it is ASCII or full-width.
             continue
+        if _inside_call(sentence, start, index):
+            # A comma inside an argument list (`free(a, b)`) separates arguments, not
+            # clauses: cutting there left `free(tx.meta.txid.` and a stray `)` on the next
+            # line, which the bracket gate then saw as an unbalanced sentence.
+            continue
         if at_cjk:
             cut = sentence[start : index + 1]
             parts.append(cut[:-1] + "。")
@@ -148,6 +153,17 @@ def _split_one_sentence(sentence: str, limit: int) -> list[str]:
             return parts
         parts.append(tail)
     return parts or [sentence]
+
+
+def _inside_call(sentence: str, start: int, index: int) -> bool:
+    """Whether the comma at `index` sits inside an unclosed `(` since `start`."""
+    depth = 0
+    for char in sentence[start:index]:
+        if char == "(":
+            depth += 1
+        elif char == ")":
+            depth = max(0, depth - 1)
+    return depth > 0
 
 
 def repair_call_dots(text: str) -> str:
