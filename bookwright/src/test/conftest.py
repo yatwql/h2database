@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import importlib
 import os
+import re
 import sys
 
 TEST_DIR = os.path.dirname(os.path.abspath(__file__))
@@ -122,19 +123,16 @@ def pytest_sessionfinish(session, exitstatus) -> None:
     ).items():
         diff[f"tree/{path}"] = what
     if os.environ.get("BOOK_LOG_DIR"):
-        # A gate run writes its own log directory, and the runner also rotates the
-        # shared run log while it works. Those lines are the gate reporting on itself,
-        # not a case editing the book — the guard that matters (the manuscript, the
-        # baselines, the artifacts) is untouched by this filter.
-        # The gate's own report (`logs/gate/...`) is the runner reporting on itself, not
-        # a case writing production data: filter the gate subdirectory only, so a case
-        # touching the real run log or perf history still fails the run.
+        # The runner's own reports (`logs/gate/…`, `logs/check-<mode>-<date>.{log,jsonl}`)
+        # are the gate reporting on itself, not a case writing production data. Filter
+        # exactly those, so a case touching the run log or perf history still fails.
         gate_prefix = os.path.join("tree", "logs", "gate") + os.sep
+        runner_report = re.compile(r"^logs[\\/]check-[a-z0-9]+-\d{4}-\d{2}-\d{2}\.(?:log|jsonl)$")
         diff = {
             path: what
             for path, what in diff.items()
             if not path.startswith(gate_prefix)
-            and not path.startswith(os.path.join("logs", "gate") + os.sep)
+            and not runner_report.match(path.replace(os.sep, "/"))
         }
     if not diff:
         return
