@@ -316,7 +316,12 @@ def repair_call_arguments(text: str) -> str:
     checks the sentence. Only a dot right after `(` or `,` — followed by a name — is
     touched, so an ordinary sentence stop (`... ). Then`) is left alone.
     """
-    return CALL_DOT_GAP_RE.sub(lambda m: f"{m.group(1)}, ", text)
+    text = CALL_DOT_GAP_RE.sub(lambda m: f"{m.group(1)}, ", text)
+    # Go's two-value return is written `nil, err`; the model writes `nil. err`, which has
+    # no call-argument context, so that shape is restored separately.
+    return re.sub(
+        r"(?<![A-Za-z0-9_])(nil|true|false)\.[ \t]+(err|nil)\b", r"\1, \2", text
+    )
 
 
 def clean_reply(raw: str, kind: str, facts: dict | None = None) -> str:
