@@ -139,12 +139,17 @@ def signpost_text(text: str, chapter_no: int, owners: dict[str, list[int]] | Non
                         if position < 0:
                             break
                         before = line[:position].rstrip()
-                        # A field name (`pages`) is not a type name: the owner map keys it
-                        # only by coincidence, and tagging it turns `pages: map[...]` into
-                        # a broken table cell. The signpost belongs on the type, not the
-                        # field; skip when the token is followed by `:` or `（` of a value.
-                        after = line[position + len(needle):].lstrip()
-                        if before.endswith(("的", ".")) or after[:1] in (":", "："):
+                        after = line[position + len(needle) :].lstrip()
+                        # `pages` is a *field* of Tx (`pages: map[pgid]*page`) and also the
+                        # name of a type owned by chapter 5; a field model line names the
+                        # field, not the type, so it carries no signpost. A real type
+                        # mention (`TxStats`, `list`) is left for the signpost below.
+                        if before.endswith(("的", ".")):
+                            position += len(needle)
+                            continue
+                        if after[:1] in (":", "：") or (
+                            "字段模型" in line and needle in line.split("字段模型")[1]
+                        ):
                             position += len(needle)
                             continue
                         lines[index] = (
