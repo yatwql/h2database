@@ -12,6 +12,7 @@ ranking/classification hints, never a statement about one repository.
 
 from __future__ import annotations
 
+import re
 from collections.abc import Mapping
 
 from ingest import mechanism_dossier
@@ -660,6 +661,35 @@ def _chunked(values: list[str], size: int = 30) -> list[list[str]]:
     return [values[start : start + size] for start in range(0, len(values), size)]
 
 
+_COORD_TAIL_RE = re.compile(r"（([^（）]*:\d+)）$")
+
+
+def _merge_same_action(items: list[str]) -> list[str]:
+    """Collapse repeats of one action at several coordinates into one item.
+
+    `失败返回 return err（tx.go:165）` repeated at six lines becomes one row listing six
+    coordinates, so a fact table stays a summary instead of a line-by-line dump.
+    """
+    order: list[str] = []
+    anchors: dict[str, list[str]] = {}
+    for item in items:
+        match = _COORD_TAIL_RE.search(item)
+        base = item[: match.start()] if match else item
+        if base not in anchors:
+            anchors[base] = []
+            order.append(base)
+        if match:
+            anchors[base].append(match.group(1))
+    out: list[str] = []
+    for base in order:
+        coords = list(dict.fromkeys(anchors[base]))
+        if coords:
+            out.append(f"{base}（{'、'.join(coords)}）")
+        else:
+            out.append(base)
+    return out
+
+
 def core_evidence_rows(evidence: Mapping) -> list[tuple[str, str, str, str]]:
     """(mechanism, anchor, fact kind, detail) rows for the core-mechanism appendix."""
     rows: list[tuple[str, str, str, str]] = []
@@ -674,6 +704,8 @@ def core_evidence_rows(evidence: Mapping) -> list[tuple[str, str, str, str]]:
             ("源码顺序", _ordered_steps(analysis), " → "),
         )
         for kind, values, separator in sections:
+            if kind != "源码顺序":
+                values = _merge_same_action(values)
             for index, chunk in enumerate(_chunked(values)):
                 if not chunk:
                     continue

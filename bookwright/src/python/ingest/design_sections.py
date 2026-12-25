@@ -988,12 +988,7 @@ def design_section(
             out += [f"**`{anchor}`**", ""]
         out += [*block, ""]
         if shown == 0:
-            out += [
-                (
-                    f"该摘录取自 `{unit['name']}` 的定义处，先对照上文的职责判断，"
-                    "再沿调用路径核对参数与返回值。"
-                ),
-                "",
-            ]
+            block_lines = [str(line) for line in block] if isinstance(block, (list, tuple)) else []
+            out += [design_excerpts.excerpt_origin(unit, block_lines), ""]
         shown += 1
     return out

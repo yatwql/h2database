@@ -11,7 +11,7 @@ import os
 import re
 from collections.abc import Mapping
 
-from lib import _config, _excerpt
+from lib import _config, _excerpt, _fsutil
 
 DEFAULT_MAX_EXCERPT_LINES = 16
 _BLOCK_HEADER_RE = re.compile(r"^(?://+|#+)\s*([^\s:]+:\d+(?:-\d+)?)\s*$")
@@ -68,6 +68,26 @@ def excerpt_key(unit: Mapping) -> str:
     )
 
 
+def _balanced_end(rel: str, start: int, capped_end: int, end: int) -> int:
+    """Extend a capped span to the closing brace so the snippet is syntactically whole."""
+    try:
+        path = _excerpt.locate(rel)
+        raw = _fsutil.read_lines(path)
+    except (FileNotFoundError, OSError):
+        return capped_end
+    lines = raw[start - 1 : end]
+    depth = 0
+    for offset in range(0, min(len(lines), capped_end - start + 1)):
+        code = _excerpt._strip_code_line(lines[offset])
+        depth += code.count("{") - code.count("}")
+    index = capped_end - start + 1
+    while depth > 0 and index < len(lines):
+        code = _excerpt._strip_code_line(lines[index])
+        depth += code.count("{") - code.count("}")
+        index += 1
+    return start + index - 1
+
+
 def capped_block(rel: str, line: int, *, max_lines: int | None = None) -> str:
     """Complete method block when short; otherwise a capped span with a named omission."""
     cap = excerpt_max_lines() if max_lines is None else max(6, int(max_lines))
@@ -77,6 +97,9 @@ def capped_block(rel: str, line: int, *, max_lines: int | None = None) -> str:
         if end - start + 1 <= cap:
             return _excerpt.complete_block(rel, line)
         capped_end = min(end, start + cap - 1)
+        # Do not cut a brace language mid-block: extend to the closing brace of the
+        # truncated body, so the fence stays a syntactically complete snippet.
+        capped_end = _balanced_end(rel, start, capped_end, end)
         block = _excerpt.block(rel, start, capped_end)
         omitted = end - capped_end
         if not block or omitted <= 0:
@@ -90,6 +113,17 @@ def capped_block(rel: str, line: int, *, max_lines: int | None = None) -> str:
             return "\n".join(lines)
         return block
     return _excerpt.complete_block(rel, line)
+
+
+def excerpt_origin(unit: Mapping, block: list[str] | tuple[str, ...]) -> str:
+    """Lead-in sentence naming whether the excerpt is the type's declaration or a method."""
+    subject = block_subject([str(line) for line in block])
+    name = str(unit.get("name") or "")
+    where = f"`{subject}` 处" if subject and subject != name else "定义处"
+    return (
+        f"该摘录取自 `{name}` 的{where}，先对照上文的职责判断，"
+        "再沿调用路径核对参数与返回值。"
+    )
 
 
 def excerpt_block(unit: Mapping) -> list[str]:

@@ -80,17 +80,7 @@ def _render_internal_groups(groups: list[Mapping], width: int) -> list[str]:
 def _render_layers(diagram: Mapping, width: int, include_external: bool) -> architecture.Figure:
     lines = _wrap(f"{diagram.get('title')}：", width)
     groups = [group for group in (diagram.get("internal_groups") or []) if isinstance(group, Mapping)]
-    if groups:
-        lines += _render_internal_groups(groups, width)
-    for group, nodes in _nodes_by_group(diagram):
-        if groups and str(group) == "package":
-            continue
-        _wrapped(lines, f"{group}（{len(nodes)}）", width)
-        cards = [
-            _card(str(node["label"]), [str(node.get("detail") or "")], width, max_width=width)
-            for node in nodes
-        ]
-        lines += _pack_boxes(cards, width)
+    lines += _render_layer_groups(diagram, groups, width)
     # The structure figure carries the per-type cards; repeating them here duplicated its cards.
     edges = [dict(edge) for edge in (diagram.get("edges") or []) if isinstance(edge, Mapping)]
     labels = {
@@ -128,6 +118,30 @@ def _render_layers(diagram: Mapping, width: int, include_external: bool) -> arch
         },
         meta=False,
     )
+
+
+def _render_layer_groups(diagram: Mapping, groups: list[Mapping], width: int) -> list[str]:
+    """Package/file boxes of the layered figure; a single package holds its file boxes."""
+    lines: list[str] = []
+    placed_files = False
+    for group, nodes in _nodes_by_group(diagram):
+        if groups and any(str(node.get("id") or "").startswith("pkg:") for node in nodes):
+            for node in nodes:
+                _wrapped(lines, f"{group} · 包 {node['label']}（{node.get('detail') or ''}）", width)
+            if not placed_files:
+                for file_line in _render_internal_groups(groups, width - 2):
+                    lines.append("  " + file_line)
+                placed_files = True
+            continue
+        _wrapped(lines, f"{group}（{len(nodes)}）", width)
+        cards = [
+            _card(str(node["label"]), [str(node.get("detail") or "")], width, max_width=width)
+            for node in nodes
+        ]
+        lines += _pack_boxes(cards, width)
+    if groups and not placed_files:
+        lines += _render_internal_groups(groups, width)
+    return lines
 
 
 def _render_structure(diagram: Mapping, width: int) -> architecture.Figure:

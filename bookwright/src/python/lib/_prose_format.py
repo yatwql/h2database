@@ -176,10 +176,10 @@ def repair_condition_glue(text: str) -> str:
 
     The model often writes `... 返回 ErrTxClosed!tx.writable 返回 ...`: the `!` negation
     of the next comma clause was attached to the previous sentence. Restore the comma
-    and a clause lead (`，若`) so the reader sees a second condition, not a broken
-    token.
+    and the clause lead (`，若 !`) so the reader sees a second, negated condition, not a
+    broken token — dropping the `!` would invert the condition (`若 tx.writable`).
     """
-    return re.sub(r"(?<=[A-Za-z0-9_])(?<![！])(?<=[^!])!(?=[A-Za-z_][\w.]*\s)", "，若 ", text)
+    return re.sub(r"(?<=[A-Za-z0-9_])(?<![！])(?<=[^!])!(?=[A-Za-z_][\w.]*\s)", "，若 !", text)
 
 
 def repair_argument_dots(text: str) -> str:

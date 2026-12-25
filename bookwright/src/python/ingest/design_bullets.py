@@ -8,6 +8,7 @@ and role selection owned by the fallback module.
 
 from __future__ import annotations
 
+from ingest import reference_brief
 from ingest.design_fallbacks import _chapter_tag, _int, _top_role
 from lib._clip import clip_complete
 
@@ -73,9 +74,8 @@ def _tradeoff_bullets(evidence: dict) -> list[str]:
     roles = evidence.get("packages") or []
     units = evidence.get("units") or []
     dependencies = evidence.get("dependencies") or []
-    invariants = evidence.get("invariants") or []
-    failures = evidence.get("failures") or []
     tag = _chapter_tag(evidence)
+    api_ref = reference_brief.section_ref("api_coords", _int(evidence.get("chapter")))
     lines: list[str] = []
     if units:
         top = units[0]
@@ -99,18 +99,10 @@ def _tradeoff_bullets(evidence: dict) -> list[str]:
         )
     else:
         lines.append(f"- **依赖方向**：{tag}源码清单未记录包依赖。")
-    if invariants:
-        lines.append(
-            f"- **不变量约束**：{tag}共 {len(invariants)} 条，写在 {_anchors(invariants)}，"
-            "设计取舍以这些边界为前提。"
-        )
-        for row in invariants[:2]:
-            text = " ".join(str(row.get("text") or "").split())
-            anchor = str(row.get("anchor") or "").strip()
-            if text and anchor:
-                lines.append(f"  - `{anchor}`「{clip_complete(text, 100)}」")
-    else:
-        lines.append(f"- **不变量约束**：{tag}源码清单未记录不变量。")
+    lines.append(
+        "- **约束与失败清单**：不变量与失败入口的计数、坐标与释义见 "
+        f"{api_ref} 的失败路径与不变量附录，此处不再复述。"
+    )
     rationales = evidence.get("rationales") or []
     basis: list[str] = []
     for row in rationales:
@@ -122,21 +114,13 @@ def _tradeoff_bullets(evidence: dict) -> list[str]:
             break
     if basis:
         lines.append("- **注释级取舍依据**：" + "；".join(basis) + "。")
-    if failures:
-        lines.append(
-            f"- **失败处理**：{tag}共 {len(failures)} 条，位于 {_anchors(failures)}，"
-            "写路径的取舍围绕这些失败边界展开。"
-        )
-    else:
-        lines.append(f"- **失败处理**：{tag}源码清单未记录失败入口。")
     return lines
 
 
 def _risk_bullets(evidence: dict) -> list[str]:
     roles = evidence.get("packages") or []
-    invariants = evidence.get("invariants") or []
-    failures = evidence.get("failures") or []
     tag = _chapter_tag(evidence)
+    api_ref = reference_brief.section_ref("api_coords", _int(evidence.get("chapter")))
     lines: list[str] = []
     if roles:
         parts = [
@@ -144,18 +128,8 @@ def _risk_bullets(evidence: dict) -> list[str]:
             for row in roles[:4]
         ]
         lines.append(f"- **依赖角色**：{tag}" + "、".join(parts) + "。")
-    if invariants:
-        lines.append(
-            f"- **不变量**：{tag}共 {len(invariants)} 条，位于 {_anchors(invariants)}，"
-            "设计约束以这些条目为前提。"
-        )
-    else:
-        lines.append(f"- **不变量**：{tag}源码清单未记录不变量。")
-    if failures:
-        lines.append(
-            f"- **失败入口**：{tag}共 {len(failures)} 条，位于 {_anchors(failures)}，"
-            "写路径的取舍围绕这些入口展开。"
-        )
-    else:
-        lines.append(f"- **失败入口**：{tag}源码清单未记录失败入口。")
+    lines.append(
+        "- **约束与风险清单**：不变量与失败入口的计数、坐标与释义见 "
+        f"{api_ref} 的失败路径与不变量附录，此处不再复述。"
+    )
     return lines
