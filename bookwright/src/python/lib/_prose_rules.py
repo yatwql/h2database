@@ -14,8 +14,8 @@ from collections.abc import Mapping
 
 ACTION_TRUNCATION_RE = re.compile(r"(?:得到|返回|传入|指向|调用|落入|转为)\s+[A-Za-z_]\w*[.。]")
 SUBJECTLESS_RE = re.compile(r"^是[^，。；]{1,20}[。]$")
-# A sentence opening with a dependency lead (`则调用…`, `从而…`) lost the clause it hangs on.
-LEADING_LEAD_RE = re.compile(r"^(?:则(?!是)|从而|并且|且(?![^，。]{0,6}是))")
+# A sentence opening with `则` lost the condition it hangs on; `从而…` is ordinary prose.
+LEADING_LEAD_RE = re.compile(r"^则(?!是)")
 BROKEN_TOKEN_SPACE_RE = re.compile(r"\)\.\s+(?=[a-z_])")
 
 QUOTE_PAIRS = {"「": "」", "『": "』", "“": "”"}
