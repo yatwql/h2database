@@ -49,11 +49,8 @@ def _flow_bullets(evidence: dict) -> list[str]:
         example = dependencies[0]
         internal_rows = [row for row in dependencies if row.get("internal")]
         example = internal_rows[0] if internal_rows else dependencies[0]
-        counts = evidence.get("dependency_counts") or {}
         lines.append(
-            f"- **依赖协作**：{tag}共 {counts.get('total', len(dependencies))} 条"
-            f"（项目内 {counts.get('internal', len(internal_rows))} 条、"
-            f"外部 {counts.get('external', len(dependencies) - len(internal_rows))} 条），"
+            f"- **依赖协作**：{tag}的依赖方向见“依赖方向”一节；"
             f"示例 `{example['source']}` → `{example['target']}`，"
             f"{example['target_role_label']}，{example['weight']} 次。"
         )
