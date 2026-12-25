@@ -4,14 +4,14 @@
 > 版本：v0.10-dev
 > 定位：在办事项的**时机档与逐项验收**——每项现状 / 动作 / 验收 / 事实位只在这里；
 > 不记设计细节（看 `technical.md`），也不存问题台账（看 `review-findings.md`）。
-> **编号源**：`plan-next = 152`（新增计划项取此编号，写入后更新为 +1；已用最大 plan-151，
+> **编号源**：`plan-next = 153`（新增计划项取此编号，写入后更新为 +1；已用最大 plan-152，
 > 递增保证唯一，归档不回收。编号与 `review-findings.md` 的 `rf-*` 是两套，互不占用）
 
 ---
 
 ## 概述
 
-在办 22 项：P1 14 项（**plan-128**、**plan-135**、**plan-142**、**plan-143**、**plan-144**、**plan-148**、**plan-149**、**plan-100**、**plan-101**、**plan-102**、**plan-118**、**plan-12**、**plan-121**、**plan-124**）、P2 1 项（**plan-120**）、P3 2 项（**plan-92**、**plan-93**）、P4 5 项（**plan-4**、**plan-6**、**plan-88** Kotlin、**plan-43**、**plan-50** 先决门槛是「`diagram_form` 是否切 `image`」的决定，已决定保持 `ascii`：当前生图丢细节、ascii 保留的信息更全，故两项不排期）
+在办 23 项：P1 15 项（**plan-152**、**plan-128**、**plan-135**、**plan-142**、**plan-143**、**plan-144**、**plan-148**、**plan-149**、**plan-100**、**plan-101**、**plan-102**、**plan-118**、**plan-12**、**plan-121**、**plan-124**）、P2 1 项（**plan-120**）、P3 2 项（**plan-92**、**plan-93**）、P4 5 项（**plan-4**、**plan-6**、**plan-88** Kotlin、**plan-43**、**plan-50** 先决门槛是「`diagram_form` 是否切 `image`」的决定，已决定保持 `ascii`：当前生图丢细节、ascii 保留的信息更全，故两项不排期）
 单项的范围、验收与事实位只在本文维护；系统怎么搭见 `technical.md`，怎么验证见
 `testplan.md`。
 
@@ -95,6 +95,19 @@
 **前置**：`plan-147`（单章切片）、`plan-148`（评审闭环）、`plan-149`（成本达标）；复用 `plan-141` replay。
 
 **事实位**：`docs/plan/controlled-run-governance/`、`core/book_benchmark.py`、`audit/paid_gate.py`、`core/controlled_run.py`、`core/run_long.py`。
+
+#### `plan-152` 生成器结构整改：跨节去重、图示协作者与计数单一来源
+**状态**：进行中
+
+**现状**：recheck39 三评 77.9/62.1/77.9（中位数 77.9，距门槛 −2.1）；剩余缺陷集中于生成器结构：Commit 走查 §3.1/§3.3.1/§3.5.1 三处逐句重复、拼接破损句、图 3-2 缺 freelist/meta 边、图 3-1 单包单框、计数值重复 9 次、表头重复与类型名内括注、摘录导语跨章套话（`rf-476`）。
+
+**动作**：在工具链层（`ingest/design_sections.py`、`ingest/design_fallbacks.py`、`ingest/narrative_figures.py`、`ingest/design_bullets.py`、`lib/_llm_contract.py`、`lib/_mdutil.py`）做结构整改：①跨节重复句在生成器侧按坐标集合去重，不靠提示词；②分支拼接句以调用行坐标与标点为边界重建，杜绝 `ErrTxClosed!tx.writable` 这类粘连；③图示生成补 `freelist`/`meta` 协作边，单包分层图升级为事务层协作者图；④计数值单一来源（`mechanism_facts.counts`）只在一处披露，其余改为引用；⑤表头重复（续表的表头）与 `（第5章）` 插入类型名单元格由模板修；⑥摘录导语模板化（`templates.toml`）去掉跨章套话。补回归与负向门禁，不改书籍配置文件。完成后交 `plan-148` 复评。
+
+**验收**：`book_quality` / `book_consistency` 零问题；确定性重建 12/12 门禁；上述四类缺陷在 recheck 复评中不再出现；新增判据与回归全绿；不消耗书级配置改动。
+
+**前置**：`plan-148` 进行中；评审协议见 `plan-143`。
+
+**事实位**：`docs/plan/generator-structure/`、`data/tmp/plan148-recheck39/reviews/`。
 
 #### `plan-148` 单章评审与质量闭环
 **状态**：进行中
