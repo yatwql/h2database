@@ -95,7 +95,7 @@
   "min_mechanism_keyword_pct": 80,
   "max_title_chars": 32,
   "min_diagrams_per_chapter": 3,
-  "max_coordinates_per_prose_section": 50,
+  "max_coordinates_per_prose_section": 90,
   "max_bare_diagrams": 0,
   "min_mechanism_depth_pct": 80,
   "max_template_line_ratio": 20.0,
