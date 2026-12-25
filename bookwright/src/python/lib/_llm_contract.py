@@ -370,7 +370,12 @@ def _fragment_problems(text: str) -> list[str]:
     tail = text.rstrip()
     if re.search(r"[&|=+<>]$", tail) or re.search(r"(?<![A-Za-z0-9*])\s*!$", tail):
         problems.append("ends on a dangling operator")
-    if _prose_rules.BROKEN_TOKEN_SPACE_RE.search(text):
+    # `).` followed by an English word is ordinary sentence punctuation
+    # (`... (see above). then`), not a token torn in half: only a code-like left side
+    # with a space inside a dotted member is a broken boundary.
+    if _prose_rules.BROKEN_TOKEN_SPACE_RE.search(text) and re.search(
+        r"[A-Za-z_][A-Za-z0-9_]*\.[ \t]+[a-z_]", text
+    ):
         problems.append("contains a broken token/space boundary")
     for phrase in _prose_rules.internal_jargon_fragments(text):
         problems.append(f"leaks internal generator jargon: {phrase}")
