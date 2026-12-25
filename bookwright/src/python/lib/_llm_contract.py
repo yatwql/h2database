@@ -339,6 +339,17 @@ def repair_call_arguments(text: str) -> str:
     )
 
 
+def repair_call_brackets(text: str) -> str:
+    """Close a sentence whose call lost its final `)` (one bracket only; else the gate)."""
+    out: list[str] = []
+    for sentence in re.split(r"(?<=[。！？])", text):
+        if sentence.count("(") - sentence.count(")") == 1 and "(" in sentence:
+            stripped = sentence.rstrip()
+            sentence = stripped[:-1] + ")。" if stripped.endswith("。") else sentence + ")"
+        out.append(sentence)
+    return "".join(out)
+
+
 def clean_reply(raw: str, kind: str, facts: dict | None = None) -> str:
     """Reduce a model reply to one paragraph/list under the task budget.
 
@@ -363,6 +374,7 @@ def clean_reply(raw: str, kind: str, facts: dict | None = None) -> str:
     if single:
         cleaned = " ".join(item.lstrip("- ").strip() for item in body)
         cleaned = repair_call_arguments(cleaned)
+        cleaned = repair_call_brackets(cleaned)
         cleaned = strip_excerpt_meta(cleaned)
         cleaned = cleaned.replace("交易", "事务")
         cleaned = _prose_dedupe.dedupe_sentences(cleaned).replace("`", "")
