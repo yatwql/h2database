@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+import importlib
 import unittest
 
 import _fixture
@@ -12,6 +13,20 @@ TAGS = ("layer:lib", "tier:fast")
 _fixture.ensure_tools_path()
 
 from lib import _llm_contract, _prose_format, _sentences  # noqa: E402
+
+
+class ConditionGlueTest(unittest.TestCase):
+    def test_a_negation_glued_to_the_previous_sentence_becomes_a_clause(self):
+        mod = importlib.import_module("lib._prose_format")
+        text = "检查 tx.db == nil 返回 ErrTxClosed!tx.writable 返回 ErrTxNotWritable。"
+        fixed = mod.repair_condition_glue(text)
+        self.assertIn("ErrTxClosed，若 tx.writable", fixed)
+        self.assertNotIn("ErrTxClosed!tx", fixed)
+
+    def test_an_inline_negation_after_a_space_is_left_alone(self):
+        mod = importlib.import_module("lib._prose_format")
+        text = "返回 !tx.writable 与 StrictMode 检查。"
+        self.assertEqual(mod.repair_condition_glue(text), text)
 
 
 class ProseFormatTest(unittest.TestCase):
