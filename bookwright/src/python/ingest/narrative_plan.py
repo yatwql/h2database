@@ -180,36 +180,13 @@ def _owner_at_anchor(units: list[dict], anchor: str) -> str:
     return best_owner
 
 
+BUILTIN_TYPE_NAMES = frozenset("""any bool byte chan complex64 complex128 error float32 float64
+func int int8 int16 int32 int64 interface map rune string struct uint uint8 uint16
+uint32 uint64 uintptr nil""".split())
+
+
 def _field_type_refs(package: str, units: list[dict]) -> dict[str, dict]:
     """Type names referenced by unit fields, with the field declaration anchor."""
-    builtin = {
-        "any",
-        "bool",
-        "byte",
-        "chan",
-        "complex64",
-        "complex128",
-        "error",
-        "float32",
-        "float64",
-        "func",
-        "int",
-        "int8",
-        "int16",
-        "int32",
-        "int64",
-        "interface",
-        "map",
-        "rune",
-        "string",
-        "struct",
-        "uint",
-        "uint8",
-        "uint16",
-        "uint32",
-        "uint64",
-        "uintptr",
-    }
     refs: dict[str, dict] = {}
     for unit in units:
         owner = str(unit.get("name") or "")
@@ -222,7 +199,7 @@ def _field_type_refs(package: str, units: list[dict]) -> dict[str, dict]:
             field_name = str(field.get("name") or "")
             field_type = str(field.get("type") or "")
             for token in re.findall(r"[A-Za-z_]\w*", field_type):
-                if token in builtin or not token[:1].isupper():
+                if token in BUILTIN_TYPE_NAMES:
                     continue
                 refs.setdefault(
                     token,
@@ -269,6 +246,37 @@ def _structure_edges(
         if isinstance(row, Mapping) and str(row.get("package") or "") == package
     )
     edges: dict[tuple[str, str], dict] = {}
+    # Field-type references are the structural edges (`Tx —字段类型→ meta`): a mechanism
+    # such as Commit goes through `tx.meta` and `tx.db.freelist`, and a diagram that omits
+    # them reads as an incomplete map.
+    for unit in units:
+        owner_name = str(unit.get("name") or "")
+        if not owner_name:
+            continue
+        owner_id = f"type:{package}:{owner_name}"
+        for field in unit.get("fields") or []:
+            if not isinstance(field, Mapping):
+                continue
+            for token in re.findall(r"[A-Za-z_]\w*", str(field.get("type") or "")):
+                # Go field types include unexported package types (`*meta`, `*page`), so a
+                # capitalised-name rule alone dropped the very collaborators of Commit.
+                if token in BUILTIN_TYPE_NAMES:
+                    continue
+                target = f"type:{package}:{token}"
+                if target == owner_id:
+                    continue
+                edges.setdefault(
+                    (owner_id, target),
+                    {
+                        "from": owner_id,
+                        "to": target,
+                        "kind": "field",
+                        "label": f"字段 {field.get('name') or token}",
+                        "anchor": _anchor(
+                            str(unit.get("rel") or unit.get("file") or ""), field.get("line")
+                        ),
+                    },
+                )
     for row in rows:
         if str(row.get("broken_at") or "").strip():
             continue
@@ -410,6 +418,9 @@ def _structure_diagram(
                     selected.pop()
                     seen_units = {(pkg, str(unit.get("name") or "")) for pkg, unit in selected}
                 add(lookup[key])
+    # A structure edge may target a field-referenced type (`Tx —字段类型→ meta`), which is
+    # not among the selected units: those nodes are added below, so the edge must map its
+    # target to the field owner instead of being dropped.
     ids: dict[tuple[str, str], str] = {}
     nodes: list[dict] = []
     for package, unit in selected:
