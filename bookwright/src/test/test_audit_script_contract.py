@@ -41,8 +41,11 @@ class ScriptContractTest(unittest.TestCase):
         body = '"""d"""\ndef main():\n    return 0\n'
         self.assertTrue(any('__main__ guard' in p for p in self.problems(body)))
 
-    def test_module_without_an_entry_point_is_reported(self):
-        self.assertTrue(any('neither main()' in p for p in self.problems('"""d"""\nX = 1\n')))
+    def test_inert_module_without_definitions_is_reported(self):
+        self.assertTrue(any('neither main()' in p for p in self.problems('"""d"""\n')))
+
+    def test_a_library_module_binding_names_is_exempt(self):
+        self.assertEqual(self.problems('"""d"""\nX = 1\ndef helper():\n    return X\n'), [])
 
     def test_script_style_module_passes(self):
         self.assertEqual(self.problems('"""d"""\nprint("hi")\n'), [])
@@ -57,12 +60,11 @@ class ScriptContractTest(unittest.TestCase):
                 "if __name__ == '__main__':\n    main()\n")
         self.assertEqual(self.problems(body), [])
 
-    def test_library_modules_are_exempt(self):
-        with mock.patch.object(self.contract, '_config') as config:
-            config.BOOK_ROOT = BOOK_ROOT
-            listed = self.contract.scripts()
-        self.assertFalse([p for p in listed if '/lib/' in p])
-        self.assertFalse([p for p in listed if p.endswith('core/actions.py')])
+    def test_library_modules_pass_the_shape_check(self):
+        libs = [p for p in self.contract.scripts() if '/python/lib/' in p]
+        self.assertTrue(libs)
+        for path in libs:
+            self.assertEqual(self.contract.check(path), [], path)
 
     def test_main_passes_on_the_real_tree(self):
         buffer = io.StringIO()
