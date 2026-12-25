@@ -129,6 +129,12 @@ def _split_one_sentence(sentence: str, limit: int) -> list[str]:
             continue
         if remaining[0] in CONTINUATION_STARTS:
             continue
+        # `nil, err` is a Go two-value return, not two clauses: never split at the comma
+        # between a `nil`/`true`/`false` literal and the following error name.
+        if sentence[start:index].rstrip().endswith(("nil", "true", "false")):
+            # `nil, err` / `nil, nil` is a Go two-value return, not two clauses: the comma
+            # is a separator inside the expression whether it is ASCII or full-width.
+            continue
         if at_cjk:
             cut = sentence[start : index + 1]
             parts.append(cut[:-1] + "。")
