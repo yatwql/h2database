@@ -93,7 +93,9 @@ def pytest_collection_modifyitems(items) -> None:
 # that bypasses the guard still fails the run it happened in.
 BOOK_ROOT = _fixture.BOOK_ROOT
 _TREE_ROOT = _fixture.TOOLCHAIN_ROOT
-_TREE_PARTS = ("data/tmp", "data/snapshots", "data/archive", "data/state")
+# The tree's log directory is production data too: the suite must not append to the
+# run log or the perf history, so it joins the guarded set like the tree's tmp/state.
+_TREE_PARTS = ("data/tmp", "data/snapshots", "data/archive", "data/state", "logs")
 _BEFORE: dict[str, tuple[int, int]] = {}
 _TREE_BEFORE: dict[str, tuple[int, int]] = {}
 
@@ -124,7 +126,16 @@ def pytest_sessionfinish(session, exitstatus) -> None:
         # shared run log while it works. Those lines are the gate reporting on itself,
         # not a case editing the book — the guard that matters (the manuscript, the
         # baselines, the artifacts) is untouched by this filter.
-        diff = {path: what for path, what in diff.items() if not path.startswith("logs" + os.sep)}
+        # The gate's own report (`logs/gate/...`) is the runner reporting on itself, not
+        # a case writing production data: filter the gate subdirectory only, so a case
+        # touching the real run log or perf history still fails the run.
+        gate_prefix = os.path.join("tree", "logs", "gate") + os.sep
+        diff = {
+            path: what
+            for path, what in diff.items()
+            if not path.startswith(gate_prefix)
+            and not path.startswith(os.path.join("logs", "gate") + os.sep)
+        }
     if not diff:
         return
     print("\nthe suite wrote into the production directories:")

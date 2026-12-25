@@ -21,6 +21,9 @@ import sys
 # entry that changes here came from the suite.
 GUARDED = ("dist", "tmp", "cache", "state")
 GUARDED_FILES = (os.path.join("logs", "bookwright.log"), os.path.join("logs", "perf-history.jsonl"))
+# The suite must not touch the production log directory at all — not only those two
+# files. A rotated log or a gate journal that appears mid-run is the same leak.
+GUARDED_DIRS = ("logs",)
 
 
 def snapshot(book_root: str, parts: tuple[str, ...] = GUARDED) -> dict[str, tuple[int, int]]:
@@ -33,6 +36,16 @@ def snapshot(book_root: str, parts: tuple[str, ...] = GUARDED) -> dict[str, tupl
         except OSError:
             continue
         out[name] = (stat.st_size, int(stat.st_mtime))
+    for folder_name in GUARDED_DIRS:
+        root_dir = os.path.join(book_root, folder_name)
+        for folder, _dirs, files in os.walk(root_dir):
+            for name in files:
+                path = os.path.join(folder, name)
+                try:
+                    stat = os.stat(path)
+                except OSError:
+                    continue
+                out[os.path.relpath(path, book_root)] = (stat.st_size, int(stat.st_mtime))
     for part in parts:
         root = os.path.join(book_root, part)
         for folder, _dirs, files in os.walk(root):
