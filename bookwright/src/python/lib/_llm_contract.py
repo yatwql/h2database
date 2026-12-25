@@ -304,6 +304,21 @@ def trim_citation_wall(text: str, limit: int | None = None) -> str:
     return cleaned
 
 
+EXCERPT_META_RE = re.compile(
+    r"(?:源码节选仅给出[^。]*?未展示[^。]*。|因此其状态变化与调用顺序无法从现有摘录中进一步展开。|"
+    r"[^。]*?(?:无法从|不能从)[^。]{0,12}(?:摘录|节选|快照)[^。]*。)"
+)
+
+
+def strip_excerpt_meta(text: str) -> str:
+    """Drop a sentence that only talks about what the excerpt does not show.
+
+    The reader wants the chapter to speak, not meta-commentary about the snapshot;
+    the surrounding draft is otherwise sound, so the sentence goes instead of the draft.
+    """
+    return EXCERPT_META_RE.sub("", text)
+
+
 CALL_DOT_GAP_RE = re.compile(r"(\([A-Za-z_][\w.]*|,)\.[ \t]+(?=[A-Za-z_])")
 
 
@@ -348,6 +363,7 @@ def clean_reply(raw: str, kind: str, facts: dict | None = None) -> str:
     if single:
         cleaned = " ".join(item.lstrip("- ").strip() for item in body)
         cleaned = repair_call_arguments(cleaned)
+        cleaned = strip_excerpt_meta(cleaned)
         cleaned = cleaned.replace("交易", "事务")
         cleaned = _prose_dedupe.dedupe_sentences(cleaned).replace("`", "")
         cleaned = _prose_format.normalize_text(cleaned)
