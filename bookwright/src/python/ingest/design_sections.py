@@ -110,6 +110,48 @@ UNKNOWN_CELL = _mdutil.UNKNOWN_CELL
 _STEP_COORD_RE = re.compile(r"[A-Za-z_][\w./-]*\.[A-Za-z0-9_]+:\d+(?:[-–—]\d+)?")
 
 
+def _drop_char_spans(text: str, spans: list) -> str:
+    pieces: list[str] = []
+    cursor = 0
+    for span in spans:
+        start, stop = span if isinstance(span, tuple) else (span.start(), span.end())
+        pieces.append(text[cursor:start])
+        cursor = stop
+    return "".join(pieces) + text[cursor:]
+
+
+def _tidy_coordinate_text(text: str) -> str:
+    rules = (
+        (r"`\s+`", ""),
+        (r"(?<=`)\s+(?=[\u4e00-\u9fff])", ""),
+        (r"\s+`", ""),
+        (r"`(\s*[、，,；;。])", r"\1"),
+        (r"([、，,；;])\s*(?=[。！？!?])", r"\1"),
+        (r"[（(]\s*[）)]", ""),
+        (r"`\s*`", ""),
+        (r"([（(])\s*[、，,；;]\s*", r"\1"),
+        (r"\s*[、，,；;]\s*([）)])", r"\1"),
+        (r"在\s*处", "在此处"),
+        (r"(?:声明于|位于|见)\s*(?=[。，；])", ""),
+        (r"[ \t]{2,}", " "),
+    )
+    for pattern, replacement in rules:
+        text = re.sub(pattern, replacement, text)
+    return text
+
+
+def _drop_broken_groups(text: str) -> str:
+    """Remove a parenthetical whose only content was a coordinate and a connector."""
+    from lib import _llm_contract
+
+    spans = []
+    for match in _llm_contract.CITATION_GROUP_RE.finditer(text):
+        inner = _STEP_COORD_RE.sub("", match.group(1)).strip(" \t、，,；;")
+        if not inner or re.search(r"(?:于|在|见|位于|来自|声明于)$", inner):
+            spans.append(match)
+    return _drop_char_spans(text, spans) if spans else text
+
+
 def trim_draft_coordinates(text: str, limit_groups: int = 8, limit_inline: int = 20) -> str:
     """Keep the model-written overview inside its section's coordinate budget.
 
@@ -118,49 +160,12 @@ def trim_draft_coordinates(text: str, limit_groups: int = 8, limit_inline: int =
     """
     from lib import _llm_contract
 
-    def drop(text: str, spans: list) -> str:
-        pieces: list[str] = []
-        cursor = 0
-        for span in spans:
-            start, stop = span if isinstance(span, tuple) else (span.start(), span.end())
-            pieces.append(text[cursor:start])
-            cursor = stop
-        return "".join(pieces) + text[cursor:]
-
-    def tidy(text: str) -> str:
-        rules = (
-            (r"`\s+`", ""),
-            (r"(?<=`)\s+(?=[\u4e00-\u9fff])", ""),
-            (r"\s+`", ""),
-            (r"`(\s*[、，,；;。])", r"\1"),
-            (r"([、，,；;])\s*(?=[。！？!?])", r"\1"),
-            (r"[（(]\s*[）)]", ""),
-            (r"`\s*`", ""),
-            (r"([（(])\s*[、，,；;]\s*", r"\1"),
-            (r"\s*[、，,；;]\s*([）)])", r"\1"),
-            (r"在\s*处", "在此处"),
-            (r"(?:声明于|位于|见)\s*(?=[。，；])", ""),
-            (r"[ \t]{2,}", " "),
-        )
-        for pattern, replacement in rules:
-            text = re.sub(pattern, replacement, text)
-        return text
-
-    def drop_broken_groups(text: str) -> str:
-        """Remove a parenthetical whose only content was a coordinate and a connector."""
-        spans = []
-        for match in _llm_contract.CITATION_GROUP_RE.finditer(text):
-            inner = _STEP_COORD_RE.sub("", match.group(1)).strip(" \t、，,；;")
-            if not inner or re.search(r"(?:于|在|见|位于|来自|声明于)$", inner):
-                spans.append(match)
-        return drop(text, spans) if spans else text
-
     groups = [
         match
         for match in _llm_contract.CITATION_GROUP_RE.finditer(text)
         if _llm_contract._citation_only_group(match.group(1))
     ]
-    cleaned = drop(text, groups[limit_groups:]) if len(groups) > limit_groups else text
+    cleaned = _drop_char_spans(text, groups[limit_groups:]) if len(groups) > limit_groups else text
     matches = list(_STEP_COORD_RE.finditer(cleaned))
     if len(matches) > limit_inline:
         spans = []
@@ -171,8 +176,8 @@ def trim_draft_coordinates(text: str, limit_groups: int = 8, limit_inline: int =
             if end < len(cleaned) and cleaned[end] == "`":
                 end += 1
             spans.append((start, end))
-        cleaned = drop_broken_groups(drop(cleaned, spans))
-    return tidy(cleaned)
+        cleaned = _drop_broken_groups(_drop_char_spans(cleaned, spans))
+    return _tidy_coordinate_text(cleaned)
 
 
 def dedupe_step_sentences(ctx: dict, text: str) -> str:

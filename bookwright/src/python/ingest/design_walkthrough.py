@@ -430,21 +430,92 @@ def _method_summary(unit: Mapping, method: str, comments: list[tuple[int, str]])
     return ""
 
 
-def delegation_observation_paragraph(unit: Mapping, info: Mapping | None) -> str:
-    """Deterministic source-fact paragraph for forwarding entries and read-only observers.
+def _delegate_record(
+    unit: Mapping,
+    info: Mapping | None,
+    rel: str,
+    decl_line: int,
+    method: str,
+    body: str,
+    analysis: Mapping,
+    coord: str,
+    comments: list[tuple[int, str]],
+) -> tuple[dict | None, str]:
+    """The forwarding entry when the method body is one call on a receiver field path."""
+    main_calls = [
+        str(row.get("call") or "")
+        for row in analysis.get("main") or []
+        if isinstance(row, Mapping) and row.get("call")
+    ]
+    if not (
+        len(main_calls) == 1
+        and not analysis.get("conditions")
+        and not analysis.get("deferred")
+        and not analysis.get("changes")
+    ):
+        return None, ""
+    call = main_calls[0]
+    if not re.search(rf"\breturn\s+{re.escape(call)}\s*\(", body):
+        return None, ""
+    target = _delegate_target(unit, info, call, method)
+    if not target:
+        return None, ""
+    record = {
+        "name": method,
+        "decl": coord,
+        "call": call,
+        "prefix": target["prefix"],
+        "owner": target["owner"],
+        "method": target["method"],
+        "anchor": target["anchor"],
+        "rel": target["rel"],
+    }
+    return record, _method_limitation(method, rel, decl_line, comments, [])
 
-    Delegated entries are thin wrappers whose body returns one call on a field path of the
-    receiver; the target declaration is resolved through the field type. Read-only
-    observations return data without mutating the receiver or invoking side-effect verbs,
-    and their semantics come from the source doc comments. Every name and coordinate is
-    read from the unit and its source, never from a chapter template.
-    """
-    rel = _norm_rel(unit.get("rel") or unit.get("file"))
-    if not rel:
-        return ""
-    lines = _source_file_lines(rel)
-    if not lines:
-        return ""
+
+def _observation_record(
+    unit: Mapping,
+    rel: str,
+    decl_line: int,
+    method: str,
+    body: str,
+    analysis: Mapping,
+    lines: list[str],
+    comments: list[tuple[int, str]],
+    coord: str,
+) -> tuple[dict | None, str]:
+    """The read-only observation when the method returns data without side effects."""
+    tokens = _result_tokens(body)
+    if not tokens:
+        return None, ""
+    calls = [
+        str(row.get("call") or "")
+        for key in ("main", "conditional", "deferred")
+        for row in analysis.get(key) or []
+        if isinstance(row, Mapping) and row.get("call")
+    ]
+    if any(_side_effect_call(call) for call in calls):
+        return None, ""
+    receiver = _receiver_name(body)
+    raw_changes = [row for row in analysis.get("changes") or [] if isinstance(row, Mapping)]
+    if receiver and any(
+        str(row.get("target") or "").startswith(receiver + ".") for row in raw_changes
+    ):
+        return None, ""
+    guards = _guard_branches(analysis, lines, rel)
+    if raw_changes and not guards:
+        return None, ""
+    summary = _method_summary(unit, method, comments) or (
+        "返回 " + "、".join(f"`{token}`" for token in tokens)
+    )
+    record = {"name": method, "decl": coord, "summary": summary}
+    return record, _method_limitation(method, rel, decl_line, comments, guards)
+
+
+def _delegation_facts(
+    unit: Mapping, info: Mapping | None, rel: str, lines: list[str]
+) -> tuple[list[dict], list[dict], list[str]]:
+    """The unit's forwarding entries, read-only observations and their limitations."""
     api_lines = unit.get("api_lines")
     api_map = api_lines if isinstance(api_lines, Mapping) else {}
     delegates: list[dict] = []
@@ -467,69 +538,27 @@ def delegation_observation_paragraph(unit: Mapping, info: Mapping | None) -> str
         coord = _coord(rel, decl_line)
         analysis = mechanism_dossier.analyze_body(body, coord, limit=12, change_limit=32)
         comments = _leading_comments(lines, decl_line)
-        main_calls = [
-            str(row.get("call") or "")
-            for row in analysis.get("main") or []
-            if isinstance(row, Mapping) and row.get("call")
-        ]
-        is_delegate = False
-        if (
-            len(main_calls) == 1
-            and not analysis.get("conditions")
-            and not analysis.get("deferred")
-            and not analysis.get("changes")
-        ):
-            call = main_calls[0]
-            if re.search(rf"\breturn\s+{re.escape(call)}\s*\(", body):
-                target = _delegate_target(unit, info, call, method)
-                if target:
-                    is_delegate = True
-                    delegates.append(
-                        {
-                            "name": method,
-                            "decl": coord,
-                            "call": call,
-                            "prefix": target["prefix"],
-                            "owner": target["owner"],
-                            "method": target["method"],
-                            "anchor": target["anchor"],
-                            "rel": target["rel"],
-                        }
-                    )
-                    limitation = _method_limitation(method, rel, decl_line, comments, [])
-                    if limitation:
-                        limitations.append(limitation)
-        if is_delegate:
-            continue
-        tokens = _result_tokens(body)
-        if not tokens:
-            continue
-        calls = [
-            str(row.get("call") or "")
-            for key in ("main", "conditional", "deferred")
-            for row in analysis.get(key) or []
-            if isinstance(row, Mapping) and row.get("call")
-        ]
-        if any(_side_effect_call(call) for call in calls):
-            continue
-        receiver = _receiver_name(body)
-        raw_changes = [row for row in analysis.get("changes") or [] if isinstance(row, Mapping)]
-        if receiver and any(
-            str(row.get("target") or "").startswith(receiver + ".") for row in raw_changes
-        ):
-            continue
-        guards = _guard_branches(analysis, lines, rel)
-        if raw_changes and not guards:
-            continue
-        summary = _method_summary(unit, method, comments) or (
-            "返回 " + "、".join(f"`{token}`" for token in tokens)
+        delegate, limitation = _delegate_record(
+            unit, info, rel, decl_line, method, body, analysis, coord, comments
         )
-        observations.append({"name": method, "decl": coord, "summary": summary})
-        limitation = _method_limitation(method, rel, decl_line, comments, guards)
-        if limitation:
-            limitations.append(limitation)
-    if not delegates and not observations:
-        return ""
+        if delegate is not None:
+            delegates.append(delegate)
+            if limitation:
+                limitations.append(limitation)
+            continue
+        observation, limitation = _observation_record(
+            unit, rel, decl_line, method, body, analysis, lines, comments, coord
+        )
+        if observation is not None:
+            observations.append(observation)
+            if limitation:
+                limitations.append(limitation)
+    return delegates, observations, limitations
+
+
+def _delegation_paragraph(
+    delegates: list[dict], observations: list[dict], limitations: list[str]
+) -> str:
     sections: list[str] = []
     if delegates:
         prefixes = "、".join(f"`{name}.*`" for name in sorted({d["prefix"] for d in delegates}))
@@ -556,6 +585,27 @@ def delegation_observation_paragraph(unit: Mapping, info: Mapping | None) -> str
         else ("委托入口" if delegates else "只读观测")
     )
     return label + "：" + "。".join(sections) + "。"
+
+
+def delegation_observation_paragraph(unit: Mapping, info: Mapping | None) -> str:
+    """Deterministic source-fact paragraph for forwarding entries and read-only observers.
+
+    Delegated entries are thin wrappers whose body returns one call on a field path of the
+    receiver; the target declaration is resolved through the field type. Read-only
+    observations return data without mutating the receiver or invoking side-effect verbs,
+    and their semantics come from the source doc comments. Every name and coordinate is
+    read from the unit and its source, never from a chapter template.
+    """
+    rel = _norm_rel(unit.get("rel") or unit.get("file"))
+    if not rel:
+        return ""
+    lines = _source_file_lines(rel)
+    if not lines:
+        return ""
+    delegates, observations, limitations = _delegation_facts(unit, info, rel, lines)
+    if not delegates and not observations:
+        return ""
+    return _delegation_paragraph(delegates, observations, limitations)
 
 
 def _method_comment_facts(evidence: Mapping) -> str:
@@ -653,6 +703,52 @@ def _with_core_pointer(paragraph: str, core_entry: str, cn: int) -> str:
     return paragraph if note in paragraph else paragraph.rstrip() + note
 
 
+def _walkthrough_unit_paragraphs(
+    cn: int,
+    pkg: str,
+    unit: dict,
+    info: Mapping | None,
+    refs: Mapping[str, str],
+    prose_fn: Callable[..., str],
+    excerpt_fn: Callable[[dict], str],
+) -> list[str]:
+    """One unit's walkthrough paragraph (or fallback) plus its surface paragraph."""
+    evidence = source_model.evidence_for_unit(unit, package=pkg)
+    name = evidence["name"]
+    if not name:
+        return []
+    core_entry = _unit_core_entry(unit, info)
+    fallback = deterministic_unit_paragraph(
+        unit,
+        package=pkg,
+        summary_ref=refs.get(name, f"§{cn}.5.2" if cn else ""),
+        core_entry=core_entry,
+        cn=cn,
+    )
+    excerpt = _walkthrough_excerpt(unit, core_entry, excerpt_fn)
+    if not excerpt.strip():
+        rows = [fallback]
+    else:
+        paragraph = prose_fn(
+            "section",
+            fallback,
+            chapter=cn,
+            cls=name,
+            pkg=pkg,
+            lines=f"{evidence['lines']:,}",
+            methods=int(evidence["public_api"]),
+            summary=evidence["summary"] or "无",
+            symbols=evidence["symbol"],
+            anchors=evidence["anchor"],
+            excerpt=excerpt,
+        )
+        rows = [_with_core_pointer(paragraph or fallback, core_entry, cn)]
+    supplement = delegation_observation_paragraph(unit, info)
+    if supplement:
+        rows.append(supplement)
+    return rows
+
+
 def walkthrough_paragraphs(
     cn: int,
     pkgs_sorted: list,
@@ -679,40 +775,12 @@ def walkthrough_paragraphs(
     for pkg, unit in _ranked_walkthrough_units(pkgs_sorted):
         if shown >= limit:
             break
-        evidence = source_model.evidence_for_unit(unit, package=pkg)
-        name = evidence["name"]
-        if not name:
-            continue
-        info = info_by_pkg.get(str(pkg))
-        core_entry = _unit_core_entry(unit, info)
-        fallback = deterministic_unit_paragraph(
-            unit,
-            package=pkg,
-            summary_ref=refs.get(name, f"§{cn}.5.2" if cn else ""),
-            core_entry=core_entry,
-            cn=cn,
+        rows = _walkthrough_unit_paragraphs(
+            cn, str(pkg), unit, info_by_pkg.get(str(pkg)), refs, prose_fn, excerpt_fn
         )
-        excerpt = _walkthrough_excerpt(unit, core_entry, excerpt_fn)
-        if not excerpt.strip():
-            out.append(fallback)
-        else:
-            paragraph = prose_fn(
-                "section",
-                fallback,
-                chapter=cn,
-                cls=name,
-                pkg=pkg,
-                lines=f"{evidence['lines']:,}",
-                methods=int(evidence["public_api"]),
-                summary=evidence["summary"] or "无",
-                symbols=evidence["symbol"],
-                anchors=evidence["anchor"],
-                excerpt=excerpt,
-            )
-            out.append(_with_core_pointer(paragraph or fallback, core_entry, cn))
-        supplement = delegation_observation_paragraph(unit, info_by_pkg.get(str(pkg)))
-        if supplement:
-            out.append(supplement)
+        if not rows:
+            continue
+        out.extend(rows)
         shown += 1
     return out
 

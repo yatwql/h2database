@@ -532,8 +532,7 @@ def _plan_for(args, docs: str, today: str) -> ArchivePlan:
     )
 
 
-def main(argv: list[str] | None = None) -> int:
-    _fsutil.pin_stdout_utf8()
+def _archive_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description="把台账与完成的迭代设计移入 docs/archive")
     parser.add_argument(
         "--version",
@@ -560,7 +559,12 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument("--dry-run", action="store_true", help="只打印动作，不写文件")
     parser.add_argument("--docs", default="", help="文档目录，缺省取 [paths].docs")
-    args = parser.parse_args(argv)
+    return parser
+
+
+def main(argv: list[str] | None = None) -> int:
+    _fsutil.pin_stdout_utf8()
+    args = _archive_parser().parse_args(argv)
 
     if not args.version and not args.topic:
         print("error: 需要 --version（整版归档）或至少一个 --topic（迁迭代目录与目录点名的台账行）")
