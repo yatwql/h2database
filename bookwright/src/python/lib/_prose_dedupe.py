@@ -295,6 +295,35 @@ def _plain_prose(line: str) -> bool:
     return bool(_mdutil.prose_line(line))
 
 
+def _filter_step_block(
+    section: str, block: list[str], seen: list[tuple[str, set[str]]]
+) -> list[str]:
+    """Drop restated chain sentences from one prose block; keep it whole when emptied."""
+    text = _join_block(block)
+    sentences = [piece for piece in re.split(r"(?<=[。！？])", text) if piece.strip()]
+    kept: list[str] = []
+    for sentence in sentences:
+        bare = sentence.strip()
+        symbols = _step_symbols(bare)
+        if len(symbols) >= 3 and not _is_protected(bare) and not is_quoted_evidence(bare):
+            owner = next(
+                (
+                    sec
+                    for sec, prev in seen
+                    if len(symbols & prev) >= max(2, int(0.6 * len(symbols)))
+                ),
+                None,
+            )
+            if owner is not None and owner != section:
+                continue
+            if owner is None:
+                seen.append((section, symbols))
+        kept.append(sentence)
+    if not kept or not "".join(kept).strip():
+        return block
+    return _prose_format.wrap_line("".join(kept).strip())
+
+
 def dedupe_step_chains(lines: list[str]) -> list[str]:
     """Drop later sentences that walk the same call chain another section already told.
 
@@ -307,11 +336,21 @@ def dedupe_step_chains(lines: list[str]) -> list[str]:
     out: list[str] = []
     seen: list[tuple[str, set[str]]] = []
     section = ""
+    in_fence = False
     index = 0
     total = len(lines)
     while index < total:
         line = lines[index]
         stripped = line.strip()
+        if stripped.startswith("```"):
+            in_fence = not in_fence
+            out.append(line)
+            index += 1
+            continue
+        if in_fence:
+            out.append(line)
+            index += 1
+            continue
         if stripped.startswith("#"):
             section = stripped
             out.append(line)
@@ -326,31 +365,7 @@ def dedupe_step_chains(lines: list[str]) -> list[str]:
         while index < total and _plain_prose(lines[index]):
             block.append(lines[index])
             index += 1
-        text = _join_block(block)
-        sentences = [piece for piece in re.split(r"(?<=[。！？])", text) if piece.strip()]
-        kept: list[str] = []
-        for sentence in sentences:
-            bare = sentence.strip()
-            symbols = _step_symbols(bare)
-            if len(symbols) >= 3 and not _is_protected(bare) and not is_quoted_evidence(bare):
-                owner = next(
-                    (
-                        sec
-                        for sec, prev in seen
-                        if len(symbols & prev) >= max(2, int(0.6 * len(symbols)))
-                    ),
-                    None,
-                )
-                if owner is not None and owner != section:
-                    continue
-                if owner is None:
-                    seen.append((section, symbols))
-            kept.append(sentence)
-        if not kept or not "".join(kept).strip():
-            out.extend(block)
-            continue
-        rebuilt = "".join(kept).strip()
-        out.extend(_prose_format.wrap_line(rebuilt))
+        out.extend(_filter_step_block(section, block, seen))
     return out
 
 

@@ -45,6 +45,11 @@ def _int(value: object, default: int = 0) -> int:
 
 
 def _primary_line(unit: Mapping) -> int:
+    declaration = str(unit.get("declaration_anchor") or "")
+    if declaration:
+        _rel, sep, tail = declaration.rpartition(":")
+        if sep and tail.isdigit() and int(tail) > 0:
+            return int(tail)
     for key in ("line", "start_line", "declaration_line"):
         val = _int(unit.get(key))
         if val > 0:
@@ -179,6 +184,34 @@ def block_subject(block: list[str]) -> str:
     return ""
 
 
+def _is_forwarding_shell(block: list[str]) -> bool:
+    """A block whose body is a single `return call(...)` line, i.e. a forwarding wrapper."""
+    code = [
+        line.strip()
+        for line in block
+        if line.strip()
+        and not line.strip().startswith(("```", "//", "#", "/*", "*"))
+        and not line.strip().endswith(("{", "}"))
+    ]
+    if not 1 <= len(code) <= 4:
+        return False
+    body = " ".join(code)
+    if any(word in body for word in ("if ", "for ", "switch ", "select ")):
+        return False
+    return "return " in body and "(" in body
+
+
+def _preferred_blocks(units: list[Mapping]) -> list[tuple[Mapping, list[str]]]:
+    """Blocks for the candidate units, dropping forwarding shells when a real body exists."""
+    candidates = []
+    for unit in units:
+        block = excerpt_block(unit)
+        if block:
+            candidates.append((unit, block))
+    substantial = [pair for pair in candidates if not _is_forwarding_shell(pair[1])]
+    return substantial or candidates
+
+
 def excerpt_lines(
     cn: int,
     number: int,
@@ -194,12 +227,9 @@ def excerpt_lines(
     seen = ctx.setdefault("_excerpt_seen", set()) if isinstance(ctx, dict) else None
     limit = excerpt_limit()
     first = True
-    for unit in units:
+    for unit, block in _preferred_blocks(units):
         if len([row for row in out if row.startswith("```")]) // 2 >= limit:
             break
-        block = excerpt_block(unit)
-        if not block:
-            continue
         bkey = block[1].strip() if len(block) > 1 else block[0].strip()
         if seen is not None and bkey in seen:
             continue
