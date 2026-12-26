@@ -4,7 +4,7 @@
 > 版本：v0.10-dev
 > 定位：**问题台账**——发现了什么、怎么修、修到哪；不记设计决策（看
 > `technical.md`），不复述变更清单（看 `changelog.md`）。
-> **编号源**：`rf-next = 488`（新增问题提出后取此编号，写入后更新为 +1；已用最大 rf-487，
+> **编号源**：`rf-next = 489`（新增问题提出后取此编号，写入后更新为 +1；已用最大 rf-488，
 > 递增保证唯一，归档不回收。编号与 `plan.md` 的 `plan-N` 是两套，互不占用）
 
 **状态词只有四个**：`待处理`（未开工；含 H1/H2/H3 分档与文件膨胀登记）、`进行中`（已有
@@ -42,6 +42,7 @@
 | rf-485 | recheck56 其余 Top 缺陷：确定性事实失准（`Tx.WriteTo` 误写打开目标、`Tx.Rollback` 写窄为只读、`TxStats` 12 计数器口径混 `time.Duration`、grow 条件/rollback 坐标错 1 行、`tx.db.stats` 接收者与“释放旧根桶”误述）；§3.13 小结虚构取舍、§3.2.4/§3.4.3 空壳要点、重复规模/查表题与低价值摘录；图 3-3 把实参求值列主干步骤；指向句以「与图 3-3」引用未用「如图 3-3 所示」被 content_contract REFERENCE_FORM 判红 | 工具链确定性生成与模板层修复：事实句从源码注释/条件/调用事件生成并校正坐标；取舍/题型只引用有坐标支撑的事实；低价值单行类型摘录跳过；图示步骤与实参求值分列；补回归 | `data/tmp/plan148-recheck56/reviews/`、`review-packet.md` | 进行中 |
 | rf-486 | recheck57 验收 `zero_rejected_drafts=False`：section LLM 草稿复述提示词「注释摘要」被 `meta discourse about the excerpt in reader prose` 拒收 | 提示词模板层（`data/language/zh.json`、`lib/_defaults/language/zh.json`）补充“直接陈述事实，不复述提示词元话术”约束；重跑确定性门禁后重建 | `data/tmp/plan148-recheck57/report.json`、`books/boltdb-source-code-analysis/state/llm-rejected/ee1c923af22e36fe.txt` | 进行中 |
 | rf-487 | recheck58 验收 `zero_rejected_drafts=False`：summary 提示词要求「收束…设计取舍」，但合同拒绝无坐标的「取舍在于…」断言，prompt 与合同自相矛盾 | 提示词模板层（`data/language/zh.json`、`lib/_defaults/language/zh.json`）summary 只要求机制主线与关键不变量，明确不得写无坐标取舍句 | `data/tmp/plan148-recheck58/report.json`、`llm-rejected/092f119b814656a4.txt` | 进行中 |
+| rf-488 | CI `bookwright` 在 push 后失败：`file_length` 超长函数棘轮在 h2 书基线下判红（`docs_archive.py` 1>0、`design_sections.py` 4>3、`design_walkthrough.py` 2>0） | 拆分/压缩 `docs_archive.main`、`design_sections.evidence_context`/`design_section`/`_flow_evidence_lines`/`trim_draft_coordinates`、`design_walkthrough.delegation_observation_paragraph`/`walkthrough_paragraphs` 到阈值内（不抬高基线）；本地以 h2 `BOOK_ROOT` 校验后推送 | `.github` run 51982692004、`books/h2-source-code-analysis/baselines/function-length.json` | 进行中 |
 
 ### H3 — 持续监控：兼容残留
 
