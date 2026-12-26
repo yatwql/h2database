@@ -501,6 +501,7 @@ on:
       - "{tool}/src/python/audit/**"
       - "{tool}/src/python/manuscript/**"
       - "{tool}/src/python/lib/**"
+      - "{tool}/src/python/core/**"
       - "{tool}/data/config/**"
   pull_request:
     paths:
@@ -508,6 +509,7 @@ on:
       - "{tool}/src/python/audit/**"
       - "{tool}/src/python/manuscript/**"
       - "{tool}/src/python/lib/**"
+      - "{tool}/src/python/core/**"
       - "{tool}/data/config/**"
   workflow_dispatch:
 
