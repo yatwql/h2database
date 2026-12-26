@@ -597,7 +597,6 @@ def _unit_design(units: list[dict]) -> dict | None:
             f"，与 `{second['name']}`（{second.get('kind') or 'unit'}，"
             f"{second['public_api']} 个公开入口）共同承载本章的数据模型"
         )
-    detail += "；调用关联见类型协作图"
     if len(units) > 1:
         detail += f" 与 {units[1].get('call_degree', 0)}"
     detail += " 条。"
@@ -608,17 +607,13 @@ def _unit_design(units: list[dict]) -> dict | None:
     }
 
 
-def _risk_design(risks: list[dict], counts: Mapping) -> dict | None:
+def _risk_design(risks: list[dict]) -> dict | None:
     if not risks:
         return None
     examples = [f"`{row['anchor']}`（{row['label']}）：「{row['text']}」" for row in risks[:2]]
-    detail = (
-        f"源码清单记录不变量 {counts.get('invariants', 0)} 条、失败入口 "
-        f"{counts.get('failures', 0)} 条，例如 " + "；".join(examples)
-    )
     return {
         "title": "约束与失败边界",
-        "detail": detail,
+        "detail": "约束与失败示例见 " + "；".join(examples),
         "evidence": [row["anchor"] for row in risks[:2]],
     }
 
@@ -628,7 +623,7 @@ def _designs(brief: Mapping, limit: int) -> list[dict]:
         _domain_design(brief.get("domains") or []),
         _mechanism_design(brief.get("mechanisms") or []),
         _unit_design(brief.get("data_structures") or []),
-        _risk_design(brief.get("risks") or [], brief.get("risk_counts") or {}),
+        _risk_design(brief.get("risks") or []),
     ]
     return [row for row in rows if row][: max(0, int(limit))]
 
@@ -851,7 +846,7 @@ def _overview_flows(brief: Mapping, mechanisms: list[dict], max_mechanisms: int)
     return "源码清单记录的关键调用路径包括 " + "；".join(bits) + "。"
 
 
-def _overview_risks(risks: list[dict], counts: Mapping) -> str:
+def _overview_risks(risks: list[dict]) -> str:
     inv_rows = [row for row in risks if row.get("kind") == "invariant"]
     fail_rows = [row for row in risks if row.get("kind") == "failure"]
     risk_bits: list[str] = []
@@ -860,11 +855,7 @@ def _overview_risks(risks: list[dict], counts: Mapping) -> str:
     if fail_rows:
         risk_bits.append(f"失败入口示例 `{fail_rows[0]['anchor']}`：「{fail_rows[0]['text']}」")
     if inv_rows or fail_rows:
-        counts_text = (
-            f"本章共记录不变量 {int(counts.get('invariants', 0))} 条、"
-            f"失败入口 {int(counts.get('failures', 0))} 条。"
-        )
-        return "风险侧" + "；".join(risk_bits) + "；" + counts_text
+        return "风险侧" + "；".join(risk_bits) + "。"
     return "源码清单未记录不变量或失败入口，风险判断只覆盖已声明的类型与调用路径。"
 
 
@@ -891,11 +882,7 @@ def format_overview(
         "分支指条件头与失败分支；落点指路径终点。",
         _overview_flows(brief, mechanisms, max_mechanisms),
     ]
-    if brief.get("designs"):
-        paragraphs.append(
-            f"第{cn}章的设计选择、约束与代价依据见后文经典设计一节；本节先给出机制、数据与控制流证据。"
-        )
-    paragraphs.append(_overview_risks(brief.get("risks") or [], brief.get("risk_counts") or {}))
+    paragraphs.append(_overview_risks(brief.get("risks") or []))
     return paragraphs
 
 

@@ -644,9 +644,14 @@ def analyze_body(
         + plan["conditions"]
         + list(plan.get("loops") or [])
     )
+    commentless = mechanism_body.commentless_lines(text)
     for row in plan_rows:
         line = int(row.get("line") or 0)
         row.setdefault("anchor", _offset_anchor(anchor, line))
+        if row.get("call") and not row.get("expression") and 0 <= line < len(commentless):
+            row["expression"] = mechanism_body.call_expression(
+                commentless[line], str(row.get("call") or "")
+            )
         note, note_line = _comment_span(raw_lines, line)
         if note:
             row["note"] = note
@@ -657,6 +662,7 @@ def analyze_body(
         row["anchor"] = _offset_anchor(anchor, row["line"])
     return {
         "source_anchor": str(anchor or ""),
+        "signature": mechanism_body.signature_line(text),
         "main": plan["main"],
         "conditional": plan["conditional"],
         "deferred": plan.get("deferred") or [],

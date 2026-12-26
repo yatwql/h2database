@@ -13,7 +13,7 @@ ranking/classification hints, never a statement about one repository.
 from __future__ import annotations
 
 import re
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 
 from ingest import mechanism_dossier
 
@@ -160,7 +160,20 @@ def _analysis(item: Mapping) -> dict:
 
 
 def _short_name(label: str) -> str:
-    return label.rsplit(".", 1)[-1].lower()
+    return label.rsplit(".", 1)[-1]
+
+
+def _call_label(row: Mapping) -> str:
+    """Callee in code style plus its argument text when the source call carries arguments."""
+    call = _clean(row.get("call"))
+    if not call:
+        return ""
+    expression = _clean(row.get("expression"))
+    if expression.startswith(call):
+        suffix = expression[len(call) :].strip()
+        if suffix.startswith("(") and suffix.endswith(")") and suffix != "()":
+            return f"`{call}`{suffix}"
+    return f"`{call}`"
 
 
 def _mechanism_rows(evidence: Mapping) -> list[tuple[str, dict]]:
@@ -249,7 +262,7 @@ def _branch_lines(label: str, analysis: Mapping) -> list[str]:
             if not call:
                 continue
             call_anchor = _anchor_of(call_row)
-            details.append(f"`{call}`" + (f"（{call_anchor}）" if call_anchor else ""))
+            details.append(_call_label(call_row) + (f"（{call_anchor}）" if call_anchor else ""))
         if details:
             line += "；成立时调用 " + "、".join(details)
         out.append(line)
@@ -290,18 +303,30 @@ def _evidence_failure_lines(evidence: Mapping) -> list[str]:
 def _recovery_lines(label: str, analysis: Mapping) -> list[str]:
     out: list[str] = []
     seen: set[tuple[str, str]] = set()
+    recovery_anchors = {
+        str(entry.get("anchor") or "")
+        for row in analysis.get("errors") or []
+        if isinstance(row, Mapping)
+        for entry in row.get("recovery") or []
+        if isinstance(entry, Mapping) and str(entry.get("anchor") or "")
+    }
     for row in analysis.get("conditional") or []:
         if not isinstance(row, Mapping) or row.get("loop"):
             continue
         call = _clean(row.get("call"))
         if not call or not (set(mechanism_dossier.mechanism_name_parts(call)) & CLEANUP_VERBS):
             continue
-        condition = _clean(row.get("condition"))
         anchor = _anchor_of(row)
+        if anchor in recovery_anchors:
+            # A failure row carries the nested condition that actually gates this call;
+            # the conditional row only knows the surrounding outer condition.
+            continue
+        condition = _clean(row.get("condition"))
         if (call, anchor) in seen:
             continue
         seen.add((call, anchor))
-        prefix = f"条件 `{condition}` 下调用 `{call}`" if condition else f"分支调用 `{call}`"
+        call_text = _call_label(row)
+        prefix = f"条件 `{condition}` 下调用 {call_text}" if condition else f"分支调用 {call_text}"
         out.append(f"{label}: 恢复/清理 {prefix}" + (f"（{anchor}）" if anchor else ""))
     for row in analysis.get("errors") or []:
         if not isinstance(row, Mapping):
@@ -317,8 +342,11 @@ def _recovery_lines(label: str, analysis: Mapping) -> list[str]:
             if (call, anchor) in seen:
                 continue
             seen.add((call, anchor))
+            call_text = _call_label(recovery)
             prefix = (
-                f"条件 `{condition}` 下调用 `{call}`" if condition else f"失败分支调用 `{call}`"
+                f"条件 `{condition}` 下调用 {call_text}"
+                if condition
+                else f"失败分支调用 {call_text}"
             )
             out.append(f"{label}: 恢复/清理 {prefix}" + (f"（{anchor}）" if anchor else ""))
     return out
@@ -358,7 +386,7 @@ def _ordered_steps(analysis: Mapping) -> list[str]:
                 line,
                 priority,
                 order,
-                f"[{kind}] `{call}`" + (f"（{anchor}）" if anchor else ""),
+                f"[{kind}] {_call_label(row)}" + (f"（{anchor}）" if anchor else ""),
             )
         )
     for order, row in enumerate(_change_rows(analysis)):
@@ -436,6 +464,17 @@ def data_model_rows(evidence: Mapping) -> list[dict]:
     return rows
 
 
+def field_type_counts(fields: Sequence[Mapping]) -> list[tuple[str, int]]:
+    """Declared field types with their field counts, ordered by count then type."""
+    counts: dict[str, int] = {}
+    for field in fields:
+        if not isinstance(field, Mapping):
+            continue
+        type_name = _clean(field.get("type")) or "未标注类型"
+        counts[type_name] = counts.get(type_name, 0) + 1
+    return sorted(counts.items(), key=lambda item: (-item[1], item[0]))
+
+
 def data_model_lines(evidence: Mapping) -> list[str]:
     """One compact fact string per type field model, including field coordinates."""
     out: list[str] = []
@@ -451,11 +490,22 @@ def data_model_lines(evidence: Mapping) -> list[str]:
             if details:
                 label += "（" + "，".join(details) + "）"
             parts.append(label)
+        type_counts = field_type_counts(model["fields"])
+        if len(type_counts) > 1:
+            parts.append(
+                "类型分布 "
+                + "、".join(f"{type_name} {count} 项" for type_name, count in type_counts)
+            )
         head = f"`{model['name']}`"
         if model["anchor"]:
             head += f"（`{model['anchor']}`）"
         out.append(head + " 字段：" + "；".join(parts))
     return out
+
+
+def _signature(item: Mapping) -> str:
+    analysis = _analysis(item)
+    return _clean(analysis.get("signature"))
 
 
 def _declarations(evidence: Mapping) -> list[str]:
@@ -475,14 +525,18 @@ def _declarations(evidence: Mapping) -> list[str]:
         entry = _clean(item.get("entry"))
         anchor = _clean(item.get("entry_anchor"))
         if entry and anchor:
-            out.append(f"机制入口 `{entry}` 声明于 `{anchor}`")
+            signature = _signature(item)
+            suffix = f"：`{signature}`" if signature else ""
+            out.append(f"机制入口 `{entry}` 声明于 `{anchor}`{suffix}")
     for item in evidence.get("core_mechanisms") or []:
         if not isinstance(item, Mapping):
             continue
         symbol = _clean(item.get("symbol") or item.get("method"))
         anchor = _clean(item.get("anchor"))
         if symbol and anchor:
-            out.append(f"核心机制 `{symbol}` 声明于 `{anchor}`")
+            signature = _signature(item)
+            suffix = f"：`{signature}`" if signature else ""
+            out.append(f"核心机制 `{symbol}` 声明于 `{anchor}`{suffix}")
     seen: set[str] = set()
     unique: list[str] = []
     for row in out:
@@ -646,10 +700,6 @@ def facts(evidence: Mapping) -> dict[str, str]:
     return payload
 
 
-def _chunked(values: list[str], size: int = 30) -> list[list[str]]:
-    return [values[start : start + size] for start in range(0, len(values), size)]
-
-
 _COORD_TAIL_RE = re.compile(r"（([^（）]*:\d+)）$")
 
 
@@ -679,27 +729,91 @@ def _merge_same_action(items: list[str]) -> list[str]:
     return out
 
 
+_FACT_LINE_BREAK = "<br>"
+_RECOVERY_PREFIX_RE = re.compile(r"^条件 `([^`]*)` 下调用")
+
+
+def _table_item(label: str, kind: str, text: str) -> str:
+    """One fact line for a table cell without the row's repeated label or kind."""
+    prefix = f"{label}: "
+    if prefix and text.startswith(prefix):
+        text = text[len(prefix) :]
+    if kind == "循环" and text.startswith("循环 "):
+        text = text[len("循环 ") :]
+    if kind == "恢复/清理" and text.startswith("恢复/清理 "):
+        text = text[len("恢复/清理 ") :]
+    return text
+
+
+def _recovery_table_item(text: str) -> str:
+    """Recovery line for a merged cell without the branch-counting `条件 ` syntax.
+
+    `chapter_defects.branch_count_mismatches` counts every "条件 `" in a cell that
+    also holds a 条件分支 block, so recovery conditions use their own wording.
+    """
+    text = _RECOVERY_PREFIX_RE.sub(r"当 `\1` 成立时，调用", text)
+    return re.sub(r"分支调用(?= `)", "分支内调用", text)
+
+
+def _section_lines(label: str, kind: str, values: list[str]) -> list[str]:
+    items: list[str] = []
+    for value in values:
+        text = _table_item(label, kind, value)
+        if kind == "恢复/清理":
+            text = _recovery_table_item(text)
+        if text:
+            items.append(text)
+    return list(dict.fromkeys(items))
+
+
+def _mechanism_fact_cell(label: str, analysis: Mapping) -> tuple[str, str] | None:
+    """First kind and cell detail; each fact entry sits on its own `<br>` line."""
+    sections = (
+        ("条件分支", _branch_lines(label, analysis)),
+        ("循环", _loop_lines(label, analysis)),
+        ("失败路径", _failure_lines(label, analysis)),
+        ("恢复/清理", _recovery_lines(label, analysis)),
+        ("源码顺序", _ordered_steps(analysis)),
+    )
+    blocks: list[tuple[str, str]] = []
+    for kind, values in sections:
+        if kind not in ("源码顺序", "条件分支"):
+            # Conditions are counted per occurrence by chapter_defects; merging repeats
+            # of one condition would make the cell disagree with the cost line's total.
+            values = _merge_same_action(values)
+        items = _section_lines(label, kind, values)
+        if not items:
+            continue
+        if kind == "源码顺序":
+            body = f" →{_FACT_LINE_BREAK}".join(items)
+        else:
+            body = _FACT_LINE_BREAK.join(f"{item}；" for item in items)
+        blocks.append((kind, body))
+    if not blocks:
+        return None
+    first_kind, first_body = blocks[0]
+    detail = _FACT_LINE_BREAK + first_body
+    for kind, body in blocks[1:]:
+        detail += _FACT_LINE_BREAK + f"{kind}：{_FACT_LINE_BREAK}{body}"
+    return first_kind, detail
+
+
 def core_evidence_rows(evidence: Mapping) -> list[tuple[str, str, str, str]]:
-    """(mechanism, anchor, fact kind, detail) rows for the core-mechanism appendix."""
+    """(mechanism, anchor, first fact kind, detailed cell) rows, one per mechanism.
+
+    Keeping one row per mechanism avoids splitting a mechanism across table chunks
+    (which repeats the table header) and every long cell breaks each entry onto its
+    own Markdown line.
+    """
     rows: list[tuple[str, str, str, str]] = []
     for label, item in _mechanism_rows(evidence):
         analysis = _analysis(item)
         anchor = _clean(item.get("entry_anchor") or item.get("anchor"))
-        sections = (
-            ("条件分支", _branch_lines(label, analysis), "；"),
-            ("循环", _loop_lines(label, analysis), "；"),
-            ("失败路径", _failure_lines(label, analysis), "；"),
-            ("恢复/清理", _recovery_lines(label, analysis), "；"),
-            ("源码顺序", _ordered_steps(analysis), " → "),
-        )
-        for kind, values, separator in sections:
-            if kind != "源码顺序":
-                values = _merge_same_action(values)
-            for index, chunk in enumerate(_chunked(values)):
-                if not chunk:
-                    continue
-                suffix = "（续）" if index else ""
-                rows.append((label, anchor, kind + suffix, separator.join(chunk)))
+        cell = _mechanism_fact_cell(label, analysis)
+        if cell is None:
+            continue
+        kind, detail = cell
+        rows.append((label, anchor, kind, detail))
     return rows
 
 

@@ -334,9 +334,7 @@ def repair_call_arguments(text: str) -> str:
     text = CALL_DOT_GAP_RE.sub(lambda m: f"{m.group(1)}, ", text)
     # Go's two-value return is written `nil, err`; the model writes `nil. err`, which has
     # no call-argument context, so that shape is restored separately.
-    return re.sub(
-        r"(?<![A-Za-z0-9_])(nil|true|false)\.[ \t]+(err|nil)\b", r"\1, \2", text
-    )
+    return re.sub(r"(?<![A-Za-z0-9_])(nil|true|false)\.[ \t]+(err|nil)\b", r"\1, \2", text)
 
 
 def repair_call_brackets(text: str) -> str:
@@ -430,7 +428,10 @@ def _fragment_problems(text: str) -> list[str]:
         problems.append("contains a broken token/space boundary")
     # 交易 is a wrong synonym for 事务 in this book's language; new drafts are corrected
     # in clean_reply, while a draft that still carries it is reported here.
-    if re.search(r"(?:无法从|不能从)[^。]{0,12}(?:摘录|节选|快照)|未展示[^。]{0,8}(?:的)?(?:赋值|调用|路径)|节选未展示", text):
+    if re.search(
+        r"(?:无法从|不能从)[^。]{0,12}(?:摘录|节选|快照)|未展示[^。]{0,8}(?:的)?(?:赋值|调用|路径)|节选未展示",
+        text,
+    ):
         problems.append("meta discourse about the excerpt in reader prose")
     if re.search(r"交易", text):
         problems.append("uses 交易 for a transaction; this book writes 事务")
@@ -554,6 +555,8 @@ def check(task: str, text: str, facts: dict) -> list[str]:
     problems.extend(_boilerplate_problems(body))
     problems.extend(_fragment_problems(body))
     problems.extend(_claim_problems(body, facts))
+    if task == "summary":
+        problems.extend(_prose_rules.summary_tradeoff_problems(body, _allowed_text(facts), CITATION_SPAN_RE))
     if _prose_rules.unclosed_quote(body):
         problems.append("unbalanced quotation marks (truncated quote)")
     for placeholder in _prose_rules.placeholder_fragments(body):

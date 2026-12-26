@@ -303,6 +303,21 @@ def _layers_diagram(
     # One package is covered by the chapter: its map is the package's internal units, not
     # a two-box chart of itself and an inbound caller; the caller stays as an outside box.
     single = len(packages) == 1
+    groups = internal_groups(packages[sorted(packages)[0]]) if single else []
+    single_file = single and len(groups) == 1
+    external_deps: list[tuple[str, int]] = []
+    if single:
+        info = packages[sorted(packages)[0]]
+        raw_deps = info.get("depends_on") if isinstance(info, Mapping) else None
+        if isinstance(raw_deps, Mapping):
+            external_deps = sorted(
+                (
+                    (str(name), int(weight))
+                    for name, weight in raw_deps.items()
+                    if str(name)
+                ),
+                key=lambda item: (-item[1], item[0]),
+            )
     return {
         "kind": "layers",
         "title": (
@@ -317,14 +332,21 @@ def _layers_diagram(
         ),
         "nodes": nodes,
         "edges": edges,
-        "internal_groups": (
-            internal_groups(packages[sorted(packages)[0]]) if len(packages) == 1 else []
-        ),
+        "internal_groups": groups,
+        "single_file": single_file,
+        "external_deps": external_deps,
         "legend": (
-            [
-                "包行下缩进的方框为其源码文件，标注单元数、行数与核心单元",
-                "箭头为项目内包依赖（数字为引用次数）",
-            ]
+            (
+                [
+                    "包行下拆出该源码文件的核心类型节点，标注类型、行数与公开入口",
+                    "外部依赖单列引用次数；箭头为项目内包依赖（数字为引用次数）",
+                ]
+                if single_file
+                else [
+                    "包行下缩进的方框为其源码文件，标注单元数、行数与核心单元",
+                    "箭头为项目内包依赖（数字为引用次数）",
+                ]
+            )
             if single
             else [
                 "分组框为职责层",

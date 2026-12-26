@@ -5,7 +5,9 @@ Archiving happens twice in a version's life, and both shapes are one script:
 
 * **while the version is in flight** — ``--topic`` without ``--version`` moves the
   finished iteration directories into the version directory of whatever the tree
-  declares (``0.9-dev`` → ``docs/archive/v0.9/``) and touches no live ledger;
+  declares (``0.10-dev`` → ``docs/archive/v0.10/``); by default it also moves the
+  ``plan-N``/``rf-N`` rows those directories name and the changelog entries naming
+  them, while ``--no-ledger`` leaves every live ledger untouched;
 * **when the version closes** — ``--version`` takes that version's own changelog
   section and fixed-issue table out of the live documents, snapshots the plan, and
   moves the iteration directories named by ``--topic`` in the same run.
@@ -28,7 +30,8 @@ Usage::
 
     python core/docs_archive.py --version 0.1 --dry-run
     python core/docs_archive.py --version 0.1 --topic multi-book --date 2026-11-22
-    python core/docs_archive.py --topic multi-book --dry-run   # 开发中：只迁迭代目录
+    python core/docs_archive.py --topic multi-book --dry-run   # 开发中：迭代目录与目录点名的台账行一起迁
+    python core/docs_archive.py --topic multi-book --no-ledger --dry-run   # 只迁迭代目录
 """
 
 from __future__ import annotations
@@ -66,6 +69,8 @@ ITEM_MENTION_RE = re.compile(r"`((?:plan|rf)-\d+)`")
 ITEM_FILES = {"plan": "plan", "rf": "review-findings"}
 ARCHIVE_HEADER_VERSION = "> 涵盖版本：{}"
 ARCHIVE_HEADER_TIME = "> 归档时间：{}"
+# Beijing has no daylight saving time, so a fixed offset needs no tz database.
+BEIJING_TZ = datetime.timezone(datetime.timedelta(hours=8))
 
 
 class ArchiveError(RuntimeError):
@@ -73,6 +78,11 @@ class ArchiveError(RuntimeError):
 
 
 # ---- pure helpers ----------------------------------------------------------
+
+
+def today_beijing() -> str:
+    """Today's date in Beijing (UTC+8), independent of the machine's timezone."""
+    return datetime.datetime.now(BEIJING_TZ).date().isoformat()
 
 
 def minor_of(version: str) -> str:
@@ -231,8 +241,8 @@ class ArchivePlan:
         self.minor = minor_of(version)
         self.docs = docs
         self.today = today
-        # False is the in-flight shape (`--topic` alone): finished iterations move,
-        # the live ledgers stay exactly as they are.
+        # False is the in-flight shape (`--topic` alone): the whole-version
+        # ledger sections stay live while the rows named by the topic move.
         self.cut_ledgers = cut_ledgers
         # tracking ids (plan-N / rf-N), and whether their rows move with the topic
         self.items: set[str] = set()
@@ -282,9 +292,7 @@ def build_plan(
         plan.steps.append(f"快照计划文件 → {plan.names['plan']}")
     if plan.cut_rows:
         for identifier in sorted(plan.items):
-            plan.steps.append(
-                f"迁出台账行 {identifier} 及其变更条目 → v{plan.minor}"
-            )
+            plan.steps.append(f"迁出台账行 {identifier} 及其变更条目 → v{plan.minor}")
     for topic in topics:
         if not TOPIC_RE.match(topic):
             plan.errors.append(f"迭代目录名不合规：{topic}")
@@ -381,7 +389,6 @@ def apply_plan(plan: ArchivePlan, topics: list[str]) -> None:
     _refresh_indexes(plan)
 
 
-
 def collect_items(paths: list[str]) -> set[str]:
     """The ids an iteration's own documents name — the rows that belong to it."""
     ids: set[str] = set()
@@ -415,7 +422,9 @@ def _cut_bullets(text: str, ids: set[str]) -> tuple[str, list[str]]:
     return "\n".join(keep), moved
 
 
-def _append_rows(path: str, heading: str, rows: list[str], header: str, today: str, version: str) -> None:
+def _append_rows(
+    path: str, heading: str, rows: list[str], header: str, today: str, version: str
+) -> None:
     """Append rows under `heading`, creating it with `header` when it is not there."""
     existing = _fsutil.read_text(path) if os.path.isfile(path) else ""
     payload = "\n".join(rows)
@@ -487,7 +496,8 @@ def _move_ledgers(plan: ArchivePlan) -> None:
         archived = _fsutil.read_text(snapshot)
         if block.strip() not in archived:
             _fsutil.write_text(
-                snapshot, apply_header(archived.rstrip("\n") + "\n\n" + block, plan.version, plan.today)
+                snapshot,
+                apply_header(archived.rstrip("\n") + "\n\n" + block, plan.version, plan.today),
             )
 
 
@@ -528,10 +538,13 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "--version",
         default="",
-        help="整版归档的工具版本，如 0.9（开发中的 0.9-dev 也给 0.9）；省略则只迁 --topic 指定的迭代目录",
+        help="整版归档的工具版本，如 0.10（开发中的 0.10-dev 也给 0.10）；省略时按当前开发版本归档 --topic 指定的迭代目录与台账行",
     )
     parser.add_argument(
-        "--topic", action="append", default=[], help="已完成的迭代目录名（可重复），由人指定"
+        "--topic",
+        action="append",
+        default=[],
+        help="已完成的迭代目录名（可重复），由人指定；默认连同目录文档里点名的 plan-N/rf-N 台账行与变更条目一起迁出",
     )
     parser.add_argument(
         "--item",
@@ -542,16 +555,18 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "--no-ledger", action="store_true", help="只迁迭代目录，台账与变更日志一个字不动"
     )
-    parser.add_argument("--date", default="", help="归档日期，缺省取今天")
+    parser.add_argument(
+        "--date", default="", help="归档日期 YYYY-MM-DD，缺省为北京时间（UTC+8）今天"
+    )
     parser.add_argument("--dry-run", action="store_true", help="只打印动作，不写文件")
     parser.add_argument("--docs", default="", help="文档目录，缺省取 [paths].docs")
     args = parser.parse_args(argv)
 
     if not args.version and not args.topic:
-        print("error: 需要 --version（整版归档）或至少一个 --topic（只迁迭代目录）")
+        print("error: 需要 --version（整版归档）或至少一个 --topic（迁迭代目录与目录点名的台账行）")
         return 2
     docs = args.docs or _config.DOCS_DIR
-    today = args.date or datetime.date.today().isoformat()
+    today = args.date or today_beijing()
     try:
         plan = _plan_for(args, docs, today)
     except ArchiveError as exc:
@@ -573,6 +588,8 @@ def main(argv: list[str] | None = None) -> int:
     target = os.path.relpath(plan.target, docs)
     if plan.cut_ledgers:
         print(f"已归档 {plan.version} → {target}")
+    elif plan.cut_rows:
+        print(f"已归档迭代目录 → {target}（台账行与变更条目一并迁出）")
     else:
         print(f"已归档迭代目录 → {target}（台账未动）")
     return 0

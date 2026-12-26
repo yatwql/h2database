@@ -34,6 +34,8 @@ MIN_KEY_CHARS = 21
 LINE_MIN_CHARS = 16
 TEMPLATE_CLAUSE_MIN_CHARS = 16
 QUOTE_SPAN_RE = re.compile(r"「[^」\n]+」|“[^”\n]+”|『[^』\n]+』")
+
+
 def _split_clauses_outside_spans(text: str) -> list[str]:
     """Split at sentence punctuation outside inline-code spans.
 
@@ -63,7 +65,6 @@ def _split_clauses_outside_spans(text: str) -> list[str]:
         start = cut
     parts.append(text[start:])
     return parts
-
 
 
 def split_clauses(text: str) -> list[str]:
@@ -270,12 +271,27 @@ def dedupe_cross_section_clauses(lines: list[str]) -> list[str]:
     return out
 
 
+# A sentence opening with a connective or pronoun needs the sentence before it to
+# supply its subject; dropping either leaves an `从而…` / `它…` fragment. Only these
+# leading words mark a dependency: standalone openers such as `随后` or `失败时` do not.
+_SENTENCE_LEAD_RE = re.compile(
+    r"^(?:从而|因此|所以|但是?|而且|并且|且|则|否则|它|其|这|该|此|上述|这些)"
+)
+
 STEP_SYMBOL_RE = re.compile(r"\b[A-Za-z_][A-Za-z0-9_]*(?:\.[A-Za-z_][A-Za-z0-9_]*)+\b")
+FILE_SYMBOL_RE = re.compile(
+    r"\.(?:go|py|java|kt|kts|js|jsx|ts|tsx|rs|c|cc|cpp|cxx|h|hpp|cs|rb|php|swift|lua|sh|sql|scala|m|mm)$",
+    re.IGNORECASE,
+)
 
 
 def _step_symbols(sentence: str) -> set[str]:
     """Dotted call symbols a sentence walks through (`tx.root.spill`, `tx.writeMeta`)."""
-    return {match.group(0).lower() for match in STEP_SYMBOL_RE.finditer(sentence)}
+    return {
+        match.group(0).lower()
+        for match in STEP_SYMBOL_RE.finditer(sentence)
+        if not FILE_SYMBOL_RE.search(match.group(0))
+    }
 
 
 def _join_block(block: list[str]) -> str:
@@ -290,51 +306,121 @@ def _join_block(block: list[str]) -> str:
 
 def _plain_prose(line: str) -> bool:
     stripped = line.strip()
-    if not stripped or stripped.startswith(("#", "|", "<!--", ">", "```", "![", "- ", "* ")):
+    if not stripped or stripped.startswith(("#", "|", "<!--", ">", "```", "![", "- ", "* ", "**")):
         return False
     return bool(_mdutil.prose_line(line))
 
 
+FACT_BLOCK_MARKERS = ("完整见下表", "代价与边界")
+FACT_BLOCK_EXCERPT_RE = re.compile(r"节选\s*\d+\s*/")
+FACT_BLOCK_COST_RE = re.compile(r"主干\s*\d+\s*步\s*[、,，]\s*分支\s*\d+\s*个")
+
+
+def _is_fact_count_block(text: str) -> bool:
+    """A fact block carries exact counts; trimming it breaks the count/marker invariant."""
+    return bool(
+        any(marker in text for marker in FACT_BLOCK_MARKERS)
+        or FACT_BLOCK_EXCERPT_RE.search(text)
+        or FACT_BLOCK_COST_RE.search(text)
+    )
+
+
+def _block_owner(
+    block_symbols: set[str], seen_blocks: list[tuple[str, set[str]]], section: str
+) -> set[str] | None:
+    if len(block_symbols) < 3:
+        return None
+    for sec, prev in seen_blocks:
+        if sec != section and len(block_symbols & prev) * 5 >= len(block_symbols) * 3:
+            return prev
+    return None
+
+
+def _sentence_owner(
+    symbols: set[str], seen: list[tuple[str, set[str]]], section: str
+) -> str | None:
+    if len(symbols) < 3:
+        return None
+    for sec, prev in seen:
+        if len(symbols & prev) * 5 >= len(symbols) * 3:
+            return sec
+    return None
+
+
+def _protected_sentence(bare: str, next_bare: str) -> bool:
+    """Coordinates, quotes, fact clauses and dependent sentences stay whole."""
+    if _is_protected(bare) or is_quoted_evidence(bare):
+        return True
+    if any(
+        token in bare
+        for token in ("状态变化写入", "再写", "项写入", "个分支条件", "步骤 ", "完整见下表")
+    ):
+        return True
+    # A sentence opening with a connective or pronoun depends on the sentence before
+    # it, so that sentence and its predecessor stay whole; standalone openers such
+    # as `随后…` / `失败时…` remain eligible for removal.
+    return bool(_SENTENCE_LEAD_RE.match(bare) or _SENTENCE_LEAD_RE.match(next_bare))
+
+
 def _filter_step_block(
-    section: str, block: list[str], seen: list[tuple[str, set[str]]]
+    section: str,
+    block: list[str],
+    seen: list[tuple[str, set[str]]],
+    seen_blocks: list[tuple[str, set[str]]],
 ) -> list[str]:
-    """Drop restated chain sentences from one prose block; keep it whole when emptied."""
+    """Drop restated chain sentences from one prose block; keep it whole when emptied.
+
+    Alongside the per-sentence chain match, a block whose whole step-symbol set repeats
+    an earlier section's chain drops its sentences whose symbols are already covered
+    there; a dependent sentence and its predecessor stay whole, and sentences carrying
+    coordinates, quotes or fact-count clauses are always kept.
+    """
     text = _join_block(block)
-    sentences = [piece for piece in re.split(r"(?<=[。！？])", text) if piece.strip()]
+    if _is_fact_count_block(text):
+        return block
+    sentences = [piece for piece in re.split(r"(?<=[。！？；])", text) if piece.strip()]
+    symbol_sets = [_step_symbols(sentence.strip()) for sentence in sentences]
+    block_symbols = set().union(*symbol_sets) if symbol_sets else set()
+    owner_block = _block_owner(block_symbols, seen_blocks, section)
     kept: list[str] = []
-    for sentence in sentences:
+    added: list[set[str]] = []
+    for position, sentence in enumerate(sentences):
         bare = sentence.strip()
-        symbols = _step_symbols(bare)
-        if len(symbols) >= 3 and not _is_protected(bare) and not is_quoted_evidence(bare):
-            owner = next(
-                (
-                    sec
-                    for sec, prev in seen
-                    if len(symbols & prev) >= max(2, int(0.6 * len(symbols)))
-                ),
-                None,
-            )
-            if owner is not None and owner != section:
-                continue
-            if owner is None:
-                seen.append((section, symbols))
+        symbols = symbol_sets[position]
+        next_bare = sentences[position + 1].strip() if position + 1 < len(sentences) else ""
+        if _protected_sentence(bare, next_bare):
+            kept.append(sentence)
+            continue
+        if owner_block is not None and symbols and symbols <= owner_block:
+            continue
+        owner = _sentence_owner(symbols, seen, section)
+        if owner is not None and owner != section:
+            continue
+        if len(symbols) >= 3 and owner is None:
+            added.append(symbols)
         kept.append(sentence)
     if not kept or not "".join(kept).strip():
         return block
+    seen.extend((section, symbols) for symbols in added)
+    if owner_block is None and len(block_symbols) >= 3:
+        seen_blocks.append((section, block_symbols))
     return _prose_format.wrap_line("".join(kept).strip())
 
 
 def dedupe_step_chains(lines: list[str]) -> list[str]:
     """Drop later sentences that walk the same call chain another section already told.
 
-    A mechanism walkthrough is identified by the dotted symbols it steps through: when a
-    sentence names at least three symbols and most of them repeat an earlier chain told
-    under another section, the later sentence is dropped as a restatement. Sentences that
-    carry a source coordinate or cross reference are protected, and a block whose every
-    sentence would go is kept whole so a section never empties.
+    A mechanism walkthrough is identified by the dotted symbols it steps through: a
+    sentence naming at least three symbols with three fifths repeating an earlier chain
+    under another section is dropped, and a block whose step-symbol set as a whole
+    repeats an earlier chain also drops the sentences whose symbols that chain covers.
+    Sentences carrying a source coordinate, cross reference, quote or fact-count clause
+    are protected, fact blocks stay whole, and a block whose every sentence would go is
+    kept whole so a section never empties.
     """
     out: list[str] = []
     seen: list[tuple[str, set[str]]] = []
+    seen_blocks: list[tuple[str, set[str]]] = []
     section = ""
     in_fence = False
     index = 0
@@ -365,7 +451,7 @@ def dedupe_step_chains(lines: list[str]) -> list[str]:
         while index < total and _plain_prose(lines[index]):
             block.append(lines[index])
             index += 1
-        out.extend(_filter_step_block(section, block, seen))
+        out.extend(_filter_step_block(section, block, seen, seen_blocks))
     return out
 
 

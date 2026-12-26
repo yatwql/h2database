@@ -253,6 +253,9 @@ def call_plan_steps(text: str, *, limit: int = 8) -> dict:
                 continue
             seen[bucket].add(key)
             row = {"call": name, "line": lineno, "phase": bucket}
+            expression = mechanism_body.call_expression(segment, name)
+            if expression and expression != name:
+                row["expression"] = expression
             if condition:
                 row["condition"] = condition
             if loop:
@@ -386,26 +389,30 @@ def branch_sites(analysis: Mapping) -> tuple[list[dict], list[dict]]:
         sites.sort(key=lambda row: (row["line"], row["anchor"]))
         return site
 
-    def add_call(site: dict, call: str, anchor: str) -> None:
+    def add_call(site: dict, call: str, anchor: str, expression: str = "") -> None:
         if not call:
             return
         if not anchor:
             candidate = next(
                 (
-                    str(row.get("anchor") or "")
+                    row
                     for row in analysis.get("conditional") or []
                     if isinstance(row, Mapping)
                     and str(row.get("call") or "") == call
                     and str(row.get("condition") or "").strip() == site["condition"]
                 ),
-                "",
+                {},
             )
-            anchor = candidate
+            anchor = str(candidate.get("anchor") or "")
+            expression = expression or str(candidate.get("expression") or "")
         if any(
             existing["call"] == call and existing["anchor"] == anchor for existing in site["calls"]
         ):
             return
-        site["calls"].append({"call": call, "anchor": anchor})
+        item = {"call": call, "anchor": anchor}
+        if expression and expression != call:
+            item["expression"] = expression
+        site["calls"].append(item)
 
     recovery_anchors = {
         str(recovery.get("anchor") or "")
@@ -433,7 +440,7 @@ def branch_sites(analysis: Mapping) -> tuple[list[dict], list[dict]]:
             # recovery call; the outer block condition is only the surrounding branch.
             continue
         site = site_for(condition, line)
-        add_call(site, call, str(row.get("anchor") or ""))
+        add_call(site, call, str(row.get("anchor") or ""), str(row.get("expression") or ""))
     for row in analysis.get("errors") or []:
         if not isinstance(row, Mapping):
             continue
@@ -449,7 +456,12 @@ def branch_sites(analysis: Mapping) -> tuple[list[dict], list[dict]]:
         for recovery in row.get("recovery") or []:
             if not isinstance(recovery, Mapping):
                 continue
-            add_call(site, str(recovery.get("call") or ""), str(recovery.get("anchor") or ""))
+            add_call(
+                site,
+                str(recovery.get("call") or ""),
+                str(recovery.get("anchor") or ""),
+                str(recovery.get("expression") or ""),
+            )
     sites.sort(key=lambda row: (row["line"], row["anchor"]))
     return sites, nested
 

@@ -53,7 +53,7 @@ def _deep_dive_lines(
         items = [
             "- `{top}` 占本章 {share}% 的包实现行数，公开单元 {units} 个；坐标见 {api_ref}。",
             "- 项目内依赖 {deps} 个、外部/标准库导入 {external} 个；反向依赖只按项目内包图统计。",
-            "- 主单元 `{big}` 有 {methods} 个公开入口，调用关联见类型协作图。",
+            "- 主单元 `{big}` 有 {methods} 个公开入口。",
         ]
     prefix = mod._pkg_prefix()
     scope = f" `{prefix}` " if prefix != "unknown" else "外部依赖"
@@ -151,13 +151,11 @@ def _summary_sections(
     if mod is None:
         from ingest import chapter_body as mod  # noqa: PLC0415
     top_pkg = ctx["top_pkg"]
-    top_info = ctx["top_info"]
-    total_lines = ctx["total_lines"]
     pkgs_sorted = ctx["pkgs_sorted"]
     big = ctx["big"]
     big_name = str(big.get("name") or "")
-    internal = chapter_sections.internal_dependencies(top_info)
-    external = chapter_sections.external_dependencies(top_info)
+    api_ref = reference_brief.section_ref("api_coords", cn)
+    types_ref = reference_brief.section_ref("core_types", cn)
     L: list[str] = []
     scope = source_model.chapter_scope(packages)
     evidence = mod._evidence_for(ctx) if hasattr(mod, "_evidence_for") else {}
@@ -169,14 +167,9 @@ def _summary_sections(
     if not unit_names and big_name:
         unit_names = [big_name]
     if scope["scoped"]:
-        coverage_sentence = (
-            f"本章覆盖 {scope['packages']} 个包中的 {scope['units']} 个核心单元"
-            f"（{scope['files']} 个文件、{scope['lines']:,} 行），主干为 `{top_pkg}`。"
-        )
+        coverage_sentence = f"本章覆盖 {scope['packages']} 个包中的 {scope['units']} 个核心单元，主干为 `{top_pkg}`。"
     else:
-        coverage_sentence = (
-            f"本章覆盖 {len(packages)} 个包、{total_lines:,} 行，主干为 `{top_pkg}`。"
-        )
+        coverage_sentence = f"本章覆盖 {len(packages)} 个包，主干为 `{top_pkg}`。"
     unit_bits = []
     for unit in (evidence.get("units") or [])[:3]:
         if not isinstance(unit, dict):
@@ -186,10 +179,7 @@ def _summary_sections(
             continue
         entries = int(unit.get("public_api") or 0)
         kind = str(unit.get("kind") or "unit")
-        if entries:
-            unit_bits.append(f"`{name}`（{kind}，{entries} 个公开入口）")
-        else:
-            unit_bits.append(f"`{name}`（包内{kind}，无公开入口）")
+        unit_bits.append(f"`{name}`（{kind}）" if entries else f"`{name}`（包内{kind}）")
     mechanisms = [m for m in (evidence.get("mechanisms") or []) if isinstance(m, dict)]
     mechanism_name = str(mechanisms[0].get("entry") or "") if mechanisms else ""
     mechanism_anchor = str(mechanisms[0].get("entry_anchor") or "") if mechanisms else ""
@@ -213,25 +203,16 @@ def _summary_sections(
         foreign_symbols=design_fallbacks._foreign_symbols(ctx),
         required_facts="、".join(unit_names[:2]),
     )
-    api_ref = reference_brief.section_ref("api_coords", cn)
-    types_ref = reference_brief.section_ref("core_types", cn)
-    api_count = source_model.public_api_count(big) if big_name else 0
-    trunk = (
-        f"`{big_name}`（{api_count} 个公开入口）"
-        if api_count
-        else (f"内部协作单元 `{big_name}`（无公开入口）" if big_name else "本章公开入口")
-    )
+    trunk = f"`{big_name}`" if big_name else "本章主干"
     L += [
         f"## {cn}.{cn_summary} 本章小结",
         "",
         summary_line,
         (
-            f"规模上，所属包 `{top_pkg}` 共 {top_info.get('files', 0)} 个生产文件、"
-            f"{total_lines:,} 行，与 {trunk} 构成本章主干范围；"
-            f"记录项目内依赖 {len(internal)} 个、标准库/第三方导入 {len(external)} 个。"
+            f"规模上，所属包 `{top_pkg}` 的规模、{trunk} 的文件与公开入口见 {types_ref}；"
+            "项目内依赖与外部导入计数见“依赖方向”一节。"
         ),
-        f"- 关键入口与源码坐标见 {api_ref}；本章记录不变量 {len(evidence.get('invariants') or [])} 条、"
-        f"失败入口 {len(evidence.get('failures') or [])} 条。",
+        f"- 关键入口与源码坐标见 {api_ref}；不变量与失败入口的坐标同见该节。",
         f"- 单元规模与源码注释职责在 {types_ref} 表格列出。",
         "",
     ]

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Measure the cover's numbers and leave them for the render.
 Run BEFORE merge.py. Counts the lines, the figures and the source references of the
-manuscript and writes them to `dist/cover-facts.json`; `cover.md` keeps the tokens
+manuscript and writes them to `tmp/build/cover-facts.json`; `cover.md` keeps the tokens
 (`{{book_lines}}`, `{{book_figures}}`, `{{book_refs}}`) and the merge fills them. A
 build step that wrote the numbers into the manuscript made the source of truth a
 build product, and every edit dirtied it."""

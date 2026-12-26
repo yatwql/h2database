@@ -10,7 +10,7 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 
-from ingest import architecture, narrative_plan, narrative_structure
+from ingest import architecture, narrative_layers, narrative_plan, narrative_structure
 from lib._asciilayout import _card, _pack_boxes, _wrap, _wrapped
 
 
@@ -77,9 +77,26 @@ def _render_internal_groups(groups: list[Mapping], width: int) -> list[str]:
     return lines
 
 
+def _render_single_file_group(group: Mapping, width: int) -> list[str]:
+    """Core type nodes of a single source file instead of one file-sized box."""
+    label = str(group.get("label") or "")
+    summary = str(group.get("summary") or "")
+    detail = f"{label} · {summary}" if summary else label
+    lines = _wrap(f"核心类型（{detail}）：", width)
+    cards = [
+        _card(str(item.get("name") or ""), [str(item.get("detail") or "")], width, max_width=width)
+        for item in (group.get("items") or [])
+        if isinstance(item, Mapping) and str(item.get("name") or "")
+    ]
+    lines += _pack_boxes(cards, width)
+    return lines
+
+
 def _render_layers(diagram: Mapping, width: int, include_external: bool) -> architecture.Figure:
     lines = _wrap(f"{diagram.get('title')}：", width)
-    groups = [group for group in (diagram.get("internal_groups") or []) if isinstance(group, Mapping)]
+    groups = [
+        group for group in (diagram.get("internal_groups") or []) if isinstance(group, Mapping)
+    ]
     lines += _render_layer_groups(diagram, groups, width)
     # The structure figure carries the per-type cards; repeating them here duplicated its cards.
     edges = [dict(edge) for edge in (diagram.get("edges") or []) if isinstance(edge, Mapping)]
@@ -88,6 +105,21 @@ def _render_layers(diagram: Mapping, width: int, include_external: bool) -> arch
         for node in (diagram.get("nodes") or [])
         if isinstance(node, Mapping)
     }
+    external_deps = [
+        item
+        for item in (diagram.get("external_deps") or [])
+        if isinstance(item, (list, tuple)) and len(item) == 2
+    ]
+    single_file = bool(diagram.get("single_file"))
+    show_external = bool(external_deps) and (include_external or single_file)
+    if show_external:
+        shown = external_deps[:6]
+        listed = "、".join(f"{name}（{weight}）" for name, weight in shown)
+        rest = len(external_deps) - len(shown)
+        suffix = f"，另 {rest} 个" if rest > 0 else ""
+        _wrapped(lines, f"外部依赖（引用次数）：{listed}{suffix}", width)
+    elif external_deps:
+        _wrapped(lines, "外部依赖见前文章节图示。", width)
     lines.append("")
     if edges:
         inbound = any(str(edge.get("kind") or "") == "inbound" for edge in edges)
@@ -101,7 +133,7 @@ def _render_layers(diagram: Mapping, width: int, include_external: bool) -> arch
             _wrapped(lines, _edge_text(edge, labels), width)
     else:
         _wrapped(lines, "（未记录到项目内跨包调用）", width)
-    if not include_external:
+    if not include_external and not show_external:
         _wrapped(lines, "（外部依赖已在首次出现的章节图示中列出）", width)
     lines += _legend(diagram, width)
     lines += _evidence_row(diagram, width)
@@ -124,12 +156,19 @@ def _render_layer_groups(diagram: Mapping, groups: list[Mapping], width: int) ->
     """Package/file boxes of the layered figure; a single package holds its file boxes."""
     lines: list[str] = []
     placed_files = False
+    single_file = bool(diagram.get("single_file")) and len(groups) == 1
     for group, nodes in _nodes_by_group(diagram):
         if groups and any(str(node.get("id") or "").startswith("pkg:") for node in nodes):
             for node in nodes:
-                _wrapped(lines, f"{group} · 包 {node['label']}（{node.get('detail') or ''}）", width)
+                _wrapped(
+                    lines, f"{group} · 包 {node['label']}（{node.get('detail') or ''}）", width
+                )
             if not placed_files:
-                for file_line in _render_internal_groups(groups, width - 2):
+                if single_file:
+                    file_lines = _render_single_file_group(groups[0], width - 2)
+                else:
+                    file_lines = _render_internal_groups(groups, width - 2)
+                for file_line in file_lines:
                     lines.append("  " + file_line)
                 placed_files = True
             continue
@@ -140,13 +179,14 @@ def _render_layer_groups(diagram: Mapping, groups: list[Mapping], width: int) ->
         ]
         lines += _pack_boxes(cards, width)
     if groups and not placed_files:
-        lines += _render_internal_groups(groups, width)
+        if single_file:
+            lines += _render_single_file_group(groups[0], width)
+        else:
+            lines += _render_internal_groups(groups, width)
     return lines
 
 
-def _render_structure_edges(
-    edges: list[dict], labels: Mapping[str, str], width: int
-) -> list[str]:
+def _render_structure_edges(edges: list[dict], labels: Mapping[str, str], width: int) -> list[str]:
     """Draw the structure figure's edges as a per-source tree, plus its three-kind legend."""
     lines = [""]
     if not edges:
@@ -165,8 +205,144 @@ def _render_structure_edges(
     return lines
 
 
-def _render_structure(diagram: Mapping, width: int) -> architecture.Figure:
+def _field_declarations(packages: Mapping) -> dict[str, list[dict]]:
+    """Type name -> direct fields declared by the source, with anchors and type tokens."""
+    units: list[Mapping] = []
+    for info in packages.values():
+        if not isinstance(info, Mapping):
+            continue
+        rows = info.get("key_classes") or info.get("classes") or []
+        units.extend(row for row in rows if isinstance(row, Mapping) and row.get("name"))
+    try:
+        from lib import _prereq  # noqa: PLC0415
+
+        inventory = _prereq.inventory()
+        all_packages = inventory.get("packages") if isinstance(inventory, Mapping) else None
+        for info in (all_packages or {}).values():
+            if not isinstance(info, Mapping):
+                continue
+            units.extend(
+                row
+                for row in (info.get("classes") or [])
+                if isinstance(row, Mapping) and row.get("name")
+            )
+    except Exception:
+        pass
+    known = {str(unit.get("name") or "") for unit in units if unit.get("name")}
+    declarations: dict[str, list[dict]] = {}
+    seen: set[tuple[str, str]] = set()
+    for unit in units:
+        owner = str(unit.get("name") or "")
+        if not owner:
+            continue
+        rel = str(unit.get("rel") or unit.get("file") or "").replace("\\", "/")
+        for field in unit.get("fields") or []:
+            if not isinstance(field, Mapping):
+                continue
+            name = str(field.get("name") or "")
+            raw_type = str(field.get("type") or "").strip()
+            if not name or not raw_type or (owner, name) in seen:
+                continue
+            seen.add((owner, name))
+            tokens = narrative_structure._field_type_tokens(raw_type, known)
+            try:
+                line = int(field.get("line") or 0)
+            except (TypeError, ValueError):
+                line = 0
+            anchor = f"{rel}:{line}" if rel and line > 0 else ""
+            reference = bool(tokens) or any(
+                marker in raw_type for marker in ("*", "[]", "map[", "func(")
+            )
+            declarations.setdefault(owner, []).append(
+                {
+                    "name": name,
+                    "type": raw_type,
+                    "tokens": tokens,
+                    "anchor": anchor,
+                    "reference": reference,
+                }
+            )
+    return declarations
+
+
+def _direct_field_types(declarations: Mapping[str, list[dict]]) -> dict[str, set[str]]:
+    """Type name -> direct field type names only; no transitive closure."""
+    return {
+        owner: {
+            token
+            for field in fields
+            for token in (field.get("tokens") or [])
+            if token and token != owner
+        }
+        for owner, fields in declarations.items()
+    }
+
+
+def _split_reference_nodes(
+    primary: list[dict],
+    references: list[dict],
+    edges: list[dict],
+    labels: Mapping[str, str],
+    field_types: Mapping[str, set[str]],
+) -> tuple[list[dict], list[dict]]:
+    """Field-reference types vs method-only collaborators, by direct declared fields."""
+    direct_types: set[str] = set()
+    for node in primary:
+        direct_types |= field_types.get(str(node.get("label") or ""), set())
+    field_targets = {
+        str(edge.get("to") or "")
+        for edge in edges
+        if str(edge.get("kind") or "") == "field" or str(edge.get("label") or "").startswith("字段")
+    }
+    field_refs: list[dict] = []
+    method_refs: list[dict] = []
+    for node in references:
+        label = str(node.get("label") or "")
+        node_id = str(node.get("id") or "")
+        detail = str(node.get("detail") or "")
+        if field_types:
+            is_field = label in direct_types
+        else:
+            is_field = node_id in field_targets or ("字段" in detail and "方法调用" not in detail)
+        (field_refs if is_field else method_refs).append(node)
+    return field_refs, method_refs
+
+
+def _field_reference_entries(
+    primary: list[dict], declarations: Mapping[str, list[dict]], field_refs: list[dict]
+) -> list[str]:
+    """Readable field references declared directly on the primary types."""
+    entries: list[str] = []
+    seen: set[tuple[str, str, str]] = set()
+    for node in primary:
+        owner = str(node.get("label") or "")
+        for field in declarations.get(owner, []):
+            if not field.get("reference"):
+                continue
+            key = (str(field.get("name")), str(field.get("type")), str(field.get("anchor")))
+            if key in seen:
+                continue
+            seen.add(key)
+            text = f"{field['name']}: {field['type']}"
+            anchor = str(field.get("anchor") or "")
+            entries.append(f"{text}（{anchor}）" if anchor else text)
+    if entries:
+        return entries
+    return [f"{node['label']}（{node.get('anchor') or '无坐标'}）" for node in field_refs]
+
+
+def _render_structure(
+    diagram: Mapping, width: int, packages: Mapping | None = None
+) -> architecture.Figure:
     lines = _wrap(f"{diagram.get('title')}：", width)
+    edges = [dict(edge) for edge in (diagram.get("edges") or []) if isinstance(edge, Mapping)]
+    labels = {
+        str(node.get("id") or ""): str(node.get("label") or "")
+        for node in (diagram.get("nodes") or [])
+        if isinstance(node, Mapping)
+    }
+    declarations = _field_declarations(packages or {})
+    field_types = _direct_field_types(declarations)
     for group, nodes in _nodes_by_group(diagram):
         primary = [node for node in nodes if not node.get("reference")]
         references = [node for node in nodes if node.get("reference")]
@@ -182,25 +358,20 @@ def _render_structure(diagram: Mapping, width: int) -> architecture.Figure:
         ]
         lines += _pack_boxes(cards, width)
         if references:
-            field_refs = [
-                node
-                for node in references
-                if "方法调用" not in str(node.get("detail") or "")
+            field_refs, method_refs = _split_reference_nodes(
+                primary, references, edges, labels, field_types
+            )
+            field_entries = _field_reference_entries(primary, declarations, field_refs)
+            method_entries = [
+                f"{node['label']}（{node.get('anchor') or '无坐标'}）" for node in method_refs
             ]
-            method_refs = [node for node in references if node not in field_refs]
-            for title, group_refs in (("字段引用类型", field_refs), ("方法引用类型", method_refs)):
-                if not group_refs:
+            for title, entries in (
+                ("字段引用类型", field_entries),
+                ("方法引用类型", method_entries),
+            ):
+                if not entries:
                     continue
-                listed = "、".join(
-                    f"{node['label']}（{node.get('anchor') or '无坐标'}）" for node in group_refs
-                )
-                _wrapped(lines, f"{title}：{listed}", width)
-    labels = {
-        str(node.get("id") or ""): str(node.get("label") or "")
-        for node in (diagram.get("nodes") or [])
-        if isinstance(node, Mapping)
-    }
-    edges = [dict(edge) for edge in (diagram.get("edges") or []) if isinstance(edge, Mapping)]
+                _wrapped(lines, f"{title}：{'、'.join(entries)}", width)
     lines += _render_structure_edges(edges, labels, width)
     scope_units = [
         node
@@ -226,15 +397,58 @@ def _append_flow_edges(
     *,
     default_label: str,
     default_detail: str = "",
+    notes: Mapping[str, list[str]] | None = None,
 ) -> None:
     for edge in edges:
-        node = nodes.get(str(edge.get("to") or "")) or {}
+        target = str(edge.get("to") or "")
+        node = nodes.get(target) or {}
         _wrapped(lines, f"  │ {edge.get('label') or default_label}", width)
         anchor = str(node.get("anchor") or "")
         slot = f"（{anchor}）" if anchor else "（无源码坐标）"
         _wrapped(
             lines, f"  ▼ [{node.get('detail') or default_detail}] {node.get('label')}{slot}", width
         )
+        for note in (notes or {}).get(target, []):
+            _wrapped(lines, f"     步骤注记：{note}", width)
+
+
+def _argument_notes(diagram: Mapping) -> dict[str, list[str]]:
+    """Step notes keyed by their main-step node id; never a main-path row."""
+    notes: dict[str, list[str]] = {}
+    for node in diagram.get("nodes") or []:
+        if not isinstance(node, Mapping) or node.get("kind") != "argument":
+            continue
+        target = str(node.get("for") or "")
+        if not target:
+            continue
+        anchor = str(node.get("anchor") or "")
+        slot = f"（{anchor}）" if anchor else "（无源码坐标）"
+        notes.setdefault(target, []).append(f"实参求值 {node.get('label')}{slot}")
+    return notes
+
+
+def _omitted_layers_figure(packages: list[str], width: int) -> architecture.Figure:
+    """Skipped single-package shell: carries no data, so no figure number is consumed."""
+    single = len(packages) == 1
+    title = (
+        narrative_layers._tpl("diagram_layers_single_title", "单包内部单元与依赖关系")
+        if single
+        else narrative_layers._tpl("diagram_layers_title", "模块分层与依赖方向")
+    )
+    caption = (
+        narrative_layers._tpl("diagram_layers_single_caption", "标注单包职责与核心类型")
+        if single
+        else narrative_layers._tpl("diagram_layers_caption", "标注模块分层与依赖方向")
+    )
+    return architecture._figure(
+        "architecture",
+        title,
+        caption,
+        [],
+        width,
+        {"pkgs": len(packages), "edges": 0, "data": 0},
+        meta=False,
+    )
 
 
 def _render_flow(diagram: Mapping, width: int) -> architecture.Figure:
@@ -256,7 +470,14 @@ def _render_flow(diagram: Mapping, width: int) -> architecture.Figure:
         for edge in (diagram.get("edges") or [])
         if isinstance(edge, Mapping) and edge.get("kind") == "main"
     ]
-    _append_flow_edges(lines, main_edges, nodes, width, default_label="顺序调用")
+    _append_flow_edges(
+        lines,
+        main_edges,
+        nodes,
+        width,
+        default_label="顺序调用",
+        notes=_argument_notes(diagram),
+    )
     path_edges = [
         dict(e)
         for e in (diagram.get("edges") or [])
@@ -339,6 +560,8 @@ def architecture_figure(
     )
     diagram = next((row for row in plan.get("diagrams") or [] if row.get("kind") == "layers"), None)
     if diagram is None:
+        if plan.get("packages"):
+            return _omitted_layers_figure(plan["packages"], max(1, int(width)))
         return architecture.architecture_figure(
             packages, width=width, include_external=include_external
         )
@@ -367,7 +590,7 @@ def data_model_figure(
     )
     if diagram is None:
         return architecture.data_model_figure(packages, width=width)
-    return _render_structure(diagram, max(1, int(width)))
+    return _render_structure(diagram, max(1, int(width)), clean)
 
 
 def call_flow_figure(

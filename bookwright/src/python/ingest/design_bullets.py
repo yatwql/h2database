@@ -8,7 +8,6 @@ and role selection owned by the fallback module.
 
 from __future__ import annotations
 
-from ingest import reference_brief
 from ingest.design_fallbacks import _chapter_tag, _int, _top_role
 from lib._clip import clip_complete
 
@@ -75,14 +74,11 @@ def _tradeoff_bullets(evidence: dict) -> list[str]:
     units = evidence.get("units") or []
     dependencies = evidence.get("dependencies") or []
     tag = _chapter_tag(evidence)
-    api_ref = reference_brief.section_ref("api_coords", _int(evidence.get("chapter")))
     lines: list[str] = []
     if units:
         top = units[0]
         declaration = top.get("declaration_anchor") or top["anchor"]
-        lines.append(
-            f"- **核心单元**：`{top['name']}`（`{declaration}`），调用关联见类型协作图。"
-        )
+        lines.append(f"- **核心单元**：`{top['name']}`（`{declaration}`）。")
     else:
         lines.append(f"- **核心单元**：{tag}未记录可列出的实质单元。")
     top_role = _top_role(roles)
@@ -99,10 +95,6 @@ def _tradeoff_bullets(evidence: dict) -> list[str]:
         )
     else:
         lines.append(f"- **依赖方向**：{tag}源码清单未记录包依赖。")
-    lines.append(
-        "- **约束与失败清单**：不变量与失败入口的计数、坐标与释义见 "
-        f"{api_ref} 的失败路径与不变量附录，此处不再复述。"
-    )
     rationales = evidence.get("rationales") or []
     basis: list[str] = []
     for row in rationales:
@@ -120,7 +112,6 @@ def _tradeoff_bullets(evidence: dict) -> list[str]:
 def _risk_bullets(evidence: dict) -> list[str]:
     roles = evidence.get("packages") or []
     tag = _chapter_tag(evidence)
-    api_ref = reference_brief.section_ref("api_coords", _int(evidence.get("chapter")))
     lines: list[str] = []
     if roles:
         parts = [
@@ -128,8 +119,4 @@ def _risk_bullets(evidence: dict) -> list[str]:
             for row in roles[:4]
         ]
         lines.append(f"- **依赖角色**：{tag}" + "、".join(parts) + "。")
-    lines.append(
-        "- **约束与风险清单**：不变量与失败入口的计数、坐标与释义见 "
-        f"{api_ref} 的失败路径与不变量附录，此处不再复述。"
-    )
     return lines

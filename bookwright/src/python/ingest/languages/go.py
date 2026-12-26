@@ -39,6 +39,9 @@ FUNC_SIG_RE = re.compile(
 )
 PANIC_RE = re.compile(r"\bpanic\s*\(")
 PANIC_MSG_RE = re.compile(r'panic\s*\(\s*"((?:[^"\\]|\\.)*)"')
+# A returned sentinel error (`return ErrTxClosed`, `return ErrDatabaseNotOpen`): Go names
+# them `Err…`, so the return names an error and its line is a failure entry.
+RETURN_ERR_RE = re.compile(r"\breturn\s+([A-Z][A-Za-z0-9_]*(?:\.[A-Z][A-Za-z0-9_]*)?)")
 DECLARATION_RE = re.compile(r"^\s*(?:func|def|fn|function|type|class)\b")
 FUNC_DECL_RE = re.compile(
     r"^[ \t]*func[ \t]*(?:\(([^)\n]*)\)[ \t]*)?(\w+)[ \t]*(?:\[[^\]]*\][ \t]*)?\(",
@@ -145,6 +148,18 @@ def _facts(
             )
             continue
         declared = DECLARATION_RE.match(raw)
+        returned = RETURN_ERR_RE.search(line)
+        if returned and returned.group(1).split(".")[-1].startswith("Err"):
+            failures.append(
+                {
+                    "type": "error",
+                    "mode": "error",
+                    "reason": clip_text(returned.group(1), 48),
+                    "rel": rel,
+                    "line": lineno,
+                }
+            )
+            continue
         assert_call = ASSERT_CALL_RE.search(line)
         if assert_call and not declared:
             after = raw[assert_call.end() - 1 :]

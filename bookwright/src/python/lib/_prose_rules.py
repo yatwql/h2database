@@ -197,3 +197,27 @@ def count_conflicts(text: str, counts: object) -> list[str]:
                 )
                 break
     return problems
+
+
+SUMMARY_TRADEOFF_RE = re.compile(
+    r"(?:设计上|取舍(?:上|是|为|在于)|代价(?:是|为)|成本(?:是|为)|"
+    r"调用方(?:需|需要|必须|应)|维护一致性|保持一致|职责分离|互相独立)"
+)
+
+
+def summary_tradeoff_problems(text: str, allowed: str, citation_re: re.Pattern[str]) -> list[str]:
+    """A summary trade-off claim needs its own source coordinate, not a general nod."""
+    for sentence in re.split(r"[。！？；\n]+", text):
+        sentence = sentence.strip()
+        if not sentence:
+            continue
+        match = SUMMARY_TRADEOFF_RE.search(sentence)
+        if not match:
+            continue
+        phrase = match.group(0)
+        if phrase in allowed or citation_re.search(sentence):
+            continue
+        return [f"unverified summary trade-off claim without a coordinate: {phrase}"]
+    return []
+
+

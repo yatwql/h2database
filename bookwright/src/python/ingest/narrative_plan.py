@@ -136,56 +136,45 @@ def _flow_diagram(item: Mapping | None) -> dict | None:
     step_no = 0
     main_index = 0
     cursor = 0
+    pending_arguments: list[dict] = []
     while cursor < len(main_rows):
         row = main_rows[cursor]
-        arguments: list[dict] = []
         if row.get("argument"):
-            arguments = [row]
+            pending_arguments.append(row)
             cursor += 1
-        else:
-            follow = cursor + 1
-            while (
-                follow < len(main_rows)
-                and main_rows[follow].get("argument")
-                and main_rows[follow].get("line") == row.get("line")
-            ):
-                arguments.append(main_rows[follow])
-                follow += 1
-            cursor = follow
-        # Go evaluates arguments before entering the call, so render each argument
-        # node ahead of its call and never give it a sequential step number.
-        for arg in arguments:
-            call = str(arg.get("call") or "")
-            anchor = _flow_step_anchor(arg, call, chain_anchors, entry_anchor)
-            main_index += 1
-            node_id = f"call:main:{main_index}:{call}"
-            nodes.append(
-                {
-                    "id": node_id,
-                    "label": call,
-                    "kind": "main",
-                    "group": "可证主干",
-                    "detail": "实参求值",
-                    "anchor": anchor,
-                }
-            )
-            edges.append(
-                {
-                    "from": previous,
-                    "to": node_id,
-                    "kind": "main",
-                    "label": "实参求值",
-                    "anchor": anchor,
-                }
-            )
-            previous = node_id
-        if row.get("argument"):
             continue
+        arguments = pending_arguments
+        pending_arguments = []
+        follow = cursor + 1
+        while (
+            follow < len(main_rows)
+            and main_rows[follow].get("argument")
+            and main_rows[follow].get("line") == row.get("line")
+        ):
+            arguments.append(main_rows[follow])
+            follow += 1
+        cursor = follow
         call = str(row.get("call") or "")
         anchor = _flow_step_anchor(row, call, chain_anchors, entry_anchor)
         step_no += 1
         main_index += 1
         node_id = f"call:main:{main_index}:{call}"
+        # Argument evaluation is a note on its call step: Go evaluates arguments
+        # before entering the call, but it is never a numbered main-path step.
+        for note_index, arg in enumerate(arguments, start=1):
+            arg_call = str(arg.get("call") or "")
+            arg_anchor = _flow_step_anchor(arg, arg_call, chain_anchors, entry_anchor)
+            nodes.append(
+                {
+                    "id": f"call:argument:{main_index}:{note_index}:{arg_call}",
+                    "label": arg_call,
+                    "kind": "argument",
+                    "group": "步骤注记",
+                    "detail": "实参求值",
+                    "anchor": arg_anchor,
+                    "for": node_id,
+                }
+            )
         nodes.append(
             {
                 "id": node_id,
@@ -226,7 +215,9 @@ def _flow_diagram(item: Mapping | None) -> dict | None:
 
         if cond_anchor and call_anchor:
             cond_line, call_line = _line_of(cond_anchor), _line_of(call_anchor)
-            anchor = cond_anchor if call_line in (0, cond_line, cond_line + 1) else call_anchor
+            # A call on its own line (the line after the `if`) is cited at the call line:
+            # the condition line is the gate, the call line is where the call happens.
+            anchor = cond_anchor if call_line == cond_line else call_anchor
         else:
             anchor = cond_anchor or call_anchor
         if condition:

@@ -68,10 +68,12 @@ def goals_block(
                 goals.append(
                     render(
                         "goals_type",
-                        "说清{scope} `{cls}` 的入口与它在 `{pkg}` 里的位置",
+                        "说清{scope} `{cls}` 的 {entries} 个公开入口（{lines} 行实现）与它在 `{pkg}` 里的位置",
                         cls=cls["name"],
                         pkg=pkg,
                         scope=scope,
+                        entries=source_model.public_api_count(cls),
+                        lines=f"{int(cls.get('lines') or 0):,}",
                     )
                 )
                 if len(goals) >= 3:

@@ -78,7 +78,7 @@ BARE_CALL_NOISE = frozenset(
     }
 )
 STATE_WRITE_RE = re.compile(
-    r"(?<![\w.])([A-Za-z_]\w*(?:(?:\.|->)[A-Za-z_]\w*|\[[^\]]+\])+)"
+    r"(?<![\w.])(\*?\s*[A-Za-z_]\w*(?:(?:\.|->)[A-Za-z_]\w*|\[[^\]]+\])+)"
     r"\s*(?:(?<![=!<>:])([+\-*/|&%^]?=(?![=>])|\+\+|--))"
 )
 STATE_CALL_RE = re.compile(
@@ -102,6 +102,23 @@ def clean_source_lines(text: str) -> list[str]:
 def commentless_lines(text: str) -> list[str]:
     """Source lines with line comments removed but string literals kept intact."""
     return [line.split("//", 1)[0] for line in str(text).splitlines()]
+
+
+def signature_line(text: str) -> str:
+    """The declaration line of a method body, without leading comments or body brace."""
+    parts: list[str] = []
+    for raw in str(text or "").splitlines():
+        stripped = raw.strip()
+        if not stripped:
+            continue
+        if not parts and stripped.startswith(("//", "#", "/*", "*")):
+            continue
+        parts.append(stripped)
+        if "{" in stripped:
+            return " ".join(parts).split("{", 1)[0].strip()
+        if stripped.endswith(":") or len(parts) >= 3:
+            break
+    return " ".join(parts).strip()
 
 
 def bound_roots(lines: list[str], header: str, params: list[str]) -> set[str]:
@@ -135,6 +152,31 @@ def _paren_depth(segment: str, position: int) -> int:
         elif char == ")" and depth:
             depth -= 1
     return depth
+
+
+def call_expression(segment: str, name: str) -> str:
+    """The call as written: callee plus its balanced argument list when present."""
+    text = str(segment or "")
+    callee = str(name or "")
+    if not text or not callee:
+        return callee
+    match = re.search(rf"(?<![\w.]){re.escape(callee)}\s*\(", text)
+    if not match:
+        return callee
+    start = match.start()
+    open_pos = text.find("(", match.end() - 1)
+    if open_pos < 0:
+        return callee
+    depth = 0
+    for index in range(open_pos, len(text)):
+        char = text[index]
+        if char == "(":
+            depth += 1
+        elif char == ")":
+            depth -= 1
+            if depth == 0:
+                return text[start : index + 1].strip()
+    return text[start:].strip()
 
 
 def call_matches(segment: str, *, allow_bare: bool = False) -> list[tuple[str, bool]]:
@@ -190,7 +232,7 @@ def state_changes_rows(text: str, *, limit: int = 8) -> tuple[list[dict], int]:
     for lineno, line in enumerate(clean_source_lines(text)):
         assigned_targets: set[str] = set()
         for match in STATE_WRITE_RE.finditer(line):
-            target, op = match.group(1), match.group(2)
+            target, op = re.sub(r"\s+", "", match.group(1)), match.group(2)
             assigned_targets.add(target)
             tail = line[match.end() :].strip().rstrip(";")
             key = (target, op)
@@ -250,7 +292,10 @@ def state_changes(text: str, *, limit: int = 8) -> list[dict]:
 def _call_entries(line_index: int, code_line: str) -> list[dict]:
     names: list[str] = []
     calls_in(code_line, names, 32)
-    return [{"call": name, "line": line_index} for name in names]
+    return [
+        {"call": name, "line": line_index, "expression": call_expression(code_line, name)}
+        for name in names
+    ]
 
 
 def _failure_row(
@@ -270,7 +315,11 @@ def _failure_row(
         if not name or key in seen:
             continue
         seen.add(key)
-        recovery.append({"call": name, "line": line, "anchor": offset_anchor(anchor, line)})
+        entry = {"call": name, "line": line, "anchor": offset_anchor(anchor, line)}
+        expression = str(call.get("expression") or "")
+        if expression and expression != name:
+            entry["expression"] = expression
+        recovery.append(entry)
     row = {
         "line": index,
         "anchor": offset_anchor(anchor, index),

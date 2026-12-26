@@ -18,6 +18,7 @@ from ingest import (
     design_bullets,
     design_excerpts,
     design_fallbacks,
+    design_walkthrough,
     mechanism_dossier,
     mechanism_facts,
     source_model,
@@ -37,15 +38,46 @@ from ingest.design_evidence import (
 )
 from ingest.design_fallbacks import (
     _int,
-    _prompt_facts,
     flows_fallback,
     synthesis_fallback,
     tradeoffs_fallback,
 )
+from ingest.design_walkthrough import (  # noqa: F401
+    _anchor_line,
+    _branch_return,
+    _coord,
+    _delegate_target,
+    _first_code_line,
+    _guard_branches,
+    _leading_comments,
+    _match_paren,
+    _method_comment_facts,
+    _method_limitation,
+    _method_line,
+    _method_summary,
+    _package_units,
+    _primary_line,
+    _prompt_facts,
+    _ranked_walkthrough_units,
+    _receiver_name,
+    _result_tokens,
+    _side_effect_call,
+    _source_file_lines,
+    _span_coord,
+    _split_result_tokens,
+    _substantive_line,
+    delegation_observation_paragraph,
+    deterministic_unit_paragraph,
+    deterministic_walkthroughs,
+    source_excerpt,
+    walkthrough_paragraphs,
+)
 from ingest.outline import core_mechanism_targets, core_mechanism_terms
-from lib import _excerpt, _mdutil
+from lib import _mdutil
 from lib import _sentences as _sentences_mod
 from lib._lazy import config as _config
+
+_excerpt = design_walkthrough._excerpt
 
 
 def _excerpt_limit() -> int:
@@ -77,9 +109,8 @@ def _excerpt_lines(
 UNKNOWN_CELL = _mdutil.UNKNOWN_CELL
 _STEP_COORD_RE = re.compile(r"[A-Za-z_][\w./-]*\.[A-Za-z0-9_]+:\d+(?:[-–—]\d+)?")
 
-def trim_draft_coordinates(
-    text: str, limit_groups: int = 8, limit_inline: int = 20
-) -> str:
+
+def trim_draft_coordinates(text: str, limit_groups: int = 8, limit_inline: int = 20) -> str:
     """Keep the model-written overview inside its section's coordinate budget.
 
     Past the budget a citation loses its `file:line` and keeps its symbol; a
@@ -90,23 +121,39 @@ def trim_draft_coordinates(
     def drop(text: str, spans: list) -> str:
         pieces: list[str] = []
         cursor = 0
-        for match in spans:
-            pieces.append(text[cursor : match.start()])
-            cursor = match.end()
+        for span in spans:
+            start, stop = span if isinstance(span, tuple) else (span.start(), span.end())
+            pieces.append(text[cursor:start])
+            cursor = stop
         return "".join(pieces) + text[cursor:]
 
     def tidy(text: str) -> str:
-        for pattern in (
-            r"`\s+`",
-            r"(?<=`)\s+(?=[\u4e00-\u9fff])",
-            r"\s+`",
-            r"`(\s*[、，,；;。])",
-            r"([、，,；;])\s*(?=[。！？!?])",
-            r"[（(]\s*[）)]",
-            r"[ \t]{2,}",
-        ):
-            text = re.sub(pattern, r"\1" if "\1" in pattern else "", text)
+        rules = (
+            (r"`\s+`", ""),
+            (r"(?<=`)\s+(?=[\u4e00-\u9fff])", ""),
+            (r"\s+`", ""),
+            (r"`(\s*[、，,；;。])", r"\1"),
+            (r"([、，,；;])\s*(?=[。！？!?])", r"\1"),
+            (r"[（(]\s*[）)]", ""),
+            (r"`\s*`", ""),
+            (r"([（(])\s*[、，,；;]\s*", r"\1"),
+            (r"\s*[、，,；;]\s*([）)])", r"\1"),
+            (r"在\s*处", "在此处"),
+            (r"(?:声明于|位于|见)\s*(?=[。，；])", ""),
+            (r"[ \t]{2,}", " "),
+        )
+        for pattern, replacement in rules:
+            text = re.sub(pattern, replacement, text)
         return text
+
+    def drop_broken_groups(text: str) -> str:
+        """Remove a parenthetical whose only content was a coordinate and a connector."""
+        spans = []
+        for match in _llm_contract.CITATION_GROUP_RE.finditer(text):
+            inner = _STEP_COORD_RE.sub("", match.group(1)).strip(" \t、，,；;")
+            if not inner or re.search(r"(?:于|在|见|位于|来自|声明于)$", inner):
+                spans.append(match)
+        return drop(text, spans) if spans else text
 
     groups = [
         match
@@ -116,7 +163,15 @@ def trim_draft_coordinates(
     cleaned = drop(text, groups[limit_groups:]) if len(groups) > limit_groups else text
     matches = list(_STEP_COORD_RE.finditer(cleaned))
     if len(matches) > limit_inline:
-        cleaned = tidy(drop(cleaned, matches[limit_inline:]))
+        spans = []
+        for match in matches[limit_inline:]:
+            start, end = match.start(), match.end()
+            if start > 0 and cleaned[start - 1] == "`":
+                start -= 1
+            if end < len(cleaned) and cleaned[end] == "`":
+                end += 1
+            spans.append((start, end))
+        cleaned = drop_broken_groups(drop(cleaned, spans))
     return tidy(cleaned)
 
 
@@ -150,202 +205,6 @@ def dedupe_step_sentences(ctx: dict, text: str) -> str:
 
     limit = _prose_dedupe._paragraph_limit()
     return _prose_format.normalize_markdown(final, paragraph_limit=limit) if limit else final
-
-
-def _primary_line(unit: Mapping) -> int:
-    """First public method/function definition line, else the unit's own declaration."""
-    api_lines = unit.get("api_lines")
-    lines = api_lines if isinstance(api_lines, Mapping) else {}
-    for item in unit.get("api") or []:
-        raw = str(lines.get(str(item)) or "").strip()
-        lineno = int(raw) if raw.isdigit() else 0
-        if lineno > 0:
-            return lineno
-    for value in lines.values():
-        try:
-            lineno = int(value)  # type: ignore[arg-type]
-        except (TypeError, ValueError):
-            lineno = 0
-        if lineno > 0:
-            return lineno
-    try:
-        return int(unit.get("line") or 0)
-    except (TypeError, ValueError):
-        return 0
-
-
-def _substantive_line(unit: Mapping, rel: str) -> int:
-    """Definition line of the unit's most substantial public method, not the first one.
-
-    Deep-read excerpts were landing on a one-line forwarder (the first public method);
-    picking the longest complete body among the recorded API lines gives the draft the
-    method that carries the mechanism.
-    """
-    api_lines = unit.get("api_lines")
-    lines = api_lines if isinstance(api_lines, Mapping) else {}
-    candidates: list[int] = []
-    for item in unit.get("api") or []:
-        raw = str(lines.get(str(item)) or "").strip()
-        lineno = int(raw) if raw.isdigit() else 0
-        if lineno > 0 and lineno not in candidates:
-            candidates.append(lineno)
-        if len(candidates) >= 12:
-            break
-    if not candidates:
-        return _primary_line(unit)
-    best, best_len = candidates[0], -1
-    for lineno in candidates:
-        try:
-            text = _excerpt.complete_text(rel, lineno)
-        except (OSError, ValueError):
-            text = ""
-        size = len(text) if isinstance(text, str) else 0
-        if size > best_len:
-            best, best_len = lineno, size
-    return best
-
-
-def source_excerpt(unit: dict, limit: int = 60) -> str:
-    """A complete method/declaration excerpt for a walkthrough draft.
-
-    Picks the complete method body of the unit's most substantial public method and falls
-    back to the unit declaration; no excerpt is produced when the complete span cannot be
-    established.
-    """
-    rel = str(unit.get("rel") or unit.get("file") or "")
-    if not rel:
-        return ""
-    line = _substantive_line(unit, rel)
-    if line <= 0:
-        return ""
-    # Never fall back to a fixed-width slice: an incomplete method body would let the
-    # model describe braces or behaviour the excerpt does not actually contain.
-    complete = _excerpt.complete_text(rel, line)
-    return complete if isinstance(complete, str) else ""
-
-
-def deterministic_unit_paragraph(
-    unit: dict,
-    *,
-    package: str = "",
-    summary_ref: str = "",
-) -> str:
-    """Evidence-only walkthrough paragraph for one unit; never invents mechanism."""
-    evidence = source_model.evidence_for_unit(unit, package=package)
-    name = evidence["name"]
-    if not name:
-        return ""
-    kind_labels = {"type": "类型", "function": "函数", "const": "常量", "unknown": "单元"}
-    kind = kind_labels.get(evidence["kind"], "单元")
-    anchor = evidence.get("declaration_anchor") or evidence["anchor"]
-    api = [str(item) for item in evidence.get("api") or []]
-    method_bits = [f"`{item}`" for item in api[:3]]
-    methods = "、".join(method_bits)
-    parts = [
-        f"`{name}` 是{kind}，声明于 `{anchor}`，源码跨度 {evidence['lines']:,} 行，"
-        f"公开入口 {evidence['public_api']} 个。"
-    ]
-    if methods:
-        suffix = f" 等 {len(api)} 个" if len(api) > len(method_bits) else ""
-        parts.append(f"源码记录的代表入口包括 {methods}{suffix}。")
-    if evidence["public_api"] == 0:
-        parts.append(
-            f"{name} 是 {evidence['lines']:,} 行的包内类型/标识符声明（0 个公开方法），"
-            "只作为字段与参数的内部类型使用，不构成对外 API 入口。"
-        )
-    elif not evidence.get("summary"):
-        parts.append(f"`{name}` 未附职责注释；以上声明位置、公开入口与调用关联均来自源码清单。")
-    return "".join(parts)
-
-
-def walkthrough_paragraphs(
-    cn: int,
-    pkgs_sorted: list,
-    *,
-    enabled: bool,
-    prose_fn: Callable[..., str],
-    excerpt_fn: Callable[[dict], str],
-    limit: int,
-    summary_refs: dict[str, str] | None = None,
-) -> list[str]:
-    """Per-class walkthrough paragraphs grounded in a complete source excerpt.
-
-    When a unit has no usable complete excerpt, or the model reply violates the
-    contract, the deterministic evidence paragraph stands in. That keeps the chapter
-    head unit covered and stops an unsupported mechanism from replacing the facts.
-    """
-    if not enabled:
-        return []
-    out: list[str] = []
-    refs = summary_refs or {}
-    for pkg, unit in _ranked_walkthrough_units(pkgs_sorted):
-        if len(out) >= limit:
-            break
-        evidence = source_model.evidence_for_unit(unit, package=pkg)
-        name = evidence["name"]
-        if not name:
-            continue
-        fallback = deterministic_unit_paragraph(
-            unit,
-            package=pkg,
-            summary_ref=refs.get(name, f"§{cn}.2.2" if cn else ""),
-        )
-        excerpt = excerpt_fn(unit) or ""
-        if not excerpt.strip():
-            out.append(fallback)
-            continue
-        paragraph = prose_fn(
-            "section",
-            fallback,
-            chapter=cn,
-            cls=name,
-            pkg=pkg,
-            lines=f"{evidence['lines']:,}",
-            methods=int(evidence["public_api"]),
-            summary=evidence["summary"] or "无",
-            symbols=evidence["symbol"],
-            anchors=evidence["anchor"],
-            excerpt=excerpt,
-        )
-        out.append(paragraph or fallback)
-    return out
-
-
-def deterministic_walkthroughs(
-    cn: int, pkgs_sorted: list, *, limit: int = 6, summary_refs: dict[str, str] | None = None
-) -> list[str]:
-    """Always-available evidence walkthroughs; the chapter head unit is never skipped."""
-    rows: list[str] = []
-    refs = summary_refs or {}
-    for pkg, unit in _ranked_walkthrough_units(pkgs_sorted):
-        if len(rows) >= limit:
-            break
-        evidence = source_model.evidence_for_unit(unit, package=pkg)
-        name = str(evidence.get("name") or "")
-        paragraph = deterministic_unit_paragraph(
-            unit,
-            package=pkg,
-            summary_ref=refs.get(name, f"§{cn}.2.2" if cn else ""),
-        )
-        if paragraph:
-            rows.append(paragraph)
-    return rows
-
-
-def _ranked_walkthrough_units(pkgs_sorted: list) -> list[tuple[str, dict]]:
-    pairs = [
-        (pkg, unit)
-        for pkg, info in pkgs_sorted
-        for unit in source_model.substantive_units(info, units_key="key_classes")
-    ]
-    pairs.sort(
-        key=lambda item: (
-            -float(item[1].get("importance") or 0.0),
-            -int(item[1].get("lines") or 0),
-            str(item[1].get("name") or ""),
-        )
-    )
-    return pairs
 
 
 def _role_rows(
@@ -798,12 +657,14 @@ def tradeoffs_section(
     ]
     units = evidence.get("units") or []
     if units:
+        from ingest import reference_brief  # noqa: PLC0415 - keeps the section import graph flat
+
+        types_ref = reference_brief.section_ref("core_types", cn)
         for unit in units[:8]:
             lines.append(
-                f"- `{unit['name']}`（`{unit['package']}`，{unit.get('kind') or ''}）。"
-                "调用关联见类型协作图，"
-                f"{int(unit.get('lines') or 0):,} 行、{int(unit.get('public_api') or 0)} 个公开入口，"
-                f"坐标 `{unit.get('declaration_anchor') or unit['anchor']}`。"
+                f"- `{unit['name']}`（`{unit['package']}`，{unit.get('kind') or ''}）："
+                f"声明坐标 `{unit.get('declaration_anchor') or unit['anchor']}`，"
+                f"规模与公开入口见 {types_ref} 表。"
             )
     else:
         lines.append(f"第{cn}章未记录可列出的实质类型单元。")
@@ -887,14 +748,17 @@ def design_section(
     units = evidence.get("units") or []
     out += [_subheading(cn, number, 2, "narrative_types_subhead", "核心类型与证据坐标"), ""]
     if units:
+        from ingest import reference_brief  # noqa: PLC0415 - keeps the section import graph flat
+
+        types_ref = reference_brief.section_ref("core_types", cn)
         for unit in units:
             suffix = ""
             if int(unit.get("public_api") or 0) == 0:
                 suffix = "；包内类型/标识符声明，无公开入口"
             out.append(
-                f"- `{unit['name']}`（`{unit['package']}`）。{unit['lines']:,} 行、"
-                f"{unit['public_api']} 个公开入口，"
-                f"坐标 `{unit.get('declaration_anchor') or unit['anchor']}`{suffix}。"
+                f"- `{unit['name']}`（`{unit['package']}`，{unit.get('kind') or ''}）："
+                f"声明坐标 `{unit.get('declaration_anchor') or unit['anchor']}`，"
+                f"规模与公开入口见 {types_ref} 表{suffix}。"
             )
     else:
         out.append(f"第{cn}章未记录可列出的实质类型单元。")

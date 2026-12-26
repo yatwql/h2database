@@ -104,6 +104,23 @@ def _span_masks(line: str) -> list[bool]:
     return mask
 
 
+_DEPENDENT_TAIL_RE = re.compile(r"^.*(?:当|在|一旦|只要).*(?:时|以后|之后|后)$")
+_DEPENDENT_LEAD_RE = re.compile(r"^(?:如果?|若|因为|虽然|即使|为了)")
+
+
+def _dangling_dependent(left: str) -> bool:
+    """Whether a clause cut at `left` leaves a subordinate clause without its main one.
+
+    `当 X 成立时` / `如果 err != nil` are gates awaiting the clause after the comma; a
+    full stop before the main clause (the model then started the next sentence with
+    `时。它…`) leaves a subjectless fragment.
+    """
+    text = left.strip()
+    if _DEPENDENT_TAIL_RE.match(text):
+        return True
+    return bool(_DEPENDENT_LEAD_RE.match(text)) and not re.search(r"[，,]", text)
+
+
 def _split_one_sentence(sentence: str, limit: int) -> list[str]:
     """Break one over-long sentence at clause punctuation outside protected spans."""
     if len(sentence) <= limit:
@@ -128,6 +145,8 @@ def _split_one_sentence(sentence: str, limit: int) -> list[str]:
         if len(remaining) < MIN_SEGMENT:
             continue
         if remaining[0] in CONTINUATION_STARTS:
+            continue
+        if _dangling_dependent(sentence[start:index]):
             continue
         # `nil, err` is a Go two-value return, not two clauses: never split at the comma
         # between a `nil`/`true`/`false` literal and the following error name.
