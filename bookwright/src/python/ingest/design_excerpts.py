@@ -57,16 +57,6 @@ def _primary_line(unit: Mapping) -> int:
     return 0
 
 
-def excerpt_key(unit: Mapping) -> str:
-    """Stable deduplication key for a unit excerpt."""
-    return (
-        str(unit.get("anchor") or "")
-        or str(unit.get("rel") or unit.get("file") or "")
-        or str(unit.get("name") or "")
-        or ""
-    )
-
-
 def _balanced_end(rel: str, start: int, capped_end: int, end: int) -> int:
     """Extend a capped span to the closing brace so the snippet is syntactically whole."""
     try:
