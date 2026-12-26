@@ -14,14 +14,18 @@ on:
       - "bookwright/src/python/audit/**"
       - "bookwright/src/python/manuscript/**"
       - "bookwright/src/python/lib/**"
+      - "bookwright/src/python/core/**"
       - "bookwright/data/config/**"
+      - ".github/workflows/book-boltdb-source-code-analysis-content.yml"
   pull_request:
     paths:
       - "bookwright/books/boltdb-source-code-analysis/**"
       - "bookwright/src/python/audit/**"
       - "bookwright/src/python/manuscript/**"
       - "bookwright/src/python/lib/**"
+      - "bookwright/src/python/core/**"
       - "bookwright/data/config/**"
+      - ".github/workflows/book-boltdb-source-code-analysis-content.yml"
   workflow_dispatch:
 
 concurrency:
