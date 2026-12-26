@@ -48,6 +48,10 @@ jobs:
           cache: pip
           cache-dependency-path: bookwright/requirements-dev.txt
       - run: python -m pip install -r bookwright/requirements-dev.txt
+      - name: declared source tree
+        # A book whose source is a remote repo clones it here; a local-tree book is a no-op.
+        working-directory: bookwright
+        run: python src/python/core/fetch_source.py --if-configured
       - name: content gates
         working-directory: bookwright
         run: ./scripts/check-book.sh
