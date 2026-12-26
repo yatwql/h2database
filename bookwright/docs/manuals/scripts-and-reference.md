@@ -102,11 +102,11 @@
 
 | 脚本 | 作用 |
 | --- | --- |
-| `bookctl` / `bookctl.ps1` | 统一分发器：`bookctl <action>` 转发到 `app/cli.py`，解释器按 `scripts/_python.sh` 解析 |
+| `bookctl` / `bookctl.ps1` | 统一分发器：`bookctl <action>` 转发到 `app/cli.py`；解释器按 `$PYTHON` → `.venv/bin/python` → `python3` 解析（`bookctl new` 转发到 `core/scaffold.py`，`bookctl make` 转发到 `make.py`） |
 | `launch.sh` / `launch.ps1` | 交互入口：默认进 TUI，`launch.sh cli <action>` / `launch.sh web` 切渠道 |
 | `bootstrap.sh` / `bootstrap.ps1` | 建 `.venv`、装 `requirements*.txt`（首次使用由 `launch` 自动调用，也可手动跑一次）；`--with-epubcheck`（或 `BOOK_EPUBCHECK=1`）另把 `epubcheck` 下到书的 `books/<书标识>/tmp/epubcheck/`，EPUB 的阅读侧校验才有读数 |
-| `python` | 临时命令用项目解释器：`bookwright/scripts/python - <<'PY'`。解析规则同 `_python.sh`（`.venv` 优先、缺失即报错），免得一次性片段跑到系统的 `python3` 上——两者的依赖版本不同，同一个脚本会给出不同答案而输出里看不出来 |
-| `_python.sh` / `_python.ps1` | 解释器解析（被上列 `.sh` 引用）：`.venv/bin/python` 优先，可用 `$PYTHON` 显式覆盖；`.venv` 缺失就报错并提示 `bootstrap.sh`。与 `make.py` 共用一个放行开关 `BOOK_ALLOW_SYSTEM_PYTHON=1`（它是给 CI 调试用的，交付流程不用） |
+| `python` | 临时命令用项目解释器：`bookwright/scripts/python - <<'PY'`。解析规则同 `_python.sh`（`.venv` 优先，缺失时自动 bootstrap，仍不可用则带提示回落系统 `python3`），免得一次性片段跑到系统的 `python3` 上——两者的依赖版本不同，同一个脚本会给出不同答案而输出里看不出来 |
+| `_python.sh` / `_python.ps1` | 解释器解析（被上列 `.sh` 引用）：`.venv/bin/python` 优先，可用 `$PYTHON` 显式覆盖；`.venv` 缺失时先自动跑 `bootstrap.sh`（`BOOK_NO_AUTO_BOOTSTRAP=1` 可关），仍不可用且系统有 `python3` 就带提示回落，连 `python3` 都没有才报错。`BOOK_ALLOW_SYSTEM_PYTHON=1` 跳过自动 bootstrap 直接用系统解释器（给 CI 调试用，交付流程不用） |
 | `new-book.sh` / `.ps1` | 脚手架：生成新书（或翻译版）的五份文档侧配置 + 按目标语言派生的 `style.json` 与打包默认基线种子 |
 | `check-churn.sh` / `.ps1` | 列出被格式化器改过、没有人做过决定的文件，用于提交前复原：空白差异，以及 `.py` 两版语法树逐字相等（引号归一化也算） |
 | `check-content-edit.sh` / `.ps1` | 改手稿后提交前的四问：事实没丢、术语定义没被拆走、图与引用一致、没有新增无据断言 |
@@ -211,7 +211,7 @@ bookwright/scripts/install-hooks.sh     # core.hooksPath=.githooks
 | `doctor` | 可选依赖与环境自检 |
 
 参数：`--only NAME[,NAME]`、`--skip NAME[,NAME]`、`--timings`、`--keep-going`、
-`--full`。退出码：`0` 通过、`1` 失败、`2` 用法/环境错误。
+`--full`。退出码：`0` 通过、`1` 失败、`2` 用法/环境错误、`3` 解释器不是项目 `.venv`（`BOOK_ALLOW_SYSTEM_PYTHON=1` 可放行）。
 
 ## 4. 渠道入口 `src/python/app/`
 
@@ -260,7 +260,7 @@ bookwright/scripts/install-hooks.sh     # core.hooksPath=.githooks
 
 | 脚本 | 作用 |
 | --- | --- |
-| `cover.py` | 测量 `cover.md` 的行数、图数、引用数并写入 `dist/cover-facts.json`（封面的 `{{book_lines}}` 等占位符由 `merge.py` 回填，手稿不留数字），以及「源代码信息」表（版本、源文件/行数、测试规模由源清单与两棵树测量；行名见 `book.toml [cover]`） |
+| `cover.py` | 测量 `cover.md` 的行数、图数、引用数并写入 `tmp/build/cover-facts.json`（构建中间物，不是交付产物；封面的 `{{book_lines}}` 等占位符由 `merge.py` 回填，手稿不留数字），以及「源代码信息」表（版本、源文件/行数、测试规模由源清单与两棵树测量；行名见 `book.toml [cover]`） |
 | `glossary.py` | 术语表：默认按章文件生成草稿、`--coverage` 覆盖率、`--validate` 章节引用 |
 | `index.py` | 索引：生成与层级检查 |
 | `terms.py` | 给每章导读块补术语表引用；`--check` 只报告 |

@@ -195,7 +195,7 @@
 | `testplan.md` | 图注与图源的判据（性质层面）改成形态无关的说法；体例本身仍归 `how-to-write.md` §14 |
 | `how-to-write.md` §14 | 补充图片型图源的图注与 alt 写法 |
 | `folder.md` | 新增 `docs/plan/diagram-upgrade/` 与图目录两项 |
-| `plan.md` | `plan-6` 完成后移除，摘要进 `changelog.md` |
+| `plan.md` | `plan-6` 结项时按「归档跟着台账走」迁入 `docs/archive/v<版本>/` |
 
 ## 10. 判据与命令对照（可执行断言）
 

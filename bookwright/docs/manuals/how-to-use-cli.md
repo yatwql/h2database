@@ -4,7 +4,7 @@
 > 软件：bookwright — 源码分析成书工具 v0.10-dev
 
 命令行入口是 `bookwright/src/python/app/cli.py`。日常请用薄封装 `bookwright/scripts/bookctl`
-（Windows：`bookctl.ps1`），它用 `bookwright/.venv` 的解释器（`$PYTHON` 可覆盖，缺失即报错），
+（Windows：`bookctl.ps1`），它按 `$PYTHON` → `bookwright/.venv/bin/python` → `python3` 解析解释器，
 不必输入 python 路径：
 
 ```bash
@@ -110,7 +110,7 @@ bookwright/scripts/bookctl make report                             # 六维评�
 ## 基线与 `--update-baseline`
 
 `books/<书标识>/baselines/` 是「已审现状」的账本：文件名即门禁名，内容是 `accepted` 列表、逐文件计数或
-读数记录，统一带 `schema/gate/kind/keyed_by` 信封，并由 `base.json [baselines]` 声明路径。
+读数记录，统一带 `schema/gate/kind/keyed_by` 信封，并由 `base.json [baselines]` 声明文件名。
 
 ```bash
 # 查账：形态、条数、更新日期、归属门禁；--check 报空账本/读不出/无门禁认领/旧文件名
@@ -133,6 +133,7 @@ python bookwright/src/python/audit/content_volume.py --update-baseline --reviewe
 | 0 | 成功 |
 | 1 | 门禁失败（输出里会说明哪一道） |
 | 2 | 用法/配置/环境错误（缺配置、缺依赖、provider 不可用） |
+| 3 | 解释器不是项目 `.venv`（继承或设置 `BOOK_ALLOW_SYSTEM_PYTHON=1` 可放行） |
 
 CLI 每次启动把选中的书登记到本次会话账本（子进程调用一并累计），退出时在日志末行写下
 `LLM 本次应用启动到结束：…`（含 0 次调用也写 0 token 与费用）；TUI/Web 的同一份累计见
@@ -154,7 +155,9 @@ python bookwright/src/python/make.py check --keep-going
 
 ## 与虚拟环境
 
-启动器只用 `bookwright/.venv` 里的解释器（`$PYTHON` 可显式覆盖；`.venv` 缺失就报错，不会换用别的
-`python3`）。`make.py` 也守同一条规则：`.venv` 存在时拒绝用别的解释器跑（`BOOK_ALLOW_SYSTEM_PYTHON=1`
-可临时放行，交付流程不用）。只有在没有 `.venv` 的机器上（例如 CI）才回落到你自己按
-`requirements-dev.txt` 装好的那个解释器——首次运行见 README 的「快速开始」。
+启动器与 `scripts/python` 走 `scripts/_python.sh`：优先 `bookwright/.venv`（`$PYTHON` 可显式覆盖）；
+`.venv` 缺失时先自动跑 `bootstrap.sh`（`BOOK_NO_AUTO_BOOTSTRAP=1` 可关），仍不可用且系统有 `python3`
+就带提示回落到它，连 `python3` 都没有才报错；`BOOK_ALLOW_SYSTEM_PYTHON=1` 跳过自动 bootstrap 直接用系统解释器。
+`make.py` 另守一条：`.venv` 存在时拒绝用别的解释器跑（退出码 3，`BOOK_ALLOW_SYSTEM_PYTHON=1` 可临时放行，
+交付流程不用）。只有在没有 `.venv` 的机器上（例如 CI）才回落到你自己按 `requirements-dev.txt` 装好的那个解释器——
+首次运行见 README 的「快速开始」。

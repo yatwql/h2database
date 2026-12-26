@@ -40,7 +40,7 @@ bookwright/scripts/new-book.sh ../copy --from-manuscript   # 连章节一起复�
 
 ## 新建书的默认结构
 
-容器布局下，`bookctl new`／TUI 新建书籍会在书库同级建立 `books/<目录名>/`：
+TUI「新增书籍」在书库（`books/<目录名>/`）建书；CLI `bookctl new <目标目录>` 建在给定目标目录（示例里的 `../my-book` 就是目标目录）。容器布局下生成的结构是：
 
 ```text
 books/<目录名>/
@@ -80,9 +80,9 @@ books/<目录名>/
 - **默认包**：`base.json`／`style.json` 来自打包默认，`templates.toml`、语言包与 `baselines/` 种子同源；
   配置键、风格与基线检查在脚手架阶段即成立。
 - **封面**：`books/<书标识>/manuscript/cover.md` 自带 `## 源代码信息` 表，行名由 `book.toml [cover]` 声明；
-  表里先写「配置 `[sources]` 后由 cover_stats 写入」的占位值，配好源树后每次构建由 `cover.py`
-  从源清单与源码/测试两棵树写回版本、文件数、行数、测试规模。**不要手抄这些数字**。
-- **内容概要**：前言里的章节表由 `cover.py` 生成（章节 H1 + `book.toml [chapters.blurbs]`），
+  表里先写 `{{source_version}}` 等令牌，配好源树后每次构建由 `cover.py`
+  从源清单与源码/测试两棵树测量并写入 `tmp/build/cover-facts.json`，合并时回填版本、文件数、行数、测试规模。**不要手抄这些数字**。
+- **内容概要**：前言里的章节表由 `render/merge.py` 合并时经 `lib/_facts.py` 生成（章节 H1 + `book.toml [chapters.blurbs]`），
   新书自带一条 `"1" = "…"` 示例，按章补齐要点即可。
 - **LLM 提示语**：模板**不写** `[llm.prompts]`，所以开箱即用语言包里的缺省提示（中文书走
   `data/language/zh.json → prompts`，其它语言走内置英文兜底）。要改措辞再加 `[llm.prompts]`，

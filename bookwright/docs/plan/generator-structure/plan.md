@@ -2,7 +2,7 @@
 
 > **状态：进行中**
 
-recheck39 三评 77.9/62.1/77.9（中位数 77.9，距门槛 −2.1）；剩余缺陷集中于生成器结构，按工具链层整改。
+最新复评 recheck56 三评 71.6/67.4/77.9（均值 72.3，门槛 ≥80 未达）；剩余缺陷集中于生成器结构（`dedupe_step_chains` 阈值降到 ≥2 符号误删步骤、图 3-1/3-2 标注与计数错误），按工具链层整改。
 
 ## 范围
 
@@ -15,8 +15,8 @@ recheck39 三评 77.9/62.1/77.9（中位数 77.9，距门槛 −2.1）；剩余�
 ## 验收
 
 - `book_quality` / `book_consistency` 零问题；确定性重建 12/12 门禁。
-- 四类缺陷在 recheck 复评中不再出现；回归与负向门禁全绿；不改书籍配置。
+- 四类缺陷在复评中不再出现；回归与负向门禁全绿；不改书籍配置。
 
 ## 事实位
 
-`data/tmp/plan148-recheck39/reviews/`、`src/python/ingest/`、`src/python/lib/`。
+`data/tmp/plan148-recheck56/reviews/`、`src/python/ingest/`、`src/python/lib/`。

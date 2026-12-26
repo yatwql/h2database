@@ -189,7 +189,7 @@
 | `how-to-write.md` | 说明第二语种沿用结构判据，不改写作体例 |
 | `folder.md` | 语言包目录不变，注明一语种一文件 |
 | `how-to-new-book.md` / `how-to-config.md` | `--lang`、`BOOK_LANGUAGE` 与新字段（`figures`/`crossref`/`prose`）的说明 |
-| `plan.md` | 该项完成后移除，摘要进 `changelog.md` |
+| `plan.md` | 该项结项时按「归档跟着台账走」迁入 `docs/archive/v<版本>/` |
 
 ---
 
@@ -198,4 +198,4 @@
 - **发现设计错误**：先改 `design.md`，再改本计划，不允许两者分叉。
 - **阶段范围变动**：一次变更只完成一个阶段；判据改造与第二语种数据不得混在一次提交里。
 - **失败登记**：实现中发现的真实缺陷按 `review-findings.md` 编号登记。
-- **完成时**：删除 `plan.md` 的该项，在 `changelog.md` 写一条完成为止。
+- **完成时**：台账条目与迭代目录按「归档跟着台账走」迁入 `docs/archive/v<版本>/`，并在 `changelog.md` 写一条完成为止。

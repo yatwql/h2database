@@ -46,8 +46,10 @@ bookwright/scripts/launch.sh             # TUI：1 源码→手稿 · 2 MD+HTML 
 bookwright/scripts/launch.sh web         # Web 控制台
 ```
 
-`bookctl` 只是薄封装：解析解释器（`bookwright/.venv`，可用 `$PYTHON` 覆盖，缺失即报错，见 `scripts/_python.sh`）后转发到
-`app/cli.py`；`bookctl make <args>` 直接透传 `make.py`。不用启动脚本时：
+`bookctl` 只是薄封装：按 `$PYTHON` → `bookwright/.venv/bin/python` → `python3` 解析解释器后转发到
+`app/cli.py`；`bookctl make <args>` 直接透传 `make.py`。`launch.sh` 与 `scripts/python` 走 `scripts/_python.sh`：
+`.venv` 缺失时先自动跑 `bootstrap.sh`（`BOOK_NO_AUTO_BOOTSTRAP=1` 可关），仍不可用且系统有 `python3` 就带提示回落，
+连 `python3` 都没有才报错；`BOOK_ALLOW_SYSTEM_PYTHON=1` 跳过自动 bootstrap 直接用系统解释器。不用启动脚本时：
 
 ```bash
 python bookwright/src/python/make.py check     # 全部门禁（只读）

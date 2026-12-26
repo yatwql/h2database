@@ -139,7 +139,7 @@ ref = "main"                                # 可选：分支/标签/提交
 | `numbering` | H1 编号，跨文件唯一 | **必须唯一**；`ingest/` 与 `manuscript/renumber.py` 都读它，门禁比对 |
 | `coverage` | 该文件覆盖书中的哪些章（**允许重复**） | 用于篇幅均衡度量（`audit/balance.py`） |
 | `packages` | 单主责：每个源码包只归一章 | **必须唯一**；否则 `gate_trace`、`check_architecture` 报「包归属冲突」 |
-| `blurbs` | 前言「内容概要」表的一行一章：键是章号 `"1"` 或附录字母 `"A"` | 表在 `<!-- generated:contents -->` 之间，由 `cover_stats` 写、`version_consistency` 判 |
+| `blurbs` | 前言「内容概要」表的一行一章：键是章号 `"1"` 或附录字母 `"A"` | 表在 `<!-- generated:contents -->` 之间，由 `render/merge.py` 合并时经 `lib/_facts.py` 生成/替换，`version_consistency` 判 |
 | `generated_blocks` | 按章声明要插入哪些生成块：一张「章文件 → 块名列表」的表（块名为骨架给的名字，如 `packages`、`api`）。空列表＝该章不插任何生成块；未声明的章沿用骨架全量（与现行行为一致） | `ingest/factblocks.py`：列出的章只插点名的块（`--block` 只能收窄、不能放宽），声明了骨架没有的块即以 2 拒绝 |
 
 ```toml
@@ -212,7 +212,7 @@ per_chapter = ["guide", "summary", "pitfalls", "exercises", "further"]
 | `{{ack_toolchain}}` / `{{ack_reviewers}}` / `{{source_compat}}` / `{{disclaimer}}` | 整段通稿：文字在 `data/templates/templates.toml [tokens]`；段内 `{tool}`／`{tool_zh}` 取自 `lib/_version.py`，`{source_upstream}` 取自 `book.toml [project].source_upstream`，`{source_checker}` 是工具链自带的坐标核验脚本 |
 
 封面的「源代码信息」表也走这条路：`cover.md` 只写令牌，`cover.py` 把值写进
-`dist/cover-facts.json`，合并时回填——构建不写手稿。量不到的值（例如新书还没配源码树）保持令牌，
+`tmp/build/cover-facts.json`（构建中间物，不是交付产物），合并时回填——构建不写手稿。量不到的值（例如新书还没配源码树）保持令牌，
 `version_consistency` 会把「合并稿残留令牌」判红，而不是填 0。
 
 ### 1.9 `[editions]` 版本
@@ -266,12 +266,12 @@ python bookwright/src/python/audit/editorial.py --update-baseline  # 审过之�
 
 | 键 | 决定什么 | 缺省 |
 | --- | --- | --- |
-| `[llm].ingest_prose` | ingest 是否让 LLM 起草**导读**、**小结**、深读要点下的源码精读（`section`）、经典设计综述（`architecture`）、关键流程与协作（`flows`）与经典设计权衡（`tradeoffs`）等叙述文字 | `false`（命令行的 `--llm` 只影响本次运行） |
+| `[llm].ingest_prose` | ingest 是否让 LLM 起草**导读**、**小结**、深读要点下的源码精读（`section`）、经典设计综述（`architecture`）、关键流程与协作（`flows`）与经典设计权衡（`tradeoffs`）等叙述文字 | `false`（`--llm` 只在直接运行 `ingest/chapters.py` / `ingest/chapter_plan.py` 时有效，只影响本次运行；经 `bookctl`/`app/cli.py` 用 `analyze-llm` 动作） |
 | `[llm].longform_review` | LLM 模式（`analyze-llm` 与 `replan-chapters`）生成/重写章节后是否自动做一轮有界长文审稿与修复（只读报告 `state/longform-report.json`，不改手稿）；独立 `longform-review` 动作不受此开关限制 | `true`（缺键旧书按 `true`） |
 | `[llm].longform_rounds` | 自动长文审稿的起草/审稿/修复轮数，取值钳到 `1..3`；每轮调用数随轮数增加 | `1`（缺键旧书按 `1`） |
 | `[llm.prompts]` | 书级提示语，按任务名覆盖：`lead` / `summary` / `section` / `architecture` / `flows` / `tradeoffs` / `plan` / `review` / `review_technical` / `review_structure`，占位符见 `lib/_llm_prompts.py` 的内置兜底 | 语言包的 `prompts` → 内置英文兜底 |
 | `[llm_tasks.default]` | 起草契约的默认档：`min_chars` / `max_chars` / `single_paragraph` / `allow_unknown_digits` | 代码内置值 |
-| `[llm_tasks.tasks.<名>]` | 按任务的契约覆盖，判据在 `lib/_llm_contract.py`；`flows`/`tradeoffs` 默认 400–1600 字，可由书覆盖 | 继承 `default` |
+| `[llm_tasks.tasks.<名>]` | 按任务的契约覆盖，判据在 `lib/_llm_contract.py`；`flows`/`tradeoffs`/`mechanism` 默认 400–4000 字，可由书覆盖 | 继承 `default` |
 
 生成后置长文审稿随 `[llm].longform_review` 开启，只审前 3 章、每章最多 3 个长文任务、总计 6 个任务（默认 1 轮），失败只追加一行 `LLM 长文审稿：未完成…`，不改变生成动作退出码、不写手稿与基线。
 
@@ -320,7 +320,7 @@ book_vocabulary = ["<类型名>", "<组件名>", "<书名>"]
 {
   "paths": {"snapshots": "data/snapshots"},
   "sources": {"suffixes": {"java": ".java"}},
-  "baselines": {"coverage": "books/<书标识>/baselines/coverage.json"},
+  "baselines": {"coverage": "coverage.json"},
   "toolchain": {"coverage_fail_under": 100, "pdf_max_mb": 12, "epub_max_mb": 10},
   "logging": {"level": "INFO", "dir": "logs", "retention_days": 14},
   "archive": {"dir": "data/archive", "retention_days": 45},
@@ -339,12 +339,12 @@ book_vocabulary = ["<类型名>", "<组件名>", "<书名>"]
 
 ### 2.2 `[baselines]` 基线路径
 
-键是**门禁名**，值是 `books/<书标识>/baselines/<文件>.json`；缺某个键表示该门禁不记账。开放表。
+键是**门禁名**，值是基线文件名（如 `claims.json`），实际文件落在本书 `[paths].baselines` 下（有 edition 时再分目录）；缺某个键时回退 `<门禁名>.json`。开放表。
 
 ```json
-"baselines": {"ascii": "books/<书标识>/baselines/diagrams.json",
-              "coverage": "books/<书标识>/baselines/coverage.json",
-              "claims": "books/<书标识>/baselines/claims.json"}
+"baselines": {"ascii": "diagrams.json",
+              "coverage": "coverage.json",
+              "claims": "claims.json"}
 ```
 
 `manuscript/baselines.py --check` 会报空账本、无法读取、无门禁认领的旧文件名。基线是**棘轮**：
@@ -524,7 +524,7 @@ python bookwright/src/python/render/verify_pdf.py      # 交付后看 FONTS：�
 | `generation` | `max_packages_per_table`、`max_classes_per_package`、`max_api_rows`、`exercises_per_chapter`、`checklist_items`、`max_walkthrough_units`、`max_data_structures`、`max_flow_paths`、`max_mechanism_dossiers`、`max_mechanism_overviews`、`max_section_excerpts`、`max_excerpt_lines` | 生成器的容量上限（文案见 `templates.toml`）；`max_walkthrough_units` 是每章 LLM 源码精读段与证据上下文的数量上限（默认 6），`max_data_structures` 是每章数据结构清单的数量上限（默认 8），`max_flow_paths` 是每章「关键流程与协作机制」证据上下文保留的代表性调用路径数上限（默认 8），`max_mechanism_dossiers` 是每章证据上下文构造的机制档案数量上限（默认 5），`max_mechanism_overviews` 是章首「机制总览」展开的机制档案数上限（默认 3），`max_section_excerpts` 是每个叙事小节附带的完整源码摘录数量上限（默认 1），`max_excerpt_lines` 是单段方法/单元摘录的最大行数（默认 16，超过时在合法起始区间截断并标注省略） |
 | `thresholds` | `exercises_min_total`、`index_total_min`、`index_per_chapter_min`、`index_main_min`、`index_sub_min`、`index_see_also_min`、`chapters_min_cross_refs`、`glossary_min_entries`、`exercises_min_per_chapter`、`ledger_growth` | 内容完整性下限（练习题量的唯一下限：`exercises.py` 与 `book_quality.py` 读同一个键，生成器的 `generation.exercises_per_chapter` 不得低于它）；`index_*` 是索引各层条目数下限；`chapters_min_cross_refs` 是每章「详见第X章《…》」引用数下限；`index_*` 一族是棘轮：登记在实测值之下约一成，只许升不许降；`ledger_growth` 是文件长度台账允许增长的行数 |
 | `prose` | `avg_sentence_good`/`avg_sentence_bad`、`long_ratio_good`/`long_ratio_bad`、（逐章长句比由 `baselines/prose_chapters.json` 的逐章记录只许降守住，没有第二个全局上限）、`paragraph_good_min`/`paragraph_good_max`、`bullet_good`/`bullet_bad`、`coords_good`/`coords_bad`、`h3_good`/`h3_bad`、`dup_good`/`dup_bad`、`table_good`/`table_bad`、`min_composite`、`forbid_phrases`、`sections` | 文风评分的好/坏锚点（`good` 应不劣于 `bad`）、禁用语、分节覆盖（`sections.body`/`exercise`；图注长度只在 `captions.presets` 一处） |
-| `comprehension` | `first_sentence_rate`、`excerpt_explained_rate`、`figure_referenced_rate`、`summary_sentence_chars` | 读者侧三项下限（百分比）；`0` 表示只报数，正数表示低于即失败；`summary_sentence_chars` 是「首句算结论」的资格线（默认 40，引用出处与符号不计入）：不超过它才计入「首句结论率」；它比 `[toolchain] long_sentence_chars`（60，超过按长句计）宽 10 字是有意的——结论句可以略微长一点，但仍然计入长句比 |
+| `comprehension` | `first_sentence_rate`、`excerpt_explained_rate`、`figure_referenced_rate`、`summary_sentence_chars` | 读者侧三项下限（百分比）；`0` 表示只报数，正数表示低于即失败；`summary_sentence_chars` 是「首句算结论」的资格线（打包默认 40，引用出处与符号不计入）：不超过它才计入「首句结论率」；它与 `[toolchain] long_sentence_chars`（60，超过按长句计）是两条线，当前树级 `data/config/style.json` 覆盖为 70（比 60 宽 10 字）——结论句可以略微长一点，但仍然计入长句比 |
 | `evidence` | `min_coords_per_1000_chars`、`min_symbols_per_1000_chars`、`min_paragraph_coverage_pct` | 按章的「可核验依据」下限，单位是每千字符（折行不影响读数）；`0` 表示只报数，正数表示低于即失败（`audit/evidence.py`） |
 | `claims` | `markers` | 强断言词表：句中命中且没有任何依据（`path:行号`、`Class.method(`、反引号类名）即计为「未带依据的强断言」，按章计数并走基线棘轮（`audit/claims.py`） |
 | `claims` | `false_positives` | **追加**到语言包的假阳性复合词（如这本书特有的 `从不同`、`不一定`）：匹配前掩掉，避免普通措辞被要求补依据（`audit/claims.py`）。语言本身的复合词由语言包 `data/language/<code>.json` 的 `claims.false_positives` 承载——换语言时那张表跟着语言走，不跟书走 |
@@ -595,7 +595,8 @@ python bookwright/src/python/render/verify_pdf.py      # 交付后看 FONTS：�
 
 ### 5.1 是否用 LLM
 
-开关在书里（`book.toml [llm].ingest_prose`，见 §1.11），命令行 `--llm` 只影响本次运行。
+开关在书里（`book.toml [llm].ingest_prose`，见 §1.11）；`--llm` 只在直接运行 `ingest/chapters.py` /
+`ingest/chapter_plan.py` 时有效，只影响本次运行，经 `bookctl`/`app/cli.py` 用 `analyze-llm` 动作。
 provider、路由、生成参数都在基础配置里：
 
 ```json

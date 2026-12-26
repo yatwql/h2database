@@ -178,7 +178,7 @@
 
 手稿是硬折行的，但**折行不是分段**：一个段落在源文件里占多行，渲染时合成一个 `<p>`，行数只影响源文件的可读性与 diff，不影响成书。据此写稿与改稿：
 
-- 一行不超过 `base.json [toolchain] long_line_chars`（160）的显示宽度（中文按两列计）；超了由 `book_quality` 判红，改法是**只插换行**，不删字。
+- 一行不超过 `base.json [toolchain] long_line_chars`（160）的显示宽度（中文按两列计）；超长行计入 `book_quality` 读数，`style.json [quality].max_long_lines`（默认 40）是它的阈值（`book_quality` 是报告类，不在 `make.py check` 默认步骤内，需要时另跑 `audit/book_quality.py`）；改法是**只插换行**，不删字。
 - 断点只落在「，」「、」之后，**不落在** `。！？；` 之后（`claims` 会把一句当两句），也不落在行内代码、`文件:行` 坐标、`图 X-Y`／`第 N 章` 这类参照串中间。
 - 续行**不顶格**：行首留空格会被 Markdown 当成代码块。
 - 围栏、表格、列表项、图注行不折；列表项的续行要缩进到与列表文字对齐。

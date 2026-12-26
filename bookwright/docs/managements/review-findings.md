@@ -4,7 +4,7 @@
 > 版本：v0.10-dev
 > 定位：**问题台账**——发现了什么、怎么修、修到哪；不记设计决策（看
 > `technical.md`），不复述变更清单（看 `changelog.md`）。
-> **编号源**：`rf-next = 481`（新增问题提出后取此编号，写入后更新为 +1；已用最大 rf-480，
+> **编号源**：`rf-next = 488`（新增问题提出后取此编号，写入后更新为 +1；已用最大 rf-487，
 > 递增保证唯一，归档不回收。编号与 `plan.md` 的 `plan-N` 是两套，互不占用）
 
 **状态词只有四个**：`待处理`（未开工；含 H1/H2/H3 分档与文件膨胀登记）、`进行中`（已有
@@ -20,7 +20,7 @@
 按**风险**分档，`plan.md` 按**时机**分档（P1–P4）；两套名字不交互，引用时带前缀
 （`rf-N` / `plan-N`）。新问题先取 `rf-next` 编号，再按下列标准入档。
 
-待处理 0 项（H1 0 项、H2 0 项）。「登记」一表只留拆分方向，不阻塞。
+待处理 0 项（H1 0 项、H2 2 项进行中）。「登记」一表只留拆分方向，不阻塞。
 
 ### H1 — 高风险：不做的风险高（尽快执行）
 
@@ -35,7 +35,13 @@
 
 | # | 问题 | 修复方向 | 依据 | 状态 |
 | --- | --- | --- | --- | --- |
-| rf-476 | recheck52 三评 71.6/74.7/71.6（均值 72.6）未达 ≥80：图 3-3 的 6 个 rollback 节点坐标取 if 行（163/178/…）而非调用行（164/179/…）；§3.1 长句串且条件从句缺主句；Commit 走读三遍（§3.1/§3.3.1/§3.5.1）；模板连接段重复与单文件空壳图；语义缺口（Rollback 返回 ErrTxClosed、双 meta 轮换原子性未闭合） | 生成器/模板/风格模板/基线模板层整改：图示节点坐标取调用行；条件从句未闭合不输出；跨节步骤链去重按整段覆盖；连接段句子全章一次；语义闭合句；补回归与负向门禁 | `data/tmp/plan148-recheck52/reviews/`、`review-packet.md` | 进行中 |
+| rf-476 | （含 rf-481）recheck56 三评 71.6/67.4/77.9（均值 72.3）未达 ≥80：Commit 主干在 §3.1/§3.3.1/§3.4.1/§3.5.1 多处复述且相邻句重复；图 3-1 外部依赖计数少 1（六项加「另 9 个」=15，与全章 16 条矛盾）、图 3-2 树形符号与字段/方法引用归类错挂（`freelist` 误标为 `Tx` 方法引用类型、标识符内换行）；事实精度与模板填充句：§3.1 `Tx.WriteTo` 截断且 `io.CopyN` 长度口径写成 `Tx.Size`、§3.3.1 `commitHandlers` 执行时机错挂、行数口径 573/517/55 与 `tx.go` 686 行不符、`Tx.Rollback` 返回契约与 `Tx` 创建闭环缺失、「此处不再复述」等空转句；低信息量摘录（1 行 `type txid`、3 行 `DeleteBucket`）与延伸思考/检查清单重复题、清单第 4 题不可作答 | 生成器/模板层收口：Commit 步进只留一处主干叙述、其余改引用；图 3-1 依赖余数由总数减已列计算，图 3-2 分列字段与方法引用并禁标识符内换行；截断/错挂句按源码重建并统一行数口径；补 `Tx.Rollback` 返回契约与 `Tx` 创建闭环；删模板空转句；摘录设最低信息量门槛，延伸思考与检查清单去重并改为可作答；补回归与负向门禁 | `data/tmp/plan148-recheck56/reviews/` | 进行中 |
+| rf-482 | 未闭项（recheck56）：§3.4.1 `managed` 无主语且未点名设置方（缺 `DB.Begin/Update/View`）、§3.5.1 `Tx.Bucket` 委托段与 `Commit` 入口守卫句错位拼接、§3.1 `tx.db.freelist.size` 与 `tx.db.meta.freelist` 缺调用括号、§3.5.2 `Commit` 事实行把 `tx.rollback` 错归到 `tx.meta.pgid > opgid`（源为 `tx.db.grow` 返回错误）且 `Tx.WriteTo` 漏第二 meta 页与 checksum | 工具链/模板层收口：`Tx.Bucket` 委托与 `Commit` 守卫分节归位，补 `managed` 设置方与坐标，表达式补调用括号，`tx.rollback` 归入 `tx.db.grow` 错误分支并把 191 并入恢复组，补 `Tx.WriteTo` 第二 meta 页与 checksum；补回归后送 `plan-148` 复评 | `data/tmp/plan148-recheck56/reviews/` | 进行中 |
+| rf-483 | recheck56 确定性/事实层缺陷：`Tx.init` 漏掉 `*tx.root.bucket = tx.meta.root`（`tx.go:55`，`STATE_WRITE_RE` 不识别解引用目标且写去重只按 target/op 落入第二次赋值被去重）；图 3-1 外部依赖计数过滤了 `golang.org/x/…` 导致“另 9 个”与实际 16 个不符 | `ingest/mechanism_body.py`：写目标允许 `*` 解引用并归一化空白，保留同目标不同赋值的顺序；`ingest/narrative_layers.py`：外部依赖不过滤 `golang.org/x/`，按全部 import 计数 | `data/tmp/plan148-recheck56/reviews/`、`src/python/ingest/mechanism_body.py` | 进行中 |
+| rf-484 | recheck56 评审 Top1：Commit 主链在 §3.1/§3.3.1/§3.5.1/§3.5.2 反复复述（同组 8 阶段与条件分支），散文缺少增量信息 | 工具链生成侧减少重复：`ingest/design_walkthrough.py`/`design_fallbacks.py` 中 Commit 类核心入口的源码精读不再整段复述（指向 §3.3.1/图 3-3，仅保留增量）；`lib/_prose_dedupe.py` 保护事实计数块的前提下按整段/步骤集合去重；补回归 | `data/tmp/plan148-recheck56/reviews/`、`review-packet.md` | 进行中 |
+| rf-485 | recheck56 其余 Top 缺陷：确定性事实失准（`Tx.WriteTo` 误写打开目标、`Tx.Rollback` 写窄为只读、`TxStats` 12 计数器口径混 `time.Duration`、grow 条件/rollback 坐标错 1 行、`tx.db.stats` 接收者与“释放旧根桶”误述）；§3.13 小结虚构取舍、§3.2.4/§3.4.3 空壳要点、重复规模/查表题与低价值摘录；图 3-3 把实参求值列主干步骤 | 工具链确定性生成与模板层修复：事实句从源码注释/条件/调用事件生成并校正坐标；取舍/题型只引用有坐标支撑的事实；低价值单行类型摘录跳过；图示步骤与实参求值分列；补回归 | `data/tmp/plan148-recheck56/reviews/`、`review-packet.md` | 进行中 |
+| rf-486 | recheck57 验收 `zero_rejected_drafts=False`：section LLM 草稿复述提示词「注释摘要」被 `meta discourse about the excerpt in reader prose` 拒收 | 提示词模板层（`data/language/zh.json`、`lib/_defaults/language/zh.json`）补充“直接陈述事实，不复述提示词元话术”约束；重跑确定性门禁后重建 | `data/tmp/plan148-recheck57/report.json`、`books/boltdb-source-code-analysis/state/llm-rejected/ee1c923af22e36fe.txt` | 进行中 |
+| rf-487 | recheck58 验收 `zero_rejected_drafts=False`：summary 提示词要求「收束…设计取舍」，但合同拒绝无坐标的「取舍在于…」断言，prompt 与合同自相矛盾 | 提示词模板层（`data/language/zh.json`、`lib/_defaults/language/zh.json`）summary 只要求机制主线与关键不变量，明确不得写无坐标取舍句 | `data/tmp/plan148-recheck58/report.json`、`llm-rejected/092f119b814656a4.txt` | 进行中 |
 
 ### H3 — 持续监控：兼容残留
 
@@ -53,19 +59,19 @@
 | 文件 | 现状与拆分方向 |
 | --- | --- |
 | `src/python/manuscript/diagram_assets.py` 893 行 | 占比 89%，围栏定位与锚回（`owned_fence`/`gaps`/`normalise`）、SVG 与 ascii 两种写法的装配（`write_asset`/`render_*`）、CLI 与批处理编排挤在一处。拆分方向：把「动作分发与批处理」留在原文件，把「写 asset 的两种形态」拆出去；`DRAWN_ELEMENTS` 的空图判据与两种形态一起走 |
-| `src/python/ingest/chapter_body.py` 826 行 | 占比 83%（已拆出 `chapter_body_tail.py` 与 `chapter_map.py`），正文的其余小节、习题与术语块、`render_chapter` 都在这里；驱动那半（生成哪些章、何时重写、报告什么）留在 `ingest/chapters.py`。剩余拆分方向是「表格式小节」的 `_api_sections`/`_reading_sections` 薄包装与「散文式小节（导读、小结、视角）」；`_chapter_context` 仍是每章唯一的事实计算处 |
-| `src/python/audit/style.py` 609 行 | 占比 61%，已低于 65% 的登记线；句式规则按规则族拆开（单调／重复／段落各自成函数），行扫描与围栏判定在 `lib/_mdutil`（`fence_mask()`）。剩余方向是句切分 |
+| `src/python/ingest/chapter_body.py` 826 行 | 占比 83%；尾部小节与模块版图分别在 `chapter_body_tail.py`、`chapter_map.py`，正文的其余小节、习题与术语块、`render_chapter` 都在这里；驱动那半（生成哪些章、何时重写、报告什么）在 `ingest/chapters.py`。拆分方向：表格式小节的 `_api_sections`/`_reading_sections` 薄包装与散文式小节（导读、小结、视角）；`_chapter_context` 仍是每章唯一的事实计算处 |
+| `src/python/audit/style.py` 609 行 | 占比 61%；句式规则按规则族分函数（单调／重复／段落），行扫描与围栏判定在 `lib/_mdutil`（`fence_mask()`）。拆分方向：句切分 |
 | `src/python/audit/review_packet.py` 668 行 | 占比 67%，单章评审包输入快照（术语表、被引用章节、书级地图、源码坐标与清单）与通用门禁复核包共用一份文件。拆分方向：把单章评审包的收集与渲染拆到独立模块，文件内只留通用门禁复核包与 CLI 入口 |
-| `src/python/lib/_config.py` 920 行 | 占比 91%；书目发现与策略加载已拆到 `lib/_config_load.py`，余下为 `Config` 本体、活动书门面与转发 |
+| `src/python/lib/_config.py` 920 行 | 占比 91%；`Config` 本体、活动书门面与转发在此，书目发现与策略加载在 `lib/_config_load.py` |
 
 ## 已修复
 
 | # | 问题 | 修复方向 | 依据 | 状态 |
 | --- | --- | --- | --- | --- |
-| rf-478 | CI 在第二本书入库后全红：三个 workflow 解析活动书时无 `.active`、两本书歧义即拒绝（`books 里有 2 本书…用 --book 指定`），自 boltdb 书入库起所有推送均红 | workflow 显式钉 `BOOK_ROOT`：工具链 CI 钉参照书 h2，两本书各自的内容 workflow 钉各自书 | `.github/workflows/{bookwright,book-h2-source-code-analysis-content,book-boltdb-source-code-analysis-content}.yml` | 已修复（本地同口径演练通过，CI 复跑验证） |
-| rf-479 | `chapter_body.py` 944 行逼近预算（占比 94%），模块版图与核心类型两个表格式附录（`_map_sections` 133 行）与散文小节挤在一处 | 拆出 `ingest/chapter_map.py`（`map_sections` + `_map_intro`/`_package_table`/`_type_blocks`/`_empty_sections`，依赖经 `mod` 传入与 `chapter_body_tail` 同模式），`chapter_body._map_sections` 改为薄委派；`chapter_body.py` 944→826 行，无超长函数新增；同步文件夹地图与登记行 | `src/python/ingest/chapter_map.py`、`src/python/ingest/chapter_body.py`、`src/test/test_ingest_chapters_sections.py` 等 109 项 | 已修复（拆分回归通过） |
-| rf-480 | `audit/script_contract.py` 的 `library` 免检清单硬编码 60 余条模块路径，每拆一个新库模块都要改审计表，属维护债务 | 改为形状规则：只定义名字（函数/类/常量）或只做导入的模块即库模块免检，无任何绑定且不执行才判「无入口」；免检清单整段删除；补回归 | `src/python/audit/script_contract.py`、`src/test/test_audit_script_contract.py`（16 项） | 已修复（脚本契约全树通过） |
-| rf-477 | pre-push mixed 档在同日已有 `logs/check-mixed-<日期>.log` 时重写该文件，被 `_fsutil` 仓库写守卫判红（首次创建放行、重写判红），推送被拒；删当日日志后重推即过 | conftest 的豁免正则未接受 `tree/` 前缀（树快照路径带前缀），把当日自己的 `check-<mode>-<date>.{log,jsonl}` 误当泄漏；抽取 `_isolation.strip_runner_reports` 并接受前缀，补回归 | `src/test/_isolation.py`、`src/test/conftest.py`、`src/test/test_isolation.py` | 已修复（同档重跑不再误判） |
+| rf-478 | CI 在第二本书入库后全红：三个 workflow 解析活动书时无 `.active`、两本书歧义即拒绝（`books 里有 2 本书…用 --book 指定`），自 boltdb 书入库起所有推送均红 | workflow 显式钉 `BOOK_ROOT`：工具链 CI 钉参照书 h2，两本书各自的内容 workflow 钉各自书 | `.github/workflows/{bookwright,book-h2-source-code-analysis-content,book-boltdb-source-code-analysis-content}.yml` | 已修复 |
+| rf-479 | `chapter_body.py` 逼近预算，模块版图与核心类型两个表格式附录（`_map_sections` 133 行）与散文小节挤在一处 | 拆出 `ingest/chapter_map.py`（`map_sections` + `_map_intro`/`_package_table`/`_type_blocks`/`_empty_sections`，依赖经 `mod` 传入与 `chapter_body_tail` 同模式），`chapter_body._map_sections` 改为薄委派；`chapter_body.py` 826 行，无超长函数新增；同步文件夹地图与登记行 | `src/python/ingest/chapter_map.py`、`src/python/ingest/chapter_body.py`、`src/test/test_ingest_chapters_sections.py` 等 109 项 | 已修复 |
+| rf-480 | `audit/script_contract.py` 的 `library` 免检清单硬编码 60 余条模块路径，每拆一个新库模块都要改审计表，属维护债务 | 改为形状规则：只定义名字（函数/类/常量）或只做导入的模块即库模块免检，无任何绑定且不执行才判「无入口」；免检清单整段删除；补回归 | `src/python/audit/script_contract.py`、`src/test/test_audit_script_contract.py`（16 项） | 已修复 |
+| rf-477 | pre-push mixed 档在同日已有 `logs/check-mixed-<日期>.log` 时重写该文件，被 `_fsutil` 仓库写守卫判红（首次创建放行、重写判红），推送被拒；删当日日志后重推即过 | conftest 的豁免正则未接受 `tree/` 前缀（树快照路径带前缀），把当日自己的 `check-<mode>-<date>.{log,jsonl}` 误当泄漏；抽取 `_isolation.strip_runner_reports` 并接受前缀，补回归 | `src/test/_isolation.py`、`src/test/conftest.py`、`src/test/test_isolation.py` | 已修复 |
 
 ## 归档
 - [`archived_review-findings.0.1.md`](../archive/v0.1/archived_review-findings.0.1.md) — 0.1

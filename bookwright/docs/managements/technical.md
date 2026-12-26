@@ -17,12 +17,12 @@
 
 | 需求 | 设计回应 |
 | --- | --- |
-| 12 章节槽 + 2 附录文件、固定章末结构 | 章节清单由配置给出（阅读顺序与内容覆盖两张表各司其职）；章末必备段落由书的 `[sections] per_chapter` 声明，`audit/structure.py` 判齐备、`audit/exercises.py` 判先后；章首引导块（含「章节要点」引用块）由 `audit/editorial.py` 判 |
+| 书声明的章节槽 + 附录文件、章末必备段落 | 章节清单由配置给出（阅读顺序与内容覆盖两张表各司其职）；章末必备段落由书的 `[sections] per_chapter` 声明，`audit/structure.py` 判齐备、`audit/exercises.py` 判先后；章首引导块（含「章节要点」引用块）由 `audit/editorial.py` 判 |
 | 图号、图注、图簇桥接 | 编号与形态由脚本判定；措辞由人或模型改写，改完仍需过脚本 |
 | 源码坐标可核对 | 手稿中的 `Class.method` 断言对到源码树，漂移进基线 |
 | 三种输出格式 | `render/` 三条独立管线，各有自己的校验器 |
 | 内容不得静默塌陷 | `audit/content_volume.py`：逐章体积与交付页数设下限 |
-| 可复现 | 渲染全链路确定性；构建幂等由 CI 比对哈希 |
+| 可复现 | 渲染全链路确定性；构建幂等由 `src/test/test_pipeline_build.py` 的幂等用例比对连续两次构建的 HTML |
 | 环境唯一 | 依赖全量 pin，入口拒绝非项目解释器 |
 | 分档检查 | `check_runner.py` 的模式表：按改动域选步骤；每档跑哪些步骤以 `MODES` 表为准 |
 | 无过程痕迹 | `audit/traces.py` 扫描文档、注释、脚本、钩子与配置备注 |
@@ -118,10 +118,10 @@
 
 | 约束 | 含义 | 机检 |
 | --- | --- | --- |
-| 不依赖具体书籍 | 书名、章节名、术语、案例、图注词表、提示词表一律只存在于 `books/<书标识>/meta/`、`data/config/`、`data/language/`；代码里出现本书专有词即为违规。**测试不是代码**：`src/test` 里的用例可以写本书专名，它们是夹具 | `check_architecture.py` 的 `book_vocabulary` 检查：词表由书在 `base.json [toolchain]` 声明，命中即报 |
+| 不依赖具体书籍 | 书名、章节名、术语、案例、图注词表、提示词表一律只存在于 `books/<书标识>/meta/`、`data/config/`、`data/language/`；代码里出现本书专有词即为违规。**测试不是代码**：`src/test` 里的用例可以写本书专名，它们是夹具 | `check_architecture.py` 的 `book_vocabulary` 检查：词表由书在 `book.toml [toolchain] book_vocabulary` 声明（缺键时退回 `base.json [toolchain]`），命中即报 |
 | 不依赖具体源码仓库 | 仓库路径、包前缀、语言与后缀只从该书 `[sources]` 读；代码不出现仓库名、目录名或包前缀字面量；换树只改书配置 | 路径字面量检查 + 依赖矩阵 + `source_names()` 从配置推导（克隆源的 `srcref` 目录不进入项目名）+ 坐标形状单一实现（`lib/_mdutil.source_ref_re`） |
 | 书与源码编程语言松耦合 | 书籍只声明 `[sources].languages`、`package_prefix` 与树级 `suffixes`；语言实现只在 `ingest/languages/<lang>.py` + 注册表一行；章节组织、门禁、渲染与语言无关 | 打包默认后缀表（`lib/_defaults/base.json`，脚手架从它派生新书）与适配器注册表一致性测试（`test_source_suffix_registry.py`，注册新适配器即红）+ 黄金锁/契约测试 |
-| 多书松耦合与渠道一致 | 书与书只共享树级 `data/config`、`data/language`、`data/templates` 与文档树；每本书的配置、手稿、state/baselines/cache/tmp/dist/srcref 独立；选书由 `core/book_choice.py` 统一，CLI/TUI/Web 只做呈现 | `lib/_books.py` 与 `_config` 的容器目录判定 + 两书路径/词表隔离测试 + `test_app_cli_flags`/`test_app_tui_interaction`/`test_app_web` 三渠道回归 |
+| 多书松耦合与渠道一致 | 书与书只共享树级 `data/config`、`data/language`、`data/templates`、`data/snapshots`、`data/archive` 与文档树；每本书的配置、手稿、state/baselines/cache/tmp/dist/srcref 独立；选书由 `core/book_choice.py` 统一，CLI/TUI/Web 只做呈现 | `lib/_books.py` 与 `_config` 的容器目录判定 + 两书路径/词表隔离测试 + `test_app_cli_flags`/`test_app_tui_interaction`/`test_app_web` 三渠道回归 |
 
 ```text
    工具链代码（无书名、仓库名、包前缀、章节名硬编码）
@@ -471,7 +471,7 @@ sources、paths、logging、budgets、阈值、术语、limits 与自定义值�
 起草契约的形态也在这里收口：`[llm_tasks]` 的任务可以声明 `single_paragraph = false`，`prose()`
 据此保留 `- ` 起行（列表稿不许带标题与围栏），单段任务照旧压平——条目化的小结因此能落进手稿。
 
-字体有三层来源，判定都在 `lib/fonts.py`，候选写在 `data/config/base.json [toolchain] font_stack_*`，与具体书和源码仓库无关：内置缺省列表（`DEFAULT_SANS` / `DEFAULT_MONO`）→ 生成机的字体索引（fontconfig / 字体目录扫描）→ 书配置 `[toolchain] font_stack_*` 的覆盖。解析时先排**单面文件**的族，集合字体（`.ttc`）与未安装的族靠后。印刷再收紧一档：Chromium 只能嵌入 TrueType 轮廓，CFF/`.otf` 与集合字体在 PDF 里会变成 Type3（不可检索、不可子集），所以 `print_stack()` 只命名单面 TrueType 族，`html_shell` 用 `--font-print-sans` / `--font-print-mono` 在 `@media print` 里绑定；屏幕与 EPUB 用完整候选列表。
+字体有三层来源，判定都在 `lib/fonts.py`，与具体书和源码仓库无关：内置缺省列表（`DEFAULT_SANS` / `DEFAULT_MONO`）→ 生成机的字体索引（fontconfig / 字体目录扫描）→ 可选配置 `[toolchain] font_stack_sans` / `font_stack_mono` 的覆盖（登记在 `lib/_defaults/config-schema.json`，读树级 `data/config/base.json` 或书的 `meta/config/base.json`；两份 `base.json` 当前都不带这两个键，未配置时使用内置缺省列表）。解析时先排**单面文件**的族，集合字体（`.ttc`）与未安装的族靠后。印刷再收紧一档：Chromium 只能嵌入 TrueType 轮廓，CFF/`.otf` 与集合字体在 PDF 里会变成 Type3（不可检索、不可子集），所以 `print_stack()` 只命名单面 TrueType 族，`html_shell` 用 `--font-print-sans` / `--font-print-mono` 在 `@media print` 里绑定；屏幕与 EPUB 用完整候选列表。
 
 ### 4.3 `manuscript/` 手稿维护层
 
@@ -508,7 +508,7 @@ sources、paths、logging、budgets、阈值、术语、limits 与自定义值�
 | `pdf_size.py` | PDF | 唯一的体积步骤：pikepdf（qpdf 绑定，无需外部二进制）只重写结构（对象流 / xref 流 / 内容流再 deflate），不动字体程序与页面内容；「更小且页数不变」才替换，缺模块时报告而未改写（开关 `pdf_shrink`） |
 | `pdf_marker_text.py` | PDF | 大纲与印刷目录链接写完后，把 `__hdr_N__`／`__CONTENT__` 从每页文字层里剥掉：按 `/ToUnicode` 解码文字串（解析器只有 `pdf_font_map.cmap_text` 一处），marker 的码点换成该字体的空格码（保字宽，后续字形不位移），无空格码则删除；无 `/ToUnicode` 的字体保持原样并计数。幂等，无 marker 的文件不改写 |
 | `pdf_toc_links.py` | PDF | 按目录条目与大纲的**位置对应关系**补链接注释，不靠标题文本匹配；由 `to_pdf.py` 在同一个进程里调用，只写链接、不压缩（压缩归管线末尾的那一次） |
-| `pdf_font_map.py` / `pdf_font_plan.py` / `pdf_font_program.py` / `pdf_font_merge.py` | 分卷 PDF + 合并后的 PDF | 采集期记下每份分卷每个码位画的是什么字形（轮廓摘要）、宽度与字符；合并期按「轮廓 + 宽度 + 字符」取并集、给每面焊一份程序（字形字节从分卷自己的程序里搬，不重新子集化），并改写每页内容流与 `/W`、`/CIDToGIDMap`、`/ToUnicode`。焊好的程序按「各分卷程序摘要 + 模板摘要」做键存在 `books/<书标识>/tmp/weld/`，命中即取回、失配则重焊写回（`BOOK_WELD_CACHE=0` 强制重焊）；缓存坏掉（不像 sfnt）按没命中处理。只在「页数不变 + 逐页文本逐字符相同 + 更小」时替换（判据 `adoption_problem()`），否则留原样并报告原因（开关 `pdf_font_merge`，缺省关）。逐页文本的「之前」取自分卷渲染时已读的那份页文本（合并只搬页面对象，读回同一串），「之后」只对改写稿抽一次——那是改写没动字符的证据。码位 0x20 只给 `/ToUnicode` 是空格的字符：面的字符集里没有空格时，阅读器把「空格码」回落成 `0x20` 并按自己的空格宽而非 `/W` 计宽该字形，逐字定位的文本就会在字后被补一个空格；其余字形跳过该码，程序里留 `.notdef` 占位 |
+| `pdf_font_map.py` / `pdf_font_plan.py` / `pdf_font_program.py` / `pdf_font_merge.py` | 分卷 PDF + 合并后的 PDF | 采集期记下每份分卷每个码位画的是什么字形（轮廓摘要）、宽度与字符；合并期按「轮廓 + 宽度 + 字符」取并集、给每面焊一份程序（字形字节从分卷自己的程序里搬，不重新子集化），并改写每页内容流与 `/W`、`/CIDToGIDMap`、`/ToUnicode`。焊好的程序按「各分卷程序摘要 + 模板摘要」做键存在 `books/<书标识>/tmp/weld/`，命中即取回、失配则重焊写回（`BOOK_WELD_CACHE=0` 强制重焊）；缓存坏掉（不像 sfnt）按没命中处理。只在「页数不变 + 逐页文本逐字符相同 + 更小」时替换（判据 `adoption_problem()`），否则留原样并报告原因（开关 `pdf_font_merge`：`data/config/base.json` 与打包默认 `lib/_defaults/base.json` 都为 `true`，缺键时代码回退关）。逐页文本的「之前」取自分卷渲染时已读的那份页文本（合并只搬页面对象，读回同一串），「之后」只对改写稿抽一次——那是改写没动字符的证据。码位 0x20 只给 `/ToUnicode` 是空格的字符：面的字符集里没有空格时，阅读器把「空格码」回落成 `0x20` 并按自己的空格宽而非 `/W` 计宽该字形，逐字定位的文本就会在字后被补一个空格；其余字形跳过该码，程序里留 `.notdef` 占位 |
 | `toc_pages.py` | HTML | 把印刷目录的页码写回 `#toc-page-nav`：按锚点精确替换，写盘前自检 `#content` 不变、标签成对，不满足即放弃 |
 | `print_pdf.py` | HTML → 印刷版 PDF | 与标准版同一分章渲染器与同一页框，只额外注入 `print_profile`（章首横幅、点线目录）；渲染后用暂存 HTML 写回目录链接目标（分章拼接会让跨部分锚点只剩无目标矩形），无 playwright 时降级为警告；不带自己的边距/缩放 |
 | `print_profile.py` | 印刷版专属样式 | 全部长度用 `em`、颜色取书目的主色；只影响 `@media print`，不改磁盘上供屏幕阅读的那份 HTML |

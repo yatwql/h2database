@@ -49,7 +49,7 @@
    python bookwright/src/python/make.py build
    ```
 
-   打开 `books/<书标识>/dist/<book>.html` 即可查看（`<book>` 是书名，见 `book.toml [book] slug`）。
+   打开 `books/<书标识>/dist/<book>.html` 即可查看（`<book>` 是 `book.toml [book].merged_name`，默认 `book`，声明 edition 时追加 `-<edition>`；不是书名）。
 
 **做对的判据**：同一条门禁从失败变成通过，且没有引入新的失败项。
 

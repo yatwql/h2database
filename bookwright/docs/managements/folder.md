@@ -28,7 +28,7 @@ bookwright/                      # 工具链树：通用代码 + 树共享配置
     snapshots/                   # 只读历史快照（入库）：<书 slug>/<日期>-<标签>/{manifest.json,manuscript/}
     archive/                     # 手稿与 dist 产物的滚动副本（自动、保留窗口取配置、gitignored）
     tmp/                         # 树级（工具链）临时目录：不针对某本书的脚本与临时文件（gitignored）
-  scripts/                       # 薄封装：bookctl、launch、check、check-book、check-content-edit、new-book、bootstrap、run-long、install-hooks、release、python、_python 及 .ps1 孪生
+  scripts/                       # 薄封装：bookctl、launch、check、check-book、check-content-edit、check-churn、check-realtree、new-book、bootstrap、run-long、install-hooks、release、python、_python（除 python 外均有 .ps1 孪生）
   src/python/                    # 工具链：lib/ core/ ingest/ manuscript/ audit/ render/ app/ + make.py（单入口）、check_runner.py（档位编排）、release.py
   src/test/                      # unittest 测试套件（单元 + 集成 + 真实书稿回归）
   docs/                          # 文档树（本书 book.toml [paths].docs 指向这里）
@@ -160,6 +160,11 @@ bookwright/docs/managements/        # 管理文档；总索引在 bookwright/REA
 | `unfenced_samples.py` | 围栏之外的样例块：本该在 `text` 围栏里的键值／表格样例被排成了正文。 |
 | `typecheck.py` | Run the static type checker over the toolchain (optional gate). |
 | `version_consistency.py` | Keep the three versions coherent: tool, analyzed source, document. |
+| `cost_audit.py` | 离线成本账目审计：按 scenario 拆调用/Token/成本，并对比同 provider/币种的整书账目，输出可比性与 ≤1/4 判定。 |
+| `failure_taxonomy.py` | 离线失败特征化：读取受控运行账目与 book 状态账目，把拒收问题分类并识别 provider 计费 Token 远大于返回文本的短文本/截断信号。 |
+| `figure_facts.py` | 图里的字段／方法／注解是否还等于它声称的源码声明（缺成员判红，`省略：` 行是可评审的明示省略）。 |
+| `figure_members.py` | 图点名的标识符在源码树里存在吗：默认读 `name(`、`Type.member`、八字符以上的驼峰名，逐个查树的标识符词表并按章计数（排行工具）；`--wide` 换成宽判据——围栏里任一驼峰词（反引号与否、是不是调用都算），树里没有的分成「树中有标识符以它开头」（盒子比名字窄，`truncated`）与「不存在」（`absent`）两类，按 `baselines/figure-wide.json` 每文件棘轮，是内容门禁 `figure_wide` |
+| `judgement_map.py` | 判据读物表：每条判手稿正文的门禁在模块顶部声明 `READS`（读的单位、认作标记的字符、记录值基线、重记写入器），本模块汇成 `technical.md` §4.5 的表；缺声明或表与代码不一致即红。 |
 
 ### `src/python/core` 
 
@@ -167,6 +172,7 @@ bookwright/docs/managements/        # 管理文档；总索引在 bookwright/REA
 | --- | --- |
 | `actions_dispatch.py` | `core.actions` 内部动作分发助手（build/snapshot 路由），拆出以守住 `file_length`。 |
 | `__init__.py` |  |
+| `archives.py` | 归档副本的两个动词：`list_archives()`（日期、含手稿还是产物、文件、字节、保留天数）与 `delete(date)`（移进 `.trash`，日期不存在就报错）。三个入口都调它，谁都不自己拼路径。 |
 | `actions.py` | Shared actions for the CLI, TUI and Web entry points; LLM ingest modes end with the bounded longform review pass and expose `longform-review`. |
 | `source_sync.py` | 源码更新后的手稿同步后置阶段：摘录重定位、图 `源：/省略：` 应用、术语表刷新与 `figure_facts`/`content_depth`/`source_refs` 汇总，无源码树跳过，未决项统一报告。 |
 | `book_choice.py` | 多书发现/选择核心：列出书库条目、解析名称/路径、记忆 `.active` 与判定是否需要选择。 |
@@ -215,6 +221,7 @@ bookwright/docs/managements/        # 管理文档；总索引在 bookwright/REA
 | `back_index.py` | Deterministic hierarchical `back/index.md` generation from chapter headings and outline packages/units/APIs: letter-grouped main entries, API sub-entries, resolving `参见：` links, idempotent marker block preserving user-authored entries. |
 | `appendix.py` | Appendix rendering: verified source coordinates plus exercises. |
 | `architecture.py` | Deterministic architecture figures from chapter/book facts: layered package/module diagram (or unit groups plus external dependencies for one package), key call-flow paths, core-type collaboration, whole-book overview figures and architecture highlights. |
+| `chapter_path_refs.py` | Source-unit and call-path reference helpers split from `chapter_sections.py`. |
 | `chapter_sections.py` | Chapter prose sections split from `chapter_body.py`: dependency split helpers, trade-off/misreading prose, chapter angle, reading checklist, exercise block and cross-chapter navigation, all evidence-derived. |
 | `chapter_body.py` | The chapter body itself: every section, the exercise and glossary blocks, `render_chapter`; mechanism-first section order driven by `reference_brief` (narrative sections lead, tables/diagrams follow as supporting appendices). |
 | `chapter_groups.py` | Dependency-component clustering, balanced packing and thin/non-substantive bucket merging for chapter planning. |
@@ -227,6 +234,7 @@ bookwright/docs/managements/        # 管理文档；总索引在 bookwright/REA
 | `design_fallbacks.py` | Deterministic fallback prose and prompt-fact formatting for design sections: synthesis/flows/trade-offs fallbacks (including mechanism dossier narratives) and `_prompt_facts`. |
 | `design_rationale.py` | Causal sentences for deterministic mechanism/design narratives derived from failure-branch recovery calls and recorded invariants. |
 | `design_lifecycle.py` | Lifecycle, lock and dirty-cache notes derived from the evidence bodies (`design_rationale.py` split-out): close-path ordering, managed flag, page cache read path and lock release semantics. |
+| `design_walkthrough.py` | Walkthrough/delegation paragraph generation, prompt facts and method comment summaries split from `design_sections.py`. |
 | `design_sections.py` | Evidence context (top units with API/anchors/excerpts, call paths with intermediate steps, mechanism dossiers, dependency edges/roles, invariants/failures) and the `经典设计与风险要点`, `关键流程与协作机制`, `经典设计与权衡` sections: `architecture`/`flows`/`tradeoffs` LLM prompts with deterministic evidence and fallbacks. |
 | `mechanism_call_plan.py` | Method-body call plan and branch sites: main versus conditional/failure calls, deferred cleanup, conditions, condition-to-call attachment and backward-compatible call order. |
 | `mechanism_dossier.py` | Generic mechanism/state-machine dossiers from resolved multi-hop/private call paths: connected call-symbol/type-owner families, longest chains, all sinks, related invariants/failures and complete method excerpts for prompts and deterministic flow sections. |
@@ -249,6 +257,7 @@ bookwright/docs/managements/        # 管理文档；总索引在 bookwright/REA
 | `realtree.py` | Snapshot and diff a real source tree's normalized digest. |
 | `risk_sections.py` | §3.4 and §3.5 of a chapter body: what the packages raise, and what must hold. |
 | `source_activity.py` | Recency scoring from source-inventory activity metadata for the source model. |
+| `source_units.py` | Unit classification, public-API counting and call-path resolution helpers split from `source_model.py`. |
 | `source_model.py` | Language-agnostic source model: package/unit nodes, call and dependency edges, path-aware test/example/scaffold package and unit classification, and deterministic importance ranking. |
 | `unit_summary_refs.py` | Chapter-level first-occurrence references for unit source summaries (mechanism overview vs core-type evidence), shared by prose sections and the repetition gate. |
 
@@ -282,9 +291,6 @@ bookwright/docs/managements/        # 管理文档；总索引在 bookwright/REA
 | `boxgraph.py` | 把图读成盒子而不是读取角字符：位置、宽度与包含关系都在这一层。 |
 | `figurequality.py` | 图片判据：图注状态、块长阈值、印刷可读性、两形态可切换，以及手稿的图注/围栏配对；`manuscript/diagram_assets.py` 只是它们的命令。 |
 | `fenceids.py` | 每块 `text` 围栏的稳定 id：有图注的用图号，没有图注的用内容寻址 slug；写入、校验、随图号同步、按 id 搬动，搬动不改变 id 集合与图注归属。 |
-| `manuscript/figure_provenance.py` | 图出处的战役工具：`--report` 逐章数有/无出处，`--propose` 列出能从图注/导语/小节推出的候选，`--apply` 只写唯一的那些（多候选留给人），`--check`/`--write` 核并重写台账里的图注行/围栏行号 |
-| `audit/figure_members.py` | 图点名的标识符在源码树里存在吗：默认读 `name(`、`Type.member`、八字符以上的驼峰名，逐个查树的标识符词表并按章计数（排行工具）；`--wide` 换成宽判据——围栏里任一驼峰词（反引号与否、是不是调用都算），树里没有的分成「树中有标识符以它开头」（盒子比名字窄，`truncated`）与「不存在」（`absent`）两类，按 `baselines/figure-wide.json` 每文件棘轮，是内容门禁 `figure_wide` |
-| `figure_facts.py` | 图里的字段／方法／注解是否还等于它声称的源码声明（缺成员判红，`省略：` 行是可评审的明示省略）。 |
 | `pdf_layout.py` | 从 PDF 量版式：正文字号、行距、栏宽与密度，与产出方无关。 |
 | `reader.py` | 读者侧度量：每章六个「读得下去吗」的代理指标，回答存在性门禁回答不了的问题。 |
 | `status.py` | 一次运行的人类可读小结：哪一步、多久、产出了什么。 |
@@ -293,27 +299,20 @@ bookwright/docs/managements/        # 管理文档；总索引在 bookwright/REA
 | `_push_hint.py` | 推送按域分批的提示：用 `check_runner.domain_of` 归类推送范围，混合了至少两个可拆分的域时打印各域对应的窄档，单域或只有基础设施域时不出声。 |
 | `_churn.py` | 格式 churn：整个 diff 只是格式化器的产物——空白差异（`git diff -w`）之外，`.py` 再问一句两版语法树是否逐字相等（`ast.dump`），于是引号归化也算 churn；手改、换导入、改数字都会破相等。`check_runner --churn` 与 `scripts/check-churn.sh` 只用它。 |
 | `_archive.py` | 一本书的归档副本在哪、一份里有什么：`data/archive/<书>/<日期>/{manuscript,dist}` 的策略与目录走读；写方 `manuscript/archive.py` 与管理方 `core/archives.py` 分属两层、互不导入，所以共用这一份。删除只把日期目录移进同级的 `.trash/<日期>-<时间>/`。 |
-| `core/archives.py` | 归档副本的两个动词：`list_archives()`（日期、含手稿还是产物、文件、字节、保留天数）与 `delete(date)`（移进 `.trash`，日期不存在就报错）。三个入口都调它，谁都不自己拼路径。 |
 | `_baseline.py` | Reviewed acceptances for a gate's known findings. |
 | `_bookdecl.py` | 一本书声明的三样东西（章节名、模板句、图号）及各自的配置读法；架构门禁与改写工具经它判，不各写一份。 |
 | `_sourceclass.py` | 跨层的生产/辅助路径判定：按包名或声明路径里的 test/tests/examples/docs_src/docs/benchmarks/spec/fixtures/demo/samples/scripts 段排除测试与脚手架包，并跳过 target/build/generated/out/venv/node_modules 等产物目录；ingest 与 audit 共用这一份。 |
 | `_book_versions.py` | The book's versions and the dates its parts last changed. |
 | `_mdtable.py` | Table column widths: shares weighted by the widest cell in each column, clamped to the band `style.json [quality]` declares, emitted as `<colgroup>` (off by default; `to_html` calls it). |
-| `manuscript/wrap_lines.py` | 正文长行折行：只在「，」「、」之后断，断点避开行内代码、粗体/斜体、链接、列表项与图注；`--check` 报告，`--write` 写盘，写完按「去掉换行后与原文逐字相同」复核，不同就拒绝写入。 |
-| `manuscript/split_long.py` | 拆长句：把一个段落按判据的接法合起来，在子句边界处把「，」「、」「；」改成句号，每句只改一个字；冒号不切（`comprehension` 认它是定义标记），术语首现句不切，列表项／图注／围栏不动。 |
 | `lib/_defaults/content-process.md` | 新书的**内容整改流程**模板：`bookctl new` 把它写成 `<书>/meta/content-process.md`，那份文件归书自己改（先跑哪几步、跑哪些门禁），工具链文档不再替某本书规定顺序。 |
 | `lib/_defaults/book.toml.tmpl` | 新书的 `book.toml` 模板：`core/scaffold.py` 从默认包读取并填入书名、路径、语言与当前 `template_version`，不再在代码里嵌入大段字符串。 |
 | `lib/_defaults/template-version.json` | 模板包版本声明（`version` 正整数）：`_config.template_version()` 读取，脚手架写入新书，`core/template_sync.py` 据此判断书是否过期。 |
 | `lib/_defaults/baselines/manifest.json` | 默认基线种子清单：schema、gate、kind、keyed_by 与空数据，脚手架与模板同步据此生成新书的基线模板文件，不继承任何具体书。 |
-| `audit/cost_audit.py` | 离线成本账目审计：按 scenario 拆调用/Token/成本，并对比同 provider/币种的整书账目，输出可比性与 ≤1/4 判定。 |
-| `audit/failure_taxonomy.py` | 离线失败特征化：读取受控运行账目与 book 状态账目，把拒收问题分类并识别 provider 计费 Token 远大于返回文本的短文本/截断信号。 |
-| `audit/judgement_map.py` | 判据读物表：每条判手稿正文的门禁在模块顶部声明 `READS`（读的单位、认作标记的字符、记录值基线、重记写入器），本模块汇成 `technical.md` §4.5 的表；缺声明或表与代码不一致即红。 |
 | `_docvalues.py` | 手册里写出的配置数值：从 `docs/manuals/` 的表格单元格与「（默认 N）」括号里读出键与值，键的规范名与跳过规则也在这里；`doc_drift` 的 `check_manual_values` 用它逐键比对。 |
 | `_source_digest.py` | 被分析源码树的内容身份：逐文件 `<相对路径>:<字节数>:<sha256>` 排序后再取哈希，声明版本相同不等于字节相同，读数靠它认。 |
 | `figurenames.py` | 图里点名的名字与回答它的源码树：成员存在性、图注 `源：` 行要核的那些类型、以及写图之前先查一遍——三处问的是同一棵树。 |
 | `figurenumbers.py` | 一章的图作为一个序列的编号，以及引用它们的正文：插入／删除一张图会挪动后面每一个号，所以改号与改正又引是同一越。 |
 | `_sentences.py` | Sentence reading: the boundary from the language pack, the prose reduction (`_mdutil.prose_line`), and the paragraph rejoin `prose_sentences()` applies before splitting — one reading for every gate that measures sentences. |
-| `render/artifact_manifest.py` | 交付记录与新鲜度判据：交付时把正文摘要与每份产物写进 `state/artifacts.json`，`--check` 比对摘要，产物来自别的正文或记录缺失即点名；`dist/` 里没有产物就没有可判的东西，不算失败。 |
 | `_browser.py` | One place that launches the browser the renderers need. |
 | `book_claims.py` | 跨节事实声明检查：路径/公开入口计数、章节归属、自指/断词/括号/逻辑题、图示坐标符号与类型文件校验，以及读者视图和模板行读数。 |
 | `chapter_defects.py` | 生成章节缺陷判据的共享契约：生成前预写校验（`validate_generated_chapter`）与 `book_quality` 门禁共用同一组检测器与期望计数。 |
@@ -361,18 +360,14 @@ bookwright/docs/managements/        # 管理文档；总索引在 bookwright/REA
 | `_version.py` | Identity of the toolchain itself. |
 | `_runscope.py` | 受控运行的作用域、预算与账目：章作用域拒绝域外调用、按调用/token/金额上限前置检查、跨进程 JSONL 账目与报告汇总，供基准、付费闸门与 LLM 客户端共用。 |
 | `_volume.py` | Read-only view of the manuscript's distance from its volume baseline. |
-| `figurekit.py` | Deterministic diagram text, drawn from measurements instead of prose. |
 | `fonts.py` | Resolve a font stack from the fonts this machine actually has. |
 | `frontmatter.py` | Split the merged manuscript into its cover block and its body. |
 | `layout.py` | Layout parameters as one validated object. |
 | `metrics.py` | 快照比对与内容报告共用的维度层：手稿（结构、句长、图注长度/动词/图片形态、坐标、密度）与产物（页数、字体、版式、文本层、图片、链接、表格）各一份读数，两边引用同一批键。 |
 | `_compare.py` | 比对命令本体：量一份快照、打印、再落一份报告。 |
-| `pdf_layout.py` | Typography measured from a PDF: body size, leading, column, density. |
 | `pdf_pages.py` | Every page's text layer, in page order, from as many processes as fit. |
 | `pdf_fonts.py` | Font dictionaries of one PDF: families, embedded flags, Type3 glyphs — read once, by the delivery judge and the content report together. |
 | `_mdfigures.py` | 一张图只有一个图源：图片行，或它背后的 ASCII 兜底。 |
-| `reader.py` | Reader-side metrics: six proxies for "can a reader follow this", per chapter. |
-| `status.py` | One human-readable account of what a run actually did. |
 | `write_checks.py` | 一次手稿写入必须满足的形状，以及唯一那个执行这些形状的入口。 |
 
 ### `src/python/manuscript` 
@@ -388,11 +383,13 @@ bookwright/docs/managements/        # 管理文档；总索引在 bookwright/REA
 | `glossary.py` | Glossary builder: scans the book's chapter files for bold terms. |
 | `index.py` | Index builder: scans the book's chapter files for index entries. |
 | `renumber.py` | Renumber an edition's chapters and keep the cross-references in step. |
-| `figure_provenance.py` | 图出处与围栏行号的战役工具 |
+| `figure_provenance.py` | 图出处的战役工具：`--report` 逐章数有/无出处，`--propose` 列出能从图注/导语/小节推出的候选，`--apply` 只写唯一的那些（多候选留给人），`--check`/`--write` 核并重写台账里的图注行/围栏行号 |
 | `fence_ids.py` | 写入、校验、搬动每块 `text` 围栏的稳定 id：`--check` 判每块恰好一次，`--write` 按图号或内容重写 id 行，`--move <ID> --before/--after <ID> --chapter` 按 id 搬动（不碰内容，拒绝会改变 id 集合的搬动）。 |
 | `renumber_figures.py` | 图号按阅读顺序重排：默认只报计划（图号/引用/围栏引子/资产名），`--write` 先自校验再落盘，校验不过不写。 |
 | `diagram_assets.py` | 图片型图源的写入与对账：`--chapter --figure --svg` 从围栏生成资产，`--check` 报告缺资产或与围栏不一致；`--regenerate --form ascii` 写声明行时同源打印建议图注。 |
 | `figures.py` | 图的三句话从声明行派生：`--derive <图号>` 读围栏的 `示意：`／`源：` 行与小节标题，打印图注、引用句、图簇桥接句草案，每份先过对应门禁的同一条谓词；只派生，不写手稿，没有声明行就说明理由拒绝。 |
+| `wrap_lines.py` | 正文长行折行：只在「，」「、」之后断，断点避开行内代码、粗体/斜体、链接、列表项与图注；`--check` 报告，`--write` 写盘，写完按「去掉换行后与原文逐字相同」复核，不同就拒绝写入。 |
+| `split_long.py` | 拆长句：把一个段落按判据的接法合起来，在子句边界处把「，」「、」「；」改成句号，每句只改一个字；冒号不切（`comprehension` 认它是定义标记），术语首现句不切，列表项／图注／围栏不动。 |
 | `snapshot.py` | Manage read-only historical manuscript snapshots. |
 | `compare_prose.py` | 证明一次改动没有让书损失它本来有的东西。 |
 | `repair_boxes.py` | 把画歪的框线边推回它自己的墙，别的不动。 |
@@ -403,6 +400,7 @@ bookwright/docs/managements/        # 管理文档；总索引在 bookwright/REA
 
 | 文件 | 作用 |
 | --- | --- |
+| `artifact_manifest.py` | 交付记录与新鲜度判据：交付时把正文摘要与每份产物写进 `state/artifacts.json`，`--check` 比对摘要，产物来自别的正文或记录缺失即点名；`dist/` 里没有产物就没有可判的东西，不算失败。 |
 | `epub_source.py` | Markdown fixes an EPUB needs before pandoc splits it into chapter files. |
 | `epubcheck.py` | Reading-side validation of the delivered EPUB: what epubcheck says about it. |
 | `html_anchors.py` | Unique ids in the assembled HTML, and links that reach the definition they name. |
@@ -449,7 +447,7 @@ bookwright/docs/managements/        # 管理文档；总索引在 bookwright/REA
 
 夹具与工具以 `_` 开头，其余是测试模块；目的取模块 docstring 首行。
 
-共 356 个测试模块、8 个夹具/工具模块。
+共 360 个测试模块、8 个夹具/工具模块。
 
 ### 夹具与工具
 
@@ -641,6 +639,7 @@ bookwright/docs/managements/        # 管理文档；总索引在 bookwright/REA
 | `test_ingest_chapters_prose.py` | Chapter prose: deterministic by default, LLM-drafted only on request; flows/tradeoffs task scenarios and prompt citations. |
 | `test_ingest_chapters_refresh.py` | Fact-block refresh: only the marked blocks move, prose stays byte-identical. |
 | `test_ingest_chapter_consistency.py` | Chapter consistency: separate type/function/constant tables, no placeholder wording, chapter-specific misreading text, global dependency roles/reverse deps in evidence and generated chapters. |
+| `test_ingest_chapter_path_refs.py` | Re-export contract for the source-unit and call-path reference helpers. |
 | `test_ingest_go_scale.py` | Go inventory scale: `*_test.go` exclusion into `test_totals`, real `file_lines` in figures, method vs declaration anchors, and global dependency roles/reverse edges. |
 | `test_ingest_chapters_figures_surface.py` | Chapter body/figure surface splits: rendered figures, surface rows and template interactions. |
 | `test_ingest_chapters_sections.py` | Section rendering above the single-package case: truncated maps, empty type |
@@ -662,8 +661,11 @@ bookwright/docs/managements/        # 管理文档；总索引在 bookwright/REA
 | `test_ingest_mechanism_claims.py` | 机制事实与叙述主张回归：失败/恢复、计数、路径与取舍叙述。 |
 | `test_ingest_mechanism_integrity.py` | Multi-hop mechanism paths, domain chapter grouping and generated-text integrity. |
 | `test_ingest_mechanism_facts_edges.py` | Mechanism fact edge cases: parsing, deduplication and summary prompt facts. |
+| `test_ingest_mechanism_source_facts.py` | Mechanism source facts: call expressions, signatures, type distribution and coordinate provenance. |
 | `test_ingest_narrative_plan.py` | Narrative/diagram plan contract: reusable facts become titles, mechanism plans and structured layers/structure/flow diagrams with source anchors; conditional branches stay out of the main path. |
+| `test_ingest_design_delegation.py` | Deterministic delegation/observation facts and public-method prompt summaries. |
 | `test_ingest_reference_method.py` | Reference-calibrated mechanism-first chapter generation: brief fields/order, mechanism overview narrative with symbols/coordinates, narrative-before-appendix ordering, narrative/table balance and readiness metrics, plan evidence, zero LLM calls. |
+| `test_ingest_source_units.py` | The moved unit helpers stay reachable through `source_model` under the same names. |
 | `test_source_model.py` | The language-agnostic source model: nodes, edges, ranking, tests and evidence. |
 | `test_ingest_realtree.py` | Real-tree digest snapshot replay: normalization, hash and field-level diff. |
 | `test_isolation.py` | The suite runs offline and never touches the checked-out book. |
@@ -956,7 +958,7 @@ bookwright/docs/managements/        # 管理文档；总索引在 bookwright/REA
 
 仓库里有两处按日期存手稿的地方，形态相似、职责不同，不得互相代替：
 
-| | `data/archive/<书>/<日期>/` | `data/snapshots/<日期>-<标签>/` |
+| | `data/archive/<书>/<日期>/` | `data/snapshots/<书 slug>/<日期>-<标签>/` |
 | --- | --- | --- |
 | 谁写 | `make.py build` / `deliver` 自动写入 | 人手动 `snapshot.py import` |
 | 存什么 | 本书手稿 **+ `dist/` 里的产物** | 只存手稿 |
@@ -1004,5 +1006,3 @@ bookwright/docs/managements/        # 管理文档；总索引在 bookwright/REA
 源树根与源版本、工具版本、配置指纹、语种）与逐文件 bytes/lines/hash，体积下限直接读它：
 `content_volume.py --from-snapshot <标签>`。`snapshot.py list` 一行给出「名称／书／源版本／工具／配置／文件／字节」，
 `snapshot.py diff A B` 跨书或跨源默认拒绝（`--cross` 才比，并声明不是退化）。快照只读，门禁不扫描它。
-
-| `check-content-edit.sh` | 改手稿后、提交前跑的四问：`compare_prose`（没丢事实）、`comprehension`（术语定义没被拆走）、`content_contract`、`claims`。 |
