@@ -224,17 +224,6 @@ def _guide_entries(pkgs_sorted: list) -> list[tuple[str, dict]]:
     return out
 
 
-def _guide_duty(cls: dict, fallback: str) -> str:
-    """Whole-sentence duty text; a truncated clip is marked instead of ending mid-phrase."""
-    text = " ".join(str(cls.get("summary") or "").split()).rstrip("。.;；，,")
-    if not text:
-        return fallback
-    clipped = _mdutil.clip_complete(text, 120)
-    if clipped != text:
-        clipped = clipped.rstrip("。.;；，,：:") + "…"
-    return clipped.rstrip("。.;；，,：:")
-
-
 def _coord_rows(pkgs_sorted: list) -> list[tuple[str, str, str, str]]:
     """(package, entry, coordinate, purpose) for every entry that has a line number.
 

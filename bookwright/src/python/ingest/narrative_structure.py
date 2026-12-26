@@ -75,26 +75,6 @@ def _step_call(step: Mapping) -> str:
     return str(step.get("call") or "").strip()
 
 
-def _substantive_pairs(
-    packages: Mapping[str, Mapping],
-) -> list[tuple[str, Mapping]]:
-    pairs: list[tuple[str, Mapping]] = []
-    for package, info in sorted(packages.items()):
-        clean = dict(info) if isinstance(info, Mapping) else {}
-        for unit in source_model.substantive_units(clean):
-            if isinstance(unit, Mapping) and str(unit.get("name") or "").strip():
-                pairs.append((package, dict(unit)))
-    pairs.sort(
-        key=lambda item: (
-            -float(item[1].get("importance") or 0.0),
-            -_int(item[1].get("lines")),
-            str(item[0]),
-            str(item[1].get("name") or ""),
-        )
-    )
-    return pairs[:MAX_UNITS]
-
-
 def _owner_of_symbol(
     symbol: str,
     units: list[dict],

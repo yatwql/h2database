@@ -106,17 +106,6 @@ def _sentences(text: str) -> list[str]:
     return [part.strip() for part in parts if part.strip()]
 
 
-def _sentence_labels(sentence: str) -> list[str]:
-    labels: list[str] = []
-    if CONDITION_RE.search(sentence):
-        labels.append("约束/前提")
-    if CHOICE_RE.search(sentence):
-        labels.append("取舍")
-    if COST_RE.search(sentence):
-        labels.append("代价/收益")
-    return labels
-
-
 def _translate_terms(text: str) -> str:
     """Turn the common rationale terms into reader-facing Chinese, keeping code names."""
     replacements = (

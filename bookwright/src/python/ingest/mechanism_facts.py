@@ -136,17 +136,6 @@ def _anchor_of(row: Mapping, fallback: str = "") -> str:
 IMPLEMENTATION_CLEANUP_VERBS = CLEANUP_VERBS - frozenset({"free", "remove"})
 
 
-def _verb_kind(call: object) -> str:
-    parts = set(mechanism_dossier.mechanism_name_parts(call))
-    if parts & PERSIST_VERBS:
-        return "持久化"
-    if parts & VERIFY_VERBS:
-        return "校验"
-    if parts & CLEANUP_VERBS:
-        return "清理"
-    return "主干"
-
-
 def _step_kind(call: object) -> str:
     """Kind for a main-sequence call: resource release inside the algorithm is a step."""
     parts = set(mechanism_dossier.mechanism_name_parts(call))

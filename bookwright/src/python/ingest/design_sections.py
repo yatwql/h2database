@@ -66,10 +66,6 @@ def _subheading(cn: int, number: int, index: int, title_key: str, default: str) 
     return f"### {cn}.{number}.{index} {_narrative_label(title_key, default)}"
 
 
-def _excerpt_key(unit: Mapping) -> str:
-    return design_excerpts.excerpt_key(unit)
-
-
 def _excerpt_lines(
     cn: int, number: int, index: int, units: list, *, intro: str = "", ctx: Mapping | None = None
 ) -> list[str]:
@@ -523,14 +519,6 @@ def evidence_context(
 core_mechanism_section = design_fallbacks.core_mechanism_section
 
 
-def _mechanism_excerpt_lines(
-    cn: int, number: int, index: int, evidence: Mapping, *, ctx: Mapping | None = None
-) -> list[str]:
-    return design_excerpts.mechanism_excerpt_lines(
-        cn, number, index, evidence, subheading_fn=_subheading, ctx=ctx
-    )
-
-
 def excerpt_block(unit: Mapping) -> list[str]:
     """A source-verified excerpt: capped complete method first, then legacy span fallback."""
     return design_excerpts.excerpt_block(unit)
@@ -752,22 +740,6 @@ def _flow_evidence_lines(cn: int, evidence: dict) -> list[str]:
         ]
     lines += ["", "**流程约束与失败点**", "", *design_bullets._flow_bullets(evidence)]
     return lines
-
-
-def summary_facts(ctx: Mapping, evidence: dict) -> dict:
-    """Prompt facts for narrative sections that must not restate the step sequence.
-
-    The flows section owns the step-level walkthrough; the overview, architecture and
-    trade-off sections keep symbols, anchors, invariants, rationales and required facts,
-    but the enumerations that invited a second copy of the call chain are replaced by a
-    pointer. Required-fact tokens still come from the facts dict, so the contract stays
-    satisfiable without echoing every step.
-    """
-    facts = dict(_prompt_facts(ctx, evidence))
-    facts["state_changes"] = "（逐步状态变化见关键流程小节，本段不复述）"
-    facts["branches"] = "（分支清单见关键流程小节，本段不复述）"
-    facts["persistence_order"] = "（持久化顺序见关键流程小节，本段不复述）"
-    return facts
 
 
 def flows_section(

@@ -355,20 +355,6 @@ def _role_theme(role: str) -> str:
     return ROLE_THEMES.get(str(role or "module"), ROLE_THEMES["module"])
 
 
-def _kind_theme(units: list[dict]) -> str:
-    """Theme phrase from the kind mix of a chapter's leading units."""
-    kinds = {source_model.unit_kind(unit) for unit in units if isinstance(unit, dict)}
-    has_type = "type" in kinds
-    has_function = "function" in kinds
-    if has_type and has_function:
-        return KIND_THEMES["mixed"]
-    if has_function:
-        return KIND_THEMES["functions"]
-    if has_type:
-        return KIND_THEMES["types"]
-    return KIND_THEMES["unknown"]
-
-
 def _call_hub(units: list[dict]) -> tuple[str, int]:
     """(name, call_degree) of the unit with the highest call-graph centrality."""
     rows = [unit for unit in units if int(unit.get("call_degree") or 0) > 0]
@@ -767,10 +753,6 @@ def _deterministic_plan(packages: dict) -> list[dict]:
         ),
         kept,
     )
-
-
-def rendered_name(package: str) -> str:
-    return package.replace("/", " / ")
 
 
 def _validate_plan(raw: object, allowed: set[str]) -> list[dict] | None:

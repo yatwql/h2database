@@ -279,19 +279,6 @@ def close_lifecycle_notes(evidence: Mapping) -> list[str]:
     return [paragraph for paragraph in paragraphs if paragraph]
 
 
-def _lookup_analysis(evidence: Mapping, symbol: str) -> Mapping | None:
-    short = symbol.rsplit(".", 1)[-1].lower()
-    for group in ("core_mechanisms", "source_notes"):
-        for row in evidence.get(group) or []:
-            if not isinstance(row, Mapping):
-                continue
-            name = str(row.get("symbol") or row.get("call") or row.get("method") or "")
-            if name == symbol or name.rsplit(".", 1)[-1].lower() == short:
-                analysis = row.get("body_analysis")
-                return analysis if isinstance(analysis, Mapping) and analysis else _analysis(row)
-    return None
-
-
 def lifecycle_and_read_path_notes(evidence: Mapping) -> list[str]:
     """Grounded lifecycle/read-path/protection semantics for the declared state fields."""
     notes: list[str] = []

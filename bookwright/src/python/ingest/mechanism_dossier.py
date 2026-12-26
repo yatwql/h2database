@@ -80,32 +80,6 @@ def _step_rows(row: Mapping) -> list[dict]:
     return out
 
 
-def _chain_symbols(row: Mapping) -> list[str]:
-    entry = str(row.get("entry") or "")
-    sink = str(row.get("sink") or "")
-    symbols = [entry]
-    symbols.extend(step["call"] for step in _step_rows(row))
-    symbols.append(sink)
-    return [symbol for symbol in symbols if symbol]
-
-
-def _union_find(pairs: list[tuple[str, str]]) -> dict[str, str]:
-    parent: dict[str, str] = {}
-
-    def find(item: str) -> str:
-        parent.setdefault(item, item)
-        while parent[item] != item:
-            parent[item] = parent[parent[item]]
-            item = parent[item]
-        return item
-
-    for left, right in pairs:
-        root_left, root_right = find(left), find(right)
-        if root_left != root_right:
-            parent[root_left] = root_right
-    return {item: find(item) for item in parent}
-
-
 def _group_paths(rows: list[dict]) -> list[list[dict]]:
     """Group paths into component-local mechanism families.
 

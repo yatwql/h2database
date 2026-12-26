@@ -52,10 +52,6 @@ def _quoted(value: object, limit: int = 120) -> str:
     return f"「{text}」" if text and text != "—" else ""
 
 
-def _fact_quote(value: object, limit: int = 120) -> str:
-    return _quoted(value, limit) or ""
-
-
 def _unit_note(unit: Mapping, *, overview_ref: str = "") -> str:
     """Grounded responsibility from the unit's own facts, never a section pointer."""
     note = source_model.unit_responsibility(unit, limit=120).rstrip("。；;，,.")
@@ -212,11 +208,6 @@ def _mechanisms(evidence: dict) -> list[dict]:
         evidence.get("invariants") or [],
         evidence.get("failures") or [],
     )
-
-
-def _sink_names(sinks: list[dict]) -> str:
-    """All sink names grouped by owner, one sentence per owner, no method dropped."""
-    return mechanism_dossier.summarize_sinks(sinks, max_owners=6, sample=6)
 
 
 def _mechanism_topology_paragraph(item: Mapping) -> str:
@@ -406,10 +397,6 @@ def body_step_paragraph(
     return "。".join(s.rstrip("。；") for s in sentences if s.strip()) + "。"
 
 
-def _phaseless(value: object, limit: int) -> str:
-    return _phrase(value, limit) if str(value or "").strip() else ""
-
-
 def _condition_expr(value: object) -> str:
     """A source condition verbatim apart from line-wrap whitespace; never clipped."""
     return " ".join(str(value or "").split())
@@ -511,19 +498,6 @@ def _mechanism_flow_paragraph(item: Mapping) -> str:
     if failure:
         sentences.append(failure.rstrip("。"))
     return "。".join(sentences) + "。"
-
-
-def _mechanism_summary_paragraph(item: Mapping) -> str:
-    """Backward-compatible name for the implementation-topology paragraph."""
-    return _mechanism_topology_paragraph(item)
-
-
-def _excerpt_citation(excerpts: list[dict]) -> str:
-    """Short citation of the excerpts: two examples plus the remaining count."""
-    cited = "、".join(f"`{row['call']}`（`{row['anchor']}`）" for row in excerpts[:2])
-    if len(excerpts) > 2:
-        cited += f"，另有 {len(excerpts) - 2} 个实现片段"
-    return cited
 
 
 def _mechanism_constraint_paragraph(item: Mapping) -> str:
@@ -701,61 +675,9 @@ def _flow_paths_paragraph(evidence: dict, paths: list[dict], units: list[dict]) 
     return f"本章选取 {len(shown)} 条代表性生产调用路径，中间跳与调用点见 {flows_ref}{tail}。"
 
 
-def _flow_units_paragraph(units: list[dict]) -> str:
-    if not units:
-        return ""
-    top = units[0]
-    anchor = top.get("declaration_anchor") or top["anchor"]
-    leaders = f"`{top['name']}`（`{anchor}`，{top['lines']:,} 行、{top['public_api']} 个公开入口）"
-    if len(units) > 1:
-        second = units[1]
-        leaders += (
-            f"、`{second['name']}`（{second['lines']:,} 行、{second['public_api']} 个公开入口）"
-        )
-    more = f"等 {len(units)} 个核心单元" if len(units) > 2 else ""
-    return f"核心单元为 {leaders}{more}。"
-
-
 def _chapter_tag(evidence: Mapping) -> str:
     cn = _int(evidence.get("chapter"))
     return f"第{cn}章" if cn else "本章"
-
-
-def _flow_dependencies_paragraph(dependencies: list[dict], evidence: dict) -> str:
-    external_rows = [row for row in dependencies if not row.get("internal")]
-    internal_rows = [row for row in dependencies if row.get("internal")]
-    counts = evidence.get("dependency_counts") or {}
-    external_total = int(counts.get("external", len(external_rows)))
-    internal_total = int(counts.get("internal", len(internal_rows)))
-    shared = evidence.get("dependencies_shared_with")
-    tag = _chapter_tag(evidence)
-    if shared:
-        sample = (
-            internal_rows[0] if internal_rows else (external_rows[0] if external_rows else None)
-        )
-        detail = (
-            f"；其中引用次数最高的是 `{sample['source']}` → `{sample['target']}`，"
-            f"{sample['target_role_label']}，{sample['weight']} 次"
-            if sample is not None
-            else ""
-        )
-        return (
-            f"{tag}的包级依赖范围与第{shared}章所列相同：项目内 {internal_total} 条、"
-            f"外部 {external_total} 条{detail}。"
-        )
-    if internal_rows:
-        top_dep = internal_rows[0]
-        return (
-            f"本章记录 {internal_total} 条项目内包依赖、{external_total} 条外部"
-            f"（标准库/第三方）引用；项目内引用次数最高的是 `{top_dep['source']}` → "
-            f"`{top_dep['target']}`（{top_dep['target_role_label']}，{top_dep['weight']} 次）。"
-        )
-    sample = external_rows[0] if external_rows else dependencies[0]
-    return (
-        f"本章记录 0 条项目内包依赖、{external_total} 条外部（标准库/第三方）引用"
-        f"（如 `{sample['source']}` → `{sample['target']}`，{sample['weight']} 次）；"
-        "外部导入只说明运行依赖，不构成项目内耦合。"
-    )
 
 
 def _flow_constraint_paragraph(invariants: list[dict], failures: list[dict]) -> str:

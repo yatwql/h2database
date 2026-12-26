@@ -7,7 +7,6 @@ entry/CLI chapters keep a balanced narrative-to-code ratio without dropping anch
 
 from __future__ import annotations
 
-import os
 import re
 from collections.abc import Mapping
 
@@ -335,7 +334,3 @@ def excerpt_subsections(
         cn, number, next_no, evidence, subheading_fn=mechanism_subheading, ctx=ctx
     )
     return out
-
-
-def rel_basename(rel: str) -> str:
-    return os.path.basename(rel)
