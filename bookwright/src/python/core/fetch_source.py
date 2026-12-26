@@ -67,12 +67,20 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--update", action="store_true", help="已存在时改为 fetch + checkout")
     parser.add_argument("--dry-run", action="store_true", help="只打印将执行的命令")
     parser.add_argument("--json", action="store_true", help="机器可读输出")
+    parser.add_argument(
+        "--if-configured",
+        action="store_true",
+        help="没有声明 [sources].repo 时静默退出 0（CI 预备源码树步骤用）",
+    )
     args = parser.parse_args(argv)
 
     cfg = _config.current()
     repo = args.repo or cfg.source_repo()
     ref = args.ref or cfg.source_ref()
     if not repo:
+        if args.if_configured:
+            print("no [sources].repo declared; source tree left as is")
+            return 0
         print("error: 没有配置 [sources].repo，也没有给 --repo")
         return 2
     target = args.dir or cfg.clone_target(repo)

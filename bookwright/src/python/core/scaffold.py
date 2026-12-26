@@ -532,6 +532,10 @@ jobs:
           cache: pip
           cache-dependency-path: {tool}/requirements-dev.txt
       - run: python -m pip install -r {tool}/requirements-dev.txt
+      - name: declared source tree
+        # A book whose source is a remote repo clones it here; a local-tree book is a no-op.
+        working-directory: {tool}
+        run: python src/python/core/fetch_source.py --if-configured
       - name: content gates
         working-directory: {tool}
         run: ./scripts/check-book.sh
