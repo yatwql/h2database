@@ -606,7 +606,7 @@ class ReaderSurfaceTemplateTest(SectionsCase):
         ctx = self.ctx(3, packages)
         ctx["cross"] = ("2", "核心")
         text = "\n".join(self.body._checklist_sections(3, packages, ctx, 4))
-        self.assertIn("失败入口 1 个", text)
+        self.assertIn("失败路径附录", text)
         self.assertIn("不变量记录为空", text)
         self.assertNotIn("各举一例", text)
 

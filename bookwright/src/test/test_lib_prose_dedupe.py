@@ -276,12 +276,193 @@ class StepChainDedupeTest(unittest.TestCase):
             "## 3.1 机制总览",
             "Commit 先调用 tx.root.rebalance，再调用 tx.root.spill，最后 tx.writeMeta 落盘。",
             "## 3.5.1 深读",
-            "提交路径先对 tx.root 调用 tx.root.rebalance，随后调用 tx.root.spill 与 tx.writeMeta。其余边界见附录。",
+            "提交路径先对 tx.root 调用 tx.root.rebalance，随后调用 tx.root.spill 与 tx.writeMeta。边界记录见附录。",
         ]
         out = mod.dedupe_step_chains(lines)
         text = "\n".join(out)
-        self.assertIn("其余边界见附录。", text)
+        self.assertIn("边界记录见附录。", text)
         self.assertNotIn("随后调用 tx.root.spill 与 tx.writeMeta", text)
+
+    def test_coordinate_carrying_step_chain_is_kept_in_later_section(self):
+        import importlib
+
+        mod = importlib.import_module("lib._prose_dedupe")
+        lines = [
+            "## 3.1 机制总览",
+            "Commit 依次经过 tx.root.rebalance、tx.root.spill 与 tx.writeMeta（tx.go:221）。",
+            "## 3.3.1 机制综述",
+            "Commit 依次经过 tx.root.rebalance、tx.root.spill 与 tx.writeMeta（tx.go:221）。",
+            "本节其余说明独立成句。",
+        ]
+        out = mod.dedupe_step_chains(lines)
+        text = "\n".join(out)
+        self.assertEqual(text.count("tx.go:221"), 2)
+        self.assertIn("本节其余说明独立成句。", text)
+
+    def test_two_symbol_step_sentence_is_kept_to_avoid_over_deletion(self):
+        import importlib
+
+        mod = importlib.import_module("lib._prose_dedupe")
+        lines = [
+            "## 3.1 机制总览",
+            "Commit 先调用 tx.root.rebalance 与 tx.writeMeta 完成收尾。",
+            "## 3.3.1 机制综述",
+            "提交路径经 tx.root.rebalance 与 tx.writeMeta 完成收尾。",
+            "本节其余说明独立成句。",
+        ]
+        out = mod.dedupe_step_chains(lines)
+        text = "\n".join(out)
+        self.assertEqual(text.count("tx.root.rebalance"), 2)
+        self.assertIn("本节其余说明独立成句。", text)
+
+    def test_fact_count_block_is_not_trimmed_when_it_repeats_a_step_chain(self):
+        import importlib
+
+        mod = importlib.import_module("lib._prose_dedupe")
+        lines = [
+            "## 3.1 机制总览",
+            "Commit 先调用 tx.root.rebalance 与 tx.writeMeta 完成收尾。",
+            "## 3.3.1 机制综述",
+            "完整见下表：提交路径经 tx.root.rebalance 与 tx.writeMeta 完成收尾。",
+        ]
+        out = mod.dedupe_step_chains(lines)
+        text = "\n".join(out)
+        self.assertEqual(text.count("tx.root.rebalance"), 2)
+        self.assertEqual(text.count("完整见下表"), 1)
+
+    def test_fact_clause_sentence_is_not_trimmed_when_it_repeats_a_step_chain(self):
+        import importlib
+
+        mod = importlib.import_module("lib._prose_dedupe")
+        lines = [
+            "## 3.1 机制总览",
+            "Commit 先调用 tx.root.rebalance 与 tx.writeMeta 完成收尾。",
+            "## 3.3.1 机制综述",
+            "状态变化写入 tx.root.rebalance 与 tx.writeMeta 之后收尾。",
+        ]
+        out = mod.dedupe_step_chains(lines)
+        text = "\n".join(out)
+        self.assertEqual(text.count("tx.root.rebalance"), 2)
+
+    def test_dependent_sentence_keeps_predecessor_when_step_chain_has_two_symbols(self):
+        import importlib
+
+        mod = importlib.import_module("lib._prose_dedupe")
+        lines = [
+            "## 3.1 机制总览",
+            "Commit 先调用 tx.root.rebalance 与 tx.writeMeta 完成收尾。",
+            "## 3.3.1 机制综述",
+            "提交路径经 tx.root.rebalance 与 tx.writeMeta 完成收尾。",
+            "从而确认这条提交链路与前一节一致。",
+        ]
+        out = mod.dedupe_step_chains(lines)
+        text = "\n".join(out)
+        self.assertEqual(text.count("tx.root.rebalance"), 2)
+        self.assertIn("从而确认", text)
+
+    def test_connective_or_pronoun_led_sentences_and_the_sentence_before_them_survive(self):
+        import importlib
+
+        mod = importlib.import_module("lib._prose_dedupe")
+        for lead in ("从而", "它", "因此"):
+            with self.subTest(lead=lead):
+                lines = [
+                    "## 3.1 机制总览",
+                    "Commit 先调用 tx.root.rebalance，再调用 tx.root.spill 与 tx.writeMeta。",
+                    "## 3.3.1 机制综述",
+                    "Commit 先调用 tx.root.rebalance，再调用 tx.root.spill 与 tx.writeMeta。",
+                    f"{lead}在 tx.root.rebalance、tx.root.spill 与 tx.writeMeta 各步保持一致。",
+                ]
+                out = mod.dedupe_step_chains(lines)
+                text = "\n".join(out)
+                self.assertEqual(text.count("Commit 先调用"), 2)
+                self.assertIn(lead, text)
+
+    def test_standalone_openers_do_not_protect_repeated_chains(self):
+        import importlib
+
+        mod = importlib.import_module("lib._prose_dedupe")
+        lines = [
+            "## 3.1 机制总览",
+            "Commit 先调用 tx.root.rebalance，再调用 tx.root.spill 与 tx.writeMeta。",
+            "## 3.3.1 机制综述",
+            "随后调用 tx.root.rebalance、tx.root.spill 与 tx.writeMeta 落盘。",
+            "失败时 tx.root.rebalance、tx.root.spill 与 tx.writeMeta 各步调用 tx.rollback。",
+            "边界记录见附录。",
+        ]
+        out = mod.dedupe_step_chains(lines)
+        text = "\n".join(out)
+        self.assertNotIn("随后调用", text)
+        self.assertNotIn("失败时", text)
+        self.assertIn("边界记录见附录。", text)
+
+    def test_block_level_step_set_drops_low_symbol_repeats_but_keeps_new_notes(self):
+        import importlib
+
+        mod = importlib.import_module("lib._prose_dedupe")
+        lines = [
+            "## 3.1 机制总览",
+            "Commit 依次调用 tx.root.rebalance、tx.root.spill 与 tx.writeMeta，最后 tx.close 收尾。",
+            "## 3.5.1 源码精读",
+            "随后 tx.root.rebalance 处理删除。",
+            "tx.root.spill 把数据写入脏页。",
+            "失败时 tx.writeMeta 写元页并 tx.close 清理。",
+            "增量说明补充单元字段与注释摘要。",
+        ]
+        out = mod.dedupe_step_chains(lines)
+        text = "\n".join(out)
+        self.assertNotIn("随后 tx.root.rebalance 处理删除", text)
+        self.assertNotIn("tx.root.spill 把数据写入脏页", text)
+        self.assertNotIn("失败时 tx.writeMeta", text)
+        self.assertIn("增量说明补充单元字段与注释摘要。", text)
+
+    def test_block_level_step_set_keeps_whole_block_when_every_sentence_repeats(self):
+        import importlib
+
+        mod = importlib.import_module("lib._prose_dedupe")
+        lines = [
+            "## 3.1 机制总览",
+            "Commit 依次调用 tx.root.rebalance、tx.root.spill、tx.writeMeta 与 tx.close。",
+            "## 3.5.1 源码精读",
+            "提交路径先经 tx.root.rebalance 与 tx.root.spill。",
+            "之后 tx.writeMeta 写元页并 tx.close 释放。",
+        ]
+        out = mod.dedupe_step_chains(lines)
+        text = "\n".join(out)
+        self.assertEqual(text.count("tx.root.rebalance"), 2)
+        self.assertEqual(text.count("tx.writeMeta"), 2)
+
+    def test_block_level_step_set_keeps_fact_count_block_whole(self):
+        import importlib
+
+        mod = importlib.import_module("lib._prose_dedupe")
+        lines = [
+            "## 3.1 机制总览",
+            "Commit 依次调用 tx.root.rebalance、tx.root.spill 与 tx.writeMeta。",
+            "## 3.5.2 核心机制事实",
+            "`Commit` 代价与边界：主干 3 步、分支 2 个、0 写入、无循环。",
+        ]
+        out = mod.dedupe_step_chains(lines)
+        text = "\n".join(out)
+        self.assertIn("代价与边界：主干 3 步、分支 2 个", text)
+
+    def test_block_level_step_set_keeps_coordinate_and_dependent_sentences(self):
+        import importlib
+
+        mod = importlib.import_module("lib._prose_dedupe")
+        lines = [
+            "## 3.1 机制总览",
+            "Commit 依次调用 tx.root.rebalance、tx.root.spill 与 tx.writeMeta。",
+            "## 3.5.1 源码精读",
+            "先把 tx.root.rebalance 处理删除（tx.go:156）。",
+            "它随后调用 tx.root.spill。",
+            "tx.writeMeta 写元页。",
+        ]
+        out = mod.dedupe_step_chains(lines)
+        text = "\n".join(out)
+        self.assertIn("tx.go:156", text)
+        self.assertIn("它随后调用 tx.root.spill。", text)
+        self.assertNotIn("tx.writeMeta 写元页。", text)
 
 
 class TermLineDedupeTest(unittest.TestCase):

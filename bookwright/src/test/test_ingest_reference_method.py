@@ -187,6 +187,8 @@ class ReferenceBriefTest(unittest.TestCase):
             "之首",
         ):
             self.assertNotIn(banned, text)
+        self.assertNotIn("共记录不变量", text)
+        self.assertNotIn("本节先给出", text)
 
 
 class MechanismFirstChapterTest(unittest.TestCase):

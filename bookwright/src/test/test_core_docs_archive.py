@@ -143,6 +143,16 @@ class ArchiveHelpersTest(unittest.TestCase):
         with self.assertRaises(self.mod.ArchiveError):
             self.mod.minor_of("7")
 
+    def test_the_default_date_is_beijing_time(self):
+        beijing = self.mod.BEIJING_TZ
+        fixed = self.mod.datetime.datetime(
+            2026, 12, 31, 23, 30, tzinfo=self.mod.datetime.timezone.utc
+        )
+        fake = mock.Mock()
+        fake.now.return_value = fixed.astimezone(beijing)
+        with mock.patch.object(self.mod.datetime, "datetime", fake):
+            self.assertEqual(self.mod.today_beijing(), "2027-01-01")
+
     def test_the_header_is_written_once_and_then_rewritten(self):
         once = self.mod.apply_header("正文\n", "0.1", "2026-11-22")
         self.assertIn("> 涵盖版本：0.1", once)

@@ -143,7 +143,8 @@ class LongformSectionsTest(unittest.TestCase):
         self.assertIn("org/example/core/Engine.java:8", flow_text)
         self.assertIn("`org.example.cli` → `org.example.core`", flow_text)
         self.assertIn("基础层", flow_text)
-        self.assertIn("不变量共 1 条", flow_text)
+        self.assertNotIn("不变量共 1 条", flow_text)
+        self.assertIn("不变量示例", flow_text)
         self.assertIn("checksum mismatch", flow_text)
         self.assertIn("**代表性调用路径**", flow_text)
         self.assertIn("**依赖协作关系**", flow_text)
@@ -154,7 +155,7 @@ class LongformSectionsTest(unittest.TestCase):
         self.assertIn("<!-- generated:tradeoffs-evidence -->", trade_tail)
         self.assertIn("`Engine`", trade_tail)
         self.assertIn("org/example/core/Engine.java:8", trade_tail)
-        self.assertIn("调用关联", trade_tail)
+        self.assertNotIn("调用关联见类型协作图", trade_tail)
         self.assertIn("checksum mismatch", trade_tail)
         self.assertLess(start, text.index("经典设计与权衡"))
         self.assertLess(text.index("经典设计与风险要点"), text.index("关键流程与协作机制"))
@@ -217,6 +218,7 @@ class LongformSectionsTest(unittest.TestCase):
             "不在此重复列举",
             "见不变量表",
             "见失败路径表",
+            "此处不再复述",
         ):
             self.assertNotIn(pointer, text)
         paths_sec = text[text.index("### 1.2.3 关键协作路径") : text.index("### 1.2.4")]
@@ -225,7 +227,9 @@ class LongformSectionsTest(unittest.TestCase):
         trade_start = text.index("### 1.4.3 权衡与约束要点")
         trade_end = text.find("\n## ", trade_start)
         trade_sec = text[trade_start : trade_end if trade_end >= 0 else len(text)]
-        self.assertIn("失败路径与不变量附录", trade_sec)
+        self.assertNotIn("此处不再复述", trade_sec)
+        self.assertNotIn("约束与失败清单", trade_sec)
+        self.assertIn("核心单元", trade_sec)
 
     def test_type_summary_is_quoted_once_in_the_type_table_without_pointer_stutter(self):
         packages = self.packages()
@@ -613,6 +617,105 @@ class CausalNarrativeTest(unittest.TestCase):
         self.assertIn("机制 `Commit`", flow)
         self.assertNotIn("步骤 1 调用", flow)
 
+    def test_flow_fallback_points_at_figure_and_fact_table_instead_of_restating_steps(self):
+        item = self._item()
+        evidence = {
+            "chapter": 3,
+            "mechanisms": [item],
+            "packages": [],
+            "units": [],
+            "paths": [],
+            "dependencies": [],
+            "invariants": [],
+            "failures": [],
+        }
+        flow = self.fallbacks.flows_fallback(evidence)
+        self.assertIn("机制 `Commit`", flow)
+        self.assertIn("§3.5.2", flow)
+        self.assertIn("图 3-3", flow)
+        self.assertNotIn("可证主干共", flow)
+        self.assertNotIn("条件/失败分支由", flow)
+
+    def test_invariant_failure_counts_are_disclosed_once_across_narratives(self):
+        evidence = {
+            "chapter": 2,
+            "mechanisms": [self._item()],
+            "packages": [],
+            "units": [],
+            "paths": [],
+            "dependencies": [],
+            "invariants": [
+                {"kind": "comment", "text": "first must hold", "anchor": "tx.go:1"},
+                {"kind": "comment", "text": "second must hold", "anchor": "tx.go:3"},
+            ],
+            "failures": [
+                {"type": "panic", "mode": "panic", "reason": "first failure", "anchor": "tx.go:4"},
+                {"type": "throw", "mode": "throw", "reason": "second failure", "anchor": "tx.go:5"},
+                {"type": "throw", "mode": "throw", "reason": "third failure", "anchor": "tx.go:6"},
+            ],
+        }
+        synthesis = self.fallbacks.synthesis_fallback(evidence)
+        flows = self.fallbacks.flows_fallback(evidence)
+        tradeoffs = self.fallbacks.tradeoffs_fallback(evidence)
+        overview = self.brief._overview_risks(
+            [
+                {
+                    "kind": "invariant",
+                    "anchor": "tx.go:1",
+                    "label": "注释",
+                    "text": "first must hold",
+                },
+                {
+                    "kind": "failure",
+                    "anchor": "tx.go:4",
+                    "label": "panic",
+                    "text": "first failure",
+                },
+            ]
+        )
+        combined = "\n\n".join([overview, synthesis, flows, tradeoffs])
+        self.assertEqual(combined.count("共记录不变量 2 条、失败入口 3 条"), 1)
+        self.assertIn("第2章共记录不变量 2 条、失败入口 3 条", synthesis)
+        for text in (overview, flows, tradeoffs):
+            self.assertNotIn("共记录不变量", text)
+        empty = self.fallbacks.synthesis_fallback(
+            {"chapter": 2, "invariants": [], "failures": [], "mechanisms": []}
+        )
+        self.assertNotIn("共记录不变量", empty)
+
+    def test_tradeoff_fallback_skips_template_meta_narration(self):
+        evidence = {
+            "chapter": 2,
+            "mechanisms": [self._item()],
+            "packages": [],
+            "units": [],
+            "paths": [],
+            "dependencies": [],
+            "invariants": [
+                {"kind": "comment", "text": "pending must drain before flush", "anchor": "tx.go:1"}
+            ],
+            "failures": [],
+            "rationales": [
+                {
+                    "kind": "comment",
+                    "text": "This will overestimate the size but not underestimate it (which would be bad).",
+                    "rel": "engine.go",
+                    "line": 24,
+                    "anchor": "engine.go:24",
+                }
+            ],
+        }
+        narrative = self.fallbacks.tradeoffs_fallback(evidence)
+        self.assertIn("可证主干", narrative)
+        self.assertIn("取舍结论", narrative)
+        for phrase in (
+            "以下先按机制主干",
+            "以下按结论与理由",
+            "归纳设计依据",
+            "归纳源码注释写明的设计取向",
+        ):
+            self.assertNotIn(phrase, narrative)
+
     def test_invariant_motivation_explains_the_constraint(self):
         item = self._item()
         reason = self.rationale.invariant_motivation(item["invariants"])
@@ -855,6 +958,7 @@ class CausalNarrativeTest(unittest.TestCase):
         self.assertNotIn("约束→取舍→代价", narrative)
         self.assertIn("约束与失败边界", narrative)
         self.assertNotIn("约束侧记录", narrative)
+        self.assertNotIn("共记录不变量", narrative)
         self.assertNotIn("IMPORTANT", narrative)
 
     def test_long_invariant_text_is_not_clipped_to_its_label(self):
@@ -975,7 +1079,10 @@ class RationaleBulletTest(unittest.TestCase):
 
         evidence = {
             "invariants": [
-                {"anchor": "tx.go:20", "text": "IMPORTANT: You must commit or rollback transactions."}
+                {
+                    "anchor": "tx.go:20",
+                    "text": "IMPORTANT: You must commit or rollback transactions.",
+                }
             ],
             "rationales": [
                 {"anchor": "tx.go:174", "text": "This will overestimate the size of the freelist."}
@@ -984,7 +1091,8 @@ class RationaleBulletTest(unittest.TestCase):
         joined = "\n".join(design_bullets._tradeoff_bullets(evidence))
         self.assertIn("tx.go:174", joined)
         self.assertIn("overestimate the size of the freelist", joined)
-        self.assertIn("失败路径与不变量附录", joined)
+        self.assertNotIn("此处不再复述", joined)
+        self.assertNotIn("约束与失败清单", joined)
 
 
 class DraftCoordinateTrimTest(unittest.TestCase):

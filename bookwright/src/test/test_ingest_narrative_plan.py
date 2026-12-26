@@ -16,6 +16,7 @@ _fixture.ensure_tools_path()
 narrative_plan = importlib.import_module("ingest.narrative_plan")
 narrative_figures = importlib.import_module("ingest.narrative_figures")
 figurequality = importlib.import_module("lib.figurequality")
+prereq = importlib.import_module("lib._prereq")
 
 
 def _packages() -> dict:
@@ -167,6 +168,19 @@ class NarrativePlanTest(unittest.TestCase):
         self.assertEqual([node["id"] for node in layers["nodes"]], ["pkg:core"])
         self.assertEqual(layers["edges"], [])
         self.assertTrue(all(node["kind"] == "package" for node in layers["nodes"]))
+
+    def test_single_package_single_file_layers_keep_dependency_context(self):
+        packages = _packages()
+        info = packages["core"]
+        info["files"] = 1
+        info["key_classes"] = [info["key_classes"][0]]
+        info["reverse_dependencies"] = ["cli/tool"]
+        info["depends_on"] = {"os": 3, "fmt": 1}
+        plan = narrative_plan.build_narrative_plan({"core": info})
+        self.assertEqual(plan["diagram_kinds"], ["layers", "structure", "flow"])
+        fig = narrative_figures.architecture_figure({"core": info}, width=90)
+        self.assertTrue(fig.has_data)
+        self.assertIn("外部依赖", "\n".join(fig.ascii))
 
     def test_single_package_layers_add_inbound_nodes_and_internal_groups(self):
         packages = _packages()
@@ -510,6 +524,204 @@ class NarrativeFiguresTest(unittest.TestCase):
         self.assertIn("engine.go:40", flow_text)
         self.assertIn("入口：Commit", flow_text)
 
+    def test_structure_references_classify_by_declared_field_types_not_call_labels(self):
+        diagram = {
+            "title": "核心类型与协作关系",
+            "caption": "梳理核心类型与协作关系",
+            "nodes": [
+                {
+                    "id": "type:demo:Tx",
+                    "label": "Tx",
+                    "kind": "type",
+                    "group": "demo",
+                    "detail": "100 行 · 1 个公开入口",
+                    "anchor": "tx.go:10",
+                },
+                {
+                    "id": "type:demo:DB",
+                    "label": "DB",
+                    "kind": "type",
+                    "group": "demo",
+                    "detail": "字段 `db` 的类型引用",
+                    "anchor": "tx.go:12",
+                    "reference": True,
+                },
+                {
+                    "id": "type:demo:freelist",
+                    "label": "freelist",
+                    "kind": "type",
+                    "group": "demo",
+                    "detail": "方法调用协作者",
+                    "anchor": "tx.go:386",
+                    "reference": True,
+                },
+                {
+                    "id": "type:demo:helper",
+                    "label": "helper",
+                    "kind": "type",
+                    "group": "demo",
+                    "detail": "方法调用协作者",
+                    "anchor": "tx.go:50",
+                    "reference": True,
+                },
+            ],
+            "edges": [
+                {
+                    "from": "type:demo:Tx",
+                    "to": "type:demo:DB",
+                    "kind": "field",
+                    "label": "字段 db",
+                    "anchor": "tx.go:12",
+                },
+                {
+                    "from": "type:demo:Tx",
+                    "to": "type:demo:freelist",
+                    "kind": "calls",
+                    "label": "方法调用",
+                    "anchor": "tx.go:386",
+                },
+                {
+                    "from": "type:demo:Tx",
+                    "to": "type:demo:helper",
+                    "kind": "calls",
+                    "label": "方法调用",
+                    "anchor": "tx.go:50",
+                },
+            ],
+            "legend": ["分组为所属包"],
+            "evidence": ["tx.go:386"],
+        }
+        packages = {
+            "demo": {
+                "key_classes": [
+                    {"name": "Tx", "fields": [{"name": "db", "type": "*DB", "line": 12}]}
+                ]
+            }
+        }
+        inventory = {
+            "packages": {
+                "demo": {
+                    "classes": [
+                        {"name": "Tx", "fields": [{"name": "db", "type": "*DB", "line": 12}]},
+                        {
+                            "name": "DB",
+                            "fields": [{"name": "freelist", "type": "*freelist", "line": 20}],
+                        },
+                        {"name": "freelist", "fields": []},
+                        {"name": "helper", "fields": []},
+                    ]
+                }
+            }
+        }
+        with mock.patch.object(prereq, "inventory", return_value=inventory):
+            fig = narrative_figures._render_structure(diagram, 120, packages)
+        block = "\n".join(fig.ascii)
+        field_section = block.split("字段引用类型：", 1)[1].split("方法引用类型：", 1)[0]
+        method_section = block.split("方法引用类型：", 1)[1].split("类型协作", 1)[0]
+        self.assertIn("DB", field_section)
+        self.assertNotIn("freelist", field_section)
+        self.assertIn("freelist", method_section)
+        self.assertIn("helper", method_section)
+
+    def test_structure_field_references_are_direct_fields_without_closure(self):
+        diagram = {
+            "title": "核心类型与协作关系",
+            "caption": "梳理核心类型与协作关系",
+            "nodes": [
+                {
+                    "id": "type:demo:Tx",
+                    "label": "Tx",
+                    "kind": "type",
+                    "group": "demo",
+                    "detail": "100 行 · 1 个公开入口",
+                    "anchor": "tx.go:24",
+                },
+                {
+                    "id": "type:demo:DB",
+                    "label": "DB",
+                    "kind": "type",
+                    "group": "demo",
+                    "detail": "字段 `db` 的类型引用",
+                    "anchor": "tx.go:27",
+                    "reference": True,
+                },
+                {
+                    "id": "type:demo:freelist",
+                    "label": "freelist",
+                    "kind": "type",
+                    "group": "demo",
+                    "detail": "方法调用协作者",
+                    "anchor": "tx.go:386",
+                    "reference": True,
+                },
+            ],
+            "edges": [
+                {
+                    "from": "type:demo:Tx",
+                    "to": "type:demo:DB",
+                    "kind": "field",
+                    "label": "字段 db",
+                    "anchor": "tx.go:27",
+                },
+                {
+                    "from": "type:demo:Tx",
+                    "to": "type:demo:freelist",
+                    "kind": "calls",
+                    "label": "方法调用",
+                    "anchor": "tx.go:386",
+                },
+            ],
+            "legend": ["分组为所属包"],
+            "evidence": ["tx.go:386"],
+        }
+        tx_fields = [
+            {"name": "writable", "type": "bool", "line": 25},
+            {"name": "db", "type": "*DB", "line": 27},
+            {"name": "meta", "type": "*meta", "line": 28},
+            {"name": "root", "type": "Bucket", "line": 29},
+            {"name": "pages", "type": "map[pgid]*page", "line": 30},
+            {"name": "stats", "type": "TxStats", "line": 31},
+            {"name": "commitHandlers", "type": "[]func()", "line": 32},
+        ]
+        packages = {"demo": {"key_classes": [{"name": "Tx", "rel": "tx.go", "fields": tx_fields}]}}
+        inventory = {
+            "packages": {
+                "demo": {
+                    "classes": [
+                        {"name": "Tx", "rel": "tx.go", "fields": tx_fields},
+                        {
+                            "name": "DB",
+                            "rel": "db.go",
+                            "fields": [{"name": "freelist", "type": "*freelist", "line": 20}],
+                        },
+                        {"name": "meta", "rel": "db.go", "fields": []},
+                        {"name": "Bucket", "rel": "bucket.go", "fields": []},
+                        {"name": "page", "rel": "page.go", "fields": []},
+                        {"name": "pgid", "rel": "page.go", "fields": []},
+                        {"name": "TxStats", "rel": "tx.go", "fields": []},
+                        {"name": "freelist", "rel": "freelist.go", "fields": []},
+                    ]
+                }
+            }
+        }
+        with mock.patch.object(prereq, "inventory", return_value=inventory):
+            fig = narrative_figures._render_structure(diagram, 120, packages)
+        block = "\n".join(fig.ascii)
+        field_section = block.split("字段引用类型：", 1)[1].split("方法引用类型：", 1)[0]
+        method_section = block.split("方法引用类型：", 1)[1].split("类型协作", 1)[0]
+        for expected in (
+            "db: *DB（tx.go:27）",
+            "meta: *meta（tx.go:28）",
+            "root: Bucket（tx.go:29）",
+            "pages: map[pgid]*page（tx.go:30）",
+            "stats: TxStats（tx.go:31）",
+            "commitHandlers: []func()（tx.go:32）",
+        ):
+            self.assertIn(expected, field_section)
+        self.assertNotIn("writable", field_section)
+        self.assertNotIn("freelist", field_section)
+        self.assertIn("freelist", method_section)
+
     def test_layers_show_file_and_unit_layering_beyond_the_package_box(self):
         packages = {"core": _packages()["core"]}
         layers = narrative_figures.architecture_figure(packages, width=90)
@@ -522,6 +734,27 @@ class NarrativeFiguresTest(unittest.TestCase):
         self.assertIn("90 行 · 3 个公开入口", structure_text)
         self.assertIn("State", structure_text)
         self.assertIn("engine.go:10", structure_text)
+
+    def test_single_file_layers_split_core_types_and_show_external_dependencies(self):
+        packages = _packages()
+        info = packages["core"]
+        info["files"] = 1
+        info["reverse_dependencies"] = ["cli/tool"]
+        info["depends_on"] = {"os": 3, "fmt": 1}
+        info["key_classes"] = [
+            {**info["key_classes"][0], "rel": "engine.go"},
+            {**info["key_classes"][1], "rel": "engine.go"},
+        ]
+        layers = narrative_figures.architecture_figure(
+            {"core": info}, width=100, include_external=False
+        )
+        text = "\n".join(layers.ascii)
+        self.assertIn("核心类型（engine.go · 2 个单元", text)
+        self.assertIn("Engine", text)
+        self.assertIn("State", text)
+        self.assertIn("外部依赖（引用次数）：os（3）、fmt（1）", text)
+        self.assertNotIn("外部依赖见前文章节图示", text)
+        self.assertIn("cli/tool ──入向──▶ core", text)
 
     def test_walkthrough_excerpt_prefers_the_most_substantial_public_method(self):
         design = _fixture.load_module(_fixture.BOOK_ROOT, "design_sections")
@@ -668,16 +901,26 @@ class NarrativeFiguresTest(unittest.TestCase):
         diagram = narrative_plan._flow_diagram(item)
         assert diagram is not None
         page = next(node for node in diagram["nodes"] if node["label"] == "tx.db.page")
-        # Arguments evaluate before the call and never take a sequential step number.
-        self.assertEqual(page["detail"], "实参求值")
-        edge = next(edge for edge in diagram["edges"] if edge["to"] == page["id"])
-        self.assertEqual(edge["label"], "实参求值")
         free = next(node for node in diagram["nodes"] if node["label"] == "tx.db.freelist.free")
+        # Argument evaluation is a step note, never a main-path node or edge.
+        self.assertEqual(page["kind"], "argument")
+        self.assertEqual(page["detail"], "实参求值")
+        self.assertEqual(page["for"], free["id"])
+        self.assertFalse(any(edge["to"] == page["id"] for edge in diagram["edges"]))
         self.assertEqual(free["detail"], "第 1 步")
         self.assertLess(
             [node["id"] for node in diagram["nodes"]].index(page["id"]),
             [node["id"] for node in diagram["nodes"]].index(free["id"]),
         )
+        self.assertEqual(
+            [node["label"] for node in diagram["nodes"] if node["kind"] == "main"],
+            ["tx.db.freelist.free"],
+        )
+        fig = narrative_figures._render_flow(diagram, 90)
+        text = "\n".join(fig.ascii)
+        self.assertIn("步骤注记：实参求值 tx.db.page", text)
+        self.assertNotIn("▼ [实参求值]", text)
+        self.assertEqual(fig.stats["steps"], 1)
         loop_nodes = [node["label"] for node in diagram["nodes"] if node["kind"] == "loop"]
         self.assertIn("fn", loop_nodes)
         conditional = [node["label"] for node in diagram["nodes"] if node["kind"] == "conditional"]

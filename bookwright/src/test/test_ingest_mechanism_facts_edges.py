@@ -798,11 +798,64 @@ class MechanismFactContractRegressionTest(unittest.TestCase):
                 ]
             }
         )
-        order = next(detail for _label, _anchor, kind, detail in rows if kind == "源码顺序")
+        order = next(detail for _label, _anchor, _kind, detail in rows if "源码顺序：" in detail)
         self.assertIn("[实参求值] `tx.db.page`", order)
         self.assertIn("[主干] `tx.db.freelist.free`", order)
         self.assertIn("[实参求值] `tx.db.freelist.size`", order)
         self.assertNotIn("[清理] `tx.db.freelist.free`", order)
+
+    def test_mechanism_fact_cells_break_lines_and_keep_one_table_header(self):
+        dossier = importlib.import_module("ingest.mechanism_dossier")
+        fallbacks = importlib.import_module("ingest.design_fallbacks")
+        facts = importlib.import_module("ingest.mechanism_facts")
+        defects = importlib.import_module("lib.chapter_defects")
+        mdutil = importlib.import_module("lib._mdutil")
+        mechanisms = []
+        for index in range(12):
+            body = (
+                f"func (m *M{index}) Run() error {{\n"
+                "  if m.ready > 0 {\n"
+                "    m.flush()\n"
+                "  }\n"
+                "  if err != nil {\n"
+                "    m.rollback()\n"
+                "    return err\n"
+                "  }\n"
+                "  m.write()\n"
+                "  return nil\n"
+                "}\n"
+            )
+            analysis = dossier.analyze_body(body, f"m{index}.go:10")
+            mechanisms.append(
+                {
+                    "entry": f"M{index}.Run",
+                    "entry_anchor": f"m{index}.go:10",
+                    "body_analysis": analysis,
+                }
+            )
+        evidence = {"mechanisms": mechanisms}
+        rows = facts.core_evidence_rows(evidence)
+        self.assertEqual(len(rows), len(mechanisms))
+        self.assertEqual([row[0] for row in rows], [f"M{i}.Run" for i in range(12)])
+        self.assertEqual(len(rows), len(set(rows)))
+        first_detail = rows[0][3]
+        self.assertIn("<br>", first_detail)
+        self.assertGreaterEqual(first_detail.count("<br>"), 4)
+        write_checks = fallbacks.write_checks
+        with mock.patch.object(write_checks, "table_row_budget", return_value=20):
+            section = "\n".join(fallbacks.core_mechanism_section(1, 5, evidence))
+        self.assertEqual(section.count("| 机制 | 坐标 | 事实 |"), 1)
+        fact_lines = [
+            line for line in section.splitlines() if line.startswith("|") and "M0.Run" in line
+        ]
+        self.assertEqual(len(fact_lines), 1)
+        self.assertEqual(len(mdutil.table_cells(fact_lines[0])), 3)
+        self.assertEqual(
+            defects.branch_count_mismatches(
+                "`M0.Run` 代价与边界：主干 1 步、分支 2 个、0 写入、无循环。\n\n" + section
+            ),
+            0,
+        )
 
     def test_comment_note_anchor_points_at_the_comment_line(self):
         dossier = importlib.import_module("ingest.mechanism_dossier")

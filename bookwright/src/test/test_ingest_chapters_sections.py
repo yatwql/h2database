@@ -103,6 +103,35 @@ class PackageMapTest(SectionsCase):
         self.assertNotIn("本章覆盖 1 个包、80 行；", text)
         self.assertIn("规模上", text)
 
+    def test_summary_converges_scale_numbers_to_declaration_sections(self):
+        packages = {"org.example": package(80)}
+        lines = self.body._summary_sections(2, packages, self.ctx(2, packages), 4)
+        summary = "\n".join(lines).split("## 2.5 ", 1)[0]
+        types_ref = self.body.reference_brief.section_ref("core_types", 2)
+        api_ref = self.body.reference_brief.section_ref("api_coords", 2)
+        self.assertIn(types_ref, summary)
+        self.assertIn(api_ref, summary)
+        self.assertNotIn("80 行", summary)
+        self.assertNotIn("个公开入口", summary)
+        for ungrounded in ("设计上", "代价", "维护一致性"):
+            self.assertNotIn(ungrounded, summary)
+
+    def test_template_padding_is_grounded_and_never_repeats_rounds(self):
+        packages = {"org.example": package(80)}
+        ctx = self.ctx(1, packages)
+        ctx["cross"] = ("2", "核心")
+        with mock.patch.object(
+            self.body,
+            "_generation",
+            return_value={"checklist_items": 9, "exercises_per_chapter": 9},
+        ):
+            checklist = "\n".join(self.body._checklist_sections(1, packages, ctx, 4))
+            exercises = "\n".join(self.body.exercise_block(1, list(packages.items())))
+        for text in (checklist, exercises):
+            self.assertNotIn("复查第", text)
+            self.assertNotIn("轮）", text)
+            self.assertNotIn("第1个入口", text)
+
     def test_a_package_without_key_classes_gets_no_type_table(self):
         packages = {
             "org.example.rich": package(300, classes=2),
@@ -673,6 +702,47 @@ class RiskSectionTest(SectionsCase):
 
         rows = mod.path_rows([("a", {"paths": [chain("DbException.get"), chain("Utils.fill")]})])
         self.assertEqual(rows, [])
+
+    def test_intermediate_site_comes_from_the_call_step_not_the_sink(self):
+        mod = _fixture.load_module(self.root, "risk_sections")
+        rows = mod.path_rows(
+            [
+                (
+                    "a",
+                    {
+                        "paths": [
+                            {
+                                "entry": "check",
+                                "entry_rel": "tx.go",
+                                "entry_line": 383,
+                                "sink": "freelist.free_count",
+                                "sink_rel": "freelist.go",
+                                "sink_line": 41,
+                                "hops": 2,
+                                "steps": [
+                                    {
+                                        "call": "freelist.count",
+                                        "rel": "tx.go",
+                                        "line": 386,
+                                        "decl_rel": "freelist.go",
+                                        "decl_line": 36,
+                                    },
+                                    {
+                                        "call": "freelist.free_count",
+                                        "rel": "freelist.go",
+                                        "line": 37,
+                                        "decl_rel": "freelist.go",
+                                        "decl_line": 41,
+                                    },
+                                ],
+                                "broken_at": "",
+                            }
+                        ]
+                    },
+                )
+            ]
+        )
+        self.assertEqual(rows[0][5], "`freelist.count`（`tx.go:386`）")
 
     def test_the_same_entry_to_sink_is_one_row(self):
         mod = _fixture.load_module(self.root, "risk_sections")

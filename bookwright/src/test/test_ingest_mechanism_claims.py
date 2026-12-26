@@ -211,6 +211,122 @@ class MechanismClaimTest(unittest.TestCase):
         self.assertIn("哪些路径被调用", joined_with_path)
 
 
+class SameFileUnitShareTest(unittest.TestCase):
+    """File-level share uses one line basis and names the units it compares."""
+
+    def tx_info(self) -> tuple[dict, dict]:
+        tx = {
+            "name": "Tx",
+            "kind": "type",
+            "lines": 517,
+            "api": ["Commit"],
+            "api_lines": {"Commit": 144},
+            "rel": "tx.go",
+            "line": 24,
+        }
+        stats = {
+            "name": "TxStats",
+            "kind": "type",
+            "lines": 55,
+            "api": ["Sub"],
+            "api_lines": {"Sub": 671},
+            "rel": "tx.go",
+            "line": 627,
+        }
+        txid = {
+            "name": "txid",
+            "kind": "type",
+            "lines": 1,
+            "api": [],
+            "api_lines": {},
+            "rel": "tx.go",
+            "line": 14,
+        }
+        info = {
+            "key_classes": [tx, stats, txid],
+            "file_lines": {"tx.go": 686},
+            "paths": [],
+            "failures": [],
+            "invariants": [],
+        }
+        return info, tx
+
+    def test_exercise_points_to_declaration_scale_without_repeating_numbers(self) -> None:
+        info, _tx = self.tx_info()
+        rows = chapter_sections._pg_exercises("bolt", info, "Tx", 517, "§3.8", "§3.7")
+        stem = rows[0][0]
+        self.assertIn("§3.7", stem)
+        self.assertIn("`TxStats`", stem)
+        self.assertIn("`txid`", stem)
+        for repeated in ("517", "573", "90%", "55 行", "1 行", "686"):
+            self.assertNotIn(repeated, stem)
+        self.assertNotIn("其余实现", stem)
+
+    def test_single_unit_file_does_not_ask_about_other_implementations(self) -> None:
+        info, tx = self.tx_info()
+        solo = {**info, "key_classes": [tx]}
+        rows = chapter_sections._pg_exercises("bolt", solo, "Tx", 517, "§3.8", "§3.7")
+        self.assertFalse(any("其余实现" in row[0] for row in rows))
+        ctx = {
+            "top_pkg": "bolt",
+            "top_info": solo,
+            "big": tx,
+            "pkgs_sorted": [("bolt", solo)],
+        }
+        items = chapter_sections._checklist_tail(
+            3,
+            ctx,
+            "bolt",
+            solo,
+            tx,
+            "Tx",
+            [tx],
+            "同章其余单元",
+            "公开入口",
+            "tx.go",
+            686,
+            None,
+            [],
+            [],
+            "§3.8",
+            "§3.7",
+        )
+        self.assertIn("只列出它这一个抽取单元", items[0])
+        self.assertNotIn("其余实现", items[0])
+
+    def test_checklist_names_same_file_siblings_instead_of_other_implementations(self) -> None:
+        info, tx = self.tx_info()
+        ctx = {
+            "top_pkg": "bolt",
+            "top_info": info,
+            "big": tx,
+            "pkgs_sorted": [("bolt", info)],
+        }
+        items = chapter_sections._checklist_tail(
+            3,
+            ctx,
+            "bolt",
+            info,
+            tx,
+            "Tx",
+            info["key_classes"],
+            "`TxStats`、`txid`",
+            "公开入口",
+            "tx.go",
+            686,
+            None,
+            [],
+            [],
+            "§3.8",
+            "§3.7",
+        )
+        self.assertIn("`TxStats`", items[0])
+        self.assertIn("`txid`", items[0])
+        self.assertNotIn("其余实现", items[0])
+        for repeated in ("517", "55 行", "1 行", "686", "23 个生产文件"):
+            self.assertNotIn(repeated, items[0])
+
+
 class CountOwnershipRegressionTest(unittest.TestCase):
     """Shared counts and cross-unit attribution render the same numbers everywhere."""
 

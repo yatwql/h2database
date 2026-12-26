@@ -312,7 +312,9 @@ class ProseContractTest(FixtureCase):
 
     def test_a_sentence_with_one_missing_closing_bracket_is_repaired(self):
         contract = self.module("_llm_contract")
-        text = "落盘：tx.db.freelist.free(tx.meta.txid, tx.allocate((size / pageSize) + 1) 申请新页。"
+        text = (
+            "落盘：tx.db.freelist.free(tx.meta.txid, tx.allocate((size / pageSize) + 1) 申请新页。"
+        )
         repaired = contract.repair_call_brackets(text)
         self.assertTrue(contract.balanced_text(repaired))
         self.assertTrue(repaired.endswith("申请新页)。"))
@@ -573,6 +575,27 @@ class EvidenceFaithfulnessTest(FixtureCase):
         prose = "本章通过 MVCC 组织并发读，坐标 db.go:150。" + "说明" * 25
         self.assertFalse(
             [p for p in contract.check("summary", prose, grounded) if "architectural concept" in p]
+        )
+
+    def test_summary_tradeoff_claims_require_their_own_coordinate(self):
+        contract = self.module("_llm_contract")
+        facts = {
+            "symbols": "Tx、TxStats、txid",
+            "anchors": "tx.go:24",
+            "excerpts": "type Tx struct { stats TxStats }",
+        }
+        invented = (
+            "本章以 Tx 与 TxStats 为基础支撑。设计上以轻量结构承载职责，"
+            "代价是统计与标识能力需由调用方按需组合使用。"
+        )
+        problems = contract.check("summary", invented, facts)
+        self.assertTrue(any("trade-off" in p for p in problems), problems)
+        grounded = (
+            "本章以 Tx 与 TxStats 为基础支撑，代价是统计归并由调用方触发，见 tx.go:24。"
+            + "说明" * 25
+        )
+        self.assertFalse(
+            [p for p in contract.check("summary", grounded, facts) if "trade-off" in p]
         )
 
     def test_citations_accept_grounded_qualified_symbols_and_excerpt_coordinates(self):
