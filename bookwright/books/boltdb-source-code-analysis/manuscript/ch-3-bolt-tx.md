@@ -1,14 +1,13 @@
 # 第3章 bolt｜Tx、TxStats：基础支撑
 
-> **本章导读**：本章解释 bolt 包中 Tx 与 TxStats 如何为事务提供基础支撑：Tx 承载事务状态与统计信息。TxStats 汇总事务执行期间的计数。阅读时需关注数据与控制流如何经由 Tx 的字段与方法流转。
-> 以及这些结构在并发与生命周期上的约束与设计取舍。
+> **本章导读**：第3章围绕《bolt｜Tx、TxStats：基础支撑》的机制与边界展开。覆盖 1 个包中的 3 个核心单元（1 个文件、573 行）；读完应能说清主要机制如何调用、边界在哪里。
 
 > **术语参考**: 第3章涉及的专业术语详见书末[术语表](back/glossary.md)。
 
 > **学习目标**:
 > - 说清第3章 `bolt` 中本章 3 个单元的职责边界（1 个文件、573 行实现）
-> - 说清第3章 `Tx` 的入口与它在 `bolt` 里的位置
-> - 说清第3章 `TxStats` 的入口与它在 `bolt` 里的位置
+> - 说清第3章 `Tx` 的 19 个公开入口（517 行实现）与它在 `bolt` 里的位置
+> - 说清第3章 `TxStats` 的 1 个公开入口（55 行实现）与它在 `bolt` 里的位置
 
 先从 `bolt` 的 `Tx` 入口看起：
 
@@ -23,38 +22,29 @@ func (tx *Tx) ID() int {
 
 第3章先按机制解释 1 个包（bolt）的职责与数据、控制流，再给出不变量、风险与设计取舍；包表、类型表与入口坐标作为支撑附录列在后面。
 
-在 bolt 包中，Tx（tx.go:24）与 TxStats（tx.go:627）构成事务执行与统计的基础支撑。txid（tx.go:14）作为事务标识类型贯穿其中。事务初始化由 Tx.init（tx.go:44）完成：
-它先令 tx.db = db（tx.go:45）、tx.pages = nil（tx.go:46），再以 tx.meta = &meta{}（tx.go:49）并调用 db.meta（tx.go:50）的拷贝把元数据复制进事务；
-随后 tx.root = newBucket(tx)与 tx.root.bucket = &bucket{}建立根桶；当 tx.writable 成立时。它为可写事务分配页缓存并执行 tx.meta.txid += txid(1)。
+第3章《bolt｜Tx、TxStats：基础支撑》围绕 1 个包中的 3 个核心单元（1 个文件、573 行）展开。从组件职责看，`bolt` 属基础层（被项目内包依赖 1 处）。
+承载状态的核心类型包括 `Tx`（`tx.go:24`，517 行、19 个公开入口）；共 9 个字段，如 `writable`: bool、`managed`: bool、`db`: *DB、`meta`: *meta、
+`root`: Bucket、`pages`: map[pgid]*page；`TxStats`（`tx.go:627`，55 行、1 个公开入口）；共 12 个字段，如 `PageCount`: int、`PageAlloc`: int、
+`CursorCount`: int、`NodeCount`: int、`NodeDeref`: int、`Rebalance`: int；
 
-Tx.OnCommit 通过 tx.commitHandlers = append(tx.commitHandlers, fn)登记提交后回调。
-核心机制 Tx.Commit 以断言 _assert(!tx.managed, "managed tx commit not allowed")开场，若 tx.db == nil 返回 ErrTxClosed，
-若 !tx.writable 返回 ErrTxNotWritable。提交主干先调用 tx.root.rebalance。
-仅在 tx.stats.Rebalance > 0 时累加 tx.stats.RebalanceTime += time.Since(startTime)；
+`txid`（`tx.go:14`，1 行、0 个公开入口），是 1 行的包内类型声明（0 个公开方法）；txid 作为字段与参数引用的内部类型，不构成对外 API 入口。
 
-接着 tx.root.spill 失败即调用 tx.rollback 并返回错误。成功后累加 tx.stats.SpillTime += time.Since(startTime)。
-随后写入 tx.meta.root.root = tx.root.root。记录 opgid，通过 tx.db.freelist.free 释放旧 freelist 页并以 tx.allocate 分配新页。失败则 tx.rollback；
-tx.db.freelist.write 失败同样回滚。成功则置 tx.meta.freelist = p.id。若 tx.meta.pgid > opgid 则调用 tx.db.grow。其错误触发 tx.rollback。
+第3章口径：可解析路径指源码清单记录的入口→落点调用路径；同簇入口指同一机制聚合的入口；跳指跨函数调用边数；主干指入口顶层语句的调用步骤（实参求值单列）；分支指条件头与失败分支；落点指路径终点。
 
-脏页由 tx.write 落盘，失败回滚；在 tx.db.StrictMode 成立时调用 tx.Check 收集错误，
-若 len(errs) > 0 则 panic("check fail: " + strings.Join(errs, "\n"))。最后 tx.writeMeta 失败即 tx.rollback。
-成功后累加 tx.stats.WriteTime += time.Since(startTime)，再以 tx.close 收尾并依次执行 commitHandlers。回滚路径 Tx.Rollback 经 Tx.rollback 实现：
-若 tx.db == nil 直接返回；可写事务下调用 tx.db.freelist.rollback 并以 tx.db.freelist.reload 重载。随后 tx.close。Tx.close 在 tx.db == nil 时返回；
+数据与控制流沿机制档案展开：机制 `Commit`（`tx.go:144`）聚合 63 条可解析路径与 23 个同簇入口。可证主干共 8 步，从 `tx.root.rebalance` 起依次推进。
+末步 `tx.close`（tx.go:228） 为收束调用，位于所有写入之后。源码注释给出的阶段理由是：
+`rebalance`（`tx.go:154`）「Rebalance nodes which have had deletions.」；`spill`（`tx.go:161`）「spill data onto dirty pages.」；
+`free`（`tx.go:174`）「Free the freelist and allocate new pages for it.」；`write`（`tx.go:196`）「Write dirty pages to disk.」；
 
-可写分支采集 free_count、pending_count、size（tx.go:266–tx.go:268）。置 tx.db.rwtx = nil 并 tx.db.rwlock.Unlock。
-在 statlock 保护下写入 FreePageN、PendingPageN、FreeAlloc、FreelistInuse 并调用 tx.db.stats.TxStats.add；只读分支调用 tx.db.removeTx；
-最终清空 tx.db、tx.meta、tx.root、tx.pages（tx.go:287–tx.go:290）。页分配 Tx.allocate 调用 tx.db.allocate。失败返回，成功则 tx.pages[p.id] = p、
-tx.stats.PageCount ++、tx.stats.PageAlloc += count * tx.db.pageSize。
+`writeMeta`（`tx.go:220`）「Write meta to disk.」；`close`（`tx.go:227`）「Finalize the transaction.」。条件阶段（仅条件成立时执行）不计入主干：
+`tx.db.grow`（`tx.go:190` 条件 `tx.meta.pgid > opgid`）、`tx.Check`（`tx.go:206` 条件 `tx.db.StrictMode`）。
+期间写入 `tx.stats.RebalanceTime` 等 5 处状态（tx.go:158）。条件/失败分支由 `tx.rollback`（`tx.go:164`，条件 `err != nil`）、
+`tx.rollback`（`tx.go:179`，条件 `err != nil`） 等承接，不并入主干序列。失败分支 `tx.go:164`（共 6 处）在返回前调用 `tx.rollback`。
 
-Tx.write 重置 tx.pages = make(map[pgid]*page)、排序后累加 tx.stats.Write ++。在 !tx.db.NoSync || IgnoreNoSync 时调用 fdatasync。失败返回。
-Tx.writeMeta 经 tx.db.pageInBuffer 与 tx.meta.write 后 tx.db.ops.writeAt。同步条件成立时 fdatasync，并 tx.stats.Write ++。
-校验侧 Tx.Check 驱动 Tx.check。经 tx.db.freelist.count 与 copyall 标记 freed[id] = true。登记 reachable[0]、
-reachable[1] 与 freelist 页（tx.go:397–tx.go:400），再调用 tx.checkBucket；Tx.checkBucket 在 b.root == 0 时提前返回。
+先撤销本步写入的状态再返回错误，避免半完成状态残留。同簇入口还包括 `Rollback`、`Page`、`Check` 等。
 
-经 b.tx.forEachPage 写入 reachable[id] = p 并递归 b.ForEach。Tx.page 在 tx.pages != nil 时查缓存。否则回退 tx.db.page。导出与统计方面，
-Tx.WriteTo 设置 page.flags = metaPageFlag 与 page.id = 0。经 w.Write、f.Seek 与 io.CopyN（tx.go:343，实参求值 Tx.Size）输出。最后 f.Close；
-Tx.Copy 委托 Tx.WriteTo。TxStats.Sub 逐字段相减生成差值。TxStats.add 逐字段累加。二者被 db.go:947 与 db.go:961 的统计路径调用。不变量要求事务结束必须提交或回滚。
-只读事务必须回滚而非提交。managed 事务的提交与回滚分别被断言拦截。
+风险侧不变量示例见 `tx.go:20`：「IMPORTANT: You must commit or rollback transactions when you are done with them.」；
+失败入口示例 `tx.go:241`：「managed tx rollback not allowed」。
 
 以下三张图共同说明第3章的机制骨架与调用路径：先看分层和核心类型，再沿主路径核对条件分支。
 
@@ -68,18 +58,19 @@ Tx.Copy 委托 Tx.WriteTo。TxStats.Sub 逐字段相减生成差值。TxStats.ad
 <!-- 围栏 ch-3:3-1 -->
 单包内部单元与依赖关系：
 基础层 · 包 bolt（23 文件 · 4,541 行（本章 573 行））
-  ┌────────────────────────────────────┐
-  │ tx.go                              │
-  │ 3 个单元 · 573 行 · 公开入口 20 个 │
-  │ Tx、TxStats、txid                  │
-  └────────────────────────────────────┘
+  核心类型（tx.go · 3 个单元 · 573 行 · 公开入口 20 个）：
+  ┌─────────────────────────────┐  ┌───────────────────────────┐  ┌──────────────────────────┐
+  │ Tx                          │  │ TxStats                   │  │ txid                     │
+  │ 类型 · 517 行 · 19 公开入口 │  │ 类型 · 55 行 · 1 公开入口 │  │ 类型 · 1 行 · 0 公开入口 │
+  └─────────────────────────────┘  └───────────────────────────┘  └──────────────────────────┘
 入向依赖 · 包 cmd/bolt（项目内调用方，依赖 `bolt`）
+外部依赖（引用次数）：unsafe（11）、fmt（10）、os（6）、sort（5）、syscall（5）、time（5），另 10 个
 
 项目内包依赖（箭头指向被依赖方，数字为引用次数，未记录次数时标“入向”）：
   cmd/bolt ──入向──▶ bolt
-（外部依赖已在首次出现的章节图示中列出）
 
-读图：包行下缩进的方框为其源码文件，标注单元数、行数与核心单元；箭头为项目内包依赖（数字为引用次数）
+读图：包行下拆出该源码文件的核心类型节点，标注类型、行数与公开入口；外部依赖单列引用次数；
+箭头为项目内包依赖（数字为引用次数）
 <!-- 示意：单包内部单元与依赖关系（由源码清单生成，示意画法，不渲染单一源码声明） -->
 ```
 <!-- /generated -->
@@ -99,7 +90,10 @@ Tx.Copy 委托 Tx.WriteTo。TxStats.Sub 逐字段相减生成差值。TxStats.ad
 │ 517 行 · 19 个公开入口 │  │ 55 行 · 1 个公开入口 │  │ 1 行 · 0 个公开入口 │
 │ tx.go:24               │  │ tx.go:627            │  │ tx.go:14            │
 └────────────────────────┘  └──────────────────────┘  └─────────────────────┘
-字段引用类型：Bucket（tx.go:29）、DB（tx.go:27）、Duration（tx.go:641）
+字段引用类型：db: *DB（tx.go:27）、meta: *meta（tx.go:28）、root: Bucket（tx.go:29）、pages: map[
+pgid]*page（tx.go:30）、stats: TxStats（tx.go:31）、commitHandlers: []func()（tx.go:32）、
+RebalanceTime: time.Duration（tx.go:641）、SpillTime: time.Duration（tx.go:646）、WriteTime:
+time.Duration（tx.go:650）
 方法引用类型：freelist（tx.go:386）
 
 类型协作（箭头为可证源码调用点与字段类型边）：
@@ -130,14 +124,12 @@ Commit 主路径与条件分支：
   ▼ [第 1 步] tx.root.rebalance（tx.go:156）
   │ 顺序调用
   ▼ [第 2 步] tx.root.spill（tx.go:163）
-  │ 实参求值
-  ▼ [实参求值] tx.db.page（tx.go:176）
   │ 顺序调用
   ▼ [第 3 步] tx.db.freelist.free（tx.go:176）
-  │ 实参求值
-  ▼ [实参求值] tx.db.freelist.size（tx.go:177）
+     步骤注记：实参求值 tx.db.page（tx.go:176）
   │ 顺序调用
   ▼ [第 4 步] tx.allocate（tx.go:177）
+     步骤注记：实参求值 tx.db.freelist.size（tx.go:177）
   │ 顺序调用
   ▼ [第 5 步] tx.db.freelist.write（tx.go:182）
   │ 顺序调用
@@ -154,15 +146,15 @@ Commit 主路径与条件分支：
   ├─ [仅条件路径进入（无调用）：tx.db == nil] tx.db == nil（tx.go:146）
   ├─ [仅条件路径进入（无调用）：!tx.writable] !tx.writable（tx.go:148）
   ├─ [仅条件路径进入（无调用）：tx.stats.Rebalance > 0] tx.stats.Rebalance > 0（tx.go:157）
-  ├─ [仅条件或失败路径进入：err != nil] tx.rollback（tx.go:163）
-  ├─ [仅条件或失败路径进入：err != nil] tx.rollback（tx.go:178）
-  ├─ [仅条件或失败路径进入：err != nil] tx.rollback（tx.go:182）
-  ├─ [仅条件或失败路径进入：tx.meta.pgid > opgid] tx.db.grow（tx.go:189）
-  ├─ [仅条件或失败路径进入：err != nil] tx.rollback（tx.go:190）
-  ├─ [仅条件或失败路径进入：err != nil] tx.rollback（tx.go:198）
-  ├─ [仅条件或失败路径进入：tx.db.StrictMode；调用 `tx.Check`、`err.Error`] tx.Check（tx.go:205）
+  ├─ [仅条件或失败路径进入：err != nil] tx.rollback（tx.go:164）
+  ├─ [仅条件或失败路径进入：err != nil] tx.rollback（tx.go:179）
+  ├─ [仅条件或失败路径进入：err != nil] tx.rollback（tx.go:183）
+  ├─ [仅条件或失败路径进入：tx.meta.pgid > opgid] tx.db.grow（tx.go:190）
+  ├─ [仅条件或失败路径进入：err != nil] tx.rollback（tx.go:191）
+  ├─ [仅条件或失败路径进入：err != nil] tx.rollback（tx.go:199）
+  ├─ [仅条件或失败路径进入：tx.db.StrictMode；调用 `tx.Check`、`err.Error`] tx.Check（tx.go:206）
   ├─ [仅条件路径进入（无调用）：len(errs) > 0] len(errs) > 0（tx.go:215）
-  ├─ [仅条件或失败路径进入：err != nil] tx.rollback（tx.go:221）
+  ├─ [仅条件或失败路径进入：err != nil] tx.rollback（tx.go:222）
 <!-- 示意：Commit 主路径与条件分支（由源码清单生成，示意画法，不渲染单一源码声明） -->
 ```
 <!-- /generated -->
@@ -178,11 +170,13 @@ Commit 主路径与条件分支：
 数据模型以 `Tx` 为主干（`tx.go:24`，517 行、19 个公开入口）。`TxStats` 为下一级支撑（`tx.go:627`，55 行、1 个公开入口）。
 
 `Tx`（`tx.go:24`）的字段模型：`writable`: bool（`tx.go:25`）、`managed`: bool（`tx.go:26`）、
-`db`: *DB（`tx.go:27`）、`meta`: *meta（`tx.go:28`）、`root`: Bucket（`tx.go:29`）、`pages`: map[pgid]*page（`tx.go:30`）；
-共 9 项，其余见数据模型表。
+`db`: *DB（`tx.go:27`）、`meta`: *meta（`tx.go:28`）、`root`: Bucket（`tx.go:29`）、
+`pages`: map[pgid]*page（`tx.go:30`）；共 9 项，其余见数据模型表；类型分布 bool 2 项、*DB 1 项、
+*meta 1 项、Bucket 1 项、TxStats 1 项、[]func() 1 项、int 1 项、map[pgid]*page 1 项。
 
 `TxStats`（`tx.go:627`）的字段模型：`PageCount`: int（`tx.go:629`）、`PageAlloc`: int（`tx.go:630`）、`CursorCount`: int（`tx.go:633`）、
-`NodeCount`: int（`tx.go:636`）、`NodeDeref`: int（`tx.go:637`）、`Rebalance`: int（`tx.go:640`）；共 12 项，其余见数据模型表。
+`NodeCount`: int（`tx.go:636`）、`NodeDeref`: int（`tx.go:637`）、`Rebalance`: int（`tx.go:640`）；共 12 项，其余见数据模型表；类型分布 int 9 项、
+time.Duration 3 项。
 
 关键流程从 `Commit`（`tx.go:144`）经 3 跳到 `freelist.allocate`（`freelist.go:67`）。路径明细见 §3.3.2。
 
@@ -193,9 +187,9 @@ Commit 主路径与条件分支：
 
 ### 3.2.2 核心类型与证据坐标
 
-- `Tx`（`bolt`）。517 行、19 个公开入口，坐标 `tx.go:24`。
-- `TxStats`（`bolt`）。55 行、1 个公开入口，坐标 `tx.go:627`。
-- `txid`（`bolt`）。1 行、0 个公开入口，坐标 `tx.go:14`；包内类型/标识符声明，无公开入口。
+- `Tx`（`bolt`，type）：声明坐标 `tx.go:24`。规模与公开入口见 §3.7 表。
+- `TxStats`（`bolt`，type）：声明坐标 `tx.go:627`。规模与公开入口见 §3.7 表。
+- `txid`（`bolt`，type）：声明坐标 `tx.go:14`。规模与公开入口见 §3.7 表；包内类型/标识符声明，无公开入口。
 
 ### 3.2.3 关键协作路径
 
@@ -209,7 +203,6 @@ Commit 主路径与条件分支：
 ### 3.2.4 设计约束与风险要点
 
 - **依赖角色**：第3章`bolt`（基础层，被项目内包依赖 1 处）。
-- **约束与风险清单**：不变量与失败入口的计数、坐标与释义见 §3.8 的失败路径与不变量附录，此处不再复述。
 <!-- /generated -->
 
 ### 3.2.5 源码摘录
@@ -248,41 +241,18 @@ type Tx struct {
 
 <!-- longform:flows -->
 
-复制 db.meta() 到 tx.meta，用 newBucket(tx) 建立 tx.root 并复制 tx.meta.root；当 tx.writable 成立时，
-Tx.init 建立 tx.pages 映射并把 tx.meta.txid 增加 txid(1)。Tx.Bucket（tx.go:100）把根桶查询转给 Bucket.Bucket。
-Tx.Cursor（tx.go:88）转给 Bucket.Cursor（bucket.go:89）。
+机制 `Commit`（`tx.go:144`）先以断言 `_assert(!tx.managed, "managed tx commit not allowed")`（`tx.go:145`） 拒绝不合法调用，
+再检查 `tx.db == nil`、`!tx.writable`（`tx.go:146`、`tx.go:148`）。不满足即返回，把校验放在主干之前。主干步序与条件分支已在 §3.5.2 按源码顺序列出（如图 3-3 所示），
+本节只补顺序因果。写盘顺序：`tx.write`（`tx.go:198`）在 `tx.writeMeta`（`tx.go:221`）之前。写盘前，源码已更新 `tx.meta.root.root`（`tx.go:170`）、
+`tx.meta.freelist`（`tx.go:186`） 等 meta 字段。`tx.write` 的注释是「Write dirty pages to disk.」；
 
-Tx.CreateBucket（tx.go:107）、Tx.CreateBucketIfNotExists（tx.go:114）、
-Tx.DeleteBucket（tx.go:120）与 Tx.ForEach（tx.go:127）分别经根桶进入 Bucket.CreateBucket、Bucket.CreateBucketIfNotExists、
-Bucket.DeleteBucket 与 Bucket.ForEach。其中创建路径最终落到 Bucket.Cursor。删除路径检查 Bucket.Writable（bucket.go:82）。
+`tx.writeMeta` 的注释是「Write meta to disk.」。先写数据页、最后由 `tx.writeMeta` 写 meta；因此 meta 页在落盘时指向已经写出的数据页。
+失败分支 `tx.go:164`（共 6 处）在返回前调用 `tx.rollback`。
 
-随后 Commit 调用 tx.root.rebalance，若 tx.stats.Rebalance > 0 则把耗时累加到 tx.stats.RebalanceTime；接着调用 tx.root.spill，
-成功后把耗时累加到 tx.stats.SpillTime。失败则调用 tx.rollback 并返回错误。Commit 把 tx.meta.root.root = tx.root.root 写回元数据。记录旧高水位 opgid，
-再经 tx.db.freelist.free 释放旧 freelist 页、经 tx.allocate 为新 freelist 分配页、经 tx.db.freelist.write 写出 freelist，
-并把新页号写入 tx.meta.freelist；这些步骤中任一步返回错误时，Commit 调用 tx.rollback 并返回该错误。
+本章选取 8 条代表性生产调用路径，中间跳与调用点见 §3.3.2；清单共记录 63 条可解析路径，入口与落点见 §3.8.5。调用方从这些入口进入 `Tx` 所在实现单元。
 
-若 tx.meta.pgid > opgid，Commit 调用 tx.db.grow。失败同样调用 tx.rollback。之后 Commit 调用 tx.write 写脏页。失败调用 tx.rollback；
-在 tx.db.StrictMode 成立时，Commit 调用 tx.Check（tx.go:377）收集错误，最后 Commit 调用 tx.writeMeta 写元数据页。失败调用 tx.rollback，
-成功后把耗时累加到 tx.stats.WriteTime。调用 tx.close 收尾，再依次执行 tx.commitHandlers 中的回调。Tx.allocate（tx.go:457）经 tx.db.allocate 取得页。
-
-把页放入 tx.pages，并更新 tx.stats.PageCount 与 tx.stats.PageAlloc；Tx.write（tx.go:474）重建 tx.pages、排序脏页、递增 tx.stats.Write 并写页。
-在 !tx.db.NoSync || IgnoreNoSync 成立时调用 fdatasync（bolt_linux.go:8）。Tx.writeMeta（tx.go:547）经 tx.db.pageInBuffer 取得缓冲页、
-调用 tx.meta.write、经 tx.db.ops.writeAt 写出，并在同步条件成立时调用 fdatasync。随后递增 tx.stats.Write。
-Tx.close（tx.go:260）在 tx.writable 成立时读取 freelist.free_count、freelist.pending_count 与 freelist.size。
-
-清空 tx.db.rwtx、释放 tx.db.rwlock。在 tx.db.statlock 保护下写入 tx.db.stats.FreePageN、PendingPageN、FreeAlloc、
-FreelistInuse 并调用 tx.db.stats.TxStats.add；只读事务则调用 tx.db.removeTx。Tx.close 最后把 tx.db、tx.meta、tx.pages 置空并重置 tx.root。
-Tx.Rollback（tx.go:240）经 Tx.rollback（tx.go:249）处理回滚：tx.rollback 在 tx.db == nil 时直接返回。
-在 tx.writable 成立时调用 tx.db.freelist.rollback 与 tx.db.freelist.reload，再调用 tx.close。
-
-Tx.Check（tx.go:377）经 Tx.check（tx.go:383）调用 freelist.count（freelist.go:36）与 freelist.free_count（freelist.go:41）。
-把已释放页记入 freed，把元数据页与 freelist 页记入 reachable，再经 tx.checkBucket（tx.go:418）遍历桶；
-checkBucket 经 b.tx.forEachPage（tx.go:584）与 tx.page（tx.go:571）访问页，并在 b.root == 0 时提前返回。Tx.Page 经 freelist.freed 判断页是否空闲。
-Tx.Copy 调用 Tx.WriteTo。Tx.WriteTo 打开文件、生成元数据页、写出元数据与数据并调用 Tx.Size；CopyFile 经 Tx.Copy 进入同一路径。
-
-TxStats.Sub 对 PageCount、PageAlloc、CursorCount、NodeCount、NodeDeref、Rebalance、RebalanceTime、Split、Spill、SpillTime、Write、
-WriteTime 逐项求差并返回 diff；TxStats.add 对同一组字段逐项累加。不变量注释 tx.go:20 要求事务用完必须提交或回滚。tx.go:239 要求只读事务必须回滚而不能提交；
-bolt 包的外部依赖包括 unsafe、fmt、os、sort、syscall、time、bytes 与 errors，项目内出边为 0 条。
+不变量示例 `tx.go:20`：「IMPORTANT: You must commit or rollback transactions when you are done with them」。失败入口示例 `tx.go:145`：
+「managed tx commit not allowed」。
 
 <!-- /longform:flows -->
 
@@ -467,15 +437,12 @@ func (tx *Tx) Commit() error {
 
 本章的经典设计取舍围绕 `Tx`、`TxStats`、`txid` 展开。依据来自源码注释与失败分支。
 
-第3章以下先按机制主干与源码注释归纳设计依据，再列注释层面的权衡：
-
 机制 `Commit`（`tx.go:144`）按源码顺序的可证主干依次调用：
 `tx.root.rebalance` → `tx.root.spill` → `tx.db.freelist.free` → `tx.allocate` → `tx.db.freelist.write` → `tx.write` →
 `tx.writeMeta` → `tx.close`（共 8 个阶段）。条件调用（仅条件成立时执行）`tx.db.grow`、`tx.Check` 不计入这 8 个阶段。
 
 写盘顺序：`tx.write`（`tx.go:198`）在 `tx.writeMeta`（`tx.go:221`）之前。写盘前，源码已更新 `tx.meta.root.root`（`tx.go:170`）、
-`tx.meta.freelist`（`tx.go:186`） 等 meta 字段。`tx.write` 的注释是「Write dirty pages to disk.」；
-`tx.writeMeta` 的注释是「Write meta to disk.」。先写数据页、最后由 `tx.writeMeta` 写 meta；因此 meta 页在落盘时指向已经写出的数据页。
+`tx.meta.freelist`（`tx.go:186`） 等 meta 字段。
 
 持久化边界：`Commit` 的主干写盘阶段依次为 `tx.write` → `tx.writeMeta`。`tx.write`在 `tx.go:521` 调用 `fdatasync`。
 受条件 `!tx.db.NoSync || IgnoreNoSync`（`tx.go:520`） 控制。`tx.writeMeta`在 `tx.go:558` 调用 `fdatasync`。
@@ -484,9 +451,9 @@ func (tx *Tx) Commit() error {
 双 meta 页轮换：`meta.write` 把 `p.id` 设为 `pgid(m.txid % 2)`（`db.go:1008`）；
 `DB.meta` 的注释写明「We have to return the meta with the highest txid which doesn't fail validation.」（`db.go:804`）。
 
-并发契约：`Tx.Check` 返回 `<-chan error`。入口在 `tx.go:378` 创建 channel 并以 `go tx.check` 在 goroutine 中运行（`tx.go:379`）。
-随后把 channel 返回给调用方。`Commit` 在条件 `tx.db.StrictMode`（`tx.go:205`） 成立时从该 channel 逐条读取错误直到 channel 关闭，并在有错时 panic 终止提交；
-注释称只报告首个错误，但实际实现（`tx.go:213-216`）收集全部错误并拼接后 `panic("check fail: " + strings.Join(errs, "\n"))`。注释与实际实现不一致，以代码为准。
+入口在 `tx.go:378` 创建 channel 并以 `go tx.check` 在 goroutine 中运行（`tx.go:379`）。随后把 channel 返回给调用方。
+`Commit` 在条件 `tx.db.StrictMode`（`tx.go:205`） 成立时从该 channel 逐条读取错误直到 channel 关闭，并在有错时 panic 终止提交；注释称只报告首个错误，
+但实际实现（`tx.go:213-216`）收集全部错误并拼接后 `panic("check fail: " + strings.Join(errs, "\n"))`。注释与实际实现不一致，以代码为准。
 
 `Commit`先以断言 `_assert(!tx.managed, "managed tx commit not allowed")`（`tx.go:145`） 直接拒绝无效调用，再以 `tx.db == nil`、
 `!tx.writable`（`tx.go:146`、`tx.go:148`）直接拒绝无效调用。把校验放在首个状态写入之前，避免先改状态再失败。进入写路径后，
@@ -515,8 +482,6 @@ func (tx *Tx) Commit() error {
 锁契约：`Tx.close` 在条件 `tx.writable` 下调用 `tx.db.rwlock.Unlock`（`tx.go:272`）；
 `DB.removeTx` 调用 `db.mmaplock.RUnlock`（`db.go:547`）。写事务与只读事务分别在关闭路径释放写锁与 mmap 读锁；漏掉收束会让后续写事务或 mmap 重映射被阻塞。
 
-第3章以下按结论与理由归纳源码注释写明的设计取向：
-
 - **取舍结论**（`tx.go:37`）：结论：默认不启用该标志，按负载需要再显式设置；理由：默认不设置标志，适合以内存为主的负载；数据库远大于可用内存时改用 O_DIRECT，避免冲刷操作系统页缓存。
 
 - **取舍结论**（`tx.go:174`）：结论：按偏大的上界估算并分配所需页数；理由：高估只会多占一些空间，低估会破坏后续页分配安全，后果更坏。
@@ -525,7 +490,7 @@ func (tx *Tx) Commit() error {
 
 - **取舍结论**（`tx.go:372`）：结论：写事务上可并发执行该检查；理由：大库或子桶很多时会因缓存产生较高开销；只读事务可移除该开销，但代价是不能同时运行其他写事务。
 
-第3章共记录不变量 2 条、失败入口 3 条，约束与失败边界的坐标见相应事实表。
+约束与失败边界的坐标见相应事实表。
 
 <!-- /longform:tradeoffs -->
 
@@ -533,15 +498,14 @@ func (tx *Tx) Commit() error {
 
 ### 3.4.2 核心设计证据
 
-- `Tx`（`bolt`，type）。调用关联见类型协作图，517 行、19 个公开入口。坐标 `tx.go:24`。
-- `TxStats`（`bolt`，type）。调用关联见类型协作图，55 行、1 个公开入口。坐标 `tx.go:627`。
-- `txid`（`bolt`，type）。调用关联见类型协作图，1 行、0 个公开入口，坐标 `tx.go:14`。
+- `Tx`（`bolt`，type）：声明坐标 `tx.go:24`。规模与公开入口见 §3.7 表。
+- `TxStats`（`bolt`，type）：声明坐标 `tx.go:627`。规模与公开入口见 §3.7 表。
+- `txid`（`bolt`，type）：声明坐标 `tx.go:14`。规模与公开入口见 §3.7 表。
 
 ### 3.4.3 权衡与约束要点
 
-- **核心单元**：`Tx`（`tx.go:24`），调用关联见类型协作图
+- **核心单元**：`Tx`（`tx.go:24`）
 - **依赖方向**：第3章中 `bolt` 为基础层。被项目内包依赖 1 处；本章共记录 16 条依赖（项目内 0 条）
-- **约束与失败清单**：不变量与失败入口的计数、坐标与释义见 §3.8 的失败路径与不变量附录，此处不再复述
 - **注释级取舍依据**：`tx.go:37`「By default, the flag is unset, which works well for mostly in-memory workloads.」；
 `tx.go:48`「Copy the meta page since it can be changed by the writer.」；
 `tx.go:84`「Cursor creates a cursor associated with the root bucket.」。
@@ -571,38 +535,114 @@ func (tx *Tx) DeleteBucket(name []byte) error {
 
 - `bolt` 占本章 100% 的包实现行数，公开单元 2 个；入口坐标见 §3.8。
 - 第3章的 `bolt` 记录项目内依赖 0 个、标准库/第三方导入 16 个；反向依赖只按项目内包边统计。
-- 主单元 `Tx` 有 19 个公开入口，调用关联见类型协作图。
+- 主单元 `Tx` 有 19 个公开入口。
 
 ### 3.5.1 源码精读
 
-Tx 位于 bolt 包，注释将其定义为数据库上的只读或读写事务。Tx 的公开方法构成事务操作入口，Tx.Bucket 位于 tx.go:100。从而把提交限定在未关闭且可写的事务上。失败时调用 tx.rollback() 并返回错误。
+`Tx` 是类型，声明于 `tx.go:24`。源码跨度 517 行，公开入口 19 个。源码记录的代表入口包括 `Bucket`、`Check`、`Commit` 等 19 个。字段共 9 项，按声明类型分布为 bool 2 项、
+*DB 1 项、*meta 1 项、Bucket 1 项、TxStats 1 项、[]func() 1 项、int 1 项、map[pgid]*page 1 项。
+核心入口 `Commit` 的步骤链与条件分支已在 §3.3.1 展开（如图 3-3 所示）；本节只保留单元级增量，完整事实见 §3.5.2。
 
-成功则把耗时累加到 tx.stats.SpillTime。接着 tx.meta.root.root = tx.root.root 释放旧根桶。opgid := tx.meta.pgid 记录当前页高水位。
-tx.allocate((tx.db.freelist.size() / tx.db.pageSize) + 1) 为新 freelist 分配页。
+只读观测：限制与分支：`Bucket`（`tx.go:97-99`）：“Returns nil if the bucket does not exist.”、
+“The bucket instance is only valid for the lifetime of the transaction.”；`Cursor`（第4章）（`tx.go:84-87`）：
+“All items in the cursor will return a nil value because all root bucket keys point to buckets.”、
+“The cursor is only valid as long as the transaction is open.”、“Do not use a cursor after the transaction is closed.”；
 
-若 tx.meta.pgid > opgid，则调用 tx.db.grow(int(tx.meta.pgid+1) * tx.db.pageSize) 扩展数据库。失败时调用 tx.rollback() 并返回错误。
-随后 tx.write() 把脏页写到磁盘，失败时调用 tx.rollback() 并返回错误；若 tx.db.StrictMode 开启，则通过 tx.Check() 做一致性检查。
-收集错误并在存在错误时以 panic("check fail: " + strings.Join(errs, "\n")) 报告。之后 tx.writeMeta() 写元数据，失败时调用 tx.rollback() 并返回错误。
-成功则把耗时累加到 tx.stats.WriteTime。提交最后调用 tx.close() 结束事务，并依次执行 tx.commitHandlers 中的函数后返回 nil。
+`Page`（`tx.go:599-604`）：“This is only safe for concurrent use when used by a writable transaction.”；
+分支 条件 `tx.db == nil` 时返回 `nil, ErrTxClosed`（`tx.go:602-603`）、
+条件 `pgid(id) >= tx.meta.pgid` 时返回 `nil, nil`（`tx.go:604-605`）。只读观测 10 个：
+`Bucket`（`tx.go:100`）语义为 “Bucket retrieves a bucket by name.”；
+`CreateBucket`（`tx.go:107`）语义为 “CreateBucket creates a new bucket.”；
 
-这条路径体现了提交阶段的状态推进顺序：先重平衡与溢出，再更新根桶与 freelist。
+`CreateBucketIfNotExists`（`tx.go:114`）语义为 “CreateBucketIfNotExists creates a new bucket if it doesn't already exist.”；
+`Cursor`（第4章）（`tx.go:88`）语义为 “Cursor creates a cursor associated with the root bucket.”；
+`DB`（`tx.go:70`）语义为 “DB returns a reference to the database that created the transaction.”；
+`ID`（`tx.go:65`）语义为 “ID returns the transaction id.”；
 
-TxStats 位于 bolt 包，注释说明其表示事务所执行动作的统计信息。它承载的是事务层面的计数与耗时快照，而非事务本身的状态机；在系统里，它把一次事务过程中累积的各类动作量汇总为可比较的统计对象，供调用方观察事务行为。
-该组件公开方法为 TxStats.Sub，源码坐标 tx.go:671。其职责是对两个 TxStats 逐字段求差。关键路径体现在 TxStats.Sub 的数据流动上：接收者与参数 other 各自持有一组统计字段。
-方法新建一个局部 TxStats 变量 diff。然后按字段逐一以接收者字段减去 other 对应字段。把结果写入 diff，最后返回 diff。被相减的字段包括 PageCount、PageAlloc、CursorCount、
-NodeCount、NodeDeref、Rebalance、RebalanceTime、Split、Spill、SpillTime、Write、WriteTime。
+`Page`（`tx.go:601`）语义为 “Page returns page information for a given page number.”；
+`Size`（`tx.go:75`）语义为 “Size returns current database size in bytes as seen by this transaction.”；
+`Stats`（`tx.go:93`）语义为 “Stats retrieves a copy of the current transaction statistics.”；
+`Writable`（`tx.go:80`）语义为 “Writable returns whether the transaction can perform write operations.”。
 
-其中既有计数类字段也有以 Time 结尾的耗时字段。二者在 Sub 中走同一条逐字段相减的路径，没有分支、没有对接收者或 other 的写回。状态变化只发生在局部 diff 上。这一顺序意味着调用方拿到的是两个快照之间的差值，
-而不是对任一快照的原地修改。不变量与边界方面，Sub 的语义完全由逐字段减法定义：任一字段的差值就是接收者值减 other 值。方法不校验字段大小关系，也不对负差值做处理，因此当接收者某字段小于 other 对应字段时。
-diff 中该字段即为负值；方法不修改接收者与 other，二者在调用前后保持不变。设计取舍上，Sub 采用显式逐字段相减而非反射或通用遍历。代价是每新增一个统计字段都需在 Sub 中同步补一行。收益是差值计算路径直接、无额外机制介入；
-由于 TxStats 只保存统计量，Sub 只做数值相减。不涉及事务执行、页面分配或写入等动作本身。
+`TxStats` 是类型，声明于 `tx.go:627`。源码跨度 55 行，公开入口 1 个。源码记录的代表入口包括 `Sub`。字段共 12 项，按声明类型分布为 int 9 项、time.Duration 3 项。
 
-在 bolt 包中，txid 是内部事务标识符。定义于 tx.go:14，其底层类型为 uint64。源码声明为 type txid uint64。该组件在系统里的位置与职责是：以无符号整数承载事务的内部标识。
-注释摘要说明 txid represents the internal transaction identifier。关键路径上，txid 作为 uint64 类型的值参与事务标识的表示。其状态变化体现为 uint64 数值本身；
-由于该类型只有一行定义且没有公开方法，数据流动不经过任何方法调用或字段访问。标识值直接以 uint64 形式存在。不变量与失败边界方面，uint64 的取值由类型本身限定。源码未展示任何校验或失败分支。经典设计取舍在于：
-用 uint64 这一基础类型直接定义 txid，而非引入带方法的结构体。使标识在表示上保持轻量，代价是类型本身不携带任何附加操作或约束。
+`txid` 是类型，声明于 `tx.go:14`。源码跨度 1 行，公开入口 0 个。txid 是 1 行的包内类型/标识符声明（0 个公开方法）。只作为字段与参数的内部类型使用，不构成对外 API 入口。
 
 ### 3.5.2 核心机制事实
+
+`Tx.Commit`（`tx.go:144`）的输入侧无参数；读取字段 `tx.managed`、`tx.db`、`tx.writable`、`tx.stats.Rebalance`（共 11 个，节选前 4 个）。
+主干上步骤 1 调用 `tx.root.rebalance`（见 `tx.go:156`）；步骤 2 调用 `tx.root.spill`（见 `tx.go:163`）；
+步骤 3 调用 `tx.db.freelist.free`(tx.meta.txid, tx.db.page(tx.meta.freelist))；实参求值 `tx.db.page`(tx.meta.freelist)（不计入步序）；
+节选 3/8 步，完整见下表。状态变化写入 `tx.stats.RebalanceTime` += `time.Since(startTime)`（`tx.go:158`）；
+
+再写 `tx.stats.SpillTime` += `time.Since(startTime)`；再写 `tx.meta.root.root` = tx.root.root；节选 3/5 项写入，完整见下表。
+条件 `tx.db == nil`（见 `tx.go:146`）；该条件下调用 ；条件 `!tx.writable` 成立时调用 ；节选 2/12 个分支条件，完整见下表。
+`Tx.Commit` 落点为 `freelist.free_count`；另及 `freelist.allocate`；另及 `Bucket.Cursor`。路径 1：
+`Tx.Check` → `Tx.check` → `freelist.count` → `freelist.free_count`；路径 2：
+`Tx.allocate` → `DB.allocate` → `freelist.allocate`；
+
+路径 3：`Bucket.spill` → `Bucket.Cursor`；路径 4：`Tx.rollback` → `freelist.rollback`；`Tx.Commit` 的可解析路径有 19 条经过该入口或落点。
+`Tx.Commit` 代价与边界：主干 8 步、分支 12 个、5 写入、1 循环。
+
+`TxStats.Sub` 输入侧接收参数 `other`（起于 `tx.go:671`）；读取字段 `s.PageCount`、`other.PageCount`、`s.PageAlloc`、
+`other.PageAlloc`（共 24 个，节选前 4 个）。`TxStats.Sub`（`tx.go:671`）无主干调用。
+状态变化写入 `diff.PageCount` = s.PageCount - other.PageCount（`tx.go:673`）；
+再写 `diff.PageAlloc` = s.PageAlloc - other.PageAlloc；再写 `diff.CursorCount` = s.CursorCount - other.CursorCount；
+节选 3/12 项写入，完整见下表。`TxStats.Sub` 代价与边界：主干 0 步、分支 0 个、12 写入、无循环。
+
+`Tx.rollback`（`tx.go:249`）的输入侧无参数；读取字段 `tx.db`、`tx.writable`、`tx.meta.txid`。主干上步骤 1 调用 `tx.close`（见 `tx.go:257`）。
+条件 `tx.db == nil`（见 `tx.go:250`）；该条件下调用 ；条件 `tx.writable` 成立时调用 `tx.db.freelist.rollback`(tx.meta.txid)。
+`Tx.rollback` 落点为 `freelist.reindex`；另及 `freelist.free_count`；另及 `freelist.rollback`。路径 1：
+`freelist.reload` → `freelist.read` → `freelist.reindex`；路径 2：`Tx.close` → `freelist.free_count`；
+
+路径 3：`freelist.rollback`（`Tx.rollback` 条件分支直达）；路径 4：`DB.page`（`Tx.rollback` 条件分支直达）；`Tx.rollback` 的可解析路径有 5 条经过该入口或落点。
+`Tx.rollback` 代价与边界：主干 1 步、分支 2 个、0 写入、无循环。
+
+`Tx.allocate` 输入侧接收参数 `count`（起于 `tx.go:457`）；读取字段 `tx.pages`、`p.id`、`tx.db.pageSize`。
+主干上步骤 1 调用 `tx.db.allocate`(count)（见 `tx.go:458`）。状态变化写入 `tx.pages[p.id]` = p（`tx.go:464`）；再写 `tx.stats.PageCount` ++；
+再写 `tx.stats.PageAlloc` += count * tx.db.pageSize。条件 `err != nil`（见 `tx.go:459`）；该条件下调用 。
+`Tx.allocate` 落点为 `freelist.allocate`。解析路径：`Tx.allocate` → `DB.allocate` → `freelist.allocate`；
+
+`Tx.allocate` 的可解析路径有 1 条经过该入口或落点。`Tx.allocate` 代价与边界：主干 1 步、分支 1 个、3 写入、无循环。
+
+`Tx.writeMeta`（`tx.go:547`）的输入侧无参数；读取字段 `tx.db.pageSize`、`p.id`、`tx.db.NoSync`、`tx.db`。
+主干上步骤 1 调用 `tx.db.pageInBuffer`(buf, 0)（见 `tx.go:550`）；步骤 2 调用 `tx.meta.write`(p)（见 `tx.go:551`）；
+步骤 3 调用 `tx.db.ops.writeAt`(buf, int64(p.id)*int64(tx.db.pageSize))。状态变化写入 `tx.stats.Write` ++（`tx.go:564`）。
+条件 `err != nil`（见 `tx.go:554`）；该条件下调用 ；条件 `!tx.db.NoSync || IgnoreNoSync` 成立时调用 `fdatasync`(tx.db)；节选 2/3 个分支条件，完整见下表。
+
+`Tx.writeMeta` 代价与边界：主干 3 步、分支 3 个、1 写入、无循环。
+
+`Tx.Rollback`（`tx.go:240`）的输入侧无参数；读取字段 `tx.managed`、`tx.db`。主干上步骤 1 调用 `tx.rollback`（见 `tx.go:245`）。
+条件 `tx.db == nil`（见 `tx.go:242`）；该条件下调用 。`Tx.Rollback` 落点为 `freelist.rollback`；另及 `_assert`。路径 1：
+`Tx.rollback` → `freelist.rollback`；路径 2：`_assert`（`Tx.Rollback` 条件分支直达）；`Tx.Rollback` 的可解析路径有 2 条经过该入口或落点。
+`Tx.Rollback` 代价与边界：主干 1 步、分支 1 个、0 写入、无循环。
+
+`Tx.WriteTo` 输入侧接收参数 `w`（起于 `tx.go:304`）；读取字段 `tx.db.path`、`tx.WriteFlag`、`tx.db.pageSize`、`tx.meta`。
+主干上步骤 1 调用 `os.OpenFile`(tx.db.path, os.O_RDONLY|tx.WriteFlag, 0)（见 `tx.go:306`）；步骤 2 调用 `page.meta`（见 `tx.go:316`）；
+步骤 3 调用 `w.Write`(buf)；步骤 4 调用 `f.Seek`(int64(tx.db.pageSize*2), os.SEEK_SET)；节选 4/6 步，完整见下表。
+延迟清理 `f.Close`（tx.go:310） 在函数退出时执行，不计入主干步序。状态变化写入 `page.flags` = metaPageFlag（`tx.go:315`）；再写 `page.id` = 0。
+
+条件 `err != nil`（见 `tx.go:307`）；该条件下调用 ；该条件下调用 ；节选 2/5 个分支条件，完整见下表。`Tx.WriteTo` 落点为 `Tx.Size`。解析路径：
+`Tx.WriteTo` → `Tx.Size`；`Tx.WriteTo` 的可解析路径有 1 条经过该入口或落点。`Tx.WriteTo` 代价与边界：主干 6 步、分支 5 个、2 写入、无循环。
+
+`Tx.write`（`tx.go:474`）的输入侧无参数；读取字段 `p.overflow`、`tx.db.pageSize`、`p.id`、`tx.db.NoSync`（共 5 个，节选前 4 个）。
+主干上步骤 1 调用 `sort.Sort`(pages)（见 `tx.go:482`）。状态变化写入 `tx.pages` = `make(map[pgid]*page)`（`tx.go:481`）；
+再写 `tx.stats.Write` ++；再写 `buf[i]` = 0。条件 `!tx.db.NoSync || IgnoreNoSync`（见 `tx.go:520`）；条件 `err != nil` 成立时调用 ；
+该条件下调用 `fdatasync`(tx.db)；节选 2/3 个分支条件，完整见下表。`Tx.write` 落点为 `fdatasync`。解析路径：`Tx.write` → `fdatasync`；
+
+`Tx.write` 的可解析路径有 1 条经过该入口或落点。`Tx.write` 代价与边界：主干 1 步、分支 3 个、3 写入、3 循环。
+
+`Tx.OnCommit` 输入侧接收参数 `fn`（起于 `tx.go:137`）。`Tx.OnCommit`（`tx.go:137`）无主干调用。
+状态变化写入 `tx.commitHandlers` = `append(tx.commitHandlers, fn)`（`tx.go:138`）。`Tx.OnCommit` 代价与边界：主干 0 步、分支 0 个、1 写入、无循环。
+
+`Tx.check` 输入侧接收参数 `ch`（起于 `tx.go:383`）；读取字段 `tx.meta.freelist`、`tx.root`、`tx.meta.pgid`。
+主干上实参求值 `tx.db.freelist.count`（不计入步序）（见 `tx.go:386`）；步骤 1 调用 `tx.db.freelist.copyall`(all)（见 `tx.go:387`）；
+步骤 2 调用 `tx.page`(0)；步骤 3 调用 `tx.checkBucket`(&tx.root, reachable, freed, ch)。状态变化写入 `freed[id]` = true（`tx.go:392`）；
+再写 `reachable[0]` = `tx.page(0)`；再写 `reachable[1]` = `tx.page(1)`；节选 3/4 项写入，完整见下表。`Tx.check` 落点为 `DB.page`；
+
+另及 `freelist.free_count`；另及 `freelist.pending_count`。路径 1：`Tx.checkBucket` → `Tx.forEachPage` → `Tx.page` → `DB.page`；
+路径 2：`freelist.count` → `freelist.free_count`；路径 3：`freelist.copyall` → `freelist.pending_count`；
+`Tx.check` 的可解析路径有 7 条经过该入口或落点。`Tx.check` 代价与边界：主干 3 步、分支 0 个、4 写入、3 循环。
 
 | 类型 | 声明坐标 | 字段 | 类型 | 字段坐标 | 注释摘要 |
 | --- | --- | --- | --- | --- | --- |
@@ -630,50 +670,24 @@ diff 中该字段即为负值；方法不修改接收者与 other，二者在调
 
 | 机制 | 坐标 | 事实 |
 | --- | --- | --- |
-| `Commit` | `tx.go:144` | 条件分支：Commit: 条件 `tx.db == nil`（tx.go:146）；Commit: 条件 `!tx.writable`（tx.go:148）；Commit: 条件 `tx.stats.Rebalance > 0`（tx.go:157）；Commit: 条件 `err != nil`（tx.go:163）；成立时调用 `tx.rollback`（tx.go:164）；Commit: 条件 `err != nil`（tx.go:178）；成立时调用 `tx.rollback`（tx.go:179）；Commit: 条件 `err != nil`（tx.go:182）；成立时调用 `tx.rollback`（tx.go:183）；Commit: 条件 `tx.meta.pgid > opgid`（tx.go:189）；成立时调用 `tx.db.grow`（tx.go:190）；Commit: 条件 `err != nil`（tx.go:190）；成立时调用 `tx.rollback`（tx.go:191）；Commit: 条件 `err != nil`（tx.go:198）；成立时调用 `tx.rollback`（tx.go:199）；Commit: 条件 `tx.db.StrictMode`（tx.go:205）；成立时调用 `tx.Check`（tx.go:206）、`err.Error`（tx.go:213）；Commit: 条件 `len(errs) > 0`（tx.go:215）；Commit: 条件 `err != nil`（tx.go:221）；成立时调用 `tx.rollback`（tx.go:222） |
-| `Commit` | `tx.go:144` | 循环：Commit: 循环 `for _, fn := range tx.commitHandlers`（tx.go:231） |
-| `Commit` | `tx.go:144` | 失败路径：Commit: 断言 `_assert(!tx.managed, "managed tx commit not allowed")`（tx.go:145）；Commit: 失败返回 `return ErrTxClosed`（tx.go:147）；Commit: 失败返回 `return ErrTxNotWritable`（tx.go:149）；Commit: 失败返回 `return err`（tx.go:165、tx.go:180、tx.go:184、tx.go:192、tx.go:200、tx.go:223）；Commit: 失败返回 `panic("check fail: " + strings.Join(errs, "\n"))`（tx.go:216） |
-| `Commit` | `tx.go:144` | 恢复/清理：Commit: 恢复/清理 条件 `err != nil` 下调用 `tx.rollback`（tx.go:164、tx.go:179、tx.go:183、tx.go:199、tx.go:222）；Commit: 恢复/清理 条件 `tx.meta.pgid > opgid` 下调用 `tx.rollback`（tx.go:191） |
-| `Commit` | `tx.go:144` | 源码顺序：[主干] `tx.root.rebalance`（tx.go:156） → [状态写入] `tx.stats.RebalanceTime += time.Since(startTime)`（tx.go:158） → [持久化] `tx.root.spill`（tx.go:163） → [状态写入] `tx.stats.SpillTime += time.Since(startTime)`（tx.go:167） → [状态写入] `tx.meta.root.root = tx.root.root`（tx.go:170） → [实参求值] `tx.db.page`（tx.go:176） → [主干] `tx.db.freelist.free`（tx.go:176） → [实参求值] `tx.db.freelist.size`（tx.go:177） → [主干] `tx.allocate`（tx.go:177） → [持久化] `tx.db.freelist.write`（tx.go:182） → [状态写入] `tx.meta.freelist = p.id`（tx.go:186） → [持久化] `tx.write`（tx.go:198） → [持久化] `tx.writeMeta`（tx.go:221） → [状态写入] `tx.stats.WriteTime += time.Since(startTime)`（tx.go:225） → [清理] `tx.close`（tx.go:228） |
-| `TxStats.Sub` | `tx.go:671` | 源码顺序：[状态写入] `diff.PageCount = s.PageCount - other.PageCount`（tx.go:673） → [状态写入] `diff.PageAlloc = s.PageAlloc - other.PageAlloc`（tx.go:674） → [状态写入] `diff.CursorCount = s.CursorCount - other.CursorCount`（tx.go:675） → [状态写入] `diff.NodeCount = s.NodeCount - other.NodeCount`（tx.go:676） → [状态写入] `diff.NodeDeref = s.NodeDeref - other.NodeDeref`（tx.go:677） → [状态写入] `diff.Rebalance = s.Rebalance - other.Rebalance`（tx.go:678） → [状态写入] `diff.RebalanceTime = s.RebalanceTime - other.RebalanceTime`（tx.go:679） → [状态写入] `diff.Split = s.Split - other.Split`（tx.go:680） → [状态写入] `diff.Spill = s.Spill - other.Spill`（tx.go:681） → [状态写入] `diff.SpillTime = s.SpillTime - other.SpillTime`（tx.go:682） → [状态写入] `diff.Write = s.Write - other.Write`（tx.go:683） → [状态写入] `diff.WriteTime = s.WriteTime - other.WriteTime`（tx.go:684） |
-| `Tx.rollback` | `tx.go:249` | 条件分支：Tx.rollback: 条件 `tx.db == nil`（tx.go:250）；Tx.rollback: 条件 `tx.writable`（tx.go:253）；成立时调用 `tx.db.freelist.rollback`（tx.go:254）、`tx.db.freelist.reload`（tx.go:255）、`tx.db.page`（tx.go:255）、`tx.db.meta`（tx.go:255） |
-| `Tx.rollback` | `tx.go:249` | 恢复/清理：Tx.rollback: 恢复/清理 条件 `tx.writable` 下调用 `tx.db.freelist.rollback`（tx.go:254） |
-| `Tx.rollback` | `tx.go:249` | 源码顺序：[清理] `tx.close`（tx.go:257） |
-| `Tx.allocate` | `tx.go:457` | 条件分支：Tx.allocate: 条件 `err != nil`（tx.go:459） |
-| `Tx.allocate` | `tx.go:457` | 失败路径：Tx.allocate: 失败返回 `return nil, err`（tx.go:460） |
-| `Tx.allocate` | `tx.go:457` | 源码顺序：[主干] `tx.db.allocate`（tx.go:458） → [状态写入] `tx.pages[p.id] = p`（tx.go:464） → [状态写入] `tx.stats.PageCount ++`（tx.go:467） → [状态写入] `tx.stats.PageAlloc += count * tx.db.pageSize`（tx.go:468） |
-| `Tx.writeMeta` | `tx.go:547` | 条件分支：Tx.writeMeta: 条件 `err != nil`（tx.go:554、tx.go:558）；Tx.writeMeta: 条件 `!tx.db.NoSync \|\| IgnoreNoSync`（tx.go:557）；成立时调用 `fdatasync`（tx.go:558） |
-| `Tx.writeMeta` | `tx.go:547` | 失败路径：Tx.writeMeta: 失败返回 `return err`（tx.go:555、tx.go:559） |
-| `Tx.writeMeta` | `tx.go:547` | 源码顺序：[主干] `tx.db.pageInBuffer`（tx.go:550） → [持久化] `tx.meta.write`（tx.go:551） → [持久化] `tx.db.ops.writeAt`（tx.go:554） → [状态写入] `tx.stats.Write ++`（tx.go:564） |
-| `Tx.WriteTo` | `tx.go:304` | 条件分支：Tx.WriteTo: 条件 `err != nil`（tx.go:307、tx.go:323、tx.go:333、tx.go:338、tx.go:345） |
-| `Tx.WriteTo` | `tx.go:304` | 失败路径：Tx.WriteTo: 失败返回 `return 0, err`（tx.go:308）；Tx.WriteTo: 失败返回 `return n, fmt.Errorf("meta 0 copy: %s", err)`（tx.go:324）；Tx.WriteTo: 失败返回 `return n, fmt.Errorf("meta 1 copy: %s", err)`（tx.go:334）；Tx.WriteTo: 失败返回 `return n, fmt.Errorf("seek: %s", err)`（tx.go:339）；Tx.WriteTo: 失败返回 `return n, err`（tx.go:346） |
-| `Tx.WriteTo` | `tx.go:304` | 源码顺序：[主干] `os.OpenFile`（tx.go:306） → [状态写入] `page.flags = metaPageFlag`（tx.go:315） → [主干] `page.meta`（tx.go:316） → [状态写入] `page.id = 0`（tx.go:319） → [持久化] `w.Write`（tx.go:321） → [主干] `f.Seek`（tx.go:338） → [实参求值] `tx.Size`（tx.go:343） → [主干] `io.CopyN`（tx.go:343） → [清理] `f.Close`（tx.go:349） |
-| `Tx.write` | `tx.go:474` | 条件分支：Tx.write: 条件 `err != nil`（tx.go:500、tx.go:521）；Tx.write: 条件 `!tx.db.NoSync \|\| IgnoreNoSync`（tx.go:520）；成立时调用 `fdatasync`（tx.go:521） |
-| `Tx.write` | `tx.go:474` | 循环：Tx.write: 循环 `for _, p := range tx.pages`（tx.go:477）；Tx.write: 循环 `for _, p := range pages`（tx.go:485、tx.go:527） |
-| `Tx.write` | `tx.go:474` | 失败路径：Tx.write: 失败返回 `return err`（tx.go:501、tx.go:522） |
-| `Tx.write` | `tx.go:474` | 源码顺序：[状态写入] `tx.pages = make(map[pgid]*page)`（tx.go:481） → [主干] `sort.Sort`（tx.go:482） → [状态写入] `tx.stats.Write ++`（tx.go:505） → [状态写入] `buf[i] = 0`（tx.go:538） |
-| `Tx.OnCommit` | `tx.go:137` | 源码顺序：[状态写入] `tx.commitHandlers = append(tx.commitHandlers, fn)`（tx.go:138） |
-| `Tx.check` | `tx.go:383` | 循环：Tx.check: 循环 `for _, id := range all`（tx.go:388）；Tx.check: 循环 `for i := uint32(0); i <= tx.page(tx.meta.freelist).overflow; i++`（tx.go:399）；Tx.check: 循环 `for i := pgid(0); i < tx.meta.pgid; i++`（tx.go:407） |
-| `Tx.check` | `tx.go:383` | 源码顺序：[实参求值] `tx.db.freelist.count`（tx.go:386） → [主干] `tx.db.freelist.copyall`（tx.go:387） → [状态写入] `freed[id] = true`（tx.go:392） → [主干] `tx.page`（tx.go:397） → [状态写入] `reachable[0] = tx.page(0)`（tx.go:397） → [状态写入] `reachable[1] = tx.page(1)`（tx.go:398） → [状态写入] `reachable[tx.meta.freelist+pgid(i)] = tx.page(tx.meta.freelist)`（tx.go:400） → [校验] `tx.checkBucket`（tx.go:404） |
-| `Tx.close` | `tx.go:260` | 条件分支：Tx.close: 条件 `tx.db == nil`（tx.go:261）；Tx.close: 条件 `tx.writable`（tx.go:264）；成立时调用 `tx.db.freelist.free_count`（tx.go:266）、`tx.db.freelist.pending_count`（tx.go:267）、`tx.db.freelist.size`（tx.go:268）、`tx.db.rwlock.Unlock`（tx.go:272）、`tx.db.statlock.Lock`（tx.go:275）、`tx.db.stats.TxStats.add`（tx.go:280）、`tx.db.statlock.Unlock`（tx.go:281）；Tx.close: 条件 `else`（tx.go:282）；成立时调用 `tx.db.removeTx`（tx.go:283） |
-| `Tx.close` | `tx.go:260` | 恢复/清理：Tx.close: 恢复/清理 条件 `tx.writable` 下调用 `tx.db.freelist.free_count`（tx.go:266）；Tx.close: 恢复/清理 条件 `tx.writable` 下调用 `tx.db.rwlock.Unlock`（tx.go:272）；Tx.close: 恢复/清理 条件 `tx.writable` 下调用 `tx.db.statlock.Unlock`（tx.go:281）；Tx.close: 恢复/清理 条件 `else` 下调用 `tx.db.removeTx`（tx.go:283） |
-| `Tx.close` | `tx.go:260` | 源码顺序：[状态写入] `tx.db.rwtx = nil`（tx.go:271） → [状态写入] `tx.db.stats.FreePageN = freelistFreeN`（tx.go:276） → [状态写入] `tx.db.stats.PendingPageN = freelistPendingN`（tx.go:277） → [状态写入] `tx.db.stats.FreeAlloc = (freelistFreeN + freelistPendingN) * tx.db.pageSize`（tx.go:278） → [状态写入] `tx.db.stats.FreelistInuse = freelistAlloc`（tx.go:279） → [状态写入] `tx.db = nil`（tx.go:287） → [状态写入] `tx.meta = nil`（tx.go:288） → [状态写入] `tx.root = Bucket{tx: tx}`（tx.go:289） → [状态写入] `tx.pages = nil`（tx.go:290） |
-| `Tx.init` | `tx.go:44` | 条件分支：Tx.init: 条件 `tx.writable`（tx.go:58）；成立时调用 `txid`（tx.go:60） |
-| `Tx.init` | `tx.go:44` | 源码顺序：[状态写入] `tx.db = db`（tx.go:45） → [状态写入] `tx.pages = nil`（tx.go:46） → [状态写入] `tx.meta = &meta{}`（tx.go:49） → [主干] `db.meta`（tx.go:50） → [状态写入] `tx.root = newBucket(tx)`（tx.go:53） → [状态写入] `tx.root.bucket = &bucket{}`（tx.go:54） → [状态写入] `tx.meta.txid += txid(1)`（tx.go:60） |
-| `Tx.Copy` | `tx.go:297` | 失败路径：Tx.Copy: 失败返回 `return err`（tx.go:299） |
-| `Tx.Copy` | `tx.go:297` | 源码顺序：[持久化] `tx.WriteTo`（tx.go:298） |
-| `Tx.page` | `tx.go:571` | 条件分支：Tx.page: 条件 `tx.pages != nil`（tx.go:573） |
-| `Tx.page` | `tx.go:571` | 源码顺序：[主干] `tx.db.page`（tx.go:580） |
-| `TxStats.add` | `tx.go:653` | 源码顺序：[状态写入] `s.PageCount += other.PageCount`（tx.go:654） → [状态写入] `s.PageAlloc += other.PageAlloc`（tx.go:655） → [状态写入] `s.CursorCount += other.CursorCount`（tx.go:656） → [状态写入] `s.NodeCount += other.NodeCount`（tx.go:657） → [状态写入] `s.NodeDeref += other.NodeDeref`（tx.go:658） → [状态写入] `s.Rebalance += other.Rebalance`（tx.go:659） → [状态写入] `s.RebalanceTime += other.RebalanceTime`（tx.go:660） → [状态写入] `s.Split += other.Split`（tx.go:661） → [状态写入] `s.Spill += other.Spill`（tx.go:662） → [状态写入] `s.SpillTime += other.SpillTime`（tx.go:663） → [状态写入] `s.Write += other.Write`（tx.go:664） → [状态写入] `s.WriteTime += other.WriteTime`（tx.go:665） |
-| `Tx.checkBucket` | `tx.go:418` | 条件分支：Tx.checkBucket: 条件 `b.root == 0`（tx.go:420）；Tx.checkBucket: 嵌套块内调用 `pgid`（tx.go:431）；Tx.checkBucket: 嵌套块内调用 `p.typ`（tx.go:443）；Tx.checkBucket: 嵌套块内调用 `b.Bucket`（tx.go:449）；Tx.checkBucket: 嵌套块内调用 `tx.checkBucket`（tx.go:450） |
-| `Tx.checkBucket` | `tx.go:418` | 循环：Tx.checkBucket: 循环 `for i := pgid(0); i <= pgid(p.overflow); i++ {`（tx.go:431） |
-| `Tx.checkBucket` | `tx.go:418` | 源码顺序：[主干] `b.tx.forEachPage`（tx.go:425） → [状态写入] `reachable[id] = p`（tx.go:436） → [主干] `b.ForEach`（tx.go:448） |
-| `Tx.forEachPage` | `tx.go:584` | 条件分支：Tx.forEachPage: 条件 `(p.flags & branchPageFlag) != 0`（tx.go:591）；成立时调用 `p.branchPageElement`（tx.go:593）、`tx.forEachPage`（tx.go:594） |
-| `Tx.forEachPage` | `tx.go:584` | 循环：Tx.forEachPage: 循环 `for i := 0; i < int(p.count); i++ {`（tx.go:592） |
-
-| 机制 | 坐标 | 事实 |
-| --- | --- | --- |
-| `Tx.forEachPage` | `tx.go:584` | 源码顺序：[主干] `tx.page`（tx.go:585） |
+| `Commit` | `tx.go:144` | 条件分支：<br>条件 `tx.db == nil`（tx.go:146）；<br>条件 `!tx.writable`（tx.go:148）；<br>条件 `tx.stats.Rebalance > 0`（tx.go:157）；<br>条件 `err != nil`（tx.go:163）；成立时调用 `tx.rollback`（tx.go:164）；<br>条件 `err != nil`（tx.go:178）；成立时调用 `tx.rollback`（tx.go:179）；<br>条件 `err != nil`（tx.go:182）；成立时调用 `tx.rollback`（tx.go:183）；<br>条件 `tx.meta.pgid > opgid`（tx.go:189）；成立时调用 `tx.db.grow`(int(tx.meta.pgid+1) * tx.db.pageSize)（tx.go:190）；<br>条件 `err != nil`（tx.go:190）；成立时调用 `tx.rollback`（tx.go:191）；<br>条件 `err != nil`（tx.go:198）；成立时调用 `tx.rollback`（tx.go:199）；<br>条件 `tx.db.StrictMode`（tx.go:205）；成立时调用 `tx.Check`（tx.go:206）、`err.Error`（tx.go:213）；<br>条件 `len(errs) > 0`（tx.go:215）；<br>条件 `err != nil`（tx.go:221）；成立时调用 `tx.rollback`（tx.go:222）；<br>循环：<br>`for _, fn := range tx.commitHandlers`（tx.go:231）；<br>失败路径：<br>断言 `_assert(!tx.managed, "managed tx commit not allowed")`（tx.go:145）；<br>失败返回 `return ErrTxClosed`（tx.go:147）；<br>失败返回 `return ErrTxNotWritable`（tx.go:149）；<br>失败返回 `return err`（tx.go:165、tx.go:180、tx.go:184、tx.go:192、tx.go:200、tx.go:223）；<br>失败返回 `panic("check fail: " + strings.Join(errs, "\n"))`（tx.go:216）；<br>恢复/清理：<br>当 `err != nil` 成立时，调用 `tx.rollback`（tx.go:164、tx.go:179、tx.go:183、tx.go:191、tx.go:199、tx.go:222）；<br>源码顺序：<br>[主干] `tx.root.rebalance`（tx.go:156） →<br>[状态写入] `tx.stats.RebalanceTime += time.Since(startTime)`（tx.go:158） →<br>[持久化] `tx.root.spill`（tx.go:163） →<br>[状态写入] `tx.stats.SpillTime += time.Since(startTime)`（tx.go:167） →<br>[状态写入] `tx.meta.root.root = tx.root.root`（tx.go:170） →<br>[实参求值] `tx.db.page`(tx.meta.freelist)（tx.go:176） →<br>[主干] `tx.db.freelist.free`(tx.meta.txid, tx.db.page(tx.meta.freelist))（tx.go:176） →<br>[实参求值] `tx.db.freelist.size`（tx.go:177） →<br>[主干] `tx.allocate`((tx.db.freelist.size() / tx.db.pageSize) + 1)（tx.go:177） →<br>[持久化] `tx.db.freelist.write`(p)（tx.go:182） →<br>[状态写入] `tx.meta.freelist = p.id`（tx.go:186） →<br>[持久化] `tx.write`（tx.go:198） →<br>[持久化] `tx.writeMeta`（tx.go:221） →<br>[状态写入] `tx.stats.WriteTime += time.Since(startTime)`（tx.go:225） →<br>[清理] `tx.close`（tx.go:228） |
+| `TxStats.Sub` | `tx.go:671` | 源码顺序：<br>[状态写入] `diff.PageCount = s.PageCount - other.PageCount`（tx.go:673） →<br>[状态写入] `diff.PageAlloc = s.PageAlloc - other.PageAlloc`（tx.go:674） →<br>[状态写入] `diff.CursorCount = s.CursorCount - other.CursorCount`（tx.go:675） →<br>[状态写入] `diff.NodeCount = s.NodeCount - other.NodeCount`（tx.go:676） →<br>[状态写入] `diff.NodeDeref = s.NodeDeref - other.NodeDeref`（tx.go:677） →<br>[状态写入] `diff.Rebalance = s.Rebalance - other.Rebalance`（tx.go:678） →<br>[状态写入] `diff.RebalanceTime = s.RebalanceTime - other.RebalanceTime`（tx.go:679） →<br>[状态写入] `diff.Split = s.Split - other.Split`（tx.go:680） →<br>[状态写入] `diff.Spill = s.Spill - other.Spill`（tx.go:681） →<br>[状态写入] `diff.SpillTime = s.SpillTime - other.SpillTime`（tx.go:682） →<br>[状态写入] `diff.Write = s.Write - other.Write`（tx.go:683） →<br>[状态写入] `diff.WriteTime = s.WriteTime - other.WriteTime`（tx.go:684） |
+| `Tx.rollback` | `tx.go:249` | 条件分支：<br>条件 `tx.db == nil`（tx.go:250）；<br>条件 `tx.writable`（tx.go:253）；成立时调用 `tx.db.freelist.rollback`(tx.meta.txid)（tx.go:254）、`tx.db.freelist.reload`(tx.db.page(tx.db.meta().freelist))（tx.go:255）、`tx.db.page`(tx.db.meta().freelist)（tx.go:255）、`tx.db.meta`（tx.go:255）；<br>恢复/清理：<br>当 `tx.writable` 成立时，调用 `tx.db.freelist.rollback`(tx.meta.txid)（tx.go:254）；<br>源码顺序：<br>[清理] `tx.close`（tx.go:257） |
+| `Tx.allocate` | `tx.go:457` | 条件分支：<br>条件 `err != nil`（tx.go:459）；<br>失败路径：<br>失败返回 `return nil, err`（tx.go:460）；<br>源码顺序：<br>[主干] `tx.db.allocate`(count)（tx.go:458） →<br>[状态写入] `tx.pages[p.id] = p`（tx.go:464） →<br>[状态写入] `tx.stats.PageCount ++`（tx.go:467） →<br>[状态写入] `tx.stats.PageAlloc += count * tx.db.pageSize`（tx.go:468） |
+| `Tx.writeMeta` | `tx.go:547` | 条件分支：<br>条件 `err != nil`（tx.go:554）；<br>条件 `!tx.db.NoSync \|\| IgnoreNoSync`（tx.go:557）；成立时调用 `fdatasync`(tx.db)（tx.go:558）；<br>条件 `err != nil`（tx.go:558）；<br>失败路径：<br>失败返回 `return err`（tx.go:555、tx.go:559）；<br>源码顺序：<br>[主干] `tx.db.pageInBuffer`(buf, 0)（tx.go:550） →<br>[持久化] `tx.meta.write`(p)（tx.go:551） →<br>[持久化] `tx.db.ops.writeAt`(buf, int64(p.id)*int64(tx.db.pageSize))（tx.go:554） →<br>[状态写入] `tx.stats.Write ++`（tx.go:564） |
+| `Tx.Rollback` | `tx.go:240` | 条件分支：<br>条件 `tx.db == nil`（tx.go:242）；<br>失败路径：<br>断言 `_assert(!tx.managed, "managed tx rollback not allowed")`（tx.go:241）；<br>失败返回 `return ErrTxClosed`（tx.go:243）；<br>源码顺序：<br>[清理] `tx.rollback`（tx.go:245） |
+| `Tx.WriteTo` | `tx.go:304` | 条件分支：<br>条件 `err != nil`（tx.go:307）；<br>条件 `err != nil`（tx.go:323）；<br>条件 `err != nil`（tx.go:333）；<br>条件 `err != nil`（tx.go:338）；<br>条件 `err != nil`（tx.go:345）；<br>失败路径：<br>失败返回 `return 0, err`（tx.go:308）；<br>失败返回 `return n, fmt.Errorf("meta 0 copy: %s", err)`（tx.go:324）；<br>失败返回 `return n, fmt.Errorf("meta 1 copy: %s", err)`（tx.go:334）；<br>失败返回 `return n, fmt.Errorf("seek: %s", err)`（tx.go:339）；<br>失败返回 `return n, err`（tx.go:346）；<br>源码顺序：<br>[主干] `os.OpenFile`(tx.db.path, os.O_RDONLY\|tx.WriteFlag, 0)（tx.go:306） →<br>[状态写入] `page.flags = metaPageFlag`（tx.go:315） →<br>[主干] `page.meta`（tx.go:316） →<br>[状态写入] `page.id = 0`（tx.go:319） →<br>[持久化] `w.Write`(buf)（tx.go:321） →<br>[主干] `f.Seek`(int64(tx.db.pageSize*2), os.SEEK_SET)（tx.go:338） →<br>[实参求值] `tx.Size`（tx.go:343） →<br>[主干] `io.CopyN`(w, f, tx.Size()-int64(tx.db.pageSize*2))（tx.go:343） →<br>[清理] `f.Close`（tx.go:349） |
+| `Tx.write` | `tx.go:474` | 条件分支：<br>条件 `err != nil`（tx.go:500）；<br>条件 `!tx.db.NoSync \|\| IgnoreNoSync`（tx.go:520）；成立时调用 `fdatasync`(tx.db)（tx.go:521）；<br>条件 `err != nil`（tx.go:521）；<br>循环：<br>`for _, p := range tx.pages`（tx.go:477）；<br>`for _, p := range pages`（tx.go:485、tx.go:527）；<br>失败路径：<br>失败返回 `return err`（tx.go:501、tx.go:522）；<br>源码顺序：<br>[状态写入] `tx.pages = make(map[pgid]*page)`（tx.go:481） →<br>[主干] `sort.Sort`(pages)（tx.go:482） →<br>[状态写入] `tx.stats.Write ++`（tx.go:505） →<br>[状态写入] `buf[i] = 0`（tx.go:538） |
+| `Tx.OnCommit` | `tx.go:137` | 源码顺序：<br>[状态写入] `tx.commitHandlers = append(tx.commitHandlers, fn)`（tx.go:138） |
+| `Tx.check` | `tx.go:383` | 循环：<br>`for _, id := range all`（tx.go:388）；<br>`for i := uint32(0); i <= tx.page(tx.meta.freelist).overflow; i++`（tx.go:399）；<br>`for i := pgid(0); i < tx.meta.pgid; i++`（tx.go:407）；<br>源码顺序：<br>[实参求值] `tx.db.freelist.count`（tx.go:386） →<br>[主干] `tx.db.freelist.copyall`(all)（tx.go:387） →<br>[状态写入] `freed[id] = true`（tx.go:392） →<br>[主干] `tx.page`(0)（tx.go:397） →<br>[状态写入] `reachable[0] = tx.page(0)`（tx.go:397） →<br>[状态写入] `reachable[1] = tx.page(1)`（tx.go:398） →<br>[状态写入] `reachable[tx.meta.freelist+pgid(i)] = tx.page(tx.meta.freelist)`（tx.go:400） →<br>[校验] `tx.checkBucket`(&tx.root, reachable, freed, ch)（tx.go:404） |
+| `Tx.close` | `tx.go:260` | 条件分支：<br>条件 `tx.db == nil`（tx.go:261）；<br>条件 `tx.writable`（tx.go:264）；成立时调用 `tx.db.freelist.free_count`（tx.go:266）、`tx.db.freelist.pending_count`（tx.go:267）、`tx.db.freelist.size`（tx.go:268）、`tx.db.rwlock.Unlock`（tx.go:272）、`tx.db.statlock.Lock`（tx.go:275）、`tx.db.stats.TxStats.add`(&tx.stats)（tx.go:280）、`tx.db.statlock.Unlock`（tx.go:281）；<br>条件 `else`（tx.go:282）；成立时调用 `tx.db.removeTx`(tx)（tx.go:283）；<br>恢复/清理：<br>当 `tx.writable` 成立时，调用 `tx.db.freelist.free_count`（tx.go:266）；<br>当 `tx.writable` 成立时，调用 `tx.db.rwlock.Unlock`（tx.go:272）；<br>当 `tx.writable` 成立时，调用 `tx.db.statlock.Unlock`（tx.go:281）；<br>当 `else` 成立时，调用 `tx.db.removeTx`(tx)（tx.go:283）；<br>源码顺序：<br>[状态写入] `tx.db.rwtx = nil`（tx.go:271） →<br>[状态写入] `tx.db.stats.FreePageN = freelistFreeN`（tx.go:276） →<br>[状态写入] `tx.db.stats.PendingPageN = freelistPendingN`（tx.go:277） →<br>[状态写入] `tx.db.stats.FreeAlloc = (freelistFreeN + freelistPendingN) * tx.db.pageSize`（tx.go:278） →<br>[状态写入] `tx.db.stats.FreelistInuse = freelistAlloc`（tx.go:279） →<br>[状态写入] `tx.db = nil`（tx.go:287） →<br>[状态写入] `tx.meta = nil`（tx.go:288） →<br>[状态写入] `tx.root = Bucket{tx: tx}`（tx.go:289） →<br>[状态写入] `tx.pages = nil`（tx.go:290） |
+| `Tx.init` | `tx.go:44` | 条件分支：<br>条件 `tx.writable`（tx.go:58）；成立时调用 `txid`(1)（tx.go:60）；<br>源码顺序：<br>[状态写入] `tx.db = db`（tx.go:45） →<br>[状态写入] `tx.pages = nil`（tx.go:46） →<br>[状态写入] `tx.meta = &meta{}`（tx.go:49） →<br>[主干] `db.meta`（tx.go:50） →<br>[状态写入] `tx.root = newBucket(tx)`（tx.go:53） →<br>[状态写入] `tx.root.bucket = &bucket{}`（tx.go:54） →<br>[状态写入] `*tx.root.bucket = tx.meta.root`（tx.go:55） →<br>[状态写入] `tx.meta.txid += txid(1)`（tx.go:60） |
+| `Tx.Check` | `tx.go:377` | 源码顺序：<br>[校验] `tx.check`(ch)（tx.go:379） |
+| `Tx.Copy` | `tx.go:297` | 失败路径：<br>失败返回 `return err`（tx.go:299）；<br>源码顺序：<br>[持久化] `tx.WriteTo`(w)（tx.go:298） |
+| `Tx.page` | `tx.go:571` | 条件分支：<br>条件 `tx.pages != nil`（tx.go:573）；<br>源码顺序：<br>[主干] `tx.db.page`(id)（tx.go:580） |
+| `TxStats.add` | `tx.go:653` | 源码顺序：<br>[状态写入] `s.PageCount += other.PageCount`（tx.go:654） →<br>[状态写入] `s.PageAlloc += other.PageAlloc`（tx.go:655） →<br>[状态写入] `s.CursorCount += other.CursorCount`（tx.go:656） →<br>[状态写入] `s.NodeCount += other.NodeCount`（tx.go:657） →<br>[状态写入] `s.NodeDeref += other.NodeDeref`（tx.go:658） →<br>[状态写入] `s.Rebalance += other.Rebalance`（tx.go:659） →<br>[状态写入] `s.RebalanceTime += other.RebalanceTime`（tx.go:660） →<br>[状态写入] `s.Split += other.Split`（tx.go:661） →<br>[状态写入] `s.Spill += other.Spill`（tx.go:662） →<br>[状态写入] `s.SpillTime += other.SpillTime`（tx.go:663） →<br>[状态写入] `s.Write += other.Write`（tx.go:664） →<br>[状态写入] `s.WriteTime += other.WriteTime`（tx.go:665） |
+| `Tx.checkBucket` | `tx.go:418` | 条件分支：<br>条件 `b.root == 0`（tx.go:420）；<br>嵌套块内调用 `pgid`（tx.go:431）；<br>嵌套块内调用 `p.typ`（tx.go:443）；<br>嵌套块内调用 `b.Bucket`（tx.go:449）；<br>嵌套块内调用 `tx.checkBucket`（tx.go:450）；<br>循环：<br>`for i := pgid(0); i <= pgid(p.overflow); i++ {`（tx.go:431）；<br>源码顺序：<br>[主干] `b.tx.forEachPage`（tx.go:425） →<br>[状态写入] `reachable[id] = p`（tx.go:436） →<br>[主干] `b.ForEach`（tx.go:448） |
+| `Tx.forEachPage` | `tx.go:584` | 条件分支：<br>条件 `(p.flags & branchPageFlag) != 0`（tx.go:591）；成立时调用 `p.branchPageElement`(uint16(i))（tx.go:593）、`tx.forEachPage`(elem.pgid, depth+1, fn)（tx.go:594）；<br>循环：<br>`for i := 0; i < int(p.count); i++ {`（tx.go:592）；<br>源码顺序：<br>[主干] `tx.page`(pgid)（tx.go:585） |
 
 ## 3.6 模块版图
 
@@ -882,48 +896,46 @@ diff 中该字段即为负值；方法不修改接收者与 other，二者在调
 
 ### 3.13.1 本章小结
 
-- Tx 与 TxStats 在 bolt 包中构成事务的基础支撑：Tx 承载事务标识 txid 与统计信息 TxStats。使事务在包内具备可追踪的身份与可汇总的度量。该设计将标识与统计从事务主体中分离，
-以 TxStats 集中承载统计状态。代价是事务对象需额外持有并维护这一统计引用。规模上，所属包 `bolt` 共 23 个生产文件、4,541 行，与 `Tx`（19 个公开入口） 构成本章主干范围；记录项目内依赖 0 个、
-标准库/第三方导入 16 个。
-- 关键入口与源码坐标见 §3.8；本章记录不变量 2 条、失败入口 3 条。
+本章覆盖 1 个包中的 3 个核心单元，主干为 `bolt`；核心单元包括 `Tx`（type）、`TxStats`（type）、`txid`（包内 type）；主路径围绕机制 `Commit`（`tx.go:144`） 展开。规模上，
+所属包 `bolt` 的规模、`Tx` 的文件与公开入口见 §3.7；项目内依赖与外部导入计数见“依赖方向”一节。
+- 关键入口与源码坐标见 §3.8；不变量与失败入口的坐标同见该节。
 - 单元规模与源码注释职责在 §3.7 表格列出。
 
 ### 3.13.2 延伸思考
 
-**1. 🟢★ 围绕 `tx.go:20` 记录的注释「IMPORTANT: You must commit or rollback transactions when you are done with them」：`Tx`
- 的哪个入口维持该约束、破坏时会怎样。**
+**1. 🟢★ 围绕 `tx.go:20` 记录的注释「IMPORTANT: You must commit or rollback transactions when you are done with them」：`Tx` 的哪个入口维持该约束、破坏时会怎样。**
 
 > 提示：不变量表在 §3.8；对照该坐标附近的判断与清理分支，确认前置条件是否总成立。
 > 回顾：§3.8 的不变量表
 
-**2. 🟢★★ 沿 `Check`（`tx.go:377`）到 `freelist.free_count`（`freelist.go:41`）的 3 跳调用：逐跳写出调用点坐标与目标单元，并对照 §3.8 的调用路径表核对。**
+**2. 🟢★★ 沿 `Check`（`tx.go:377`）到 `freelist.free_count`（`freelist.go:41`）的调用：写出每一跳的调用点与落点坐标，并指出哪一跳改变了状态或进入了条件分支。**
 
-> 提示：调用路径表在 §3.8；从 ``tx.go:377`` 出发逐步核对调用点与落点坐标。
+> 提示：先打开 `tx.go:377`，逐步核对每跳调用点是否伴随赋值或条件判断。
 > 回顾：§3.8 的调用路径表
 
-**3. 🔵★★★ `Tx` 有 517 行实现（不含注释与空行），占它所在文件 `tx.go`（686 行）的 75%：同文件其余实现承担什么职责？**
+**3. 🔵★★★ 同文件 `tx.go` 中 `Tx` 与 `TxStats`、`txid` 的声明跨度列在 §3.7：说明它们各自承担的职责，并举一个入口说明两者的调用关系（给出坐标）。**
 
-> 提示：对照 §3.7 的单元规模，再打开 `tx.go` 核对同文件其余代码与 `Tx` 的分工。
+> 提示：对照 §3.7 的规模列与职责列，再打开 `tx.go` 核对 `Tx` 与 `TxStats`、`txid`的入口坐标。
 > 回顾：§3.7 的规模列
 
-**4. 🟠★★★★ 以 `Tx`（tx.go:24，517 行、19 个公开入口）为入口：说明它与 `TxStats`（tx.go:627，55 行）在 `bolt` 中各自负责什么，并给出调用方向。**
+**4. 🟠★★★★ 以 `Tx`（tx.go:24）与 `TxStats`（tx.go:627）为对照：对照 §3.7 的类型表，说明它们在 `bolt` 中各自负责什么，并用一个调用点给出调用方向。**
 
-> 提示：先对照第3章 §3.7 中这两行的公开入口数差，再打开 tx.go:24 核对谁调用谁。
+> 提示：先看 §3.7 这两行的公开入口差异，再打开 tx.go:24 核对谁调用谁。
 > 回顾：§3.7 的 `Tx` 行
 
 ### 3.13.3 阅读检查清单
 
 第3章给出 5 条自查项，逐条确认后再进入下一章。
 
-1. 在 `bolt` 的 23 个生产文件中定位 `Tx`（517 行）的声明处，并说明它和所在文件 `tx.go`（686 行）其余实现的分工。
+1. 在 `bolt` 中定位 `Tx` 的声明处（坐标见 §3.7），并说明它与同文件 `tx.go` 中 `TxStats`、`txid` 的职责分工。
 
-2. 对照 `TxStats`、`txid`：结合 §3.7 的类型表说明 `Tx` 的公开入口与这些单元之间的职责边界。
+2. 沿 `Check`（`tx.go:377`）到 `freelist.free_count`（`freelist.go:41`）的 3 跳调用：写出每一跳的调用点坐标，并指出终点落在 §3.8 的哪一行。
 
-3. 沿 `Check`（`tx.go:377`）到 `freelist.free_count`（`freelist.go:41`）的 3 跳调用：写出每一跳的调用点坐标，并指出终点落在 §3.8 的哪一行。
+3. 对照 §3.7 与 §3.8：从 `Tx`（tx.go:24）的公开入口（如 `Bucket`）中选一个。写出它在 `bolt` 中的调用落点坐标；其余入口的落点同见 §3.8。
 
-4. 能否说清 `Tx`（tx.go:24）的 19 个公开入口各自落在 `bolt` 的哪条源码路径上？
+4. `bolt` 没有项目内依赖，外部/标准库导入（如 `unsafe`）单列。改动 `Tx` 的公开入口时，为什么外部导入仍要核对？请指出依赖表中一个外部包，并说明它不参与反向依赖统计。
 
-5. `bolt` 有 0 个项目内依赖、16 个外部/标准库导入（首项 `unsafe`）；改动 `Tx` 的公开入口时，为什么外部导入仍要单列核对？
+5. 对照 §3.8 的失败路径与不变量附录，各举一例：分别写出一个失败入口与一条不变量的坐标，并说明二者是否来自 `Tx` 的同一个公开入口。
 
 ### 3.13.4 跨章索引
 

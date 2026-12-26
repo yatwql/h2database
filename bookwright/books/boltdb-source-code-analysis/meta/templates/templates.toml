@@ -33,7 +33,7 @@ mechanism_overview_intro = "第{num}章先按机制解释 {pkgs} 个包（{sig}�
 deep_dive = [
     "- `{top}` 占本章 {share}% 的包实现行数，公开单元 {units} 个；入口坐标见 {api_ref}。",
     "- 第{num}章的 `{top}` 记录项目内依赖 {deps} 个、标准库/第三方导入 {external} 个；反向依赖只按项目内包边统计。",
-    "- 主单元 `{big}` 有 {methods} 个公开入口，调用关联见类型协作图。",
+    "- 主单元 `{big}` 有 {methods} 个公开入口。",
 ]
 
 # 章标题模式：短主题句，不把协作关系拼成长串；占位符来自规划结果。
@@ -54,7 +54,7 @@ diagram_flow_caption = "梳理{entry} 主路径与条件分支"
 
 # 章首条目的文案：学习目标、源码围栏导语、术语对照行（占位符是事实，改文案不改占位符）
 goals_package = "说清{scope} `{pkg}` 中本章 {units} 个单元的职责边界（{files} 个文件、{lines} 行实现）"
-goals_type = "说清{scope} `{cls}` 的入口与它在 `{pkg}` 里的位置"
+goals_type = "说清{scope} `{cls}` 的 {entries} 个公开入口（{lines} 行实现）与它在 `{pkg}` 里的位置"
 fence_lead = "先从 `{pkg}` 的 `{cls}` 入口看起："
 
 # 术语对照：一行一个术语，括号里是术语表登记的英文原名
