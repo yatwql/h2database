@@ -387,7 +387,7 @@ class CoreEntryWalkthroughTest(unittest.TestCase):
     def test_deterministic_walkthrough_points_to_flow_section_and_diagram(self):
         rows = design_sections.deterministic_walkthroughs(3, [("demo", self.info)], limit=6)
         text = "\n".join(rows)
-        self.assertIn("核心入口 `Commit` 的步骤链与条件分支已在 §3.3.1 与图 3-3 展开", text)
+        self.assertIn("核心入口 `Commit` 的步骤链与条件分支已在 §3.3.1 展开（如图 3-3 所示）", text)
         self.assertIn("完整事实见 §3.5.2", text)
         self.assertNotIn("tx.root.rebalance", text)
 
@@ -408,7 +408,7 @@ class CoreEntryWalkthroughTest(unittest.TestCase):
         )
         self.assertNotIn("tx.root.rebalance", captured.get("excerpt", ""))
         self.assertIn("w.Write", captured.get("excerpt", ""))
-        self.assertIn("§3.3.1 与图 3-3", rows[0])
+        self.assertIn("§3.3.1 展开（如图 3-3 所示）", rows[0])
 
 
 if __name__ == "__main__":
