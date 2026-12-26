@@ -270,7 +270,8 @@ def _collect_candidates(
         # A longform draft replaces one section of an already assembled chapter: run the
         # same cross-section clause dedupe the first render uses, so a walkthrough that
         # earlier sections already tell is not told again by the replacement text.
-        lines = _prose_dedupe.dedupe_cross_section_clauses(signed.splitlines())
+        lines = _prose_dedupe.dedupe_step_chains(signed.splitlines())
+        lines = _prose_dedupe.dedupe_cross_section_clauses(lines)
         candidates[path] = "\n".join(lines)
     return candidates, originals, applied_rows
 

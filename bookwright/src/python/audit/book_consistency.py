@@ -168,10 +168,10 @@ FULL_TOTALS_RE = re.compile(r"全书共\s*(\d+)\s*个包、\s*([\d,]+)\s*个文�
 # `本章覆盖 N 个包、M 行实现` is the covering claim; a scoped chapter reports the
 # span of its selected units, so the optional `（…行…单元声明跨度）` clause marks it.
 CHAPTER_COVER_RE = re.compile(r"(?<![\u4e00-\u9fff])本章覆盖\s*(\d+)\s*个包、\s*([\d,]+)\s*行实现")
-# A scoped chapter states the declaration span of its units, not the package total, and
-# says so in the same sentence: those lines are already explained, so the package-total
+# A scoped chapter states the implementation lines of its units, not the package total,
+# and says so in the same sentence: those lines are already explained, so the package-total
 # comparison does not apply to them.
-SCOPED_SPAN_RE = re.compile(r"\d[\d,]*\s*行为(?:单元)?声明跨度")
+SCOPED_SPAN_RE = re.compile(r"\d[\d,]*\s*行为(?:所选)?单元?的?(?:声明跨度|实现行)")
 SECTION_REF_RE = re.compile(r"§\s*(\d+(?:\.\d+)*)")
 # A fact-table row ends with one source coordinate; a `§` inside its quoted source
 # text is an upstream comment reference, not a chapter section citation.

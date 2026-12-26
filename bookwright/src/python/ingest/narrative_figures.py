@@ -144,6 +144,27 @@ def _render_layer_groups(diagram: Mapping, groups: list[Mapping], width: int) ->
     return lines
 
 
+def _render_structure_edges(
+    edges: list[dict], labels: Mapping[str, str], width: int
+) -> list[str]:
+    """Draw the structure figure's edges as a per-source tree, plus its three-kind legend."""
+    lines = [""]
+    if not edges:
+        _wrapped(lines, "（所选类型之间未记录直接源码调用点）", width)
+        return lines
+    _wrapped(lines, "类型协作（箭头为可证源码调用点与字段类型边）：", width)
+    grouped: dict[str, list[dict]] = {}
+    for edge in edges[:10]:
+        source = labels.get(str(edge.get("from") or ""), str(edge.get("from") or ""))
+        grouped.setdefault(source, []).append(edge)
+    for rows in grouped.values():
+        for position, edge in enumerate(rows):
+            branch = "  └─ " if position == len(rows) - 1 else "  ├─ "
+            _wrapped(lines, branch + _edge_text(edge, labels), width)
+    _wrapped(lines, "图例：字段＝字段类型边；方法调用＝可证调用点；方法引用＝调用协作者", width)
+    return lines
+
+
 def _render_structure(diagram: Mapping, width: int) -> architecture.Figure:
     lines = _wrap(f"{diagram.get('title')}：", width)
     for group, nodes in _nodes_by_group(diagram):
@@ -161,24 +182,26 @@ def _render_structure(diagram: Mapping, width: int) -> architecture.Figure:
         ]
         lines += _pack_boxes(cards, width)
         if references:
-            listed = "、".join(
-                f"{node['label']}（{node.get('anchor') or '无坐标'}）" for node in references
-            )
-            _wrapped(lines, f"字段引用类型：{listed}", width)
+            field_refs = [
+                node
+                for node in references
+                if "方法调用" not in str(node.get("detail") or "")
+            ]
+            method_refs = [node for node in references if node not in field_refs]
+            for title, group_refs in (("字段引用类型", field_refs), ("方法引用类型", method_refs)):
+                if not group_refs:
+                    continue
+                listed = "、".join(
+                    f"{node['label']}（{node.get('anchor') or '无坐标'}）" for node in group_refs
+                )
+                _wrapped(lines, f"{title}：{listed}", width)
     labels = {
         str(node.get("id") or ""): str(node.get("label") or "")
         for node in (diagram.get("nodes") or [])
         if isinstance(node, Mapping)
     }
     edges = [dict(edge) for edge in (diagram.get("edges") or []) if isinstance(edge, Mapping)]
-    if edges:
-        lines.append("")
-        _wrapped(lines, "类型协作（箭头为可证调用点）：", width)
-        for edge in edges[:10]:
-            _wrapped(lines, _edge_text(edge, labels), width)
-    else:
-        lines.append("")
-        _wrapped(lines, "（所选类型之间未记录直接源码调用点）", width)
+    lines += _render_structure_edges(edges, labels, width)
     scope_units = [
         node
         for node in (diagram.get("nodes") or [])

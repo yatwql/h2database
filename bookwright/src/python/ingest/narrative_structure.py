@@ -458,7 +458,8 @@ def _structure_diagram(
                         name,
                         {
                             "package": str(package),
-                            "field": name,
+                            "field": "" if str(edge.get("kind") or "") == "calls" else name,
+                            "kind": str(edge.get("kind") or "field"),
                             "owner": "",
                             "anchor": str(edge.get("anchor") or ""),
                         },
@@ -553,7 +554,11 @@ def _structure_diagram(
                 "label": name,
                 "kind": "type",
                 "group": package,
-                "detail": f"字段 `{ref.get('field') or name}` 的类型引用",
+                "detail": (
+                    "方法调用协作者"
+                    if str(ref.get("kind") or "") == "calls"
+                    else f"字段 `{ref.get('field') or name}` 的类型引用"
+                ),
                 "anchor": str(ref.get("anchor") or ""),
                 "reference": True,
             }

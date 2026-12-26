@@ -38,7 +38,7 @@ CJK_SPLIT_MARKS = "，；"
 LATIN_SPLIT_MARKS = ",;"
 # Clause openers that cannot start a new sentence after a cut: a split before them
 # leaves a dangling fragment (`再按…下钻。`), so the mark before them is not a cut.
-CONTINUATION_STARTS = "再并且而故则即或与及是"
+CONTINUATION_STARTS = "再并且而故则即或与及是若如果当虽但因所但"
 # A call chain whose closing `()` was followed by a spaced dot (`db.meta(). freelist`) is
 # one expression, not a sentence end followed by an English word.
 CALL_DOT_GAP_RE = re.compile(r"(?<=\(\))\.\s+(?=[a-z_])")

@@ -526,8 +526,8 @@ def _checklist_tail(
     if path:
         items.append(
             f"沿 `{path['entry']}`（{path['entry_coord']}）到 `{path['sink']}`"
-            f"（{path['sink_coord']}）的 {path['hops']} 跳调用：指出哪一跳最容易越过"
-            f" {api_ref} 的入口边界？"
+            f"（{path['sink_coord']}）的 {path['hops']} 跳调用：写出每一跳的调用点坐标，"
+            f"并指出终点落在 {api_ref} 的哪一行。"
         )
     if silent:
         name = str(silent[0].get("name") or "")
@@ -784,7 +784,7 @@ def _pg_exercises(
         rows.append(
             (
                 f"沿 `{path['entry']}`（{path['entry_coord']}）到 `{path['sink']}`（{path['sink_coord']}）的"
-                f" {path['hops']} 跳调用：标出每一跳改变了哪个状态。",
+                f" {path['hops']} 跳调用：逐跳写出调用点坐标与目标单元，并对照 {api_ref} 的调用路径表核对。",
                 f"> 提示：调用路径表在 {api_ref}；从 `{path['entry_coord']}` 出发逐步核对调用点与落点坐标。",
                 f"> 回顾：{api_ref} 的调用路径表",
             )
@@ -817,8 +817,8 @@ def _pg_exercises(
         share = round(100 * lines1 / max(1, file_lines))
         rows.append(
             (
-                f"`{first_name}` 的声明跨度 {lines1:,} 行，占它所在文件 `{file_name}`（{file_lines:,} 行）的 {share}%"
-                "（按声明首尾计，不含同文件内章内其他单元的方法）：同文件其余实现承担什么职责？",
+                f"`{first_name}` 有 {lines1:,} 行实现（不含注释与空行），占它所在文件 `{file_name}`"
+                f"（{file_lines:,} 行）的 {share}%：同文件其余实现承担什么职责？",
                 f"> 提示：对照 {types_ref} 的单元规模，再打开 `{file_name}` 核对同文件其余代码与 `{first_name}` 的分工。",
                 f"> 回顾：{types_ref} 的规模列",
             )

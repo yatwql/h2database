@@ -270,6 +270,90 @@ def dedupe_cross_section_clauses(lines: list[str]) -> list[str]:
     return out
 
 
+STEP_SYMBOL_RE = re.compile(r"\b[A-Za-z_][A-Za-z0-9_]*(?:\.[A-Za-z_][A-Za-z0-9_]*)+\b")
+
+
+def _step_symbols(sentence: str) -> set[str]:
+    """Dotted call symbols a sentence walks through (`tx.root.spill`, `tx.writeMeta`)."""
+    return {match.group(0).lower() for match in STEP_SYMBOL_RE.finditer(sentence)}
+
+
+def _join_block(block: list[str]) -> str:
+    text = ""
+    for line in block:
+        piece = line.strip()
+        if text and _sentences.needs_space(text[-1], piece[:1]):
+            text += " "
+        text += piece
+    return text
+
+
+def _plain_prose(line: str) -> bool:
+    stripped = line.strip()
+    if not stripped or stripped.startswith(("#", "|", "<!--", ">", "```", "![", "- ", "* ")):
+        return False
+    return bool(_mdutil.prose_line(line))
+
+
+def dedupe_step_chains(lines: list[str]) -> list[str]:
+    """Drop later sentences that walk the same call chain another section already told.
+
+    A mechanism walkthrough is identified by the dotted symbols it steps through: when a
+    sentence names at least three symbols and most of them repeat an earlier chain told
+    under another section, the later sentence is dropped as a restatement. Sentences that
+    carry a source coordinate or cross reference are protected, and a block whose every
+    sentence would go is kept whole so a section never empties.
+    """
+    out: list[str] = []
+    seen: list[tuple[str, set[str]]] = []
+    section = ""
+    index = 0
+    total = len(lines)
+    while index < total:
+        line = lines[index]
+        stripped = line.strip()
+        if stripped.startswith("#"):
+            section = stripped
+            out.append(line)
+            index += 1
+            continue
+        if not _plain_prose(line):
+            out.append(line)
+            index += 1
+            continue
+        block = [line]
+        index += 1
+        while index < total and _plain_prose(lines[index]):
+            block.append(lines[index])
+            index += 1
+        text = _join_block(block)
+        sentences = [piece for piece in re.split(r"(?<=[。！？])", text) if piece.strip()]
+        kept: list[str] = []
+        for sentence in sentences:
+            bare = sentence.strip()
+            symbols = _step_symbols(bare)
+            if len(symbols) >= 3 and not _is_protected(bare) and not is_quoted_evidence(bare):
+                owner = next(
+                    (
+                        sec
+                        for sec, prev in seen
+                        if len(symbols & prev) >= max(2, int(0.6 * len(symbols)))
+                    ),
+                    None,
+                )
+                if owner is not None and owner != section:
+                    continue
+                if owner is None:
+                    seen.append((section, symbols))
+            kept.append(sentence)
+        if not kept or not "".join(kept).strip():
+            out.extend(block)
+            continue
+        rebuilt = "".join(kept).strip()
+        out.extend(_prose_format.wrap_line(rebuilt))
+    return out
+
+
 def dedupe_markdown_lines(lines: list[str], seen: set[str] | None = None) -> list[str]:
     """Drop repeated prose sentences from markdown lines, optionally sharing ``seen``.
 

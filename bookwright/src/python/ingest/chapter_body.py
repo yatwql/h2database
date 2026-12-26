@@ -793,6 +793,7 @@ def render_chapter(
     from lib import _prose_dedupe  # noqa: PLC0415 - keeps the module import graph one-way
 
     lines = _prose_dedupe.dedupe_markdown_lines(out, seen=seen)
+    lines = _prose_dedupe.dedupe_step_chains(lines)
     return "\n".join(_prose_dedupe.dedupe_cross_section_clauses(lines))
 
 
