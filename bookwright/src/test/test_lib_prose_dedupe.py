@@ -267,6 +267,23 @@ class CrossSectionClauseDedupeSpanTest(unittest.TestCase):
         self.assertFalse(any("= 0`" in line and "!= 0" not in line for line in out))
 
 
+class StepChainDedupeTest(unittest.TestCase):
+    def test_a_later_section_restating_the_same_call_chain_drops_that_sentence(self):
+        import importlib
+
+        mod = importlib.import_module("lib._prose_dedupe")
+        lines = [
+            "## 3.1 机制总览",
+            "Commit 先调用 tx.root.rebalance，再调用 tx.root.spill，最后 tx.writeMeta 落盘。",
+            "## 3.5.1 深读",
+            "提交路径先对 tx.root 调用 tx.root.rebalance，随后调用 tx.root.spill 与 tx.writeMeta。其余边界见附录。",
+        ]
+        out = mod.dedupe_step_chains(lines)
+        text = "\n".join(out)
+        self.assertIn("其余边界见附录。", text)
+        self.assertNotIn("随后调用 tx.root.spill 与 tx.writeMeta", text)
+
+
 class TermLineDedupeTest(unittest.TestCase):
     def test_glossary_term_line_keeps_its_link_when_another_term_shares_a_tail(self):
         import importlib
