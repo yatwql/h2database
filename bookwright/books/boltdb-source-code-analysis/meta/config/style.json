@@ -100,7 +100,11 @@
     "min_mechanism_depth_pct": 80,
     "max_template_line_ratio": 20.0,
     "max_cross_chapter_template_lines": 0,
-    "max_reader_markers": 0
+    "max_reader_markers": 0,
+    "max_repeated_fact_sentences_per_chapter": 18,
+    "min_public_entry_coverage_pct": 11,
+    "max_dangling_pointers": 2,
+    "max_duplicate_diagrams_per_chapter": 0
   },
   "generation": {
     "max_packages_per_table": 12,

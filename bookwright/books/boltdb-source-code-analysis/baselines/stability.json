@@ -3,32 +3,32 @@
   "gate": "stability",
   "kind": "records",
   "keyed_by": "artifact-kind",
-  "updated": "2026-12-25",
+  "updated": "2026-12-28",
   "note": "Artifact shapes (pages/bytes/chars/cjk) of the last accepted build. `chars` and `cjk` count the rendered text character by character with fenced blocks (figures and code) included, so a batch of figures moves them and the volume genuinely grows; to judge whether the prose itself grew, read the prose-only `prose_chars` of the `.md` measurement instead. A metric that leaves its band is reported; `--update-baseline --reason ...` accepts a new shape and records why.",
   "artifacts": {
     "html": {
       "pages": 0.0,
-      "bytes": 678823.0,
-      "chars": 253500.0,
-      "cjk": 45844.0,
+      "bytes": 691651.0,
+      "chars": 257567.0,
+      "cjk": 47274.0,
       "lines": 0.0,
       "prose_pt": 0.0,
       "pitch": 0.0
     },
     "md": {
       "pages": 0.0,
-      "bytes": 442447.0,
+      "bytes": 452510.0,
       "chars": 0.0,
-      "cjk": 43122.0,
-      "lines": 6185.0,
+      "cjk": 44572.0,
+      "lines": 6245.0,
       "prose_pt": 0.0,
       "pitch": 0.0
     }
   },
   "reviewed": {
     "by": "评审人",
-    "at": "2026-12-25T10:55:17Z",
-    "commit": "c75aa20995",
-    "reason": "recheck48 受控重建第3章带来的正文字符增长"
+    "at": "2026-12-27T23:45:28Z",
+    "commit": "aaca68be4c",
+    "reason": "boltdb 第3章复建图/叙事增长（review recheck74）"
   }
 }

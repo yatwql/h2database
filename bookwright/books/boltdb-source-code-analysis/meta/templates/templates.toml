@@ -2,9 +2,9 @@
 
 map_intro = "第{num}章覆盖 {pkgs} 个包（{sig}）中的 {units} 个核心单元、{lines} 行实现；所在包规模是 `{top}`（{toplines} 行）。"
 
-types_intro = "作为数据结构说明的支撑附录，在 `{top}` 之外本章还有 {others} 个包；下表每包取前 {take} 个类型，按规模降序（第{num}章）。"
+types_intro = "作为数据结构说明的支撑附录，在 `{top}` 之外本章还有 {others} 个包；下表每包取前 {take} 个类型，按行数降序（第{num}章）。"
 
-types_intro_single = "下表按规模列出 `{top}` 的前 {take} 个类型（第{num}章）。"
+types_intro_single = "下表按行数列出 `{top}` 的前 {take} 个类型（第{num}章）。"
 
 api_intro = "把 {pkgcount} 个包的关键入口与源码位置对应起来，共 {rows} 条坐标，行号由脚本核验（第{num}章），供按需跳转核对。"
 
@@ -12,7 +12,7 @@ path_intro = "本章先读 `{top}` 的 {chapter_files} 个源码文件（所在�
 
 architecture_intro = "如图 {figure} 所示，本章 {pkgs} 个源码包按职责分层，箭头标注包依赖方向，先据此建立第{num}章的系统地图。"
 
-flow_intro = "如图 {figure} 所示，{paths} 条关键调用路径按起止顺序列出，箭头区分可证主干与条件分支，坐标可回查第{num}章源码。"
+flow_intro = "如图 {figure} 所示，{paths} 条关键调用路径按起止顺序列出，箭头区分主干步骤与条件分支，坐标可回查第{num}章源码。"
 
 data_model_intro = "如图 {figure} 所示，{units} 个核心类型按调用协作关系排列，标注规模与公开入口数，帮助定位第{num}章的状态承载者。"
 
@@ -28,7 +28,7 @@ flows_intro = "第{num}章先按机制档案说明组件做什么、数据与控
 
 tradeoffs_intro = "第{num}章围绕 {units} 个核心单元归纳机制链背后的经典设计选择、约束、代价与适用边界；依赖计数见“依赖方向”一节。"
 
-mechanism_overview_intro = "第{num}章先按机制解释 {pkgs} 个包（{sig}）的职责与数据、控制流，再给出不变量、风险与设计取舍；包表、类型表与入口坐标作为支撑附录列在后面。"
+mechanism_overview_intro = "本章围绕 {pkgs} 个包（{sig}）说明组件职责、数据与控制流、关键不变量与设计取舍；依赖、类型与入口坐标表分节列在后续章节。"
 
 deep_dive = [
     "- `{top}` 占本章 {share}% 的包实现行数，公开单元 {units} 个；入口坐标见 {api_ref}。",
