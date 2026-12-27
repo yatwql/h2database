@@ -4,7 +4,7 @@
 > 版本：v0.10-dev
 > 定位：**问题台账**——发现了什么、怎么修、修到哪；不记设计决策（看
 > `technical.md`），不复述变更清单（看 `changelog.md`）。
-> **编号源**：`rf-next = 494`（新增问题提出后取此编号，写入后更新为 +1；已用最大 rf-493，
+> **编号源**：`rf-next = 500`（新增问题提出后取此编号，写入后更新为 +1；已用最大 rf-499，
 > 递增保证唯一，归档不回收。编号与 `plan.md` 的 `plan-N` 是两套，互不占用）
 
 **状态词只有四个**：`待处理`（未开工；含 H1/H2/H3 分档与文件膨胀登记）、`进行中`（已有
@@ -48,6 +48,12 @@
 | rf-491 | recheck65：图 3-2 字段类型列表把 `map[pgid]*page` 硬换行拆成 `map[` 与 `pgid]*page`，多条并列边全部用 `└─` 连接符；图 3-1/3-2 与类型表重复 | 工具链生成侧：`ingest/narrative_figures` 的字段/方法引用条目按条目边界换行（不在标识符内断行），树形连接符按全局兄弟序号决定 `├─`/`└─`；补回归 | `data/tmp/plan148-recheck65/reviews/` | 进行中 |
 | rf-492 | recheck65：行数口径把实现行写成「源码跨度」，「源码跨度 517 行」与 `tx.go:24–624` 实际跨度约 601 行不符；跨节同名计数（63 条路径 / 23 同簇入口 / 20 公开入口 / 47 条去重 / 8 条代表）缺对账 | 工具链生成侧：`ingest/back_glossary`/`chapter_sections`/`design_walkthrough` 统一写「实现行 N 行（不含注释与空行）」，并把可解析路径与展示路径的口径在一处固定；补 `book_consistency`/`book_quality` 判据与回归 | `data/tmp/plan148-recheck65/reviews/` | 进行中 |
 | rf-493 | recheck64 付费重建（¥0.51）完成后才在 `style_schema` 门禁失败：`lib/_defaults/style.json` 阈值曾与代码 fallback 漂移（2 vs 1），而 `audit/paid_gate` 的离线预检不含 `style_schema`/`config_schema`，导致带病配置仍放行付费调用 | 工具链：`audit/paid_gate.evaluate` 把 `style_schema`/`config_schema` 纳入付费前预检，问题写入 `missing` 并拒绝付费；补回归 | `data/tmp/plan148-recheck64/report.json`、`data/tmp/plan148-recheck64/benchmark.json` | 进行中 |
+| rf-494 | recheck66/67 评审显示：LLM 叙述与模板产出多类误导/空壳句——把共享路径写成「完成只读事务的关闭」、把定义类型写成「类型别名式定义」；取舍节重复类型坐标（已删）后，机制总览/流程节仍与 §3.4.1/§3.5.2/图 3-3 重述 Commit 主干；§3.2.4 仅一条依赖角色、§3.9 指向 §3.8 补读其余实现、§3.10 仅「详见第1章」指针；图 3-2 漏 Tx→meta 边并把调用协作者标成「方法引用类型」 | 工具链与模板层：`lib/_prose_format.repair_claim_phrases` 修正两类通用误称；`design_rationale.mechanism_design_notes` 取舍节不再列步骤链；`design_sections.flows_section` 加 LLM 改写长度上限；`design_bullets._risk_bullets` 补不变量/失败边界；`chapter_reading` 阅读路径改指核心类型表；`design_sections.shared_dependency_note` 去掉「详见」；`narrative_structure` 边构建纳入全局类型名补 Tx→meta，图标签改「调用协作者」；补回归 | `data/tmp/plan148-recheck66/reviews/`、`data/tmp/plan148-recheck67/reviews/` | 进行中 |
+| rf-495 | 经典设计叙事深度不足：§3.4.1 多为注释复述，未按「问题→选择→不变量→失效后果→坐标」解释 CoW/快照隔离、双 meta 校验与轮换、freelist 写时复制、锁契约、回调在 close 后执行等机制取舍 | 工具链生成侧：`ingest/design_rationale`/`design_causal`/`design_fallbacks` 用源码结构事件生成设计叙事段落（问题/选择/不变量/失效后果/坐标），不靠提示词补写；补回归 | `data/tmp/plan148-recheck71/reviews/` | 进行中 |
+| rf-496 | 公开入口覆盖失衡：`WriteTo/CopyFile/check/checkBucket/ForEach/Page/Stats/DeleteBucket` 等只在坐标表占一行、缺少行为/状态/失败路径；`TxStats.Sub/add` 却逐字段展开过度 | 工具链生成侧：`ingest/design_walkthrough`/`design_fallbacks` 按证据为每个非 Commit 公开入口生成行为段（输入/状态/失败/坐标），压缩逐字段赋值表；补非 Commit 入口覆盖门禁与回归 | `data/tmp/plan148-recheck71/reviews/` | 进行中 |
+| rf-497 | 同一事实跨节反复出现（573 行/20 入口/16 依赖/Commit 8 步/不变量原文在多节重复），缺少跨节事实去重与单源引用 | 工具链生成侧：`lib/_prose_dedupe`/`ingest/design_*` 建跨节事实单源表，已在别节展开的事实只留结论+坐标引用；`lib/chapter_defects` 增跨节重复事实门禁并接入 `book_quality`；补回归 | `data/tmp/plan148-recheck71/reviews/` | 进行中 |
+| rf-498 | 模板腔与内部行话（第N章口径/同簇入口/可证主干/落点/受管标记）反复出现；延伸思考第 3/4 题与检查清单重复且指向与 §3.7 列名不符，部分题目不可作答 | 工具链与模板层：`ingest/chapter_sections` 生成唯一练习题（去重按证据坐标集），检查清单对齐真实表列；`ingest/*` 与 `templates.toml` 把内部行话替换为读者语言或只定义一次；补可作答性/去重回归 | `data/tmp/plan148-recheck71/reviews/` | 进行中 |
+| rf-499 | 内容层门禁缺位：12/12 门禁通过但复评仅 68 左右——缺跨节事实重复率、公开入口最小叙事覆盖率、图 3-1/3-2 信息增量、悬空指向、断言与源码一致性的确定性判据 | 工具链门禁：`lib/chapter_defects`/`audit/quality_defects` 增加上述内容层判据并接入 `book_quality`，阈值走 `style.json [quality]`（不写死书级事实）；补负面回归 | `data/tmp/plan148-recheck71/reviews/` | 进行中 |
 
 ### H3 — 持续监控：兼容残留
 
