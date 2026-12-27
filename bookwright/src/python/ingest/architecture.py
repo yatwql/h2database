@@ -264,6 +264,20 @@ def _single_package_figure(
     )
     units = _ranked_units(info)
     groups = _unit_groups(units)
+    lines += _pack_boxes(
+        [
+            _card(
+                pkg,
+                [
+                    f"{_int(info.get('files'))} 文件 · {_int(info.get('lines')):,} 行",
+                    f"{len(units)} 个单元",
+                ],
+                width,
+                max_width=width,
+            )
+        ],
+        width,
+    )
     if groups:
         cards = []
         for label, members in groups:

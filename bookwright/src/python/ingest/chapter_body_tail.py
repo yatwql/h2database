@@ -204,16 +204,22 @@ def _summary_sections(
         required_facts="、".join(unit_names[:2]),
     )
     trunk = f"`{big_name}`" if big_name else "本章主干"
+    detail_bits: list[str] = []
+    if mechanism_name:
+        detail_bits.append(f"主机制 `{mechanism_name}` 的入口、主干与落点见关键流程节")
+    invariants = [row for row in (evidence.get("invariants") or []) if isinstance(row, dict)]
+    failures = [row for row in (evidence.get("failures") or []) if isinstance(row, dict)]
+    if invariants or failures:
+        detail_bits.append(f"记录不变量 {len(invariants)} 条、失败入口 {len(failures)} 条")
     L += [
         f"## {cn}.{cn_summary} 本章小结",
         "",
         summary_line,
         (
-            f"规模上，所属包 `{top_pkg}` 的规模、{trunk} 的文件与公开入口见 {types_ref}；"
-            "项目内依赖与外部导入计数见“依赖方向”一节。"
+            f"规模上，所属包 `{top_pkg}` 的规模与 {trunk} 的实现行见 {types_ref}；"
+            + ("；".join(detail_bits) + "。" if detail_bits else "")
+            + f"依赖与入口坐标见 {api_ref}。"
         ),
-        f"- 关键入口与源码坐标见 {api_ref}；不变量与失败入口的坐标同见该节。",
-        f"- 单元规模与源码注释职责在 {types_ref} 表格列出。",
         "",
     ]
 

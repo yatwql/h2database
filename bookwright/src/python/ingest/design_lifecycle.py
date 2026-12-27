@@ -126,7 +126,11 @@ def close_lifecycle_notes(evidence: Mapping) -> list[str]:
         if "else" in _clean_condition(row.get("condition")).lower()
     ]
     else_line = min(
-        (_anchor_line(row.get("anchor"))[1] for row in else_rows if _anchor_line(row.get("anchor"))[1] > 0),
+        (
+            _anchor_line(row.get("anchor"))[1]
+            for row in else_rows
+            if _anchor_line(row.get("anchor"))[1] > 0
+        ),
         default=10**9,
     )
     # One ordered event list for the guarded branch: calls and state writes in source order.
@@ -208,28 +212,31 @@ def close_lifecycle_notes(evidence: Mapping) -> list[str]:
         sentences: list[str] = [
             f"收束路径：`{entry}` 在条件 `{condition}`"
             + (f"（`{cond_anchor}`）" if cond_anchor else "")
-            + "成立时按源码顺序执行 " + "、".join(shown) + "。"
+            + "成立时按源码顺序执行 "
+            + "、".join(shown)
+            + "。"
         ]
     else:
-        sentences = [
-            f"收束路径：`{entry}` 按源码顺序执行 " + "、".join(shown) + "。"
-        ]
+        sentences = [f"收束路径：`{entry}` 按源码顺序执行 " + "、".join(shown) + "。"]
     if else_rows:
         call = str(else_rows[0].get("call") or "")
         if call:
             sentences.append(f"另一分支走 `{call}`。")
-    cleared = [
-        row
-        for row in changes
-        if _anchor_line(row.get("anchor"))[1] >= else_line
-    ]
+    cleared = [row for row in changes if _anchor_line(row.get("anchor"))[1] >= else_line]
     if not cleared:
         cleared = [row for row in resets if _anchor_line(row.get("anchor"))[1] >= else_line]
     if cleared:
-        names = "、".join(f"`{row.get('target')}`" for row in cleared[:5])
+        parts = []
+        for row in cleared[:5]:
+            target = str(row.get("target") or "")
+            value = " ".join(str(row.get("value") or "").split())
+            if value and value.lower() not in {"nil", "null", "none", "{}"}:
+                parts.append(f"重置 `{target}` 为 `{value}`")
+            else:
+                parts.append(f"清空 `{target}`")
         first_anchor = str(cleared[0].get("anchor") or "")
         span = f"（`{first_anchor}`）" if first_anchor else ""
-        sentences.append("收尾清空 " + names + span + "。")
+        sentences.append("收尾" + "、".join(parts) + span + "。")
     paragraphs = ["".join(sentences)]
     if merges:
         merge = merges[0]
@@ -343,7 +350,9 @@ def lifecycle_and_read_path_notes(evidence: Mapping) -> list[str]:
                 anchor = str(row.get("anchor") or "")
                 value = str(row.get("value") or "")
                 operator = str(row.get("operator") or "")
-                text = f"`{target}` {operator}" + (f" `{value}`" if value and " " not in value else (f" {value}" if value else ""))
+                text = f"`{target}` {operator}" + (
+                    f" `{value}`" if value and " " not in value else (f" {value}" if value else "")
+                )
                 where = f"（`{anchor}`）" if anchor else ""
                 item = f"`{name}` 中写 {text}{where}"
                 if item not in writes:
@@ -402,8 +411,7 @@ def lifecycle_and_read_path_notes(evidence: Mapping) -> list[str]:
             condition = _clean_condition(row.get("condition"))
             cond_text = f"在条件 `{condition}` 下" if condition else ""
             bits.append(
-                f"`{name}` {cond_text}调用 `{call}`"
-                + (f"（`{anchor}`）" if anchor else "")
+                f"`{name}` {cond_text}调用 `{call}`" + (f"（`{anchor}`）" if anchor else "")
             )
         if bits:
             notes.append(

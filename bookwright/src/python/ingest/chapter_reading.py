@@ -36,7 +36,6 @@ def reading_sections(
     big = ctx["big"]
     pkgs_sorted = ctx["pkgs_sorted"]
     internal = chapter_sections.internal_dependencies(top_info)
-    external = chapter_sections.external_dependencies(top_info)
     L: list[str] = []
     first_pkg = pkgs_sorted[0][0] if pkgs_sorted else top_pkg
     if len(pkgs_sorted) > 1:
@@ -55,17 +54,10 @@ def reading_sections(
             f"确认它调用项目内包 `{internal_head}` 的入口与返回边界。"
         )
     else:
-        external_head = next(iter(external), "")
-        if external_head:
-            step2 = (
-                f"2. 再读 `{big['name']}` 的 {source_model.public_api_count(big)} 个公开入口，"
-                f"确认它对标准库/外部包 `{external_head}` 的调用与失败返回边界。"
-            )
-        else:
-            step2 = (
-                f"2. 再读 `{big['name']}` 的 {source_model.public_api_count(big)} 个公开入口，"
-                "确认它的参数约束、返回值与失败边界。"
-            )
+        step2 = (
+            f"2. 再读 `{big['name']}` 的 {source_model.public_api_count(big)} 个公开入口，"
+            "确认它的参数约束、返回值与项目内/外部依赖边界（依赖明细见依赖方向一节）。"
+        )
     steps = [
         f"1. 先读 `{first_pkg}` 的包入口说明与 `{big['name']}`，建立第{cn}章的职责边界。",
         step2,
@@ -76,7 +68,7 @@ def reading_sections(
         )
     else:
         steps.append(
-            f"3. 最后按 {reference_brief.section_ref('api_coords', cn)} 的坐标表补读 "
+            f"3. 最后按 {reference_brief.section_ref('core_types', cn)} 的类型表与后续章节补读 "
             f"`{last_pkg}` 的其余实现，关注容量与失败路径。"
         )
     L += [

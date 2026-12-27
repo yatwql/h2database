@@ -46,8 +46,8 @@ def _map_intro(cn: int, packages: dict, facts_intro: dict, mod) -> str:
     file_lines = int(scope.get("selected_file_lines") or 0)
     if scope.get("scoped") and file_lines and file_lines != int(scope.get("lines") or 0):
         intro += (
-            f"（所选单元所在 {scope['files']} 个文件共 {file_lines:,} 行，"
-            f"{int(scope['lines']):,} 行为所选单元的实现行（不含注释与空行）。）"
+            f"（所选单元所在 {scope['files']} 个文件共 {file_lines:,} 行；"
+            f"所选单元的实现行合计 {int(scope['lines']):,}，不含注释与空行，逐单元行数见类型表。）"
         )
     return intro
 

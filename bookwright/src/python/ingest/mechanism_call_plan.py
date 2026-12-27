@@ -453,6 +453,13 @@ def branch_sites(analysis: Mapping) -> tuple[list[dict], list[dict]]:
         site = site_for(condition, line)
         if not site["anchor"]:
             site["anchor"] = str(row.get("condition_anchor") or "")
+        effect = " ".join(str(row.get("text") or "").split()).rstrip(";")
+        if (
+            effect
+            and not site.get("returns")
+            and re.match(r"^(return|panic|raise|throw)\b", effect)
+        ):
+            site["returns"] = effect
         for recovery in row.get("recovery") or []:
             if not isinstance(recovery, Mapping):
                 continue

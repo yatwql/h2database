@@ -13,7 +13,9 @@ import re
 from collections.abc import Mapping, Sequence
 
 from ingest import mechanism_dossier
+from ingest.design_choice import _design_choice_paragraph, lock_release_motivation
 from ingest.design_lifecycle import close_lifecycle_notes, lifecycle_and_read_path_notes
+from lib import _mdutil
 
 UNDO_CALL_RE = re.compile(r"(?:^|[._])(?:rollback|restore|revert|undo)", re.IGNORECASE)
 PRECONDITION_RE = re.compile(
@@ -35,9 +37,12 @@ def _analysis(item: Mapping) -> dict:
     analysis = item.get("body_analysis")
     if isinstance(analysis, Mapping) and analysis:
         return dict(analysis)
-    anchor = str(item.get("entry_anchor") or item.get("entry") or "")
+    anchor = str(item.get("entry_anchor") or item.get("anchor") or item.get("entry") or "")
     return mechanism_dossier.analyze_body(
-        str(item.get("entry_body") or ""), anchor, limit=10, change_limit=32
+        str(item.get("entry_body") or item.get("body") or ""),
+        anchor,
+        limit=10,
+        change_limit=32,
     )
 
 
@@ -95,6 +100,28 @@ def _anchors(rows: Sequence[Mapping], limit: int = 2, *, key: str = "anchor") ->
             values.append(value)
     unique = list(dict.fromkeys(values))
     return "、".join(f"`{value}`" for value in unique[:limit])
+
+
+def _evidence_analyses(evidence: Mapping) -> list[tuple[str, Mapping, Mapping]]:
+    rows: list[tuple[str, Mapping, Mapping]] = []
+    seen: set[str] = set()
+    for group in ("core_mechanisms", "source_notes", "mechanisms"):
+        for row in evidence.get(group) or []:
+            if not isinstance(row, Mapping):
+                continue
+            name = str(
+                row.get("symbol") or row.get("call") or row.get("method") or row.get("entry") or ""
+            )
+            if not name or name in seen:
+                continue
+            analysis = row.get("body_analysis")
+            if not isinstance(analysis, Mapping) or not analysis:
+                analysis = _analysis(row)
+            if not analysis:
+                continue
+            seen.add(name)
+            rows.append((name, row, analysis))
+    return rows
 
 
 def _assert_rows(analysis: Mapping) -> list[Mapping]:
@@ -293,15 +320,16 @@ def tradeoff_motivation(item: Mapping) -> str:
     panics = [
         row for row in errors if str(row.get("text") or "").lstrip().lower().startswith("panic")
     ]
-    sentences: list[str] = []
+    choice_bits: list[str] = []
+    coordinates: list[str] = []
     has_undo = False
-    head = f"`{entry}`"
     if early or asserts:
         parts: list[str] = []
         if asserts:
             assert_text = _assert_text(asserts)
             if assert_text:
                 parts.append(f"先以断言 {assert_text} 直接拒绝无效调用")
+                coordinates.extend(str(row.get("anchor") or "") for row in asserts)
         if early:
             conds = list(
                 dict.fromkeys(
@@ -313,17 +341,25 @@ def tradeoff_motivation(item: Mapping) -> str:
             cond_text = "、".join(f"`{cond}`" for cond in conds[:2])
             where = _anchors(early, key="condition")
             parts.append(
-                f"{'再' if parts else '先'}以 {cond_text or '入口条件'}（{where or '入口坐标'}）直接拒绝无效调用"
+                f"{'再' if parts else '先'}以 {cond_text or '入口条件'}"
+                f"（{where or '入口坐标'}）直接拒绝无效调用"
             )
-        sentences.append(
-            f"{head}" + "，".join(parts) + "，把校验放在首个状态写入之前，避免先改状态再失败。"
-        )
+            coordinates.extend(
+                str(row.get("condition_anchor") or row.get("anchor") or "") for row in early
+            )
+        choice_bits.append("，".join(parts) + "，把校验放在首个状态写入之前，避免先改状态再失败")
     elif conditions:
         first = conditions[0]
-        condition = " ".join(str(first.get("condition") or "").split())
-        sentences.append(
-            f"{head}把条件 `{condition}`（{first.get('anchor') or '入口坐标'}）作为进入主干前的边界检查。"
+        first_main_line = min(
+            (int(row.get("line") or 0) for row in main if row.get("call")),
+            default=10**9,
         )
+        if first_main_line >= 10**9 or int(first.get("line") or 0) < first_main_line:
+            condition = " ".join(str(first.get("condition") or "").split())
+            choice_bits.append(
+                f"把条件 `{condition}`（{first.get('anchor') or '入口坐标'}）作为进入主干前的边界检查"
+            )
+            coordinates.append(str(first.get("anchor") or ""))
     if recovery:
         calls = list(
             dict.fromkeys(
@@ -342,20 +378,54 @@ def tradeoff_motivation(item: Mapping) -> str:
             f"（如 {where or '分支坐标'}）再返回错误"
         )
         if undo_calls and len(undo_calls) == len(calls):
-            sentences.append(lead + "，用一次回滚换取调用方不必处理半完成状态。")
+            choice_bits.append(lead + "，用一次回滚换取调用方不必处理半完成状态")
         else:
-            sentences.append(lead + "。")
+            choice_bits.append(lead)
+        coordinates.extend(
+            _recovery_anchor(row) or str(row.get("anchor") or "") for row in recovery
+        )
     if panics:
         where = _anchors(panics)
-        tail = "，这类失败不再走回滚路径。" if has_undo else "。"
-        sentences.append(f"另有 {len(panics)} 处以 panic 终止流程（{where or 'panic 坐标'}）{tail}")
-    if main and not sentences:
+        tail = "，这类失败不再走回滚路径" if has_undo else ""
+        choice_bits.append(
+            f"另有 {len(panics)} 处以 panic 终止流程（{where or 'panic 坐标'}）{tail}"
+        )
+        coordinates.extend(str(row.get("anchor") or "") for row in panics)
+    if main and not choice_bits:
         last = main[-1]
         where = f"（{last['anchor']}）" if last.get("anchor") else ""
-        sentences.append(f"主干以 `{last.get('call')}`{where} 收束，把收束步骤放在所有写入之后。")
-    if not sentences:
+        choice_bits.append(f"主干以 `{last.get('call')}`{where} 收束，把收束步骤放在所有写入之后")
+        coordinates.append(str(last.get("anchor") or ""))
+    if not choice_bits:
         return ""
-    return "".join(sentences)
+    if has_undo:
+        problem = "写路径中途失败会留下半完成状态，调用方不应接手脏状态"
+        invariant = "失败返回前先回滚本步写入，事务结果只保留完整提交或完整回滚"
+        consequence = "若失败分支不先回滚，返回错误后仍会留下半完成状态供后续读写使用"
+    elif recovery:
+        problem = "失败分支在返回错误前需要完成必要的清理动作"
+        invariant = "错误返回前先执行清理调用，再返回错误"
+        consequence = "若跳过这些清理调用，返回错误后资源或临时状态会残留"
+    elif early or asserts:
+        problem = "调用前置条件不满足时需要让失败发生在状态改变之前"
+        invariant = "所有入口校验都在首个状态写入之前完成"
+        consequence = "若先改状态再失败，调用方会面对无法收束的中间状态"
+    elif panics:
+        problem = "一致性校验失败时需要立即终止流程"
+        invariant = "panic 直接终止提交流程"
+        consequence = "若继续执行，可能基于不一致状态落盘"
+    else:
+        problem = "主干收束步骤必须位于所有状态写入之后"
+        invariant = "收束调用位于所有写入之后"
+        consequence = "若提前执行收束调用，写入尚未完成即被释放"
+    return _design_choice_paragraph(
+        lead=f"`{entry}` ",
+        problem=problem,
+        choice="；".join(choice_bits),
+        invariant=invariant,
+        consequence=consequence,
+        coordinates=coordinates,
+    )
 
 
 def invariant_motivation(invariants: list[dict] | None) -> str:
@@ -636,27 +706,49 @@ def assertion_field_motivation(evidence: Mapping) -> str:
 
 def initialization_motivation(evidence: Mapping) -> str:
     """A constructor/init step that copies mutable state into a private view."""
-    for target in evidence.get("core_mechanisms") or []:
-        if not isinstance(target, Mapping):
-            continue
+    copy_note_re = re.compile(
+        r"\b(?:copy|clone|snapshot)\b.{0,120}"
+        r"\b(?:changed|mutat|writer|reader|affect|snapshot|isola)\b"
+        r"|changed by|writer.{0,40}(?:modif|affect)|复制.{0,60}(?:写者|修改|影响|读取|隔离)",
+        re.I,
+    )
+    for target in [
+        *(row for row in evidence.get("core_mechanisms") or [] if isinstance(row, Mapping)),
+        *(row for row in evidence.get("mechanisms") or [] if isinstance(row, Mapping)),
+        *(row for row in evidence.get("source_notes") or [] if isinstance(row, Mapping)),
+    ]:
         analysis = target.get("body_analysis")
         if not isinstance(analysis, Mapping) or not analysis:
             analysis = _analysis(target)
         for row in _rows(analysis, "main") + _rows(analysis, "conditional"):
             note = str(row.get("note") or "")
-            if not re.search(r"\bcopy\b.{0,80}\b(?:changed|mutat|writer)\b|changed by", note, re.I):
-                continue
             call = str(row.get("call") or "")
-            if not call:
+            if not call or not copy_note_re.search(note):
                 continue
-            entry = str(target.get("symbol") or target.get("method") or "")
-            call_anchor = str(row.get("anchor") or "")
-            quote = _first_sentence(note)
-            text = (
-                f"初始化边界：`{entry}` 在 `{call}`"
-                + (f"（`{call_anchor}`）" if call_anchor else "")
-                + f"处复制状态（注释「{quote}」）"
+            entry = str(
+                target.get("symbol")
+                or target.get("method")
+                or target.get("entry")
+                or target.get("call")
+                or ""
             )
+            entry_anchor = str(
+                target.get("anchor")
+                or target.get("entry_anchor")
+                or analysis.get("source_anchor")
+                or ""
+            )
+            call_anchor = str(row.get("anchor") or "")
+            note_anchor = str(row.get("note_anchor") or "")
+            quote = _first_sentence(note)
+            choice = (
+                f"`{entry}` 在 `{call}`"
+                + (f"（`{call_anchor}`）" if call_anchor else "")
+                + f"处复制状态（注释「{quote}」"
+                + (f"，`{note_anchor}`" if note_anchor else "")
+                + "）"
+            )
+            coordinates = [call_anchor, note_anchor, entry_anchor]
             branches = _rows(analysis, "conditional")
             if branches:
                 condition = " ".join(str(branches[0].get("condition") or "").split())
@@ -666,50 +758,202 @@ def initialization_motivation(evidence: Mapping) -> str:
                 for site in _rows(analysis, "conditions"):
                     if " ".join(str(site.get("condition") or "").split()) == condition:
                         cond_anchor = str(site.get("anchor") or "")
+                        break
                 if condition and call_branch:
-                    text += (
+                    choice += (
                         f"；条件 `{condition}`"
                         + (f"（`{cond_anchor}`）" if cond_anchor else "")
                         + f"成立时才进入 `{call_branch}`"
                         + (f"（`{call_branch_anchor}`）" if call_branch_anchor else "")
                     )
-            text += "；复制出的副本让不同事务各自持有独立视图，写者之后的修改不会改动已打开事务看到的状态。"
-            return text
+                    coordinates.extend([cond_anchor, call_branch_anchor])
+            return _design_choice_paragraph(
+                lead="初始化边界：",
+                problem="写者会继续修改其持有的可变状态，而已经打开的事务需要固定在打开时的快照上",
+                choice=choice,
+                invariant=(
+                    "复制出的副本让不同事务各自持有独立视图，写者之后的修改不会改动已打开事务看到的状态，"
+                    "已读事务的视图不受写者修改影响"
+                ),
+                consequence=(
+                    "若多个事务共享同一可变对象，写者后续修改会直接改写已打开事务看到的内容，"
+                    "快照隔离与已读事务的稳定性被破坏"
+                ),
+                coordinates=coordinates,
+            )
     return ""
+
+
+_FACT_SECTIONS = {
+    "write_order": ("tradeoffs", 1),
+    "meta_rotation": ("tradeoffs", 1),
+    "initialization": ("tradeoffs", 1),
+    "failure_rollback": ("tradeoffs", 1),
+    "callback": ("tradeoffs", 1),
+    "lock_contract": ("tradeoffs", 1),
+}
+_FACT_ORDER = (
+    "write_order",
+    "meta_rotation",
+    "initialization",
+    "failure_rollback",
+    "callback",
+    "lock_contract",
+)
+
+
+def _design_fact_paragraphs(evidence: Mapping) -> dict[str, str]:
+    from ingest import design_causal  # noqa: PLC0415 - avoids an import cycle
+
+    candidates = [
+        *(row for row in evidence.get("mechanisms") or [] if isinstance(row, Mapping)),
+        *(row for row in evidence.get("core_mechanisms") or [] if isinstance(row, Mapping)),
+    ]
+    facts: dict[str, str] = {}
+    for item in candidates:
+        order = design_causal.commit_order_reason(item)
+        if order:
+            facts["write_order"] = order
+            break
+    rotation = design_causal.meta_page_rotation_note(evidence)
+    if rotation:
+        facts["meta_rotation"] = rotation
+    initialization = initialization_motivation(evidence)
+    if initialization:
+        facts["initialization"] = initialization
+    for item in candidates:
+        tradeoff = tradeoff_motivation(item)
+        if tradeoff:
+            facts["failure_rollback"] = tradeoff
+            break
+    callback = design_causal.close_callback_note(evidence)
+    if callback:
+        facts["callback"] = callback
+    lock = lock_release_motivation(evidence)
+    if lock:
+        facts["lock_contract"] = lock
+    return facts
+
+
+def _coords_in(text: str) -> list[str]:
+    coords: list[str] = []
+    for match in _mdutil.SOURCE_CITATION_RE.finditer(str(text or "")):
+        value = match.group(0)
+        if value not in coords:
+            coords.append(value)
+    return coords
+
+
+def _chapter_section_ref(evidence: Mapping, role: str, sub: int = 1) -> str:
+    try:
+        chapter = int(evidence.get("chapter") or 0)
+    except (TypeError, ValueError):
+        chapter = 0
+    if chapter <= 0:
+        return ""
+    from ingest import reference_brief  # noqa: PLC0415 - avoids an import cycle
+
+    return f"{reference_brief.section_ref(role, chapter)}.{sub}"
+
+
+def cross_section_fact_sources(evidence: Mapping) -> dict[str, dict]:
+    """Single-source table: where each cross-section fact is expanded and what to cite."""
+    table: dict[str, dict] = {}
+    for key, paragraph in _design_fact_paragraphs(evidence).items():
+        role, sub = _FACT_SECTIONS.get(key, ("tradeoffs", 1))
+        table[key] = {
+            "section": _chapter_section_ref(evidence, role, sub),
+            "coords": _coords_in(paragraph),
+        }
+    invariants = [row for row in evidence.get("invariants") or [] if isinstance(row, Mapping)]
+    if invariants:
+        table["invariant"] = {
+            "section": _chapter_section_ref(evidence, "design", 1),
+            "table": _chapter_section_ref(evidence, "api_coords", 6),
+            "coords": [str(row.get("anchor") or "") for row in invariants if row.get("anchor")],
+            "count": len(invariants),
+        }
+    failures = [row for row in evidence.get("failures") or [] if isinstance(row, Mapping)]
+    if failures:
+        table["failure"] = {
+            "section": _chapter_section_ref(evidence, "design", 1),
+            "table": _chapter_section_ref(evidence, "api_coords", 4),
+            "coords": [str(row.get("anchor") or "") for row in failures if row.get("anchor")],
+            "count": len(failures),
+        }
+    return table
+
+
+def fact_pointer(
+    evidence: Mapping,
+    key: str,
+    *,
+    with_table: bool = False,
+    coords_limit: int = 3,
+) -> str:
+    """One-sentence pointer to a fact already expanded in its main section."""
+    row = cross_section_fact_sources(evidence).get(key)
+    if not row:
+        return ""
+    refs = [value for value in (row.get("section"),) if value]
+    if with_table and row.get("table"):
+        refs.append(str(row["table"]))
+    coords = [value for value in (row.get("coords") or []) if value][:coords_limit]
+    where = " 与 ".join(refs)
+    tail = "、".join(f"`{value}`" for value in coords)
+    if where and tail:
+        return f"见 {where}（坐标 {tail}）"
+    if where:
+        return f"见 {where}"
+    if tail:
+        return f"坐标 {tail}"
+    return ""
+
+
+def design_choice_paragraphs(evidence: Mapping) -> list[str]:
+    """The source-structure design paragraphs framed as problem/choice/invariant/consequence/coords."""
+    facts = _design_fact_paragraphs(evidence)
+    return [facts[key] for key in _FACT_ORDER if key in facts]
 
 
 def mechanism_design_notes(evidence: Mapping) -> list[str]:
     """Source-grounded design paragraphs for the trade-off section."""
-    notes: list[str] = []
-    mechanisms = [row for row in evidence.get("mechanisms") or [] if isinstance(row, Mapping)]
-    if mechanisms:
-        top = mechanisms[0]
-        sequence = sequence_motivation(top)
-        if sequence:
-            notes.append(sequence)
-        from ingest import design_causal  # noqa: PLC0415 - avoids an import cycle
+    from ingest import design_causal  # noqa: PLC0415 - avoids an import cycle
 
-        order = design_causal.commit_order_reason(top)
-        if order:
-            notes.append(order)
+    facts = _design_fact_paragraphs(evidence)
+    notes: list[str] = []
+    if "write_order" in facts:
+        notes.append(facts["write_order"])
+    mechanisms = [row for row in evidence.get("mechanisms") or [] if isinstance(row, Mapping)]
+    candidates = [
+        *mechanisms,
+        *(row for row in evidence.get("core_mechanisms") or [] if isinstance(row, Mapping)),
+    ]
+    top = mechanisms[0] if mechanisms else (candidates[0] if candidates else None)
+    if top is not None:
         persistence = persistence_motivation(evidence, top)
         if persistence:
             notes.append(persistence)
-        rotation = design_causal.meta_page_rotation_note(evidence)
-        if rotation:
-            notes.append(rotation)
-        contract = design_causal.concurrency_contract_note(evidence)
-        if contract:
-            notes.append(contract)
-        tradeoff = tradeoff_motivation(top)
-        if tradeoff:
-            notes.append(tradeoff)
+    if "meta_rotation" in facts:
+        notes.append(facts["meta_rotation"])
+    contract = design_causal.concurrency_contract_note(evidence)
+    if contract:
+        notes.append(contract)
+    if "failure_rollback" in facts:
+        notes.append(facts["failure_rollback"])
+    if "callback" in facts:
+        notes.append(facts["callback"])
     assertion = assertion_field_motivation(evidence)
     if assertion:
         notes.append(assertion)
-    initialization = initialization_motivation(evidence)
-    if initialization:
-        notes.append(initialization)
-    notes.extend(close_lifecycle_notes(evidence))
-    notes.extend(lifecycle_and_read_path_notes(evidence))
+    if "initialization" in facts:
+        notes.append(facts["initialization"])
+    lifecycle_notes = [
+        *close_lifecycle_notes(evidence),
+        *lifecycle_and_read_path_notes(evidence),
+    ]
+    if "lock_contract" in facts:
+        lifecycle_notes = [note for note in lifecycle_notes if not note.startswith("锁契约：")]
+        notes.append(facts["lock_contract"])
+    notes.extend(lifecycle_notes)
     return notes

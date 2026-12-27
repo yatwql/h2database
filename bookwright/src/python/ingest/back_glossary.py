@@ -151,7 +151,7 @@ def _unit_definition(unit: dict, number: int) -> str:
     if where:
         parts.append(f"定义于 {where}")
     if lines:
-        parts.append(f"源码跨度 {lines:,} 行")
+        parts.append(f"实现行 {lines:,} 行（不含注释与空行）")
     if api_count:
         parts.append(f"公开入口 {api_count} 个")
     detail = "，".join(parts)
@@ -217,6 +217,17 @@ def _api_definition(
     return f"{head}，定义于 {where}{suffix}（第{number}章 {api_ref}）。"
 
 
+def _contains(term: str, text: str) -> bool:
+    """Occurrence test: whole token for Latin identifiers, plain substring for CJK."""
+    value = str(term or "")
+    if not value:
+        return False
+    if re.search(r"[A-Za-z0-9_]", value):
+        pattern = rf"(?<![A-Za-z0-9_.]){re.escape(value)}(?![A-Za-z0-9_])"
+        return re.search(pattern, text) is not None
+    return value in text
+
+
 def _candidates(chapter: dict, text: str) -> list[tuple[str, str]]:
     """(term, definition) pairs that literally occur in this chapter's text."""
     number = _chapter_number(chapter)
@@ -228,7 +239,7 @@ def _candidates(chapter: dict, text: str) -> list[tuple[str, str]]:
         if not isinstance(info, dict):
             continue
         pkg = str(pkg)
-        if len(pkg) >= 2 and pkg in text:
+        if len(pkg) >= 2 and _contains(pkg, text):
             ranked.append(
                 (float(info.get("lines") or 0) * 0.5, pkg, _package_definition(pkg, info, number))
             )
@@ -243,7 +254,7 @@ def _candidates(chapter: dict, text: str) -> list[tuple[str, str]]:
             if name in seen_units:
                 continue
             seen_units.add(name)
-            if not (2 <= len(name) <= 30) or name not in text:
+            if not (2 <= len(name) <= 30) or not _contains(name, text):
                 continue
             weight = float(unit.get("lines") or 0)
             ranked.append((weight, name, _unit_definition(unit, number)))
@@ -258,7 +269,7 @@ def _candidates(chapter: dict, text: str) -> list[tuple[str, str]]:
             summaries: dict = dict(raw_summaries) if isinstance(raw_summaries, dict) else {}
             for api in apis[:24]:
                 label = api if api == name else f"{name}.{api}"
-                if not (2 <= len(label) <= TERM_LIMIT) or label not in text:
+                if not (2 <= len(label) <= TERM_LIMIT) or not _contains(label, text):
                     continue
                 line = api_lines.get(api)
                 try:
@@ -289,7 +300,7 @@ def _candidates(chapter: dict, text: str) -> list[tuple[str, str]]:
                 unit_name = str(row.get("unit") or "")
                 rel = str(row.get("rel") or "")
                 label = api if api == unit_name else f"{unit_name}.{api}"
-                if not (2 <= len(label) <= TERM_LIMIT) or label not in text:
+                if not (2 <= len(label) <= TERM_LIMIT) or not _contains(label, text):
                     continue
                 ranked.append(
                     (
@@ -407,7 +418,7 @@ def select_entries(outline: dict) -> list[dict]:
     candidates = [(chapter, text, _candidates(chapter, text)) for chapter, text in chapters]
     selected: dict[str, dict] = {}
     for _chapter, text, rows in candidates:
-        present = [term for term in selected if term in text]
+        present = [term for term in selected if _contains(term, text)]
         wanted = max(0, target - len(present))
         for term, definition in rows:
             if len(selected) >= cap or wanted <= 0:
@@ -438,7 +449,7 @@ def select_entries(outline: dict) -> list[dict]:
             for name, unit in inventory.items():
                 if name in selected or len(name) < 2 or len(selected) >= cap:
                     continue
-                if not re.search(rf"(?<![A-Za-z0-9_]){re.escape(name)}(?![A-Za-z0-9_])", text):
+                if not _contains(name, text):
                     continue
                 owner = owners.get(name, number)
                 selected[name] = {
@@ -451,7 +462,7 @@ def select_entries(outline: dict) -> list[dict]:
         refs: list[int] = []
         for chapter, text in chapters:
             number = _chapter_number(chapter)
-            if number and term in text and number not in refs:
+            if number and _contains(term, text) and number not in refs:
                 refs.append(number)
         entry["chapters"] = sorted(refs)
     _apply_package_definitions(selected, chapters)

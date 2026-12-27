@@ -28,6 +28,18 @@ from lib import _config, _errors, _fsutil, _llm_golden, _llm_replay, _runscope
 from lib._version import TOOL_VERSION
 
 
+def _static_schema_problems() -> list[str]:
+    """Config/style schema problems that must block any paid call before it runs."""
+    problems: list[str] = []
+    try:
+        from audit import style_schema
+
+        problems.extend(f"style_schema: {item}" for item in style_schema.fallback_problems())
+    except Exception as exc:  # a broken config is itself a refusal
+        problems.append(f"style_schema: {exc}")
+    return problems
+
+
 def _prior_problems(prior: object) -> list[str]:
     """What about the first paid run's report blocks the second paid run."""
     if not isinstance(prior, dict):
@@ -144,8 +156,15 @@ def evaluate(
     proxy = book_proxy.build_report(out_path)
     replay_problems = _llm_replay.verify()
     golden_problems = _llm_golden.verify()
-    allowed = bool(proxy.get("passed")) and not replay_problems and not golden_problems
+    static_problems = _static_schema_problems()
+    allowed = (
+        bool(proxy.get("passed"))
+        and not replay_problems
+        and not golden_problems
+        and not static_problems
+    )
     missing = list(proxy.get("missing") or [])
+    missing.extend(f"offline schema: {item}" for item in static_problems)
     missing.extend(f"offline LLM replay: {item}" for item in replay_problems)
     missing.extend(f"offline LLM golden: {item}" for item in golden_problems)
     scope = _scope(chapter, missing)

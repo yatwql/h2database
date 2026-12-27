@@ -18,6 +18,12 @@ from ingest import (
     mechanism_facts,
     source_model,
 )
+from ingest.design_behavior import (
+    _compress_fact_detail,
+    _return_effect,
+    assignment_batch_summary,
+    assignment_batch_text,
+)
 from lib import _config, _mdutil, write_checks
 
 UNKNOWN_CELL = "—"
@@ -208,7 +214,7 @@ def _mechanism_topology_paragraph(item: Mapping) -> str:
     chains = mechanism_dossier.chains_of(item)
     steps = max((len(chain) - 1 for chain in chains), default=0)
     bits = [
-        f"机制 `{entry}` 聚合 {int(item.get('path_count') or 0)} 条路径、"
+        f"机制 `{entry}` 聚合 {int(item.get('path_count') or 0)} 条入口→落点可解析路径、"
         f"{mechanism_dossier.entry_count(item)} 个同簇入口"
     ]
     if steps:
@@ -254,8 +260,11 @@ def _condition_sentences(conditions: list[dict], conditional: list[dict]) -> lis
     for row in conditional[:2]:
         cond_short = _condition_expr(row.get("condition"))
         call_txt = _call_sentence(row, cite=False)
+        effect = _return_effect(str(row.get("returns") or "")) if row.get("returns") else ""
+        if not call_txt and not effect:
+            continue
         cite_txt = ""
-        if (
+        branch_cond = (
             cond_short
             and lead_cond
             and (
@@ -263,12 +272,20 @@ def _condition_sentences(conditions: list[dict], conditional: list[dict]) -> lis
                 or lead_cond.startswith(cond_short)
                 or cond_short.startswith(lead_cond[:12])
             )
-        ):
-            item = f"该条件下调用 {call_txt}"
+        )
+        if call_txt:
+            if branch_cond:
+                item = f"该条件下调用 {call_txt}"
+            elif cond_short:
+                item = f"条件 `{cond_short}` 成立时调用 {call_txt}"
+            else:
+                item = f"分支调用 {call_txt}"
+        elif branch_cond:
+            item = f"该条件下{effect}"
         elif cond_short:
-            item = f"条件 `{cond_short}` 成立时调用 {call_txt}"
+            item = f"条件 `{cond_short}` 成立时{effect}"
         else:
-            item = f"分支调用 {call_txt}"
+            item = f"分支{effect}"
         if cite_txt:
             item += f"（位于 {cite_txt}）"
         out.append(item)
@@ -352,23 +369,33 @@ def body_step_paragraph(
             + " 在函数退出时执行，不计入主干步序"
         )
     if changes:
-        change_bits: list[str] = []
-        shown_changes = min(len(changes), 3)
-        for index, row in enumerate(changes[:3]):
-            cite = _ref(row.get("anchor")) if index == 0 else ""
-            prefix = "状态变化写入 " if index == 0 else "再写 "
-            value = str(row.get("value") or "")
-            assignment = f"`{row.get('target')}` {row.get('operator')}"
-            if value:
-                shown = (
-                    f"`{value}`" if value.isascii() and any(c in value for c in '([{")') else value
-                )
-                assignment += f" {shown}"
-            change_bits.append(f"{prefix}{assignment}{cite}".rstrip())
         total_changes = int(analysis.get("changes_total") or len(changes))
-        if shown_changes < total_changes:
-            change_bits.append(f"节选 {shown_changes}/{total_changes} 项写入，完整见下表")
-        sentences.append("；".join(change_bits))
+        batch = assignment_batch_summary(changes)
+        if batch is not None and int(batch["count"]) == total_changes:
+            sentences.append(
+                "状态变化写入："
+                + assignment_batch_text(batch)
+                + f"；节选 1/{total_changes} 项写入（逐项赋值从略）"
+            )
+        else:
+            change_bits: list[str] = []
+            shown_changes = min(len(changes), 3)
+            for index, row in enumerate(changes[:3]):
+                cite = _ref(row.get("anchor")) if index == 0 else ""
+                prefix = "状态变化写入 " if index == 0 else "再写 "
+                value = str(row.get("value") or "")
+                assignment = f"`{row.get('target')}` {row.get('operator')}"
+                if value:
+                    shown = (
+                        f"`{value}`"
+                        if value.isascii() and any(c in value for c in "([{")
+                        else value
+                    )
+                    assignment += f" {shown}"
+                change_bits.append(f"{prefix}{assignment}{cite}".rstrip())
+            if shown_changes < total_changes:
+                change_bits.append(f"节选 {shown_changes}/{total_changes} 项写入，完整见下表")
+            sentences.append("；".join(change_bits))
     sites, _nested = mechanism_dossier.branch_sites(analysis)
     branch_rows = []
     for site in sites:
@@ -380,7 +407,14 @@ def body_step_paragraph(
             if isinstance(call_row, Mapping) and str(call_row.get("call") or "")
         ]
         if not site_calls:
-            branch_rows.append({"call": "", "condition": site_condition, "anchor": site_anchor})
+            branch_rows.append(
+                {
+                    "call": "",
+                    "condition": site_condition,
+                    "anchor": site_anchor,
+                    "returns": str(site.get("returns") or ""),
+                }
+            )
         for call_row in site_calls:
             call_row["condition"] = site_condition
             call_row.setdefault("anchor", site_anchor)
@@ -472,7 +506,7 @@ def core_mechanism_paragraphs(evidence: Mapping, *, limit: int = 10) -> list[str
         extras: list[str] = []
         chain_text = _path_chain_text(row, symbol=symbol)
         if chain_text:
-            extras.append(chain_text)
+            extras.append("同簇入口相关路径：" + chain_text)
         paths = int(row.get("paths") or 0)
         if paths:
             extras.append(f"`{symbol}` 的可解析路径有 {paths} 条经过该入口或落点")
@@ -541,7 +575,9 @@ def _entry_checks_sentence(item: Mapping) -> str:
     return ""
 
 
-def _mechanism_flow_paragraph(item: Mapping, *, chapter: int = 0) -> str:
+def _mechanism_flow_paragraph(
+    item: Mapping, *, chapter: int = 0, evidence: Mapping | None = None
+) -> str:
     """Incremental causal flow for one mechanism dossier, pointing at figure and facts.
 
     The main-chain step summary and branch counts are already rendered in the mechanism
@@ -561,7 +597,10 @@ def _mechanism_flow_paragraph(item: Mapping, *, chapter: int = 0) -> str:
     sentences.append(pointer if checks else f"机制 `{entry}`（`{anchor}`）{pointer}")
     order = design_causal.commit_order_reason(item)
     if order:
-        sentences.append(order.rstrip("。"))
+        pointer = design_rationale.fact_pointer(evidence or {}, "write_order")
+        sentences.append(
+            f"写盘顺序与失败回滚的因果与取舍{pointer or '见经典设计与权衡一节'}"
+        )
     else:
         chains = mechanism_dossier.chains_of(item)
         sample = _chain_text(chains[0], anchors="endpoints") if chains else ""
@@ -569,13 +608,15 @@ def _mechanism_flow_paragraph(item: Mapping, *, chapter: int = 0) -> str:
             sentences.append(f"机制 `{entry}`（`{anchor}`）的源码解析路径样本为 {sample}")
         elif not checks:
             sentences.insert(0, f"机制 `{entry}`（`{anchor}`）用于组织同簇入口与落点")
-    failure = design_rationale.failure_motivation(item)
-    if failure:
-        sentences.append(failure.rstrip("。"))
+            failure = design_rationale.failure_motivation(item)
+            if failure:
+                sentences.append(failure.rstrip("。"))
     return "。".join(sentences) + "。"
 
 
-def _mechanism_constraint_paragraph(item: Mapping) -> str:
+def _mechanism_constraint_paragraph(
+    item: Mapping, *, include_invariants: bool = True, include_failures: bool = True
+) -> str:
     """One mechanism dossier framed as a design trade-off, not a count restatement."""
     sentences: list[str] = []
     tradeoff = design_rationale.tradeoff_motivation(item)
@@ -586,12 +627,12 @@ def _mechanism_constraint_paragraph(item: Mapping) -> str:
         if lifecycle:
             sentences.append(("机制 " + lifecycle).rstrip("。"))
     invariants = item.get("invariants") or []
-    if invariants:
+    if invariants and include_invariants:
         motivation = design_rationale.invariant_motivation(invariants)
         if motivation:
             sentences.append(motivation.rstrip("。"))
     failures = item.get("failures") or []
-    if failures:
+    if failures and include_failures:
         first = failures[0]
         sentences.append(
             f"失败边界 `{first.get('anchor')}`：{_quoted(first.get('reason') or first.get('type'))}"
@@ -755,18 +796,23 @@ def _chapter_tag(evidence: Mapping) -> str:
     return f"第{cn}章" if cn else "本章"
 
 
-def _flow_constraint_paragraph(invariants: list[dict], failures: list[dict]) -> str:
+def _flow_constraint_paragraph(
+    invariants: list[dict], failures: list[dict], evidence: Mapping | None = None
+) -> str:
     constraints: list[str] = []
     if invariants:
-        example = invariants[0]
-        constraints.append(f"不变量示例 `{example['anchor']}`：{_quoted(example.get('text'))}。")
+        pointer = design_rationale.fact_pointer(evidence or {}, "invariant", with_table=True)
+        conclusion = f"不变量示例 {len(invariants)} 条"
+        constraints.append(
+            f"{conclusion}，{pointer}。" if pointer else f"{conclusion}，坐标见不变量表。"
+        )
     else:
         constraints.append("源码清单未记录不变量。")
     if failures:
-        example = failures[0]
+        pointer = design_rationale.fact_pointer(evidence or {}, "failure", with_table=True)
+        conclusion = f"失败入口 {len(failures)} 条"
         constraints.append(
-            f"失败入口示例 `{example['anchor']}`："
-            f"{_quoted(example.get('reason') or example.get('type'))}。"
+            f"{conclusion}，{pointer}。" if pointer else f"{conclusion}，坐标见失败路径表。"
         )
     else:
         constraints.append("源码清单未记录失败入口。")
@@ -782,10 +828,10 @@ def flows_fallback(evidence: dict) -> str:
     paragraphs: list[str] = []
     chapter = _int(evidence.get("chapter"))
     for item in _mechanisms(evidence)[:3]:
-        paragraphs.append(_mechanism_flow_paragraph(item, chapter=chapter))
+        paragraphs.append(_mechanism_flow_paragraph(item, chapter=chapter, evidence=evidence))
     paragraphs.append(_flow_paths_paragraph(evidence, paths, units))
     if invariants or failures:
-        paragraphs.append(_flow_constraint_paragraph(invariants, failures))
+        paragraphs.append(_flow_constraint_paragraph(invariants, failures, evidence))
     return "\n\n".join(paragraphs)
 
 
@@ -795,19 +841,26 @@ def _top_role(roles: list[dict]) -> dict | None:
     return sorted(roles, key=lambda row: (-_int(row.get("fan_in")), str(row.get("name") or "")))[0]
 
 
-def _tradeoff_constraint_text(invariants: list[dict], failures: list[dict]) -> list[str]:
+def _tradeoff_constraint_text(
+    invariants: list[dict], failures: list[dict], evidence: Mapping | None = None
+) -> list[str]:
     """Constraint and failure sentences for the deterministic trade-off narrative."""
     parts: list[str] = []
     if invariants:
-        example = invariants[0]
-        parts.append(f"约束示例见 `{example['anchor']}`：{_quoted(example.get('text'))}。")
+        pointer = design_rationale.fact_pointer(evidence or {}, "invariant", with_table=True)
+        parts.append(
+            f"约束与失败边界：不变量 {len(invariants)} 条，{pointer}。"
+            if pointer
+            else f"约束示例 {len(invariants)} 条，坐标见不变量表。"
+        )
     else:
         parts.append("源码清单未记录不变量。")
     if failures:
-        example = failures[0]
+        pointer = design_rationale.fact_pointer(evidence or {}, "failure", with_table=True)
         parts.append(
-            f"失败示例见 `{example['anchor']}`："
-            f"{_quoted(example.get('reason') or example.get('type'))}。"
+            f"失败入口 {len(failures)} 条，{pointer}。"
+            if pointer
+            else f"失败入口 {len(failures)} 条，坐标见失败路径表。"
         )
     else:
         parts.append("源码清单未记录失败入口。")
@@ -867,12 +920,16 @@ def tradeoffs_fallback(evidence: dict) -> str:
             if tradeoff:
                 paragraphs.append("机制 " + tradeoff)
             elif not points:
-                paragraphs.append(_mechanism_constraint_paragraph(item))
+                paragraphs.append(
+                    _mechanism_constraint_paragraph(
+                        item, include_invariants=False, include_failures=False
+                    )
+                )
     if points:
         if invariants or failures:
             paragraphs.append("约束与失败边界的坐标见相应事实表。")
     else:
-        paragraphs.append("".join(_tradeoff_constraint_text(invariants, failures)))
+        paragraphs.append("".join(_tradeoff_constraint_text(invariants, failures, evidence)))
     return "\n\n".join(paragraphs)
 
 
@@ -924,7 +981,7 @@ def core_mechanism_section(
                 [
                     f"`{label}`",
                     f"`{anchor}`" if anchor else "—",
-                    f"{kind}：{detail}",
+                    f"{kind}：{_compress_fact_detail(detail)}",
                 ]
                 for label, anchor, kind, detail in rows
             ],

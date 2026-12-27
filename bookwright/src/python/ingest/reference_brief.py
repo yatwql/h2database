@@ -742,6 +742,20 @@ def build_brief(
     return brief
 
 
+def _overview_mechanism_brief(item: Mapping, chapter: int = 0) -> str:
+    """One-sentence mechanism lead: counts and landings only; steps live in the flow section."""
+    entry = str(item.get("entry") or "")
+    anchor = str(item.get("entry_anchor") or entry)
+    bits = [f"机制 `{entry}`（`{anchor}`）覆盖 {mechanism_dossier.entry_count(item)} 个同簇入口"]
+    summary = mechanism_dossier.summarize_sinks(item.get("sinks") or [], max_owners=3, sample=1)
+    if summary:
+        bits.append(f"落点分布在 {summary}")
+    path_ref = f"{section_ref('api_coords', chapter)}.5" if chapter else "调用路径表"
+    flow_ref = f"{section_ref('flows', chapter)}.1" if chapter else "关键流程与协作机制一节"
+    bits.append(f"入口→落点路径统计见 {path_ref}，主干步骤与失败分支见 {flow_ref}")
+    return "；".join(bits) + "。"
+
+
 def _mechanism_paragraph(item: Mapping) -> str:
     entry = str(item.get("entry") or "")
     anchor = str(item.get("entry_anchor") or entry)
@@ -824,8 +838,13 @@ def _overview_lead(
     return lead
 
 
-def _overview_flows(brief: Mapping, mechanisms: list[dict], max_mechanisms: int) -> str:
-    flow_bits = [_mechanism_paragraph(item) for item in mechanisms[: max(1, int(max_mechanisms))]]
+def _overview_flows(
+    brief: Mapping, mechanisms: list[dict], max_mechanisms: int, chapter: int = 0
+) -> str:
+    flow_bits = [
+        _overview_mechanism_brief(item, chapter)
+        for item in mechanisms[: max(1, int(max_mechanisms))]
+    ]
     if flow_bits:
         return "数据与控制流沿机制档案展开：" + "".join(flow_bits)
     flows = brief.get("key_flows") or []
@@ -846,14 +865,22 @@ def _overview_flows(brief: Mapping, mechanisms: list[dict], max_mechanisms: int)
     return "源码清单记录的关键调用路径包括 " + "；".join(bits) + "。"
 
 
-def _overview_risks(risks: list[dict]) -> str:
+def _overview_risks(risks: list[dict], chapter: int = 0) -> str:
     inv_rows = [row for row in risks if row.get("kind") == "invariant"]
     fail_rows = [row for row in risks if row.get("kind") == "failure"]
+    inv_table = f"{section_ref('api_coords', chapter)}.6 不变量表" if chapter else "不变量表"
+    fail_table = f"{section_ref('api_coords', chapter)}.4 失败路径表" if chapter else "失败路径表"
     risk_bits: list[str] = []
     if inv_rows:
-        risk_bits.append(f"不变量示例见 `{inv_rows[0]['anchor']}`：「{inv_rows[0]['text']}」")
+        risk_bits.append(
+            f"不变量示例见 `{inv_rows[0]['anchor']}`：「{inv_rows[0]['text']}」"
+            f"（原文见 {inv_table}）"
+        )
     if fail_rows:
-        risk_bits.append(f"失败入口示例 `{fail_rows[0]['anchor']}`：「{fail_rows[0]['text']}」")
+        risk_bits.append(
+            f"失败入口示例 `{fail_rows[0]['anchor']}`：「{fail_rows[0]['text']}」"
+            f"（原文见 {fail_table}）"
+        )
     if inv_rows or fail_rows:
         return "风险侧" + "；".join(risk_bits) + "。"
     return "源码清单未记录不变量或失败入口，风险判断只覆盖已声明的类型与调用路径。"
@@ -877,12 +904,13 @@ def format_overview(
         ]
     paragraphs = [
         _overview_lead(cn, title, domains, units, brief.get("scope")),
-        f"第{cn}章口径：可解析路径指源码清单记录的入口→落点调用路径；同簇入口指同一机制聚合的入口；"
+        f"第{cn}章口径：可解析路径指源码清单记录的入口→落点调用路径（按入口→落点对计数，不等于入口数）；"
+        "同簇入口指同一机制聚合的入口（可含内部入口，公开入口清单另见关键 API 与源码坐标）；"
         "跳指跨函数调用边数；主干指入口顶层语句的调用步骤（实参求值单列）；"
         "分支指条件头与失败分支；落点指路径终点。",
-        _overview_flows(brief, mechanisms, max_mechanisms),
+        _overview_flows(brief, mechanisms, max_mechanisms, cn),
     ]
-    paragraphs.append(_overview_risks(brief.get("risks") or []))
+    paragraphs.append(_overview_risks(brief.get("risks") or [], cn))
     return paragraphs
 
 

@@ -382,6 +382,11 @@ def _check_threshold_fallbacks(style: dict) -> list[str]:
     return problems
 
 
+def fallback_problems() -> list[str]:
+    """Threshold fallback mismatches only; safe before any book-specific style shape."""
+    return _check_threshold_fallbacks({})
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter

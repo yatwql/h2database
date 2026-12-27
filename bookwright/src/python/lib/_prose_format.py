@@ -208,9 +208,7 @@ def repair_argument_dots(text: str) -> str:
     the comma after `txid` was the only thing separating two arguments. Putting the comma
     back keeps a call expression legal instead of shipping the torn text to the reader.
     """
-    return re.sub(
-        r"(\([A-Za-z_][\w.]*|,)[ \t]?\.[ \t]+(?=[A-Za-z_])", r"\1, ", text
-    )
+    return re.sub(r"(\([A-Za-z_][\w.]*|,)[ \t]?\.[ \t]+(?=[A-Za-z_])", r"\1, ", text)
 
 
 def split_sentence_list(text: str, limit: int = SENTENCE_LIMIT) -> list[str]:
@@ -452,6 +450,13 @@ def normalize_markdown(
     return "\n".join(out)
 
 
+def repair_claim_phrases(text: str) -> str:
+    """Correct two recurring prose misclaims: alias wording and narrowing a shared path."""
+    fixed = text.replace("的类型别名式定义", "的定义类型（非类型别名）")
+    fixed = fixed.replace("完成只读事务的关闭", "完成事务的关闭")
+    return fixed
+
+
 def normalize_text(text: str, *, sentence_limit: int = SENTENCE_LIMIT) -> str:
     """Sentence-split a single paragraph (model prose) without wrapping it."""
-    return split_sentences(text, limit=sentence_limit)
+    return split_sentences(repair_claim_phrases(text), limit=sentence_limit)

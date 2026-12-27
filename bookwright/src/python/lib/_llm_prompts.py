@@ -25,8 +25,9 @@ FALLBACKS = {
         "Write one Chinese paragraph as the source walkthrough for `{cls}` in chapter "
         '"{chapter}" (package {pkg}, {lines} lines, {methods} public methods). '
         "Use only the given complete excerpt and facts: every mechanism, type or method "
-        "you name must appear in the excerpt or facts, and if the excerpt does not show a "
-        "behaviour, say so instead of inferring it. Cite at least one of {symbols} / {anchors} "
+        "you name must appear in the excerpt or facts, and never describe the excerpt itself "
+        "or what it does or does not show — state only the reader-facing intent and facts. "
+        "Cite at least one of {symbols} / {anchors} "
         "verbatim; invent no numbers, headings, lists or code fences. Do not repeat facts or "
         "sentences already given in adjacent sections, and avoid generic template lines.\n\n"
         "Excerpt:\n<<<\n{excerpt}\n>>>\n"

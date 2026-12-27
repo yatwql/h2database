@@ -186,6 +186,28 @@ def _render_layer_groups(diagram: Mapping, groups: list[Mapping], width: int) ->
     return lines
 
 
+def _display_width(text: str) -> int:
+    return sum(2 if ord(char) > 0x2E7F else 1 for char in str(text))
+
+
+def _wrapped_entries(lines: list[str], title: str, entries: list[str], width: int) -> None:
+    """Pack entries at their own boundary so an identifier is never split mid-token."""
+    if not entries:
+        return
+    logical: list[str] = []
+    line = f"{title}：{entries[0]}"
+    limit = max(18, int(width) - 2)
+    for entry in entries[1:]:
+        candidate = f"{line}、{entry}"
+        if _display_width(candidate) <= limit:
+            line = candidate
+        else:
+            logical.append(line)
+            line = f"  {entry}"
+    logical.append(line)
+    lines.extend(logical)
+
+
 def _render_structure_edges(edges: list[dict], labels: Mapping[str, str], width: int) -> list[str]:
     """Draw the structure figure's edges as a per-source tree, plus its three-kind legend."""
     lines = [""]
@@ -197,10 +219,10 @@ def _render_structure_edges(edges: list[dict], labels: Mapping[str, str], width:
     for edge in edges[:10]:
         source = labels.get(str(edge.get("from") or ""), str(edge.get("from") or ""))
         grouped.setdefault(source, []).append(edge)
-    for rows in grouped.values():
-        for position, edge in enumerate(rows):
-            branch = "  └─ " if position == len(rows) - 1 else "  ├─ "
-            _wrapped(lines, branch + _edge_text(edge, labels), width)
+    flattened = [edge for rows in grouped.values() for edge in rows]
+    for position, edge in enumerate(flattened):
+        branch = "  └─ " if position == len(flattened) - 1 else "  ├─ "
+        _wrapped(lines, branch + _edge_text(edge, labels), width)
     _wrapped(lines, "图例：字段＝字段类型边；方法调用＝可证调用点；方法引用＝调用协作者", width)
     return lines
 
@@ -367,11 +389,11 @@ def _render_structure(
             ]
             for title, entries in (
                 ("字段引用类型", field_entries),
-                ("方法引用类型", method_entries),
+                ("调用协作者", method_entries),
             ):
                 if not entries:
                     continue
-                _wrapped(lines, f"{title}：{'、'.join(entries)}", width)
+                _wrapped_entries(lines, title, entries, width)
     lines += _render_structure_edges(edges, labels, width)
     scope_units = [
         node

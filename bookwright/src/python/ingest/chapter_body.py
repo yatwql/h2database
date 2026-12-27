@@ -346,7 +346,7 @@ def _mechanism_overview_sections(cn: int, ctx: dict, number: int) -> list[str]:
     ctx["brief"] = brief
     intro = tpl(
         "mechanism_overview_intro",
-        "本章先按机制解释 {pkgs} 个包（{sig}）的分工与数据、控制流，再给出不变量、风险与设计取舍；包表、类型表与入口坐标作为支撑附录列在后面。",
+        "本章围绕 {pkgs} 个包（{sig}）说明组件职责、数据与控制流、关键不变量与设计取舍；依赖、类型与入口坐标表分节列在后续章节。",
         **ctx.get("facts_intro") or {},
     )
     paragraphs = reference_brief.format_overview(
@@ -361,6 +361,10 @@ def _mechanism_overview_sections(cn: int, ctx: dict, number: int) -> list[str]:
         fallback,
         **design_sections._prompt_facts(ctx, _evidence_for(ctx)),
     )
+    # A rewrite that more than doubles the factual fallback is padding, not prose:
+    # it repeats the step chains the flow section already carries, so keep the concise one.
+    if len(drafted.strip()) > max(len(fallback.strip()) * 2, len(fallback.strip()) + 1200):
+        drafted = fallback
     if isinstance(ctx, dict) and drafted.strip() != fallback.strip():
         drafted = design_sections.dedupe_step_sentences(ctx, drafted)
         drafted = design_sections.trim_draft_coordinates(drafted)

@@ -460,7 +460,10 @@ def shared_dependency_note(cn: int, ctx: Mapping) -> str:
     shared = ctx.get("_shared_deps")
     if shared is None:
         return ""
-    return f"第{cn}章覆盖包的包级依赖与第{shared}章所列相同，详见第{shared}章。"
+    return (
+        f"第{cn}章覆盖包的包级依赖清单与第{shared}章一致；"
+        "本章涉及的包按项目内出边与外部导入分别列出如下。"
+    )
 
 
 def chapter_evidence_for(
@@ -620,6 +623,10 @@ def flows_section(
     """The `关键流程与协作机制` section: drafted flow narrative plus grounded evidence."""
     fallback = flows_fallback(evidence)
     drafted = prose_fn("flows", fallback, **_prompt_facts(ctx, evidence))
+    # A flow draft that far exceeds the grounded fallback repeats step chains already
+    # shown in the flow table and figure; keep the concise fallback instead.
+    if len(drafted.strip()) > max(len(fallback.strip()) * 2, len(fallback.strip()) + 1200):
+        drafted = fallback
     if isinstance(ctx, dict) and drafted.strip() != fallback.strip():
         drafted = dedupe_step_sentences(ctx, drafted)
     out = [f"## {cn}.{number} 关键流程与协作机制", ""]
@@ -657,32 +664,14 @@ def tradeoffs_section(
     out += ["<!-- longform:tradeoffs -->", "", drafted, "", "<!-- /longform:tradeoffs -->", ""]
 
     lines: list[str] = [
-        _subheading(cn, number, 2, "narrative_design_evidence_subhead", "核心设计证据"),
-        "",
-    ]
-    units = evidence.get("units") or []
-    if units:
-        from ingest import reference_brief  # noqa: PLC0415 - keeps the section import graph flat
-
-        types_ref = reference_brief.section_ref("core_types", cn)
-        for unit in units[:8]:
-            lines.append(
-                f"- `{unit['name']}`（`{unit['package']}`，{unit.get('kind') or ''}）："
-                f"声明坐标 `{unit.get('declaration_anchor') or unit['anchor']}`，"
-                f"规模与公开入口见 {types_ref} 表。"
-            )
-    else:
-        lines.append(f"第{cn}章未记录可列出的实质类型单元。")
-    lines += [
-        "",
-        _subheading(cn, number, 3, "narrative_tradeoff_points_subhead", "权衡与约束要点"),
+        _subheading(cn, number, 2, "narrative_tradeoff_points_subhead", "权衡与约束要点"),
         "",
         *design_bullets._tradeoff_bullets(evidence),
     ]
     out += mark("tradeoffs-evidence", lines)
     out.append("")
     out += design_excerpts.excerpt_subsections(
-        cn, number, 4, evidence, subheading_fn=_subheading, ctx=ctx
+        cn, number, 3, evidence, subheading_fn=_subheading, ctx=ctx
     )
     return out
 
@@ -783,10 +772,7 @@ def design_section(
             )
         total = _int(evidence.get("path_count", len(paths)))
         if total > len(shown):
-            out.append(
-                f"- 清单共记录 {total} 条可解析路径；其余路径的入口与落点见 {api_ref}，"
-                "该节在表前说明列出条数与未列条数。"
-            )
+            out.append(f"- 其余路径的入口与落点见 {api_ref}，该节在表前核对总条数与未列条数。")
     else:
         out.append(f"第{cn}章源码清单未记录可解析的生产调用路径。")
     out.append("")
@@ -827,9 +813,9 @@ def design_section(
             out += [f"以下摘录对应 `{anchor}`，用于核对实现与注释摘要是否一致：", ""]
         else:
             out += [f"**`{anchor}`**", ""]
-        out += [*block, ""]
         if shown == 0:
             block_lines = [str(line) for line in block] if isinstance(block, (list, tuple)) else []
             out += [design_excerpts.excerpt_origin(unit, block_lines), ""]
+        out += [*block, ""]
         shown += 1
     return out

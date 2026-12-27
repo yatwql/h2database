@@ -12,14 +12,15 @@ import re
 from collections.abc import Callable, Mapping
 
 from ingest import mechanism_dossier, mechanism_facts, source_model
+from ingest.design_behavior import (
+    entry_behavior_paragraph,
+)
 from ingest.design_evidence import _norm_rel
 from ingest.design_fallbacks import (
     _prompt_facts as _base_prompt_facts,
 )
-from ingest.design_fallbacks import (
-    incremental_core_entry_note,
-)
-from lib import _excerpt, _fsutil
+from ingest.design_fallbacks import incremental_core_entry_note
+from lib import _excerpt, _fsutil, _mdutil
 
 
 def _primary_line(unit: Mapping) -> int:
@@ -430,6 +431,154 @@ def _method_summary(unit: Mapping, method: str, comments: list[tuple[int, str]])
     return ""
 
 
+def _split_top_level(text: str, sep: str = ",") -> list[str]:
+    parts: list[str] = []
+    current = ""
+    depth = 0
+    for char in text:
+        if char in "([{":
+            depth += 1
+        elif char in ")]}":
+            depth = max(0, depth - 1)
+        if char == sep and depth == 0:
+            parts.append(current)
+            current = ""
+        else:
+            current += char
+    parts.append(current)
+    return [part.strip() for part in parts if part.strip()]
+
+
+def _param_names(text: str) -> list[str]:
+    names: list[str] = []
+    for part in _split_top_level(text):
+        candidate = re.split(r"[\s:=]+", part.lstrip("*&"), maxsplit=1)[0].strip()
+        if (
+            not candidate
+            or candidate in {"self", "this", "_"}
+            or not re.match(r"^[A-Za-z_]\w*$", candidate)
+            or candidate in names
+        ):
+            continue
+        names.append(candidate)
+    return names
+
+
+def _signature_parts(body: str) -> tuple[list[str], str]:
+    head = _first_code_line(body)
+    if not head:
+        return [], ""
+    if re.match(r"^func\b", head):
+        pos = head.find("(")
+        if pos < 0:
+            return [], ""
+        end = _match_paren(head, pos)
+        if end < 0:
+            return [], ""
+        if head[:pos].strip() == "func":
+            pos = head.find("(", end + 1)
+            if pos < 0:
+                return [], ""
+            end = _match_paren(head, pos)
+            if end < 0:
+                return [], ""
+        return _param_names(head[pos + 1 : end]), head[end + 1 :].split("{", 1)[0].strip()
+    match = re.match(r"^(?:async\s+)?def\s+\w+\s*\(", head)
+    if match:
+        pos = head.find("(")
+        end = _match_paren(head, pos)
+        if end < 0:
+            return [], ""
+        arrow = head.find("->", end)
+        result = head[arrow + 2 :].strip().rstrip(":") if arrow >= 0 else ""
+        return _param_names(head[pos + 1 : end]), result
+    return [], ""
+
+
+def _result_types(result_text: str) -> list[str]:
+    cleaned = result_text.strip()
+    if cleaned.startswith("(") and cleaned.endswith(")"):
+        cleaned = cleaned[1:-1].strip()
+    out: list[str] = []
+    for token in _split_top_level(cleaned):
+        text = token.strip()
+        match = re.match(r"^([A-Za-z_]\w*)\s+(.+)$", text)
+        if match and match.group(1) not in {"chan", "func", "struct", "interface", "map"}:
+            text = match.group(2).strip()
+        if text and text.lower() not in {"void", "noreturn"} and text not in out:
+            out.append(text)
+    return out
+
+
+def _failure_effect(text: str) -> str:
+    raw = " ".join(str(text or "").split()).rstrip(";")
+    match = re.match(r"^return\b(.*)$", raw)
+    if match:
+        rest = match.group(1).strip()
+        return f"返回 `{rest}`" if rest else "直接返回"
+    if raw.startswith("panic"):
+        rest = raw[len("panic") :].strip()
+        return f"触发 `panic`{('：' + rest) if rest else ''}"
+    if raw.lstrip().lower().startswith(("_assert", "assert")):
+        return f"断言 `{raw}`"
+    return f"`{raw}`"
+
+
+def _behavior_failures(
+    analysis: Mapping, lines: list[str], rel: str, comments: list[tuple[int, str]]
+) -> str:
+    entries: list[str] = []
+    seen: set[tuple[str, str]] = set()
+    for guard in _guard_branches(analysis, lines, rel):
+        cond = str(guard.get("condition") or "").strip()
+        ret = str(guard.get("return") or "").strip()
+        effect = f"返回 `{ret}`" if ret else "直接返回"
+        key = (" ".join(cond.split()), effect)
+        if key in seen:
+            continue
+        seen.add(key)
+        span = str(guard.get("span") or "")
+        entries.append(f"条件 `{cond}` 时{effect}" + (f"（`{span}`）" if span else ""))
+    errors = [row for row in (analysis.get("errors") or []) if isinstance(row, Mapping)]
+    recovery: list[str] = []
+    for row in errors:
+        text = str(row.get("text") or "").strip()
+        if not text or (text.endswith("{") and "}" not in text):
+            continue
+        cond = " ".join(str(row.get("condition") or "").split())
+        effect = _failure_effect(text)
+        key = (cond, effect)
+        if cond != "else" and key not in seen:
+            seen.add(key)
+            anchor = str(row.get("anchor") or "")
+            phrase = f"条件 `{cond}` 时{effect}" if cond else effect
+            entries.append(phrase + (f"（`{anchor}`）" if anchor else ""))
+        for item in row.get("recovery") or []:
+            if not isinstance(item, Mapping):
+                continue
+            call = str(item.get("call") or "")
+            anchor = str(item.get("anchor") or "")
+            phrase = f"`{call}`" + (f"（`{anchor}`）" if anchor else "")
+            if call and phrase not in recovery:
+                recovery.append(phrase)
+    extra = [text for _line, text in comments[1:] if text]
+    extra_text = _mdutil.clip_complete(" ".join(extra), 120).rstrip("。；;，,") if extra else ""
+    pieces: list[str] = []
+    if entries:
+        if len(entries) > 2:
+            pieces.append("、".join(entries[:2]) + f" 等 {len(entries)} 个失败/边界分支")
+        else:
+            pieces.append("、".join(entries))
+    if recovery:
+        pieces.append("失败时清理 " + "、".join(recovery[:2]))
+    if extra_text:
+        extra_text = extra_text.replace("“", "").replace("”", "")
+        pieces.append(f"注释边界：{extra_text}")
+    if not pieces:
+        return ""
+    return "失败/边界：" + "，".join(pieces)
+
+
 def _delegate_record(
     unit: Mapping,
     info: Mapping | None,
@@ -508,7 +657,11 @@ def _observation_record(
     summary = _method_summary(unit, method, comments) or (
         "返回 " + "、".join(f"`{token}`" for token in tokens)
     )
-    record = {"name": method, "decl": coord, "summary": summary}
+    record = {
+        "name": f"{unit.get('name')}.{method}" if unit.get("name") else method,
+        "decl": coord,
+        "summary": summary,
+    }
     return record, _method_limitation(method, rel, decl_line, comments, guards)
 
 
@@ -662,7 +815,7 @@ def deterministic_unit_paragraph(
     method_bits = [f"`{item}`" for item in api[:3]]
     methods = "、".join(method_bits)
     parts = [
-        f"`{name}` 是{kind}，声明于 `{anchor}`，源码跨度 {evidence['lines']:,} 行，"
+        f"`{name}` 是{kind}，声明于 `{anchor}`，实现行 {evidence['lines']:,} 行（不含注释与空行），"
         f"公开入口 {evidence['public_api']} 个。"
     ]
     if methods:
@@ -746,6 +899,9 @@ def _walkthrough_unit_paragraphs(
     supplement = delegation_observation_paragraph(unit, info)
     if supplement:
         rows.append(supplement)
+    behavior = entry_behavior_paragraph(unit, info)
+    if behavior:
+        rows.append(behavior)
     return rows
 
 
@@ -812,6 +968,9 @@ def deterministic_walkthroughs(
             supplement = delegation_observation_paragraph(unit, info_by_pkg.get(str(pkg)))
             if supplement:
                 rows.append(supplement)
+            behavior = entry_behavior_paragraph(unit, info_by_pkg.get(str(pkg)))
+            if behavior:
+                rows.append(behavior)
             shown += 1
     return rows
 

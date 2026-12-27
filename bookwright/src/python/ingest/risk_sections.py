@@ -329,10 +329,12 @@ def _path_block(
         scope_sentence = f"第{cn}章按跳数降序下表最多列出 {cap} 行，其余 {dedup - cap} 条不在表内。"
     else:
         scope_sentence = f"第{cn}章下表全部列出 {dedup} 行。"
+    dropped = max(0, total - dedup)
+    unlisted = max(0, dedup - len(shown))
     intro = (
-        f"本章源码清单共记录 {total} 条可解析路径；按入口→落点去重并剔除异常工厂与纯工具类终点后为 {dedup} 条，"
-        f"实际列出 {len(shown)} 条。\n{scope_sentence}"
-        "每一跳都在源码里，断链处标为静态解析中断，不猜目标。"
+        f"本章源码清单共记录 {total} 条可解析路径：按入口→落点去重并剔除异常工厂与纯工具类终点后保留 {dedup} 条"
+        f"（剔除 {dropped} 条，含重复组合）；下表按跳数降序列出 {len(shown)} 条，另有 {unlisted} 条未列。\n"
+        f"{scope_sentence}每一跳都在源码里，断链处标为静态解析中断，不猜目标。"
     )
     lines = [
         f"### {cn}.{parent}.{number} 调用路径",

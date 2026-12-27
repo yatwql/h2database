@@ -1,0 +1,117 @@
+#!/usr/bin/env python3
+"""Design-choice paragraph helpers split out of `ingest.design_rationale`."""
+
+from __future__ import annotations
+
+import re
+from collections.abc import Mapping, Sequence
+
+
+def _format_coords(values: Sequence[object], *, limit: int = 4) -> str:
+    coords: list[str] = []
+    for value in values:
+        text = str(value or "").strip().strip("`")
+        if not text or text == "无源码坐标" or text in coords:
+            continue
+        coords.append(text)
+    return "、".join(f"`{item}`" for item in coords[:limit]) or "无源码坐标"
+
+
+
+def _design_choice_paragraph(
+    *,
+    lead: str = "",
+    problem: str,
+    choice: str,
+    invariant: str,
+    consequence: str,
+    coordinates: Sequence[object] = (),
+) -> str:
+    """One source-event paragraph framed as problem, choice, invariant, consequence and coordinates."""
+    return (
+        f"{lead}问题：{problem}；选择：{choice}；不变量：{invariant}；"
+        f"失效后果：{consequence}；坐标：{_format_coords(coordinates)}。"
+    )
+
+
+
+def lock_release_motivation(evidence: Mapping) -> str:
+    """Lock releases in close paths and the blocking consequence of missing them."""
+    from ingest import design_rationale as _r
+
+    releases: list[tuple[str, Mapping]] = []
+    for name, _item, analysis in _r._evidence_analyses(evidence):
+        for key in ("main", "conditional"):
+            for row in _r._rows(analysis, key):
+                call = str(row.get("call") or "")
+                low = call.lower()
+                if "unlock" not in low or "lock" not in low:
+                    continue
+                releases.append((name, row))
+    if not releases:
+        return ""
+    quotes: list[tuple[str, str]] = []
+    raw_re = re.compile(
+        r"block|deadlock|re-?mmap|remap|mmap.{0,40}(?:resize|grow|remap)|阻塞|重映射",
+        re.I,
+    )
+    for _name, item, analysis in _r._evidence_analyses(evidence):
+        raw = str(item.get("entry_body") or item.get("body") or "")
+        if not raw:
+            continue
+        rel, base = _r._anchor_line(
+            item.get("anchor") or item.get("entry_anchor") or analysis.get("source_anchor")
+        )
+        for index, line in enumerate(raw.splitlines()):
+            if "//" not in line and "#" not in line:
+                continue
+            comment = line.split("//", 1)[-1] if "//" in line else line.split("#", 1)[-1]
+            text = " ".join(comment.split())
+            if not text or not raw_re.search(text):
+                continue
+            anchor = f"{rel}:{base + index}" if rel and base > 0 else ""
+            quotes.append((text, anchor))
+            break
+    bits: list[str] = []
+    coordinates: list[str] = []
+    seen: set[tuple[str, str]] = set()
+    write_lock = False
+    mmap_lock = False
+    for name, row in releases:
+        call = str(row.get("call") or "")
+        key = (name, call)
+        if key in seen:
+            continue
+        seen.add(key)
+        anchor = str(row.get("anchor") or "")
+        condition = " ".join(str(row.get("condition") or "").split())
+        cond_text = f"在条件 `{condition}` 下" if condition else ""
+        bits.append(f"`{name}` {cond_text}调用 `{call}`" + (f"（`{anchor}`）" if anchor else ""))
+        coordinates.append(anchor)
+        low = call.lower()
+        if "rwlock" in low or "write" in low:
+            write_lock = True
+        if "mmaplock" in low or "mmap" in low:
+            mmap_lock = True
+    if not bits:
+        return ""
+    for text, anchor in quotes[:2]:
+        where = f"（`{anchor}`）" if anchor else ""
+        bits.append(f"源码注释写明「{text}」{where}")
+        coordinates.append(anchor)
+    kinds: list[str] = []
+    if write_lock:
+        kinds.append("写事务写锁")
+    if mmap_lock:
+        kinds.append("mmap 访问锁")
+    scope = "、".join(kinds) or "事务持有的锁"
+    return _design_choice_paragraph(
+        lead="锁契约：",
+        problem="写事务互斥与 mmap 重映射都依赖锁在事务结束时归还，持有者不释放会阻塞后续请求",
+        choice="；".join(bits),
+        invariant=f"关闭路径必须释放已获取的{scope}，恢复后续写事务与 mmap 重映射的进入条件",
+        consequence=("漏掉收束会让后续写事务或 mmap 重映射被阻塞，写操作与数据库扩容无法推进"),
+        coordinates=coordinates,
+    )
+
+

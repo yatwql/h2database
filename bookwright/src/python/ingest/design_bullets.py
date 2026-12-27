@@ -8,6 +8,7 @@ and role selection owned by the fallback module.
 
 from __future__ import annotations
 
+from ingest import design_rationale
 from ingest.design_fallbacks import _chapter_tag, _int, _top_role
 from lib._clip import clip_complete
 
@@ -106,6 +107,26 @@ def _tradeoff_bullets(evidence: dict) -> list[str]:
             break
     if basis:
         lines.append("- **注释级取舍依据**：" + "；".join(basis) + "。")
+    invariants = [row for row in evidence.get("invariants") or [] if isinstance(row, dict)]
+    if invariants:
+        anchors = [f"`{row.get('anchor')}`" for row in invariants[:3] if row.get("anchor")]
+        if anchors:
+            pointer = design_rationale.fact_pointer(
+                evidence, "invariant", with_table=True, coords_limit=0
+            )
+            where = pointer or "见不变量表"
+            lines.append(
+                f"- **关键不变量**：共 {len(invariants)} 条，坐标 "
+                + "、".join(anchors)
+                + f"，原文{where}。"
+            )
+    failures = [row for row in evidence.get("failures") or [] if isinstance(row, dict)]
+    if failures:
+        anchors = [f"`{row.get('anchor')}`" for row in failures[:3] if row.get("anchor")]
+        if anchors:
+            lines.append(
+                f"- **失效后果**：共 {len(failures)} 条，坐标 " + "、".join(anchors) + "。"
+            )
     return lines
 
 
@@ -119,4 +140,19 @@ def _risk_bullets(evidence: dict) -> list[str]:
             for row in roles[:4]
         ]
         lines.append(f"- **依赖角色**：{tag}" + "、".join(parts) + "。")
+    invariants = [row for row in (evidence.get("invariants") or []) if isinstance(row, dict)]
+    if invariants:
+        pointer = design_rationale.fact_pointer(
+            evidence, "invariant", with_table=True, coords_limit=0
+        )
+        where = f"原文{pointer}" if pointer else "原文列于不变量表"
+        lines.append(
+            "- **关键不变量**：坐标 "
+            + "、".join(f"`{row.get('anchor')}`" for row in invariants[:3] if row.get("anchor"))
+            + f"（{where}）。"
+        )
+    failures = [row for row in (evidence.get("failures") or []) if isinstance(row, dict)]
+    if failures:
+        anchors = [f"`{row.get('anchor')}`" for row in failures[:3] if row.get("anchor")]
+        lines.append(f"- **失败边界**：共 {len(failures)} 条，坐标 " + "、".join(anchors) + "。")
     return lines

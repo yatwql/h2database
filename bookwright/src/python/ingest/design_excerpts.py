@@ -114,10 +114,7 @@ def excerpt_origin(unit: Mapping, block: list[str] | tuple[str, ...]) -> str:
     subject = block_subject([str(line) for line in block])
     name = str(unit.get("name") or "")
     where = f"`{subject}` 处" if subject and subject != name else "定义处"
-    return (
-        f"该摘录取自 `{name}` 的{where}，先对照上文的职责判断，"
-        "再沿调用路径核对参数与返回值。"
-    )
+    return f"`{name}` 的{where}如下："
 
 
 def excerpt_block(unit: Mapping) -> list[str]:
@@ -201,12 +198,26 @@ def _is_forwarding_shell(block: list[str]) -> bool:
     return "return " in body and "(" in body
 
 
+def _is_substantial_excerpt(block: list[str]) -> bool:
+    """A single-line type alias or a forwarding wrapper adds little to a design section."""
+    code = [
+        line.strip()
+        for line in block
+        if line.strip() and not line.strip().startswith(("```", "//", "#", "/*", "*"))
+    ]
+    if not code:
+        return False
+    if len(code) == 1 and code[0].startswith(("type ", "const ")):
+        return False
+    return not _is_forwarding_shell(block)
+
+
 def _preferred_blocks(units: list[Mapping]) -> list[tuple[Mapping, list[str]]]:
     """Blocks for the candidate units, dropping forwarding shells when a real body exists."""
     candidates = []
     for unit in units:
         block = excerpt_block(unit)
-        if block:
+        if block and _is_substantial_excerpt(block):
             candidates.append((unit, block))
     substantial = [pair for pair in candidates if not _is_forwarding_shell(pair[1])]
     return substantial or candidates
@@ -304,6 +315,8 @@ def mechanism_excerpt_lines(
         if not block:
             continue
         lines_block = block.splitlines()
+        if not _is_substantial_excerpt(lines_block):
+            continue
         bkey = lines_block[1].strip() if len(lines_block) > 1 else lines_block[0].strip()
         if seen is not None and bkey in seen:
             continue

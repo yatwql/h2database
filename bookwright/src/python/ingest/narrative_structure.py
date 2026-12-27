@@ -157,9 +157,11 @@ def _owner_at_anchor(units: list[dict], anchor: str) -> str:
     return best_owner
 
 
-BUILTIN_TYPE_NAMES = frozenset("""any bool byte chan complex64 complex128 error float32 float64
+BUILTIN_TYPE_NAMES = frozenset(
+    """any bool byte chan complex64 complex128 error float32 float64
 func int int8 int16 int32 int64 interface map rune string struct uint uint8 uint16
-uint32 uint64 uintptr nil""".split())
+uint32 uint64 uintptr nil""".split()
+)
 
 
 def _field_type_tokens(field_type: str, known: set[str]) -> list[str]:
@@ -310,7 +312,7 @@ def _structure_edges(
         for field in unit.get("fields") or []:
             if not isinstance(field, Mapping):
                 continue
-            known_types = names | set(related)
+            known_types = names | set(related) | global_names
             for token in _field_type_tokens(str(field.get("type") or ""), known_types):
                 # Go field types include unexported package types (`*meta`, `*page`), so a
                 # capitalised-name rule alone dropped the very collaborators of Commit.
@@ -586,5 +588,3 @@ def _structure_diagram(
             | {edge["anchor"] for edge in edges if edge["anchor"]}
         ),
     }
-
-

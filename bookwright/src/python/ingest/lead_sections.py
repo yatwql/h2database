@@ -240,6 +240,22 @@ def glossary_terms_for_chapter(cn: int) -> list[str]:
 _GLOSSARY: tuple[str, list[str]] | None = None
 
 
+def _term_occurs(term: str, text: str) -> bool:
+    value = str(term or "")
+    if not value:
+        return False
+    if re.search(r"[A-Za-z0-9_]", value):
+        return (
+            re.search(
+                rf"(?<![A-Za-z0-9_.]){re.escape(value)}(?![A-Za-z0-9_])",
+                text,
+                re.IGNORECASE,
+            )
+            is not None
+        )
+    return value in text
+
+
 def glossary_hits(packages: dict) -> list[str]:
     """Glossary terms that occur in this chapter's package/class summaries."""
     global _GLOSSARY
@@ -253,7 +269,7 @@ def glossary_hits(packages: dict) -> list[str]:
         terms = [t.strip() for t in re.findall(r"^- \*\*([^*]+)\*\*", text, re.MULTILINE)]
         _GLOSSARY = (root, terms)
     text = blob(packages)
-    return [t for t in _GLOSSARY[1] if t.lower() in text]
+    return [t for t in _GLOSSARY[1] if _term_occurs(t, text)]
 
 
 def map_narrative(top_pkg: str, top_info: dict, cn: int = 0) -> str:
@@ -296,7 +312,7 @@ def type_narrative(pkg: str, classes: list[dict]) -> str:
     lead_names = "、".join(f"`{row['name']}`" for row in classes[:2])
     return (
         f"`{pkg}` 的{kind_text}以 {lead_names} 为先导；"
-        "下表按规模列出核心类型，行数与公开入口数用于安排阅读顺序。"
+        "下表按行数列出核心类型，行数与公开方法数用于安排阅读顺序。"
     )
 
 

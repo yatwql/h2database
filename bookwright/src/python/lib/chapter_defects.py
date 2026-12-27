@@ -16,10 +16,20 @@ and repeated template clauses are read by `lib/book_claims.py`.
 from __future__ import annotations
 
 import re
-from collections.abc import Sequence
+from collections.abc import Collection, Sequence
 
 from lib import _config, _mdutil, _prose_rules
 from lib.book_claims import cross_section_template_lines
+from lib.content_defects import (  # noqa: F401 - re-exported for audit.quality_defects
+    TABLE_SEP_RE,
+    chapter_number,
+    dangling_pointers,
+    duplicate_diagrams,
+    public_entry_coverage,
+    repeated_fact_sentences,
+    section_numbers,
+    uncovered_public_entries,
+)
 
 DEFECT_KEYS = (
     "edgeless_architecture_figures",
@@ -33,6 +43,7 @@ DEFECT_KEYS = (
     "failure_entry_mismatches",
     "branch_count_mismatches",
     "mangled_condition_expressions",
+    "empty_branch_call_sentences",
     "repeated_evidence_paths",
     "repeated_unit_summaries",
     "phase_flow_conflicts",
@@ -46,6 +57,10 @@ DEFECT_KEYS = (
     "template_scope_conflicts",
     "field_count_mismatches",
     "unclosed_quote_lines",
+    "repeated_fact_sentences",
+    "uncovered_public_entries",
+    "dangling_pointers",
+    "duplicate_diagrams",
 )
 GATE_DEFECT_LABELS = (
     ("architecture_figure_edges", "edgeless_architecture_figures"),
@@ -59,6 +74,7 @@ GATE_DEFECT_LABELS = (
     ("failure_entry_claims", "failure_entry_mismatches"),
     ("branch_count_consistency", "branch_count_mismatches"),
     ("condition_expression_fidelity", "mangled_condition_expressions"),
+    ("empty_branch_call_sentence", "empty_branch_call_sentences"),
     ("repeated_evidence_paths", "repeated_evidence_paths"),
     ("repeated_unit_summaries", "repeated_unit_summaries"),
     ("phase_flow_consistency", "phase_flow_conflicts"),
@@ -84,7 +100,6 @@ COUNT_CLAIM_RE = re.compile(r"(?<!节选)(?<!只列)前\s*(\d+)\s*(?:个|项)")
 CAP_CLAIM_RE = re.compile(r"每包|最多|上限")
 FAILURE_CAP_RE = re.compile(r"最多列出\s*(\d+)\s*行")
 FAILURE_OMITTED_RE = re.compile(r"其余\s*(\d+)\s*条不在表内")
-TABLE_SEP_RE = re.compile(r"^\s*\|(?:\s*:?-+:?\s*\|)+\s*$")
 H2_RE = re.compile(r"^##\s+(\d+)\.(\d+)\s")
 H3_RE = re.compile(r"^###\s+(\d+)\.(\d+)\.(\d+)\s")
 DATAMODEL_BLOCK_RE = re.compile(
@@ -426,6 +441,18 @@ def mangled_condition_expressions(text: str) -> int:
             if "//" in expr or expr.rstrip().endswith(("…", "...")):
                 count += 1
     return count
+
+
+EMPTY_BRANCH_CALL_RE = re.compile(r"(?:该条件下|成立时|分支)调用\s*(?=[；。，、]|$)")
+
+
+def empty_branch_call_sentences(text: str) -> int:
+    """Branch sentences whose action clause lost its call target (empty slot)."""
+    return sum(
+        1
+        for _index, line in _lines_outside_fences(text)
+        for _match in EMPTY_BRANCH_CALL_RE.finditer(line)
+    )
 
 
 def repeated_evidence_paths(text: str) -> int:
@@ -796,6 +823,9 @@ def chapter_defects(
     packages: object = None,
     glossary_terms: Sequence[str] | None = None,
     expected_packages: Sequence[str] | None = None,
+    fact_min_chars: int = 12,
+    chapter_numbers: Collection[int] | None = None,
+    known_sections: Collection[str] | None = None,
 ) -> dict[str, int]:
     """All generated-chapter defect counts for one chapter file."""
     return {
@@ -812,6 +842,7 @@ def chapter_defects(
         "failure_entry_mismatches": failure_entry_mismatches(text, expected_failures),
         "branch_count_mismatches": branch_count_mismatches(text),
         "mangled_condition_expressions": mangled_condition_expressions(text),
+        "empty_branch_call_sentences": empty_branch_call_sentences(text),
         "repeated_evidence_paths": repeated_evidence_paths(text),
         "repeated_unit_summaries": repeated_unit_summaries(text, unit_summaries),
         "phase_flow_conflicts": phase_flow_conflicts(text),
@@ -825,6 +856,12 @@ def chapter_defects(
         "template_scope_conflicts": template_scope_conflicts(text),
         "field_count_mismatches": field_count_mismatches(text),
         "unclosed_quote_lines": unclosed_quote_lines(text),
+        "repeated_fact_sentences": repeated_fact_sentences(text, min_chars=fact_min_chars),
+        "uncovered_public_entries": uncovered_public_entries(text),
+        "dangling_pointers": dangling_pointers(
+            text, chapter_numbers=chapter_numbers, known_sections=known_sections
+        ),
+        "duplicate_diagrams": duplicate_diagrams(text),
     }
 
 
