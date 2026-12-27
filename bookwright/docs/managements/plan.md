@@ -99,9 +99,9 @@
 #### `plan-152` 生成器结构整改：跨节去重、图示协作者与计数单一来源
 **状态**：进行中
 
-**现状**：recheck56 三评 71.6/67.4/77.9（均值 72.3）未达目标线 ≥80；当前生成器已覆盖跨节去重、图示协作边、计数单一来源、委托入口覆盖、模板元叙述与摘录导语口径；尚存阻塞：图 3-3 rollback 坐标取 if 行、§3.1 长句串与无主句残句、Commit 走读三遍、模板连接段重复与空壳图、关键语义缺口（Rollback 返回 ErrTxClosed、双 meta 轮换原子性），以及 recheck56 暴露的步骤链去重误删步骤、图 3-1/3-2 标注与计数错误（`rf-476`）。
+**现状**：recheck65 三评 71.6/66.3/71.6（均值 69.8，较 recheck62 的 72.3 回退）未达目标线 ≥80；recheck64 稿件 12/12 门禁通过但 `style_schema` 曾在付费后判红。生成侧剩余缺陷：分支无调用时渲染空槽「该条件下调用 ；」（rf-489）、术语子串误匹配 `Stats`（rf-490）、图 3-2 断词与 `└─` 误用（rf-491）、实现行写成「源码跨度」且路径计数未对账（rf-492）；付费预检漏静态 schema 门禁（rf-493）。
 
-**动作**：在工具链层（`ingest/design_sections.py`、`ingest/design_fallbacks.py`、`ingest/narrative_figures.py`、`ingest/design_bullets.py`、`lib/_llm_contract.py`、`lib/_mdutil.py`）做结构整改：①跨节重复句在生成器侧按坐标集合去重，不靠提示词；②分支拼接句以调用行坐标与标点为边界重建，杜绝 `ErrTxClosed!tx.writable` 这类粘连；③图示生成补 `freelist`/`meta` 协作边，单包分层图升级为事务层协作者图；④计数值单一来源（`mechanism_facts.counts`）只在一处披露，其余改为引用；⑤表头重复（续表的表头）与 `（第5章）` 插入类型名单元格由模板修；⑥摘录导语模板化（`templates.toml`）去掉跨章套话。补回归与负向门禁，不改书籍配置文件。完成后交 `plan-148` 复评。
+**动作**：在工具链层（`ingest/mechanism_call_plan.py`、`ingest/design_fallbacks.py`、`ingest/narrative_figures.py`、`ingest/back_glossary.py`、`ingest/lead_sections.py`、`lib/chapter_defects.py`、`audit/paid_gate.py`）做结构整改：①无调用分支按源码 `return`/`panic` 文本渲染分支行为并加空槽门禁；②术语与章节归属按整词 token 边界匹配；③结构图条目按条目边界换行、树形连接符按全局序号生成；④行数口径改「实现行」并核对路径计数；⑤付费预检加入 `style_schema`/`config_schema`。补回归与负向门禁，不改书籍配置参数。完成后交 `plan-148` 复评。
 
 **验收**：`book_quality` / `book_consistency` 零问题；确定性重建 12/12 门禁；上述四类缺陷在 recheck 复评中不再出现；新增判据与回归全绿；不消耗书级配置改动。
 

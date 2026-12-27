@@ -4,7 +4,7 @@
 > 版本：v0.10-dev
 > 定位：**问题台账**——发现了什么、怎么修、修到哪；不记设计决策（看
 > `technical.md`），不复述变更清单（看 `changelog.md`）。
-> **编号源**：`rf-next = 489`（新增问题提出后取此编号，写入后更新为 +1；已用最大 rf-488，
+> **编号源**：`rf-next = 494`（新增问题提出后取此编号，写入后更新为 +1；已用最大 rf-493，
 > 递增保证唯一，归档不回收。编号与 `plan.md` 的 `plan-N` 是两套，互不占用）
 
 **状态词只有四个**：`待处理`（未开工；含 H1/H2/H3 分档与文件膨胀登记）、`进行中`（已有
@@ -43,6 +43,11 @@
 | rf-486 | recheck57 验收 `zero_rejected_drafts=False`：section LLM 草稿复述提示词「注释摘要」被 `meta discourse about the excerpt in reader prose` 拒收 | 提示词模板层（`data/language/zh.json`、`lib/_defaults/language/zh.json`）补充“直接陈述事实，不复述提示词元话术”约束；重跑确定性门禁后重建 | `data/tmp/plan148-recheck57/report.json`、`books/boltdb-source-code-analysis/state/llm-rejected/ee1c923af22e36fe.txt` | 进行中 |
 | rf-487 | recheck58 验收 `zero_rejected_drafts=False`：summary 提示词要求「收束…设计取舍」，但合同拒绝无坐标的「取舍在于…」断言，prompt 与合同自相矛盾 | 提示词模板层（`data/language/zh.json`、`lib/_defaults/language/zh.json`）summary 只要求机制主线与关键不变量，明确不得写无坐标取舍句 | `data/tmp/plan148-recheck58/report.json`、`llm-rejected/092f119b814656a4.txt` | 进行中 |
 | rf-488 | CI `bookwright` 在 push 后失败：`file_length` 超长函数棘轮在 h2 书基线下判红（`docs_archive.py` 1>0、`design_sections.py` 4>3、`design_walkthrough.py` 2>0） | 拆分/压缩 `docs_archive.main`、`design_sections.evidence_context`/`design_section`/`_flow_evidence_lines`/`trim_draft_coordinates`、`design_walkthrough.delegation_observation_paragraph`/`walkthrough_paragraphs` 到阈值内（不抬高基线）；本地以 h2 `BOOK_ROOT` 校验后推送 | `.github` run 51982692004、`books/h2-source-code-analysis/baselines/function-length.json` | 进行中 |
+| rf-489 | recheck65 三评共性缺陷（均值 69.8，较 recheck62 的 72.3 回退）：分支事实句失去调用宾语后渲染出空槽「该条件下调用 ；」「条件 `x` 成立时调用 ；」（`tx.go:146/242/250/307/459/554`，评审包 587/602/619/633 等）；分支为 `return`/`panic` 时没有可读行为 | 工具链生成侧：`ingest/mechanism_call_plan.branch_sites` 给无调用分支带上源码 `return`/`panic` 文本，`ingest/design_fallbacks._condition_sentences` 按分支行为渲染「返回 `ErrTxClosed`」等，不再拼空「调用」；`lib/chapter_defects` 增 `empty_branch_calls` 门禁并接入 `book_quality`，补回归 | `data/tmp/plan148-recheck65/reviews/` | 进行中 |
+| rf-490 | recheck65：术语与跨章索引按子串匹配，`TxStats` 被误抽出 `Stats` 并标为「第3章涉及」（评审包 875），且 `Stats` 术语条目被标成第 1–6 章全部涉及 | 工具链生成侧：`ingest/back_glossary` 与 `ingest/lead_sections.glossary_hits` 对拉丁标识符用整词 token 边界匹配（CJK 保持子串）；术语章节归属与候选抽取都按同一边界；补回归与负面测试 | `data/tmp/plan148-recheck65/reviews/`、`books/boltdb-source-code-analysis/manuscript/back/glossary.md` | 进行中 |
+| rf-491 | recheck65：图 3-2 字段类型列表把 `map[pgid]*page` 硬换行拆成 `map[` 与 `pgid]*page`，多条并列边全部用 `└─` 连接符；图 3-1/3-2 与类型表重复 | 工具链生成侧：`ingest/narrative_figures` 的字段/方法引用条目按条目边界换行（不在标识符内断行），树形连接符按全局兄弟序号决定 `├─`/`└─`；补回归 | `data/tmp/plan148-recheck65/reviews/` | 进行中 |
+| rf-492 | recheck65：行数口径把实现行写成「源码跨度」，「源码跨度 517 行」与 `tx.go:24–624` 实际跨度约 601 行不符；跨节同名计数（63 条路径 / 23 同簇入口 / 20 公开入口 / 47 条去重 / 8 条代表）缺对账 | 工具链生成侧：`ingest/back_glossary`/`chapter_sections`/`design_walkthrough` 统一写「实现行 N 行（不含注释与空行）」，并把可解析路径与展示路径的口径在一处固定；补 `book_consistency`/`book_quality` 判据与回归 | `data/tmp/plan148-recheck65/reviews/` | 进行中 |
+| rf-493 | recheck64 付费重建（¥0.51）完成后才在 `style_schema` 门禁失败：`lib/_defaults/style.json` 阈值曾与代码 fallback 漂移（2 vs 1），而 `audit/paid_gate` 的离线预检不含 `style_schema`/`config_schema`，导致带病配置仍放行付费调用 | 工具链：`audit/paid_gate.evaluate` 把 `style_schema`/`config_schema` 纳入付费前预检，问题写入 `missing` 并拒绝付费；补回归 | `data/tmp/plan148-recheck64/report.json`、`data/tmp/plan148-recheck64/benchmark.json` | 进行中 |
 
 ### H3 — 持续监控：兼容残留
 

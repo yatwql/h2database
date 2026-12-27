@@ -9,6 +9,8 @@
 
 ## [0.10-dev]
 
+- **单章复评缺陷整改（plan-148/plan-152，rf-489～rf-493）**：分支无调用时按源码 `return`/`panic` 文本渲染行为，消除「该条件下调用 ；」空槽并新增 `empty_branch_call_sentence` 门禁；术语与跨章索引按整词 token 边界匹配（排除 `Tx.Stats` 这类成员短名），`TxStats` 不再被抽出 `Stats`；结构图字段条目按显示宽度在条目边界换行、树形连接符按全局兄弟序号生成；实现行口径改写并统一路径计数口径；取舍节不再重复类型坐标、删去空壳小节与低信息量摘录，机制总览去除与流程节重复的步骤链并给 LLM 改写设长度上限，小结改为实质结论；付费预检加入 style 阈值 fallback 校验，带病配置在付费前即被拒绝。recheck66 三评 64.2/74.7/73.7（均值 70.9，较 recheck65 +1.1），recheck67 复评 65.3/64.2（均值 64.8），仍低于 ≥80，剩余缺陷见 `rf-476` 与 `plan-152`。
+
 - **单章复评与生成器整改（plan-148/plan-152，rf-481～rf-486）**：recheck53–57 暴露的问题在工具链与模板层收口——坐标裁剪回洗空槽、步骤链跨节去重并保护事实计数块、Go 失败返回抽取；机制/流程事实展示调用实参与方法签名，`Tx.init` 解引用赋值 `*tx.root.bucket = tx.meta.root` 不再漏行，`TxStats` 类型分布与 grow/rollback 坐标按源码事件生成；结构图字段引用只取直接字段、单包分层图补外部依赖计数、图 3-3 实参求值降为步骤注记；确定性流程/源码精读不再整段复述 Commit 主链；提示词模板禁止复述“注释摘要”等元话术，修复 recheck57 拒收（rf-486）。最新有效复评 recheck56 三评 71.6/67.4/77.9（均值 72.3，目标 ≥80），recheck58 复评在办。
 - **文档口径与结构对齐**：testplan、requirements、technical、benchmark-rubric、folder、DESIGN-TUI、archive/README 与各手册按代码实际行为校正（解释器解析、门禁档位、P2 阻塞、PDF/Type3 预算、评分八维/七维折算、TUI 菜单与输出契约、`--topic` 台账行为等）；`docs_archive.py` 截图日期改用北京时间；拆分 `design_walkthrough`/`chapter_path_refs`/`source_units`/`chapter_map`/`narrative_structure` 等超长模块并同步 folder 地图；台账去除多轮复盘痕迹，rf-476 合并 rf-481，更新至最新状态。
 
