@@ -2,22 +2,22 @@
   "_note": "Per-scenario generation settings; routing (which provider) lives in llm_provider.json. daily_cost_limit: daily spend ceiling in the pricing currency (0 disables the warning). 受控运行预算默认不限；要设上限就在本书或树级配置加 [budget] 表（max_calls/max_tokens/max_cost），或经 --budget 传入预算 JSON。",
   "daily_cost_limit": 0,
   "defaults": {
-    "temperature": 0.3,
+    "temperature": 0.0,
     "max_tokens": 2048,
     "timeout_s": 60,
     "thinking": "low"
   },
   "scenarios": {
     "chapter-draft": {
-      "temperature": 0.4,
+      "temperature": 0.0,
       "max_tokens": 4096
     },
     "chapter-polish": {
-      "temperature": 0.2,
+      "temperature": 0.0,
       "max_tokens": 3072
     },
     "summary": {
-      "temperature": 0.1,
+      "temperature": 0.0,
       "max_tokens": 800
     },
     "review": {
