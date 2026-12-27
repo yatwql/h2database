@@ -207,67 +207,188 @@ def _paragraph_limit() -> int:
         return 0
 
 
-def dedupe_cross_section_clauses(lines: list[str]) -> list[str]:
-    """Drop repeated generated clauses from later sections, keeping their first copy.
+STRUCTURED_FACT_MARKERS = ("问题：", "选择：", "不变量：", "失效后果：", "坐标：")
+FACT_SENTENCE_MIN_CHARS = 36
 
-    The book-quality gate counts an excess occurrence when the same normalized clause
-    appears under two subsections. Removing those later copies at generation time keeps
-    template and step boilerplate from accumulating without touching protected facts,
-    source quotations, tables, fences or headings.
+
+def _split_fact_sentences(text: str) -> list[str]:
+    """Split only at true sentence ends, keeping `；` clauses inside one fact sentence."""
+    masked = _mdutil.INLINE_CODE_RE.sub(lambda m: "＃" * len(m.group(0)), text)
+    masked = _sentences.QUOTE_SPAN_RE.sub(lambda m: "＃" * len(m.group(0)), masked)
+    masked = re.sub(r"(?<=[\w\)\]])\.(?=\w)", "．", masked)
+    masked = re.sub(r"(?<=\d)\.(?=\s|[^\d\w])", "．", masked)
+    endings = set(_mdutil.sentence_end_marks())
+    pieces: list[str] = []
+    start = 0
+    for index, char in enumerate(masked):
+        if char not in endings:
+            continue
+        if char in ".!?" and (
+            (index > 0 and masked[index - 1].isspace())
+            or not (index + 1 == len(masked) or masked[index + 1].isspace())
+        ):
+            continue
+        pieces.append(text[start : index + 1])
+        start = index + 1
+    if start < len(text):
+        pieces.append(text[start:])
+    return [piece for piece in pieces if piece.strip()]
+
+
+def _fact_sentence_key(sentence: str) -> str:
+    """Fact identity modulo whitespace and source coordinates (code symbols stay)."""
+
+    def mask_coord(match: re.Match[str]) -> str:
+        return "X" if _mdutil.SOURCE_CITATION_RE.search(match.group(0)) else match.group(0)
+
+    text = _mdutil.INLINE_CODE_RE.sub(mask_coord, sentence)
+    text = _mdutil.SOURCE_CITATION_RE.sub("X", text)
+    return re.sub(r"\s+", "", text)
+
+
+def _sentence_coords(sentence: str) -> set[str]:
+    return set(_mdutil.SOURCE_CITATION_RE.findall(sentence))
+
+
+def _is_fact_sentence(sentence: str, key: str) -> bool:
+    return any(marker in sentence for marker in STRUCTURED_FACT_MARKERS) or (
+        bool(_sentence_coords(sentence)) and len(key) >= FACT_SENTENCE_MIN_CHARS
+    )
+
+
+def _continues_clause(piece: str) -> bool:
+    stripped = piece.lstrip("*-+ \t")
+    return bool(stripped) and (
+        stripped[0] in _prose_format.CONTINUATION_STARTS or stripped.startswith("否则")
+    )
+
+
+def _dedupe_sentence_clauses(
+    sentence: str, section: str, owners: dict[str, dict]
+) -> tuple[str, bool]:
+    clauses = _split_clauses_outside_spans(sentence)
+    kept: list[str] = []
+    dropped = False
+    for position, clause in enumerate(clauses):
+        bare = clause.strip()
+        if not bare:
+            kept.append(clause)
+            continue
+        key = clause_key(bare)
+        if _is_protected(bare) or is_quoted_evidence(bare) or len(key) < TEMPLATE_CLAUSE_MIN_CHARS:
+            kept.append(clause)
+            continue
+        owner = owners.get("clause:" + key)
+        if owner is not None and owner["section"] != section:
+            following = next((item.strip() for item in clauses[position + 1 :] if item.strip()), "")
+            if following and _continues_clause(following):
+                kept.append(clause)
+                continue
+            dropped = True
+            continue
+        owners.setdefault("clause:" + key, {"section": section, "coords": set()})
+        kept.append(clause)
+    return "".join(kept), dropped
+
+
+def _dedupe_block(content: str, section: str, owners: dict[str, dict]) -> tuple[bool, str]:
+    kept: list[str] = []
+    changed = False
+    for sentence in _split_fact_sentences(content):
+        bare = sentence.strip()
+        if not bare:
+            continue
+        if is_quoted_evidence(bare) or CROSS_REF_RE.search(bare):
+            kept.append(bare)
+            continue
+        key = _fact_sentence_key(bare)
+        coords = _sentence_coords(bare)
+        if _is_fact_sentence(bare, key) or coords:
+            owner = owners.get("fact:" + key)
+            if owner is not None and owner["section"] != section:
+                if coords <= owner["coords"]:
+                    changed = True
+                    continue
+                owner["coords"] |= coords
+                kept.append(bare)
+                continue
+            if owner is None:
+                owners["fact:" + key] = {"section": section, "coords": set(coords)}
+            else:
+                owner["coords"] |= coords
+            kept.append(bare)
+            continue
+        rewritten, dropped = _dedupe_sentence_clauses(bare, section, owners)
+        if dropped:
+            changed = True
+        if rewritten.strip():
+            kept.append(rewritten.strip())
+    return changed, _join_sentences(kept).strip()
+
+
+def _block_break(line: str) -> bool:
+    stripped = line.strip()
+    if not stripped:
+        return True
+    if stripped.startswith(("```", "#", "|", "<!--", ">", "![")):
+        return True
+    return bool(LIST_PREFIX_RE.match(line))
+
+
+def dedupe_cross_section_clauses(lines: list[str]) -> list[str]:
+    """Drop repeated generated facts/clauses from later sections, keeping the first copy.
+
+    A logical paragraph/list item is reassembled before matching so a sentence wrapped
+    across lines keeps its identity. Long fact sentences (including structured design
+    sentences carrying `问题：`/`选择：`/`失效后果：`) are removed whole from a later
+    section when every coordinate they carry was already kept earlier; a sentence with a
+    new coordinate stays whole so no reference is lost. Quoted evidence, tables, fences,
+    blockquotes and headings stay verbatim, and clause-level removal never leaves a
+    continuation fragment behind.
     """
     out: list[str] = []
-    owners: dict[str, str] = {}
+    owners: dict[str, dict] = {}
     section = ""
     in_fence = False
-    for line in lines:
+    index = 0
+    total = len(lines)
+    while index < total:
+        line = lines[index]
         stripped = line.strip()
         if stripped.startswith("```"):
             in_fence = not in_fence
             out.append(line)
+            index += 1
             continue
         if in_fence:
             out.append(line)
+            index += 1
             continue
         if stripped.startswith("#"):
             section = stripped
             out.append(line)
+            index += 1
             continue
-        if not stripped or stripped.startswith(("|", "<!--", ">")):
+        if not stripped or stripped.startswith(("|", "<!--", ">", "![")):
             out.append(line)
+            index += 1
             continue
+        start = index
         match = LIST_PREFIX_RE.match(line)
         prefix = match.group(1) if match else ""
-        content = line[len(prefix) :] if match else line
-        kept: list[str] = []
-        dropped = False
-        for segment in _split_clauses_outside_spans(content):
-            bare = segment.strip()
-            if not bare:
-                kept.append(segment)
-                continue
-            if _is_protected(bare) or is_quoted_evidence(bare):
-                kept.append(segment)
-                continue
-            key = clause_key(bare)
-            if len(key) < TEMPLATE_CLAUSE_MIN_CHARS:
-                kept.append(segment)
-                continue
-            owner = owners.get(key)
-            if owner is None:
-                owners[key] = section
-                kept.append(segment)
-                continue
-            if owner == section:
-                kept.append(segment)
-                continue
-            dropped = True
-        rebuilt = prefix + "".join(kept)
-        if not rebuilt.strip() or rebuilt.strip() == prefix.strip():
-            if dropped:
-                continue
-            out.append(line)
+        parts = [line[len(prefix) :] if match else line]
+        index += 1
+        while index < total and not _block_break(lines[index]):
+            parts.append(lines[index].strip())
+            index += 1
+        content = _join_block(parts)
+        changed, rebuilt = _dedupe_block(content, section, owners)
+        if not changed:
+            out.extend(lines[start:index])
             continue
-        out.append(rebuilt.rstrip())
+        if not rebuilt:
+            continue
+        out.extend(_prose_format.wrap_line(prefix + rebuilt, width=_prose_format.WRAP_WIDTH))
     return out
 
 

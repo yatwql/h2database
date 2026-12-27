@@ -598,9 +598,7 @@ def _mechanism_flow_paragraph(
     order = design_causal.commit_order_reason(item)
     if order:
         pointer = design_rationale.fact_pointer(evidence or {}, "write_order")
-        sentences.append(
-            f"写盘顺序与失败回滚的因果与取舍{pointer or '见经典设计与权衡一节'}"
-        )
+        sentences.append(f"写盘顺序与失败回滚的因果与取舍{pointer or '见经典设计与权衡一节'}")
     else:
         chains = mechanism_dossier.chains_of(item)
         sample = _chain_text(chains[0], anchors="endpoints") if chains else ""
