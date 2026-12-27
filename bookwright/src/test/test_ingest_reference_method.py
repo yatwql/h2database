@@ -250,7 +250,9 @@ class MechanismFirstChapterTest(unittest.TestCase):
         flows = text[text.index("关键流程与协作机制") : text.index("经典设计与权衡")]
         self.assertIn("源码解析路径样本为 `Command.run`", flows)
         self.assertIn("源码解析路径样本为 `Engine.start`", flows)
-        self.assertIn("「count > 0」", flows)
+        self.assertIn("「count > 0」", text)
+        self.assertIn("org/example/core/Engine.java:22", flows)
+        self.assertIn("§1.2.1", flows)
         self.assertEqual(text.count("「"), text.count("」"))
         for placeholder in ("源码未提供职责摘要", "源码未给出职责注释", "源码没有给出职责注释"):
             self.assertNotIn(placeholder, text)

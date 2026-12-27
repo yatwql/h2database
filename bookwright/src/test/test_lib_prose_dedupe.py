@@ -267,6 +267,135 @@ class CrossSectionClauseDedupeSpanTest(unittest.TestCase):
         self.assertFalse(any("= 0`" in line and "!= 0" not in line for line in out))
 
 
+class CrossSectionFactDedupeTest(unittest.TestCase):
+    def _structured_write_order(self) -> str:
+        return (
+            "写盘顺序：问题：恢复时只能按 meta 页定位已写出的数据页，因此数据页必须先于 meta 页落盘；"
+            "选择：`tx.write`（`tx.go:198`）先于 `tx.writeMeta`（`tx.go:221`）执行；"
+            "不变量：`tx.writeMeta` 落盘时其指向的数据页已经写出；"
+            "失效后果：若 meta 页先落盘，恢复时会读到尚未写出的数据页；"
+            "坐标：`tx.go:198`、`tx.go:221`。"
+        )
+
+    def test_repeated_structured_design_sentence_is_dropped_whole_with_coordinates_kept(self):
+        sentence = self._structured_write_order()
+        lines = [
+            "## 3.1 机制总览",
+            sentence,
+            "本节其余说明独立成句。",
+            "## 3.4 经典设计与权衡",
+            sentence,
+            "收尾句保留。",
+        ]
+        out = _prose_dedupe.dedupe_cross_section_clauses(lines)
+        joined = "\n".join(out)
+        self.assertEqual(joined.count("写盘顺序：问题："), 1)
+        self.assertEqual(joined.count("选择："), 1)
+        self.assertEqual(joined.count("不变量："), 1)
+        self.assertEqual(joined.count("失效后果："), 1)
+        self.assertEqual(joined.count("坐标："), 1)
+        self.assertIn("tx.go:198", joined)
+        self.assertIn("tx.go:221", joined)
+        self.assertIn("本节其余说明独立成句。", joined)
+        self.assertIn("收尾句保留。", joined)
+        for coord in ("tx.go:198", "tx.go:221"):
+            self.assertIn(coord, joined)
+
+    def test_repeated_fact_sentence_with_new_coordinate_stays_whole(self):
+        sentence = self._structured_write_order()
+        extended = sentence.replace(
+            "坐标：`tx.go:198`、`tx.go:221`。",
+            "坐标：`tx.go:198`、`tx.go:221`、`tx.go:225`。",
+        )
+        lines = [
+            "## 3.1 机制总览",
+            sentence,
+            "## 3.4 经典设计与权衡",
+            extended,
+        ]
+        out = _prose_dedupe.dedupe_cross_section_clauses(lines)
+        joined = "\n".join(out)
+        self.assertEqual(joined.count("写盘顺序：问题："), 2)
+        self.assertIn("tx.go:198", joined)
+        self.assertIn("tx.go:221", joined)
+        self.assertIn("tx.go:225", joined)
+        self.assertNotIn("坐标：)\n", joined)
+
+    def test_repeated_quoted_evidence_tables_and_fences_are_preserved(self):
+        quote_line = "源码注释写明「Write dirty pages to disk before meta」并给出解释。"
+        lines = [
+            "## 3.1 机制总览",
+            "> 引用证据：`tx.go:198` 写盘顺序说明。",
+            "| 机制 | 坐标 | 事实 |",
+            "| Commit | tx.go:144 | 写盘顺序见 tx.go:198 |",
+            "```text",
+            "写盘顺序：问题：示例",
+            "```",
+            quote_line,
+            "## 3.4 经典设计与权衡",
+            "> 引用证据：`tx.go:198` 写盘顺序说明。",
+            "| 机制 | 坐标 | 事实 |",
+            "| Commit | tx.go:144 | 写盘顺序见 tx.go:198 |",
+            "```text",
+            "写盘顺序：问题：示例",
+            "```",
+            quote_line,
+        ]
+        out = _prose_dedupe.dedupe_cross_section_clauses(lines)
+        joined = "\n".join(out)
+        self.assertEqual(joined.count("> 引用证据："), 2)
+        self.assertEqual(joined.count("| Commit |"), 2)
+        self.assertEqual(joined.count("```"), 4)
+        self.assertEqual(joined.count("Write dirty pages to disk before meta"), 2)
+
+    def test_wrapped_repeated_fact_sentence_is_deduped_without_fragments(self):
+        first = [
+            "## 3.1 机制总览",
+            "写盘顺序：问题：数据页必须先于 meta 页落盘，",
+            "因此恢复时不会读到未写出的数据页；选择：`tx.write` 先于 `tx.writeMeta` 执行；",
+            "失效后果：崩溃后 meta 指向未写完的数据页；坐标：`tx.go:198`、`tx.go:221`。",
+        ]
+        second = [
+            "## 3.4 经典设计与权衡",
+            "写盘顺序：问题：数据页必须先于 meta 页落盘，因此恢复时不会读到未写出的数据页；",
+            "选择：`tx.write` 先于 `tx.writeMeta` 执行；失效后果：崩溃后 meta 指向未写完的数据页；",
+            "坐标：`tx.go:198`、`tx.go:221`。",
+            "其余说明保留。",
+        ]
+        out = _prose_dedupe.dedupe_cross_section_clauses(first + second)
+        joined = "\n".join(out)
+        self.assertEqual(joined.count("写盘顺序：问题："), 1)
+        self.assertEqual(joined.count("选择："), 1)
+        self.assertEqual(joined.count("失效后果："), 1)
+        self.assertEqual(joined.count("坐标："), 1)
+        self.assertIn("其余说明保留。", joined)
+        self.assertIn("tx.go:198", joined)
+        self.assertIn("tx.go:221", joined)
+        second_body = joined.split("## 3.4 经典设计与权衡", 1)[1]
+        self.assertNotIn("写盘顺序：", second_body)
+        self.assertNotIn("选择：", second_body)
+        self.assertNotIn("失效后果：", second_body)
+
+    def test_spaced_operator_bang_in_repeated_fact_sentence_stays_intact(self):
+        sentence = (
+            "锁契约：问题：写锁在 ! tx.writable 时不需要释放；选择：`Tx.close` 条件释放；"
+            "失效后果：漏放会阻塞后续写事务；坐标：`tx.go:272`。"
+        )
+        lines = [
+            "## 3.4.1 设计取舍",
+            sentence,
+            "## 3.5.1 源码精读",
+            sentence,
+            "本节其余说明独立成句。",
+        ]
+        out = _prose_dedupe.dedupe_cross_section_clauses(lines)
+        joined = "\n".join(out)
+        self.assertEqual(joined.count("锁契约：问题："), 1)
+        self.assertIn("! tx.writable", joined)
+        self.assertNotIn("= tx.writable", joined)
+        self.assertIn("本节其余说明独立成句。", joined)
+
+
 class StepChainDedupeTest(unittest.TestCase):
     def test_a_later_section_restating_the_same_call_chain_drops_that_sentence(self):
         import importlib

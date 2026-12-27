@@ -1077,3 +1077,102 @@ class ReadingPathScopeTest(SectionsCase):
         text = "\n".join(reading)
         self.assertIn("本章先读 `org.example` 的 1 个源码文件（所在包共 23 个生产文件）", text)
         self.assertNotIn("读第1章 `org.example` 的 23 个生产文件时", text)
+
+
+class ExerciseAndChecklistEvidenceTest(SectionsCase):
+    """rf-498: exercises and checklist dedupe by evidence and quote real columns."""
+
+    def tx_packages(self) -> dict:
+        def unit(name: str, lines: int, api: list[str], line: int) -> dict:
+            return {
+                "name": name,
+                "kind": "type",
+                "lines": lines,
+                "public_methods": len(api),
+                "summary": f"{name} 的职责",
+                "rel": "tx.go",
+                "line": line,
+                "api": api,
+                "api_lines": {name: line + 100 for name in api},
+            }
+
+        return {
+            "bolt": {
+                "lines": 573,
+                "files": 1,
+                "summary": "事务",
+                "depends_on": {},
+                "key_classes": [
+                    unit("Tx", 517, ["Commit", "Bucket"], 24),
+                    unit("TxStats", 55, ["Sub"], 627),
+                    unit("txid", 1, [], 14),
+                ],
+                "file_lines": {"tx.go": 686},
+                "paths": [
+                    {
+                        "entry": "Check",
+                        "entry_rel": "tx.go",
+                        "entry_line": 377,
+                        "sink": "freelist.free_count",
+                        "sink_rel": "freelist.go",
+                        "sink_line": 41,
+                        "hops": 3,
+                    }
+                ],
+                "failures": [
+                    {
+                        "type": "panic",
+                        "mode": "panic",
+                        "reason": "checksum mismatch",
+                        "rel": "tx.go",
+                        "line": 400,
+                    }
+                ],
+                "invariants": [
+                    {"kind": "comment", "text": "must commit", "rel": "tx.go", "line": 20},
+                    {"kind": "comment", "text": "must rollback", "rel": "tx.go", "line": 239},
+                ],
+            }
+        }
+
+    def test_exercises_dedupe_by_evidence_coordinates_and_name_real_columns(self):
+        import importlib
+
+        sections = importlib.import_module("ingest.chapter_sections")
+        packages = self.tx_packages()
+        selected = sections._selected_exercises(3, list(packages.items()))
+        keys: list[tuple] = []
+        for row in selected:
+            self.assertFalse(sections._is_duplicate(row.key, keys), row.stem)
+            keys.append(row.key)
+        text = "\n".join(self.body.exercise_block(3, list(packages.items())))
+        self.assertEqual(text.count("以 `Tx`（tx.go:24）与 `TxStats`"), 1)
+        self.assertNotIn("同文件 `tx.go` 中 `Tx` 与 `TxStats`", text)
+        self.assertNotIn("落点", text)
+        for stale in ("声明跨度", "规模列", "公开入口差异"):
+            self.assertNotIn(stale, text)
+        for column in ("行数", "公开方法", "职责"):
+            self.assertIn(column, text)
+
+    def test_checklist_skips_exercise_evidence_and_points_to_real_tables(self):
+        packages = self.tx_packages()
+        ctx = self.ctx(3, packages)
+        ctx["cross"] = ("4", "下一章")
+        text = "\n".join(self.body._checklist_sections(3, packages, ctx, 4))
+        items = [line for line in text.splitlines() if line[:2].rstrip(".").isdigit()]
+        self.assertGreaterEqual(len(items), 4)
+        self.assertEqual(len(items), len(set(items)))
+        self.assertNotIn("写出每一跳的调用点", text)
+        self.assertNotIn("以 `Tx`（tx.go:24）与 `TxStats`", text)
+        for stale in ("声明跨度", "规模列", "公开入口差异", "调用落点", "落点"):
+            self.assertNotIn(stale, text)
+        self.assertIn("依赖方向一节", text)
+        self.assertIn("§3.7 类型表", text)
+        self.assertIn("公开方法", text)
+
+    def test_type_narrative_names_the_public_method_column(self):
+        text = self.body.lead_sections.type_narrative(
+            "org.example", [{"name": "Widget", "kind": "type"}]
+        )
+        self.assertIn("公开方法数", text)
+        self.assertNotIn("公开入口数", text)

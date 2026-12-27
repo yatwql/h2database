@@ -145,20 +145,24 @@ class LongformSectionsTest(unittest.TestCase):
         self.assertIn("基础层", flow_text)
         self.assertNotIn("不变量共 1 条", flow_text)
         self.assertIn("不变量示例", flow_text)
-        self.assertIn("checksum mismatch", flow_text)
+        self.assertIn("org/example/core/Engine.java:22", flow_text)
+        self.assertIn("§1.2.1", flow_text)
+        self.assertIn("§1.8.6", flow_text)
         self.assertIn("**代表性调用路径**", flow_text)
         self.assertIn("**依赖协作关系**", flow_text)
         self.assertIn("**流程约束与失败点**", flow_text)
         self.assertIn("<!-- generated:flows-evidence -->", flow_text)
-        self.assertIn("### 1.4.2 核心设计证据", trade_tail)
-        self.assertIn("### 1.4.3 权衡与约束要点", trade_tail)
+        self.assertIn("### 1.4.2 权衡与约束要点", trade_tail)
+        self.assertNotIn("核心设计证据", trade_tail)
         self.assertIn("<!-- generated:tradeoffs-evidence -->", trade_tail)
         self.assertIn("`Engine`", trade_tail)
         self.assertIn("org/example/core/Engine.java:8", trade_tail)
         self.assertNotIn("调用关联见类型协作图", trade_tail)
         self.assertIn("checksum mismatch", trade_tail)
         self.assertLess(start, text.index("经典设计与权衡"))
-        self.assertLess(text.index("经典设计与风险要点"), text.index("关键流程与协作机制"))
+        self.assertLess(
+            text.index("## 1.2 经典设计与风险要点"), text.index("## 1.3 关键流程与协作机制")
+        )
 
     def test_tradeoff_bullets_keep_choice_and_cost_across_chapters(self):
         rationale = importlib.import_module("ingest.design_comment_rationale")
@@ -224,7 +228,7 @@ class LongformSectionsTest(unittest.TestCase):
         paths_sec = text[text.index("### 1.2.3 关键协作路径") : text.index("### 1.2.4")]
         self.assertIn("`Command.run`", paths_sec)
         self.assertIn("跳", paths_sec)
-        trade_start = text.index("### 1.4.3 权衡与约束要点")
+        trade_start = text.index("### 1.4.2 权衡与约束要点")
         trade_end = text.find("\n## ", trade_start)
         trade_sec = text[trade_start : trade_end if trade_end >= 0 else len(text)]
         self.assertNotIn("此处不再复述", trade_sec)
@@ -438,7 +442,7 @@ class LongformSectionsTest(unittest.TestCase):
                 table=lambda _headers, _rows: [],
             )
         text = "\n".join(lines)
-        self.assertIn("### 1.4.4 源码摘录", text)
+        self.assertIn("### 1.4.3 源码摘录", text)
         self.assertNotIn("### 1.4.5", text)
 
     def test_empty_chapter_keeps_safe_longform_sections(self):
@@ -706,7 +710,7 @@ class CausalNarrativeTest(unittest.TestCase):
             ],
         }
         narrative = self.fallbacks.tradeoffs_fallback(evidence)
-        self.assertIn("可证主干", narrative)
+        self.assertNotIn("可证主干", narrative)
         self.assertIn("取舍结论", narrative)
         for phrase in (
             "以下先按机制主干",
@@ -964,6 +968,7 @@ class CausalNarrativeTest(unittest.TestCase):
     def test_long_invariant_text_is_not_clipped_to_its_label(self):
         text = "IMPORTANT: You must commit or rollback transactions when you are done."
         evidence = {
+            "chapter": 1,
             "mechanisms": [],
             "packages": [],
             "units": [],
@@ -981,12 +986,15 @@ class CausalNarrativeTest(unittest.TestCase):
             "failures": [],
         }
         expected = text.rstrip(".")
-        for rendered in (
-            self.fallbacks.synthesis_fallback(evidence),
-            self.fallbacks.flows_fallback(evidence),
-            self.fallbacks.tradeoffs_fallback(evidence),
-        ):
-            self.assertIn(expected, rendered)
+        synthesis = self.fallbacks.synthesis_fallback(evidence)
+        flows = self.fallbacks.flows_fallback(evidence)
+        tradeoffs = self.fallbacks.tradeoffs_fallback(evidence)
+        combined = "\n\n".join([synthesis, flows, tradeoffs])
+        self.assertEqual(combined.count(expected), 1)
+        self.assertIn(expected, synthesis)
+        for rendered in (flows, tradeoffs):
+            self.assertIn("ledger.go:1", rendered)
+            self.assertIn("§1.2.1", rendered)
             self.assertNotIn("「IMPORTANT:」", rendered)
 
     def test_rationale_rows_anchor_each_paragraph_in_verbatim_source_order(self):
@@ -1071,54 +1079,3 @@ class CausalNarrativeTest(unittest.TestCase):
         self.assertIn("初始化边界", joined)
         self.assertIn("Copy the meta page", joined)
         self.assertIn("独立视图", joined)
-
-
-class RationaleBulletTest(unittest.TestCase):
-    def test_tradeoff_bullets_carry_comment_level_rationale_and_invariant_text(self):
-        from ingest import design_bullets
-
-        evidence = {
-            "invariants": [
-                {
-                    "anchor": "tx.go:20",
-                    "text": "IMPORTANT: You must commit or rollback transactions.",
-                }
-            ],
-            "rationales": [
-                {"anchor": "tx.go:174", "text": "This will overestimate the size of the freelist."}
-            ],
-        }
-        joined = "\n".join(design_bullets._tradeoff_bullets(evidence))
-        self.assertIn("tx.go:174", joined)
-        self.assertIn("overestimate the size of the freelist", joined)
-        self.assertNotIn("此处不再复述", joined)
-        self.assertNotIn("约束与失败清单", joined)
-
-
-class DraftCoordinateTrimTest(unittest.TestCase):
-    def test_an_overview_draft_keeps_only_the_budgeted_coordinate_groups(self):
-        from ingest import design_sections
-
-        text = "总览。" + " ".join(f"（tx.go:{index}）" for index in range(40)) + "完。"
-        trimmed = design_sections.trim_draft_coordinates(text, limit_groups=12)
-        self.assertLessEqual(trimmed.count("（tx.go:"), 12)
-        self.assertIn("总览。", trimmed)
-
-
-class StepDedupeTest(unittest.TestCase):
-    def test_a_repeated_step_chain_is_dropped_from_the_second_section(self):
-        from ingest import design_sections
-
-        ctx: dict = {}
-        first = "提交先调用 tx.root.spill（tx.go:163），再调用 tx.write（tx.go:198）写出脏页。"
-        second = (
-            "提交先调用 tx.root.spill（tx.go:163），再调用 tx.write（tx.go:198）写出脏页。"
-            "余下的收尾步骤说明了为什么页必须早于元页落盘的完整理由。"
-        )
-        self.assertEqual(design_sections.dedupe_step_sentences(ctx, first), first)
-        kept = design_sections.dedupe_step_sentences(ctx, second)
-        self.assertNotIn("tx.root.spill（tx.go:163）", kept)
-
-
-if __name__ == "__main__":
-    unittest.main()

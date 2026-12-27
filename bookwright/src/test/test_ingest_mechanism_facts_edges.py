@@ -112,6 +112,36 @@ class MechanismFactEdgeTest(unittest.TestCase):
         self.assertIn("tx.db.path", fields)
         self.assertIn("tx.WriteFlag", fields)
 
+    def test_branch_without_call_renders_return_effect(self):
+        dossier = importlib.import_module("ingest.mechanism_dossier")
+        fallbacks = importlib.import_module("ingest.design_fallbacks")
+        defects = importlib.import_module("lib.chapter_defects")
+        body = (
+            "func (tx *Tx) rollback() error {\n"
+            "  if tx.db == nil { return ErrTxClosed }\n"
+            "  if tx.writable { tx.db.freelist.rollback(tx.meta.txid) }\n"
+            "  return nil\n"
+            "}\n"
+        )
+        analysis = dossier.analyze_body(body, "tx.go:249")
+        paragraph = fallbacks.body_step_paragraph(analysis, label="Tx.rollback", anchor="tx.go:249")
+        self.assertIn("ErrTxClosed", paragraph)
+        self.assertNotIn("调用 ；", paragraph)
+        self.assertEqual(defects.empty_branch_call_sentences(paragraph), 0)
+
+    def test_structure_field_entries_wrap_at_entry_boundary(self):
+        figures = importlib.import_module("ingest.narrative_figures")
+        lines: list[str] = []
+        figures._wrapped_entries(
+            lines,
+            "字段引用类型",
+            ["pages: map[pgid]*page（tx.go:30）", "stats: TxStats（tx.go:31）"],
+            24,
+        )
+        joined = "\n".join(lines)
+        self.assertIn("map[pgid]*page", joined)
+        self.assertNotIn("map[\n", joined)
+
     def test_call_plan_marks_argument_calls_and_loop_callback(self):
         dossier = importlib.import_module("ingest.mechanism_dossier")
         body = (

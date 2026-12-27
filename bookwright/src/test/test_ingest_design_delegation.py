@@ -257,7 +257,7 @@ class DelegationObservationTest(unittest.TestCase):
         ):
             self.assertIn(f"`{method}`", text)
         for method in ("ID", "DB", "Size", "Writable", "Stats", "Page"):
-            self.assertIn(f"`{method}`", text)
+            self.assertIn(f"`Tx.{method}`", text)
         self.assertIn("`tx.root.*`", text)
         self.assertIn("落地 `bucket.go`", text)
         self.assertIn("`Bucket.Bucket`（`bucket.go:8`）", text)

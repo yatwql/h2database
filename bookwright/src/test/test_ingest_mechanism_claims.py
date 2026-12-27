@@ -167,7 +167,7 @@ class MechanismClaimTest(unittest.TestCase):
         }
         _claim, why = chapter_sections._coverage_misreading(1, ctx, "把")
         self.assertNotIn("调用路径都引用", why)
-        self.assertIn("未把它列为入口或落点", why)
+        self.assertIn("未把它列为入口或调用终点", why)
         rows = chapter_sections._pg_exercises("demo", info, "Ledger", 40, "§1.3", "§1.2")
         joined = "\n".join(row[0] for row in rows)
         self.assertNotIn("哪些路径被调用", joined)

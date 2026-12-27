@@ -848,6 +848,15 @@ class GeneratedDefectGateTest(FixtureCase):
         self.assertGreaterEqual(report["totals"]["defects"]["mangled_condition_expressions"], 1)
         self.assertIn("condition_expression_fidelity", problems)
 
+    def test_empty_branch_call_sentence_fails_the_gate(self):
+        self.append(
+            "\n| 机制 | 坐标 | 事实 |\n| --- | --- | --- |\n"
+            "| `Commit` | `tx.go:144` | 条件 `tx.db == nil`（见 `tx.go:146`）；该条件下调用 ； |\n"
+        )
+        report, problems = self.problems()
+        self.assertGreaterEqual(report["totals"]["defects"]["empty_branch_call_sentences"], 1)
+        self.assertIn("empty_branch_call_sentence", problems)
+
     def test_escaped_or_operator_is_not_a_mangled_condition(self):
         defects = self.module("quality_defects")
         good = (
@@ -889,6 +898,90 @@ class GeneratedDefectGateTest(FixtureCase):
         )
         counts = defects.chapter_defects(good, expected_edges=1)
         self.assertEqual(set(counts.values()), {0})
+
+
+class ContentLayerDefectGateTest(FixtureCase):
+    """Content-layer deterministic checks: repetition, coverage, pointers, diagram overlap."""
+
+    def append(self, text: str) -> None:
+        path = os.path.join(self.root, "data", "manuscript", "ch1-test.md")
+        with open(path, "a", encoding="utf-8") as fh:
+            fh.write(text)
+
+    def problems(self) -> tuple[dict, str]:
+        module = self.module("book_quality")
+        report = module.measure()
+        return report, " ".join(module.failures(report))
+
+    def test_repeated_long_fact_sentence_fails_the_gate(self):
+        sentence = "写盘顺序要求先写数据页再写 meta 页，然后才返回错误。"
+        self.append(f"\n## 1.12 甲\n\n{sentence}\n\n## 1.13 乙\n\n{sentence}\n")
+        report, problems = self.problems()
+        self.assertGreaterEqual(report["totals"]["defects"]["repeated_fact_sentences"], 1)
+        self.assertIn("repeated_fact_sentences", problems)
+
+    def test_short_repeated_sentence_is_not_a_fact_repeat(self):
+        defects = self.module("quality_defects")
+        text = "## 1.1 甲\n\n短句重复。\n\n## 1.2 乙\n\n短句重复。\n"
+        self.assertEqual(defects.repeated_fact_sentences(text), 0)
+
+    def test_api_entries_without_narrative_coverage_fail_then_pass_when_narrated(self):
+        table = (
+            "\n## 1.12 关键 API 与源码坐标\n\n"
+            "| 入口 | 源码坐标 | 职责/用途 |\n| --- | --- | --- |\n"
+            "| `ZzAlpha.Run()` | `alpha.go:10` | runs |\n"
+            "| `ZzBeta.Stop()` | `beta.go:20` | stops |\n"
+        )
+        self.append(table)
+        report, problems = self.problems()
+        self.assertEqual(report["totals"]["defects"]["uncovered_public_entries"], 2)
+        self.assertIn("public_entry_coverage", problems)
+        self.append("\n正文说明 `ZzAlpha.Run` 与 `ZzBeta.Stop` 的行为与返回条件。\n")
+        report, problems = self.problems()
+        self.assertEqual(report["totals"]["defects"]["uncovered_public_entries"], 0)
+        self.assertNotIn("public_entry_coverage", problems)
+
+    def test_public_entry_coverage_counts_only_running_prose(self):
+        defects = self.module("quality_defects")
+        text = (
+            "| 入口 | 源码坐标 | 职责/用途 |\n| --- | --- | --- |\n"
+            "| `A.One()` | `a.go:1` | one |\n"
+            "| `A.Two()` | `a.go:2` | two |\n\n"
+            "正文只说明 `A.One` 的行为。\n"
+        )
+        self.assertEqual(defects.public_entry_coverage(text), (1, 2))
+        self.assertEqual(defects.uncovered_public_entries(text), 1)
+
+    def test_dangling_section_chapter_and_column_pointer_fails_the_gate(self):
+        self.append(
+            "\n## 1.12 依据\n\n"
+            "见 §1.99 的说明，另见第9章；对照 §1.12 的规模列。\n\n"
+            "| 名称 | 说明 |\n| --- | --- |\n| `A` | x |\n"
+        )
+        report, problems = self.problems()
+        self.assertGreaterEqual(report["totals"]["defects"]["dangling_pointers"], 3)
+        self.assertIn("dangling_pointers", problems)
+
+    def test_dangling_pointer_detector_accepts_existing_column_and_section(self):
+        defects = self.module("quality_defects")
+        good = "## 1.1 节\n\n| 名称 | 说明 |\n| --- | --- |\n| `A` | x |\n\n见 §1.1 的名称列。\n"
+        self.assertEqual(defects.dangling_pointers(good), 0)
+        self.assertEqual(defects.dangling_pointers(good.replace("名称列", "规模列")), 1)
+        self.assertEqual(defects.dangling_pointers(good.replace("§1.1", "§1.9")), 1)
+
+    def test_duplicate_diagram_cards_fail_the_gate(self):
+        diagram = "```text\n┌──────┐  ┌────────┐\n│ Tx   │  │ TxStats│\n└──────┘  └────────┘\n```\n"
+        self.append(f"\n**图 1-7: 类型卡甲**\n\n{diagram}\n**图 1-8: 类型卡乙**\n\n{diagram}")
+        report, problems = self.problems()
+        self.assertGreaterEqual(report["totals"]["defects"]["duplicate_diagrams"], 1)
+        self.assertIn("figure_overlap", problems)
+
+    def test_diagram_overlap_detector_distinguishes_different_node_sets(self):
+        defects = self.module("quality_defects")
+        first = "```text\n┌────┐\n│ Tx │\n└────┘\n```\n"
+        second = "```text\n┌────────┐\n│ TxStats│\n└────────┘\n```\n"
+        self.assertEqual(defects.duplicate_diagrams(first + "\n" + second), 0)
+        self.assertEqual(defects.duplicate_diagrams(first + "\n" + first), 1)
 
 
 class GeneratedDefectContractNegativeTest(unittest.TestCase):

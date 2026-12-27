@@ -616,8 +616,8 @@ class NarrativeFiguresTest(unittest.TestCase):
         with mock.patch.object(prereq, "inventory", return_value=inventory):
             fig = narrative_figures._render_structure(diagram, 120, packages)
         block = "\n".join(fig.ascii)
-        field_section = block.split("字段引用类型：", 1)[1].split("方法引用类型：", 1)[0]
-        method_section = block.split("方法引用类型：", 1)[1].split("类型协作", 1)[0]
+        field_section = block.split("字段引用类型：", 1)[1].split("调用协作者：", 1)[0]
+        method_section = block.split("调用协作者：", 1)[1].split("类型协作", 1)[0]
         self.assertIn("DB", field_section)
         self.assertNotIn("freelist", field_section)
         self.assertIn("freelist", method_section)
@@ -707,8 +707,8 @@ class NarrativeFiguresTest(unittest.TestCase):
         with mock.patch.object(prereq, "inventory", return_value=inventory):
             fig = narrative_figures._render_structure(diagram, 120, packages)
         block = "\n".join(fig.ascii)
-        field_section = block.split("字段引用类型：", 1)[1].split("方法引用类型：", 1)[0]
-        method_section = block.split("方法引用类型：", 1)[1].split("类型协作", 1)[0]
+        field_section = block.split("字段引用类型：", 1)[1].split("调用协作者：", 1)[0]
+        method_section = block.split("调用协作者：", 1)[1].split("类型协作", 1)[0]
         for expected in (
             "db: *DB（tx.go:27）",
             "meta: *meta（tx.go:28）",

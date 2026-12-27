@@ -84,6 +84,12 @@ class BackGlossaryTest(unittest.TestCase):
 
         return re.findall(r"^- \*\*([^*]+)\*\*", text, re.MULTILINE)
 
+    def test_latin_term_occurrence_respects_token_boundaries(self):
+        self.assertFalse(self.mod._contains("Stats", "TxStats"))
+        self.assertFalse(self.mod._contains("Stats", "BucketStats"))
+        self.assertTrue(self.mod._contains("Stats", "类型 `Stats` 定义于 db.go:930"))
+        self.assertTrue(self.mod._contains("TxStats", "字段 stats: TxStats"))
+
     def test_generated_entries_are_grounded_bounded_and_cover_each_chapter(self):
         summary = self.mod.write_glossary()
         self.assertTrue(summary["written"])

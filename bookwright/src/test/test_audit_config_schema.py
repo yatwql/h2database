@@ -300,5 +300,28 @@ class GenerationConfigTest(unittest.TestCase):
         self.assertEqual(generation.get("max_excerpt_lines"), 16)
 
 
+class ContentQualityConfigTest(unittest.TestCase):
+    """Content-layer detectors read their thresholds from style.json [quality]."""
+
+    REGISTRY = os.path.join(REPO, "src", "python", "lib", "_defaults", "config-schema.json")
+    STYLE = os.path.join(REPO, "src", "python", "lib", "_defaults", "style.json")
+
+    def test_every_content_quality_threshold_has_a_row_and_a_default(self):
+        with open(self.REGISTRY, encoding="utf-8") as fh:
+            rows = json.load(fh)["entries"]["style.json"]
+        with open(self.STYLE, encoding="utf-8") as fh:
+            quality = json.load(fh)["quality"]
+        keys = (
+            "min_fact_sentence_chars",
+            "max_repeated_fact_sentences_per_chapter",
+            "min_public_entry_coverage_pct",
+            "max_dangling_pointers",
+            "max_duplicate_diagrams_per_chapter",
+        )
+        for key in keys:
+            self.assertEqual(rows.get(f"quality.{key}"), "audit/book_quality.py")
+            self.assertIn(key, quality)
+
+
 if __name__ == "__main__":
     unittest.main()
