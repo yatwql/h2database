@@ -234,6 +234,7 @@ bookwright/docs/managements/        # 管理文档；总索引在 bookwright/REA
 | `design_causal.py` | Causal design notes grounded in mechanism order, sibling-file source notes and call contracts: commit write order, dual meta-page rotation and channel-returning API semantics. |
 | `design_evidence.py` | Design evidence extraction helpers: normalised anchors, test/auxiliary path filtering, representative paths, fact lists and project-internal versus external dependency edges. |
 | `design_fallbacks.py` | Deterministic fallback prose and prompt-fact formatting for design sections: synthesis/flows/trade-offs fallbacks (including mechanism dossier narratives) and `_prompt_facts`. |
+| `design_choice.py` | Problem/choice/invariant/consequence/coordinate design paragraphs and lock-release motivation split from `design_rationale.py`. |
 | `design_rationale.py` | Causal sentences for deterministic mechanism/design narratives derived from failure-branch recovery calls and recorded invariants. |
 | `design_lifecycle.py` | Lifecycle, lock and dirty-cache notes derived from the evidence bodies (`design_rationale.py` split-out): close-path ordering, managed flag, page cache read path and lock release semantics. |
 | `design_walkthrough.py` | Walkthrough/delegation paragraph generation, prompt facts and method comment summaries split from `design_sections.py`. |
@@ -451,7 +452,7 @@ bookwright/docs/managements/        # 管理文档；总索引在 bookwright/REA
 
 夹具与工具以 `_` 开头，其余是测试模块；目的取模块 docstring 首行。
 
-共 361 个测试模块、8 个夹具/工具模块。
+共 362 个测试模块、8 个夹具/工具模块。
 
 ### 夹具与工具
 
@@ -650,6 +651,7 @@ bookwright/docs/managements/        # 管理文档；总索引在 bookwright/REA
 | `test_ingest_longform_evidence.py` | Longform evidence carries mechanism dossier anchors and symbols into its tasks and keeps citations inside the evidence whitelist. |
 | `test_ingest_causal_notes.py` | Causal mechanism notes: write/meta ordering, dual meta-page rotation, channel contract and verbatim rationale framing. |
 | `test_ingest_longform_sections.py` | Longform evidence sections: deterministic flows/collaboration and classic-design/trade-off sections, generated blocks, citation facts and empty-chapter fallbacks. |
+| `test_ingest_design_choice.py` | Design-choice paragraphs: problem/choice/invariant/consequence/coordinate narrative and single-source facts. |
 | `test_ingest_longform_rationale.py` | Rationale bullets, coordinate trim and step-dedupe regression tests split from `test_ingest_longform_sections.py`. |
 | `test_ingest_digest_and_archive_cli.py` | The inventory merge and the docs-archive CLI: the two paths nothing drove. |
 | `test_ingest_factblocks_markers.py` | Marker planning: put generated blocks into a chapter that was written first. |
