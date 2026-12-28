@@ -3,7 +3,7 @@
 > 软件：bookwright — 源码分析成书工具 v0.10-dev
 > 版本：v0.10-dev
 > 定位：**问题台账**——当前在办缺陷与已修复记录；不记设计决策（看 `technical.md`），不复述变更清单（看 `changelog.md`）。
-> **编号源**：`rf-next = 507`（新增问题提出后取此编号，写入后更新为 +1；已用最大 rf-506，递增保证唯一，归档不回收。编号与 `plan.md` 的 `plan-N` 是两套，互不占用）
+> **编号源**：`rf-next = 508`（新增问题提出后取此编号，写入后更新为 +1；已用最大 rf-507，递增保证唯一，归档不回收。编号与 `plan.md` 的 `plan-N` 是两套，互不占用）
 
 **状态词只有四个**：`待处理`（未开工；含 H1/H2/H3 分档与文件膨胀登记）、`进行中`（已有一部分落地，余下仍开放）、`已修复`（当前版本）、`归档`（`docs/archive/` 下的历史台账）。`已修复` 表按修复先后追加到表尾，不重排、不插行。
 
@@ -52,6 +52,7 @@
 | rf-504 | H2 重建后书稿门禁暴露历史/生成残留：5 处围栏 id 前缀失效、26 处不变量坐标未落在含规则词的源码行、2 处章节路径总数与 outline 不一致、7 处截断句 | 以 `fence_ids --write` 重写 id，按源文件规则词行校正不变量坐标与路径总数，清理断裂导语与块引用尾行，重跑 `fence_ids`/`book_consistency` 并重建校验 | `books/h2-source-code-analysis/manuscript/`、`logs/check-p1-2026-12-28.log` | 已修复：`fence_ids --check` 与 `book_consistency` 通过，H2 产物重新生成并刷新成对快照 |
 | rf-505 | 测试分类与说明失准：多个 legacy 测试声明 `layer:infra` 却直接测 lib/audit/ingest/render/app/core；两个 to_epub 用例无真实工具却标 `tier:slow`；`test_print_pdf`/`test_script_entrypoints` 快档隐式触发真实 Chromium/pandoc；多个测试文件说明与内容无关 | 修正 taxonomy 对 legacy 文件名的规则，按主测层重标 TAGS，将纯桩用例移回快档，消除快档对真实工具的依赖，并把测试说明与 `folder.md` 对齐 | `src/test/_tags.py`、`src/test/test_meta_taxonomy.py`、`src/test/test_print_pdf.py`、`src/test/test_script_entrypoints.py`、`docs/managements/folder.md` | 已修复：137 项 taxonomy/check-runner 测试及 156 项相关测试通过，ruff 通过 |
 | rf-506 | 删除 H2 `[sources].version` 后 `source_version()` 以书目录为基准解析 `pom_root`/`src_main`，找不到 `pom.xml` 就沿父目录追溯到工具链仓库，误读 `git describe`；H2 书稿配置还残留旧显式版本与附录数字编号 | `_book_versions.source_version()` 改按 `tree_root` 解析源树与清单路径；补齐 H2 与新模板的缺省字段，删除旧版本覆盖和附录数字编号 | `src/python/lib/_book_versions.py`、`src/test/test_lib_config_edges.py`、`books/h2-source-code-analysis/meta/book.toml` | 已修复：H2 `source_version()` 读出 `2.6.269-SNAPSHOT`，96 项相关测试通过 |
+| rf-507 | `analyze` 重建 API 索引围栏时用章号生成命名空间 `ch-{cn}`，多章同文件（ch1-2/ch6-1/ch9/ch10/ch11-12）产出错误围栏 id，重跑后 `fence_ids` 回退 | 改用 `ctx.chapter_key` 生成围栏命名空间，补回归测试 | `src/python/ingest/api_sections.py`、`src/test/test_ingest_chapters_sections.py` | 已修复：`ApiSectionTest` 10 项通过，生成 id 与 `fence_ids` 期望一致 |
 
 ## 归档
 - [`archived_review-findings.0.1.md`](../archive/v0.1/archived_review-findings.0.1.md) — 0.1
