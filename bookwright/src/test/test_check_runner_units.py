@@ -160,6 +160,7 @@ class CommitTierTest(unittest.TestCase):
             "bookwright/docs/managements/plan.md": "docs",
             "bookwright/books/h2-source-code-analysis/baselines/claims.json": "manuscript",
             "bookwright/books/h2-source-code-analysis/manuscript/ch1.md": "manuscript",
+            "bookwright/data/snapshots/h2-source-code-analysis/2026-12-28/manifest.json": "manuscript",
             ".github/workflows/bookwright.yml": "infra",
         }
         for path, domain in cases.items():
