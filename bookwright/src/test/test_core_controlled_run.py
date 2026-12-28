@@ -788,7 +788,7 @@ class BatchSuccessTest(ControlledBase):
             os.path.join(root, "docs", "plan", "cost-scale", "plan.md"),
             encoding="utf-8",
         ).read()
-        for phrase in ("≥80/100", "无维度 <2", "架构/覆盖/样板均 ≥3", "64.2", "acceptance"):
+        for phrase in ("≥80/100", "无维度 <2", "架构/覆盖/样板均 ≥3", "当前基线", "acceptance"):
             self.assertIn(phrase, quality)
         for phrase in (
             "provider",

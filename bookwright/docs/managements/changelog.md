@@ -11,6 +11,7 @@
 
 - **立项通用多语言多书流水线（plan-153）**：以可复现评估底座、固定语料矩阵和“离线先行→单类根因→预算闸门”为总目标，同步调整存量计划项的前置/验收与 `rf-476` 的基线/复评口径（BoltDB 第 3 章基线 76.5）。
 - **台账与迭代计划状态清理**：`plan.md`、`review-findings.md` 与 `docs/plan/` 删除旧轮次评分、历史复盘与已归档流程痕迹，只保留当前状态、剩余任务与最新验收口径；`folder.md` 补登 `general-pipeline/plan.md`。
+- **CI 修复**：更新 `plan-148` 验收契约测试以匹配清理后的“当前基线”口径，并重建第 3 章后刷新稳定性基线（`stability.json`）。
 - **超长函数棘轮回归修复**：拆分 `paid_gate.py`、`chapter_sections.py`、`design_behavior.py`、`design_causal.py`、`design_choice.py`、`design_rationale.py` 的超长函数至阈值内，恢复 `file_length` 基线棘轮。
 - **文档口径与结构对齐**：testplan、requirements、technical、benchmark-rubric、folder、DESIGN-TUI、archive/README 与各手册按代码实际行为校正；拆分超长模块并同步文件夹地图与基线；台账与计划状态更新为最新。
 
