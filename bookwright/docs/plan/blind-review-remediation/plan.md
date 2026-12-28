@@ -21,7 +21,7 @@
 
 ## 验收
 
-- 确定性基准 `book_score` 100、覆盖 100%、门禁全过、质量 `problems=[]`；`READ_CODES` 违规 0、逐章 `narrative_ratio` ≥0.45、机制深度 100%、`audit_exercises` 默认通过、`file_length` 清零。
+- 确定性基准 `book_score` 100、覆盖 100%、门禁全过、质量 `problems=[]`；`READ_CODES` 违规 0、逐章 `narrative_ratio` ≥0.45、机制深度 100%、`audit_exercises` 默认通过、`file_length` 清零；受控单章复评三评均值/中位 ≥80 且无维度 <2、架构/覆盖/样板 ≥3（按 `plan-153` M2）。
 
 ## 事实位
 
