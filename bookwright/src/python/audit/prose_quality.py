@@ -26,14 +26,24 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from lib import _baseline, _config, _errors, _fsutil, _mdutil, _sentences
+from lib import (
+    _baseline,
+    _config,
+    _errors,
+    _fsutil,
+    _mdutil,
+    _sentences,
+)
+from lib import (
+    metrics as _metrics,
+)
 
 # What this gate reads, for `audit/judgement_map.py`: 句子按合并后的段落读（折行不动读数），行数类指标仍按物理行.
 READS = {
-    "unit": 'paragraph / line',
-    "marks": '。！？',
-    "baseline": 'prose_chapters',
-    "writer": '--update-baseline',
+    "unit": "paragraph / line",
+    "marks": "。！？",
+    "baseline": "prose_chapters",
+    "writer": "--update-baseline",
 }
 
 LIST_RE = _mdutil.LIST_ITEM_PREFIX_RE
@@ -148,6 +158,7 @@ def _file_metrics(path: str) -> tuple[str, dict, list[str], int]:
         "h3": len(_mdutil.HEADING_LEVEL_RE[3].findall(text)),
         "table_rows": rows_with_cells,
         "empty_cells": empty_cells,
+        "thin_sections": _metrics.manuscript(path)["thin_sections"],
     }
     return name, metrics, dup_keys, empty_cells + ragged
 
@@ -265,12 +276,23 @@ def chapter_ratchet(report: dict, *, update: bool = False) -> list[str]:
         for name, row in (report.get("per_file") or {}).items()
         if "long_sentence_ratio" in row
     }
+    current_thin = {
+        name: int(row.get("thin_sections") or 0)
+        for name, row in (report.get("per_file") or {}).items()
+        if "thin_sections" in row
+    }
     path = _baseline.path_for(BASELINE)
     if update:
         _baseline.save_at(
             path,
-            {"chapters": dict(sorted(current.items()))},
-            note="Per-chapter long-sentence ratio. Only review raises these numbers.",
+            {
+                "chapters": dict(sorted(current.items())),
+                "thin_sections": dict(sorted(current_thin.items())),
+            },
+            note=(
+                "Per-chapter long-sentence ratio and thin-section counts. "
+                "Only review raises these numbers."
+            ),
             gate="prose_quality",
             kind="counts",
             keyed_by="manuscript-file",
@@ -281,17 +303,30 @@ def chapter_ratchet(report: dict, *, update: bool = False) -> list[str]:
     # keeps that noise from failing the run, exactly as `pdf_cjk_spacing_tolerance` does
     # for the reading beside it. A real regression still has to be many sentences.
     band = float(_config.THRESHOLDS.get("prose_ratio_tolerance", 0.5))
-    return [
+    recorded_thin = recorded_thin_sections(path)
+    problems = [
         f"{name}：长句比 {value:g}% > 记录 {recorded[name]:g}%（容差 {band:g} 个百分点）"
         for name, value in sorted(current.items())
         if name in recorded and value > float(recorded[name]) + band
     ]
+    problems.extend(
+        f"{name}：薄节 {value} > 记录 {recorded_thin[name]}"
+        for name, value in sorted(current_thin.items())
+        if name in recorded_thin and value > int(recorded_thin[name])
+    )
+    return problems
 
 
 def recorded_ratios(path: str | None = None) -> dict[str, float]:
     """The per-chapter ratio this book agreed to; empty when nothing was recorded."""
     chapters = _baseline.load_at(path or _baseline.path_for(BASELINE)).get("chapters")
     return dict(chapters) if isinstance(chapters, dict) else {}
+
+
+def recorded_thin_sections(path: str | None = None) -> dict[str, int]:
+    """The per-chapter thin-section counts recorded beside the prose ratios."""
+    thin = _baseline.load_at(path or _baseline.path_for(BASELINE)).get("thin_sections")
+    return dict(thin) if isinstance(thin, dict) else {}
 
 
 def unrecorded(report: dict, recorded: dict[str, float]) -> list[str]:
@@ -365,7 +400,7 @@ def main(argv: list[str] | None = None) -> int:
         if drops:
             print("\n记录只许降：把这一章的长句切开，或按评审重记（--update-baseline）。")
             return 1
-        print("✅ 逐章长句比未超记录值")
+        print("✅ 逐章长句比与薄节未超记录值")
         return 0
     composite, dims = score(report)
     try:

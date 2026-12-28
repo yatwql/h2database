@@ -207,12 +207,13 @@ def part_scales(spans: list[dict], scales: list[float | None]) -> list[dict]:
             }
         )
     unread = unread_spans(spans, scales)
-    if unread_pages or unread:
-        named = "；".join(unread_line(part) for part in unread)
+    reportable = [part for part in unread if int(part.get("pages") or 0) > 0]
+    if unread_pages or reportable:
+        named = "；".join(unread_line(part) for part in reportable)
         _log.get_logger("render.pdf_split").warning(
             "缩放读数：%d 页无可读变换，%d 个分部没有读数：%s",
             unread_pages,
-            len(unread),
+            len(reportable),
             named or "每个分部仍有读数，只是个别页不可读",
         )
     return rows

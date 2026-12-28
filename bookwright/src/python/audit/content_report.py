@@ -130,9 +130,7 @@ def _caption_reading(rows: list[dict]) -> dict:
     no_verb = sum(row["caption_no_verb"] for row in rows)
     accepted = _baseline("captions").get("accepted") or []
     accepted_verbs = sum(1 for item in accepted if item.endswith("::NO_VERB"))
-    accepted_length = sum(
-        1 for item in accepted if item.endswith(("::TOO_SHORT", "::TOO_LONG"))
-    )
+    accepted_length = sum(1 for item in accepted if item.endswith(("::TOO_SHORT", "::TOO_LONG")))
     return {
         "count": count,
         "min_chars": min(mins) if mins else 0,
@@ -148,9 +146,46 @@ def _caption_reading(rows: list[dict]) -> dict:
     }
 
 
+BUILD_LOG_ACTIONS = (
+    "analyze",
+    "analyze-llm",
+    "analyze-refresh",
+    "build",
+    "deliver",
+    "deliver-all",
+    "print",
+)
+"""Actions whose log window describes the current published state."""
+
+
+def _run_window(lines: list[str]) -> list[str]:
+    """Log lines of the latest completed build/deliver action, or the whole log.
+
+    A long-lived log keeps failures from earlier check runs; counting them in today's
+    content report reports history as the current build. The latest build-like action
+    start/done pair bounds the current run; older logs without markers fall back whole.
+    """
+    start = -1
+    action = ""
+    for index, line in enumerate(lines):
+        match = re.search(r"action (\S+) start", line)
+        if match and match.group(1) in BUILD_LOG_ACTIONS:
+            start, action = index, match.group(1)
+    if start < 0:
+        return lines
+    end = len(lines)
+    done = re.compile(rf"action {re.escape(action)} done rc=\d+")
+    for index in range(start, len(lines)):
+        if done.search(lines[index]):
+            end = index + 1
+            break
+    return lines[start:end]
+
+
 def _logs() -> dict:
     path = os.path.join(_config.TOOLCHAIN_ROOT, "logs", f"{_config.app_name()}.log")
     lines = _read_text(path).splitlines()
+    window = _run_window(lines)
     last_action = ""
     last_rc = None
     for line in reversed(lines):
@@ -162,8 +197,8 @@ def _logs() -> dict:
         "path": path,
         "exists": os.path.isfile(path),
         "lines": len(lines),
-        "warnings": sum(1 for line in lines if "WARNING" in line),
-        "errors": sum(1 for line in lines if "ERROR" in line),
+        "warnings": sum(1 for line in window if "WARNING" in line),
+        "errors": sum(1 for line in window if "ERROR" in line),
         "last_action": last_action,
         "last_rc": last_rc,
     }
