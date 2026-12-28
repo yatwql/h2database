@@ -9,7 +9,7 @@
 
 ## [0.10-dev]
 
-- **M1 统一离线评估入口**：新增 `core/book_eval.py`，按固定语料 manifest 两次确定性运行并比对 metrics/gates，校验语言黄金夹具与 LLM 用量零变化，报告落盘 `data/tmp/eval/`。
+- **M1 统一离线评估入口**：新增 `core/book_eval.py`，按固定语料 manifest 两次确定性运行并比对 metrics/gates，校验语言黄金夹具与 LLM 用量零变化，报告落盘 `data/tmp/eval/`；固定语料 BoltDB + Caddy 两次一致（`outcome=ok`），source 条目使用隔离容器树，语言黄金夹具与 LLM 用量零变化校验通过。
 - **rf-476 可读性单根因（rf-510）**：消除跨节重复指针句与模板残句，replay3 离线回测通过 book_quality/book_proxy 与 12/12 门禁。
 - **生成器确定性回归修复**：Java 注释不变量坐标锚到规则词行；合并章节文件路径总数统一按 outline 章节口径；
 - **rf-476 离线单根因（图 3-1）**：单包多文件系统地图按文件清单绘制文件块、跨文件协作箭头与省略文件计数，不再误用单文件类型卡分支。

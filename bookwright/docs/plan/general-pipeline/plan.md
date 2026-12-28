@@ -18,6 +18,8 @@
 
 ### M1 评估底座与基线矩阵
 
+**现状**：M1 离线底座已落地：`core/book_eval.py` 按 `data/tmp/bench-corpora/eval-manifest.json` 两次确定性运行并输出 `data/tmp/eval/` 报告；固定语料 BoltDB 书 + Caddy 源码树两次一致（`outcome=ok`，language golden 通过，LLM 用量未变）。
+
 - 固定语料清单：现有 BoltDB 书、一个未针对性开发的新仓库、各语言黄金夹具。
 - 统一离线评估入口：同配置两次确定性跑分并比对 `metrics`、12/12 门禁、
   `book_quality`/`book_consistency`/覆盖/成本读数，输出结构化报告到 `data/tmp/eval/`。
