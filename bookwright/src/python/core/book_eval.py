@@ -551,39 +551,18 @@ def _llm_check(
     }
 
 
-def _evaluate_entry(
+def _write_diff(
     entry: dict,
     index: int,
-    runs_dir: str,
-    work_dir: str,
     diffs_dir: str,
-    generate: str,
-) -> dict:
-    before = _usage_snapshot(entry["book_root"]) if entry["kind"] == "book" else None
-    run1 = _run_one(entry, index, 1, runs_dir, work_dir, generate)
-    run2 = _run_one(entry, index, 2, runs_dir, work_dir, generate)
-    after = _usage_snapshot(entry["book_root"]) if entry["kind"] == "book" else None
-    projection1 = run1["projection"]
-    projection2 = run2["projection"]
-    exit_consistent = run1["exit_code"] == run2["exit_code"] and run1["exit_code"] is not None
-    if projection1 is not None and projection2 is not None:
-        consistent = exit_consistent and _strict_equal(projection1, projection2)
-        differences = _diff_values(projection1, projection2)
-        if not consistent and not differences:
-            differences = [{"path": "$", "run1": "run1", "run2": "run2"}]
-    else:
-        consistent = False
-        differences = [
-            {
-                "path": "$report",
-                "run1": run1["error"] or "<missing>",
-                "run2": run2["error"] or "<missing>",
-            }
-        ]
-    hashes1 = _run_hashes(run1)
-    hashes2 = _run_hashes(run2)
-    llm = _llm_check(entry, before, after, run1, run2)
-    errors = [f"run {item['run']}: {item['error']}" for item in (run1, run2) if item["error"]]
+    consistent: bool,
+    run1: dict,
+    run2: dict,
+    hashes1: dict,
+    hashes2: dict,
+    differences: list,
+    errors: list[str],
+) -> str:
     diff_path = os.path.join(diffs_dir, f"{index:02d}-{_safe_id(entry['id'])}.json")
     diff_record = {
         "schema": 1,
@@ -598,6 +577,59 @@ def _evaluate_entry(
         "diff_path": _display_path(diff_path),
     }
     _fsutil.write_text(diff_path, json.dumps(diff_record, ensure_ascii=False, indent=2) + "\n")
+    return diff_path
+
+
+def _projection_difference(
+    run1: dict, run2: dict, exit_consistent: bool
+) -> tuple[bool, list]:
+    projection1 = run1["projection"]
+    projection2 = run2["projection"]
+    if projection1 is not None and projection2 is not None:
+        consistent = exit_consistent and _strict_equal(projection1, projection2)
+        differences = _diff_values(projection1, projection2)
+        if not consistent and not differences:
+            differences = [{"path": "$", "run1": "run1", "run2": "run2"}]
+        return consistent, differences
+    return False, [
+        {
+            "path": "$report",
+            "run1": run1["error"] or "<missing>",
+            "run2": run2["error"] or "<missing>",
+        }
+    ]
+
+
+def _evaluate_entry(
+    entry: dict,
+    index: int,
+    runs_dir: str,
+    work_dir: str,
+    diffs_dir: str,
+    generate: str,
+) -> dict:
+    before = _usage_snapshot(entry["book_root"]) if entry["kind"] == "book" else None
+    run1 = _run_one(entry, index, 1, runs_dir, work_dir, generate)
+    run2 = _run_one(entry, index, 2, runs_dir, work_dir, generate)
+    after = _usage_snapshot(entry["book_root"]) if entry["kind"] == "book" else None
+    exit_consistent = run1["exit_code"] == run2["exit_code"] and run1["exit_code"] is not None
+    consistent, differences = _projection_difference(run1, run2, exit_consistent)
+    hashes1 = _run_hashes(run1)
+    hashes2 = _run_hashes(run2)
+    llm = _llm_check(entry, before, after, run1, run2)
+    errors = [f"run {item['run']}: {item['error']}" for item in (run1, run2) if item["error"]]
+    diff_path = _write_diff(
+        entry, index, diffs_dir, consistent, run1, run2, hashes1, hashes2, differences, errors
+    )
+    runs = [
+        {
+            "run": item["run"],
+            "exit_code": item["exit_code"],
+            "report_path": _display_path(item["report_path"]),
+            **item["hashes"],
+        }
+        for item in ({**run1, "hashes": hashes1}, {**run2, "hashes": hashes2})
+    ]
     return {
         "id": entry["id"],
         "kind": entry["kind"],
@@ -616,18 +648,7 @@ def _evaluate_entry(
         "llm_usage_unchanged": llm["unchanged"],
         "llm_usage": llm,
         "errors": errors,
-        "runs": [
-            {
-                "run": item["run"],
-                "exit_code": item["exit_code"],
-                "report_path": _display_path(item["report_path"]),
-                **item["hashes"],
-            }
-            for item in (
-                {**run1, "hashes": hashes1},
-                {**run2, "hashes": hashes2},
-            )
-        ],
+        "runs": runs,
     }
 
 
@@ -687,18 +708,7 @@ def _parser() -> argparse.ArgumentParser:
     return parser
 
 
-def main(argv: list[str] | None = None) -> int:
-    args = _parser().parse_args(argv)
-    started = time.perf_counter()
-    manifest_path = (
-        os.path.abspath(args.manifest) if args.manifest else os.path.abspath(_default_manifest())
-    )
-    entries, manifest_sha = _load_manifest(manifest_path)
-    if args.generate != "none" and any(entry["kind"] == "book" for entry in entries):
-        raise _errors.ToolError(
-            "error: existing book entries are read-only; use --generate none", 2
-        )
-    out_dir = os.path.abspath(args.out_dir) if args.out_dir else _default_out_dir()
+def _validate_out_dir(entries: list[dict], out_dir: str) -> None:
     for entry in entries:
         for field in ("book_root", "source"):
             if entry[field] and _inside(out_dir, entry[field]):
@@ -706,20 +716,22 @@ def main(argv: list[str] | None = None) -> int:
                     f"error: --out-dir must be outside corpus entry {entry['id']!r} ({field})",
                     2,
                 )
-    _ensure_dir(out_dir)
-    stem = _unique_report_stem(out_dir)
-    report_path = os.path.join(out_dir, f"{stem}.json")
-    run_dir = os.path.join(out_dir, stem)
-    diffs_dir = os.path.join(run_dir, "diffs")
-    runs_dir = os.path.join(run_dir, "runs")
-    work_dir = os.path.join(run_dir, "work")
-    for folder in (diffs_dir, runs_dir, work_dir):
-        _ensure_dir(folder)
+
+
+def _evaluate_all(
+    entries: list[dict], runs_dir: str, work_dir: str, diffs_dir: str, generate: str
+) -> tuple[dict, list[dict]]:
     golden = _run_golden()
     entry_results = [
-        _evaluate_entry(entry, index, runs_dir, work_dir, diffs_dir, args.generate)
+        _evaluate_entry(entry, index, runs_dir, work_dir, diffs_dir, generate)
         for index, entry in enumerate(entries, start=1)
     ]
+    return golden, entry_results
+
+
+def _collect_checks(
+    golden: dict, entry_results: list[dict]
+) -> tuple[list[str], bool, int, str]:
     failures: list[str] = []
     if not golden["ok"]:
         failures.append(f"language golden fixtures failed: {golden['summary']}")
@@ -735,8 +747,25 @@ def main(argv: list[str] | None = None) -> int:
             failures.append(f"entry {entry['id']}: LLM usage changed during evaluation")
     llm_unchanged = all(entry["llm_usage_unchanged"] for entry in entry_results)
     consistent_count = sum(1 for entry in entry_results if entry["consistent"])
-    outcome = "ok" if not failures else "failed"
-    report = {
+    return failures, llm_unchanged, consistent_count, ("ok" if not failures else "failed")
+
+
+def _build_report(
+    args,
+    manifest_path: str,
+    manifest_sha: str,
+    entries: list[dict],
+    out_dir: str,
+    report_path: str,
+    golden: dict,
+    entry_results: list[dict],
+    failures: list[str],
+    llm_unchanged: bool,
+    consistent_count: int,
+    outcome: str,
+    started: float,
+) -> dict:
+    return {
         "schema": 1,
         "generated_at": datetime.datetime.now(datetime.UTC).isoformat(timespec="seconds"),
         "tool_version": TOOL_VERSION,
@@ -771,13 +800,42 @@ def main(argv: list[str] | None = None) -> int:
         "outcome": outcome,
         "runtime": {"total_s": round(time.perf_counter() - started, 3)},
     }
+
+
+def main(argv: list[str] | None = None) -> int:
+    args = _parser().parse_args(argv)
+    started = time.perf_counter()
+    manifest_path = (
+        os.path.abspath(args.manifest) if args.manifest else os.path.abspath(_default_manifest())
+    )
+    entries, manifest_sha = _load_manifest(manifest_path)
+    if args.generate != "none" and any(entry["kind"] == "book" for entry in entries):
+        raise _errors.ToolError(
+            "error: existing book entries are read-only; use --generate none", 2
+        )
+    out_dir = os.path.abspath(args.out_dir) if args.out_dir else _default_out_dir()
+    _validate_out_dir(entries, out_dir)
+    _ensure_dir(out_dir)
+    stem = _unique_report_stem(out_dir)
+    report_path = os.path.join(out_dir, f"{stem}.json")
+    run_dir = os.path.join(out_dir, stem)
+    diffs_dir, runs_dir, work_dir = (
+        os.path.join(run_dir, folder) for folder in ("diffs", "runs", "work")
+    )
+    for folder in (diffs_dir, runs_dir, work_dir):
+        _ensure_dir(folder)
+    golden, entry_results = _evaluate_all(entries, runs_dir, work_dir, diffs_dir, args.generate)
+    failures, llm_unchanged, consistent_count, outcome = _collect_checks(golden, entry_results)
+    report = _build_report(
+        args, manifest_path, manifest_sha, entries, out_dir, report_path,
+        golden, entry_results, failures, llm_unchanged, consistent_count, outcome, started,
+    )
     _fsutil.write_text(report_path, json.dumps(report, ensure_ascii=False, indent=2) + "\n")
     if args.json:
         print(json.dumps(report, ensure_ascii=False, indent=2))
     else:
         _print_summary(report)
     return 0 if outcome == "ok" else 1
-
 
 if __name__ == "__main__":
     sys.exit(_errors.run(main, sys.argv[1:]))
