@@ -410,6 +410,26 @@ class ApiSectionTest(SectionsCase):
         self.assertIn("共 4 条坐标", text)
         self.assertNotIn("不在表内", text)
 
+    def test_index_fences_use_the_file_chapter_key_not_the_chapter_number(self):
+        packages = self.many_rows(1)
+        for info in packages.values():
+            info["api_surface"] = [
+                {
+                    "unit": "Widget0",
+                    "api": f"run{row}",
+                    "kind": "method",
+                    "rel": "org/example/Widget0.java",
+                    "line": row + 8,
+                }
+                for row in range(3)
+            ]
+        ctx = self.ctx(2, packages)
+        ctx["chapter_key"] = "ch1-2"
+        with mock.patch.object(self.body, "MAX_TABLE_ROWS", 2):
+            text = "\n".join(self.body._api_sections(2, ctx))
+        self.assertIn("<!-- 围栏 ch1-2:", text)
+        self.assertNotIn("<!-- 围栏 ch-2:", text)
+
     def test_a_class_without_a_source_file_is_left_out_of_the_entry_table(self):
         packages = {"org.example": package(80)}
         packages["org.example"]["key_classes"][0]["rel"] = ""
