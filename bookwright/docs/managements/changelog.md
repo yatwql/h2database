@@ -9,6 +9,9 @@
 
 ## [0.10-dev]
 
+- **配置同步与模板对齐**：H2/BoltDB 模板版本升至 10；补齐两书 `style.json` 缺失默认键，树级 `data/config/style.json` 与 H2 本地配置对齐，`data/templates/templates.toml` 对齐打包默认文案。
+- **H2 重建与快照**：H2 重新生成并校验全部产物（MD/HTML/EPUB/PDF/印刷 PDF），刷新 2026-12-28 成对快照与逐章薄节/长句比基线；BoltDB 同步模板缺失配置。
+- **rf-500/501/503 修复**：`content-report` 只统计最新 build/deliver 日志窗口；PDF 分卷对无正文页分部不再告警；`prose_quality` 增加逐章薄节棘轮基线。
 - **立项通用多语言多书流水线（plan-153）**：以可复现评估底座、固定语料矩阵和“离线先行→单类根因→预算闸门”为总目标，同步调整存量计划项的前置/验收与 `rf-476` 的基线/复评口径（BoltDB 第 3 章基线 76.5）。
 - **台账与迭代计划状态清理**：`plan.md`、`review-findings.md` 与 `docs/plan/` 删除旧轮次评分、历史复盘与已归档流程痕迹，只保留当前状态、剩余任务与最新验收口径；`folder.md` 补登 `general-pipeline/plan.md`。
 - **CI 修复**：更新 `plan-148` 验收契约测试以匹配清理后的“当前基线”口径，并重建第 3 章后刷新稳定性基线（`stability.json`）。

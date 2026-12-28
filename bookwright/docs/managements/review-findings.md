@@ -3,7 +3,7 @@
 > 软件：bookwright — 源码分析成书工具 v0.10-dev
 > 版本：v0.10-dev
 > 定位：**问题台账**——当前在办缺陷与已修复记录；不记设计决策（看 `technical.md`），不复述变更清单（看 `changelog.md`）。
-> **编号源**：`rf-next = 500`（新增问题提出后取此编号，写入后更新为 +1；已用最大 rf-499，递增保证唯一，归档不回收。编号与 `plan.md` 的 `plan-N` 是两套，互不占用）
+> **编号源**：`rf-next = 504`（新增问题提出后取此编号，写入后更新为 +1；已用最大 rf-503，递增保证唯一，归档不回收。编号与 `plan.md` 的 `plan-N` 是两套，互不占用）
 
 **状态词只有四个**：`待处理`（未开工；含 H1/H2/H3 分档与文件膨胀登记）、`进行中`（已有一部分落地，余下仍开放）、`已修复`（当前版本）、`归档`（`docs/archive/` 下的历史台账）。`已修复` 表按修复先后追加到表尾，不重排、不插行。
 
@@ -13,7 +13,7 @@
 
 按**风险**分档；`plan.md` 按**时机**分档（P1–P4）。新问题先取 `rf-next` 编号再入档。
 
-待处理 0 项（H1 0 项、H2 1 项进行中）。
+待处理 0 项（H1 0 项；另 H2 1 项进行中）。
 
 ### H1 — 高风险：不做的风险高（尽快执行）
 
@@ -45,6 +45,10 @@
 
 | # | 问题 | 修复方向 | 依据 | 状态 |
 | --- | --- | --- | --- | --- |
+| rf-500 | `content-report` 日志统计混入历史执行 | 日志计数按最近一次 build/deliver 窗口过滤 | `src/python/audit/content_report.py`、`src/test/test_audit_content_report.py` | 已修复：只统计最新 build/deliver 窗口，新增回归；定向 61 项测试通过 |
+| rf-501 | PDF 分卷把无正文页 `part-001` 记成缩放警告 | 无正文页分部跳过 WARNING，真异常仍告警 | `src/python/render/pdf_split.py`、`src/test/test_render_part_scale_coverage.py` | 已修复：`part_scales` 只对含正文页的无读分部告警，回归已更新 |
+| rf-503 | H2 重建稿坐标/符号、长句与薄节分布需复核基线 | 把逐章薄节数与长句比一并写入可读性棘轮基线 | `src/python/audit/prose_quality.py`、`src/test/test_audit_prose_quality.py`、`books/h2-source-code-analysis/baselines/prose_chapters.json` | 已修复：H2 基线已记录 13 章薄节/长句比，`--ratchet` 通过；高密度章重复句复核无堆叠 |
+| rf-502 | H2 最新成对快照滞后于本次重建 | 复核当前手稿与产物后补建成对快照作新基线 | `data/snapshots/h2-source-code-analysis/2026-12-28*/manifest.json` | 已修复：已建立 2026-12-28 成对快照（手稿 20 文件/3,002,962 B，产物 5 文件/22,158,333 B，同批） |
 
 ## 归档
 - [`archived_review-findings.0.1.md`](../archive/v0.1/archived_review-findings.0.1.md) — 0.1
