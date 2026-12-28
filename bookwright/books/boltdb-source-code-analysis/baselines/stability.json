@@ -27,8 +27,8 @@
   },
   "reviewed": {
     "by": "评审人",
-    "at": "2026-12-27T23:45:28Z",
-    "commit": "aaca68be4c",
-    "reason": "boltdb 第3章复建图/叙事增长（review recheck74）"
+    "at": "2026-12-28T09:21:49Z",
+    "commit": "8b39526e70",
+    "reason": "恢复第3章最佳基线快照（76.5）"
   }
 }
