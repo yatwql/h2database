@@ -656,6 +656,72 @@ class OverviewTest(unittest.TestCase):
         self.assertEqual(overview["paths"], [])
         self.assertEqual(overview["failure_count"], 0)
 
+    def test_chapter_path_total_matches_the_consistency_gate(self):
+        from lib import book_claims
+
+        packages = {
+            "org.example": {
+                "selected_files": ["org/example/Widget.java"],
+                "paths": [
+                    {
+                        "entry": "run",
+                        "entry_rel": "org/example/Widget.java",
+                        "entry_line": 3,
+                        "sink": "Store.put",
+                        "sink_rel": "org/example/Store.java",
+                        "sink_line": 4,
+                        "hops": 1,
+                    },
+                    {
+                        "entry": "run",
+                        "entry_rel": "org/example/Other.java",
+                        "entry_line": 3,
+                        "sink": "Store.put",
+                        "sink_rel": "org/example/Store.java",
+                        "sink_line": 4,
+                        "hops": 1,
+                    },
+                    {
+                        "entry": "stop",
+                        "entry_rel": "org/example/Widget.java",
+                        "entry_line": 8,
+                        "sink": "Missing.go",
+                        "sink_rel": "",
+                        "sink_line": 0,
+                        "hops": 0,
+                        "broken_at": "Missing.go",
+                    },
+                ],
+            },
+            "org.example.core": {
+                "selected_files": ["org/example/core/Core.java"],
+                "paths": [
+                    {
+                        "entry": "go",
+                        "entry_rel": "org/example/core/Core.java",
+                        "entry_line": 3,
+                        "sink": "Store.put",
+                        "sink_rel": "org/example/Store.java",
+                        "sink_line": 4,
+                        "hops": 1,
+                    },
+                    {
+                        "entry": "go",
+                        "entry_rel": "org/example/core/Other.java",
+                        "entry_line": 3,
+                        "sink": "Store.put",
+                        "sink_rel": "org/example/Store.java",
+                        "sink_line": 4,
+                        "hops": 1,
+                    },
+                ],
+            },
+        }
+        expected = book_claims._outline_chapter_path_counts(
+            {"chapters": [{"file": "ch1-test.md", "packages": packages}]}
+        )
+        self.assertEqual(self.mod.chapter_path_total(packages), expected["ch1-test.md"])
+
     def test_active_boltdb_overview_has_a_valid_shape(self):
         path = os.path.join(
             os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))),

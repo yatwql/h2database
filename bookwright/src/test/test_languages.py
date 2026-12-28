@@ -565,6 +565,27 @@ class JavaFailureAndInvariantTest(unittest.TestCase):
             ],
         )
 
+    def test_a_multiline_javadoc_anchors_at_its_first_rule_word_line(self):
+        package = self.analyze(
+            "    /**\n"
+            "     * Describes the value.\n"
+            "     * Callers must never pass null.\n"
+            "     */\n"
+            "    void f() {\n"
+            "    }\n"
+        )
+        self.assertEqual(
+            package["invariants"],
+            [
+                {
+                    "kind": "comment",
+                    "text": "Describes the value. Callers must never pass null.",
+                    "rel": "org/example/Fail.java",
+                    "line": 6,
+                }
+            ],
+        )
+
     def test_a_cell_over_the_limit_is_cut_at_a_word_boundary_and_marked(self):
         words = " ".join(["alpha"] * 30)
         package = self.analyze(f"    // {words} must hold\n    void f() {{\n    }}\n")

@@ -78,7 +78,7 @@
     },
     {
      "kind": "comment",
-     "line": 1,
+     "line": 2,
      "rel": "org/example/package-info.java",
      "text": "Edge package docs that must speak for the package."
     }

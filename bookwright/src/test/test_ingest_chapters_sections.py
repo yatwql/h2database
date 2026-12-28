@@ -292,6 +292,7 @@ class CombinedChapterFileTest(SectionsCase):
         )
 
 
+
 class CrossChapterReferenceTest(SectionsCase):
     """Generated `详见第N章《…》` pointers follow the whole book, not one file."""
 

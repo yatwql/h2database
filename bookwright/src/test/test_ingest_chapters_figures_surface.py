@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+import importlib
 import json
 import unittest
 from unittest import mock
@@ -13,6 +14,10 @@ from test_ingest_chapters_sections import SectionsCase, package
 TAGS = ("layer:ingest", "tier:fast")
 
 _fixture.ensure_tools_path()
+
+narrative_plan = importlib.import_module("ingest.narrative_plan")
+narrative_figures = importlib.import_module("ingest.narrative_figures")
+figurequality = importlib.import_module("lib.figurequality")
 
 
 def figure_packages(lines: int = 120) -> dict:
@@ -634,6 +639,181 @@ class ReaderSurfaceTemplateTest(SectionsCase):
             or "Alpha must stay open" in text
             or "AlphaState" in text
         )
+
+
+class CombinedPathTotalTest(SectionsCase):
+    def setUp(self):
+        super().setUp()
+        patcher = mock.patch.dict(
+            self.chapters.CHAPTER_SPEC,
+            {"ch2-test.md": [(3, "上半章"), (4, "下半章")]},
+            clear=True,
+        )
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
+    def chapter(self, packages: dict) -> dict:
+        return {"file": "ch2-test.md", "source_lines": 400, "packages": packages}
+
+    def test_path_totals_use_the_whole_chapter_outline_count(self):
+        import re
+
+        packages = {"org.example.a": package(300), "org.example.b": package(100)}
+        for name, count in (("org.example.a", 2), ("org.example.b", 3)):
+            packages[name]["paths"] = [
+                {
+                    "entry": f"Widget0.run{index}",
+                    "entry_rel": "org/example/Widget0.java",
+                    "entry_line": 8,
+                    "sink": f"WidgetSink.step{index}",
+                    "sink_rel": "org/example/WidgetSink.java",
+                    "sink_line": 4,
+                    "hops": 1,
+                }
+                for index in range(count)
+            ]
+        text = self.chapters.render_chapter(self.chapter(packages))
+        totals = re.findall(r"共记录\s*(\d+)\s*条可解析路径", text)
+        self.assertTrue(totals)
+        self.assertEqual(set(totals), {"5"})
+        blocks = [
+            part.split("<!-- /generated -->", 1)[0]
+            for part in text.split("<!-- generated:paths -->")[1:]
+        ]
+        self.assertEqual(
+            sorted(
+                sum(1 for line in block.splitlines() if line.startswith("| `")) for block in blocks
+            ),
+            [2, 3],
+        )
+
+
+class MultiFileLayersTest(unittest.TestCase):
+    def test_multi_file_package_uses_file_blocks_and_caps_collaboration_edges(self):
+        file_lines = {
+            "tx.go": 300,
+            "freelist.go": 250,
+            "db.go": 240,
+            "bucket.go": 200,
+            "node.go": 150,
+            "cursor.go": 100,
+            "bolt_linux.go": 90,
+            "errors.go": 70,
+        }
+        pairs = [
+            ("tx.go", "Tx.Run", "freelist.go", "freelist.free"),
+            ("tx.go", "Tx.Close", "freelist.go", "freelist.rollback"),
+            ("tx.go", "Tx.Check", "freelist.go", "freelist.count"),
+            ("tx.go", "Tx.Grow", "db.go", "DB.grow"),
+            ("tx.go", "Tx.Page", "db.go", "DB.page"),
+            ("tx.go", "Tx.Cursor", "bucket.go", "Bucket.Cursor"),
+            ("tx.go", "Tx.Bucket", "bucket.go", "Bucket.Writable"),
+            ("tx.go", "Tx.Sync", "bolt_linux.go", "fdatasync"),
+            ("db.go", "removeTx", "tx.go", "TxStats.add"),
+            ("cursor.go", "Cursor.First", "node.go", "node.root"),
+        ]
+        paths = [
+            {
+                "entry": entry,
+                "entry_rel": source,
+                "entry_line": 20 + index,
+                "sink": sink,
+                "sink_rel": target,
+                "sink_line": 40 + index,
+                "hops": 1,
+                "steps": [
+                    {
+                        "call": sink,
+                        "rel": source,
+                        "line": 60 + index,
+                        "decl_rel": target,
+                        "decl_line": 40 + index,
+                    }
+                ],
+            }
+            for index, (source, entry, target, sink) in enumerate(pairs)
+        ]
+        info = {
+            "path": ".",
+            "files": len(file_lines),
+            "lines": sum(file_lines.values()),
+            "file_lines": file_lines,
+            "selected_files": ["tx.go"],
+            "paths": paths,
+            "key_classes": [
+                {
+                    "name": "Tx",
+                    "kind": "type",
+                    "line": 10,
+                    "rel": "tx.go",
+                    "lines": 120,
+                    "public_methods": 2,
+                    "importance": 2.0,
+                }
+            ],
+        }
+        layers = next(
+            row
+            for row in narrative_plan.build_narrative_plan({"bolt": info})["diagrams"]
+            if row["kind"] == "layers"
+        )
+        self.assertFalse(layers["single_file"])
+        self.assertEqual(len(layers["internal_groups"]), len(file_lines))
+        self.assertEqual(len(layers["file_edges"]), 5)
+        self.assertEqual(
+            (
+                layers["file_edges"][0]["from"],
+                layers["file_edges"][0]["to"],
+                layers["file_edges"][0]["count"],
+            ),
+            ("tx.go", "freelist.go", 3),
+        )
+        fig = narrative_figures.architecture_figure({"bolt": info}, width=90)
+        text = "\n".join(fig.ascii)
+        self.assertEqual(
+            (fig.title, fig.caption), ("系统地图与协作边界", "标注系统位置、协作方向与依赖边界")
+        )
+        self.assertNotIn("核心类型（tx.go", text)
+        self.assertIn("另 2 个文件未列出（共 8 个文件）", text)
+        self.assertIn("tx.go ──3 条路径──▶ freelist.go", text)
+        self.assertLessEqual(
+            max(sum(2 if ord(c) > 0x2E7F else 1 for c in line) for line in fig.ascii), 90
+        )
+        self.assertEqual(
+            figurequality.diagram_block_violations(
+                "ch1-test.md", text, "如图 1-1 所示，本章 1 个源码包按职责分层。", [], {}
+            ),
+            [],
+        )
+
+    def test_two_file_package_with_one_key_class_is_not_single_file(self):
+        info = {
+            "path": ".",
+            "files": 2,
+            "lines": 120,
+            "paths": [],
+            "key_classes": [
+                {
+                    "name": "Engine",
+                    "kind": "type",
+                    "line": 10,
+                    "rel": "engine.go",
+                    "lines": 90,
+                    "public_methods": 3,
+                    "importance": 3,
+                }
+            ],
+        }
+        layers = next(
+            row
+            for row in narrative_plan.build_narrative_plan({"core": info})["diagrams"]
+            if row["kind"] == "layers"
+        )
+        self.assertFalse(layers["single_file"])
+        text = "\n".join(narrative_figures.architecture_figure({"core": info}, width=90).ascii)
+        self.assertNotIn("核心类型（engine.go", text)
+        self.assertIn("另 1 个文件未列出（共 2 个文件）", text)
+
 
 
 if __name__ == "__main__":

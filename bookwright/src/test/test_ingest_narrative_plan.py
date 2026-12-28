@@ -756,6 +756,7 @@ class NarrativeFiguresTest(unittest.TestCase):
         self.assertNotIn("外部依赖见前文章节图示", text)
         self.assertIn("cli/tool ──入向──▶ core", text)
 
+
     def test_walkthrough_excerpt_prefers_the_most_substantial_public_method(self):
         design = _fixture.load_module(_fixture.BOOK_ROOT, "design_sections")
         unit = {
