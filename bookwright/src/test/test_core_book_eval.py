@@ -38,6 +38,14 @@ class BookEvalTest(unittest.TestCase):
         )
         self.module = _fixture.load_module(self.root, "book_eval", sub="core")
 
+    def test_source_work_tree_gets_a_container_layout(self):
+        tree = os.path.join(self.tmp.name, "work-tree")
+        work_root = self.module._prepare_work_tree(tree)
+        self.assertEqual(work_root, os.path.join(tree, "books"))
+        self.assertTrue(os.path.isdir(work_root))
+        self.assertTrue(os.path.isfile(os.path.join(tree, "data", "config", "base.json")))
+        self.assertTrue(os.path.isfile(os.path.join(tree, "data", "config", "style.json")))
+
     def _manifest(self, entries: list, name: str = "eval-manifest.json") -> tuple[str, str]:
         path = os.path.join(self.tmp.name, name)
         _write(path, json.dumps({"schema": 1, "entries": entries}, ensure_ascii=False, indent=2))
