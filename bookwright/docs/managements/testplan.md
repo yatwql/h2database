@@ -72,7 +72,7 @@ CI（`.github/workflows/bookwright.yml`）用静态 job 与分支/标签条件�
 | 工具链测试 | `src/test/` | `--mode tests` |
 | 工具链配置 | `data/config/`、`data/language/`、`data/templates/`、`src/python/lib/_defaults/` | `--mode config` |
 | 工具链文档 | `docs/`、`README.md`、`CLAUDE.md` | `--mode docs` |
-| 书籍 | `books/<书标识>/`（手稿、`meta/`、`baselines/`、`state/`） | `--mode manuscript` |
+| 书籍 | `books/<书标识>/`（手稿、`meta/`、`baselines/`、`state/`）、`data/snapshots/` | `--mode manuscript` |
 | 基础设施 | `.github/`、依赖清单 | 退回 `--mode p1`（非专属域） |
 
 推送时由 `--mode auto` 按**变更类别**选档：单个域走该域窄档，多个已知域按域取步骤并集（代码域用 `p0`，按步骤名去重；提交时的暂存区跨域由 `pre-commit` 直接拒绝，多域退回 `p1`），认不出含基础设施/未知域就退回 `p1`。每条改动集能拆到哪个域、那个域在提交时该跑哪几步，写在 §1.3；不要在这里再列一份「跑什么」，否则它和 `MODES` 只会有时差。
