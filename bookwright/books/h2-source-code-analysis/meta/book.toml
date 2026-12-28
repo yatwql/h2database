@@ -10,11 +10,13 @@ merged_name = "h2-source-code-analysis"
 # 被分析项目的短名：前言里「与未来版本的兼容性」一段用它，避免在模板里写死一本书。
 source_upstream = "H2"
 # Display copy used by the renderers (HTML title, EPUB metadata, PDF running head).
+display_title_zh = "H2 数据库引擎源码剖析"
 display_title_en = "H2 Database Engine Source Code Analysis"
 author = "其·龙（Stallman Wang）"
 email = "stallman.wang@foxmail.com"
 publisher = "H2 数据库引擎源码剖析项目"
 description = "深入剖析 H2 Database v2.x 核心源码"
+running_head = "H2 数据库引擎源码剖析"
 breadcrumb_root = "H2 源码剖析"
 
 [paths]
@@ -131,8 +133,6 @@ per_chapter = ["guide", "summary", "pitfalls", "exercises", "further"]
 "ch9-persistence-engine.md" = [9]
 "ch10-locking-concurrency.md" = [10]
 "ch11-12-guide-summary.md" = [11, 12]
-"appendix-a-case-studies.md" = [15]
-"appendix-b-version-changes.md" = [16]
 
 [chapters.coverage]
 # Which book chapters a file covers (a file may cover several; duplicates allowed).
@@ -158,12 +158,13 @@ per_chapter = ["guide", "summary", "pitfalls", "exercises", "further"]
 [llm]
 # 源码 → 手稿时是否让 LLM 起草导读/小结（事实、坐标、表格始终确定性）
 ingest_prose = false
+longform_review = true
+longform_rounds = 1
 
 [sources]
 src_main = "../h2/src/main"
 pom_root = "../h2/pom.xml"
 test_root = "../h2/src/test"
-version = "2.5.259-SNAPSHOT"
 # 分析口径属于这本书：读哪棵树、以哪个包前缀认坐标、收录哪些语言。
 package_prefix = "org.h2"
 languages = ["java"]
@@ -278,3 +279,33 @@ max_chars = 200
 # 小节小结：条目化，每条一句；`single_paragraph = false` 让起草端保留 `- ` 起行。
 max_chars = 600
 single_paragraph = false
+
+[llm_tasks.tasks.section]
+min_chars = 80
+max_chars = 1200
+single_paragraph = true
+allow_unknown_digits = false
+
+[llm_tasks.tasks.architecture]
+min_chars = 120
+max_chars = 4000
+single_paragraph = true
+allow_unknown_digits = false
+
+[llm_tasks.tasks.flows]
+min_chars = 400
+max_chars = 4000
+single_paragraph = true
+allow_unknown_digits = false
+
+[llm_tasks.tasks.tradeoffs]
+min_chars = 400
+max_chars = 4000
+single_paragraph = true
+allow_unknown_digits = false
+
+[llm_tasks.tasks.mechanism]
+min_chars = 400
+max_chars = 4000
+single_paragraph = true
+allow_unknown_digits = false
