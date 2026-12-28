@@ -29,6 +29,7 @@ class BookVersions:
 
     # Provided by the book that mixes this in (lib._config.Config).
     root: str
+    tree_root: str
     version: str
     sources: dict
     manuscript_dir: str
@@ -104,12 +105,17 @@ class BookVersions:
         explicit = self.sources.get("version")
         if explicit:
             return str(explicit)
-        base = root or os.path.join(self.root, self.sources.get("src_main", ""))
+        tree_root = getattr(self, "tree_root", self.root)
+        if root:
+            base = root if os.path.isabs(root) else os.path.join(tree_root, root)
+        else:
+            base = os.path.join(tree_root, self.sources.get("src_main", ""))
+        base = os.path.normpath(base)
         # manifests may sit next to the source root (maven) or inside it (rust/python)
         candidates: list[str] = []
         pom_root = self.sources.get("pom_root")
         if pom_root:
-            candidates.append(os.path.join(self.root, pom_root))
+            candidates.append(os.path.normpath(os.path.join(tree_root, pom_root)))
         for folder in (base, os.path.dirname(base)):
             for name in ("pom.xml", "pyproject.toml", "Cargo.toml"):
                 candidates.append(os.path.join(folder, name))
