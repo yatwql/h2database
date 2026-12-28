@@ -3,7 +3,7 @@
 > 软件：bookwright — 源码分析成书工具 v0.10-dev
 > 版本：v0.10-dev
 > 定位：**问题台账**——当前在办缺陷与已修复记录；不记设计决策（看 `technical.md`），不复述变更清单（看 `changelog.md`）。
-> **编号源**：`rf-next = 508`（新增问题提出后取此编号，写入后更新为 +1；已用最大 rf-507，递增保证唯一，归档不回收。编号与 `plan.md` 的 `plan-N` 是两套，互不占用）
+> **编号源**：`rf-next = 510`（新增问题提出后取此编号，写入后更新为 +1；已用最大 rf-509，递增保证唯一，归档不回收。编号与 `plan.md` 的 `plan-N` 是两套，互不占用）
 
 **状态词只有四个**：`待处理`（未开工；含 H1/H2/H3 分档与文件膨胀登记）、`进行中`（已有一部分落地，余下仍开放）、`已修复`（当前版本）、`归档`（`docs/archive/` 下的历史台账）。`已修复` 表按修复先后追加到表尾，不重排、不插行。
 
@@ -24,7 +24,7 @@
 
 | # | 问题 | 修复方向 | 依据 | 状态 |
 | --- | --- | --- | --- | --- |
-| rf-476 | 第 3 章当前基线 76.5（目标 ≥80，未达）：系统地图/图 3-1 与图 3-2 信息重叠且缺依赖边；§3.5.2 事实表可读性差；Commit 主路径跨多节复述；§3.2.2/§3.4.2 纯指针占位；图 3-3 条件调用混入主干；§3.5.1 行为流水账/注释截断；TxStats 仅 Sub 有叙事 | 按 `plan-153` M1 先交付离线评估底座与基线对照，再按 `plan-152`/`plan-135` 单一根因类别整改（图/表结构、跨节单源去重、入口叙事均衡、注释截断与事实契约）；每轮离线 diff/回归通过后才允许一次受控付费重建，三评均值/中位 ≥80 且无维度 <2，均分不升或回退立即回滚；完成后由 `plan-148` 复评 | `data/tmp/rf476-baseline/README.md`、`data/tmp/rf476-baseline/` | 进行中 |
+| rf-476 | 第 3 章当前基线 76.5（目标 ≥80，未达）：系统地图/图 3-1 与图 3-2 信息重叠且缺依赖边；§3.5.2 事实表可读性差；Commit 主路径跨多节复述；§3.2.2/§3.4.2 纯指针占位；图 3-3 条件调用混入主干；§3.5.1 行为流水账/注释截断；TxStats 仅 Sub 有叙事 | 按 `plan-153` M1 先交付离线评估底座与基线对照，再按 `plan-152`/`plan-135` 单一根因类别整改（图/表结构、跨节单源去重、入口叙事均衡、注释截断与事实契约）；每轮离线 diff/回归通过后才允许一次受控付费重建，三评均值/中位 ≥80 且无维度 <2，均分不升或回退立即回滚；完成后由 `plan-148` 复评 | `data/tmp/rf476-baseline/README.md`、`data/tmp/rf476-baseline/` | 进行中（离线已修图 3-1 单包多文件系统地图根因，待离线回放/复评） |
 
 ### H3 — 持续监控：兼容残留
 
@@ -53,6 +53,8 @@
 | rf-505 | 测试分类与说明失准：多个 legacy 测试声明 `layer:infra` 却直接测 lib/audit/ingest/render/app/core；两个 to_epub 用例无真实工具却标 `tier:slow`；`test_print_pdf`/`test_script_entrypoints` 快档隐式触发真实 Chromium/pandoc；多个测试文件说明与内容无关 | 修正 taxonomy 对 legacy 文件名的规则，按主测层重标 TAGS，将纯桩用例移回快档，消除快档对真实工具的依赖，并把测试说明与 `folder.md` 对齐 | `src/test/_tags.py`、`src/test/test_meta_taxonomy.py`、`src/test/test_print_pdf.py`、`src/test/test_script_entrypoints.py`、`docs/managements/folder.md` | 已修复：137 项 taxonomy/check-runner 测试及 156 项相关测试通过，ruff 通过 |
 | rf-506 | 删除 H2 `[sources].version` 后 `source_version()` 以书目录为基准解析 `pom_root`/`src_main`，找不到 `pom.xml` 就沿父目录追溯到工具链仓库，误读 `git describe`；H2 书稿配置还残留旧显式版本与附录数字编号 | `_book_versions.source_version()` 改按 `tree_root` 解析源树与清单路径；补齐 H2 与新模板的缺省字段，删除旧版本覆盖和附录数字编号 | `src/python/lib/_book_versions.py`、`src/test/test_lib_config_edges.py`、`books/h2-source-code-analysis/meta/book.toml` | 已修复：H2 `source_version()` 读出 `2.6.269-SNAPSHOT`，96 项相关测试通过 |
 | rf-507 | `analyze` 重建 API 索引围栏时用章号生成命名空间 `ch-{cn}`，多章同文件（ch1-2/ch6-1/ch9/ch10/ch11-12）产出错误围栏 id，重跑后 `fence_ids` 回退 | 改用 `ctx.chapter_key` 生成围栏命名空间，补回归测试 | `src/python/ingest/api_sections.py`、`src/test/test_ingest_chapters_sections.py` | 已修复：`ApiSectionTest` 10 项通过，生成 id 与 `fence_ids` 期望一致 |
+| rf-508 | Java 注释型不变量坐标指向注释块首行（`/*`/`/**`），`analyze` 重建后在 `book_consistency` 触发 fact-coordinate 失败 | 注释 invariant 行号改为块内第一条含 invariant 规则词的行，更新 Java 黄金夹具与回归 | `src/python/ingest/languages/java.py`、`src/python/ingest/languages/_java_lex.py`、`src/test/test_languages.py`、`src/test/fixtures/golden/java-edge-inventory.json` | 已修复：多行 Javadoc 回归通过，相关语言测试 211 项通过 |
+| rf-509 | 合并章节文件（如 ch1-2/ch11-12）的 outline 路径总数与 generation evidence 子集口径不一致，重建后出现 path-count-mismatch（212/324 vs 575/595） | 新增 `outline.chapter_path_total` 并将完整章节路径总数传入 evidence/长文证据，保持去重与展示逻辑不变 | `src/python/ingest/outline.py`、`design_sections.py`、`chapter_body.py`、`longform_evidence.py`、`src/test/test_ingest_outline.py`、`src/test/test_ingest_chapters_sections.py` | 已修复：路径总数回归与 316 项相关测试通过，H2/BoltDB book_consistency 通过 |
 
 ## 归档
 - [`archived_review-findings.0.1.md`](../archive/v0.1/archived_review-findings.0.1.md) — 0.1
