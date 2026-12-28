@@ -449,7 +449,7 @@ def api_section(
                                 f"{label} — {coord}"
                                 for _pkg, label, coord, _purpose_text in surface_rows[len(shown) :]
                             ],
-                            chapter=f"ch-{cn}",
+                            chapter=str(ctx.get("chapter_key") or f"ch{cn}"),
                         ),
                     ]
                     if len(surface_rows) > len(shown)
@@ -487,7 +487,7 @@ def api_section(
                         f"`{unit}`（`{pkg}`，{kind or 'unit'}） — {coord}"
                         for pkg, unit, kind, coord in unit_rows
                     ],
-                    chapter=f"ch-{cn}",
+                    chapter=str(ctx.get("chapter_key") or f"ch{cn}"),
                 ),
             ],
         )
