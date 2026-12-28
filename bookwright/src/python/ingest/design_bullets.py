@@ -111,14 +111,17 @@ def _tradeoff_bullets(evidence: dict) -> list[str]:
     if invariants:
         anchors = [f"`{row.get('anchor')}`" for row in invariants[:3] if row.get("anchor")]
         if anchors:
-            pointer = design_rationale.fact_pointer(
-                evidence, "invariant", with_table=True, coords_limit=0
+            table = str(
+                (design_rationale.cross_section_fact_sources(evidence).get("invariant") or {}).get(
+                    "table"
+                )
+                or ""
             )
-            where = pointer or "见不变量表"
+            where = f"不变量表见 {table}" if table else "不变量表"
             lines.append(
                 f"- **关键不变量**：共 {len(invariants)} 条，坐标 "
                 + "、".join(anchors)
-                + f"，原文{where}。"
+                + f"，{where}。"
             )
     failures = [row for row in evidence.get("failures") or [] if isinstance(row, dict)]
     if failures:
@@ -143,9 +146,9 @@ def _risk_bullets(evidence: dict) -> list[str]:
     invariants = [row for row in (evidence.get("invariants") or []) if isinstance(row, dict)]
     if invariants:
         pointer = design_rationale.fact_pointer(
-            evidence, "invariant", with_table=True, coords_limit=0
+            evidence, "invariant", with_table=False, coords_limit=0
         )
-        where = f"原文{pointer}" if pointer else "原文列于不变量表"
+        where = pointer or "不变量表"
         lines.append(
             "- **关键不变量**：坐标 "
             + "、".join(f"`{row.get('anchor')}`" for row in invariants[:3] if row.get("anchor"))

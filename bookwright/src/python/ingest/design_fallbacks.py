@@ -335,6 +335,7 @@ def body_step_paragraph(
             more = ""
         io_bits.append("读取字段 " + "、".join(f"`{name}`" for name in shown_fields) + more)
     sentences.append("；".join(io_bits))
+    omitted: list[str] = []
     step_total = sum(1 for row in main if not row.get("argument"))
     if main:
         steps: list[str] = []
@@ -351,7 +352,8 @@ def body_step_paragraph(
                 item += f"（见 {cite_txt}）"
             steps.append(item)
         if shown_step < step_total:
-            steps.append(f"节选 {shown_step}/{step_total} 步，完整见下表")
+            steps.append(f"节选 {shown_step}/{step_total} 步")
+            omitted.append(f"{step_total - shown_step} 步")
         sentences.append("主干上" + "；".join(steps))
     elif anchor and not conditional:
         sentences.append(f"`{label}`{_ref(anchor)}无主干调用")
@@ -394,7 +396,8 @@ def body_step_paragraph(
                     assignment += f" {shown}"
                 change_bits.append(f"{prefix}{assignment}{cite}".rstrip())
             if shown_changes < total_changes:
-                change_bits.append(f"节选 {shown_changes}/{total_changes} 项写入，完整见下表")
+                change_bits.append(f"节选 {shown_changes}/{total_changes} 项写入")
+                omitted.append(f"{total_changes - shown_changes} 项写入")
             sentences.append("；".join(change_bits))
     sites, _nested = mechanism_dossier.branch_sites(analysis)
     branch_rows = []
@@ -423,8 +426,12 @@ def body_step_paragraph(
     if conditions or branch_rows:
         cond_bits = _condition_sentences(conditions, branch_rows)
         if branch_total > 2:
-            cond_bits.append(f"节选 2/{branch_total} 个分支条件，完整见下表")
+            cond_bits.append(f"节选 2/{branch_total} 个分支条件")
+            omitted.append(f"{branch_total - 2} 个分支条件")
         sentences.append("；".join(cond_bits))
+    if omitted:
+        row = f"`{anchor or label}` 行" if (anchor or label) else "对应行"
+        sentences.append(f"未列出的 {'、'.join(omitted)}见核心机制事实表 {row}")
     if sinks:
         sink_parts = [s.strip() for s in sinks.split("、") if s.strip()]
         lead = f"`{label}` " if label else ""

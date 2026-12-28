@@ -874,12 +874,12 @@ def _overview_risks(risks: list[dict], chapter: int = 0) -> str:
     if inv_rows:
         risk_bits.append(
             f"不变量示例见 `{inv_rows[0]['anchor']}`：「{inv_rows[0]['text']}」"
-            f"（原文见 {inv_table}）"
+            f"（原文列于 {inv_table}）"
         )
     if fail_rows:
         risk_bits.append(
             f"失败入口示例 `{fail_rows[0]['anchor']}`：「{fail_rows[0]['text']}」"
-            f"（原文见 {fail_table}）"
+            f"（原文列于 {fail_table}）"
         )
     if inv_rows or fail_rows:
         return "风险侧" + "；".join(risk_bits) + "。"
