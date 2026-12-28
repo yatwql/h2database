@@ -1,6 +1,6 @@
 {
-  "label": "2026-12-28",
-  "date": "2026-12-28",
+  "label": "2026-12-29",
+  "date": "2026-12-29",
   "source_archive": "dist",
   "archive_sha256": "",
   "edition": "",
@@ -15,51 +15,51 @@
         {
           "label": "main",
           "path": "../h2/src/main",
-          "version": "2.5.259-SNAPSHOT"
+          "version": ""
         }
       ],
-      "version": "2.5.259-SNAPSHOT"
+      "version": "2.6.269-SNAPSHOT"
     },
     "tool": {
       "version": "0.10-dev",
-      "config": "c459f2864646"
+      "config": "545a42429fa7"
     },
     "language": "zh"
   },
   "files": {
     "h2-source-code-analysis-print.pdf": {
-      "sha256": "9c62c198517f034c5be633631a3a011c21baa84fe7e00cc72fb38d087249b0b3",
-      "bytes": 7299684
+      "sha256": "4ab5fc61a3b5bbe4ed66d0261d1fcd95b322d508d423bf691c9111465194ae6b",
+      "bytes": 7299675
     },
     "h2-source-code-analysis.epub": {
-      "sha256": "0c44cc1afa597634930d706d331dc4bb2de50b6c2ee387076b3300661a32ba1f",
-      "bytes": 806121
+      "sha256": "c320de474e4842c396a3eafa7afddb1762e3a5bed219947377d3614714c69e46",
+      "bytes": 806120
     },
     "h2-source-code-analysis.html": {
-      "sha256": "82c98b40ec0bf277f233e32a6ae8b905c5e0ef267847f6bbf435af42803d1857",
+      "sha256": "d74b8d457eef2672d30230ad21c71ff9881f26eee68653381e6bd7db0a00b002",
       "bytes": 3362750
     },
     "h2-source-code-analysis.md": {
-      "sha256": "88021780bebf4b2814d303888f9f967b4ac093c0f4dfdc9699bd250b39f6a3c2",
+      "sha256": "b1d8478d0b4d9c21b595b5460dee9250b089114cb6664cdb8eccc2a3caa6dc89",
       "bytes": 2883873
     },
     "h2-source-code-analysis.pdf": {
-      "sha256": "c2468005a97c89c28c108e7eb9d215db9ba07418780d4a4566a2536f1e6a9d29",
-      "bytes": 7801473
+      "sha256": "336e50a56965326dbe980b0230ca908a64d922bff3d17d4c5156d13f67b64e54",
+      "bytes": 7799065
     }
   },
   "totals": {
     "files": 5,
-    "bytes": 22153901,
+    "bytes": 22151483,
     "lines": 0
   },
   "kind": "artifacts",
   "companions": [
-    "2026-12-28-manuscript"
+    "2026-12-29-manuscript"
   ],
   "batch": {
-    "id": "58fb5777e5d9",
+    "id": "94b068e36aa7",
     "manuscript_sha256": "d4cff9b3cca2f6b3df2b5f4f2d93da12de0f407580fb2c462d0ad9b37345dcb0",
-    "merged_sha256": "88021780bebf4b2814d303888f9f967b4ac093c0f4dfdc9699bd250b39f6a3c2"
+    "merged_sha256": "b1d8478d0b4d9c21b595b5460dee9250b089114cb6664cdb8eccc2a3caa6dc89"
   }
 }

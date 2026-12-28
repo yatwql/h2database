@@ -375,7 +375,7 @@ li { margin: 0.3em 0; }
   <h1>H2 Database Engine Source Code Analysis</h1>
   <h2>H2 数据库引擎源码剖析</h2>
   <div class="divider"></div>
-  <div class="meta">版本 v6.6 · 2026-12-22 · 47,043 行 · 12 章 + 5 附录</div>
+  <div class="meta">版本 v6.6 · 2026-12-28 · 47,043 行 · 12 章 + 5 附录</div>
   <div class="author">
     <p><strong>作者</strong>: 其·龙（Stallman Wang）</p>
     <p><strong>联系邮箱</strong>: <a href="mailto:stallman.wang@foxmail.com">stallman.wang@foxmail.com</a></p>
@@ -385,7 +385,7 @@ li { margin: 0.3em 0; }
   <table class="cover-info">
 <thead><tr><th>项目</th><th>数据</th></tr></thead>
 <tbody>
-<tr><td>H2 版本</td><td>2.5.259-SNAPSHOT</td></tr>
+<tr><td>H2 版本</td><td>2.6.269-SNAPSHOT</td></tr>
 <tr><td>编程语言</td><td>纯 Java（编译目标 Java 11）</td></tr>
 <tr><td>Maven 构建</td><td>pom.xml 多模块</td></tr>
 <tr><td>源文件数</td><td>842 个 Java 文件</td></tr>
@@ -3250,7 +3250,7 @@ li { margin: 0.3em 0; }
 
 <p><strong>本书承诺</strong>：</p>
 
-<ul><li><strong>源码级精读</strong>：每一项关键论述都附 <code>ClassName.java:行号</code> 引用，读者可同步打开源码对照阅读</li><li><strong>行号准确</strong>：基于 H2 2.5.259-SNAPSHOT 版本，所有行号在 <code>source_refs.py</code> 工具持续校验下保证有效</li><li><strong>跨版本注记</strong>：源码在分析期间发生过结构性变更，附录 B 记录其中的实现差异点</li><li><strong>图文同源</strong>：每幅 ASCII 示意图都由作者基于源码绘制，每张图都对应正文具体段落</li><li><strong>术语严谨</strong>：术语表与索引交叉验证，每个核心概念在全书首次出现处给出定义</li></ul>
+<ul><li><strong>源码级精读</strong>：每一项关键论述都附 <code>ClassName.java:行号</code> 引用，读者可同步打开源码对照阅读</li><li><strong>行号准确</strong>：基于 H2 2.6.269-SNAPSHOT 版本，所有行号在 <code>source_refs.py</code> 工具持续校验下保证有效</li><li><strong>跨版本注记</strong>：源码在分析期间发生过结构性变更，附录 B 记录其中的实现差异点</li><li><strong>图文同源</strong>：每幅 ASCII 示意图都由作者基于源码绘制，每张图都对应正文具体段落</li><li><strong>术语严谨</strong>：术语表与索引交叉验证，每个核心概念在全书首次出现处给出定义</li></ul>
 
 <p><strong>本书不承诺</strong>：</p>
 
@@ -3306,7 +3306,7 @@ li { margin: 0.3em 0; }
 
 <h2 id="版本声明">版本声明</h2>
 
-<p><strong>基础源码版本</strong>：H2 2.5.259-SNAPSHOT。本书所有源码引用、行号标注、类继承关系分析均基于此版本。</p>
+<p><strong>基础源码版本</strong>：H2 2.6.269-SNAPSHOT。本书所有源码引用、行号标注、类继承关系分析均基于此版本。</p>
 
 <p><strong>版本时间窗口</strong>：分析期间的源码变更窗口与逐点差异见<strong>附录 B《源码版本变更说明》</strong>。</p>
 
@@ -44732,7 +44732,7 @@ chunk:&lt;id&gt;,block:&lt;n&gt;,version:&lt;v&gt;,fletcher:&lt;crc&gt;
 </table>
 <h1 id="附录-b源码版本变更说明">附录 B：源码版本变更说明</h1>
 
-<blockquote><p>本书以 H2 2.5.259-SNAPSHOT 为基础源码版本进行分析。版本号只写在封面「源代码信息」表里。</p><p>本附录记录的是撰写期间的一段窗口——上游主干自 v2.4.240（2026-04）至 v2.4.249-SNAPSHOT（2026-05）</p><p>的 44 次提交，涉及 81 个文件——它早于封面所示的分析版本。本附录摘录其中影响第 9-10 章</p><p>（持久化与并发控制）叙述的关键变更，供读者在对照其他小版本源码时快速理解差异；正文的实现描述</p><p>以封面所示版本为准。</p></blockquote>
+<blockquote><p>本书以 H2 2.6.269-SNAPSHOT 为基础源码版本进行分析。版本号只写在封面「源代码信息」表里。</p><p>本附录记录的是撰写期间的一段窗口——上游主干自 v2.4.240（2026-04）至 v2.4.249-SNAPSHOT（2026-05）</p><p>的 44 次提交，涉及 81 个文件——它早于封面所示的分析版本。本附录摘录其中影响第 9-10 章</p><p>（持久化与并发控制）叙述的关键变更，供读者在对照其他小版本源码时快速理解差异；正文的实现描述</p><p>以封面所示版本为准。</p></blockquote>
 
 <p><strong>分析期间的时间窗口</strong>：上表那句「撰写期间」在版本轴上的位置，就是封面「源代码信息」表里的版本与它之前的小版本之间——两个表加起来是本章需要交代的全部差异。其中影响本书叙述的关键变更包括：MVStore 核心层的 <code>panicException AtomicReference</code> 引入、<code>closeStore</code> 序列重构、<code>commit</code> 防重入逻辑、<code>MVMap.operate</code> 简化、<code>tryLock</code> CPU 退避策略、FileStore 流水线重构；事务子系统的 <code>TransactionStore</code> 状态机改造、<code>CommitDecisionMaker</code> 引入、<code>VersionedBitSet</code> 重写、<code>VersionedValue</code> 序列化格式变更等。</p>
 

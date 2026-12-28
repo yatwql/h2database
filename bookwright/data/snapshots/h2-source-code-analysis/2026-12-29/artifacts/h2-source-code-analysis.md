@@ -1,18 +1,18 @@
-<!-- versions: tool=0.10-dev source=2.5.259-SNAPSHOT doc=6.6 edition=main language=zh -->
+<!-- versions: tool=0.10-dev source=2.6.269-SNAPSHOT doc=6.6 edition=main language=zh -->
 
 ---
 
 **版权信息**
 
-本书是对 H2 Database（v2.5.259-SNAPSHOT）Java 源码的分析文档。
+本书是对 H2 Database（v2.6.269-SNAPSHOT）Java 源码的分析文档。
 
 **作者**: 其·龙（Stallman Wang）  
 **联系邮箱**: [stallman.wang@foxmail.com](mailto:stallman.wang@foxmail.com)
 
 **H2 Database** 采用 Mozilla Public License 2.0（MPL 2.0）开源许可证发布。本书的分析内容基于 H2 源码，遵循 MPL 2.0 许可证的条款。
 
-**本书版本**: v6.6 · 2026-12-22  
-**源码版本**: H2 Database 2.5.259-SNAPSHOT  
+**本书版本**: v6.6 · 2026-12-28  
+**源码版本**: H2 Database 2.6.269-SNAPSHOT  
 **源码地址**: https://github.com/h2database/h2database
 
 **免责声明**: 本书为技术分析文档，所描述的实现细节和分析结论基于特定版本源码。H2 Database 及其商标归其各自所有者所有。本书作者不对文档中可能存在的技术错误或遗漏承担责任。
@@ -219,7 +219,7 @@ H2 项目自 2004 年由 Thomas Mueller 创立以来，始终保持小而精的�
 **本书承诺**：
 
 - **源码级精读**：每一项关键论述都附 `ClassName.java:行号` 引用，读者可同步打开源码对照阅读
-- **行号准确**：基于 H2 2.5.259-SNAPSHOT 版本，所有行号在 `source_refs.py` 工具持续校验下保证有效
+- **行号准确**：基于 H2 2.6.269-SNAPSHOT 版本，所有行号在 `source_refs.py` 工具持续校验下保证有效
 - **跨版本注记**：源码在分析期间发生过结构性变更，附录 B 记录其中的实现差异点
 - **图文同源**：每幅 ASCII 示意图都由作者基于源码绘制，每张图都对应正文具体段落
 - **术语严谨**：术语表与索引交叉验证，每个核心概念在全书首次出现处给出定义
@@ -284,7 +284,7 @@ H2 项目自 2004 年由 Thomas Mueller 创立以来，始终保持小而精的�
 
 ## 版本声明
 
-**基础源码版本**：H2 2.5.259-SNAPSHOT。本书所有源码引用、行号标注、类继承关系分析均基于此版本。
+**基础源码版本**：H2 2.6.269-SNAPSHOT。本书所有源码引用、行号标注、类继承关系分析均基于此版本。
 
 **版本时间窗口**：分析期间的源码变更窗口与逐点差异见**附录 B《源码版本变更说明》**。
 
@@ -307,7 +307,7 @@ H2 项目自 2004 年由 Thomas Mueller 创立以来，始终保持小而精的�
 
 ## H2 数据库引擎源码剖析
 
-版本 v6.6 · 2026-12-22 · 47,043 行 · 12 章 + 5 附录
+版本 v6.6 · 2026-12-28 · 47,043 行 · 12 章 + 5 附录
 
 **作者：其·龙（Stallman Wang）**
 **联系邮箱：[stallman.wang@foxmail.com](mailto:stallman.wang@foxmail.com)**
@@ -318,7 +318,7 @@ H2 项目自 2004 年由 Thomas Mueller 创立以来，始终保持小而精的�
 
 | 项目 | 数据 |
 |------|------|
-| H2 版本 | 2.5.259-SNAPSHOT |
+| H2 版本 | 2.6.269-SNAPSHOT |
 | 编程语言 | 纯 Java（编译目标 Java 11） |
 | Maven 构建 | pom.xml 多模块 |
 | 源文件数 | 842 个 Java 文件 |
@@ -43198,7 +43198,7 @@ t9 之后的 BitSet 中 Chunk 4 区间会变成 used 而非 free。两条路径�
 | `LinkedIndex.add()` | `org/h2/index/LinkedIndex.java:61` |
 # 附录 B：源码版本变更说明
 
-> 本书以 H2 2.5.259-SNAPSHOT 为基础源码版本进行分析。版本号只写在封面「源代码信息」表里。
+> 本书以 H2 2.6.269-SNAPSHOT 为基础源码版本进行分析。版本号只写在封面「源代码信息」表里。
 > 本附录记录的是撰写期间的一段窗口——上游主干自 v2.4.240（2026-04）至 v2.4.249-SNAPSHOT（2026-05）
 > 的 44 次提交，涉及 81 个文件——它早于封面所示的分析版本。本附录摘录其中影响第 9-10 章
 > （持久化与并发控制）叙述的关键变更，供读者在对照其他小版本源码时快速理解差异；正文的实现描述
