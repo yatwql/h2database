@@ -200,6 +200,13 @@ def path_scopes() -> tuple[tuple[str, str, str], ...]:
             "docs",
             "doc_drift,doc_archive,plan_coverage,requirement_trace,traces,audit_links",
         ),
+        # snapshots are book data, not infrastructure: adding or pruning one must not
+        # pull the full merge gate into a book commit or a push
+        (
+            rel(os.path.join(os.path.dirname(_config.CONFIG_DIR), "snapshots")),
+            "manuscript",
+            "",
+        ),
         # a book's recorded floors and levels belong to the book, not to its toolchain
         (rel(os.path.join(book_root(), "baselines")), "manuscript", ""),
         (rel(os.path.join(book_root(), "meta")), "manuscript", ""),
