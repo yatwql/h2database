@@ -3,7 +3,7 @@
 > 软件：bookwright — 源码分析成书工具 v0.10-dev
 > 版本：v0.10-dev
 > 定位：**问题台账**——当前在办缺陷与已修复记录；不记设计决策（看 `technical.md`），不复述变更清单（看 `changelog.md`）。
-> **编号源**：`rf-next = 506`（新增问题提出后取此编号，写入后更新为 +1；已用最大 rf-505，递增保证唯一，归档不回收。编号与 `plan.md` 的 `plan-N` 是两套，互不占用）
+> **编号源**：`rf-next = 507`（新增问题提出后取此编号，写入后更新为 +1；已用最大 rf-506，递增保证唯一，归档不回收。编号与 `plan.md` 的 `plan-N` 是两套，互不占用）
 
 **状态词只有四个**：`待处理`（未开工；含 H1/H2/H3 分档与文件膨胀登记）、`进行中`（已有一部分落地，余下仍开放）、`已修复`（当前版本）、`归档`（`docs/archive/` 下的历史台账）。`已修复` 表按修复先后追加到表尾，不重排、不插行。
 
@@ -48,9 +48,10 @@
 | rf-500 | `content-report` 日志统计混入历史执行 | 日志计数按最近一次 build/deliver 窗口过滤 | `src/python/audit/content_report.py`、`src/test/test_audit_content_report.py` | 已修复：只统计最新 build/deliver 窗口，新增回归；定向 61 项测试通过 |
 | rf-501 | PDF 分卷把无正文页 `part-001` 记成缩放警告 | 无正文页分部跳过 WARNING，真异常仍告警 | `src/python/render/pdf_split.py`、`src/test/test_render_part_scale_coverage.py` | 已修复：`part_scales` 只对含正文页的无读分部告警，回归已更新 |
 | rf-503 | H2 重建稿坐标/符号、长句与薄节分布需复核基线 | 把逐章薄节数与长句比一并写入可读性棘轮基线 | `src/python/audit/prose_quality.py`、`src/test/test_audit_prose_quality.py`、`books/h2-source-code-analysis/baselines/prose_chapters.json` | 已修复：H2 基线已记录 13 章薄节/长句比，`--ratchet` 通过；高密度章重复句复核无堆叠 |
-| rf-502 | H2 最新成对快照滞后于本次重建 | 复核当前手稿与产物后补建成对快照作新基线 | `data/snapshots/h2-source-code-analysis/2026-12-28*/manifest.json` | 已修复：已建立 2026-12-28 成对快照（手稿 20 文件、产物 5 文件，同批；复核后已刷新） |
+| rf-502 | H2 最新成对快照滞后于本次重建 | 复核当前手稿与产物后补建成对快照作新基线 | `data/snapshots/h2-source-code-analysis/2026-12-29*/manifest.json` | 已修复：已建立 2026-12-29 成对快照（手稿 20 文件、产物 5 文件，同批） |
 | rf-504 | H2 重建后书稿门禁暴露历史/生成残留：5 处围栏 id 前缀失效、26 处不变量坐标未落在含规则词的源码行、2 处章节路径总数与 outline 不一致、7 处截断句 | 以 `fence_ids --write` 重写 id，按源文件规则词行校正不变量坐标与路径总数，清理断裂导语与块引用尾行，重跑 `fence_ids`/`book_consistency` 并重建校验 | `books/h2-source-code-analysis/manuscript/`、`logs/check-p1-2026-12-28.log` | 已修复：`fence_ids --check` 与 `book_consistency` 通过，H2 产物重新生成并刷新成对快照 |
 | rf-505 | 测试分类与说明失准：多个 legacy 测试声明 `layer:infra` 却直接测 lib/audit/ingest/render/app/core；两个 to_epub 用例无真实工具却标 `tier:slow`；`test_print_pdf`/`test_script_entrypoints` 快档隐式触发真实 Chromium/pandoc；多个测试文件说明与内容无关 | 修正 taxonomy 对 legacy 文件名的规则，按主测层重标 TAGS，将纯桩用例移回快档，消除快档对真实工具的依赖，并把测试说明与 `folder.md` 对齐 | `src/test/_tags.py`、`src/test/test_meta_taxonomy.py`、`src/test/test_print_pdf.py`、`src/test/test_script_entrypoints.py`、`docs/managements/folder.md` | 已修复：137 项 taxonomy/check-runner 测试及 156 项相关测试通过，ruff 通过 |
+| rf-506 | 删除 H2 `[sources].version` 后 `source_version()` 以书目录为基准解析 `pom_root`/`src_main`，找不到 `pom.xml` 就沿父目录追溯到工具链仓库，误读 `git describe`；H2 书稿配置还残留旧显式版本与附录数字编号 | `_book_versions.source_version()` 改按 `tree_root` 解析源树与清单路径；补齐 H2 与新模板的缺省字段，删除旧版本覆盖和附录数字编号 | `src/python/lib/_book_versions.py`、`src/test/test_lib_config_edges.py`、`books/h2-source-code-analysis/meta/book.toml` | 已修复：H2 `source_version()` 读出 `2.6.269-SNAPSHOT`，96 项相关测试通过 |
 
 ## 归档
 - [`archived_review-findings.0.1.md`](../archive/v0.1/archived_review-findings.0.1.md) — 0.1
