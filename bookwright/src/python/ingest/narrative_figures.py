@@ -135,6 +135,42 @@ def _render_single_file_group(group: Mapping, width: int) -> list[str]:
     return lines
 
 
+def _render_external_deps(
+    lines: list[str], diagram: Mapping, width: int, include_external: bool, single_file: bool
+) -> bool:
+    external_deps = [
+        item
+        for item in (diagram.get("external_deps") or [])
+        if isinstance(item, (list, tuple)) and len(item) == 2
+    ]
+    show_external = bool(external_deps) and (include_external or single_file)
+    if show_external:
+        shown = external_deps[:6]
+        listed = "、".join(f"{name}（{weight}）" for name, weight in shown)
+        rest = len(external_deps) - len(shown)
+        suffix = f"，另 {rest} 个" if rest > 0 else ""
+        _wrapped(lines, f"外部依赖（引用次数）：{listed}{suffix}", width)
+    elif external_deps:
+        _wrapped(lines, "外部依赖见前文章节图示。", width)
+    return show_external
+
+
+def _render_package_edges(lines: list[str], edges: list[dict], labels: dict, width: int) -> None:
+    lines.append("")
+    if edges:
+        inbound = any(str(edge.get("kind") or "") == "inbound" for edge in edges)
+        header = (
+            "项目内包依赖（箭头指向被依赖方，数字为引用次数，未记录次数时标“入向”）："
+            if inbound
+            else "项目内包依赖（箭头指向被依赖方，数字为引用次数）："
+        )
+        _wrapped(lines, header, width)
+        for edge in edges[:10]:
+            _wrapped(lines, _edge_text(edge, labels), width)
+    else:
+        _wrapped(lines, "（未记录到项目内跨包调用）", width)
+
+
 def _render_layers(diagram: Mapping, width: int, include_external: bool) -> architecture.Figure:
     lines = _wrap(f"{diagram.get('title')}：", width)
     groups = [
@@ -151,34 +187,9 @@ def _render_layers(diagram: Mapping, width: int, include_external: bool) -> arch
         for node in (diagram.get("nodes") or [])
         if isinstance(node, Mapping)
     }
-    external_deps = [
-        item
-        for item in (diagram.get("external_deps") or [])
-        if isinstance(item, (list, tuple)) and len(item) == 2
-    ]
     single_file = bool(diagram.get("single_file"))
-    show_external = bool(external_deps) and (include_external or single_file)
-    if show_external:
-        shown = external_deps[:6]
-        listed = "、".join(f"{name}（{weight}）" for name, weight in shown)
-        rest = len(external_deps) - len(shown)
-        suffix = f"，另 {rest} 个" if rest > 0 else ""
-        _wrapped(lines, f"外部依赖（引用次数）：{listed}{suffix}", width)
-    elif external_deps:
-        _wrapped(lines, "外部依赖见前文章节图示。", width)
-    lines.append("")
-    if edges:
-        inbound = any(str(edge.get("kind") or "") == "inbound" for edge in edges)
-        header = (
-            "项目内包依赖（箭头指向被依赖方，数字为引用次数，未记录次数时标“入向”）："
-            if inbound
-            else "项目内包依赖（箭头指向被依赖方，数字为引用次数）："
-        )
-        _wrapped(lines, header, width)
-        for edge in edges[:10]:
-            _wrapped(lines, _edge_text(edge, labels), width)
-    else:
-        _wrapped(lines, "（未记录到项目内跨包调用）", width)
+    show_external = _render_external_deps(lines, diagram, width, include_external, single_file)
+    _render_package_edges(lines, edges, labels, width)
     if not include_external and not show_external:
         _wrapped(lines, "（外部依赖已在首次出现的章节图示中列出）", width)
     lines += _legend(diagram, width)
