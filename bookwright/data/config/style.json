@@ -90,7 +90,12 @@
   "min_mechanism_depth_pct": 80,
   "max_template_line_ratio": 20.0,
   "max_cross_chapter_template_lines": 0,
-  "max_reader_markers": 0
+  "max_reader_markers": 0,
+  "min_fact_sentence_chars": 12,
+  "max_repeated_fact_sentences_per_chapter": 0,
+  "min_public_entry_coverage_pct": 80,
+  "max_dangling_pointers": 0,
+  "max_duplicate_diagrams_per_chapter": 0
  },
  "generation": {
   "max_packages_per_table": 12,
@@ -294,5 +299,16 @@
   "weight_depth": 10.0,
   "weight_readability": 10.0,
   "weight_boilerplate": 5.0
+ },
+ "diagrams": {
+  "markers": [
+   "┌",
+   "└",
+   "├",
+   "│",
+   "▼",
+   "▲",
+   "→"
+  ]
  }
 }
