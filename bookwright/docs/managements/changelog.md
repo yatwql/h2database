@@ -9,6 +9,7 @@
 
 ## [0.10-dev]
 
+- **测试套件梳理**：重分 legacy 测试的 layer 标签、把不依赖真实工具的 to_epub 用例移回快档，移除 fast 套件对真实 Chromium/pandoc 的隐式依赖，并修正测试文件说明与 `folder.md` 描述。
 - **配置同步与模板对齐**：H2/BoltDB 模板版本升至 10；补齐两书 `style.json` 缺失默认键，树级 `data/config/style.json` 与 H2 本地配置对齐，`data/templates/templates.toml` 对齐打包默认文案。
 - **H2 重建与快照**：H2 重新生成并校验全部产物（MD/HTML/EPUB/PDF/印刷 PDF），刷新 2026-12-28 成对快照与逐章薄节/长句比基线；BoltDB 同步模板缺失配置。
 - **rf-500/501/503 修复**：`content-report` 只统计最新 build/deliver 日志窗口；PDF 分卷对无正文页分部不再告警；`prose_quality` 增加逐章薄节棘轮基线。

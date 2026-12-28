@@ -517,7 +517,7 @@ bookwright/docs/managements/        # 管理文档；总索引在 bookwright/REA
 | `test_audit_failure_taxonomy.py` | 失败特征化：真实拒收样本分类、短文本/截断诊断与分流。 |
 | `test_audit_comprehension.py` | Reader-side metrics: proxies for "can a reader follow this", measured per chapter. |
 | `test_audit_config_schema.py` | The configuration registry: one home per key, one reader per row, no duplicates. |
-| `test_audit_content.py` | End-to-end tests: run the delivery scripts against a fixture book. |
+| `test_audit_content.py` | End-to-end content audits on a fixture book: crossrefs, captions, style, balance, exercises and figure citations. |
 | `test_audit_content_depth_excerpt.py` | Content depth: code excerpts must still match the source they cite. |
 | `test_audit_content_parsers.py` | Branch coverage for the audit/report paths. |
 | `test_audit_content_volume_baseline.py` | The volume baseline: who may record one, what counts as a shrink, and how an |
@@ -530,8 +530,8 @@ bookwright/docs/managements/        # 管理文档；总索引在 bookwright/REA
 | `test_manuscript_figures.py` | 图的三句话派生：派生出的图注／引用句／桥接句拿去问门禁的同一条谓词都通过，故意错位的句子不通过，没有声明行的围栏被拒绝并说明理由；派生判定逐条覆盖（无策略、缺动词／长度、括号未闭合、声明行的三种命名、说不出话题的行），命令行的四条拒绝出口各一条（缺图号、图号不在手稿、图注无围栏、图号重复）加一条文本报告。 |
 | `test_manuscript_figure_provenance.py` | 出处战役工具：唯一候选才写、第二遍写 0、多候选不动、章节内只改能推的图；台账 `--check` 报行号不对与 `--write` 重写两出口、形状坏掉的台账被拒而不写，五个 action 各有用例，其中 `--report`／`--propose`／`--apply` 的输出行首逐条点名，以及以 `__main__` 跑时的退出码。 |
 | `test_audit_content_contract.py` | 手稿契约检查器本身：交织图号、图源引用别的图、重复图注没有图源、无人引用——用夹具手稿，不碰本书。 |
-| `test_audit_diagrams.py` | End-to-end tests: run the delivery scripts against a fixture book. |
-| `test_audit_diagrams_layout.py` | Tests for the print/delivery gates: _audit_ascii, verify_epub, verify_pdf. |
+| `test_audit_diagrams.py` | ASCII diagram audit: scan scope, width and box warnings, baselines and image figures. |
+| `test_audit_diagrams_layout.py` | Diagram layout helpers: display width, text-block selection and mixed box borders. |
 | `test_audit_doc_archive.py` | Docs archive gate: layout, headers, index and stale live sections. |
 | `test_audit_doc_drift.py` | Doc drift: paths, script names, chapter names, config keys and levels. |
 | `test_audit_coverage_report.py` | 覆盖率报告：读数从数据文件来不重跑用例；总览/按层/逐文件/与记录值的差/套件分布五节都读得到；无数据时写明而不是给 0。 |
@@ -542,7 +542,7 @@ bookwright/docs/managements/        # 管理文档；总索引在 bookwright/REA
 | `test_audit_editorial.py` | Tests for the editorial profile audit and its preset table. |
 | `test_audit_epub_diff.py` | The EPUB comparison reads its numbers out of the container, and judging is separate. |
 | `test_audit_evidence.py` | Evidence density: the three per-chapter numbers and the floor they are judged against. |
-| `test_audit_exercises.py` | Error and fallback paths of the delivery scripts. |
+| `test_audit_exercises.py` | Exercise gate edge cases: missing exercises, grouped subheadings and caption bounds. |
 | `test_audit_exercises_parser.py` | Tests for the markdown parsers the audits rely on. |
 | `test_audit_exercises_parsing.py` | Exercises gate: chapter-slot parsing and the per-file audit. |
 | `test_audit_failure_extract.py` | Failure extraction: a long run log becomes a short failure list. |
@@ -552,11 +552,11 @@ bookwright/docs/managements/        # 管理文档；总索引在 bookwright/REA
 | `test_audit_figure_facts.py` | 图内容门禁：逐章棘轮（`[figures].provenance_required`）只判列出的章、清单外的章豁免、清单指向不存在的章判红、空清单仍核对已有出处。 |
 | `test_audit_figure_members_inproc.py` | 盒宽判据在本进程跑（子进程不计入覆盖率）：两种计数、示意行豁免、棘轮升降、`ends_at_wall`／`prefix_cuts` 两个纯函数、窄读法不认切断名、`--gate` 需要 `--wide`。 |
 | `test_audit_figure_members.py` | 图点名的名字查树：`name(`、`Type.member` 算声明断言，概念图不误判，树的词表来自它自己拼过的标识符；宽判据另有一组：盒宽切断的词只在宽形状里看得见、`truncated` 与 `absent` 分家、棘轮涨红跌绿、示意图不判。 |
-| `test_audit_figures_audit.py` | Tests for the print/delivery gates: _audit_ascii, verify_epub, verify_pdf. |
+| `test_audit_figures_audit.py` | Diagram source file audit: wide lines, tabs, trailing whitespace and mixed borders. |
 | `test_audit_file_length.py` | The file-length budget gate and the ledger writer it points at: budgets, growth rows, |
 | `test_audit_gate_trace.py` | Gate trace: the testplan and make.py must name the same gates. |
 | `test_audit_index_xrefs.py` | Index cross-reference gate: parser fixtures, edge branches and CLI output. |
-| `test_audit_links.py` | End-to-end tests: run the delivery scripts against a fixture book. |
+| `test_audit_links.py` | Link and anchor audit on a fixture book: target resolution, anchors and broken references. |
 | `test_audit_llm_policy_branches.py` | llm_policy: the branches behind the report (git, the example key file, --json). |
 | `test_audit_llm_policy_units.py` | LLM policy: allowed layers, secret-file hygiene and the CLI. |
 | `test_audit_order_dependence.py` | Order-dependence probe: the comparison logic and a real two-order run. |
@@ -752,13 +752,13 @@ bookwright/docs/managements/        # 管理文档；总索引在 bookwright/REA
 | `test_manuscript_archive.py` | Archive: one dated copy per run, and old copies aged out. |
 | `test_manuscript_baselines.py` | The baseline inventory: what each accepted-state file records, and what is stale. |
 | `test_manuscript_builders.py` | Glossary and index builders: parsing, validation and generated output. |
-| `test_manuscript_case_studies.py` | In-process smoke + behaviour tests for every delivery script. |
+| `test_manuscript_case_studies.py` | Case-study outline and cover statistics against the fixture book. |
 | `test_manuscript_cover_source_rows.py` | cover.py: the source-info table is measured, not transcribed. |
 | `test_manuscript_excerpt.py` | The excerpt tool: print a block from the tree, check it, repair its citation. |
 | `test_manuscript_glossary_builder.py` | Unit tests for the helper functions behind the audits. |
 | `test_manuscript_glossary_modes.py` | Branch coverage for the audit/report paths. |
 | `test_manuscript_glossary_parser.py` | Tests for the markdown parsers the audits rely on. |
-| `test_manuscript_index.py` | Index generator: entries, ordering and CLI error paths. |
+| `test_manuscript_index.py` | Index and style gates: subsection numbering, hierarchy floors, coverage and script paths. |
 | `test_manuscript_index_builder.py` | Branch coverage for the audit/report paths. |
 | `test_manuscript_renumber.py` | Chapter renumbering: the mapping and the reference rewrite it drives. |
 | `test_manuscript_snapshot_artifacts.py` | An artifact snapshot freezes built files, which are mostly binary. |
@@ -801,7 +801,7 @@ bookwright/docs/managements/        # 管理文档；总索引在 bookwright/REA
 | `test_render_pdf_marker_text.py` | The markers leave the text layer, a space code keeps the advance, an undecodable face stays and is counted; the `TJ` array path is rewritten item by item, and a real-valued kerning decodes to `Decimal` — a number, never a run. |
 | `test_render_pdf_text_layer.py` | The PDF text layer: wrong characters are found by comparing with the source text. |
 | `test_render_pdf_toolchain.py` | In-process smoke + behaviour tests for every delivery script. |
-| `test_render_prerequisites.py` | Error and fallback paths of the delivery scripts. |
+| `test_render_prerequisites.py` | Delivery prerequisites: missing tools, missing inputs and the real print-grade build. |
 | `test_render_print_density.py` | The printed edition is fitted to the sheet, and the fit is decided by numbers. |
 | `test_render_script_branches.py` | Branches of the delivery scripts: the paths a healthy build never takes. |
 | `test_render_second_book_end_to_end.py` | A second book is a configuration and a manuscript — no code change. |
@@ -812,15 +812,15 @@ bookwright/docs/managements/        # 管理文档；总索引在 bookwright/REA
 | `test_render_to_html.py` | Branch coverage for the audit/report paths. |
 | `test_render_to_html_variants.py` | to_html: markdown and cover variants the real book relies on. |
 | `test_render_toc_pages.py` | The TOC page-number stamp must never damage the document it writes into. |
-| `test_render_verify_epub.py` | Tests for the print/delivery gates: _audit_ascii, verify_epub, verify_pdf. |
+| `test_render_verify_epub.py` | EPUB archive verification: mimetype, navigation file and missing artifacts. |
 | `test_render_verify_epub_chapters.py` | A chapter file must carry exactly one h1 — that is what made it a file. |
 | `test_render_verify_epub_failures.py` | Unit tests for the helper functions behind the audits. |
 | `test_render_verify_epub_synthetic.py` | verify_epub: synthetic EPUB packages for every check it performs. |
 | `test_render_verify_pdf_branches.py` | PDF verification and TOC-link injection, driven by synthetic PDFs. |
 | `test_render_verify_pdf_cli.py` | verify_pdf's command line: the two output modes and the strict TOC switch. |
-| `test_render_verify_pdf_errors.py` | Error and fallback paths of the delivery scripts. |
+| `test_render_verify_pdf_errors.py` | verify_pdf error paths and TOC-link success cases. |
 | `test_render_verify_pdf_synthetic.py` | Unit tests for the helper functions behind the audits. |
-| `test_render_verify_pdf_tools.py` | Tests for the print/delivery gates: _audit_ascii, verify_epub, verify_pdf. |
+| `test_render_verify_pdf_tools.py` | PDF verification helpers: heading extraction, annotation rectangles, print target and missing files. |
 | `test_scenarios_matrix.py` | Scenario matrix: the same pipeline under combinations of inputs. |
 | `test_scorecard.py` | Tests for the release scorecard dimensions (subprocess-free). |
 | `test_script_entrypoints.py` | In-process smoke + behaviour tests for every delivery script. |
