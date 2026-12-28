@@ -459,6 +459,19 @@ def _read_report(path: str, stdout: str) -> tuple[dict | None, str]:
     return None, ""
 
 
+def _prepare_work_tree(work_tree: str) -> str:
+    """A minimal container tree whose ``books/`` holds one scaffolded book."""
+    config_dir = os.path.join(work_tree, "data", "config")
+    _ensure_dir(config_dir)
+    for name in ("base.json", "style.json"):
+        target = os.path.join(config_dir, name)
+        if not os.path.isfile(target):
+            _fsutil.write_text(target, _fsutil.read_text(_config.default_path(name)))
+    work_root = os.path.join(work_tree, "books")
+    _fsutil.ensure_dir(os.path.join(work_root, "placeholder.json"))
+    return work_root
+
+
 def _run_one(
     entry: dict,
     index: int,
@@ -469,7 +482,9 @@ def _run_one(
 ) -> dict:
     stem = f"{index:02d}-{_safe_id(entry['id'])}-run{run_no}"
     report_path = os.path.join(runs_dir, f"{stem}.json")
-    work_root = os.path.join(work_dir, stem) if entry["kind"] == "source" else ""
+    work_root = ""
+    if entry["kind"] == "source":
+        work_root = _prepare_work_tree(os.path.join(work_dir, stem))
     command = _benchmark_command(entry, report_path, work_root, generate)
     env = _child_env(entry, work_root)
     code, stdout, stderr, seconds = _run(command, env, _config.checkout_root())
