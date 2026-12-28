@@ -193,14 +193,13 @@ def _logical_lines(code: str) -> list[tuple[int, str]]:
     return out
 
 
-def _comment_blocks(text: str, spans: list[tuple[int, int]]) -> list[tuple[int, str]]:
-    """`(first line, text)` of every comment block that begins a line, in source order.
+def _comment_block_spans(text: str, spans: list[tuple[int, int]]) -> list[list[tuple[int, int]]]:
+    """Comment spans grouped into blocks that begin a line, in source order.
 
     A block is every comment touching the previous one with nothing but whitespace in
-    between, so a blank line stays the paragraph break it is. `{@code …}` is reduced to its
-    body: the markup is javadoc's, not the rule's.
+    between, so a blank line stays the paragraph break it is.
     """
-    blocks: list[tuple[int, str]] = []
+    blocks: list[list[tuple[int, int]]] = []
     current: list[tuple[int, int]] = []
     for span in spans:
         line_start = text.rfind("\n", 0, span[0]) + 1
@@ -208,25 +207,54 @@ def _comment_blocks(text: str, spans: list[tuple[int, int]]) -> list[tuple[int, 
         gap = text[current[-1][1] : span[0]] if current else "\n\n"
         if not begins_line or gap.strip() or gap.count("\n") > 1:
             if current:
-                blocks.append(_block_text(text, current))
+                blocks.append(current)
             current = []
         if begins_line:
             current.append(span)
     if current:
-        blocks.append(_block_text(text, current))
+        blocks.append(current)
     return blocks
 
 
-def _block_text(text: str, spans: list[tuple[int, int]]) -> tuple[int, str]:
-    """One comment block as `(first line, its words with the comment markers removed)`."""
+def _comment_blocks(text: str, spans: list[tuple[int, int]]) -> list[tuple[int, str]]:
+    """`(first line, text)` of every comment block that begins a line, in source order.
+
+    `{@code …}` is reduced to its body: the markup is javadoc's, not the rule's.
+    """
+    return [_block_text(text, block) for block in _comment_block_spans(text, spans)]
+
+
+def _block_parts(text: str, spans: list[tuple[int, int]]) -> tuple[int, list[str]]:
+    """`(first line, lines)` of one comment block with the comment markers removed."""
     raw = text[spans[0][0] : spans[-1][1]]
+    first = text.count("\n", 0, spans[0][0]) + 1
     if raw.startswith("//"):
         parts = [line.strip().lstrip("/").strip() for line in raw.split("\n")]
     else:
         body = raw[2:-2] if raw.endswith("*/") else raw[2:]
         parts = [_tag_line(line.strip().lstrip("*").strip()) for line in body.split("\n")]
+    return first, parts
+
+
+def _block_text(text: str, spans: list[tuple[int, int]]) -> tuple[int, str]:
+    """One comment block as `(first line, its words with the comment markers removed)`."""
+    first, parts = _block_parts(text, spans)
     words = " ".join(part for part in parts if part)
-    return text.count("\n", 0, spans[0][0]) + 1, JAVADOC_TAG_RE.sub(r"\1", words)
+    return first, JAVADOC_TAG_RE.sub(r"\1", words)
+
+
+def _block_lines(text: str, spans: list[tuple[int, int]]) -> list[tuple[int, str]]:
+    """`(line, words)` for each non-empty line of one comment block, in source order.
+
+    Keeping the source line numbers lets a rule row point at the line carrying the rule
+    word instead of at the block's opening delimiter.
+    """
+    first, parts = _block_parts(text, spans)
+    return [
+        (first + offset, JAVADOC_TAG_RE.sub(r"\1", part))
+        for offset, part in enumerate(parts)
+        if part
+    ]
 
 
 def _tag_line(line: str) -> str:

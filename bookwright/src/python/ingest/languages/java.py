@@ -425,16 +425,23 @@ class JavaAnalyzer(Analyzer):
                         "line": lineno,
                     }
                 )
-        for lineno, body in _comment_blocks(text, spans):
-            if states_rule(body, INVARIANT_WORDS):
-                rows.append(
-                    {
-                        "kind": "comment",
-                        "text": _clip(body, INVARIANT_LIMIT),
-                        "rel": rel,
-                        "line": lineno,
-                    }
-                )
+        for block in _comment_block_spans(text, spans):
+            first, body = _block_text(text, block)
+            if not states_rule(body, INVARIANT_WORDS):
+                continue
+            lineno = first
+            for line, words in _block_lines(text, block):
+                if states_rule(words, INVARIANT_WORDS):
+                    lineno = line
+                    break
+            rows.append(
+                {
+                    "kind": "comment",
+                    "text": _clip(body, INVARIANT_LIMIT),
+                    "rel": rel,
+                    "line": lineno,
+                }
+            )
         return sorted(rows, key=lambda row: row["line"])
 
     @staticmethod
@@ -561,9 +568,11 @@ from ingest.languages._java_lex import (  # noqa: E402,F401
     _assert_parts,
     _assert_reason,
     _blank,
+    _block_lines,
     _block_text,
     _clip,
     _code_only,
+    _comment_block_spans,
     _comment_blocks,
     _comment_spans,
     _logical_lines,

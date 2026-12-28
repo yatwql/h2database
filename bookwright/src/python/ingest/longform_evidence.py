@@ -197,6 +197,7 @@ def build_evidence(chapter_file: str) -> dict:
         "cn": cn,
         "packages": packages,
         "pkgs_sorted": pkgs_sorted,
+        "outline_path_count": outline.chapter_path_total(packages),
         "facts": {"pkgs": len(packages), "lines": f"{total_lines:,}"},
         "total_lines": total_lines,
         "invariant_words": entry.get("invariant_words") or [],

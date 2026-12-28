@@ -42,6 +42,7 @@ from ingest import (
     design_sections,
     lead_sections,
     narrative_figures,
+    outline,
     overview_sections,
     reference_brief,
     source_model,
@@ -303,6 +304,7 @@ def _sections(
     source_name: str = "",
     overview: dict | None = None,
     seen: set[str] | None = None,
+    outline_path_count: int | None = None,
 ) -> list[str]:
     """Render the body sections in mechanism-first order.
 
@@ -314,6 +316,8 @@ def _sections(
     pkgs_sorted = _ranked_packages(packages)
     total_lines = sum(p["lines"] for p in packages.values()) or 1
     ctx = _chapter_context(cn, packages, pkgs_sorted, total_lines, invariant_words, source_name)
+    if outline_path_count is not None:
+        ctx["outline_path_count"] = outline_path_count
     ctx["cross"] = cross
     ctx["chapter_title"] = title
     ctx["chapter_file"] = source_name
@@ -744,6 +748,7 @@ def render_chapter(
     chapters = _ordered_chapters(full_table)
     packages = ch["packages"]
     items = _ranked_packages(packages)
+    outline_path_count = outline.chapter_path_total(packages)
     out: list[str] = []
     for idx, (num, title) in enumerate(spec):
         title = _space(title)
@@ -793,6 +798,7 @@ def render_chapter(
             name,
             overview=overview,
             seen=seen,
+            outline_path_count=outline_path_count,
         )
     from lib import _prose_dedupe  # noqa: PLC0415 - keeps the module import graph one-way
 

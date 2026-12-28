@@ -11,6 +11,7 @@ from lib._lazy import config as _config
 
 EXTERNAL_DEP_GROUP = "章外依赖"
 INBOUND_DEP_GROUP = "入向依赖"
+MAX_FILE_COLLABORATIONS = 5
 _KIND_LABELS = {"type": "类型", "function": "函数", "const": "常量", "unknown": "单元"}
 
 
@@ -41,28 +42,58 @@ def inbound_rows(packages: Mapping[str, Mapping]) -> list[tuple[str, str, int]]:
     return rows
 
 
+def _file_rel(value: object) -> str:
+    return str(value or "").replace("\\", "/").strip()
+
+
+def _file_label(value: object) -> str:
+    path = _file_rel(value)
+    return os.path.basename(path) if path else ""
+
+
 def internal_groups(info: Mapping) -> list[dict]:
-    """Single-package internal units grouped by their source file."""
+    """Single-package files from file_lines (or unit files) with their core units."""
     units = [
         dict(unit)
         for unit in source_model.substantive_units(dict(info), units_key="key_classes")
         if isinstance(unit, Mapping) and str(unit.get("name") or "")
     ]
-    groups: dict[str, list[Mapping]] = {}
+    raw_lines = info.get("file_lines") if isinstance(info, Mapping) else None
+    file_lines = raw_lines if isinstance(raw_lines, Mapping) else {}
+    files: dict[str, dict] = {}
+    for rel, value in file_lines.items():
+        path = _file_rel(rel)
+        label = _file_label(path)
+        if not label:
+            continue
+        record = files.setdefault(label, {"label": label, "rel": path, "lines": 0, "members": []})
+        record["lines"] = max(record["lines"], _int(value))
+        if not record.get("rel"):
+            record["rel"] = path
     for unit in units:
-        rel = str(unit.get("rel") or unit.get("file") or "").replace("\\", "/")
-        label = os.path.basename(rel) if rel else str(unit.get("name") or "")
-        groups.setdefault(label, []).append(unit)
-    ordered = sorted(
-        groups.items(),
-        key=lambda item: (-sum(_int(unit.get("lines")) for unit in item[1]), item[0]),
-    )
+        rel = _file_rel(unit.get("rel") or unit.get("file"))
+        label = _file_label(rel) if rel else str(unit.get("name") or "")
+        record = files.setdefault(label, {"label": label, "rel": rel, "lines": 0, "members": []})
+        record["members"].append(unit)
+        if rel and not record.get("rel"):
+            record["rel"] = rel
+
+    def size(record: Mapping) -> int:
+        return _int(record.get("lines")) or sum(
+            _int(unit.get("lines")) for unit in record.get("members") or []
+        )
+
+    ordered = sorted(files.values(), key=lambda item: (-size(item), item["label"]))
     return [
         {
-            "label": label,
+            "label": record["label"],
+            "rel": record.get("rel") or record["label"],
+            "lines": size(record),
             "summary": (
-                f"{len(members)} 个单元 · {sum(_int(unit.get('lines')) for unit in members):,} 行 · "
-                f"公开入口 {sum(source_model.public_api_count(dict(unit)) for unit in members)} 个"
+                f"{len(record['members'])} 个单元 · {size(record):,} 行 · "
+                f"公开入口 {sum(source_model.public_api_count(dict(unit)) for unit in record['members'])} 个"
+                if record["members"]
+                else (f"{size(record):,} 行" if size(record) else "")
             ),
             "items": [
                 {
@@ -73,10 +104,10 @@ def internal_groups(info: Mapping) -> list[dict]:
                         f"{source_model.public_api_count(dict(unit))} 公开入口"
                     ),
                 }
-                for unit in members[:6]
+                for unit in record["members"][:6]
             ],
         }
-        for label, members in ordered[:4]
+        for record in ordered
     ]
 
 
@@ -223,6 +254,109 @@ def _cross_package_anchors(
     return cross_anchors
 
 
+def _package_file_total(info: Mapping, groups: list[dict]) -> int:
+    file_lines = info.get("file_lines") if isinstance(info, Mapping) else None
+    return max(
+        _int(info.get("files") if isinstance(info, Mapping) else 0),
+        len(file_lines) if isinstance(file_lines, Mapping) else 0,
+        len(groups),
+    )
+
+
+def _path_file(row: Mapping, side: str) -> str:
+    rel = row.get(f"{side}_rel") or row.get(f"{side}_file")
+    if not rel:
+        anchor = str(row.get(f"{side}_anchor") or "")
+        rel = anchor.rpartition(":")[0] if ":" in anchor else ""
+    return _file_rel(rel)
+
+
+def _path_identity(row: Mapping) -> tuple:
+    entry_rel = _path_file(row, "entry")
+    sink_rel = _path_file(row, "sink")
+    return (
+        entry_rel,
+        str(row.get("entry") or ""),
+        str(row.get("entry_anchor") or _anchor(entry_rel, row.get("entry_line"))),
+        sink_rel,
+        str(row.get("sink") or ""),
+        str(row.get("sink_anchor") or _anchor(sink_rel, row.get("sink_line"))),
+        _int(row.get("hops")),
+    )
+
+
+def _file_path_rows(info: Mapping, paths: list[dict] | None) -> list[Mapping]:
+    candidates: list[Mapping] = []
+    if isinstance(info, Mapping):
+        candidates.extend(row for row in (info.get("paths") or []) if isinstance(row, Mapping))
+    candidates.extend(row for row in (paths or []) if isinstance(row, Mapping))
+    seen: set[tuple] = set()
+    rows: list[Mapping] = []
+    for row in candidates:
+        if str(row.get("broken_at") or "").strip():
+            continue
+        key = _path_identity(row)
+        if key in seen:
+            continue
+        seen.add(key)
+        rows.append(row)
+    return rows
+
+
+def _crossing_call(row: Mapping, source: str, target: str) -> tuple[str, str]:
+    found = ("", "")
+    for step in row.get("steps") or []:
+        if not isinstance(step, Mapping):
+            continue
+        rel = _file_label(step.get("rel") or step.get("file"))
+        if rel != source:
+            continue
+        decl = _file_label(step.get("decl_rel") or step.get("decl_file"))
+        if decl and decl != target:
+            continue
+        anchor = _path_anchor(step, "anchor")
+        if anchor:
+            found = (anchor, str(step.get("call") or ""))
+    return found
+
+
+def _file_collaborations(info: Mapping, paths: list[dict] | None) -> list[dict]:
+    buckets: dict[tuple[str, str], list[Mapping]] = {}
+    for row in _file_path_rows(info, paths):
+        source = _file_label(_path_file(row, "entry"))
+        target = _file_label(_path_file(row, "sink"))
+        if not source or not target or source == target:
+            continue
+        buckets.setdefault((source, target), []).append(row)
+    edges: list[dict] = []
+    for (source, target), rows in buckets.items():
+        ordered = sorted(
+            rows,
+            key=lambda row: (
+                _int(row.get("hops")),
+                str(row.get("entry") or ""),
+                str(row.get("sink") or ""),
+                _path_identity(row),
+            ),
+        )
+        representative = ordered[0]
+        anchor, call = _crossing_call(representative, source, target)
+        edges.append(
+            {
+                "from": source,
+                "to": target,
+                "count": len(rows),
+                "label": str(len(rows)),
+                "entry": str(representative.get("entry") or ""),
+                "sink": str(representative.get("sink") or ""),
+                "call": call,
+                "anchor": anchor,
+            }
+        )
+    edges.sort(key=lambda edge: (-edge["count"], edge["from"], edge["to"]))
+    return edges[:MAX_FILE_COLLABORATIONS]
+
+
 def _layers_diagram(
     packages: Mapping[str, Mapping], paths: list[dict] | None = None
 ) -> dict | None:
@@ -300,61 +434,60 @@ def _layers_diagram(
             }
         )
     edges.sort(key=lambda edge: (edge["from"], edge["to"], edge["kind"], edge["anchor"]))
-    # One package is covered by the chapter: its map is the package's internal units, not
+    # One package is covered by the chapter: its map is the package's internal files, not
     # a two-box chart of itself and an inbound caller; the caller stays as an outside box.
     single = len(packages) == 1
-    groups = internal_groups(packages[sorted(packages)[0]]) if single else []
-    single_file = single and len(groups) == 1
+    info = packages[sorted(packages)[0]] if single else {}
+    groups = internal_groups(info) if single else []
+    file_total = _package_file_total(info, groups) if single else 0
+    single_file = single and file_total == 1 and len(groups) == 1
+    file_edges = _file_collaborations(info, paths) if single and not single_file else []
     external_deps: list[tuple[str, int]] = []
     if single:
-        info = packages[sorted(packages)[0]]
         raw_deps = info.get("depends_on") if isinstance(info, Mapping) else None
         if isinstance(raw_deps, Mapping):
             external_deps = sorted(
-                (
-                    (str(name), int(weight))
-                    for name, weight in raw_deps.items()
-                    if str(name)
-                ),
+                ((str(name), int(weight)) for name, weight in raw_deps.items() if str(name)),
                 key=lambda item: (-item[1], item[0]),
             )
+    if single and not single_file:
+        title = _tpl("diagram_layers_single_title", "系统地图与协作边界")
+        caption = _tpl("diagram_layers_single_caption", "标注系统位置、协作方向与依赖边界")
+        legend = [
+            "包行下缩进的方框为节选的源码文件（按行数排序），标注行数与核心单元；"
+            "未列出的文件数见图内说明",
+            "文件间箭头为跨文件协作（按调用路径聚合，数字为路径条数），"
+            "包外箭头为项目内包依赖（数字为引用次数）",
+        ]
+    elif single:
+        title = _tpl("diagram_layers_single_title", "单包内部单元与依赖关系")
+        caption = _tpl("diagram_layers_single_caption", "标注单包职责与核心类型")
+        legend = [
+            "包行下拆出该源码文件的核心类型节点，标注类型、行数与公开入口",
+            "外部依赖单列引用次数；箭头为项目内包依赖（数字为引用次数）",
+        ]
+    else:
+        title = _tpl("diagram_layers_title", "模块分层与依赖方向")
+        caption = _tpl("diagram_layers_caption", "标注模块分层与依赖方向")
+        legend = [
+            "分组框为职责层",
+            "箭头为项目内包依赖（数字为引用次数，未记录次数时标“入向”）",
+        ]
     return {
         "kind": "layers",
-        "title": (
-            _tpl("diagram_layers_single_title", "单包内部单元与依赖关系")
-            if single
-            else _tpl("diagram_layers_title", "模块分层与依赖方向")
-        ),
-        "caption": (
-            _tpl("diagram_layers_single_caption", "标注单包职责与核心类型")
-            if single
-            else _tpl("diagram_layers_caption", "标注模块分层与依赖方向")
-        ),
+        "title": title,
+        "caption": caption,
         "nodes": nodes,
         "edges": edges,
         "internal_groups": groups,
         "single_file": single_file,
+        "file_total": file_total,
+        "file_edges": file_edges,
         "external_deps": external_deps,
-        "legend": (
-            (
-                [
-                    "包行下拆出该源码文件的核心类型节点，标注类型、行数与公开入口",
-                    "外部依赖单列引用次数；箭头为项目内包依赖（数字为引用次数）",
-                ]
-                if single_file
-                else [
-                    "包行下缩进的方框为其源码文件，标注单元数、行数与核心单元",
-                    "箭头为项目内包依赖（数字为引用次数）",
-                ]
-            )
-            if single
-            else [
-                "分组框为职责层",
-                "箭头为项目内包依赖（数字为引用次数，未记录次数时标“入向”）",
-            ]
-        ),
+        "legend": legend,
         "evidence": sorted(
             {node["anchor"] for node in nodes if node["anchor"]}
             | {anchor for anchor in cross_anchors.values() if anchor}
+            | {str(edge["anchor"]) for edge in file_edges if edge.get("anchor")}
         ),
     }

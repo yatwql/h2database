@@ -58,10 +58,11 @@ def _chapter_package_count(diagram: Mapping) -> int:
     )
 
 
-def _render_internal_groups(groups: list[Mapping], width: int) -> list[str]:
+def _render_internal_groups(groups: list[Mapping], width: int, total: int = 0) -> list[str]:
     """Single-package map: one card per source file with its size and core units."""
     lines: list[str] = []
-    for group in groups[:6]:
+    shown = groups[:6]
+    for group in shown:
         names = "、".join(str(item.get("name") or "") for item in group.get("items") or [])
         lines += _pack_boxes(
             [
@@ -74,6 +75,48 @@ def _render_internal_groups(groups: list[Mapping], width: int) -> list[str]:
             ],
             width,
         )
+    try:
+        file_total = max(int(total or 0), len(groups))
+    except (TypeError, ValueError):
+        file_total = len(groups)
+    omitted = file_total - len(shown)
+    if omitted > 0:
+        _wrapped(lines, f"另 {omitted} 个文件未列出（共 {file_total} 个文件）", width)
+    return lines
+
+
+def _render_file_edges(edges: list[Mapping], width: int, *, indent: str = "") -> list[str]:
+    """Aggregated cross-file call paths under the file blocks."""
+    if not edges:
+        return []
+    lines: list[str] = []
+    wrapped = _wrap(
+        f"{indent}跨文件协作（按调用路径聚合，箭头为调用方向，数字为路径条数）：", width
+    )
+    if wrapped:
+        lines.append(wrapped[0])
+        lines.extend(wrapped[1:])
+    for edge in edges[:5]:
+        if not isinstance(edge, Mapping):
+            continue
+        source = str(edge.get("from") or "")
+        target = str(edge.get("to") or "")
+        if not source or not target:
+            continue
+        count = str(edge.get("count") or edge.get("label") or 0)
+        anchor = str(edge.get("anchor") or "")
+        arrow = f"──{count} 条路径──▶" if anchor else f"──{count}──▶"
+        text = f"{indent}{source} {arrow} {target}"
+        entry = str(edge.get("entry") or "")
+        sink = str(edge.get("sink") or "")
+        if entry and sink:
+            text += f"：{entry} → {sink}"
+        if anchor:
+            text += f"（{anchor}）"
+        wrapped = _wrap(text, width)
+        if wrapped:
+            lines.append(wrapped[0])
+            lines.extend(wrapped[1:])
     return lines
 
 
@@ -100,6 +143,9 @@ def _render_layers(diagram: Mapping, width: int, include_external: bool) -> arch
     lines += _render_layer_groups(diagram, groups, width)
     # The structure figure carries the per-type cards; repeating them here duplicated its cards.
     edges = [dict(edge) for edge in (diagram.get("edges") or []) if isinstance(edge, Mapping)]
+    file_edges = [
+        dict(edge) for edge in (diagram.get("file_edges") or []) if isinstance(edge, Mapping)
+    ]
     labels = {
         str(node.get("id") or ""): str(node.get("label") or "")
         for node in (diagram.get("nodes") or [])
@@ -145,7 +191,7 @@ def _render_layers(diagram: Mapping, width: int, include_external: bool) -> arch
         width,
         {
             "pkgs": _chapter_package_count(diagram),
-            "edges": len(edges),
+            "edges": len(edges) + len(file_edges),
             "data": 1,
         },
         meta=False,
@@ -157,6 +203,8 @@ def _render_layer_groups(diagram: Mapping, groups: list[Mapping], width: int) ->
     lines: list[str] = []
     placed_files = False
     single_file = bool(diagram.get("single_file")) and len(groups) == 1
+    file_total = int(diagram.get("file_total") or 0)
+    file_edges = [edge for edge in (diagram.get("file_edges") or []) if isinstance(edge, Mapping)]
     for group, nodes in _nodes_by_group(diagram):
         if groups and any(str(node.get("id") or "").startswith("pkg:") for node in nodes):
             for node in nodes:
@@ -166,10 +214,13 @@ def _render_layer_groups(diagram: Mapping, groups: list[Mapping], width: int) ->
             if not placed_files:
                 if single_file:
                     file_lines = _render_single_file_group(groups[0], width - 2)
+                    for file_line in file_lines:
+                        lines.append("  " + file_line)
                 else:
-                    file_lines = _render_internal_groups(groups, width - 2)
-                for file_line in file_lines:
-                    lines.append("  " + file_line)
+                    file_lines = _render_internal_groups(groups, width - 2, file_total)
+                    for file_line in file_lines:
+                        lines.append("  " + file_line)
+                    lines.extend(_render_file_edges(file_edges, width - 2, indent="  "))
                 placed_files = True
             continue
         _wrapped(lines, f"{group}（{len(nodes)}）", width)
@@ -182,7 +233,8 @@ def _render_layer_groups(diagram: Mapping, groups: list[Mapping], width: int) ->
         if single_file:
             lines += _render_single_file_group(groups[0], width)
         else:
-            lines += _render_internal_groups(groups, width)
+            lines += _render_internal_groups(groups, width, file_total)
+            lines += _render_file_edges(file_edges, width)
     return lines
 
 

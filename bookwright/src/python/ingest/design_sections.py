@@ -255,6 +255,7 @@ def evidence_context(
     excerpt_fn: Callable[[dict], str] | None = None,
     selected_files: set[str] | None = None,
     global_packages: Mapping | None = None,
+    path_total: int | None = None,
 ) -> dict:
     """Chapter evidence used by the synthesis prompt and the deterministic section."""
     clean = {str(name): info for name, info in (packages or {}).items() if isinstance(info, dict)}
@@ -353,7 +354,7 @@ def evidence_context(
         "scope": source_model.chapter_scope(clean),
         "units": units,
         "paths": paths,
-        "path_count": len(owned_paths),
+        "path_count": len(owned_paths) if path_total is None else max(0, int(path_total)),
         "inbound_paths": inbound_paths,
         "mechanisms": mechanisms,
         "mechanism_count": len(mechanisms),
@@ -396,6 +397,7 @@ def chapter_evidence(
     *,
     selected_files: set[str] | None = None,
     global_packages: Mapping | None = None,
+    path_total: int | None = None,
 ) -> dict:
     """Evidence context with the generation budgets for units and representative paths."""
     return evidence_context(
@@ -407,6 +409,7 @@ def chapter_evidence(
         excerpt_fn=excerpt_fn,
         selected_files=selected_files,
         global_packages=global_packages,
+        path_total=path_total,
     )
 
 
@@ -480,6 +483,7 @@ def chapter_evidence_for(
         excerpt_fn,
         selected_files=mechanism_facts.selected_unit_files(ctx.get("pkgs_sorted") or [], selectors),
         global_packages=_global_from_overview(ctx),
+        path_total=ctx.get("outline_path_count"),
     )
     selected_units = sorted(
         {s.split("@", 1)[1] for s in selectors if "@" in s and s.split("@", 1)[1]}
