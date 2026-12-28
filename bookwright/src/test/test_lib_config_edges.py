@@ -228,6 +228,24 @@ class SourceVersionTest(BookCase):
     def test_a_manifest_that_cannot_be_opened_reads_as_no_version(self):
         self.assertEqual(_book_versions._source_version_from(self.root, r"v(\d+)"), "")
 
+    def test_pom_root_resolves_against_the_tree_root_not_the_book_root(self):
+        tree = pathlib.Path(self.tmp.name, "container")
+        book = tree / "books" / "sample"
+        book.mkdir(parents=True)
+        (tree / "h2" / "src" / "main").mkdir(parents=True)
+        (tree / "h2" / "pom.xml").write_text(
+            "<project><version>2.6.269-SNAPSHOT</version></project>", encoding="utf-8"
+        )
+
+        class _Book(_book_versions.BookVersions):
+            def __init__(self):
+                self.root = str(book)
+                self.tree_root = str(tree)
+                self.sources = {"src_main": "h2/src/main", "pom_root": "h2/pom.xml"}
+                self._change_stamps = {}
+
+        self.assertEqual(_Book().source_version(), "2.6.269-SNAPSHOT")
+
 
 if __name__ == "__main__":
     unittest.main()
