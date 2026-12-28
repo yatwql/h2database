@@ -18,7 +18,7 @@
 
 ## 当前读数
 
-活动书 `boltdb-source-code-analysis` 确定性冒烟基准（`--generate none`，零付费）：`data/tmp/benchmarks/plan118-boltdb-det.json`，`book_score` 100.0/100、覆盖 100%、门禁 12/12。
+活动书 `boltdb-source-code-analysis` 最新读数：确定性冒烟 `book_score` 100.0/100、覆盖 100%、门禁 12/12；单章复评 recheck74 三评 68.0/71.6/74.7（均值 71.4，目标 ≥80 未达，`data/tmp/plan148-recheck74/reviews/`）。
 
 ## 当前语料
 
@@ -27,7 +27,7 @@
 
 ## 当前缺口
 
-- 固定语料的两次独立基准读数尚未全部录齐；长文/机制质量读数靠 `plan-145` 的失败样本与 `plan-148` 的复评校准。
+- 固定语料的两次独立基准读数尚未全部录齐；当前单章质量瓶颈为系统地图/图示信息增量、事实表可读性与非核心入口深度，继续由 `plan-152`/`plan-148` 收口并由复评校准。
 
 ## 验收
 
