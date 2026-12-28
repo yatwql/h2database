@@ -704,6 +704,52 @@ def assertion_field_motivation(evidence: Mapping) -> str:
     return "".join(sentences)
 
 
+def _initialization_match(
+    evidence: Mapping, copy_note_re: re.Pattern
+) -> tuple[Mapping, Mapping, Mapping, str, str] | None:
+    targets = [
+        *(row for row in evidence.get("core_mechanisms") or [] if isinstance(row, Mapping)),
+        *(row for row in evidence.get("mechanisms") or [] if isinstance(row, Mapping)),
+        *(row for row in evidence.get("source_notes") or [] if isinstance(row, Mapping)),
+    ]
+    for target in targets:
+        analysis = target.get("body_analysis")
+        if not isinstance(analysis, Mapping) or not analysis:
+            analysis = _analysis(target)
+        for row in _rows(analysis, "main") + _rows(analysis, "conditional"):
+            note = str(row.get("note") or "")
+            call = str(row.get("call") or "")
+            if call and copy_note_re.search(note):
+                return target, analysis, row, call, note
+    return None
+
+
+def _initialization_branch(
+    analysis: Mapping, choice: str, coordinates: list[str]
+) -> str:
+    branches = _rows(analysis, "conditional")
+    if not branches:
+        return choice
+    condition = " ".join(str(branches[0].get("condition") or "").split())
+    call_branch = str(branches[0].get("call") or "")
+    call_branch_anchor = str(branches[0].get("anchor") or "")
+    cond_anchor = ""
+    for site in _rows(analysis, "conditions"):
+        if " ".join(str(site.get("condition") or "").split()) == condition:
+            cond_anchor = str(site.get("anchor") or "")
+            break
+    if not condition or not call_branch:
+        return choice
+    coordinates.extend([cond_anchor, call_branch_anchor])
+    return (
+        choice
+        + f"；条件 `{condition}`"
+        + (f"（`{cond_anchor}`）" if cond_anchor else "")
+        + f"成立时才进入 `{call_branch}`"
+        + (f"（`{call_branch_anchor}`）" if call_branch_anchor else "")
+    )
+
+
 def initialization_motivation(evidence: Mapping) -> str:
     """A constructor/init step that copies mutable state into a private view."""
     copy_note_re = re.compile(
@@ -712,76 +758,46 @@ def initialization_motivation(evidence: Mapping) -> str:
         r"|changed by|writer.{0,40}(?:modif|affect)|复制.{0,60}(?:写者|修改|影响|读取|隔离)",
         re.I,
     )
-    for target in [
-        *(row for row in evidence.get("core_mechanisms") or [] if isinstance(row, Mapping)),
-        *(row for row in evidence.get("mechanisms") or [] if isinstance(row, Mapping)),
-        *(row for row in evidence.get("source_notes") or [] if isinstance(row, Mapping)),
-    ]:
-        analysis = target.get("body_analysis")
-        if not isinstance(analysis, Mapping) or not analysis:
-            analysis = _analysis(target)
-        for row in _rows(analysis, "main") + _rows(analysis, "conditional"):
-            note = str(row.get("note") or "")
-            call = str(row.get("call") or "")
-            if not call or not copy_note_re.search(note):
-                continue
-            entry = str(
-                target.get("symbol")
-                or target.get("method")
-                or target.get("entry")
-                or target.get("call")
-                or ""
-            )
-            entry_anchor = str(
-                target.get("anchor")
-                or target.get("entry_anchor")
-                or analysis.get("source_anchor")
-                or ""
-            )
-            call_anchor = str(row.get("anchor") or "")
-            note_anchor = str(row.get("note_anchor") or "")
-            quote = _first_sentence(note)
-            choice = (
-                f"`{entry}` 在 `{call}`"
-                + (f"（`{call_anchor}`）" if call_anchor else "")
-                + f"处复制状态（注释「{quote}」"
-                + (f"，`{note_anchor}`" if note_anchor else "")
-                + "）"
-            )
-            coordinates = [call_anchor, note_anchor, entry_anchor]
-            branches = _rows(analysis, "conditional")
-            if branches:
-                condition = " ".join(str(branches[0].get("condition") or "").split())
-                call_branch = str(branches[0].get("call") or "")
-                call_branch_anchor = str(branches[0].get("anchor") or "")
-                cond_anchor = ""
-                for site in _rows(analysis, "conditions"):
-                    if " ".join(str(site.get("condition") or "").split()) == condition:
-                        cond_anchor = str(site.get("anchor") or "")
-                        break
-                if condition and call_branch:
-                    choice += (
-                        f"；条件 `{condition}`"
-                        + (f"（`{cond_anchor}`）" if cond_anchor else "")
-                        + f"成立时才进入 `{call_branch}`"
-                        + (f"（`{call_branch_anchor}`）" if call_branch_anchor else "")
-                    )
-                    coordinates.extend([cond_anchor, call_branch_anchor])
-            return _design_choice_paragraph(
-                lead="初始化边界：",
-                problem="写者会继续修改其持有的可变状态，而已经打开的事务需要固定在打开时的快照上",
-                choice=choice,
-                invariant=(
-                    "复制出的副本让不同事务各自持有独立视图，写者之后的修改不会改动已打开事务看到的状态，"
-                    "已读事务的视图不受写者修改影响"
-                ),
-                consequence=(
-                    "若多个事务共享同一可变对象，写者后续修改会直接改写已打开事务看到的内容，"
-                    "快照隔离与已读事务的稳定性被破坏"
-                ),
-                coordinates=coordinates,
-            )
-    return ""
+    found = _initialization_match(evidence, copy_note_re)
+    if found is None:
+        return ""
+    target, analysis, row, call, note = found
+    entry = str(
+        target.get("symbol")
+        or target.get("method")
+        or target.get("entry")
+        or target.get("call")
+        or ""
+    )
+    entry_anchor = str(
+        target.get("anchor") or target.get("entry_anchor") or analysis.get("source_anchor") or ""
+    )
+    call_anchor = str(row.get("anchor") or "")
+    note_anchor = str(row.get("note_anchor") or "")
+    quote = _first_sentence(note)
+    choice = (
+        f"`{entry}` 在 `{call}`"
+        + (f"（`{call_anchor}`）" if call_anchor else "")
+        + f"处复制状态（注释「{quote}」"
+        + (f"，`{note_anchor}`" if note_anchor else "")
+        + "）"
+    )
+    coordinates = [call_anchor, note_anchor, entry_anchor]
+    choice = _initialization_branch(analysis, choice, coordinates)
+    return _design_choice_paragraph(
+        lead="初始化边界：",
+        problem="写者会继续修改其持有的可变状态，而已经打开的事务需要固定在打开时的快照上",
+        choice=choice,
+        invariant=(
+            "复制出的副本让不同事务各自持有独立视图，写者之后的修改不会改动已打开事务看到的状态，"
+            "已读事务的视图不受写者修改影响"
+        ),
+        consequence=(
+            "若多个事务共享同一可变对象，写者后续修改会直接改写已打开事务看到的内容，"
+            "快照隔离与已读事务的稳定性被破坏"
+        ),
+        coordinates=coordinates,
+    )
 
 
 _FACT_SECTIONS = {

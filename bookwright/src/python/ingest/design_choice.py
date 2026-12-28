@@ -35,21 +35,7 @@ def _design_choice_paragraph(
 
 
 
-def lock_release_motivation(evidence: Mapping) -> str:
-    """Lock releases in close paths and the blocking consequence of missing them."""
-    from ingest import design_rationale as _r
-
-    releases: list[tuple[str, Mapping]] = []
-    for name, _item, analysis in _r._evidence_analyses(evidence):
-        for key in ("main", "conditional"):
-            for row in _r._rows(analysis, key):
-                call = str(row.get("call") or "")
-                low = call.lower()
-                if "unlock" not in low or "lock" not in low:
-                    continue
-                releases.append((name, row))
-    if not releases:
-        return ""
+def _lock_quotes(_r, evidence: Mapping) -> list[tuple[str, str]]:
     quotes: list[tuple[str, str]] = []
     raw_re = re.compile(
         r"block|deadlock|re-?mmap|remap|mmap.{0,40}(?:resize|grow|remap)|阻塞|重映射",
@@ -72,6 +58,25 @@ def lock_release_motivation(evidence: Mapping) -> str:
             anchor = f"{rel}:{base + index}" if rel and base > 0 else ""
             quotes.append((text, anchor))
             break
+    return quotes
+
+
+def lock_release_motivation(evidence: Mapping) -> str:
+    """Lock releases in close paths and the blocking consequence of missing them."""
+    from ingest import design_rationale as _r
+
+    releases: list[tuple[str, Mapping]] = []
+    for name, _item, analysis in _r._evidence_analyses(evidence):
+        for key in ("main", "conditional"):
+            for row in _r._rows(analysis, key):
+                call = str(row.get("call") or "")
+                low = call.lower()
+                if "unlock" not in low or "lock" not in low:
+                    continue
+                releases.append((name, row))
+    if not releases:
+        return ""
+    quotes = _lock_quotes(_r, evidence)
     bits: list[str] = []
     coordinates: list[str] = []
     seen: set[tuple[str, str]] = set()

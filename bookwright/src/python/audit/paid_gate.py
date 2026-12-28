@@ -144,6 +144,29 @@ def _budget(budget_path: str, ledger_path: str, missing: list[str]) -> dict:
     return report
 
 
+def _prior_checks(round_no: int, prior_path: str, missing: list[str]) -> tuple[dict, bool]:
+    checks: dict = {"checked": False, "problems": []}
+    if round_no != 2:
+        return checks, False
+    checks["checked"] = True
+    if not prior_path:
+        checks["problems"] = ["round 2 requires --prior <round-1-report.json>"]
+    elif not os.path.isfile(prior_path):
+        checks["problems"] = [f"prior report not found: {prior_path}"]
+    else:
+        try:
+            prior = json.loads(_fsutil.read_text(prior_path))
+        except (OSError, ValueError) as exc:
+            checks["problems"] = [f"invalid prior report: {exc}"]
+        else:
+            checks["path"] = prior_path
+            checks["problems"] = _prior_problems(prior)
+    if not checks["problems"]:
+        return checks, False
+    missing.extend(checks["problems"])
+    return checks, True
+
+
 def evaluate(
     round_no: int = 1,
     prior_path: str = "",
@@ -171,24 +194,9 @@ def evaluate(
     budget = _budget(budget_path, ledger_path, missing)
     if missing:
         allowed = False
-    prior_checks: dict = {"checked": False, "problems": []}
-    if round_no == 2:
-        prior_checks["checked"] = True
-        if not prior_path:
-            prior_checks["problems"] = ["round 2 requires --prior <round-1-report.json>"]
-        elif not os.path.isfile(prior_path):
-            prior_checks["problems"] = [f"prior report not found: {prior_path}"]
-        else:
-            try:
-                prior = json.loads(_fsutil.read_text(prior_path))
-            except (OSError, ValueError) as exc:
-                prior_checks["problems"] = [f"invalid prior report: {exc}"]
-            else:
-                prior_checks["path"] = prior_path
-                prior_checks["problems"] = _prior_problems(prior)
-        if prior_checks["problems"]:
-            allowed = False
-            missing.extend(prior_checks["problems"])
+    prior_checks, prior_blocked = _prior_checks(round_no, prior_path, missing)
+    if prior_blocked:
+        allowed = False
     return {
         "status": "ok",
         "tool_version": TOOL_VERSION,

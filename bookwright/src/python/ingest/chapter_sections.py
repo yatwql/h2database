@@ -582,6 +582,47 @@ def _checklist_entries(cn: int, ctx: dict, internal: dict, external: dict) -> li
     return items
 
 
+def _append_checklist_entries(
+    entries: list[_ChecklistItem],
+    ctx: dict, failures: list, invariants: list, api_ref: str, types_ref: str,
+) -> list[_ChecklistItem]:
+    for unit in _unit_rows(ctx["top_info"]):
+        name = str(unit.get("name") or "")
+        if not name:
+            continue
+        anchor = _top_unit_anchor(unit) or "声明位置"
+        apis = [str(item) for item in (unit.get("api") or []) if str(item)]
+        if apis:
+            text = (
+                f"在 `{name}`（{anchor}）的入口 `{apis[0]}` 处，对照 {api_ref} 的入口"
+                "坐标表写出它的源码坐标，并指出它是否改变状态。"
+            )
+            entries.append(_check_item(text, _evidence_key("api", (anchor,))))
+        else:
+            text = (
+                f"在 `{name}`（{anchor}）的声明处，对照 {types_ref} 类型表"
+                "说明它公开方法列为 0 的职责边界。"
+            )
+            entries.append(_check_item(text, _evidence_key("unit", (anchor,))))
+    for failure in failures:
+        coord = _fact_coord(failure) if isinstance(failure, dict) else ""
+        if coord:
+            text = (
+                f"在 `{coord}` 处对照 {api_ref} 的失败路径表核对失败入口的触发条件，"
+                "并指出它由哪个入口传播、返回什么错误。"
+            )
+            entries.append(_check_item(text, _evidence_key("failure", (coord,))))
+    for invariant in invariants:
+        coord = _fact_coord(invariant) if isinstance(invariant, dict) else ""
+        if coord:
+            text = (
+                f"在 `{coord}` 处对照 {api_ref} 的不变量表核对原文与维持它的入口，"
+                "并说明破坏后会走哪条分支。"
+            )
+            entries.append(_check_item(text, _evidence_key("invariant", (coord,))))
+    return entries
+
+
 def _checklist_items(
     cn: int,
     ctx: dict,
@@ -618,41 +659,9 @@ def _checklist_items(
         known_text.add(item.text)
         known_keys.extend(item.dedupe_keys)
 
-    entries = list(ordered)
-    for unit in _unit_rows(ctx["top_info"]):
-        name = str(unit.get("name") or "")
-        if not name:
-            continue
-        anchor = _top_unit_anchor(unit) or "声明位置"
-        apis = [str(item) for item in (unit.get("api") or []) if str(item)]
-        if apis:
-            text = (
-                f"在 `{name}`（{anchor}）的入口 `{apis[0]}` 处，对照 {api_ref} 的入口"
-                "坐标表写出它的源码坐标，并指出它是否改变状态。"
-            )
-            entries.append(_check_item(text, _evidence_key("api", (anchor,))))
-        else:
-            text = (
-                f"在 `{name}`（{anchor}）的声明处，对照 {types_ref} 类型表"
-                "说明它公开方法列为 0 的职责边界。"
-            )
-            entries.append(_check_item(text, _evidence_key("unit", (anchor,))))
-    for failure in failures:
-        coord = _fact_coord(failure) if isinstance(failure, dict) else ""
-        if coord:
-            text = (
-                f"在 `{coord}` 处对照 {api_ref} 的失败路径表核对失败入口的触发条件，"
-                "并指出它由哪个入口传播、返回什么错误。"
-            )
-            entries.append(_check_item(text, _evidence_key("failure", (coord,))))
-    for invariant in invariants:
-        coord = _fact_coord(invariant) if isinstance(invariant, dict) else ""
-        if coord:
-            text = (
-                f"在 `{coord}` 处对照 {api_ref} 的不变量表核对原文与维持它的入口，"
-                "并说明破坏后会走哪条分支。"
-            )
-            entries.append(_check_item(text, _evidence_key("invariant", (coord,))))
+    entries = _append_checklist_entries(
+        list(ordered), ctx, failures, invariants, api_ref, types_ref
+    )
     for item in entries:
         if len(selected) >= requested:
             break

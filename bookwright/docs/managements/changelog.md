@@ -9,6 +9,7 @@
 
 ## [0.10-dev]
 
+- **超长函数棘轮回归修复**：拆分 `paid_gate.py`、`chapter_sections.py`、`design_behavior.py`、`design_causal.py`、`design_choice.py`、`design_rationale.py` 的超长函数至阈值内，恢复 `file_length` 基线棘轮。
 - **文档口径与结构对齐**：testplan、requirements、technical、benchmark-rubric、folder、DESIGN-TUI、archive/README 与各手册按代码实际行为校正；拆分超长模块并同步文件夹地图与基线；台账与计划状态更新为最新。
 
 ## 归档

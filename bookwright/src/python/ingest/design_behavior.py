@@ -214,17 +214,7 @@ def assignment_batch_summary(changes: Sequence[Mapping]) -> dict | None:
         )
         if value != expected:
             return None
-    anchors = [str(row.get("anchor") or "") for row in rows if str(row.get("anchor") or "")]
-    coord = ""
-    if anchors:
-        first_rel, _, first_line = anchors[0].rpartition(":")
-        last_rel, _, last_line = anchors[-1].rpartition(":")
-        if first_line.isdigit() and last_line.isdigit() and first_rel == last_rel:
-            coord = (
-                f"{first_rel}:{first_line}-{last_line}" if first_line != last_line else anchors[0]
-            )
-        else:
-            coord = anchors[0]
+    coord = _batch_coord(rows)
     pattern = f"{prefixes[0]}.{_FIELD_PLACEHOLDER} {operator}"
     if template:
         pattern += f" {template}"
@@ -235,6 +225,17 @@ def assignment_batch_summary(changes: Sequence[Mapping]) -> dict | None:
         "pattern": pattern,
         "verb": _assignment_verb(operator, template),
     }
+
+
+def _batch_coord(rows: Sequence[Mapping]) -> str:
+    anchors = [str(row.get("anchor") or "") for row in rows if str(row.get("anchor") or "")]
+    if not anchors:
+        return ""
+    first_rel, _, first_line = anchors[0].rpartition(":")
+    last_rel, _, last_line = anchors[-1].rpartition(":")
+    if first_line.isdigit() and last_line.isdigit() and first_rel == last_rel:
+        return f"{first_rel}:{first_line}-{last_line}" if first_line != last_line else anchors[0]
+    return anchors[0]
 
 
 def assignment_batch_text(summary: Mapping) -> str:

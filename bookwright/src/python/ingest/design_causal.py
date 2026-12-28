@@ -10,7 +10,7 @@ a reason the source does not state.
 from __future__ import annotations
 
 import re
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 
 from ingest.design_rationale import (
     _analysis,
@@ -55,9 +55,7 @@ def _span_anchor(start: str, end: str) -> str:
     return f"`{end}`" if end else ""
 
 
-def commit_order_reason(item: Mapping) -> str:
-    """Why the data-write phase runs before the meta-write phase, from the code order."""
-    analysis = _analysis(item)
+def _write_meta_rows(analysis: Mapping) -> tuple[list[Mapping], list[Mapping], str]:
     main = [
         row
         for row in _rows(analysis, "main")
@@ -80,6 +78,13 @@ def commit_order_reason(item: Mapping) -> str:
             re.I,
         )
     ]
+    return writes, metas, meta_word
+
+
+def commit_order_reason(item: Mapping) -> str:
+    """Why the data-write phase runs before the meta-write phase, from the code order."""
+    analysis = _analysis(item)
+    writes, metas, meta_word = _write_meta_rows(analysis)
     if not writes or not metas:
         return ""
     write_row, meta_row = writes[-1], metas[0]
@@ -259,6 +264,50 @@ def meta_page_rotation_note(evidence: Mapping) -> str:
     )
 
 
+def _find_close_callback(
+    analysis: Mapping, close_re: re.Pattern, callback_re: re.Pattern
+) -> tuple[Mapping, tuple[Mapping, str, str]] | None:
+    main = sorted(_rows(analysis, "main"), key=lambda row: _anchor_line(row.get("anchor"))[1])
+    close_rows = [row for row in main if close_re.search(str(row.get("call") or ""))]
+    if not close_rows:
+        all_rows = sorted(
+            [*_rows(analysis, "main"), *_rows(analysis, "conditional")],
+            key=lambda row: _anchor_line(row.get("anchor"))[1],
+        )
+        close_rows = [row for row in all_rows if close_re.search(str(row.get("call") or ""))]
+    if not close_rows:
+        return None
+    close_row = close_rows[-1]
+    close_line = _anchor_line(close_row.get("anchor"))[1]
+    callbacks: list[tuple[Mapping, str, str]] = []
+    for row in _rows(analysis, "conditional"):
+        if not row.get("loop") and not re.match(r"\s*for\b", str(row.get("condition") or "")):
+            continue
+        line = _anchor_line(row.get("anchor"))[1]
+        if close_line > 0 and line > 0 and line <= close_line:
+            continue
+        condition = " ".join(str(row.get("condition") or "").split())
+        note = str(row.get("note") or "")
+        signal = f"{condition} {note} {row.get('call') or ''}"
+        locks_removed = bool(
+            re.search(r"locks? (?:have been|has been|were|are) removed|after .*close", note, re.I)
+        )
+        if not callback_re.search(signal) and not locks_removed:
+            continue
+        callbacks.append((row, condition, note))
+    if not callbacks:
+        for row in _rows(analysis, "loops"):
+            condition = " ".join(str(row.get("condition") or "").split())
+            line = _anchor_line(row.get("anchor"))[1]
+            if close_line > 0 and line > 0 and line <= close_line:
+                continue
+            if callback_re.search(condition):
+                callbacks.append((row, condition, str(row.get("note") or "")))
+    if not callbacks:
+        return None
+    return close_row, callbacks[0]
+
+
 def close_callback_note(evidence: Mapping) -> str:
     """Commit-style callbacks that run only after the close step releases its locks."""
     close_re = re.compile(r"(?:^|[._])(?:close|cleanup|finalize|finish|release|teardown)$", re.I)
@@ -267,47 +316,10 @@ def close_callback_note(evidence: Mapping) -> str:
         re.I,
     )
     for name, _item, analysis in _evidence_analyses(evidence):
-        main = sorted(_rows(analysis, "main"), key=lambda row: _anchor_line(row.get("anchor"))[1])
-        close_rows = [row for row in main if close_re.search(str(row.get("call") or ""))]
-        if not close_rows:
-            all_rows = sorted(
-                [*_rows(analysis, "main"), *_rows(analysis, "conditional")],
-                key=lambda row: _anchor_line(row.get("anchor"))[1],
-            )
-            close_rows = [row for row in all_rows if close_re.search(str(row.get("call") or ""))]
-        if not close_rows:
+        found = _find_close_callback(analysis, close_re, callback_re)
+        if found is None:
             continue
-        close_row = close_rows[-1]
-        close_line = _anchor_line(close_row.get("anchor"))[1]
-        callbacks: list[tuple[Mapping, str, str]] = []
-        for row in _rows(analysis, "conditional"):
-            if not row.get("loop") and not re.match(r"\s*for\b", str(row.get("condition") or "")):
-                continue
-            line = _anchor_line(row.get("anchor"))[1]
-            if close_line > 0 and line > 0 and line <= close_line:
-                continue
-            condition = " ".join(str(row.get("condition") or "").split())
-            note = str(row.get("note") or "")
-            signal = f"{condition} {note} {row.get('call') or ''}"
-            locks_removed = bool(
-                re.search(
-                    r"locks? (?:have been|has been|were|are) removed|after .*close", note, re.I
-                )
-            )
-            if not callback_re.search(signal) and not locks_removed:
-                continue
-            callbacks.append((row, condition, note))
-        if not callbacks:
-            for row in _rows(analysis, "loops"):
-                condition = " ".join(str(row.get("condition") or "").split())
-                line = _anchor_line(row.get("anchor"))[1]
-                if close_line > 0 and line > 0 and line <= close_line:
-                    continue
-                if callback_re.search(condition):
-                    callbacks.append((row, condition, str(row.get("note") or "")))
-        if not callbacks:
-            continue
-        cb_row, cb_condition, cb_note = callbacks[0]
+        close_row, (cb_row, cb_condition, cb_note) = found
         close_call = str(close_row.get("call") or "")
         close_anchor = str(close_row.get("anchor") or "")
         close_note = _first_sentence(close_row.get("note"))
@@ -345,15 +357,11 @@ def close_callback_note(evidence: Mapping) -> str:
     return ""
 
 
-def concurrency_contract_note(evidence: Mapping) -> str:
-    """Channel-returning API and its caller contract, from signatures and call sites."""
+def _concurrency_producer(evidence: Mapping) -> tuple[Mapping, str, str] | None:
     evidence_rows = [
         *(row for row in (evidence.get("core_mechanisms") or []) if isinstance(row, Mapping)),
         *(row for row in (evidence.get("source_notes") or []) if isinstance(row, Mapping)),
     ]
-    producer = None
-    producer_body = ""
-    spawn = ""
     for row in evidence_rows:
         body = str(row.get("entry_body") or row.get("body") or "")
         first = body.splitlines()[0] if body else ""
@@ -362,10 +370,16 @@ def concurrency_contract_note(evidence: Mapping) -> str:
         match = re.search(r"\bgo\s+([A-Za-z_][\w.]*)\s*\(", body)
         if not match:
             continue
-        producer, producer_body, spawn = row, body, match.group(1)
-        break
-    if producer is None:
+        return row, body, match.group(1)
+    return None
+
+
+def concurrency_contract_note(evidence: Mapping) -> str:
+    """Channel-returning API and its caller contract, from signatures and call sites."""
+    found = _concurrency_producer(evidence)
+    if found is None:
         return ""
+    producer, producer_body, spawn = found
     symbol = str(producer.get("symbol") or producer.get("call") or "")
     short = symbol.rsplit(".", 1)[-1]
     anchor = str(producer.get("anchor") or "")
@@ -383,7 +397,10 @@ def concurrency_contract_note(evidence: Mapping) -> str:
         for row in (evidence.get("mechanisms") or [])
         if isinstance(row, Mapping) and row is not producer
     ]
-    consumes = ""
+    return sentence + _consumer_contract(consumers, short)
+
+
+def _consumer_contract(consumers: Sequence[Mapping], short: str) -> str:
     for consumer in consumers:
         analysis = _analysis(consumer)
         body = str(consumer.get("entry_body") or consumer.get("body") or "")
@@ -409,11 +426,9 @@ def concurrency_contract_note(evidence: Mapping) -> str:
             if not body or "<-" not in body:
                 continue
             entry = str(consumer.get("entry") or consumer.get("symbol") or "")
-            cond_text = (
-                f"条件 `{condition}`" + (f"（`{cond_anchor}`）" if cond_anchor else "") + " 成立时"
-                if condition
-                else ""
-            )
+            cond_text = ""
+            if condition:
+                cond_text = f"条件 `{condition}`" + (f"（`{cond_anchor}`）" if cond_anchor else "") + " 成立时"
             contradiction = bool(
                 note and _comment_claims_first_only(note) and _collects_all_errors(body)
             )
@@ -439,12 +454,9 @@ def concurrency_contract_note(evidence: Mapping) -> str:
                     else "有错时终止提交"
                 )
                 note_text = f"；注释写明「{note}」" if note else ""
-            consumes = (
+            return (
                 f"`{entry}` 在{cond_text}从该 channel 逐条读取错误直到 channel 关闭，并在{tail}"
                 + note_text
                 + "。"
             )
-            break
-        if consumes:
-            break
-    return sentence + consumes
+    return ""
