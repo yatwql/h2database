@@ -312,9 +312,6 @@
 
 | # | 项 | 验收 |
 | --- | --- | --- |
-| plan-142 | 机制段模型重写与单章生成架构（`docs/plan/llm-mechanism-rewrite/`） | 已落地：单章运行零拒收、12/12 门禁、作用域干净；最新单章复评 recheck74 均值 71.4 高于 64.2 基线 |
-| plan-143 | 单章试点验证协议与评审包自包含（`docs/plan/single-chapter-pilot-protocol/`） | 已落地：通用评审包与 sha256 输入清单、单章/整书两级口径与评分表可用，测试通过 |
-| plan-144 | 受控单章运行与批次预算治理（`docs/plan/controlled-run-governance/`） | 已落地：`controlled_run` 离线门禁→单章运行→12/12→评审包/报告/账目，预算与作用域测试通过 |
 
 ## 归档
 - [`archived_plan.0.1.md`](../archive/v0.1/archived_plan.0.1.md) — 0.1

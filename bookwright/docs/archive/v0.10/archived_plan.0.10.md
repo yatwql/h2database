@@ -1,5 +1,5 @@
 > 涵盖版本：0.10
-> 归档时间：2026-12-24
+> 归档时间：2026-12-28
 ### 本版本已完成（0.10）
 
 | # | 项 | 验收 |
@@ -52,3 +52,6 @@
 | plan-147 | 单章纵向切片验收（一次授权付费） | 已完成（`docs/plan/single-chapter-slice/`）：slice6 一次运行 21 次调用、55,028 token、1.139 元、零未解决拒收、12/12 门禁、仅改目标章、零作用域泄漏、完整评审包；账目见 `data/tmp/plan147-slice6/`。 |
 | plan-150 | 统一生成契约与有界修复层 | 已完成（`docs/plan/system-contract-layer/`）：契约优先级、任务 facts 引用、提示词必含事实前缀、一次有界修复与最终拒收统计统一落地；长文契约 max_chars=4000 避免截断；回归测试通过。 |
 | plan-151 | 真实响应黄金语料与离线验收闸门 | 已完成（`docs/plan/real-response-golden/`）：`lib/_llm_golden.py` 冻结接受/拒收形状，`paid_gate` 付费前强制校验，回归测试齐全。 |
+| plan-142 | 机制段模型重写与单章生成架构（`docs/plan/llm-mechanism-rewrite/`） | 已落地：单章运行零拒收、12/12 门禁、作用域干净；最新单章复评 recheck74 均值 71.4 高于 64.2 基线 |
+| plan-143 | 单章试点验证协议与评审包自包含（`docs/plan/single-chapter-pilot-protocol/`） | 已落地：通用评审包与 sha256 输入清单、单章/整书两级口径与评分表可用，测试通过 |
+| plan-144 | 受控单章运行与批次预算治理（`docs/plan/controlled-run-governance/`） | 已落地：`controlled_run` 离线门禁→单章运行→12/12→评审包/报告/账目，预算与作用域测试通过 |

@@ -16,7 +16,7 @@
 
 ## 单章测量复核与基线
 
-- 自包含单章评审包与两级验收口径见 `docs/managements/benchmark-rubric.md` §1.2、§5 与 `docs/plan/single-chapter-pilot-protocol/README.md`；生成命令为 `audit/review_packet.py --chapter <章节文件>`（目标章 + 书末术语表 + 被引用章节快照 + 书级目录 + 坐标源码快照，隔离基准报告/自动分/他评）。
+- 自包含单章评审包与两级验收口径见 `docs/managements/benchmark-rubric.md` §1.2、§5 与 `docs/archive/v0.10/single-chapter-pilot-protocol/README.md`；生成命令为 `audit/review_packet.py --chapter <章节文件>`（目标章 + 书末术语表 + 被引用章节快照 + 书级目录 + 坐标源码快照，隔离基准报告/自动分/他评）。
 - 单章可比基线为 64.2/100（整书双盲 63.2/100 与 65.3/100 的七维加权均分 61.0/95 折算）。
 - 复核区分：测量偏差（缺术语表、缺被引用章节、缺书级地图、整书覆盖口径混用）由自包含单章包与 §5.3 维度边界消除；真实缺陷见本项当前剩余与 `review-findings.md`。
 
