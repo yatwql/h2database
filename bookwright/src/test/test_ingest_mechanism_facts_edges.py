@@ -743,6 +743,36 @@ class MechanismFactContractRegressionTest(unittest.TestCase):
         stripped = paragraph.replace("节选 4/6 步", "").replace("节选 3/5 项写入", "")
         self.assertGreaterEqual(defects.truncated_facts_without_omission(stripped), 1)
 
+    def test_truncated_fact_pointers_are_mechanism_specific_and_not_template_repeated(self):
+        dossier = importlib.import_module("ingest.mechanism_dossier")
+        fallbacks = importlib.import_module("ingest.design_fallbacks")
+        body = (
+            "func (s *Store) run() {\n"
+            "  if s.a { s.x() }\n  if s.b { s.y() }\n  if s.c { s.z() }\n"
+            "  s.one()\n  s.two()\n  s.three()\n  s.four()\n  s.five()\n  s.six()\n"
+            "  s.a1 = 1\n  s.a2 = 2\n  s.a3 = 3\n  s.a4 = 4\n  s.a5 = 5\n"
+            "}\n"
+        )
+        analyses = [
+            ("Store.run", "store.go:10"),
+            ("Store.flush", "store.go:30"),
+        ]
+        paragraphs = [
+            fallbacks.body_step_paragraph(
+                dossier.analyze_body(body, anchor, limit=12, change_limit=12),
+                label=label,
+                anchor=anchor,
+            )
+            for label, anchor in analyses
+        ]
+        combined = "\n\n".join(paragraphs)
+        self.assertNotIn("完整见下表", combined)
+        for _label, anchor in analyses:
+            self.assertIn(f"核心机制事实表 `{anchor}` 行", combined)
+        for paragraph in paragraphs:
+            self.assertEqual(paragraph.count("核心机制事实表"), 1)
+            self.assertIn("节选 ", paragraph)
+
     def test_main_step_count_and_phase_count_share_one_source_with_conditional_label(self):
         rationale = importlib.import_module("ingest.design_rationale")
         defects = importlib.import_module("lib.chapter_defects")

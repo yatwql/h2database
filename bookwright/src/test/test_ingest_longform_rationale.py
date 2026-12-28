@@ -72,6 +72,40 @@ class RationaleBulletTest(unittest.TestCase):
         self.assertIn("**失效后果**：共 1 条", joined)
         self.assertNotIn("设计取舍", joined)
 
+    def test_risk_and_tradeoff_bullets_do_not_repeat_pointer_or_template_clause(self):
+        from ingest import design_bullets, reference_brief
+        from lib import chapter_defects
+
+        evidence = {
+            "chapter": 3,
+            "invariants": [
+                {"anchor": "store.go:10", "text": "pages must flush before header"},
+                {"anchor": "store.go:11", "text": "transaction must end"},
+            ],
+            "failures": [
+                {"anchor": "store.go:20", "reason": "flush failed", "type": "error"},
+            ],
+        }
+        overview = reference_brief._overview_risks(
+            [
+                {
+                    "kind": "invariant",
+                    "anchor": "store.go:10",
+                    "text": "pages must flush before header",
+                },
+                {"kind": "failure", "anchor": "store.go:20", "text": "flush failed"},
+            ],
+            chapter=3,
+        )
+        risk = "\n".join(design_bullets._risk_bullets(evidence))
+        tradeoff = "\n".join(design_bullets._tradeoff_bullets(evidence))
+        combined = "\n".join([overview, risk, tradeoff])
+        self.assertEqual(chapter_defects.repeated_pointer_clauses(combined), 0)
+        self.assertNotIn("原文见 §", combined)
+        self.assertIn("store.go:10", risk)
+        self.assertIn("store.go:10", tradeoff)
+        self.assertIn("§3.8.6", tradeoff)
+
 
 class DraftCoordinateTrimTest(unittest.TestCase):
     def test_an_overview_draft_keeps_only_the_budgeted_coordinate_groups(self):
