@@ -104,7 +104,8 @@
     "max_repeated_fact_sentences_per_chapter": 18,
     "min_public_entry_coverage_pct": 11,
     "max_dangling_pointers": 2,
-    "max_duplicate_diagrams_per_chapter": 0
+    "max_duplicate_diagrams_per_chapter": 0,
+    "min_fact_sentence_chars": 12
   },
   "generation": {
     "max_packages_per_table": 12,
@@ -115,9 +116,23 @@
     "max_walkthrough_units": 6,
     "max_flow_paths": 8,
     "max_mechanism_overviews": 3,
-    "max_section_excerpts": 1
+    "max_section_excerpts": 1,
+    "max_data_structures": 8,
+    "max_mechanism_dossiers": 5,
+    "max_excerpt_lines": 16
   },
-  "thresholds": {},
+  "thresholds": {
+    "exercises_min_total": 50,
+    "index_total_min": 120,
+    "index_per_chapter_min": 5,
+    "index_main_min": 150,
+    "index_sub_min": 50,
+    "index_see_also_min": 30,
+    "glossary_min_entries": 60,
+    "exercises_min_per_chapter": 3,
+    "chapters_min_cross_refs": 2,
+    "ledger_growth": 10
+  },
   "prose": {
     "avg_sentence_good": 28,
     "avg_sentence_bad": 45,

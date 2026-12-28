@@ -7,13 +7,12 @@
 > - 解释索引条件评估与表达式优化各自解决什么问题
 > - 描述 R-Tree 在多维范围查询中的适用条件
 > - 概括递归下降解析器把 SQL 文本转成语法树的三个阶段
->
 
 ## 6.16 查询优化连接顺序
 
 ### 6.8.1 核心描述
 
-多表 JOIN 时，表的访问顺序直接影响查询性能（差异可达多个数量级）。H2 的 `Optimizer` 实现了三层策略。根据表数量自动选择最合适的算法，确保优化时间不会超过查询执行时间本身。关于 H2 优化器的完整框架详见第8章《查询优化器深度解读》。
+多表 JOIN 时，表的访问顺序直接影响查询性能（差异可达多个数量级）。H2 第4章的 `Optimizer` 实现了三层策略。根据表数量自动选择最合适的算法，确保优化时间不会超过查询执行时间本身。关于 H2 优化器的完整框架详见第8章《查询优化器深度解读》。
 
 **优化问题的本质：**
 
@@ -193,26 +192,7 @@
 
 策略只由表数量决定：1 张表直接试、不超过 7 张全排列、再多就用贪心加遗传。
 
-策略的选择只取决于表数量，`calculateBestPlan()` 是这一判断的入口：
-
-```java
-// Optimizer.java:78-92
-    private void calculateBestPlan(boolean isSelectCommand) {
-        cost = -1;
-        if (filters.length == 1) {
-            testPlan(filters, isSelectCommand);
-        } else {
-            startNs = System.nanoTime();
-            if (filters.length <= MAX_BRUTE_FORCE_FILTERS) {
-                calculateBruteForceAll(isSelectCommand);
-            } else {
-                calculateBruteForceSome(isSelectCommand);
-                random = new Random(0);
-                calculateGenetic(isSelectCommand);
-            }
-        }
-    }
-```
+策略的选择只取决于表数量，`calculateBestPlan()` 的判定逻辑见 §6.8.1。
 
 `MAX_BRUTE_FORCE_FILTERS` 以下是全排列。以上先暴力部分再贪心补全，最后再用遗传算法搜一轮。如图 6-68 所示。
 
@@ -438,7 +418,7 @@ Optimizer.calculateBestPlan() 决策树：
   Permutations 使用 next() 方法按字典序生成所有排列
   采用经典算法：从右向左找第一个降序对，交换并反转后缀
 
-**排列枚举的剪枝优化：**
+**排列枚举的剪枝优化**：通过 cost 提前终止无效排列，降低全排列枚举开销。
 
 **图 6-70: 暴力枚举排列示意图**
 
@@ -928,7 +908,7 @@ Optimizer.calculateBestPlan() 决策树：
 
 | 文件 | 类/方法 | 行号 | 职责 |
 |------|---------|------|------|
-| `command/query/Optimizer.java` | `Optimizer` | 21-266 | 优化器主类 |
+| `command/query/Optimizer.java` | `Optimizer`（第4章） | 21-266 | 优化器主类 |
 | `command/query/Optimizer.java` | `calculateBestPlan()` | 78-92 | 入口，分派到三个策略 |
 | `command/query/Optimizer.java` | `calculateBruteForceAll()` | 107-113 | 暴力枚举所有排列 |
 | `command/query/Optimizer.java` | `calculateBruteForceSome()` | 115-151 | 混合策略 |
@@ -3759,3 +3739,8 @@ H2 手工编写的递归下降解析器与 ANTLR 生成解析器在设计哲学�
 - 本书第8章《查询优化器深度解读》 — 代价估算和 Join 顺序优化的详细分析
 - 论文: Guttman, "R-Trees: A Dynamic Index Structure for Spatial Searching" (1984)
 
+<!-- type-index:start -->
+本章公开类型的源码范围索引：
+
+- `org.h2.index`：`Cursor`（`Cursor.java:20-73`）、`DualIndex`（`DualIndex.java:21-79`）、`Index`（`Index.java:40-883`）、`IndexCondition`（`IndexCondition.java:43-717`）、`IndexCursor`（`IndexCursor.java:33-526`）、`IndexSort`（`IndexSort.java:11-105`）、`IndexType`（`IndexType.java:15-236`）、`LinkedCursor`（`LinkedCursor.java:21-96`）、`LinkedIndex`（`LinkedIndex.java:32-329`）、`MetaCursor`（`MetaCursor.java:17-65`）、`MetaIndex`（`MetaIndex.java:24-175`）、`QueryExpressionCursor`（`QueryExpressionCursor.java:19-105`）、`QueryExpressionIndex`（`QueryExpressionIndex.java:21-113`）、`RangeIndex`（`RangeIndex.java:25-134`）、`RecursiveIndex`（`RecursiveIndex.java:30-150`）、`RegularQueryExpressionIndex`（`RegularQueryExpressionIndex.java:28-251`）、`SingleRowCursor`（`SingleRowCursor.java:15-74`）、`SpatialIndex`（`SpatialIndex.java:15-47`）、`VirtualConstructedTableIndex`（`VirtualConstructedTableIndex.java:22-89`）、`VirtualTableIndex`（`VirtualTableIndex.java:17-85`）
+<!-- type-index:end -->

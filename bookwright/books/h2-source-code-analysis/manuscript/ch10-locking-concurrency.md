@@ -15,10 +15,10 @@ H2 Database 的 MVStore 引擎实现了多层次的并发控制机制：表级�
 
 | 包 | 文件数 | 行数 | 职责 |
 | --- | --- | --- | --- |
-| `org.h2.util` | 49 | 14,457 | Internal utility classes. |
-| `org.h2.util.geometry` | 6 | 2,893 | Internal utility classes for GEOMETRY data type. |
-| `org.h2.store` | 18 | 2,723 | Storage abstractions and helper classes. |
-| `org.h2.util.json` | 20 | 2,234 | Internal utility classes for JSON data type. |
+| `org.h2.util` | 49 | 14,408 | Internal utility classes. |
+| `org.h2.util.geometry` | 6 | 2,887 | Internal utility classes for GEOMETRY data type. |
+| `org.h2.store` | 18 | 2,707 | Storage abstractions and helper classes. |
+| `org.h2.util.json` | 20 | 2,214 | Internal utility classes for JSON data type. |
 <!-- /generated -->
 
 ## 10.1 MVTable 表级锁
@@ -318,30 +318,31 @@ unlock() 先还清自己那一份，再问「还有人在等吗」
 
 <!-- generated:paths -->
 
-本章主责包中，从记录到的入口方法出发能沿本仓代码走通的调用链 165 条（按跳数降序，下表取 20 条）。
+本章源码清单共记录 248 条可解析路径：按入口→落点去重并剔除异常工厂与纯工具类终点后保留 140 条（剔除 108 条，含重复组合）；下表按跳数降序列出 20 条，另有 120 条未列。第10章按跳数降序下表最多列出 20 行，
+其余 120 条不在表内。
 
-| 入口 | 关键一跳/终点 | 跳数 | 终点坐标 |
-| --- | --- | --- | --- |
-| `valueToDuration` · `org/h2/util/JSR310Utils.java:230` | `IntervalQualifier.valueOf` · `org/h2/api/IntervalQualifier.java:87` | 3 | `org/h2/api/IntervalQualifier.java:87` |
-| `copyFiles` · `org/h2/util/IOUtils.java:446` | 静态解析中断于 `String.replace` | 2 | — |
-| `getMetaResultSet` · `org/h2/util/JdbcUtils.java:628` | 静态解析中断于 `String.equalsIgnoreCase` | 2 | — |
-| `intervalToAbsolute` · `org/h2/util/IntervalUtils.java:472` | `IntervalQualifier.valueOf` · `org/h2/api/IntervalQualifier.java:87` | 2 | `org/h2/api/IntervalQualifier.java:87` |
-| `valueToPeriod` · `org/h2/util/JSR310Utils.java:204` | `ValueInteger.get` · `org/h2/value/ValueInteger.java:62` | 2 | `org/h2/value/ValueInteger.java:62` |
-| `valueToPeriod` · `org/h2/util/JSR310Utils.java:204` | `IntervalQualifier.valueOf` · `org/h2/api/IntervalQualifier.java:87` | 2 | `org/h2/api/IntervalQualifier.java:87` |
-| `getEnvelope` · `org/h2/util/geometry/GeometryUtils.java:390` | `EWKBUtils.parseEWKB` · `org/h2/util/geometry/EWKBUtils.java:301` | 2 | `org/h2/util/geometry/EWKBUtils.java:301` |
-| `getDir` · `org/h2/store/FileLister.java:78` | 静态解析中断于 `String.replace` | 2 | — |
-| `log` · `org/h2/store/RecoverTester.java:58` | 静态解析中断于 `String.replace` | 2 | — |
-| `openFile` · `org/h2/store/FileStore.java:470` | 静态解析中断于 `String.replace` | 2 | — |
-| `run` · `org/h2/store/FileLock.java:477` | 静态解析中断于 `String.replace` | 2 | — |
-| `jsonObjectAppend` · `org/h2/util/json/JsonConstructorUtils.java:44` | 静态解析中断于 `Integer.toString` | 2 | — |
-| `addFile` · `org/h2/util/TempFileDeleter.java:42` | `IOUtils.trace` · `org/h2/util/IOUtils.java:418` | 1 | `org/h2/util/IOUtils.java:418` |
-| `clear` · `org/h2/util/CacheSecondLevel.java:26` | `Cache.clear` · `org/h2/util/Cache.java:25` | 1 | `org/h2/util/Cache.java:25` |
-| `clear` · `org/h2/util/CacheTQ.java:38` | `Cache.clear` · `org/h2/util/Cache.java:25` | 1 | `org/h2/util/Cache.java:25` |
-| `compareTo` · `org/h2/util/CacheObject.java:76` | `CacheObject.getPos` · `org/h2/util/CacheObject.java:57` | 1 | `org/h2/util/CacheObject.java:57` |
-| `currentTimestamp` · `org/h2/util/DateTimeUtils.java:143` | `TimeZoneProvider.getTimeZoneOffsetUTC` · `org/h2/util/TimeZoneProvider.java:186` | 1 | `org/h2/util/TimeZoneProvider.java:186` |
-| `dateAndTimeFromValue` · `org/h2/util/DateTimeUtils.java:479` | `ValueTimestamp.getDateValue` · `org/h2/value/ValueTimestamp.java:98` | 1 | `org/h2/value/ValueTimestamp.java:98` |
-| `dateAndTimeFromValue` · `org/h2/util/DateTimeUtils.java:479` | `ValueTimestamp.getTimeNanos` · `org/h2/value/ValueTimestamp.java:107` | 1 | `org/h2/value/ValueTimestamp.java:107` |
-| `dateTimeToValue` · `org/h2/util/DateTimeUtils.java:517` | `Value.getValueType` · `org/h2/value/Value.java:445` | 1 | `org/h2/value/Value.java:445` |
+| 入口 | 关键一跳/终点 | 跳数 | 终点坐标 | 中间跳调用点 |
+| --- | --- | --- | --- | --- |
+| `valueToDuration` · `org/h2/util/JSR310Utils.java:230` | `IntervalQualifier.valueOf` · `org/h2/api/IntervalQualifier.java:87` | 3 | `org/h2/api/IntervalQualifier.java:87` | `IntervalUtils.intervalToAbsolute`（`org/h2/util/JSR310Utils.java:237`） → `ValueInterval.getQualifier`（`org/h2/util/IntervalUtils.java:474`） |
+| `copyFiles` · `org/h2/util/IOUtils.java:446` | 静态解析中断于 `String.replace` | 2 | — | `FileUtils.newInputStream`（`org/h2/util/IOUtils.java:447`） |
+| `getMetaResultSet` · `org/h2/util/JdbcUtils.java:628` | 静态解析中断于 `String.equalsIgnoreCase` | 2 | — | `SimpleResultSet.addColumn`（`org/h2/util/JdbcUtils.java:698`） |
+| `intervalToAbsolute` · `org/h2/util/IntervalUtils.java:472` | `IntervalQualifier.valueOf` · `org/h2/api/IntervalQualifier.java:87` | 2 | `org/h2/api/IntervalQualifier.java:87` | `ValueInterval.getQualifier`（`org/h2/util/IntervalUtils.java:474`） |
+| `valueToPeriod` · `org/h2/util/JSR310Utils.java:204` | `ValueInteger.get` · `org/h2/value/ValueInteger.java:62` | 2 | `org/h2/value/ValueInteger.java:62` | `Value.convertToInt`（`org/h2/util/JSR310Utils.java:216`） |
+| `valueToPeriod` · `org/h2/util/JSR310Utils.java:204` | `IntervalQualifier.valueOf` · `org/h2/api/IntervalQualifier.java:87` | 2 | `org/h2/api/IntervalQualifier.java:87` | `ValueInterval.getQualifier`（`org/h2/util/JSR310Utils.java:212`） |
+| `getDir` · `org/h2/store/FileLister.java:78` | 静态解析中断于 `String.replace` | 2 | — | `FileUtils.toRealPath`（`org/h2/store/FileLister.java:82`） |
+| `log` · `org/h2/store/RecoverTester.java:58` | 静态解析中断于 `String.replace` | 2 | — | `FileUtils.size`（`org/h2/store/RecoverTester.java:69`） |
+| `openFile` · `org/h2/store/FileStore.java:470` | 静态解析中断于 `String.replace` | 2 | — | `FileUtils.open`（`org/h2/store/FileStore.java:472`） |
+| `run` · `org/h2/store/FileLock.java:477` | 静态解析中断于 `String.replace` | 2 | — | `FileUtils.exists`（`org/h2/store/FileLock.java:482`） |
+| `jsonObjectAppend` · `org/h2/util/json/JsonConstructorUtils.java:44` | 静态解析中断于 `Integer.toString` | 2 | — | `Value.convertToJson`（`org/h2/util/json/JsonConstructorUtils.java:49`） |
+| `addFile` · `org/h2/util/TempFileDeleter.java:42` | `IOUtils.trace` · `org/h2/util/IOUtils.java:418` | 1 | `org/h2/util/IOUtils.java:418` | — |
+| `clear` · `org/h2/util/CacheSecondLevel.java:26` | `Cache.clear` · `org/h2/util/Cache.java:25` | 1 | `org/h2/util/Cache.java:25` | — |
+| `compareTo` · `org/h2/util/CacheObject.java:76` | `CacheObject.getPos` · `org/h2/util/CacheObject.java:57` | 1 | `org/h2/util/CacheObject.java:57` | — |
+| `currentTimestamp` · `org/h2/util/DateTimeUtils.java:143` | `TimeZoneProvider.getTimeZoneOffsetUTC` · `org/h2/util/TimeZoneProvider.java:186` | 1 | `org/h2/util/TimeZoneProvider.java:186` | — |
+| `dateAndTimeFromValue` · `org/h2/util/DateTimeUtils.java:479` | `ValueTimestamp.getDateValue` · `org/h2/value/ValueTimestamp.java:98` | 1 | `org/h2/value/ValueTimestamp.java:98` | — |
+| `dateAndTimeFromValue` · `org/h2/util/DateTimeUtils.java:479` | `ValueTimestamp.getTimeNanos` · `org/h2/value/ValueTimestamp.java:107` | 1 | `org/h2/value/ValueTimestamp.java:107` | — |
+| `dateTimeToValue` · `org/h2/util/DateTimeUtils.java:517` | `Value.getValueType` · `org/h2/value/Value.java:445` | 1 | `org/h2/value/Value.java:445` | — |
+| `dateValueFromLocalMillis` · `org/h2/util/LegacyDateTimeUtils.java:127` | `DateTimeUtils.dateValueFromAbsoluteDay` · `org/h2/util/DateTimeUtils.java:902` | 1 | `org/h2/util/DateTimeUtils.java:902` | — |
+| `deleteFile` · `org/h2/util/TempFileDeleter.java:61` | `IOUtils.trace` · `org/h2/util/IOUtils.java:418` | 1 | `org/h2/util/IOUtils.java:418` | — |
 <!-- /generated -->
 
 ### 10.1.6 调试支持
@@ -732,12 +733,12 @@ MVTable 支持锁升级。同一个 session 可以从共享锁升级为排他锁
 
 | 类型 | 行数 | 公开方法 | 职责 |
 | --- | --- | --- | --- |
-| `StringUtils` | 1,415 | 44 | A few String-related utility functions. |
-| `DateTimeUtils` | 1,171 | 41 | This utility class contains time conversion functions. |
-| `IntervalUtils` | 857 | 12 | This utility class contains interval conversion functions. |
-| `Utils` | 832 | 31 | This utility class contains miscellaneous functions. |
-| `JdbcUtils` | 785 | 14 | This is a utility class with JDBC helper functions. |
-| `TimeZoneProvider` | 442 | 9 | Provides access to time zone API. |
+| `StringUtils` | 1,414 | 44 | A few String-related utility functions. |
+| `DateTimeUtils` | 1,170 | 41 | This utility class contains time conversion functions. |
+| `IntervalUtils` | 856 | 12 | This utility class contains interval conversion functions. |
+| `Utils` | 831 | 31 | This utility class contains miscellaneous functions. |
+| `JdbcUtils` | 784 | 14 | This is a utility class with JDBC helper functions. |
+| `TimeZoneProvider` | 441 | 9 | Provides access to time zone API. |
 <!-- /generated -->
 
 ### 10.2.1 VersionedValue 结构
@@ -829,11 +830,11 @@ VersionedValue<V>:
 
 | 类型 | 行数 | 公开方法 | 职责 |
 | --- | --- | --- | --- |
-| `EWKTUtils` | 889 | 7 | EWKT format support for GEOMETRY data type. |
-| `EWKBUtils` | 567 | 5 | EWKB format support for GEOMETRY data type. |
-| `JTSUtils` | 489 | 4 | Utilities for Geometry data type from JTS library. |
-| `GeometryUtils` | 481 | 3 | Utilities for GEOMETRY data type. |
-| `GeoJsonUtils` | 456 | 2 | GeoJson format support for GEOMETRY data type. |
+| `EWKTUtils` | 888 | 7 | EWKT format support for GEOMETRY data type. |
+| `EWKBUtils` | 566 | 5 | EWKB format support for GEOMETRY data type. |
+| `JTSUtils` | 488 | 4 | Utilities for Geometry data type from JTS library. |
+| `GeometryUtils` | 480 | 3 | Utilities for GEOMETRY data type. |
+| `GeoJsonUtils` | 455 | 2 | GeoJson format support for GEOMETRY data type. |
 <!-- /generated -->
 
 ### 10.2.2 快照隔离 (Snapshot Isolation)
@@ -1199,7 +1200,7 @@ MVTable 使用 DFS（深度优先搜索）检测表级锁死锁。死锁检测�
 
 <!-- generated:type-list -->
 
-下表按核心单元种类分开计数（类型 / 函数 / 常量，与 §10.7 的候选单元表同源）。公开入口数列与 §10.8.3 的入口清单一致。
+公开入口数列与 §10.8.3 的入口清单一致；公开实质单元清单另见下一小节。
 
 | 包 | 类型 | 函数 | 常量 | 公开入口 |
 | --- | --- | --- | --- | --- |
@@ -1378,30 +1379,30 @@ ASCII 死锁链:
 
 <!-- generated:coords -->
 
-本章范围内共 607 个公开入口，下表按 20 行封顶。先列出前 20 项入口与源码坐标；完整索引按覆盖矩阵核对。
+本章范围内共 607 个公开入口，下表列出前 20 项入口与源码坐标；其余入口列在表后。
 
-| 入口 | 源码坐标 |
-| --- | --- |
-| `StringUtils.addAsterisk()` | `org/h2/util/StringUtils.java:283` |
-| `StringUtils.appendHex()` | `org/h2/util/StringUtils.java:1277` |
-| `StringUtils.appendToLength()` | `org/h2/util/StringUtils.java:1360` |
-| `StringUtils.appendTwoDigits()` | `org/h2/util/StringUtils.java:1327` |
-| `StringUtils.appendZeroPadded()` | `org/h2/util/StringUtils.java:1342` |
-| `StringUtils.arrayCombine()` | `org/h2/util/StringUtils.java:525` |
-| `StringUtils.arraySplit()` | `org/h2/util/StringUtils.java:489` |
-| `StringUtils.cache()` | `org/h2/util/StringUtils.java:1066` |
-| `StringUtils.clearCache()` | `org/h2/util/StringUtils.java:1091` |
-| `StringUtils.cloneCharArray()` | `org/h2/util/StringUtils.java:892` |
-| `StringUtils.convertBytesToHex()` | `org/h2/util/StringUtils.java:1215` |
-| `StringUtils.convertHexToBytes()` | `org/h2/util/StringUtils.java:1133` |
-| `StringUtils.convertHexWithSpacesToBytes()` | `org/h2/util/StringUtils.java:1167` |
-| `StringUtils.decodeUnicodeStringSQL()` | `org/h2/util/StringUtils.java:155` |
-| `StringUtils.escapeMetaDataPattern()` | `org/h2/util/StringUtils.java:1379` |
-| `StringUtils.indent()` | `org/h2/util/StringUtils.java:613` |
-| `StringUtils.isNullOrEmpty()` | `org/h2/util/StringUtils.java:840` |
-| `StringUtils.isNumber()` | `org/h2/util/StringUtils.java:1291` |
-| `StringUtils.isWhitespaceOrEmpty()` | `org/h2/util/StringUtils.java:1311` |
-| `StringUtils.javaDecode()` | `org/h2/util/StringUtils.java:303` |
+| 入口 | 源码坐标 | 职责/用途 |
+| --- | --- | --- |
+| `StringUtils.addAsterisk()` | `org/h2/util/StringUtils.java:283` | 公开入口（源码未附职责注释） |
+| `StringUtils.appendHex()` | `org/h2/util/StringUtils.java:1277` | 公开入口（源码未附职责注释） |
+| `StringUtils.appendToLength()` | `org/h2/util/StringUtils.java:1360` | 公开入口（源码未附职责注释） |
+| `StringUtils.appendTwoDigits()` | `org/h2/util/StringUtils.java:1327` | 公开入口（源码未附职责注释） |
+| `StringUtils.appendZeroPadded()` | `org/h2/util/StringUtils.java:1342` | 公开入口（源码未附职责注释） |
+| `StringUtils.arrayCombine()` | `org/h2/util/StringUtils.java:525` | 公开入口（源码未附职责注释） |
+| `StringUtils.arraySplit()` | `org/h2/util/StringUtils.java:489` | 公开入口（源码未附职责注释） |
+| `StringUtils.cache()` | `org/h2/util/StringUtils.java:1066` | 公开入口（源码未附职责注释） |
+| `StringUtils.clearCache()` | `org/h2/util/StringUtils.java:1091` | 公开入口（源码未附职责注释） |
+| `StringUtils.cloneCharArray()` | `org/h2/util/StringUtils.java:892` | 公开入口（源码未附职责注释） |
+| `StringUtils.convertBytesToHex()` | `org/h2/util/StringUtils.java:1215` | 公开入口（源码未附职责注释） |
+| `StringUtils.convertHexToBytes()` | `org/h2/util/StringUtils.java:1133` | 公开入口（源码未附职责注释） |
+| `StringUtils.convertHexWithSpacesToBytes()` | `org/h2/util/StringUtils.java:1167` | 公开入口（源码未附职责注释） |
+| `StringUtils.decodeUnicodeStringSQL()` | `org/h2/util/StringUtils.java:155` | 公开入口（源码未附职责注释） |
+| `StringUtils.escapeMetaDataPattern()` | `org/h2/util/StringUtils.java:1379` | 公开入口（源码未附职责注释） |
+| `StringUtils.indent()` | `org/h2/util/StringUtils.java:613` | 公开入口（源码未附职责注释） |
+| `StringUtils.isNullOrEmpty()` | `org/h2/util/StringUtils.java:840` | 公开入口（源码未附职责注释） |
+| `StringUtils.isNumber()` | `org/h2/util/StringUtils.java:1291` | 公开入口（源码未附职责注释） |
+| `StringUtils.isWhitespaceOrEmpty()` | `org/h2/util/StringUtils.java:1311` | 公开入口（源码未附职责注释） |
+| `StringUtils.javaDecode()` | `org/h2/util/StringUtils.java:303` | 公开入口（源码未附职责注释） |
 
 其余公开入口与源码坐标：
 
@@ -2066,9 +2067,7 @@ ASCII 死锁链:
 
 <!-- generated:failure -->
 
-本章源码切片来自 `org.h2.util`、`org.h2.util.geometry`、`org.h2.store`、
-`org.h2.util.json` 4 个包共 443 条失败入口（`throw` 336 条、声明 `throws` 107 条）。`org.h2.util`（5 条）、`org.h2.util.geometry`（5 条）、
-`org.h2.store`（5 条）、`org.h2.util.json`（5 条）；其余 423 条不在表内。
+可恢复的错误返回见机制事实表。`org.h2.util`（5 条）、`org.h2.util.geometry`（5 条）、`org.h2.store`（5 条）、`org.h2.util.json`（5 条）；其余 423 条不在表内。
 
 | 类型 | 抛出方式 | 触发点 | 源码坐标 |
 | --- | --- | --- | --- |
@@ -2159,28 +2158,28 @@ MVTable 的死锁检测算法是 DFS 在锁等待图上的遍历。等待图的�
 
 <!-- generated:invariants -->
 
-注释一项由 never / always / must / 必须 / 绝不 / 只会 这组词匹配而来（`org/h2/util/CacheTQ.java:10` 是命中的一例）：第10章扫描命中行只列检测到的条目而不是源码里全部的不变量。
+注释一项由 never / always / must / 必须 / 绝不 / 只会 这组词匹配而来（`org/h2/util/CacheTQ.java:14` 是命中的一例）：第10章下表只列检测到的条目，并不是源码里全部的不变量。
 `org.h2.util`（13 条）、`org.h2.util.geometry`（2 条）、`org.h2.store`（5 条）；其余 9 条不在表内。
 
 | 类型 | 内容 | 源码坐标 |
 | --- | --- | --- |
-| 注释 | `An alternative cache implementation. This implementation uses two caches: an LRU cache and a FIFO cache. Entries are…` | `org/h2/util/CacheTQ.java:10` |
-| 注释 | `EWKB format support for GEOMETRY data type. <p> This class provides limited support of EWKB. EWKB is based on…` | `org/h2/util/geometry/EWKBUtils.java:34` |
+| 注释 | `An alternative cache implementation. This implementation uses two caches: an LRU cache and a FIFO cache. Entries are…` | `org/h2/util/CacheTQ.java:14` |
+| 注释 | `EWKB format support for GEOMETRY data type. <p> This class provides limited support of EWKB. EWKB is based on…` | `org/h2/util/geometry/EWKBUtils.java:41` |
 | 注释 | `must copy everything, because pos could be 0 and data may be still required` | `org/h2/store/Data.java:179` |
-| 注释 | `The reference set. Must keep it, otherwise the references are garbage collected first and thus never enqueued.` | `org/h2/util/CloseWatcher.java:28` |
+| 注释 | `The reference set. Must keep it, otherwise the references are garbage collected first and thus never enqueued.` | `org/h2/util/CloseWatcher.java:29` |
 | 注释 | `Never write SRID in inner objects` | `org/h2/util/geometry/EWKBUtils.java:138` |
-| 注释 | `Open a file at the given location. @param name: the file name @param mode: the mode @param mustExist: whether the file…` | `org/h2/store/DataHandler.java:26` |
-| 注释 | `Returns current timestamp using the specified instant for its value. @param timeZone: the time zone @param now…` | `org/h2/util/DateTimeUtils.java:133` |
-| 注释 | `Get the list of database files. @param dir: the directory (must be normalized) @param db: the database name (null for…` | `org/h2/store/FileLister.java:85` |
-| 注释 | `Get the SQL statement of this expression. This may not always be the original SQL statement, specially after…` | `org/h2/util/HasSQL.java:53` |
+| 注释 | `Open a file at the given location. @param name: the file name @param mode: the mode @param mustExist: whether the file…` | `org/h2/store/DataHandler.java:31` |
+| 注释 | `Returns current timestamp using the specified instant for its value. @param timeZone: the time zone @param now…` | `org/h2/util/DateTimeUtils.java:139` |
+| 注释 | `Get the list of database files. @param dir: the directory (must be normalized) @param db: the database name (null for…` | `org/h2/store/FileLister.java:88` |
+| 注释 | `Get the SQL statement of this expression. This may not always be the original SQL statement, specially after…` | `org/h2/util/HasSQL.java:54` |
 | `assert` | `a = true` | `org/h2/store/FileStore.java:44` |
-| 注释 | `Copy data from the input FileChannel to the output stream. Both source and destination are kept open. @param in: the…` | `org/h2/util/IOUtils.java:192` |
+| 注释 | `Copy data from the input FileChannel to the output stream. Both source and destination are kept open. @param in: the…` | `org/h2/util/IOUtils.java:197` |
 | `assert` | `(length >= 0)` | `org/h2/store/LobStorageRemoteInputStream.java:54` |
-| 注释 | `Convert this list to an array. The target array must be big enough. @param array: the target array` | `org/h2/util/IntArray.java:135` |
-| 注释 | `Round the value up to the next block size. The block size must be a power of two. As an example, using the block size…` | `org/h2/util/MathUtils.java:36` |
-| 注释 | `Round the value up to the next block size. The block size must be a power of two. As an example, using the block size…` | `org/h2/util/MathUtils.java:50` |
+| 注释 | `Convert this list to an array. The target array must be big enough. @param array: the target array` | `org/h2/util/IntArray.java:136` |
+| 注释 | `Round the value up to the next block size. The block size must be a power of two. As an example, using the block size…` | `org/h2/util/MathUtils.java:37` |
+| 注释 | `Round the value up to the next block size. The block size must be a power of two. As an example, using the block size…` | `org/h2/util/MathUtils.java:51` |
 | 注释 | `this never reduces randomness` | `org/h2/util/MathUtils.java:106` |
-| 注释 | `Returns a driver. The H2 driver does not support any properties. @param properties: must be null or empty list.…` | `org/h2/util/OsgiDataSourceFactory.java:136` |
+| 注释 | `Returns a driver. The H2 driver does not support any properties. @param properties: must be null or empty list.…` | `org/h2/util/OsgiDataSourceFactory.java:139` |
 | 注释 | `Constants below must be sorted` | `org/h2/util/ParserUtil.java:22` |
 | 注释 | `Constants above must be sorted` | `org/h2/util/ParserUtil.java:469` |
 | 注释 | `The elements from m to n are always kept ascending right to left. This keeps the dip in the interesting region.` | `org/h2/util/Permutations.java:53` |

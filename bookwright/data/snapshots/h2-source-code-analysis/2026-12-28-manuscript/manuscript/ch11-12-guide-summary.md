@@ -318,6 +318,19 @@
 **表达式系统**实现了 SQL 中所有值计算逻辑（详见第7章《SQL 执行全流程》第7.6节）。`Expression` 是所有表达式节点的基类，定义了 `getValue()` 接口。整个表达式树采用 **Composite Pattern** 组织：比较运算、条件组合、
 函数调用都是表达式的组合节点。`Aggregate` 实现聚合函数（SUM、COUNT、AVG 等）。`Window` 实现窗口函数（ROW_NUMBER、RANK 等）。两者都基于 `SelectGroups` 的分组逻辑。`BuiltinFunctions` 通过注册机制管理数百个内置函数，支持动态扩展。
 
+<!-- generated:cross-index -->
+
+第12章引用或共享的包如下；
+
+| 包 | 主责章节 |
+| --- | --- |
+| `org.h2.jdbc.meta` | 第11章《二次开发指南》 |
+| `org.h2` | 第1章《H2 总体架构》 |
+| `org.h2.command` | 第4章《模块边界与依赖治理》 |
+| `org.h2.expression` | 第7章《SQL 解析与执行》 |
+| `org.h2.schema` | 第3章《包结构与模块职责》 |
+<!-- /generated -->
+
 ### 11.1.7 表与索引
 
 ```text
@@ -932,9 +945,9 @@
 
 ## 11.3 调试与测试入口
 
-调试从两个入口进：测试目录里现成的用例，和 JDBC 一侧的断点。
+调试从两个入口进：仓库自带测试套件里的现成用例，和 JDBC 一侧的断点。
 
-- **测试目录**: `h2/src/test/`
+- **测试入口**: 仓库自带独立的测试源码树（不在本书分析范围内），用例按套件组织
 - **SQL 流程断点入口**: 在 `JdbcStatement.executeQuery()` 设置断点，跟踪 SQL 从 JDBC 到引擎的完整执行路径
 - **测试服务器启动**: `org.h2.tools.Server` 的 `main()` 方法，支持 `-tcp`、`-web`、`-pg` 等命令行参数
 - **H2 Console 地址**: `http://localhost:8082`（由 `WebServer` 提供服务）
@@ -946,7 +959,7 @@
 
 ```text
 <!-- 围栏 ch11-12:TestAll-6e856f59 -->
-<!-- 示意：测试基础设施的继承与套件结构（路径相对 h2/src/test/org/h2/test/） -->
+<!-- 示意：测试基础设施的继承与套件结构 -->
 
   TestAll   套件登记表 addTest(...)      TestAll.java:259
         │ 逐项 new 出各测试类
@@ -1118,6 +1131,57 @@
   │ compact()            │ MVStore.java               │ 观察 Compaction      │
   └──────────────────────┴────────────────────────────┴──────────────────────┘
 ```
+
+<!-- generated:paths -->
+
+本章源码清单共记录 595 条可解析路径：按入口→落点去重并剔除异常工厂与纯工具类终点后保留 94 条（剔除 501 条，含重复组合）；下表按跳数降序列出 20 条，另有 74 条未列。第12章按跳数降序下表最多列出 20 行，
+其余 74 条不在表内。
+
+| 入口 | 关键一跳/终点 | 跳数 | 终点坐标 | 中间跳调用点 |
+| --- | --- | --- | --- | --- |
+| `getBestRowIdentifier` · `org/h2/jdbc/meta/DatabaseMetaLocal.java:801` | `TypeInfo.getValueType` · `org/h2/value/TypeInfo.java:998` | 1 | `org/h2/value/TypeInfo.java:998` | — |
+| `defaultNullOrdering` · `org/h2/jdbc/meta/DatabaseMetaRemote.java:111` | `DefaultNullOrdering.valueOf` · `org/h2/mode/DefaultNullOrdering.java:49` | 1 | `org/h2/mode/DefaultNullOrdering.java:49` | — |
+| `defaultNullOrdering` · `org/h2/jdbc/meta/DatabaseMetaRemote.java:111` | `ResultInterface.next` · `org/h2/result/ResultInterface.java:36` | 1 | `org/h2/result/ResultInterface.java:36` | — |
+| `defaultNullOrdering` · `org/h2/jdbc/meta/DatabaseMetaRemote.java:111` | `ResultInterface.currentRow` · `org/h2/result/ResultInterface.java:29` | 1 | `org/h2/result/ResultInterface.java:29` | — |
+| `getBestRowIdentifier` · `org/h2/jdbc/meta/DatabaseMetaRemote.java:220` | `ValueInteger.get` · `org/h2/value/ValueInteger.java:62` | 1 | `org/h2/value/ValueInteger.java:62` | — |
+| `getBestRowIdentifier` · `org/h2/jdbc/meta/DatabaseMetaRemote.java:220` | `ValueBoolean.get` · `org/h2/value/ValueBoolean.java:137` | 1 | `org/h2/value/ValueBoolean.java:137` | — |
+| `getBestRowIdentifier` · `org/h2/jdbc/meta/DatabaseMetaLocal.java:801` | `Column.getType` · `org/h2/table/Column.java:338` | 1 | `org/h2/table/Column.java:338` | — |
+| `getBestRowIdentifier` · `org/h2/jdbc/meta/DatabaseMetaLocal.java:801` | `Column.getName` · `org/h2/table/Column.java:333` | 1 | `org/h2/table/Column.java:333` | — |
+| `getBestRowIdentifier` · `org/h2/jdbc/meta/DatabaseMetaLocal.java:801` | `TypeInfo.getPrecision` · `org/h2/value/TypeInfo.java:1007` | 1 | `org/h2/value/TypeInfo.java:1007` | — |
+| `getBestRowIdentifier` · `org/h2/jdbc/meta/DatabaseMetaLocal.java:801` | `TypeInfo.getScale` · `org/h2/value/TypeInfo.java:1104` | 1 | `org/h2/value/TypeInfo.java:1104` | — |
+| `getColumnPrivileges` · `org/h2/jdbc/meta/DatabaseMetaLocal.java:641` | `Database.getShortName` · `org/h2/engine/Database.java:1484` | 1 | `org/h2/engine/Database.java:1484` | — |
+| `getColumnPrivileges` · `org/h2/jdbc/meta/DatabaseMetaLocal.java:641` | `Table.getColumns` · `org/h2/table/Table.java:719` | 1 | `org/h2/table/Table.java:719` | — |
+| `getColumns` · `org/h2/jdbc/meta/DatabaseMetaLocal.java:522` | `Database.getShortName` · `org/h2/engine/Database.java:1484` | 1 | `org/h2/engine/Database.java:1484` | — |
+| `getColumns` · `org/h2/jdbc/meta/DatabaseMetaLocal.java:522` | `TableSynonym.getSynonymFor` · `org/h2/table/TableSynonym.java:37` | 1 | `org/h2/table/TableSynonym.java:37` | — |
+| `getCrossReference` · `org/h2/jdbc/meta/DatabaseMetaLocal.java:986` | `Database.getShortName` · `org/h2/engine/Database.java:1484` | 1 | `org/h2/engine/Database.java:1484` | — |
+| `getCrossReference` · `org/h2/jdbc/meta/DatabaseMetaLocal.java:986` | `ConstraintReferential.getRefTable` · `org/h2/constraint/ConstraintReferential.java:552` | 1 | `org/h2/constraint/ConstraintReferential.java:552` | — |
+| `getDatabaseMajorVersion` · `org/h2/jdbc/meta/DatabaseMetaRemote.java:291` | `ResultInterface.next` · `org/h2/result/ResultInterface.java:36` | 1 | `org/h2/result/ResultInterface.java:36` | — |
+| `getDatabaseMajorVersion` · `org/h2/jdbc/meta/DatabaseMetaRemote.java:291` | `ResultInterface.currentRow` · `org/h2/result/ResultInterface.java:29` | 1 | `org/h2/result/ResultInterface.java:29` | — |
+| `getDatabaseMinorVersion` · `org/h2/jdbc/meta/DatabaseMetaRemote.java:298` | `ResultInterface.next` · `org/h2/result/ResultInterface.java:36` | 1 | `org/h2/result/ResultInterface.java:36` | — |
+| `getDatabaseMinorVersion` · `org/h2/jdbc/meta/DatabaseMetaRemote.java:298` | `ResultInterface.currentRow` · `org/h2/result/ResultInterface.java:29` | 1 | `org/h2/result/ResultInterface.java:29` | — |
+<!-- /generated -->
+
+<!-- generated:failure -->
+
+本章源码切片来自 `org.h2.jdbc.meta` 1 个包共 14 条失败入口（`throw` 14 条）。可恢复的错误返回见机制事实表。下表全部列出。
+
+| 类型 | 抛出方式 | 触发点 | 源码坐标 |
+| --- | --- | --- | --- |
+| `DbException` | `throw` | DATABASE_CALLED_AT_SHUTDOWN | `org/h2/jdbc/meta/DatabaseMetaLegacy.java:674` |
+| `DbException` | `throw` | convert | `org/h2/jdbc/meta/DatabaseMetaLocal.java:204` |
+| `DbException` | `throw` | getInvalidValueException | `org/h2/jdbc/meta/DatabaseMetaLocal.java:643` |
+| `DbException` | `throw` | getInvalidValueException | `org/h2/jdbc/meta/DatabaseMetaLocal.java:804` |
+| `DbException` | `throw` | getInvalidValueException | `org/h2/jdbc/meta/DatabaseMetaLocal.java:865` |
+| `DbException` | `throw` | getInvalidValueException | `org/h2/jdbc/meta/DatabaseMetaLocal.java:918` |
+| `DbException` | `throw` | getInvalidValueException | `org/h2/jdbc/meta/DatabaseMetaLocal.java:953` |
+| `DbException` | `throw` | getInvalidValueException | `org/h2/jdbc/meta/DatabaseMetaLocal.java:989` |
+| `DbException` | `throw` | getInvalidValueException | `org/h2/jdbc/meta/DatabaseMetaLocal.java:992` |
+| `DbException` | `throw` | getInternalError | `org/h2/jdbc/meta/DatabaseMetaLocal.java:1109` |
+| `DbException` | `throw` | getInvalidValueException | `org/h2/jdbc/meta/DatabaseMetaLocal.java:1193` |
+| `DbException` | `throw` | DATABASE_CALLED_AT_SHUTDOWN | `org/h2/jdbc/meta/DatabaseMetaLocal.java:1388` |
+| `DbException` | `throw` | DATABASE_CALLED_AT_SHUTDOWN | `org/h2/jdbc/meta/DatabaseMetaRemote.java:331` |
+| `DbException` | `throw` | getUnsupportedException | `org/h2/jdbc/meta/DatabaseMetaServer.java:150` |
+<!-- /generated -->
 
 ### 11.3.4 常用调试技巧
 
@@ -1429,6 +1493,13 @@ public class H2EmbeddedTest {
 
 > **参考**: H2 官方文档《Features》(`h2/src/docsrc/html/features.html#feature_list`)
 > 官方完整特性列表，可与本书分析内容对照阅读。
+
+<!-- generated:packages -->
+
+| 包 | 文件数 | 行数 | 职责 |
+| --- | --- | --- | --- |
+| `org.h2.jdbc.meta` | 7 | 3,345 | Implementation of the JDBC database metadata API (package {@code java.sql}). |
+<!-- /generated -->
 
 ## 12.1 架构设计权衡
 
@@ -1928,6 +1999,29 @@ H2 的分层选择代表了"可维护性优先"的设计哲学——在嵌入式
 
 ---
 
+<!-- generated:dep-detail -->
+
+按 `import` 出现次数排序，数值越大耦合越深，重构窗口越窄。
+
+| 来源包 | 目标包 | 次数 |
+| --- | --- | --- |
+| `org.h2.tools` | `org.h2` | 130 |
+| `org.h2.tools` | `org.h2.store` | 10 |
+| `org.h2.tools` | `org.h2.mvstore` | 7 |
+<!-- /generated -->
+
+<!-- generated:invariants -->
+
+本章源码切片来自 `org.h2.jdbc.meta` 1 个包共 2 条不变量（注释 2 条）。
+注释一项由 never / always / must / 必须 / 绝不 / 只会 这组词匹配而来（`org/h2/jdbc/meta/DatabaseMetaLocal.java:116` 是命中的一例）：第12章下表只列检测到的条目，
+并不是源码里全部的不变量。下表全部列出。
+
+| 类型 | 内容 | 源码坐标 |
+| --- | --- | --- |
+| 注释 | `This list must be ordered` | `org/h2/jdbc/meta/DatabaseMetaLocal.java:116` |
+| 注释 | `Order by SCOPE (always the same)` | `org/h2/jdbc/meta/DatabaseMetaLocal.java:854` |
+<!-- /generated -->
+
 ### 12.1.5 安全机制
 
 ```text
@@ -1992,9 +2086,10 @@ H2 提供了多层安全防护（详见官方文档 `security.html` 和 `advance
 > 完整安全特性列表。官方《Advanced》文档中对 SQL 注入防护、远程访问保护
 > 和安全协议有更详细的配置说明。
 
-如图 12-8 所示，---
 
 ## 12.2 H2 与其他数据库的设计差异
+
+如图 12-8 所示，H2、SQLite、Derby 等嵌入式数据库在八项能力上各有侧重。
 
 **图 12-8: 多维能力对比 (1-5 分， 分数越高越强)**
 
@@ -2140,9 +2235,152 @@ H2 提供了多层安全防护（详见官方文档 `security.html` 和 `advance
 **体积与部署**：H2 的核心 JAR 约 2MB，包含完整的 SQL 引擎、JDBC 驱动、网络服务和 Web Console。SQLite 的库文件约 1MB，但仅提供 C 语言 API。Java 封装（sqlite-jdbc）需要额外依赖。Derby 约 3MB，
 功能相对全面但较为臃肿。HSQLDB 约 1.5MB，在体积和功能之间取得了较好的平衡。
 
-如图 12-11 所示，---
+
+<!-- generated:coords -->
+
+本章范围内共 117 个公开入口，下表列出前 20 项入口与源码坐标；其余入口列在表后。
+
+| 入口 | 源码坐标 | 职责/用途 |
+| --- | --- | --- |
+| `DatabaseMetaLocal.defaultNullOrdering()` | `org/h2/jdbc/meta/DatabaseMetaLocal.java:133` | 公开入口（源码未附职责注释） |
+| `DatabaseMetaLocal.getBestRowIdentifier()` | `org/h2/jdbc/meta/DatabaseMetaLocal.java:801` | 公开入口（源码未附职责注释） |
+| `DatabaseMetaLocal.getCatalogs()` | `org/h2/jdbc/meta/DatabaseMetaLocal.java:500` | 公开入口（源码未附职责注释） |
+| `DatabaseMetaLocal.getColumnPrivileges()` | `org/h2/jdbc/meta/DatabaseMetaLocal.java:641` | 公开入口（源码未附职责注释） |
+| `DatabaseMetaLocal.getColumns()` | `org/h2/jdbc/meta/DatabaseMetaLocal.java:522` | 公开入口（源码未附职责注释） |
+| `DatabaseMetaLocal.getCrossReference()` | `org/h2/jdbc/meta/DatabaseMetaLocal.java:986` | 公开入口（源码未附职责注释） |
+| `DatabaseMetaLocal.getExportedKeys()` | `org/h2/jdbc/meta/DatabaseMetaLocal.java:951` | 公开入口（源码未附职责注释） |
+| `DatabaseMetaLocal.getImportedKeys()` | `org/h2/jdbc/meta/DatabaseMetaLocal.java:916` | 公开入口（源码未附职责注释） |
+| `DatabaseMetaLocal.getIndexInfo()` | `org/h2/jdbc/meta/DatabaseMetaLocal.java:1190` | 公开入口（源码未附职责注释） |
+| `DatabaseMetaLocal.getNumericFunctions()` | `org/h2/jdbc/meta/DatabaseMetaLocal.java:164` | 公开入口（源码未附职责注释） |
+| `DatabaseMetaLocal.getPrimaryKeys()` | `org/h2/jdbc/meta/DatabaseMetaLocal.java:863` | 公开入口（源码未附职责注释） |
+| `DatabaseMetaLocal.getProcedureColumns()` | `org/h2/jdbc/meta/DatabaseMetaLocal.java:292` | 公开入口（源码未附职责注释） |
+| `DatabaseMetaLocal.getProcedures()` | `org/h2/jdbc/meta/DatabaseMetaLocal.java:215` | 公开入口（源码未附职责注释） |
+| `DatabaseMetaLocal.getPseudoColumns()` | `org/h2/jdbc/meta/DatabaseMetaLocal.java:1310` | 公开入口（源码未附职责注释） |
+| `DatabaseMetaLocal.getSQLKeywords()` | `org/h2/jdbc/meta/DatabaseMetaLocal.java:138` | 公开入口（源码未附职责注释） |
+| `DatabaseMetaLocal.getSchemas()` | `org/h2/jdbc/meta/DatabaseMetaLocal.java:495` | 公开入口（源码未附职责注释） |
+| `DatabaseMetaLocal.getSearchStringEscape()` | `org/h2/jdbc/meta/DatabaseMetaLocal.java:210` | 公开入口（源码未附职责注释） |
+| `DatabaseMetaLocal.getStringFunctions()` | `org/h2/jdbc/meta/DatabaseMetaLocal.java:169` | 公开入口（源码未附职责注释） |
+| `DatabaseMetaLocal.getSystemFunctions()` | `org/h2/jdbc/meta/DatabaseMetaLocal.java:174` | 公开入口（源码未附职责注释） |
+| `DatabaseMetaLocal.getTablePrivileges()` | `org/h2/jdbc/meta/DatabaseMetaLocal.java:684` | 公开入口（源码未附职责注释） |
+
+
+```text
+<!-- 围栏 ch11-12:DatabaseMetaLocal-29bf74aa -->
+`DatabaseMetaLocal.getTableTypes()` — `org/h2/jdbc/meta/DatabaseMetaLocal.java:509`
+`DatabaseMetaLocal.getTables()` — `org/h2/jdbc/meta/DatabaseMetaLocal.java:414`
+`DatabaseMetaLocal.getTimeDateFunctions()` — `org/h2/jdbc/meta/DatabaseMetaLocal.java:179`
+`DatabaseMetaLocal.getTypeInfo()` — `org/h2/jdbc/meta/DatabaseMetaLocal.java:1114`
+`DatabaseMetaLegacy.defaultNullOrdering()` — `org/h2/jdbc/meta/DatabaseMetaLegacy.java:48`
+`DatabaseMetaLegacy.getBestRowIdentifier()` — `org/h2/jdbc/meta/DatabaseMetaLegacy.java:432`
+`DatabaseMetaLegacy.getCatalogs()` — `org/h2/jdbc/meta/DatabaseMetaLegacy.java:268`
+`DatabaseMetaLegacy.getColumnPrivileges()` — `org/h2/jdbc/meta/DatabaseMetaLegacy.java:387`
+`DatabaseMetaLegacy.getColumns()` — `org/h2/jdbc/meta/DatabaseMetaLegacy.java:282`
+`DatabaseMetaLegacy.getCrossReference()` — `org/h2/jdbc/meta/DatabaseMetaLegacy.java:540`
+`DatabaseMetaLegacy.getExportedKeys()` — `org/h2/jdbc/meta/DatabaseMetaLegacy.java:512`
+`DatabaseMetaLegacy.getImportedKeys()` — `org/h2/jdbc/meta/DatabaseMetaLegacy.java:484`
+`DatabaseMetaLegacy.getIndexInfo()` — `org/h2/jdbc/meta/DatabaseMetaLegacy.java:600`
+`DatabaseMetaLegacy.getNumericFunctions()` — `org/h2/jdbc/meta/DatabaseMetaLegacy.java:70`
+`DatabaseMetaLegacy.getPrimaryKeys()` — `org/h2/jdbc/meta/DatabaseMetaLegacy.java:463`
+`DatabaseMetaLegacy.getProcedureColumns()` — `org/h2/jdbc/meta/DatabaseMetaLegacy.java:143`
+`DatabaseMetaLegacy.getProcedures()` — `org/h2/jdbc/meta/DatabaseMetaLegacy.java:120`
+`DatabaseMetaLegacy.getPseudoColumns()` — `org/h2/jdbc/meta/DatabaseMetaLegacy.java:646`
+`DatabaseMetaLegacy.getSQLKeywords()` — `org/h2/jdbc/meta/DatabaseMetaLegacy.java:53`
+`DatabaseMetaLegacy.getSchemas()` — `org/h2/jdbc/meta/DatabaseMetaLegacy.java:259`
+`DatabaseMetaLegacy.getSearchStringEscape()` — `org/h2/jdbc/meta/DatabaseMetaLegacy.java:115`
+`DatabaseMetaLegacy.getStringFunctions()` — `org/h2/jdbc/meta/DatabaseMetaLegacy.java:75`
+`DatabaseMetaLegacy.getSystemFunctions()` — `org/h2/jdbc/meta/DatabaseMetaLegacy.java:80`
+`DatabaseMetaLegacy.getTablePrivileges()` — `org/h2/jdbc/meta/DatabaseMetaLegacy.java:411`
+`DatabaseMetaLegacy.getTableTypes()` — `org/h2/jdbc/meta/DatabaseMetaLegacy.java:274`
+`DatabaseMetaLegacy.getTables()` — `org/h2/jdbc/meta/DatabaseMetaLegacy.java:181`
+`DatabaseMetaLegacy.getTimeDateFunctions()` — `org/h2/jdbc/meta/DatabaseMetaLegacy.java:85`
+`DatabaseMetaLegacy.getTypeInfo()` — `org/h2/jdbc/meta/DatabaseMetaLegacy.java:575`
+`DatabaseMeta.defaultNullOrdering()` — `org/h2/jdbc/meta/DatabaseMeta.java:25`
+`DatabaseMeta.getAttributes()` — `org/h2/jdbc/meta/DatabaseMeta.java:327`
+`DatabaseMeta.getBestRowIdentifier()` — `org/h2/jdbc/meta/DatabaseMeta.java:196`
+`DatabaseMeta.getCatalogs()` — `org/h2/jdbc/meta/DatabaseMeta.java:136`
+`DatabaseMeta.getColumnPrivileges()` — `org/h2/jdbc/meta/DatabaseMeta.java:170`
+`DatabaseMeta.getColumns()` — `org/h2/jdbc/meta/DatabaseMeta.java:156`
+`DatabaseMeta.getCrossReference()` — `org/h2/jdbc/meta/DatabaseMeta.java:256`
+`DatabaseMeta.getDatabaseMajorVersion()` — `org/h2/jdbc/meta/DatabaseMeta.java:336`
+`DatabaseMeta.getDatabaseMinorVersion()` — `org/h2/jdbc/meta/DatabaseMeta.java:344`
+`DatabaseMeta.getDatabaseProductVersion()` — `org/h2/jdbc/meta/DatabaseMeta.java:33`
+`DatabaseMeta.getExportedKeys()` — `org/h2/jdbc/meta/DatabaseMeta.java:241`
+`DatabaseMeta.getFunctionColumns()` — `org/h2/jdbc/meta/DatabaseMeta.java:378`
+`DatabaseMeta.getFunctions()` — `org/h2/jdbc/meta/DatabaseMeta.java:365`
+`DatabaseMeta.getImportedKeys()` — `org/h2/jdbc/meta/DatabaseMeta.java:230`
+`DatabaseMeta.getIndexInfo()` — `org/h2/jdbc/meta/DatabaseMeta.java:279`
+`DatabaseMeta.getNumericFunctions()` — `org/h2/jdbc/meta/DatabaseMeta.java:49`
+`DatabaseMeta.getPrimaryKeys()` — `org/h2/jdbc/meta/DatabaseMeta.java:219`
+`DatabaseMeta.getProcedureColumns()` — `org/h2/jdbc/meta/DatabaseMeta.java:105`
+`DatabaseMeta.getProcedures()` — `org/h2/jdbc/meta/DatabaseMeta.java:92`
+`DatabaseMeta.getPseudoColumns()` — `org/h2/jdbc/meta/DatabaseMeta.java:392`
+`DatabaseMeta.getSQLKeywords()` — `org/h2/jdbc/meta/DatabaseMeta.java:41`
+`DatabaseMeta.getSchemas()` — `org/h2/jdbc/meta/DatabaseMeta.java:128`
+`DatabaseMeta.getSearchStringEscape()` — `org/h2/jdbc/meta/DatabaseMeta.java:81`
+`DatabaseMeta.getStringFunctions()` — `org/h2/jdbc/meta/DatabaseMeta.java:57`
+`DatabaseMeta.getSuperTables()` — `org/h2/jdbc/meta/DatabaseMeta.java:314`
+`DatabaseMeta.getSuperTypes()` — `org/h2/jdbc/meta/DatabaseMeta.java:303`
+`DatabaseMeta.getSystemFunctions()` — `org/h2/jdbc/meta/DatabaseMeta.java:65`
+`DatabaseMeta.getTablePrivileges()` — `org/h2/jdbc/meta/DatabaseMeta.java:182`
+`DatabaseMeta.getTableTypes()` — `org/h2/jdbc/meta/DatabaseMeta.java:144`
+`DatabaseMeta.getTables()` — `org/h2/jdbc/meta/DatabaseMeta.java:119`
+`DatabaseMeta.getTimeDateFunctions()` — `org/h2/jdbc/meta/DatabaseMeta.java:73`
+`DatabaseMeta.getTypeInfo()` — `org/h2/jdbc/meta/DatabaseMeta.java:265`
+`DatabaseMeta.getUDTs()` — `org/h2/jdbc/meta/DatabaseMeta.java:292`
+`DatabaseMeta.getVersionColumns()` — `org/h2/jdbc/meta/DatabaseMeta.java:208`
+`DatabaseMetaRemote.defaultNullOrdering()` — `org/h2/jdbc/meta/DatabaseMetaRemote.java:111`
+`DatabaseMetaRemote.getAttributes()` — `org/h2/jdbc/meta/DatabaseMetaRemote.java:284`
+`DatabaseMetaRemote.getBestRowIdentifier()` — `org/h2/jdbc/meta/DatabaseMetaRemote.java:220`
+`DatabaseMetaRemote.getCatalogs()` — `org/h2/jdbc/meta/DatabaseMetaRemote.java:191`
+`DatabaseMetaRemote.getColumnPrivileges()` — `org/h2/jdbc/meta/DatabaseMetaRemote.java:208`
+`DatabaseMetaRemote.getColumns()` — `org/h2/jdbc/meta/DatabaseMetaRemote.java:201`
+`DatabaseMetaRemote.getCrossReference()` — `org/h2/jdbc/meta/DatabaseMetaRemote.java:247`
+`DatabaseMetaRemote.getDatabaseMajorVersion()` — `org/h2/jdbc/meta/DatabaseMetaRemote.java:291`
+`DatabaseMetaRemote.getDatabaseMinorVersion()` — `org/h2/jdbc/meta/DatabaseMetaRemote.java:298`
+`DatabaseMetaRemote.getDatabaseProductVersion()` — `org/h2/jdbc/meta/DatabaseMetaRemote.java:118`
+`DatabaseMetaRemote.getExportedKeys()` — `org/h2/jdbc/meta/DatabaseMetaRemote.java:242`
+`DatabaseMetaRemote.getFunctionColumns()` — `org/h2/jdbc/meta/DatabaseMetaRemote.java:316`
+`DatabaseMetaRemote.getFunctions()` — `org/h2/jdbc/meta/DatabaseMetaRemote.java:310`
+`DatabaseMetaRemote.getImportedKeys()` — `org/h2/jdbc/meta/DatabaseMetaRemote.java:237`
+`DatabaseMetaRemote.getIndexInfo()` — `org/h2/jdbc/meta/DatabaseMetaRemote.java:259`
+`DatabaseMetaRemote.getNumericFunctions()` — `org/h2/jdbc/meta/DatabaseMetaRemote.java:132`
+`DatabaseMetaRemote.getPrimaryKeys()` — `org/h2/jdbc/meta/DatabaseMetaRemote.java:232`
+`DatabaseMetaRemote.getProcedureColumns()` — `org/h2/jdbc/meta/DatabaseMetaRemote.java:173`
+`DatabaseMetaRemote.getProcedures()` — `org/h2/jdbc/meta/DatabaseMetaRemote.java:167`
+`DatabaseMetaRemote.getPseudoColumns()` — `org/h2/jdbc/meta/DatabaseMetaRemote.java:323`
+`DatabaseMetaRemote.getSQLKeywords()` — `org/h2/jdbc/meta/DatabaseMetaRemote.java:125`
+`DatabaseMetaRemote.getSchemas()` — `org/h2/jdbc/meta/DatabaseMetaRemote.java:186`
+`DatabaseMetaRemote.getSearchStringEscape()` — `org/h2/jdbc/meta/DatabaseMetaRemote.java:160`
+`DatabaseMetaRemote.getStringFunctions()` — `org/h2/jdbc/meta/DatabaseMetaRemote.java:139`
+`DatabaseMetaRemote.getSuperTables()` — `org/h2/jdbc/meta/DatabaseMetaRemote.java:278`
+`DatabaseMetaRemote.getSuperTypes()` — `org/h2/jdbc/meta/DatabaseMetaRemote.java:272`
+`DatabaseMetaRemote.getSystemFunctions()` — `org/h2/jdbc/meta/DatabaseMetaRemote.java:146`
+`DatabaseMetaRemote.getTablePrivileges()` — `org/h2/jdbc/meta/DatabaseMetaRemote.java:214`
+`DatabaseMetaRemote.getTableTypes()` — `org/h2/jdbc/meta/DatabaseMetaRemote.java:196`
+`DatabaseMetaRemote.getTables()` — `org/h2/jdbc/meta/DatabaseMetaRemote.java:180`
+`DatabaseMetaRemote.getTimeDateFunctions()` — `org/h2/jdbc/meta/DatabaseMetaRemote.java:153`
+`DatabaseMetaRemote.getTypeInfo()` — `org/h2/jdbc/meta/DatabaseMetaRemote.java:254`
+`DatabaseMetaRemote.getUDTs()` — `org/h2/jdbc/meta/DatabaseMetaRemote.java:266`
+`DatabaseMetaRemote.getVersionColumns()` — `org/h2/jdbc/meta/DatabaseMetaRemote.java:227`
+`DatabaseMetaServer.process()` — `org/h2/jdbc/meta/DatabaseMetaServer.java:67`
+```
+<!-- /generated -->
+
+<!-- generated:api -->
+
+本章范围内共 117 个公开入口，分布在 5 个类型或函数中（全章 6 个单元，其中 1 个无公开入口）；下面先列 6 项作为阅读起点，完整入口与源码坐标见 §12.8.3。
+
+- `DatabaseMetaLocal.defaultNullOrdering()` — `org/h2/jdbc/meta/DatabaseMetaLocal.java:133`
+- `DatabaseMetaLocal.getBestRowIdentifier()` — `org/h2/jdbc/meta/DatabaseMetaLocal.java:801`
+- `DatabaseMetaLocal.getCatalogs()` — `org/h2/jdbc/meta/DatabaseMetaLocal.java:500`
+- `DatabaseMetaLocal.getColumnPrivileges()` — `org/h2/jdbc/meta/DatabaseMetaLocal.java:641`
+- `DatabaseMetaLocal.getColumns()` — `org/h2/jdbc/meta/DatabaseMetaLocal.java:522`
+- `DatabaseMetaLocal.getCrossReference()` — `org/h2/jdbc/meta/DatabaseMetaLocal.java:986`
+<!-- /generated -->
 
 ## 12.3 源码学习价值
+
+如图 12-11 所示，源码学习路径分为入门、理解、实践与贡献四个阶段。
 
 **图 12-11: 源码学习路径图 —— 从入门到贡献的四阶段路径**
 
@@ -2326,7 +2564,7 @@ H2 提供了多层安全防护（详见官方文档 `security.html` 和 `advance
 **事务系统（mvstore/tx/）**：`TransactionStore`、`Transaction` 和 `TransactionMap` 共同实现了 MVCC 事务模型。理解这段代码需要掌握：事务 ID 分配、提交日志（Commit Log）、快照隔离（Snapshot Isolation）、
 可见性规则（Visibility Rules）、写偏斜（Write Skew）等概念。`TransactionMap` 中的 `get()` 和 `put()` 方法是最值得阅读的——它们展示了如何在纯存储引擎之上增加事务语义而不修改下层代码。
 
-**并发编程（RootReference + CAS）**：H2 的 CAS 无锁读机制是多线程编程的经典案例。`RootReference` 使用 `AtomicReference`（或 `VarHandle`) 实现 CAS 更新。读操作通过 `getVolatile()` 获取根引用后遍历 B-Tree。
+**并发编程（RootReference + CAS）**：H2 的 CAS 无锁读机制是多线程编程的经典案例。`RootReference` 使用 `AtomicReference`（或 `VarHandle`）实现 CAS 更新。读操作通过 `getVolatile()` 获取根引用后遍历 B-Tree。
 整个过程中读线程之间不存在任何竞争。写线程在构建完新的 B-Tree 路径后通过一次 CAS 原子性地切换根引用。这个设计展示了"无锁数据结构"（Lock-Free Data Structure）如何在实践中实现高并发。
 
 ## 12.4 多方向研读指引
@@ -2696,6 +2934,15 @@ COW B-Tree 的无锁并发和 Log-Structured 的顺序写入。最后探索高�
 
 ---
 
+<!-- generated:deps -->
+
+下表把第12章所在包的项目内包依赖与标准库/第三方导入分开列出：项目内依赖参与反向依赖与改动传播判断。外部导入只说明运行依赖；
+
+| 包 | 项目内依赖（前 4） | 外部依赖（前 4，标准库/第三方） |
+| --- | --- | --- |
+| `org.h2.jdbc.meta` | `org.h2`, `org.h2.command`, `org.h2.expression`, `org.h2.schema` | — |
+<!-- /generated -->
+
 ## 12.5 本章小结
 
 
@@ -2746,3 +2993,42 @@ H2 源码研读是一个循序渐进的过程，第 11 章给方法，本章给�
 - 快速入门与命令行指南：H2 官方文档《Tutorial》(`h2/src/docsrc/html/tutorial.html`)
 - H2 官方文档《Advanced》(`h2/src/docsrc/html/advanced.html#sql_injection`) — SQL 注入防护配置
 - 本书第1章§1.1 — H2 核心特性对比总览
+
+<!-- generated:types-1 -->
+
+| 类型 | 行数 | 公开方法 | 职责 |
+| --- | --- | --- | --- |
+| `DatabaseMetaLocal` | 1,489 | 24 | Local implementation of database meta information. |
+| `DatabaseMetaLegacy` | 694 | 24 | Legacy implementation of database meta information. |
+| `DatabaseMeta` | 395 | 34 | Database meta information. |
+| `DatabaseMetaRemote` | 386 | 34 | Remote implementation of database meta information. |
+| `DatabaseMetaServer` | 198 | 1 | Server side support of database meta information. |
+| `DatabaseMetaLocalBase` | 173 | 0 | Base implementation of database meta information. |
+<!-- /generated -->
+
+<!-- generated:type-list -->
+
+公开入口数列与 §12.8.3 的入口清单一致；公开实质单元清单另见下一小节。
+
+| 包 | 类型 | 函数 | 常量 | 公开入口 |
+| --- | --- | --- | --- | --- |
+| `org.h2.jdbc.meta` | 6 | 0 | 0 | 117 |
+<!-- /generated -->
+
+<!-- generated:knowledge -->
+
+下表汇总本章必须记住的类型，按包分组；规模与公开方法数用于排阅读顺序。
+
+| 类型 | 包 | 行数 | 公开方法 | 职责 |
+| --- | --- | --- | --- | --- |
+| `SimpleResultSet` | `org.h2.tools` | 2,480 | 228 | This class is a simple result set and meta data implementation. |
+| `Csv` | `org.h2.tools` | 986 | 33 | A facility to read from and write to CSV (comma separated values) files. |
+<!-- /generated -->
+
+<!-- type-index:start -->
+本章公开类型的源码范围索引：
+
+- `org.h2.jdbc`：`JdbcArray`（`JdbcArray.java:27-340`）、`JdbcBatchUpdateException`（`JdbcBatchUpdateException.java:16-94`）、`JdbcBlob`（`JdbcBlob.java:28-344`）、`JdbcCallableStatement`（`JdbcCallableStatement.java:61-1923`）、`JdbcClob`（`JdbcClob.java:28-292`）、`JdbcConnection`（`JdbcConnection.java:72-2001`）、`JdbcDatabaseMetaData`（`JdbcDatabaseMetaData.java:33-2788`）、`JdbcException`（`JdbcException.java:11-62`）、`JdbcLob`（`JdbcLob.java:27-257`）、`JdbcParameterMetaData`（`JdbcParameterMetaData.java:25-282`）、`JdbcPreparedStatement`（`JdbcPreparedStatement.java:81-1709`）、`JdbcResultSet`（`JdbcResultSet.java:77-4367`）、`JdbcResultSetMetaData`（`JdbcResultSetMetaData.java:21-486`）、`JdbcSavepoint`（`JdbcSavepoint.java:22-143`）、`JdbcSQLDataException`（`JdbcSQLDataException.java:17-104`）、`JdbcSQLException`（`JdbcSQLException.java:17-104`）、`JdbcSQLFeatureNotSupportedException`（`JdbcSQLFeatureNotSupportedException.java:17-105`）、`JdbcSQLIntegrityConstraintViolationException`（`JdbcSQLIntegrityConstraintViolationException.java:17-105`）、`JdbcSQLInvalidAuthorizationSpecException`（`JdbcSQLInvalidAuthorizationSpecException.java:17-105`）、`JdbcSQLNonTransientConnectionException`（`JdbcSQLNonTransientConnectionException.java:17-105`）、`JdbcSQLNonTransientException`（`JdbcSQLNonTransientException.java:17-104`）、`JdbcSQLSyntaxErrorException`（`JdbcSQLSyntaxErrorException.java:17-104`）、`JdbcSQLTimeoutException`（`JdbcSQLTimeoutException.java:17-104`）、`JdbcSQLTransactionRollbackException`（`JdbcSQLTransactionRollbackException.java:17-105`）、`JdbcSQLTransientException`（`JdbcSQLTransientException.java:17-104`）、`JdbcSQLXML`（`JdbcSQLXML.java:56-326`）、`JdbcStatement`（`JdbcStatement.java:48-1549`）
+- `org.h2.jdbc.meta`：`DatabaseMeta`（`DatabaseMeta.java:14-409`）、`DatabaseMetaLegacy`（`DatabaseMetaLegacy.java:29-723`）、`DatabaseMetaLocal`（`DatabaseMetaLocal.java:61-1550`）、`DatabaseMetaRemote`（`DatabaseMetaRemote.java:29-415`）、`DatabaseMetaServer`
+- `org.h2.tools`：`CompressionType`、`CompressTool`（`CompressTool.java:39-602`）、`Console`（`Console.java:22-345`）、`ConvertTraceFile`（`ConvertTraceFile.java:26-257`）、`CreateCluster`、`Csv`（`Csv.java:49-1034`）、`DirectRecover`（`DirectRecover.java:124-890`）、`GUIConsole`（`GUIConsole.java:42-663`）、`MultiDimension`（`MultiDimension.java:20-359`）、`Recover`（`Recover.java:74-995`）、`RunScript`、`Script`、`Server`（`Server.java:27-849`）、`Shell`（`Shell.java:36-674`）、`SimpleResultSet`（`SimpleResultSet.java:62-2541`）、`SimpleRowSource`（`SimpleRowSource.java:14-49`）、`TriggerAdapter`（`TriggerAdapter.java:18-121`）、`Upgrade`（`Upgrade.java:37-454`）、`ZeroBytesEOFInputStream`（`ZeroBytesEOFInputStream.java:17-140`）
+<!-- type-index:end -->

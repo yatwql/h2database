@@ -7,7 +7,6 @@
 > - 说明 LIRS 如何用近期访问与频繁访问两级历史抵抗扫描污染
 > - 描述 Free Space 的空间位图如何回收页面并再次分配
 > - 说出 MVStore 自动平衡在长时间运行中的作用
->
 
 ## 6.8 Chunk 压缩整理
 
@@ -2902,9 +2901,10 @@ getMovePriority 的计算原理和示例：
 
 H2 选 first-fit。后台压缩（`compactMoveChunks`）会合并碎片区域。不值得为 best-fit 的额外扫描付代价。
 
-如图 6-50 所示，---
 
 ## 6.11 MVStore 平衡（分裂/合并）
+
+如图 6-50 所示，Tokenizer 与 Parser 分两阶段完成 SQL 文本到语法树的转换。
 
 **图 6-50: Tokenizer/Parser 两阶段架构的职责分离**
 

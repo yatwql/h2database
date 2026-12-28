@@ -1,4 +1,4 @@
-<!-- versions: tool=0.9-dev source=2.5.259-SNAPSHOT doc=6.6 edition=main language=zh -->
+<!-- versions: tool=0.10-dev source=2.5.259-SNAPSHOT doc=6.6 edition=main language=zh -->
 
 ---
 
@@ -11,7 +11,7 @@
 
 **H2 Database** 采用 Mozilla Public License 2.0（MPL 2.0）开源许可证发布。本书的分析内容基于 H2 源码，遵循 MPL 2.0 许可证的条款。
 
-**本书版本**: v6.6 · 2026-12-13  
+**本书版本**: v6.6 · 2026-12-22  
 **源码版本**: H2 Database 2.5.259-SNAPSHOT  
 **源码地址**: https://github.com/h2database/h2database
 
@@ -258,7 +258,6 @@ H2 项目自 2004 年由 Thomas Mueller 创立以来，始终保持小而精的�
 
 ## 内容概要
 
-<!-- generated:contents -->
 
 本书共 12 章 + 5 附录：
 
@@ -282,7 +281,6 @@ H2 项目自 2004 年由 Thomas Mueller 创立以来，始终保持小而精的�
 | 附录 D | 概念索引 | 关键概念、API 类名与算法名的层级化章节位置索引 |
 | 附录 E | 参考文献 | 官方文档、学术论文、技术资料分类清单 |
 
-<!-- /generated -->
 
 ## 版本声明
 
@@ -309,7 +307,7 @@ H2 项目自 2004 年由 Thomas Mueller 创立以来，始终保持小而精的�
 
 ## H2 数据库引擎源码剖析
 
-版本 v6.6 · 2026-12-13 · 44,066 行 · 12 章 + 5 附录
+版本 v6.6 · 2026-12-22 · 47,043 行 · 12 章 + 5 附录
 
 **作者：其·龙（Stallman Wang）**
 **联系邮箱：[stallman.wang@foxmail.com](mailto:stallman.wang@foxmail.com)**
@@ -323,14 +321,14 @@ H2 项目自 2004 年由 Thomas Mueller 创立以来，始终保持小而精的�
 | H2 版本 | 2.5.259-SNAPSHOT |
 | 编程语言 | 纯 Java（编译目标 Java 11） |
 | Maven 构建 | pom.xml 多模块 |
-| 源文件数 | 843 个 Java 文件 |
-| 源码行数 | 232,613 行 |
-| 测试文件数 | 348 个 Java 测试文件 |
-| 测试行数 | 103,006 行 |
-| 代码总规模 | 1,191 个文件 · 335,619 行 |
-| 源码变更 | 2026-12-08 |
+| 源文件数 | 842 个 Java 文件 |
+| 源码行数 | 232,743 行 |
+| 测试文件数 | 351 个 Java 测试文件 |
+| 测试行数 | 104,869 行 |
+| 代码总规模 | 1,193 个文件 · 337,612 行 |
+| 源码变更 | 2026-12-23 |
 
-共 10 个经典算法 · 595 幅 ASCII 示意图 · 803 处源码引用
+共 10 个经典算法 · 595 幅 ASCII 示意图 · 3941 处源码引用
 
 ---
 # 第1章 总体架构
@@ -342,7 +340,7 @@ H2 项目自 2004 年由 Thomas Mueller 创立以来，始终保持小而精的�
 > - 熟悉 H2 的核心特性与对比优势
 > - 掌握 H2 的八层架构和各层职责
 > - 理解五层模型到八层架构的映射关系
-> **术语参考**: 本章涉及的专业术语详见书末[术语表](back/glossary.md)。
+> **术语参考**: 第{num}章涉及的专业术语详见书末[术语表](back/glossary.md)。
 
 ## 1.1 H2 Database 概述
 
@@ -827,6 +825,19 @@ H2 在极小的体积内提供了完整的关系数据库能力：全面 SQL 支
 - **核心设计哲学**：围绕"小而全""零管理""多模式运行""兼容模式""纯 Java 可嵌入"五大理念展开。其中"小而全"通过手写 Parser（9300 行）、自定义序列化、自实现网络栈等零依赖策略实现；"零管理"通过自动创建、自动恢复、自动调优的设计达成。
 - **设计决策关联网络**：纯 Java 零依赖是最根本的顶层决策。它驱动了手写 Parser、自定义序列化、自实现网络栈等一系列技术选择。分层接口隔离使 MVCC 存储引擎替换成为可能。而 MVCC 的无锁读取 + CAS（Compare-And-Swap，比较并交换原子操作）根引用设计是 OLTP 高并发性能的基础。
 
+
+下表把第2章所在包的项目内包依赖与标准库/第三方导入分开列出：项目内依赖参与反向依赖与改动传播判断。外部导入只说明运行依赖；
+
+| 包 | 项目内依赖（前 4） | 外部依赖（前 4，标准库/第三方） |
+| --- | --- | --- |
+| `org.h2.compress` | `org.h2` | — |
+| `org.h2.jdbcx` | `org.h2` | — |
+| `org.h2.server` | `org.h2`, `org.h2.jdbc` | — |
+| `org.h2.mode` | `org.h2`, `org.h2.expression`, `org.h2.result`, `org.h2.server` | — |
+| `org.h2.server.pg` | `org.h2` | — |
+| `org.h2.jmx` | `org.h2` | — |
+| `org.h2.security.auth.impl` | `org.h2.security`, `org.h2` | — |
+
 ## 1.5 常见误区
 
 - **误区**：嵌入式模式与服务器模式跑的是两套引擎。并发与性能的差别来自内核实现不同。
@@ -883,7 +894,19 @@ H2 在极小的体积内提供了完整的关系数据库能力：全面 SQL 支
 > - 理解各层之间的依赖方向和交互方式
 > - 熟悉 H2 中主要设计模式的实际应用
 > - 了解层间依赖约束的保障机制
-> **术语参考**: 本章涉及的专业术语详见书末[术语表](back/glossary.md)。
+> **术语参考**: 第{num}章涉及的专业术语详见书末[术语表](back/glossary.md)。
+
+
+| 包 | 文件数 | 行数 | 职责 |
+| --- | --- | --- | --- |
+| `org.h2.compress` | 7 | 918 | Lossless data compression classes. |
+| `org.h2.jdbcx` | 8 | 1,491 | Implementation of the extended JDBC API (package {@code javax.sql}). |
+| `org.h2` | 2 | 214 | Implementation of the JDBC driver. |
+| `org.h2.server` | 5 | 1,383 | A TCP server. |
+| `org.h2.mode` | 17 | 3,596 | Utility classes for compatibility with other database, for example MySQL. |
+| `org.h2.server.pg` | 3 | 2,305 | PostgreSQL server implementation of this database. |
+| `org.h2.jmx` | 4 | 438 | Implementation of the Java Management Extension (JMX) features. |
+| `org.h2.security.auth.impl` | 6 | 366 | Authentication classes. |
 
 ## 2.1 八层架构详解
 
@@ -1335,8 +1358,8 @@ Command 层负责 SQL 解析、预处理和执行调度。这是从 SQL 文本�
 └───────────────────────────────────────────────────┘
 ```
 
-`Parser` 约 9300 行，是最大的单体类（`org/h2/command/Parser.java`）。Parser 采用手写递归下降解析器（无解析器生成器）解析 SQL 文本。
-解析产物是 `Prepared` 子类（`Select`、`Insert`、`CreateTable` 等）。`CommandContainer` 包装了 `Prepared`。它实现了 `CommandInterface`。解析器没有使用任何外部库。
+`Parser` 约 9300 行，是最大的单体类（`org/h2/command/Parser.java`）。Parser 采用手写递归下降解析器（无解析器生成器）解析 SQL 文本；这条解析链路是指把 SQL 文本转成可执行语句的固定流程。
+解析产物是第4章的 `Prepared` 子类（`Select`、`Insert` 等，DDL 的 `CreateTable` 见第7章）。`CommandContainer` 包装了 `Prepared`，实现了 `CommandInterface`；解析器没有使用任何外部库。
 甚至没有使用 `java.util.regex`——所有词法分析都是逐字符进行的。
 
 如图 2-7 所示，`Prepared.update()` 和 `Prepared.query()` 模板方法定义了执行生命周期：锁获取 → 权限检查 → 执行 → 提交/回滚（`org/h2/command/Prepared.java:367`）。`Prepared` 类及其子类的继承层次构成了 H2 中 SQL 语句的完整语义模型。
@@ -1493,7 +1516,7 @@ H2 的 Parser 设计特色之一是**无需任何解析器生成器**。所有�
 N元（`OperationN`）及特殊节点（`Subquery`、`SearchedCase`等）。Expression 的求值采用经典的**组合模式**：每个表达式节点递归调用子节点的 `getValue()` 方法。求值因此自底向上完成。
 
 如图 2-9 所示，
-条件表达式使用 `ConditionAndOrN` 支持多个条件 AND/OR 的短路求值。聚合函数通过 `AbstractAggregate` 统一管理分组逻辑：Aggregate 是聚合函数实现的共同基类。窗口函数在 `DataAnalysisOperation` 基类中实现了通用的窗口帧计算框架。
+条件表达式使用第7章的 `ConditionAndOrN` 支持多个条件 AND/OR 的短路求值。聚合函数通过 `AbstractAggregate` 统一管理分组逻辑：Aggregate 是聚合函数实现的共同基类。窗口函数在 `DataAnalysisOperation` 基类中实现了通用的窗口帧计算框架。
 
 **图 2-9: Expression 核心接口与三层求值流程**
 
@@ -2308,6 +2331,16 @@ JDBC  ──→ Engine ──→ Command ──→ Expression
 
 ---
 
+
+本章范围内共 224 个公开入口，分布在 38 个类型或函数中；下面先列 6 项作为阅读起点，完整入口与源码坐标见 §2.8.3。
+
+- `CompressLZF.compress()` — `org/h2/compress/CompressLZF.java:158`
+- `CompressLZF.expand()` — `org/h2/compress/CompressLZF.java:370`
+- `CompressLZF.getAlgorithm()` — `org/h2/compress/CompressLZF.java:469`
+- `CompressLZF.setOptions()` — `org/h2/compress/CompressLZF.java:116`
+- `LZFInputStream.close()` — `org/h2/compress/LZFInputStream.java:129`
+- `LZFInputStream.read()` — `org/h2/compress/LZFInputStream.java:85`
+
 ## 2.3 各层关键接口
 
 以下表格汇总了各层中最重要的接口、抽象类和关键类：
@@ -2341,7 +2374,7 @@ Server 层不在表内：`Service`（`org.h2.server`）是网络服务的生命�
 `Table` 与 `Index` 两个抽象基类就是这套映射的接缝。表只承诺“给我一个能遍历所有行的索引”，索引只承诺“给我一个游标”。
 
 ```java
-// Table.java:277-283
+// Table.java:282-288
     /**
      * Get the scan index to iterate through all rows.
      *
@@ -2710,7 +2743,7 @@ MVStore 的引入不仅仅是性能的提升。更重要的是，
   所以 2.4 的对照要读成「已经完成的迁移」，不能当成一个可切换的开关。
 
 - **误区**：依赖矩阵是编译器保证的，越层调用根本写不出来。
-  **为什么**：没有 `module-info`，所有包在同一个 jar 里互相可见，矩阵是梳理出来的约定。反例就在存储引擎层：`MVDelegateIndex` 直接 import 了 SQL 层的 `AllColumnsForPlan`（`MVDelegateIndex.java:10`）。
+  **为什么**：没有 `module-info`，所有包在同一个 jar 里互相可见，矩阵是梳理出来的约定。反例就在存储引擎层：`MVDelegateIndex` 直接 import 了 SQL 层第4章的 `AllColumnsForPlan`（`MVDelegateIndex.java:10`）。
   所以发现越层引用靠评审与检查脚本，不靠编译失败。
 
 ## 2.7 延伸思考
@@ -2746,6 +2779,402 @@ MVStore 的引入不仅仅是性能的提升。更重要的是，
 - 本书第3章《核心包结构详解》 — 各层对应包的详细类分析
 - 本书第4-5章《核心模块与流程》 — Command/Expression/Table-Index 层的流程详解
 - 本书第6章《H2 数据库核心算法分析》 — B-Tree、MVCC 等底层算法基础
+
+
+| 类型 | 行数 | 公开方法 | 职责 |
+| --- | --- | --- | --- |
+| `CompressLZF` | 473 | 4 | This class implements the LZF lossless data compression algorithm. |
+| `LZFInputStream` | 133 | 2 | An input stream to read from an LZF stream. |
+| `LZFOutputStream` | 102 | 3 | An output stream to write an LZF stream. |
+| `CompressDeflate` | 95 | 4 | This is a wrapper class for the Deflater class. |
+| `Compressor` | 68 | 4 | Each data compression algorithm must implement this interface. |
+| `CompressNo` | 37 | 4 | This class implements a data compression algorithm that does in fact not compress. |
+
+
+公开入口数列与 §2.8.3 的入口清单一致；公开实质单元清单另见下一小节。
+
+| 包 | 类型 | 函数 | 常量 | 公开入口 |
+| --- | --- | --- | --- | --- |
+| `org.h2.compress` | 6 | 0 | 0 | 21 |
+| `org.h2.jdbcx` | 6 | 0 | 0 | 61 |
+| `org.h2` | 1 | 0 | 0 | 11 |
+| `org.h2.server` | 4 | 0 | 0 | 30 |
+| `org.h2.mode` | 6 | 0 | 0 | 44 |
+| `org.h2.server.pg` | 2 | 0 | 0 | 15 |
+| `org.h2.jmx` | 3 | 0 | 0 | 31 |
+| `org.h2.security.auth.impl` | 5 | 0 | 0 | 11 |
+
+
+本章范围内共 224 个公开入口，下表列出前 20 项入口与源码坐标；其余入口列在表后。
+
+| 入口 | 源码坐标 | 职责/用途 |
+| --- | --- | --- |
+| `CompressLZF.compress()` | `org/h2/compress/CompressLZF.java:158` | 公开入口（源码未附职责注释） |
+| `CompressLZF.expand()` | `org/h2/compress/CompressLZF.java:370` | 公开入口（源码未附职责注释） |
+| `CompressLZF.getAlgorithm()` | `org/h2/compress/CompressLZF.java:469` | 公开入口（源码未附职责注释） |
+| `CompressLZF.setOptions()` | `org/h2/compress/CompressLZF.java:116` | 公开入口（源码未附职责注释） |
+| `LZFInputStream.close()` | `org/h2/compress/LZFInputStream.java:129` | 公开入口（源码未附职责注释） |
+| `LZFInputStream.read()` | `org/h2/compress/LZFInputStream.java:85` | 公开入口（源码未附职责注释） |
+| `LZFOutputStream.close()` | `org/h2/compress/LZFOutputStream.java:97` | 公开入口（源码未附职责注释） |
+| `LZFOutputStream.flush()` | `org/h2/compress/LZFOutputStream.java:91` | 公开入口（源码未附职责注释） |
+| `LZFOutputStream.write()` | `org/h2/compress/LZFOutputStream.java:47` | 公开入口（源码未附职责注释） |
+| `CompressDeflate.compress()` | `org/h2/compress/CompressDeflate.java:55` | 公开入口（源码未附职责注释） |
+| `CompressDeflate.expand()` | `org/h2/compress/CompressDeflate.java:79` | 公开入口（源码未附职责注释） |
+| `CompressDeflate.getAlgorithm()` | `org/h2/compress/CompressDeflate.java:74` | 公开入口（源码未附职责注释） |
+| `CompressDeflate.setOptions()` | `org/h2/compress/CompressDeflate.java:33` | 公开入口（源码未附职责注释） |
+| `Compressor.compress()` | `org/h2/compress/Compressor.java:46` | 公开入口（源码未附职责注释） |
+| `Compressor.expand()` | `org/h2/compress/Compressor.java:58` | 公开入口（源码未附职责注释） |
+| `Compressor.getAlgorithm()` | `org/h2/compress/Compressor.java:34` | 公开入口（源码未附职责注释） |
+| `Compressor.setOptions()` | `org/h2/compress/Compressor.java:67` | 公开入口（源码未附职责注释） |
+| `CompressNo.compress()` | `org/h2/compress/CompressNo.java:26` | 公开入口（源码未附职责注释） |
+| `CompressNo.expand()` | `org/h2/compress/CompressNo.java:32` | 公开入口（源码未附职责注释） |
+| `CompressNo.getAlgorithm()` | `org/h2/compress/CompressNo.java:16` | 公开入口（源码未附职责注释） |
+
+
+```text
+`CompressNo.setOptions()` — `org/h2/compress/CompressNo.java:21`
+`JdbcXAConnection.addConnectionEventListener()` — `org/h2/jdbcx/JdbcXAConnection.java:113`
+`JdbcXAConnection.addStatementEventListener()` — `org/h2/jdbcx/JdbcXAConnection.java:365`
+`JdbcXAConnection.close()` — `org/h2/jdbcx/JdbcXAConnection.java:71`
+`JdbcXAConnection.commit()` — `org/h2/jdbcx/JdbcXAConnection.java:337`
+`JdbcXAConnection.end()` — `org/h2/jdbcx/JdbcXAConnection.java:286`
+`JdbcXAConnection.forget()` — `org/h2/jdbcx/JdbcXAConnection.java:245`
+`JdbcXAConnection.getConnection()` — `org/h2/jdbcx/JdbcXAConnection.java:95`
+`JdbcXAConnection.getTransactionTimeout()` — `org/h2/jdbcx/JdbcXAConnection.java:150`
+`JdbcXAConnection.getXAResource()` — `org/h2/jdbcx/JdbcXAConnection.java:61`
+`JdbcXAConnection.isSameRM()` — `org/h2/jdbcx/JdbcXAConnection.java:174`
+`JdbcXAConnection.prepare()` — `org/h2/jdbcx/JdbcXAConnection.java:220`
+`JdbcXAConnection.recover()` — `org/h2/jdbcx/JdbcXAConnection.java:188`
+`JdbcXAConnection.removeConnectionEventListener()` — `org/h2/jdbcx/JdbcXAConnection.java:124`
+`JdbcXAConnection.removeStatementEventListener()` — `org/h2/jdbcx/JdbcXAConnection.java:375`
+`JdbcXAConnection.rollback()` — `org/h2/jdbcx/JdbcXAConnection.java:258`
+`JdbcXAConnection.setTransactionTimeout()` — `org/h2/jdbcx/JdbcXAConnection.java:162`
+`JdbcXAConnection.start()` — `org/h2/jdbcx/JdbcXAConnection.java:307`
+`JdbcXAConnection.toString()` — `org/h2/jdbcx/JdbcXAConnection.java:383`
+`JdbcDataSource.getConnection()` — `org/h2/jdbcx/JdbcDataSource.java:154`
+`JdbcDataSource.getDescription()` — `org/h2/jdbcx/JdbcDataSource.java:281`
+`JdbcDataSource.getLogWriter()` — `org/h2/jdbcx/JdbcDataSource.java:131`
+`JdbcDataSource.getLoginTimeout()` — `org/h2/jdbcx/JdbcDataSource.java:107`
+`JdbcDataSource.getParentLogger()` — `org/h2/jdbcx/JdbcDataSource.java:407`
+`JdbcDataSource.getPassword()` — `org/h2/jdbcx/JdbcDataSource.java:251`
+`JdbcDataSource.getPooledConnection()` — `org/h2/jdbcx/JdbcDataSource.java:351`
+`JdbcDataSource.getReference()` — `org/h2/jdbcx/JdbcDataSource.java:302`
+`JdbcDataSource.getURL()` — `org/h2/jdbcx/JdbcDataSource.java:181`
+`JdbcDataSource.getUrl()` — `org/h2/jdbcx/JdbcDataSource.java:203`
+`JdbcDataSource.getUser()` — `org/h2/jdbcx/JdbcDataSource.java:261`
+`JdbcDataSource.getXAConnection()` — `org/h2/jdbcx/JdbcDataSource.java:320`
+`JdbcDataSource.isWrapperFor()` — `org/h2/jdbcx/JdbcDataSource.java:399`
+`JdbcDataSource.setDescription()` — `org/h2/jdbcx/JdbcDataSource.java:291`
+`JdbcDataSource.setLogWriter()` — `org/h2/jdbcx/JdbcDataSource.java:143`
+`JdbcDataSource.setLoginTimeout()` — `org/h2/jdbcx/JdbcDataSource.java:120`
+`JdbcDataSource.setPassword()` — `org/h2/jdbcx/JdbcDataSource.java:225`
+`JdbcDataSource.setPasswordChars()` — `org/h2/jdbcx/JdbcDataSource.java:235`
+`JdbcDataSource.setURL()` — `org/h2/jdbcx/JdbcDataSource.java:191`
+`JdbcDataSource.setUrl()` — `org/h2/jdbcx/JdbcDataSource.java:215`
+`JdbcDataSource.setUser()` — `org/h2/jdbcx/JdbcDataSource.java:271`
+`JdbcDataSource.toString()` — `org/h2/jdbcx/JdbcDataSource.java:415`
+`JdbcDataSource.unwrap()` — `org/h2/jdbcx/JdbcDataSource.java:381`
+`JdbcConnectionPool.connectionClosed()` — `org/h2/jdbcx/JdbcConnectionPool.java:277`
+`JdbcConnectionPool.connectionErrorOccurred()` — `org/h2/jdbcx/JdbcConnectionPool.java:287`
+`JdbcConnectionPool.create()` — `org/h2/jdbcx/JdbcConnectionPool.java:97`
+`JdbcConnectionPool.dispose()` — `org/h2/jdbcx/JdbcConnectionPool.java:169`
+`JdbcConnectionPool.getActiveConnections()` — `org/h2/jdbcx/JdbcConnectionPool.java:299`
+`JdbcConnectionPool.getConnection()` — `org/h2/jdbcx/JdbcConnectionPool.java:192`
+`JdbcConnectionPool.getLogWriter()` — `org/h2/jdbcx/JdbcConnectionPool.java:307`
+`JdbcConnectionPool.getLoginTimeout()` — `org/h2/jdbcx/JdbcConnectionPool.java:146`
+`JdbcConnectionPool.getMaxConnections()` — `org/h2/jdbcx/JdbcConnectionPool.java:136`
+`JdbcConnectionPool.getParentLogger()` — `org/h2/jdbcx/JdbcConnectionPool.java:353`
+`JdbcConnectionPool.isWrapperFor()` — `org/h2/jdbcx/JdbcConnectionPool.java:345`
+`JdbcConnectionPool.setLogWriter()` — `org/h2/jdbcx/JdbcConnectionPool.java:315`
+`JdbcConnectionPool.setLoginTimeout()` — `org/h2/jdbcx/JdbcConnectionPool.java:158`
+`JdbcConnectionPool.setMaxConnections()` — `org/h2/jdbcx/JdbcConnectionPool.java:124`
+`JdbcConnectionPool.unwrap()` — `org/h2/jdbcx/JdbcConnectionPool.java:327`
+`JdbcDataSourceFactory.getObjectInstance()` — `org/h2/jdbcx/JdbcDataSourceFactory.java:56`
+`JdbcDataSourceFactory.getTraceSystem()` — `org/h2/jdbcx/JdbcDataSourceFactory.java:82`
+`JdbcXid.getBranchQualifier()` — `org/h2/jdbcx/JdbcXid.java:73`
+`JdbcXid.getFormatId()` — `org/h2/jdbcx/JdbcXid.java:62`
+`JdbcXid.getGlobalTransactionId()` — `org/h2/jdbcx/JdbcXid.java:84`
+`Driver.acceptsURL()` — `org/h2/Driver.java:76`
+`Driver.connect()` — `org/h2/Driver.java:55`
+`Driver.getMajorVersion()` — `org/h2/Driver.java:95`
+`Driver.getMinorVersion()` — `org/h2/Driver.java:106`
+`Driver.getParentLogger()` — `org/h2/Driver.java:138`
+`Driver.getPropertyInfo()` — `org/h2/Driver.java:119`
+`Driver.jdbcCompliant()` — `org/h2/Driver.java:130`
+`Driver.load()` — `org/h2/Driver.java:146`
+`Driver.setDefaultConnection()` — `org/h2/Driver.java:178`
+`Driver.setThreadContextClassLoader()` — `org/h2/Driver.java:190`
+`Driver.unload()` — `org/h2/Driver.java:161`
+`TcpServerThread.run()` — `org/h2/server/TcpServerThread.java:84`
+`TcpServer.checkKeyAndGetDatabaseName()` — `org/h2/server/TcpServer.java:512`
+`TcpServer.getAllowOthers()` — `org/h2/server/TcpServer.java:420`
+`TcpServer.getManagementDbName()` — `org/h2/server/TcpServer.java:83`
+`TcpServer.getName()` — `org/h2/server/TcpServer.java:430`
+`TcpServer.getPort()` — `org/h2/server/TcpServer.java:204`
+`TcpServer.getSSL()` — `org/h2/server/TcpServer.java:214`
+`TcpServer.getType()` — `org/h2/server/TcpServer.java:425`
+`TcpServer.getURL()` — `org/h2/server/TcpServer.java:199`
+`TcpServer.init()` — `org/h2/server/TcpServer.java:166`
+`TcpServer.isDaemon()` — `org/h2/server/TcpServer.java:523`
+`TcpServer.isRunning()` — `org/h2/server/TcpServer.java:285`
+`TcpServer.listen()` — `org/h2/server/TcpServer.java:254`
+`TcpServer.setShutdownHandler()` — `org/h2/server/TcpServer.java:118`
+`TcpServer.shutdown()` — `org/h2/server/TcpServer.java:448`
+`TcpServer.start()` — `org/h2/server/TcpServer.java:238`
+`TcpServer.stop()` — `org/h2/server/TcpServer.java:302`
+`TcpServer.stopServer()` — `org/h2/server/TcpServer.java:349`
+`Service.getAllowOthers()` — `org/h2/server/Service.java:64`
+`Service.getName()` — `org/h2/server/Service.java:71`
+`Service.getPort()` — `org/h2/server/Service.java:85`
+`Service.getType()` — `org/h2/server/Service.java:78`
+`Service.getURL()` — `org/h2/server/Service.java:31`
+`Service.init()` — `org/h2/server/Service.java:24`
+`Service.isDaemon()` — `org/h2/server/Service.java:92`
+`Service.isRunning()` — `org/h2/server/Service.java:57`
+`Service.listen()` — `org/h2/server/Service.java:44`
+`Service.start()` — `org/h2/server/Service.java:38`
+`Service.stop()` — `org/h2/server/Service.java:49`
+`ShutdownHandler.shutdown()` — `org/h2/server/ShutdownHandler.java:16`
+`PgCatalogTable.generateRows()` — `org/h2/mode/PgCatalogTable.java:336`
+`PgCatalogTable.getMaxDataModificationId()` — `org/h2/mode/PgCatalogTable.java:680`
+`FunctionsPostgreSQL.getFunction()` — `org/h2/mode/FunctionsPostgreSQL.java:142`
+`FunctionsPostgreSQL.getValue()` — `org/h2/mode/FunctionsPostgreSQL.java:211`
+`FunctionsPostgreSQL.optimize()` — `org/h2/mode/FunctionsPostgreSQL.java:189`
+`ToDateParser.toDate()` — `org/h2/mode/ToDateParser.java:353`
+`ToDateParser.toString()` — `org/h2/mode/ToDateParser.java:303`
+`ToDateParser.toTimestamp()` — `org/h2/mode/ToDateParser.java:327`
+`ToDateParser.toTimestampTz()` — `org/h2/mode/ToDateParser.java:340`
+`FunctionsMySQL.fromUnixTime()` — `org/h2/mode/FunctionsMySQL.java:120`
+`FunctionsMySQL.getFunction()` — `org/h2/mode/FunctionsMySQL.java:155`
+`FunctionsMySQL.getValue()` — `org/h2/mode/FunctionsMySQL.java:203`
+`FunctionsMySQL.optimize()` — `org/h2/mode/FunctionsMySQL.java:193`
+`FunctionsMySQL.unixTimestamp()` — `org/h2/mode/FunctionsMySQL.java:98`
+`ModeFunction.doneWithParameters()` — `org/h2/mode/ModeFunction.java:182`
+`ModeFunction.getCompatibilityDateTimeValueFunction()` — `org/h2/mode/ModeFunction.java:82`
+`ModeFunction.getFunction()` — `org/h2/mode/ModeFunction.java:43`
+`ModeFunction.getName()` — `org/h2/mode/ModeFunction.java:204`
+`ModeFunction.isEverything()` — `org/h2/mode/ModeFunction.java:209`
+`FunctionsMSSQLServer.getFunction()` — `org/h2/mode/FunctionsMSSQLServer.java:69`
+`FunctionsMSSQLServer.getValue()` — `org/h2/mode/FunctionsMSSQLServer.java:98`
+`FunctionsMSSQLServer.optimize()` — `org/h2/mode/FunctionsMSSQLServer.java:127`
+`FunctionsOracle.getFunction()` — `org/h2/mode/FunctionsOracle.java:55`
+`FunctionsOracle.getValue()` — `org/h2/mode/FunctionsOracle.java:102`
+`FunctionsOracle.optimize()` — `org/h2/mode/FunctionsOracle.java:86`
+`DefaultNullOrdering.addExplicitNullOrdering()` — `org/h2/mode/DefaultNullOrdering.java:73`
+`DefaultNullOrdering.compareNull()` — `org/h2/mode/DefaultNullOrdering.java:90`
+`DefaultNullOrdering.valueOf()` — `org/h2/mode/DefaultNullOrdering.java:49`
+`Regclass.getCost()` — `org/h2/mode/Regclass.java:78`
+`Regclass.getType()` — `org/h2/mode/Regclass.java:59`
+`Regclass.getUnenclosedSQL()` — `org/h2/mode/Regclass.java:73`
+`Regclass.getValue()` — `org/h2/mode/Regclass.java:32`
+`Regclass.optimize()` — `org/h2/mode/Regclass.java:64`
+`FunctionsDB2Derby.getFunction()` — `org/h2/mode/FunctionsDB2Derby.java:42`
+`FunctionsDB2Derby.getValue()` — `org/h2/mode/FunctionsDB2Derby.java:52`
+`FunctionsDB2Derby.optimize()` — `org/h2/mode/FunctionsDB2Derby.java:62`
+`FunctionsLegacy.getFunction()` — `org/h2/mode/FunctionsLegacy.java:40`
+`FunctionsLegacy.getValue()` — `org/h2/mode/FunctionsLegacy.java:53`
+`FunctionsLegacy.optimize()` — `org/h2/mode/FunctionsLegacy.java:64`
+`OnDuplicateKeyValues.getCost()` — `org/h2/mode/OnDuplicateKeyValues.java:60`
+`OnDuplicateKeyValues.getType()` — `org/h2/mode/OnDuplicateKeyValues.java:55`
+`OnDuplicateKeyValues.getUnenclosedSQL()` — `org/h2/mode/OnDuplicateKeyValues.java:41`
+`OnDuplicateKeyValues.getValue()` — `org/h2/mode/OnDuplicateKeyValues.java:32`
+`OnDuplicateKeyValues.isEverything()` — `org/h2/mode/OnDuplicateKeyValues.java:46`
+`PgServerThread.run()` — `org/h2/server/pg/PgServerThread.java:195`
+`PgServer.checkKeyAndGetDatabaseName()` — `org/h2/server/pg/PgServer.java:495`
+`PgServer.convertType()` — `org/h2/server/pg/PgServer.java:403`
+`PgServer.formatType()` — `org/h2/server/pg/PgServer.java:318`
+`PgServer.getAllowOthers()` — `org/h2/server/pg/PgServer.java:294`
+`PgServer.getName()` — `org/h2/server/pg/PgServer.java:304`
+`PgServer.getPort()` — `org/h2/server/pg/PgServer.java:162`
+`PgServer.getType()` — `org/h2/server/pg/PgServer.java:299`
+`PgServer.getURL()` — `org/h2/server/pg/PgServer.java:157`
+`PgServer.init()` — `org/h2/server/pg/PgServer.java:91`
+`PgServer.isDaemon()` — `org/h2/server/pg/PgServer.java:506`
+`PgServer.isRunning()` — `org/h2/server/pg/PgServer.java:258`
+`PgServer.listen()` — `org/h2/server/pg/PgServer.java:194`
+`PgServer.start()` — `org/h2/server/pg/PgServer.java:179`
+`PgServer.stop()` — `org/h2/server/pg/PgServer.java:228`
+`DatabaseInfo.getCacheSize()` — `org/h2/jmx/DatabaseInfo.java:163`
+`DatabaseInfo.getCacheSizeMax()` — `org/h2/jmx/DatabaseInfo.java:148`
+`DatabaseInfo.getFileReadCount()` — `org/h2/jmx/DatabaseInfo.java:131`
+`DatabaseInfo.getFileSize()` — `org/h2/jmx/DatabaseInfo.java:139`
+`DatabaseInfo.getFileWriteCount()` — `org/h2/jmx/DatabaseInfo.java:123`
+`DatabaseInfo.getMode()` — `org/h2/jmx/DatabaseInfo.java:108`
+`DatabaseInfo.getTraceLevel()` — `org/h2/jmx/DatabaseInfo.java:113`
+`DatabaseInfo.getVersion()` — `org/h2/jmx/DatabaseInfo.java:171`
+`DatabaseInfo.isExclusive()` — `org/h2/jmx/DatabaseInfo.java:98`
+`DatabaseInfo.isReadOnly()` — `org/h2/jmx/DatabaseInfo.java:103`
+`DatabaseInfo.listSessions()` — `org/h2/jmx/DatabaseInfo.java:185`
+`DatabaseInfo.listSettings()` — `org/h2/jmx/DatabaseInfo.java:176`
+`DatabaseInfo.registerMBean()` — `org/h2/jmx/DatabaseInfo.java:69`
+`DatabaseInfo.setCacheSizeMax()` — `org/h2/jmx/DatabaseInfo.java:156`
+`DatabaseInfo.setTraceLevel()` — `org/h2/jmx/DatabaseInfo.java:118`
+`DatabaseInfo.unregisterMBean()` — `org/h2/jmx/DatabaseInfo.java:89`
+`DatabaseInfoMBean.getCacheSize()` — `org/h2/jmx/DatabaseInfoMBean.java:78`
+`DatabaseInfoMBean.getCacheSizeMax()` — `org/h2/jmx/DatabaseInfoMBean.java:64`
+`DatabaseInfoMBean.getFileReadCount()` — `org/h2/jmx/DatabaseInfoMBean.java:50`
+`DatabaseInfoMBean.getFileSize()` — `org/h2/jmx/DatabaseInfoMBean.java:57`
+`DatabaseInfoMBean.getFileWriteCount()` — `org/h2/jmx/DatabaseInfoMBean.java:43`
+`DatabaseInfoMBean.getMode()` — `org/h2/jmx/DatabaseInfoMBean.java:36`
+`DatabaseInfoMBean.getTraceLevel()` — `org/h2/jmx/DatabaseInfoMBean.java:92`
+`DatabaseInfoMBean.getVersion()` — `org/h2/jmx/DatabaseInfoMBean.java:85`
+`DatabaseInfoMBean.isExclusive()` — `org/h2/jmx/DatabaseInfoMBean.java:21`
+`DatabaseInfoMBean.isReadOnly()` — `org/h2/jmx/DatabaseInfoMBean.java:28`
+`DatabaseInfoMBean.listSessions()` — `org/h2/jmx/DatabaseInfoMBean.java:114`
+`DatabaseInfoMBean.listSettings()` — `org/h2/jmx/DatabaseInfoMBean.java:106`
+`DatabaseInfoMBean.setCacheSizeMax()` — `org/h2/jmx/DatabaseInfoMBean.java:71`
+`DatabaseInfoMBean.setTraceLevel()` — `org/h2/jmx/DatabaseInfoMBean.java:99`
+`DocumentedMBean.DocumentedMBean()` — `org/h2/jmx/DocumentedMBean.java:34`
+`LdapCredentialsValidator.buildBindDn()`
+`org/h2/security/auth/impl/LdapCredentialsValidator.java:92`
+`LdapCredentialsValidator.configure()`
+`org/h2/security/auth/impl/LdapCredentialsValidator.java:41`
+`LdapCredentialsValidator.validateCredentials()`
+`org/h2/security/auth/impl/LdapCredentialsValidator.java:50`
+`JaasCredentialsValidator.configure()`
+`org/h2/security/auth/impl/JaasCredentialsValidator.java:51`
+`JaasCredentialsValidator.validateCredentials()`
+`org/h2/security/auth/impl/JaasCredentialsValidator.java:77`
+`StaticUserCredentialsValidator.configure()`
+`org/h2/security/auth/impl/StaticUserCredentialsValidator.java:60`
+`StaticUserCredentialsValidator.validateCredentials()`
+`org/h2/security/auth/impl/StaticUserCredentialsValidator.java:44`
+`StaticRolesMapper.configure()` — `org/h2/security/auth/impl/StaticRolesMapper.java:39`
+`StaticRolesMapper.mapUserToRoles()` — `org/h2/security/auth/impl/StaticRolesMapper.java:47`
+`AssignRealmNameRole.configure()` — `org/h2/security/auth/impl/AssignRealmNameRole.java:39`
+`AssignRealmNameRole.mapUserToRoles()` — `org/h2/security/auth/impl/AssignRealmNameRole.java:44`
+```
+
+
+可恢复的错误返回见机制事实表。`org.h2.compress`（3 条）、`org.h2.jdbcx`（3 条）、`org.h2`（3 条）、`org.h2.server`（3 条）、`org.h2.mode`（2 条）、
+`org.h2.server.pg`（2 条）、`org.h2.jmx`（2 条）、`org.h2.security.auth.impl`（2 条）；其余 177 条不在表内。
+
+| 类型 | 抛出方式 | 触发点 | 源码坐标 |
+| --- | --- | --- | --- |
+| `DataUtils` | `throw` | UNSUPPORTED_COMPRESSION_OPTIONS_1 | `org/h2/compress/CompressDeflate.java:50` |
+| `IllegalArgumentException` | `throw` | Invalid maxConnections value: | `org/h2/jdbcx/JdbcConnectionPool.java:126` |
+| `SQLException` | 声明 `throws` | — | `org/h2/Driver.java:55` |
+| `Exception` | 声明 `throws` | — | `org/h2/server/Service.java:24` |
+| `DbException` | `throw` | getInternalError | `org/h2/mode/FunctionsDB2Derby.java:57` |
+| `DbException` | `throw` | WRONG_USER_OR_PASSWORD | `org/h2/server/pg/PgServer.java:502` |
+| `IllegalArgumentException` | `throw` | Argument 'database' must not be null | `org/h2/jmx/DatabaseInfo.java:39` |
+| `AuthenticationException` | 声明 `throws` | — | `org/h2/security/auth/impl/AssignRealmNameRole.java:44` |
+| `DataFormatException` | `throw` | — | `org/h2/compress/CompressDeflate.java:87` |
+| `SQLException` | 声明 `throws` | — | `org/h2/jdbcx/JdbcConnectionPool.java:192` |
+| `DbException` | `throw` | URL_FORMAT_ERROR_2 | `org/h2/Driver.java:57` |
+| `SQLException` | 声明 `throws` | — | `org/h2/server/Service.java:38` |
+| `DbException` | `throw` | getInternalError | `org/h2/mode/FunctionsDB2Derby.java:68` |
+| `IOException` | 声明 `throws` | — | `org/h2/server/pg/PgServerThread.java:215` |
+| `JMException` | 声明 `throws` | — | `org/h2/jmx/DatabaseInfo.java:53` |
+| `IOException` | 声明 `throws` | — | `org/h2/security/auth/impl/JaasCredentialsValidator.java:64` |
+| `DataUtils` | `throw` | COMPRESSION_ERROR | `org/h2/compress/CompressDeflate.java:90` |
+| `SQLException` | `throw` | Login timeout | `org/h2/jdbcx/JdbcConnectionPool.java:216` |
+| `SQLException` | 声明 `throws` | — | `org/h2/Driver.java:76` |
+| `SQLException` | 声明 `throws` | — | `org/h2/server/TcpServer.java:87` |
+
+
+本章源码清单共记录 575 条可解析路径：按入口→落点去重并剔除异常工厂与纯工具类终点后保留 122 条（剔除 453 条，含重复组合）；下表按跳数降序列出 20 条，另有 102 条未列。第2章按跳数降序下表最多列出 20 行，
+其余 102 条不在表内。
+
+| 入口 | 关键一跳/终点 | 跳数 | 终点坐标 | 中间跳调用点 |
+| --- | --- | --- | --- | --- |
+| `getUnenclosedSQL` · `org/h2/mode/OnDuplicateKeyValues.java:41` | 静态解析中断于 `String.length` | 3 | — | `Column.getSQL`（`org/h2/mode/OnDuplicateKeyValues.java:42`） → `ParserBase.quoteIdentifier`（`org/h2/table/Column.java:314`） |
+| `close` · `org/h2/jdbcx/JdbcXAConnection.java:71` | 静态解析中断于 `refs.remove` | 2 | — | `JdbcConnection.close`（`org/h2/jdbcx/JdbcXAConnection.java:80`） |
+| `start` · `org/h2/jdbcx/JdbcXAConnection.java:307` | 静态解析中断于 `ReentrantLock.lock` | 2 | — | `JdbcConnection.setAutoCommit`（`org/h2/jdbcx/JdbcXAConnection.java:322`） |
+| `generateRows` · `org/h2/mode/PgCatalogTable.java:336` | `TypeInfo.getValueType` · `org/h2/value/TypeInfo.java:998` | 2 | `org/h2/value/TypeInfo.java:998` | `PgServer.convertType`（`org/h2/mode/PgCatalogTable.java:479`） |
+| `getValue` · `org/h2/mode/CompatibilityDateTimeValueFunction.java:51` | `DateTimeUtils.decrementDateValue` · `org/h2/util/DateTimeUtils.java:959` | 2 | `org/h2/util/DateTimeUtils.java:959` | `DateTimeUtils.timestampTimeZoneAtOffset`（`org/h2/mode/CompatibilityDateTimeValueFunction.java:59`） |
+| `getValue` · `org/h2/mode/FunctionsPostgreSQL.java:211` | `Value.getTypeName` · `org/h2/value/Value.java:417` | 2 | `org/h2/value/Value.java:417` | `PgServer.formatType`（`org/h2/mode/FunctionsPostgreSQL.java:226`） |
+| `optimize` · `org/h2/mode/Regclass.java:64` | `Value.getValueType` · `org/h2/value/Value.java:445` | 2 | `org/h2/value/Value.java:445` | `ValueExpression.get`（`org/h2/mode/Regclass.java:67`） |
+| `validateCredentials` · `org/h2/security/auth/impl/StaticUserCredentialsValidator.java:44` | `ConnectionInfo.getUserName` · `org/h2/engine/ConnectionInfo.java:499` | 2 | `org/h2/engine/ConnectionInfo.java:499` | `AuthenticationInfo.getUserName`（`org/h2/security/auth/impl/StaticUserCredentialsValidator.java:46`） |
+| `commit` · `org/h2/jdbcx/JdbcXAConnection.java:337` | `JdbcConnection.createStatement` · `org/h2/jdbc/JdbcConnection.java:229` | 1 | `org/h2/jdbc/JdbcConnection.java:229` | — |
+| `create` · `org/h2/jdbcx/JdbcConnectionPool.java:109` | `JdbcDataSource.setUser` · `org/h2/jdbcx/JdbcDataSource.java:271` | 1 | `org/h2/jdbcx/JdbcDataSource.java:271` | — |
+| `getObjectInstance` · `org/h2/jdbcx/JdbcDataSourceFactory.java:56` | `JdbcDataSource.setUser` · `org/h2/jdbcx/JdbcDataSource.java:271` | 1 | `org/h2/jdbcx/JdbcDataSource.java:271` | — |
+| `getObjectInstance` · `org/h2/jdbcx/JdbcDataSourceFactory.java:56` | `JdbcDataSource.setDescription` · `org/h2/jdbcx/JdbcDataSource.java:291` | 1 | `org/h2/jdbcx/JdbcDataSource.java:291` | — |
+| `getObjectInstance` · `org/h2/jdbcx/JdbcDataSourceFactory.java:56` | `JdbcDataSource.setLoginTimeout` · `org/h2/jdbcx/JdbcDataSource.java:120` | 1 | `org/h2/jdbcx/JdbcDataSource.java:120` | — |
+| `getObjectInstance` · `org/h2/jdbcx/JdbcDataSourceFactory.java:56` | `Trace.isDebugEnabled` · `org/h2/message/Trace.java:161` | 1 | `org/h2/message/Trace.java:161` | — |
+| `prepare` · `org/h2/jdbcx/JdbcXAConnection.java:220` | `JdbcConnection.createStatement` · `org/h2/jdbc/JdbcConnection.java:229` | 1 | `org/h2/jdbc/JdbcConnection.java:229` | — |
+| `recover` · `org/h2/jdbcx/JdbcXAConnection.java:188` | `JdbcConnection.createStatement` · `org/h2/jdbc/JdbcConnection.java:229` | 1 | `org/h2/jdbc/JdbcConnection.java:229` | — |
+| `rollback` · `org/h2/jdbcx/JdbcXAConnection.java:258` | `JdbcConnection.createStatement` · `org/h2/jdbc/JdbcConnection.java:229` | 1 | `org/h2/jdbc/JdbcConnection.java:229` | — |
+| `setURL` · `org/h2/jdbcx/JdbcDataSource.java:191` | 静态解析中断于 `String.indexOf` | 1 | — | — |
+| `setUrl` · `org/h2/jdbcx/JdbcDataSource.java:215` | 静态解析中断于 `String.indexOf` | 1 | — | — |
+| `toString` · `org/h2/jdbcx/JdbcDataSource.java:415` | 静态解析中断于 `String.indexOf` | 1 | — | — |
+
+
+注释一项由 never / always / must / 必须 / 绝不 / 只会 这组词匹配而来（`org/h2/compress/CompressLZF.java:27` 是命中的一例）：第2章下表只列检测到的条目，
+并不是源码里全部的不变量。下表全部列出。
+
+| 类型 | 内容 | 源码坐标 |
+| --- | --- | --- |
+| 注释 | `Copyright 2004-2026 H2 Group. Multiple-Licensed under the MPL 2.0, and the EPL 1.0…` | `org/h2/compress/CompressLZF.java:27` |
+| 注释 | `Each data compression algorithm must implement this interface.` | `org/h2/compress/Compressor.java:10` |
+| 注释 | `Retrieves a connection from the connection pool. If <code>maxConnections</code> connections are already in use, the…` | `org/h2/jdbcx/JdbcConnectionPool.java:183` |
+| 注释 | `Get the list of prepared transaction branches. This method is called by the transaction manager during recovery.…` | `org/h2/jdbcx/JdbcXAConnection.java:184` |
+| 注释 | `Start the service. This usually means create the server socket. This method must not block. @throws SQLException: on…` | `org/h2/server/Service.java:35` |
+| 注释 | `catch this separately otherwise such errors will never hit the console` | `org/h2/server/TcpServerThread.java:183` |
+| 注释 | `If this function always returns the same value for the same parameters.` | `org/h2/mode/FunctionInfo.java:39` |
+| 注释 | `Creates new instance of built-in function information. @param name: the name of the function @param type: the function…` | `org/h2/mode/FunctionInfo.java:58` |
+| 注释 | `An array element must be quoted when it is empty, contains a delimiter, a brace, a double quote, a backslash or white…` | `org/h2/server/pg/PgServerThread.java:93` |
+
+
+下表汇总本章必须记住的类型，按包分组；规模与公开方法数用于排阅读顺序。
+
+| 类型 | 包 | 行数 | 公开方法 | 职责 |
+| --- | --- | --- | --- | --- |
+| `Driver` | `org.h2` | 205 | 11 | The database driver. |
+
+
+按 `import` 出现次数排序，数值越大耦合越深，重构窗口越窄。
+
+| 来源包 | 目标包 | 次数 |
+| --- | --- | --- |
+| `org.h2.engine` | `org.h2` | 213 |
+| `org.h2.engine` | `org.h2.command` | 7 |
+| `org.h2.engine` | `org.h2.mvstore` | 7 |
+
+
+第2章引用或共享的包如下；
+
+| 包 | 主责章节 |
+| --- | --- |
+| `org.h2.compress` | 第1章《H2 总体架构》 |
+| `org.h2.jdbcx` | 第1章《H2 总体架构》 |
+| `org.h2` | 第1章《H2 总体架构》 |
+| `org.h2.server` | 第1章《H2 总体架构》 |
+| `org.h2.mode` | 第1章《H2 总体架构》 |
+| `org.h2.server.pg` | 第1章《H2 总体架构》 |
+| `org.h2.jmx` | 第1章《H2 总体架构》 |
+| `org.h2.security.auth.impl` | 第1章《H2 总体架构》 |
+| `org.h2.api` | 第3章《包结构与模块职责》 |
+| `org.h2.bnf` | 第1章《H2 总体架构》 |
+| `org.h2.bnf.context` | 第1章《H2 总体架构》 |
+| `org.h2.command` | 第4章《模块边界与依赖治理》 |
+| `org.h2.command.ddl` | 第7章《SQL 解析与执行》 |
+| `org.h2.command.dml` | 第7章《SQL 解析与执行》 |
+| `org.h2.command.query` | 第4章《模块边界与依赖治理》 |
+| `org.h2.constraint` | 第1章《H2 总体架构》 |
+| `org.h2.engine` | 第1章《H2 总体架构》 |
+| `org.h2.expression` | 第7章《SQL 解析与执行》 |
+| `org.h2.expression.aggregate` | 第7章《SQL 解析与执行》 |
+| `org.h2.expression.analysis` | 第8章《查询优化器》 |
+
+本章公开类型的源码范围索引：
+
+- `org.h2.bnf`：`Bnf`（`Bnf.java:28-452`）、`BnfVisitor`（`BnfVisitor.java:13-82`）、`Rule`（`Rule.java:13-51`）、`RuleElement`（`RuleElement.java:15-120`）、`RuleExtension`（`RuleExtension.java:13-62`）、`RuleFixed`（`RuleFixed.java:13-257`）、`RuleHead`（`RuleHead.java:11-49`）、`RuleList`（`RuleList.java:16-106`）、`RuleOptional`（`RuleOptional.java:13-65`）、`RuleRepeat`（`RuleRepeat.java:13-74`）、`Sentence`（`Sentence.java:20-318`）
+- `org.h2.bnf.context`：`DbColumn`（`DbColumn.java:16-132`）、`DbContents`（`DbContents.java:24-316`）、`DbContextRule`（`DbContextRule.java:26-476`）、`DbProcedure`（`DbProcedure.java:19-117`）、`DbSchema`（`DbSchema.java:24-201`）、`DbTableOrView`（`DbTableOrView.java:18-132`）
+- `org.h2.compress`：`CompressDeflate`（`CompressDeflate.java:27-122`）、`CompressLZF`（`CompressLZF.java:86-558`）、`CompressNo`（`CompressNo.java:13-50`）、`Compressor`（`Compressor.java:12-80`）、`LZFInputStream`、`LZFOutputStream`
+- `org.h2.constraint`：`Constraint`（`Constraint.java:24-251`）、`ConstraintActionType`（`ConstraintActionType.java:11-79`）、`ConstraintCheck`（`ConstraintCheck.java:27-191`）、`ConstraintDomain`（`ConstraintDomain.java:33-269`）、`ConstraintReferential`（`ConstraintReferential.java:33-654`）、`ConstraintUnique`（`ConstraintUnique.java:23-193`）、`DomainColumnResolver`（`DomainColumnResolver.java:17-89`）
+- `org.h2.engine`：`CastDataProvider`（`CastDataProvider.java:15-68`）、`Comment`（`Comment.java:15-123`）、`ConnectionInfo`（`ConnectionInfo.java:33-833`）、`Constants`、`Database`（`Database.java:98-2665`）、`DbObject`（`DbObject.java:20-365`）、`Engine`（`Engine.java:33-475`）、`GeneratedKeysMode`（`GeneratedKeysMode.java:13-78`）、`IsolationLevel`（`IsolationLevel.java:15-177`）、`MetaRecord`（`MetaRecord.java:24-238`）、`Mode`（`Mode.java:21-796`）、`NullsDistinct`（`NullsDistinct.java:14-61`）、`Procedure`（`Procedure.java:14-46`）、`QueryStatisticsData`（`QueryStatisticsData.java:19-200`）、`Right`（`Right.java:17-208`）、`RightOwner`（`RightOwner.java:26-320`）、`Role`（`Role.java:16-96`）、`Session`（`Session.java:22-326`）、`SessionLocal`（`SessionLocal.java:77-2261`）、`SessionRemote`（`SessionRemote.java:54-1121`）、`Setting`（`Setting.java:14-91`）、`SettingsBase`（`SettingsBase.java:21-155`）、`SysProperties`（`SysProperties.java:32-474`）、`User`（`User.java:24-266`）、`UserBuilder`（`UserBuilder.java:10-46`）
+- `org.h2.fulltext`：`FullText`（`FullText.java:46-1213`）、`FullTextLucene`（`FullTextLucene.java:64-871`）、`IndexInfo`
+- `org.h2.jdbcx`：`JdbcConnectionPool`（`JdbcConnectionPool.java:66-424`）、`JdbcConnectionPoolBackwardsCompat`、`JdbcDataSource`（`JdbcDataSource.java:62-481`）、`JdbcDataSourceBackwardsCompat`、`JdbcDataSourceFactory`（`JdbcDataSourceFactory.java:24-114`）、`JdbcXAConnection`（`JdbcXAConnection.java:34-527`）、`JdbcXid`（`JdbcXid.java:18-107`）
+- `org.h2.jmx`：`DatabaseInfo`（`DatabaseInfo.java:30-258`）、`DatabaseInfoMBean`（`DatabaseInfoMBean.java:14-130`）、`DocumentedMBean`（`DocumentedMBean.java:21-105`）
+- `org.h2.message`：`DbException`（`DbException.java:45-824`）、`Trace`（`Trace.java:17-373`）、`TraceObject`（`TraceObject.java:19-422`）、`TraceSystem`（`TraceSystem.java:36-422`）、`TraceWriterAdapter`（`TraceWriterAdapter.java:24-100`）
+- `org.h2.mode`：`DefaultNullOrdering`（`DefaultNullOrdering.java:15-117`）、`FormatTokenEnum`、`FunctionInfo`、`FunctionsDB2Derby`（`FunctionsDB2Derby.java:21-94`）、`FunctionsLegacy`（`FunctionsLegacy.java:19-88`）、`FunctionsMSSQLServer`（`FunctionsMSSQLServer.java:30-190`）、`FunctionsMySQL`（`FunctionsMySQL.java:35-295`）、`FunctionsOracle`（`FunctionsOracle.java:24-160`）、`FunctionsPostgreSQL`（`FunctionsPostgreSQL.java:41-435`）、`ModeFunction`（`ModeFunction.java:23-246`）、`OnDuplicateKeyValues`（`OnDuplicateKeyValues.java:20-84`）、`PgCatalogSchema`、`PgCatalogTable`（`PgCatalogTable.java:40-724`）、`Regclass`（`Regclass.java:25-107`）、`ToDateParser`（`ToDateParser.java:22-398`）
+- `org.h2.security`：`AES`（`AES.java:14-341`）、`BlockCipher`（`BlockCipher.java:11-64`）、`CipherFactory`（`CipherFactory.java:44-314`）、`Fog`（`Fog.java:16-92`）、`SecureFileStore`（`SecureFileStore.java:20-135`）、`SHA256`（`SHA256.java:21-177`）、`SHA3`（`SHA3.java:17-307`）、`XTEA`（`XTEA.java:18-169`）
+- `org.h2.security.auth`：`AuthConfigException`、`AuthenticationException`、`AuthenticationInfo`（`AuthenticationInfo.java:14-103`）、`Authenticator`（`Authenticator.java:14-48`）、`AuthenticatorFactory`（`AuthenticatorFactory.java:11-31`）、`ConfigProperties`（`ConfigProperties.java:17-132`）、`Configurable`（`Configurable.java:11-28`）、`DefaultAuthenticator`（`DefaultAuthenticator.java:53-426`）、`H2AuthConfig`（`H2AuthConfig.java:14-112`）、`H2AuthConfigXml`（`H2AuthConfigXml.java:26-170`）、`HasConfigProperties`（`HasConfigProperties.java:13-28`）、`PropertyConfig`（`PropertyConfig.java:11-51`）、`RealmConfig`（`RealmConfig.java:14-78`）、`UserToRolesMapperConfig`（`UserToRolesMapperConfig.java:16-62`）
+- `org.h2.security.auth.impl`：`AssignRealmNameRole`（`AssignRealmNameRole.java:26-74`）、`JaasCredentialsValidator`（`JaasCredentialsValidator.java:32-117`）、`LdapCredentialsValidator`（`LdapCredentialsValidator.java:32-128`）、`StaticRolesMapper`（`StaticRolesMapper.java:27-78`）、`StaticUserCredentialsValidator`（`StaticUserCredentialsValidator.java:25-101`）
+- `org.h2.server`：`Service`（`Service.java:16-110`）、`ShutdownHandler`（`ShutdownHandler.java:11-28`）、`TcpServer`（`TcpServer.java:41-568`）、`TcpServerThread`（`TcpServerThread.java:54-789`）
+- `org.h2.server.pg`：`PgServer`（`PgServer.java:37-533`）
+- `org.h2.server.web`：`ConnectionInfo`（`ConnectionInfo.java:15-81`）、`DbStarter`（`DbStarter.java:24-117`）、`JakartaDbStarter`（`JakartaDbStarter.java:24-117`）、`JakartaWebServlet`（`JakartaWebServlet.java:29-210`）、`PageParser`（`PageParser.java:20-377`）、`WebApp`（`WebApp.java:73-1939`）、`WebServer`（`WebServer.java:53-1053`）、`WebServlet`（`WebServlet.java:29-210`）
 # 第3章 核心包结构详解
 
 > **本章导读**: 本章对 H2 的 `org.h2` 主包按功能层次进行拆解，逐层分析 JDBC、Engine、Command、Expression、Table/Index、MVStore、FileSystem 和 Server 共八个层的包结构、核心类职责和依赖关系。
@@ -2755,7 +3184,7 @@ MVStore 的引入不仅仅是性能的提升。更重要的是，
 > - 掌握每层的关键类及其职责
 > - 理解包之间的依赖方向和层次关系
 > - 熟悉工具子包的功能分类
-> **术语参考**: 本章涉及的专业术语详见书末[术语表](back/glossary.md)。
+> **术语参考**: 第{num}章涉及的专业术语详见书末[术语表](back/glossary.md)。
 
 > 本章按第2章《分层模块划分》定义的八层架构（接入层（JDBC+Server）→ 引擎层 → SQL 处理层（Command+Expression）→ 存储抽象层（Table/Index）→ 存储引擎层（MVStore）→ 文件系统层）逐层展开，对每一层涉及的 `org.h2.*` 子包及关键类进行深度解析。部分核心流程的实现位置可参考第5章《核心流程解读》，相关算法原理详见第6章《H2 数据库核心算法分析》。
 
@@ -2763,26 +3192,24 @@ MVStore 的引入不仅仅是性能的提升。更重要的是，
 
 本章主责两个包：`org.h2.api` 与 `org.h2.schema`。本章按八层架构组织，没有专讲这两个包的小节，所以把它们的规模表开在首节。
 
-<!-- generated:packages -->
 
 | 包 | 文件数 | 行数 | 职责 |
 | --- | --- | --- | --- |
-| `org.h2.api` | 13 | 4,162 | Contains interfaces for user-defined extensions, such as triggers and user-defined aggregate functions. |
-| `org.h2.schema` | 12 | 3,225 | Schema implementation and objects that are stored in a schema (for example, sequences and constants). |
-<!-- /generated -->
+| `org.h2.api` | 13 | 4,151 | Contains interfaces for user-defined extensions, such as triggers and user-defined aggregate functions. |
+| `org.h2.schema` | 12 | 3,218 | Schema implementation and objects that are stored in a schema (for example, sequences and constants). |
 Schema 即一组表、视图、序列等数据库对象的命名空间。
 
 `org.h2.api` 是对外扩展接口。`org.h2.schema` 是 schema 对象的实现；下表只列 `org.h2.api` 里规模最大的四个类型，行数与公开方法数决定先读哪个。
 
-<!-- generated:types-1 -->
 
 | 类型 | 行数 | 公开方法 | 职责 |
 | --- | --- | --- | --- |
-| `ErrorCode` | 2,367 | 2 | This class defines the error codes used for SQL exceptions. |
-| `Interval` | 636 | 33 | INTERVAL representation for result sets. |
-| `IntervalQualifier` | 353 | 13 | Interval qualifier. |
-| `H2Type` | 322 | 6 | Data types of H2. |
-<!-- /generated -->
+| `ErrorCode` | 2,366 | 2 | This class defines the error codes used for SQL exceptions. |
+| `Interval` | 635 | 32 | INTERVAL representation for result sets. |
+| `IntervalQualifier` | 352 | 12 | Interval qualifier. |
+| `H2Type` | 321 | 6 | Data types of H2. |
+| `DatabaseEventListener` | 112 | 5 | A class that implements this interface can get notified about exceptions and other events. |
+| `Trigger` | 104 | 4 | A class that implements this interface can be used as a trigger. |
 
 上面两张表只交代本章主责的两个包，其余包按层在 §3.2 起展开；下一段的图给出 `org.h2` 下 25 个一级子包的分层关系。
 
@@ -3160,7 +3587,7 @@ SessionLocal 同时负责锁管理，但锁有两级。表级锁归 `MVTable`：
 编译入口把整段准备过程包在会话锁里。锁的粒度是会话而不是表：
 
 ```java
-// SessionLocal.java:589-597
+// SessionLocal.java:603-611
     @Override
     public CommandInterface prepareCommand(String sql) {
         lock();
@@ -3196,7 +3623,7 @@ SessionLocal 同时负责锁管理，但锁有两级。表级锁归 `MVTable`：
 > **参考**: H2 官方文档《Architecture》(`h2/src/docsrc/html/architecture.html#command`)
 > 官方说明：Parser 直接生成命令执行对象（无中间 IR），然后在命令上运行优化步骤。
 
-两个模板方法的默认实现都是“用错了就报错”。实际行为由 `Select`、`Insert` 等子类覆盖一个（`Insert` 的 DML 路径见第 7 章）：
+两个模板方法的默认实现都是“用错了就报错”。实际行为由第4章的 `Select`、`Insert` 等子类覆盖一个（`Insert` 的 DML 路径见第 7 章）：
 
 ```java
 // Prepared.java:226-253
@@ -3536,11 +3963,10 @@ Step 7: 返回 LocalResult → JdbcResultSet
 
 如图 3-16 所示，TableFilter 是连接执行的核心引擎。Optimizer 通过 `PlanItem.cost` 估算每个 TableFilter 的扫描代价。它据此决定表的连接顺序——小表驱动大表，
 利用索引减少内层表的扫描行数。`IndexCondition` 描述了 WHERE 条件中可以被索引加速的谓词。TableFilter 将这些条件传递给 `Index.find()` 方法以缩小扫描范围。
-Optimizer 即优化器，负责在候选计划里挑出代价最低的一个；`PlanItem` 即计划树上的一个节点，`WHERE` 即 SQL 里筛选行的条件子句，`IndexCondition` 即其中能走索引的谓词（详见第 8 章）。
+Optimizer 即优化器，负责在候选计划里挑出代价最低的一个；`PlanItem` 即计划树上的一个节点，`WHERE` 即 SQL 里筛选行的条件子句。`IndexCondition` 即其中能走索引的谓词（详见第 8 章）。
 
 **图 3-17: H2 支持的连接策略对比**
 
-<!-- 示意：四种连接策略的代价对照（对照表） -->
 
 | 连接类型 | 实现方式 | 适用场景 | 代价特征 |
 | --- | --- | --- | --- |
@@ -3680,7 +4106,7 @@ mvstore 包是不认识 SQL 的键值引擎：`MVMap` 是它交给上层的全�
 关键类表第一行 `MVStore.java` 的入口是一个静态工厂。打开文件与打开内存库走同一条路：
 
 ```java
-// MVStore.java:534-545
+// MVStore.java:542-553
     /**
      * Open a store in exclusive mode. For a file-based store, the parent
      * directory must already exist.
@@ -3876,7 +4302,6 @@ mvstore.db 包把关系表翻译成键值对：`MVTable` 与 `MVPrimaryIndex` �
 
 **图 3-24: 关系模型到 MVMap 的映射**
 
-<!-- 示意：关系模型到 MVMap 表示的对应（映射对照） -->
 
 | 关系模型 | MVMap 表示 |
 | --- | --- |
@@ -4128,7 +4553,7 @@ LIRS 行为 (简化):
   访问: B → [A (LIR), B (HIR)]
   ...扫描序列 E~K ...
   访问: A → [A (LIR), K (HIR)]
-            ↑ A 始终在缓存中!
+            ↑ A 始终在缓存中
 
   → LIRS 有效抵抗了扫描污染
 
@@ -4317,7 +4742,7 @@ java.nio.channels.FileChannel → 操作系统 VFS
   └───────────────────┘  └───────────────┘  └─────────────┘  └─────────────────┘
 ```
 
-如图 3-34 所示，FilePath 系列采用了**策略模式 + 装饰器模式**的组合：FilePath 是文件读写的统一入口。FilePathDisk 是直接落到本地文件系统的实现。FilePathEncrypt 在它外面加一层加解密。`FilePath` 定义了统一的文件操作接口，
+如图 3-34 所示，FilePath 系列采用了**策略模式 + 装饰器模式**的组合：FilePath 是文件读写的统一入口。第9章的 FilePathDisk 是直接落到本地文件系统的实现。FilePathEncrypt 在它外面加一层加解密。`FilePath` 定义了统一的文件操作接口，
 各种具体实现提供了不同的后端策略。`FilePathEncrypt` 是装饰器模式的典型应用——它在不改变 FilePath 接口的前提下。透明地为文件 I/O 添加了 AES 加解密功能。当用户指定加密数据库时，
 H2 在初始化文件通道时创建 `FilePathEncrypt` 实例。此时，`FilePathEncrypt` 内部包装的是 `FilePathDisk`。每次读写操作时，`FilePathEncrypt` 在数据到达磁盘之前完成加解密，对上层完全透明。
 
@@ -4485,7 +4910,6 @@ Value (抽象基类)
 
 **图 3-39: 常见类型转换矩阵**
 
-<!-- 示意：源类型到目标类型的转换矩阵（对照表） -->
 
 | 源类型 \ 目标类型 | INTEGER | VARCHAR | DECIMAL | TIMESTAMP | BOOLEAN |
 | --- | --- | --- | --- | --- | --- |
@@ -4509,7 +4933,7 @@ Value (抽象基类)
 - NULL → ANY:  直接返回 ValueNull (空值传播)
 
 如图 3-39 所示，
-类型转换矩阵展示了 SQL 类型之间的隐式转换规则。在表达式求值过程中，`BinaryOperation` 和 `CastSpecification` 会调用 `Value.convertTo(TypeInfo)` 来完成类型转换。转换规则的三个原则是：精度提升（INTEGER → DECIMAL 不会丢失精度）、
+类型转换矩阵展示了 SQL 类型之间的隐式转换规则。在表达式求值过程中，`BinaryOperation` 和 `CastSpecification`（第7章）会调用 `Value.convertTo(TypeInfo)` 来完成类型转换。转换规则的三个原则是：精度提升（INTEGER → DECIMAL 不会丢失精度）、
 语义兼容（DATE → TIMESTAMP 是安全的，但 BOOLEAN → TIMESTAMP 无意义）和空值传播（任何包含 NULL 的转换结果都是 NULL）。
 
 ---
@@ -4606,7 +5030,7 @@ FilePathEncrypt 在每次 I/O 操作时
     └── 写: 明文 → AES.encrypt → 写入 FileChannel
 ```
 
-如图 3-42 所示，加密对上层完全透明。`FilePathEncrypt` 作为 `FilePath` 的装饰器。在 I/O 通道层面完成加解密。存储层和引擎层无需任何修改。加密与认证的全流程如图 3-41 所示。
+如图 3-42 所示，加密对上层完全透明。第9章的 `FilePathEncrypt` 作为 `FilePath` 的装饰器。在 I/O 通道层面完成加解密。存储层和引擎层无需任何修改。加密与认证的全流程如图 3-41 所示。
 
 **图 3-42: 认证与加密的安全架构**
 
@@ -4644,7 +5068,7 @@ FilePathEncrypt 在每次 I/O 操作时
 ```
 
 如图 3-42 所示，安全架构分为三层：认证层验证用户身份，授权层控制数据访问权限，加密层保护静态数据。认证使用 SHA-256 加盐哈希存储密码，防止彩虹表攻击。加密使用 AES/CBC 模式，每个 128 位块独立加密，
-密钥通过用户提供的密码短语派生。`FilePathEncrypt` 作为装饰器位于 I/O 栈中。加解密过程对上层完全透明——存储层和引擎层感知不到加密的存在。`Authenticator` 采用策略模式。允许用户自定义认证逻辑（如集成 LDAP 或 OAuth）。
+密钥通过用户提供的密码短语派生。第9章的 `FilePathEncrypt` 作为装饰器位于 I/O 栈中。加解密过程对上层完全透明——存储层和引擎层感知不到加密的存在。`Authenticator` 采用策略模式。允许用户自定义认证逻辑（如集成 LDAP 或 OAuth）。
 
 ---
 
@@ -5008,9 +5432,10 @@ LZF 压缩示例 ("ABCABCABCD"):
   └─────────────────────────────────────────────┘
 ```
 
-如图 3-50 所示，---
 
 ## 3.12 包间依赖总结
+
+如图 3-50 所示，H2 各源码包之间的 import 依赖构成完整的关系网络。
 
 **图 3-50: 包间完整依赖关系图**
 
@@ -5185,7 +5610,6 @@ ResultSet rs = stat.executeQuery("SELECT * FROM test WHERE id = 1");
 
 **图 3-53: 各包源码规模统计**
 
-<!-- 示意：各包的规模统计（文件数与核心文件行数） -->
 
 | 包名 | 文件数 | 核心文件行数 (估算) |
 | --- | --- | --- |
@@ -5205,7 +5629,7 @@ ResultSet rs = stat.executeQuery("SELECT * FROM test WHERE id = 1");
 | org.h2.server | ~20 | TcpServer, PgServer |
 | org.h2.security | ~15 | AES, SHA256 |
 | org.h2.tools | ~20 | Server, Shell, Recover |
-| 总计 | ~545 | (核心包不完全统计，剩余 ~300 分布在 test/util/mode 等) |
+| 总计 | ~545 | (核心包不完全统计，剩余 ~300 分布在测试支持、工具与兼容模式等辅助包) |
 
 如图 3-53 所示，注：以上为核心包不完全统计，完整H2源码包含843个Java文件。
 
@@ -5253,6 +5677,11 @@ ResultSet rs = stat.executeQuery("SELECT * FROM test WHERE id = 1");
 - 本书第2章《分层模块划分》 — 各层的抽象职责与交互关系
 - 本书第4-5章《核心模块与流程》 — Command/Expression 模块的详细分析
 - 本书第9章《持久化引擎深度解析》 — MVStore 和 FileSystem 层的深入分析
+
+本章公开类型的源码范围索引：
+
+- `org.h2.api`：`Aggregate`（`Aggregate.java:15-74`）、`AggregateFunction`（`AggregateFunction.java:20-83`）、`CredentialsValidator`（`CredentialsValidator.java:18-50`）、`DatabaseEventListener`（`DatabaseEventListener.java:17-129`）、`ErrorCode`（`ErrorCode.java:27-2393`）、`H2Type`（`H2Type.java:17-338`）、`Interval`（`Interval.java:17-652`）、`IntervalQualifier`（`IntervalQualifier.java:11-363`）、`JavaObjectSerializer`（`JavaObjectSerializer.java:14-48`）、`TableEngine`（`TableEngine.java:17-44`）、`Trigger`（`Trigger.java:14-118`）、`UserToRolesMapper`（`UserToRolesMapper.java:21-54`）
+- `org.h2.schema`：`Constant`（`Constant.java:18-72`）、`Domain`（`Domain.java:26-266`）、`FunctionAlias`（`FunctionAlias.java:50-611`）、`InformationSchema`、`MetaSchema`（`MetaSchema.java:20-117`）、`Schema`（`Schema.java:39-886`）、`SchemaObject`（`SchemaObject.java:13-63`）、`Sequence`（`Sequence.java:22-607`）、`TriggerObject`（`TriggerObject.java:38-580`）、`UserAggregate`（`UserAggregate.java:25-144`）、`UserDefinedFunction`（`UserDefinedFunction.java:13-43`）
 # 第4章 核心模块深度解读
 
 > **本章导读**: 本章深入分析 H2 的 Command、Expression 和 Table/Index 三个核心层的模块设计和类职责。同时介绍 TransactionStore 事务存储和 MVMap 数据结构的实现机制。
@@ -5262,7 +5691,7 @@ ResultSet rs = stat.executeQuery("SELECT * FROM test WHERE id = 1");
 > - 掌握 Expression 层的表达式树结构与求值机制
 > - 熟悉 Table/Index 层的抽象层次和实现类
 > - 了解 TransactionStore 的事务存储机制
-> **术语参考**: 本章涉及的专业术语详见书末[术语表](back/glossary.md)。
+> **术语参考**: 第{num}章涉及的专业术语详见书末[术语表](back/glossary.md)。
 
 ## 4.1 数据库全局中枢
 
@@ -7331,7 +7760,7 @@ public void removeRow(SessionLocal session, Row row) {
 > - 理解各流程的关键数据结构和算法
 > - 熟悉流程间的依赖关系和触发条件
 > - 了解流程对应的核心源码文件和方法
-> **术语参考**: 本章涉及的专业术语详见书末[术语表](back/glossary.md)。
+> **术语参考**: 第{num}章涉及的专业术语详见书末[术语表](back/glossary.md)。
 
 > 本章追踪 9 个核心流程的完整执行路径。各核心算法的基础原理详见第6章《H2 数据库核心算法分析》。SQL 语句的解析与优化细节见第7章《SQL 执行全流程》和第8章《查询优化器深度解读》，事务提交与持久化机制见第9章《持久化引擎深度解析》和第10章《锁实现与并发控制》。
 
@@ -7340,12 +7769,10 @@ public void removeRow(SessionLocal session, Row row) {
 第5章的多数流程经由 `org.h2.command` 发起。三条例外各有起点：空间整理起于后台写线程（`FileStore.writeInBackground()` → `MVStore.compactFile()`）。Chunk 整理起于 `RandomAccessStore.doHousekeeping()`。
 事务读取起于 `TransactionMap.get()`。第4章与第5章的主责包合起来只有这一个，文件数与行数如下。
 
-<!-- generated:packages -->
 
 | 包 | 文件数 | 行数 | 职责 |
 | --- | --- | --- | --- |
-| `org.h2.command` | 12 | 15,032 | This package contains the parser and the base classes for prepared SQL statements. |
-<!-- /generated -->
+| `org.h2.command` | 12 | 15,095 | This package contains the parser and the base classes for prepared SQL statements. |
 
 包内的 `Parser` 与 `CommandContainer` 是下面流程图的入口：前者把 SQL 文本编译成 `Command` 子类，后者缓存编译结果。
 
@@ -9802,6 +10229,11 @@ MVSecondaryIndex.find(session, searchRow)
 
 > 本文档基于 H2 Database 源码 (master branch, commit c39970fff) 撰写。
 > 所有路径均相对于 `org/h2/`。
+
+本章公开类型的源码范围索引：
+
+- `org.h2.command`：`Command`（`Command.java:35-480`）、`CommandContainer`（`CommandContainer.java:40-308`）、`CommandInterface`（`CommandInterface.java:18-671`）、`CommandRemote`（`CommandRemote.java:36-477`）、`Parser`（`Parser.java:427-9899`）、`ParserBase`（`ParserBase.java:44-817`）、`Prepared`（`Prepared.java:28-530`）、`QueryScope`、`Token`（`Token.java:23-780`）、`Tokenizer`
+- `org.h2.command.query`：`AllColumnsForPlan`、`ForUpdate`（`ForUpdate.java:15-143`）、`Query`（`Query.java:58-1302`）、`QueryOrderBy`（`QueryOrderBy.java:14-58`）、`Select`（`Select.java:80-2104`）、`SelectGroups`（`SelectGroups.java:45-488`）、`SelectListColumnResolver`（`SelectListColumnResolver.java:29-109`）、`SelectUnion`（`SelectUnion.java:33-504`）、`TableValueConstructor`（`TableValueConstructor.java:38-435`）
 # 第6章 H2 数据库核心算法分析
 
 > **本章导读**: 本章是全书最长的章节，覆盖 H2 使用的 10 个核心算法，分为数据结构基础篇（6.1-6.3）、存储算法篇（6.4-6.7）和查询算法篇（6.8-6.10）三篇。本篇（6.1-6.3）介绍 B-Tree 索引结构、Copy-on-Write 版本管理和 MVCC 多版本并发控制这三个基础数据结构与算法，它们是理解后续存储和查询算法的前提。
@@ -9835,32 +10267,31 @@ MVSecondaryIndex.find(session, searchRow)
 
 本篇两个主责包的条件都写在源码里。`org.h2.result` 用 `assert` 守住行与列的数量。`org.h2.value` 把类型约束写成注释；下面这张表把它们一并列出，读实现时对照。
 
-<!-- generated:invariants -->
 
-`org.h2.value`、`org.h2.result` 2 个包共 18 条不变量（`assert` 8 条、
-注释 10 条）。注释一项由 never / always / must / 必须 / 绝不 / 只会 这组词匹配而来（`org/h2/value/Value.java:1996` 是命中的一例）：表里是扫描命中的行。不是源码里全部的不变量。下表全部列出。内容一列过长时按词截断，以 `…` 结尾。
+本章源码切片来自 `org.h2.value`、`org.h2.result` 2 个包共 18 条不变量（`assert` 8 条、注释 10 条）。
+注释一项由 never / always / must / 必须 / 绝不 / 只会 这组词匹配而来（`org/h2/value/Value.java:1996` 是命中的一例）：第6章下表只列检测到的条目，
+并不是源码里全部的不变量。下表全部列出。
 
 | 类型 | 内容 | 源码坐标 |
 | --- | --- | --- |
 | 注释 | `Scale is always 0` | `org/h2/value/Value.java:1996` |
 | 注释 | `Scale is always 0` | `org/h2/value/Value.java:2063` |
-| 注释 | `Scans this and specified values until a first NULL occurrence and returns a value where NULL…` | `org/h2/value/Value.java:2734` |
+| 注释 | `Scans this and specified values until a first NULL occurrence and returns a value where NULL appears earlier, or null…` | `org/h2/value/Value.java:2740` |
 | 注释 | `there are only ever two instances, so the instance must match` | `org/h2/value/ValueBoolean.java:143` |
-| 注释 | `Creates a small CLOB value that can be stored in the row directly. @param data: the data in…` | `org/h2/value/ValueClob.java:50` |
+| 注释 | `Creates a small CLOB value that can be stored in the row directly. @param data: the data in UTF-8 encoding @param…` | `org/h2/value/ValueClob.java:56` |
 | 注释 | `must be a power of 2` | `org/h2/value/ValueInteger.java:39` |
-| 注释 | `the buffer size must be bigger than the inplace lob, otherwise we can't know if it must be…` | `org/h2/value/ValueLob.java:142` |
+| 注释 | `the buffer size must be bigger than the inplace lob, otherwise we can't know if it must be stored in-place or not` | `org/h2/value/ValueLob.java:142` |
 | 注释 | `We always fetch rows one by one.` | `org/h2/result/LazyResult.java:156` |
 | `assert` | `distinctIndexes == null` | `org/h2/result/LocalResult.java:207` |
 | `assert` | `!distinct` | `org/h2/result/LocalResult.java:218` |
 | `assert` | `values.length == visibleColumnCount` | `org/h2/result/LocalResult.java:250` |
 | `assert` | `values.length == visibleColumnCount` | `org/h2/result/LocalResult.java:300` |
 | `assert` | `values.length == resultColumnCount` | `org/h2/result/LocalResult.java:421` |
-| 注释 | `Enables inclusion of tied rows to result and sets the sort order for tied rows. The specified…` | `org/h2/result/LocalResult.java:612` |
+| 注释 | `Enables inclusion of tied rows to result and sets the sort order for tied rows. The specified sort order must be the…` | `org/h2/result/LocalResult.java:614` |
 | `assert` | `sort == null \|\| sort == withTiesSortOrder` | `org/h2/result/LocalResult.java:621` |
-| 注释 | `Check whether this row and the specified row share the same underlying data with values. This…` | `org/h2/result/Row.java:61` |
+| 注释 | `Check whether this row and the specified row share the same underlying data with values. This method must return false…` | `org/h2/result/Row.java:63` |
 | `assert` | `rows.isEmpty()` | `org/h2/result/SimpleResult.java:163` |
 | `assert` | `values.length == columns.size()` | `org/h2/result/SimpleResult.java:169` |
-<!-- /generated -->
 
 断言是结果集对自身形状的自查：行、列与去重标记在装填时对不上。`LocalResult` 与 `SimpleResult` 当场停下，
 而不是把错位的行带到调用方。注释一行记的是写在代码旁边的约束——`Scale is always 0` 限定定点数的标度。`there are only ever two instances` 限定布尔值的实例数；读 `Value` 与 `LocalResult` 时按坐标对照，
@@ -9868,43 +10299,930 @@ MVSecondaryIndex.find(session, searchRow)
 
 本篇主责的两个包是 `org.h2.value` 与 `org.h2.result`。6.1-6.3 按 B-Tree、COW、MVCC 三条线索展开。没有专讲这两个包的小节，所以把它们的规模表开在首节。
 
-<!-- generated:packages -->
 
 | 包 | 文件数 | 行数 | 职责 |
 | --- | --- | --- | --- |
-| `org.h2.value` | 56 | 15,512 | Data type and value implementations. |
-| `org.h2.result` | 22 | 3,698 | Implementation of row and internal result sets. |
-<!-- /generated -->
+| `org.h2.value` | 56 | 15,456 | Data type and value implementations. |
+| `org.h2.result` | 22 | 3,676 | Implementation of row and internal result sets. |
+| `org.h2.value.lob` | 6 | 355 | LOB data for values. |
 
 包内公开入口的行号按类聚簇列在下面，可以直接跳到读源码的位置。
 
-<!-- generated:coords -->
 
-本章主责包中 67 个公开入口的坐标，按类聚簇；下表按 20 行封顶，只列出 `org.h2.value`（20 条）。其余 47 条（`org.h2.value`（12 条）、`org.h2.result`（35 条））不在表内。
+本章范围内共 905 个公开入口，下表列出前 20 项入口与源码坐标；其余入口列在表后。
 
-| 入口 | 源码坐标 |
-| --- | --- |
-| `Value.add()` | `org/h2/value/Value.java:929` |
-| `Value.castTo()` | `org/h2/value/Value.java:1105` |
-| `Value.charLength()` | `org/h2/value/Value.java:2832` |
-| `Value.clearCache()` | `org/h2/value/Value.java:773` |
-| `Value.compareTo()` | `org/h2/value/Value.java:2643` |
-| `Value.compareTypeSafe()` | `org/h2/value/Value.java:2631` |
-| `TypeInfo.areComparable()` | `org/h2/value/TypeInfo.java:779` |
-| `TypeInfo.areSameTypes()` | `org/h2/value/TypeInfo.java:738` |
-| `TypeInfo.checkComparable()` | `org/h2/value/TypeInfo.java:764` |
-| `TypeInfo.equals()` | `org/h2/value/TypeInfo.java:1397` |
-| `TypeInfo.getDecimalPrecision()` | `org/h2/value/TypeInfo.java:1490` |
-| `TypeInfo.getDeclaredPrecision()` | `org/h2/value/TypeInfo.java:1095` |
-| `Transfer.close()` | `org/h2/value/Transfer.java:478` |
-| `Transfer.flush()` | `org/h2/value/Transfer.java:216` |
-| `Transfer.getSocket()` | `org/h2/value/Transfer.java:1289` |
-| `Transfer.getVersion()` | `org/h2/value/Transfer.java:1330` |
-| `Transfer.init()` | `org/h2/value/Transfer.java:196` |
-| `Transfer.isClosed()` | `org/h2/value/Transfer.java:1334` |
-| `DataType.addPrecision()` | `org/h2/value/DataType.java:791` |
-| `DataType.areStableComparable()` | `org/h2/value/DataType.java:592` |
-<!-- /generated -->
+| 入口 | 源码坐标 | 职责/用途 |
+| --- | --- | --- |
+| `Value.add()` | `org/h2/value/Value.java:929` | 公开入口（源码未附职责注释） |
+| `Value.castTo()` | `org/h2/value/Value.java:1105` | 公开入口（源码未附职责注释） |
+| `Value.charLength()` | `org/h2/value/Value.java:2832` | 公开入口（源码未附职责注释） |
+| `Value.clearCache()` | `org/h2/value/Value.java:773` | 公开入口（源码未附职责注释） |
+| `Value.compareTo()` | `org/h2/value/Value.java:2643` | 公开入口（源码未附职责注释） |
+| `Value.compareTypeSafe()` | `org/h2/value/Value.java:2631` | 公开入口（源码未附职责注释） |
+| `Value.compareWithNull()` | `org/h2/value/Value.java:2717` | 公开入口（源码未附职责注释） |
+| `Value.containsNull()` | `org/h2/value/Value.java:2730` | 公开入口（源码未附职责注释） |
+| `Value.convertForAssignTo()` | `org/h2/value/Value.java:1122` | 公开入口（源码未附职责注释） |
+| `Value.convertTo()` | `org/h2/value/Value.java:995` | 公开入口（源码未附职责注释） |
+| `Value.convertToAnyArray()` | `org/h2/value/Value.java:1076` | 公开入口（源码未附职责注释） |
+| `Value.convertToAnyJson()` | `org/h2/value/Value.java:1065` | 公开入口（源码未附职责注释） |
+| `Value.convertToAnyRow()` | `org/h2/value/Value.java:1088` | 公开入口（源码未附职责注释） |
+| `Value.convertToBigint()` | `org/h2/value/Value.java:1651` | 公开入口（源码未附职责注释） |
+| `Value.convertToBoolean()` | `org/h2/value/Value.java:1448` | 公开入口（源码未附职责注释） |
+| `Value.convertToChar()` | `org/h2/value/Value.java:1226` | 公开入口（源码未附职责注释） |
+| `Value.convertToDate()` | `org/h2/value/Value.java:1867` | 公开入口（源码未附职责注释） |
+| `Value.convertToDouble()` | `org/h2/value/Value.java:1763` | 公开入口（源码未附职责注释） |
+| `Value.convertToEnum()` | `org/h2/value/Value.java:2306` | 公开入口（源码未附职责注释） |
+| `Value.convertToGeometry()` | `org/h2/value/Value.java:2341` | 公开入口（源码未附职责注释） |
+
+其余公开入口与源码坐标：
+
+```text
+`Value.convertToInt()` — `org/h2/value/Value.java:1595`
+`Value.convertToJavaObject()` — `org/h2/value/Value.java:2275`
+`Value.convertToJson()` — `org/h2/value/Value.java:2405`
+`Value.convertToLong()` — `org/h2/value/Value.java:2797`
+`Value.convertToReal()` — `org/h2/value/Value.java:1745`
+`Value.convertToSmallint()` — `org/h2/value/Value.java:1538`
+`Value.convertToTinyint()` — `org/h2/value/Value.java:1481`
+`Value.convertToUuid()` — `org/h2/value/Value.java:2479`
+`Value.divide()` — `org/h2/value/Value.java:964`
+`Value.equals()` — `org/h2/value/Value.java:473`
+`Value.getBigDecimal()` — `org/h2/value/Value.java:895`
+`Value.getBigInteger()` — `org/h2/value/Value.java:891`
+`Value.getBoolean()` — `org/h2/value/Value.java:839`
+`Value.getByte()` — `org/h2/value/Value.java:851`
+`Value.getBytes()` — `org/h2/value/Value.java:803`
+`Value.getBytesNoCopy()` — `org/h2/value/Value.java:807`
+`Value.getDouble()` — `org/h2/value/Value.java:919`
+`Value.getFloat()` — `org/h2/value/Value.java:907`
+`Value.getHigherOrder()` — `org/h2/value/Value.java:484`
+`Value.getInputStream()` — `org/h2/value/Value.java:811`
+`Value.getInt()` — `org/h2/value/Value.java:875`
+`Value.getLong()` — `org/h2/value/Value.java:887`
+`Value.getMemory()` — `org/h2/value/Value.java:452`
+`Value.getReader()` — `org/h2/value/Value.java:784`
+`Value.getShort()` — `org/h2/value/Value.java:863`
+`Value.getSignum()` — `org/h2/value/Value.java:933`
+`Value.getString()` — `org/h2/value/Value.java:782`
+`Value.getType()` — `org/h2/value/Value.java:438`
+`Value.getTypeName()` — `org/h2/value/Value.java:417`
+`Value.getValueType()` — `org/h2/value/Value.java:445`
+`Value.getValueWithFirstNull()` — `org/h2/value/Value.java:2744`
+`Value.hashCode()` — `org/h2/value/Value.java:461`
+`Value.isFalse()` — `org/h2/value/Value.java:2868`
+`Value.isTrue()` — `org/h2/value/Value.java:2855`
+`Value.modulus()` — `org/h2/value/Value.java:984`
+`Value.multiply()` — `org/h2/value/Value.java:974`
+`Value.negate()` — `org/h2/value/Value.java:942`
+`Value.octetLength()` — `org/h2/value/Value.java:2842`
+`Value.subtract()` — `org/h2/value/Value.java:952`
+`Value.toString()` — `org/h2/value/Value.java:2811`
+`TypeInfo.areComparable()` — `org/h2/value/TypeInfo.java:779`
+`TypeInfo.areSameTypes()` — `org/h2/value/TypeInfo.java:738`
+`TypeInfo.checkComparable()` — `org/h2/value/TypeInfo.java:764`
+`TypeInfo.equals()` — `org/h2/value/TypeInfo.java:1397`
+`TypeInfo.getDecimalPrecision()` — `org/h2/value/TypeInfo.java:1490`
+`TypeInfo.getDeclaredPrecision()` — `org/h2/value/TypeInfo.java:1095`
+`TypeInfo.getDeclaredScale()` — `org/h2/value/TypeInfo.java:1166`
+`TypeInfo.getDeclaredTypeName()` — `org/h2/value/TypeInfo.java:1516`
+`TypeInfo.getDisplaySize()` — `org/h2/value/TypeInfo.java:1175`
+`TypeInfo.getExtTypeInfo()` — `org/h2/value/TypeInfo.java:1265`
+`TypeInfo.getHigherType()` — `org/h2/value/TypeInfo.java:514`
+`TypeInfo.getPrecision()` — `org/h2/value/TypeInfo.java:1007`
+`TypeInfo.getSQL()` — `org/h2/value/TypeInfo.java:1270`
+`TypeInfo.getScale()` — `org/h2/value/TypeInfo.java:1104`
+`TypeInfo.getType()` — `org/h2/value/TypeInfo.java:989`
+`TypeInfo.getTypeInfo()` — `org/h2/value/TypeInfo.java:286`
+`TypeInfo.getValueType()` — `org/h2/value/TypeInfo.java:998`
+`TypeInfo.hashCode()` — `org/h2/value/TypeInfo.java:1387`
+`TypeInfo.haveSameOrdering()` — `org/h2/value/TypeInfo.java:871`
+`TypeInfo.toDecfloatType()` — `org/h2/value/TypeInfo.java:1445`
+`TypeInfo.toNumericType()` — `org/h2/value/TypeInfo.java:1414`
+`TypeInfo.unwrapRow()` — `org/h2/value/TypeInfo.java:1474`
+`Transfer.close()` — `org/h2/value/Transfer.java:478`
+`Transfer.flush()` — `org/h2/value/Transfer.java:216`
+`Transfer.getSocket()` — `org/h2/value/Transfer.java:1289`
+`Transfer.getVersion()` — `org/h2/value/Transfer.java:1330`
+`Transfer.init()` — `org/h2/value/Transfer.java:196`
+`Transfer.isClosed()` — `org/h2/value/Transfer.java:1334`
+`Transfer.openNewConnection()` — `org/h2/value/Transfer.java:1317`
+`Transfer.readBoolean()` — `org/h2/value/Transfer.java:238`
+`Transfer.readByte()` — `org/h2/value/Transfer.java:260`
+`Transfer.readBytes()` — `org/h2/value/Transfer.java:449`
+`Transfer.readInt()` — `org/h2/value/Transfer.java:304`
+`Transfer.readLong()` — `org/h2/value/Transfer.java:326`
+`Transfer.readRowCount()` — `org/h2/value/Transfer.java:1268`
+`Transfer.readString()` — `org/h2/value/Transfer.java:396`
+`Transfer.readTypeInfo()` — `org/h2/value/Transfer.java:666`
+`Transfer.readValue()` — `org/h2/value/Transfer.java:1090`
+`Transfer.setSSL()` — `org/h2/value/Transfer.java:1307`
+`Transfer.setSession()` — `org/h2/value/Transfer.java:1298`
+`Transfer.setVersion()` — `org/h2/value/Transfer.java:1326`
+`Transfer.verifyLobMac()` — `org/h2/value/Transfer.java:1350`
+`Transfer.writeBoolean()` — `org/h2/value/Transfer.java:227`
+`Transfer.writeByte()` — `org/h2/value/Transfer.java:249`
+`Transfer.writeBytes()` — `org/h2/value/Transfer.java:419`
+`Transfer.writeInt()` — `org/h2/value/Transfer.java:293`
+`Transfer.writeLong()` — `org/h2/value/Transfer.java:315`
+`Transfer.writeRowCount()` — `org/h2/value/Transfer.java:1279`
+`Transfer.writeString()` — `org/h2/value/Transfer.java:380`
+`Transfer.writeTypeInfo()` — `org/h2/value/Transfer.java:505`
+`Transfer.writeValue()` — `org/h2/value/Transfer.java:814`
+`DataType.addPrecision()` — `org/h2/value/DataType.java:791`
+`DataType.areStableComparable()` — `org/h2/value/DataType.java:592`
+`DataType.convertSQLTypeToValueType()` — `org/h2/value/DataType.java:366`
+`DataType.convertTypeToSQLType()` — `org/h2/value/DataType.java:343`
+`DataType.createDate()` — `org/h2/value/DataType.java:267`
+`DataType.createNumeric()` — `org/h2/value/DataType.java:249`
+`DataType.getDataType()` — `org/h2/value/DataType.java:327`
+`DataType.getDefaultForPrimitiveType()` — `org/h2/value/DataType.java:806`
+`DataType.getTypeByName()` — `org/h2/value/DataType.java:545`
+`DataType.getValueTypeFromResultSet()` — `org/h2/value/DataType.java:392`
+`DataType.hasTotalOrdering()` — `org/h2/value/DataType.java:741`
+`DataType.isBinaryColumn()` — `org/h2/value/DataType.java:411`
+`DataType.isBinaryStringOrSpecialBinaryType()` — `org/h2/value/DataType.java:720`
+`DataType.isBinaryStringType()` — `org/h2/value/DataType.java:687`
+`DataType.isCharacterStringType()` — `org/h2/value/DataType.java:697`
+`DataType.isDateTimeType()` — `org/h2/value/DataType.java:637`
+`DataType.isIndexable()` — `org/h2/value/DataType.java:559`
+`DataType.isIntervalType()` — `org/h2/value/DataType.java:647`
+`DataType.isLargeObject()` — `org/h2/value/DataType.java:667`
+`DataType.isNumericType()` — `org/h2/value/DataType.java:677`
+`DataType.isStringType()` — `org/h2/value/DataType.java:707`
+`DataType.isYearMonthIntervalType()` — `org/h2/value/DataType.java:657`
+`DataType.sqlTypeToString()` — `org/h2/value/DataType.java:519`
+`ValueToObjectConverter.getDefaultClass()` — `org/h2/value/ValueToObjectConverter.java:403`
+`ValueToObjectConverter.objectToValue()` — `org/h2/value/ValueToObjectConverter.java:85`
+`ValueToObjectConverter.readValue()` — `org/h2/value/ValueToObjectConverter.java:624`
+`ValueToObjectConverter.valueToDefaultArray()` — `org/h2/value/ValueToObjectConverter.java:603`
+`ValueToObjectConverter.valueToDefaultObject()` — `org/h2/value/ValueToObjectConverter.java:502`
+`ValueToObjectConverter.valueToObject()` — `org/h2/value/ValueToObjectConverter.java:284`
+`ValueToObjectConverter2.classToType()` — `org/h2/value/ValueToObjectConverter2.java:57`
+`ValueToObjectConverter2.readValue()` — `org/h2/value/ValueToObjectConverter2.java:136`
+`ValueInterval.add()` — `org/h2/value/ValueInterval.java:381`
+`ValueInterval.compareTypeSafe()` — `org/h2/value/ValueInterval.java:363`
+`ValueInterval.equals()` — `org/h2/value/ValueInterval.java:350`
+`ValueInterval.from()` — `org/h2/value/ValueInterval.java:89`
+`ValueInterval.getBigDecimal()` — `org/h2/value/ValueInterval.java:264`
+`ValueInterval.getBigInteger()` — `org/h2/value/ValueInterval.java:259`
+`ValueInterval.getDisplaySize()` — `org/h2/value/ValueInterval.java:108`
+`ValueInterval.getDouble()` — `org/h2/value/ValueInterval.java:284`
+`ValueInterval.getFloat()` — `org/h2/value/ValueInterval.java:276`
+`ValueInterval.getInterval()` — `org/h2/value/ValueInterval.java:296`
+`ValueInterval.getLeading()` — `org/h2/value/ValueInterval.java:324`
+`ValueInterval.getLong()` — `org/h2/value/ValueInterval.java:249`
+`ValueInterval.getMemory()` — `org/h2/value/ValueInterval.java:180`
+`ValueInterval.getQualifier()` — `org/h2/value/ValueInterval.java:305`
+`ValueInterval.getRemaining()` — `org/h2/value/ValueInterval.java:334`
+`ValueInterval.getSQL()` — `org/h2/value/ValueInterval.java:165`
+`ValueInterval.getSignum()` — `org/h2/value/ValueInterval.java:376`
+`ValueInterval.getString()` — `org/h2/value/ValueInterval.java:243`
+`ValueInterval.getType()` — `org/h2/value/ValueInterval.java:170`
+`ValueInterval.getValueType()` — `org/h2/value/ValueInterval.java:175`
+`ValueInterval.hashCode()` — `org/h2/value/ValueInterval.java:339`
+`ValueInterval.isNegative()` — `org/h2/value/ValueInterval.java:314`
+`ValueInterval.negate()` — `org/h2/value/ValueInterval.java:393`
+`ValueInterval.subtract()` — `org/h2/value/ValueInterval.java:387`
+`ValueClob.charLength()` — `org/h2/value/ValueClob.java:338`
+`ValueClob.compareTypeSafe()` — `org/h2/value/ValueClob.java:213`
+`ValueClob.copy()` — `org/h2/value/ValueClob.java:319`
+`ValueClob.createSmall()` — `org/h2/value/ValueClob.java:45`
+`ValueClob.createTempClob()` — `org/h2/value/ValueClob.java:87`
+`ValueClob.getInputStream()` — `org/h2/value/ValueClob.java:198`
+`ValueClob.getReader()` — `org/h2/value/ValueClob.java:208`
+`ValueClob.getSQL()` — `org/h2/value/ValueClob.java:277`
+`ValueClob.getString()` — `org/h2/value/ValueClob.java:167`
+`ValueClob.getValueType()` — `org/h2/value/ValueClob.java:162`
+`ValueClob.octetLength()` — `org/h2/value/ValueClob.java:343`
+`ValueDecfloat.add()` — `org/h2/value/ValueDecfloat.java:98`
+`ValueDecfloat.compareTypeSafe()` — `org/h2/value/ValueDecfloat.java:251`
+`ValueDecfloat.divide()` — `org/h2/value/ValueDecfloat.java:194`
+`ValueDecfloat.equals()` — `org/h2/value/ValueDecfloat.java:319`
+`ValueDecfloat.get()` — `org/h2/value/ValueDecfloat.java:351`
+`ValueDecfloat.getBigDecimal()` — `org/h2/value/ValueDecfloat.java:280`
+`ValueDecfloat.getDouble()` — `org/h2/value/ValueDecfloat.java:301`
+`ValueDecfloat.getFloat()` — `org/h2/value/ValueDecfloat.java:288`
+`ValueDecfloat.getMemory()` — `org/h2/value/ValueDecfloat.java:332`
+`ValueDecfloat.getSQL()` — `org/h2/value/ValueDecfloat.java:64`
+`ValueDecfloat.getSignum()` — `org/h2/value/ValueDecfloat.java:272`
+`ValueDecfloat.getString()` — `org/h2/value/ValueDecfloat.java:50`
+`ValueDecfloat.getType()` — `org/h2/value/ValueDecfloat.java:84`
+`ValueDecfloat.getValueType()` — `org/h2/value/ValueDecfloat.java:93`
+`ValueDecfloat.hashCode()` — `org/h2/value/ValueDecfloat.java:314`
+`ValueDecfloat.isFinite()` — `org/h2/value/ValueDecfloat.java:341`
+`ValueDecfloat.modulus()` — `org/h2/value/ValueDecfloat.java:235`
+`ValueDecfloat.multiply()` — `org/h2/value/ValueDecfloat.java:140`
+`ValueDecfloat.negate()` — `org/h2/value/ValueDecfloat.java:132`
+`ValueDecfloat.subtract()` — `org/h2/value/ValueDecfloat.java:112`
+`ValueBlob.charLength()` — `org/h2/value/ValueBlob.java:298`
+`ValueBlob.compareTypeSafe()` — `org/h2/value/ValueBlob.java:170`
+`ValueBlob.copy()` — `org/h2/value/ValueBlob.java:279`
+`ValueBlob.createSmall()` — `org/h2/value/ValueBlob.java:44`
+`ValueBlob.createTempBlob()` — `org/h2/value/ValueBlob.java:59`
+`ValueBlob.getInputStream()` — `org/h2/value/ValueBlob.java:154`
+`ValueBlob.getReader()` — `org/h2/value/ValueBlob.java:165`
+`ValueBlob.getSQL()` — `org/h2/value/ValueBlob.java:235`
+`ValueBlob.getString()` — `org/h2/value/ValueBlob.java:120`
+`ValueBlob.getValueType()` — `org/h2/value/ValueBlob.java:115`
+`ValueBlob.octetLength()` — `org/h2/value/ValueBlob.java:323`
+`ValueLob.copy()` — `org/h2/value/ValueLob.java:180`
+`ValueLob.copyToResult()` — `org/h2/value/ValueLob.java:288`
+`ValueLob.equals()` — `org/h2/value/ValueLob.java:265`
+`ValueLob.getBytes()` — `org/h2/value/ValueLob.java:210`
+`ValueLob.getBytesNoCopy()` — `org/h2/value/ValueLob.java:218`
+`ValueLob.getLobData()` — `org/h2/value/ValueLob.java:279`
+`ValueLob.getMemory()` — `org/h2/value/ValueLob.java:275`
+`ValueLob.getReader()` — `org/h2/value/ValueLob.java:205`
+`ValueLob.getType()` — `org/h2/value/ValueLob.java:183`
+`ValueLob.hashCode()` — `org/h2/value/ValueLob.java:250`
+`ValueLob.isLinkedToTable()` — `org/h2/value/ValueLob.java:160`
+`ValueLob.remove()` — `org/h2/value/ValueLob.java:168`
+`ValueJson.fromJson()` — `org/h2/value/ValueJson.java:124`
+`ValueJson.get()` — `org/h2/value/ValueJson.java:197`
+`ValueJson.getDecomposition()` — `org/h2/value/ValueJson.java:105`
+`ValueJson.getInternal()` — `org/h2/value/ValueJson.java:262`
+`ValueJson.getItemType()` — `org/h2/value/ValueJson.java:89`
+`ValueJson.getMemory()` — `org/h2/value/ValueJson.java:290`
+`ValueJson.getSQL()` — `org/h2/value/ValueJson.java:64`
+`ValueJson.getString()` — `org/h2/value/ValueJson.java:80`
+`ValueJson.getType()` — `org/h2/value/ValueJson.java:70`
+`ValueJson.getValueType()` — `org/h2/value/ValueJson.java:75`
+`CompareMode.compareString()` — `org/h2/value/CompareMode.java:160`
+`CompareMode.equals()` — `org/h2/value/CompareMode.java:253`
+`CompareMode.equalsChars()` — `org/h2/value/CompareMode.java:136`
+`CompareMode.getCollationLocales()` — `org/h2/value/CompareMode.java:118`
+`CompareMode.getCollator()` — `org/h2/value/CompareMode.java:201`
+`CompareMode.getInstance()` — `org/h2/value/CompareMode.java:80`
+`CompareMode.getName()` — `org/h2/value/CompareMode.java:173`
+`CompareMode.getStrength()` — `org/h2/value/CompareMode.java:248`
+`CompareMode.hashCode()` — `org/h2/value/CompareMode.java:270`
+`ValueGeometry.fromEnvelope()` — `org/h2/value/ValueGeometry.java:134`
+`ValueGeometry.get()` — `org/h2/value/ValueGeometry.java:96`
+`ValueGeometry.getDimensionSystem()` — `org/h2/value/ValueGeometry.java:181`
+`ValueGeometry.getEnvelopeNoCopy()` — `org/h2/value/ValueGeometry.java:199`
+`ValueGeometry.getEnvelopeUnion()` — `org/h2/value/ValueGeometry.java:225`
+`ValueGeometry.getFromEWKB()` — `org/h2/value/ValueGeometry.java:120`
+`ValueGeometry.getFromGeometry()` — `org/h2/value/ValueGeometry.java:81`
+`ValueGeometry.getGeometry()` — `org/h2/value/ValueGeometry.java:146`
+`ValueGeometry.getGeometryType()` — `org/h2/value/ValueGeometry.java:172`
+`ValueGeometry.getMemory()` — `org/h2/value/ValueGeometry.java:257`
+`ValueGeometry.getSQL()` — `org/h2/value/ValueGeometry.java:240`
+`ValueGeometry.getSRID()` — `org/h2/value/ValueGeometry.java:190`
+`ValueGeometry.getString()` — `org/h2/value/ValueGeometry.java:252`
+`ValueGeometry.getType()` — `org/h2/value/ValueGeometry.java:230`
+`ValueGeometry.getTypeAndDimensionSystem()` — `org/h2/value/ValueGeometry.java:163`
+`ValueGeometry.getValueType()` — `org/h2/value/ValueGeometry.java:235`
+`ValueGeometry.intersectsBoundingBox()` — `org/h2/value/ValueGeometry.java:215`
+`ValueUuid.charLength()` — `org/h2/value/ValueUuid.java:232`
+`ValueUuid.compareTypeSafe()` — `org/h2/value/ValueUuid.java:186`
+`ValueUuid.equals()` — `org/h2/value/ValueUuid.java:196`
+`ValueUuid.get()` — `org/h2/value/ValueUuid.java:83`
+`ValueUuid.getBytes()` — `org/h2/value/ValueUuid.java:173`
+`ValueUuid.getHigh()` — `org/h2/value/ValueUuid.java:218`
+`ValueUuid.getLow()` — `org/h2/value/ValueUuid.java:227`
+`ValueUuid.getMemory()` — `org/h2/value/ValueUuid.java:158`
+`ValueUuid.getNewRandom()` — `org/h2/value/ValueUuid.java:55`
+`ValueUuid.getSQL()` — `org/h2/value/ValueUuid.java:148`
+`ValueUuid.getString()` — `org/h2/value/ValueUuid.java:168`
+`ValueUuid.getType()` — `org/h2/value/ValueUuid.java:153`
+`ValueUuid.getUuid()` — `org/h2/value/ValueUuid.java:209`
+`ValueUuid.getValueType()` — `org/h2/value/ValueUuid.java:163`
+`ValueUuid.hashCode()` — `org/h2/value/ValueUuid.java:44`
+`ValueUuid.octetLength()` — `org/h2/value/ValueUuid.java:237`
+`ValueBigint.add()` — `org/h2/value/ValueBigint.java:70`
+`ValueBigint.compareTypeSafe()` — `org/h2/value/ValueBigint.java:206`
+`ValueBigint.divide()` — `org/h2/value/ValueBigint.java:134`
+`ValueBigint.equals()` — `org/h2/value/ValueBigint.java:234`
+`ValueBigint.get()` — `org/h2/value/ValueBigint.java:226`
+`ValueBigint.getBigDecimal()` — `org/h2/value/ValueBigint.java:191`
+`ValueBigint.getBigInteger()` — `org/h2/value/ValueBigint.java:186`
+`ValueBigint.getBytes()` — `org/h2/value/ValueBigint.java:174`
+`ValueBigint.getDouble()` — `org/h2/value/ValueBigint.java:201`
+`ValueBigint.getFloat()` — `org/h2/value/ValueBigint.java:196`
+`ValueBigint.getLong()` — `org/h2/value/ValueBigint.java:181`
+`ValueBigint.getSQL()` — `org/h2/value/ValueBigint.java:156`
+`ValueBigint.getSignum()` — `org/h2/value/ValueBigint.java:85`
+`ValueBigint.getString()` — `org/h2/value/ValueBigint.java:211`
+`ValueBigint.getType()` — `org/h2/value/ValueBigint.java:164`
+`ValueBigint.getValueType()` — `org/h2/value/ValueBigint.java:169`
+`ValueBigint.hashCode()` — `org/h2/value/ValueBigint.java:216`
+`ValueBigint.modulus()` — `org/h2/value/ValueBigint.java:147`
+`ValueBigint.multiply()` — `org/h2/value/ValueBigint.java:118`
+`ValueBigint.negate()` — `org/h2/value/ValueBigint.java:90`
+`ValueBigint.subtract()` — `org/h2/value/ValueBigint.java:103`
+`ValueTimestampTimeZone.compareTypeSafe()` — `org/h2/value/ValueTimestampTimeZone.java:172`
+`ValueTimestampTimeZone.equals()` — `org/h2/value/ValueTimestampTimeZone.java:202`
+`ValueTimestampTimeZone.fromDateValueAndNanos()` — `org/h2/value/ValueTimestampTimeZone.java:77`
+`ValueTimestampTimeZone.getDateValue()` — `org/h2/value/ValueTimestampTimeZone.java:108`
+`ValueTimestampTimeZone.getISOString()` — `org/h2/value/ValueTimestampTimeZone.java:156`
+`ValueTimestampTimeZone.getMemory()` — `org/h2/value/ValueTimestampTimeZone.java:141`
+`ValueTimestampTimeZone.getSQL()` — `org/h2/value/ValueTimestampTimeZone.java:161`
+`ValueTimestampTimeZone.getString()` — `org/h2/value/ValueTimestampTimeZone.java:147`
+`ValueTimestampTimeZone.getTimeNanos()` — `org/h2/value/ValueTimestampTimeZone.java:117`
+`ValueTimestampTimeZone.getTimeZoneOffsetSeconds()` — `org/h2/value/ValueTimestampTimeZone.java:126`
+`ValueTimestampTimeZone.getType()` — `org/h2/value/ValueTimestampTimeZone.java:131`
+`ValueTimestampTimeZone.getValueType()` — `org/h2/value/ValueTimestampTimeZone.java:136`
+`ValueTimestampTimeZone.hashCode()` — `org/h2/value/ValueTimestampTimeZone.java:214`
+`ValueTimestampTimeZone.parse()` — `org/h2/value/ValueTimestampTimeZone.java:94`
+`ValueNumeric.add()` — `org/h2/value/ValueNumeric.java:82`
+`ValueNumeric.compareTypeSafe()` — `org/h2/value/ValueNumeric.java:120`
+`ValueNumeric.divide()` — `org/h2/value/ValueNumeric.java:102`
+`ValueNumeric.equals()` — `org/h2/value/ValueNumeric.java:150`
+`ValueNumeric.get()` — `org/h2/value/ValueNumeric.java:165`
+`ValueNumeric.getAnyScale()` — `org/h2/value/ValueNumeric.java:182`
+`ValueNumeric.getBigDecimal()` — `org/h2/value/ValueNumeric.java:130`
+`ValueNumeric.getDouble()` — `org/h2/value/ValueNumeric.java:140`
+`ValueNumeric.getFloat()` — `org/h2/value/ValueNumeric.java:135`
+`ValueNumeric.getMemory()` — `org/h2/value/ValueNumeric.java:155`
+`ValueNumeric.getSQL()` — `org/h2/value/ValueNumeric.java:58`
+`ValueNumeric.getSignum()` — `org/h2/value/ValueNumeric.java:125`
+`ValueNumeric.getString()` — `org/h2/value/ValueNumeric.java:53`
+`ValueNumeric.getType()` — `org/h2/value/ValueNumeric.java:68`
+`ValueNumeric.getValueType()` — `org/h2/value/ValueNumeric.java:77`
+`ValueNumeric.hashCode()` — `org/h2/value/ValueNumeric.java:145`
+`ValueNumeric.modulus()` — `org/h2/value/ValueNumeric.java:111`
+`ValueNumeric.multiply()` — `org/h2/value/ValueNumeric.java:97`
+`ValueNumeric.negate()` — `org/h2/value/ValueNumeric.java:92`
+`ValueNumeric.setScale()` — `org/h2/value/ValueNumeric.java:211`
+`ValueNumeric.subtract()` — `org/h2/value/ValueNumeric.java:87`
+`ExtTypeInfoEnum.equals()` — `org/h2/value/ExtTypeInfoEnum.java:199`
+`ExtTypeInfoEnum.getCount()` — `org/h2/value/ExtTypeInfoEnum.java:129`
+`ExtTypeInfoEnum.getEnumerator()` — `org/h2/value/ExtTypeInfoEnum.java:140`
+`ExtTypeInfoEnum.getEnumeratorsForBinaryOperation()` — `org/h2/value/ExtTypeInfoEnum.java:35`
+`ExtTypeInfoEnum.getSQL()` — `org/h2/value/ExtTypeInfoEnum.java:210`
+`ExtTypeInfoEnum.getValue()` — `org/h2/value/ExtTypeInfoEnum.java:150`
+`ExtTypeInfoEnum.hashCode()` — `org/h2/value/ExtTypeInfoEnum.java:194`
+`ValueRow.cloneWithOrder()` — `org/h2/value/ValueRow.java:154`
+`ValueRow.compareTypeSafe()` — `org/h2/value/ValueRow.java:115`
+`ValueRow.equals()` — `org/h2/value/ValueRow.java:185`
+`ValueRow.get()` — `org/h2/value/ValueRow.java:50`
+`ValueRow.getResult()` — `org/h2/value/ValueRow.java:104`
+`ValueRow.getSQL()` — `org/h2/value/ValueRow.java:136`
+`ValueRow.getString()` — `org/h2/value/ValueRow.java:93`
+`ValueRow.getType()` — `org/h2/value/ValueRow.java:79`
+`ValueRow.getValueType()` — `org/h2/value/ValueRow.java:88`
+`ValueTinyint.add()` — `org/h2/value/ValueTinyint.java:53`
+`ValueTinyint.compareTypeSafe()` — `org/h2/value/ValueTinyint.java:176`
+`ValueTinyint.divide()` — `org/h2/value/ValueTinyint.java:89`
+`ValueTinyint.equals()` — `org/h2/value/ValueTinyint.java:201`
+`ValueTinyint.get()` — `org/h2/value/ValueTinyint.java:196`
+`ValueTinyint.getBigDecimal()` — `org/h2/value/ValueTinyint.java:161`
+`ValueTinyint.getBigInteger()` — `org/h2/value/ValueTinyint.java:156`
+`ValueTinyint.getByte()` — `org/h2/value/ValueTinyint.java:136`
+`ValueTinyint.getBytes()` — `org/h2/value/ValueTinyint.java:131`
+`ValueTinyint.getDouble()` — `org/h2/value/ValueTinyint.java:171`
+`ValueTinyint.getFloat()` — `org/h2/value/ValueTinyint.java:166`
+`ValueTinyint.getInt()` — `org/h2/value/ValueTinyint.java:146`
+`ValueTinyint.getLong()` — `org/h2/value/ValueTinyint.java:151`
+`ValueTinyint.getMemory()` — `org/h2/value/ValueTinyint.java:125`
+`ValueTinyint.getSQL()` — `org/h2/value/ValueTinyint.java:107`
+`ValueTinyint.getShort()` — `org/h2/value/ValueTinyint.java:141`
+`ValueTinyint.getSignum()` — `org/h2/value/ValueTinyint.java:67`
+`ValueTinyint.getString()` — `org/h2/value/ValueTinyint.java:181`
+`ValueTinyint.getType()` — `org/h2/value/ValueTinyint.java:115`
+`ValueTinyint.getValueType()` — `org/h2/value/ValueTinyint.java:120`
+`ValueTinyint.hashCode()` — `org/h2/value/ValueTinyint.java:186`
+`ValueTinyint.modulus()` — `org/h2/value/ValueTinyint.java:98`
+`ValueTinyint.multiply()` — `org/h2/value/ValueTinyint.java:83`
+`ValueTinyint.negate()` — `org/h2/value/ValueTinyint.java:72`
+`ValueTinyint.subtract()` — `org/h2/value/ValueTinyint.java:77`
+`ValueInteger.add()` — `org/h2/value/ValueInteger.java:75`
+`ValueInteger.compareTypeSafe()` — `org/h2/value/ValueInteger.java:184`
+`ValueInteger.divide()` — `org/h2/value/ValueInteger.java:110`
+`ValueInteger.equals()` — `org/h2/value/ValueInteger.java:199`
+`ValueInteger.get()` — `org/h2/value/ValueInteger.java:62`
+`ValueInteger.getBigDecimal()` — `org/h2/value/ValueInteger.java:169`
+`ValueInteger.getBigInteger()` — `org/h2/value/ValueInteger.java:164`
+`ValueInteger.getBytes()` — `org/h2/value/ValueInteger.java:147`
+`ValueInteger.getDouble()` — `org/h2/value/ValueInteger.java:179`
+`ValueInteger.getFloat()` — `org/h2/value/ValueInteger.java:174`
+`ValueInteger.getInt()` — `org/h2/value/ValueInteger.java:154`
+`ValueInteger.getLong()` — `org/h2/value/ValueInteger.java:159`
+`ValueInteger.getSQL()` — `org/h2/value/ValueInteger.java:132`
+`ValueInteger.getSignum()` — `org/h2/value/ValueInteger.java:88`
+`ValueInteger.getString()` — `org/h2/value/ValueInteger.java:189`
+`ValueInteger.getType()` — `org/h2/value/ValueInteger.java:137`
+`ValueInteger.getValueType()` — `org/h2/value/ValueInteger.java:142`
+`ValueInteger.hashCode()` — `org/h2/value/ValueInteger.java:194`
+`ValueInteger.modulus()` — `org/h2/value/ValueInteger.java:123`
+`ValueInteger.multiply()` — `org/h2/value/ValueInteger.java:104`
+`ValueInteger.negate()` — `org/h2/value/ValueInteger.java:93`
+`ValueInteger.subtract()` — `org/h2/value/ValueInteger.java:98`
+`ValueTimestamp.add()` — `org/h2/value/ValueTimestamp.java:177`
+`ValueTimestamp.compareTypeSafe()` — `org/h2/value/ValueTimestamp.java:151`
+`ValueTimestamp.equals()` — `org/h2/value/ValueTimestamp.java:161`
+`ValueTimestamp.fromDateValueAndNanos()` — `org/h2/value/ValueTimestamp.java:69`
+`ValueTimestamp.getDateValue()` — `org/h2/value/ValueTimestamp.java:98`
+`ValueTimestamp.getISOString()` — `org/h2/value/ValueTimestamp.java:136`
+`ValueTimestamp.getMemory()` — `org/h2/value/ValueTimestamp.java:122`
+`ValueTimestamp.getSQL()` — `org/h2/value/ValueTimestamp.java:141`
+`ValueTimestamp.getString()` — `org/h2/value/ValueTimestamp.java:127`
+`ValueTimestamp.getTimeNanos()` — `org/h2/value/ValueTimestamp.java:107`
+`ValueTimestamp.getType()` — `org/h2/value/ValueTimestamp.java:112`
+`ValueTimestamp.getValueType()` — `org/h2/value/ValueTimestamp.java:117`
+`ValueTimestamp.hashCode()` — `org/h2/value/ValueTimestamp.java:172`
+`ValueTimestamp.parse()` — `org/h2/value/ValueTimestamp.java:84`
+`ValueTimestamp.subtract()` — `org/h2/value/ValueTimestamp.java:190`
+`ValueDouble.add()` — `org/h2/value/ValueDouble.java:59`
+`ValueDouble.compareTypeSafe()` — `org/h2/value/ValueDouble.java:127`
+`ValueDouble.divide()` — `org/h2/value/ValueDouble.java:79`
+`ValueDouble.equals()` — `org/h2/value/ValueDouble.java:189`
+`ValueDouble.get()` — `org/h2/value/ValueDouble.java:176`
+`ValueDouble.getBigDecimal()` — `org/h2/value/ValueDouble.java:137`
+`ValueDouble.getDouble()` — `org/h2/value/ValueDouble.java:151`
+`ValueDouble.getFloat()` — `org/h2/value/ValueDouble.java:146`
+`ValueDouble.getSQL()` — `org/h2/value/ValueDouble.java:97`
+`ValueDouble.getSignum()` — `org/h2/value/ValueDouble.java:132`
+`ValueDouble.getString()` — `org/h2/value/ValueDouble.java:156`
+`ValueDouble.getType()` — `org/h2/value/ValueDouble.java:117`
+`ValueDouble.getValueType()` — `org/h2/value/ValueDouble.java:122`
+`ValueDouble.hashCode()` — `org/h2/value/ValueDouble.java:161`
+`ValueDouble.modulus()` — `org/h2/value/ValueDouble.java:88`
+`ValueDouble.multiply()` — `org/h2/value/ValueDouble.java:74`
+`ValueDouble.negate()` — `org/h2/value/ValueDouble.java:69`
+`ValueDouble.subtract()` — `org/h2/value/ValueDouble.java:64`
+`ValueReal.add()` — `org/h2/value/ValueReal.java:59`
+`ValueReal.compareTypeSafe()` — `org/h2/value/ValueReal.java:127`
+`ValueReal.divide()` — `org/h2/value/ValueReal.java:79`
+`ValueReal.equals()` — `org/h2/value/ValueReal.java:189`
+`ValueReal.get()` — `org/h2/value/ValueReal.java:176`
+`ValueReal.getBigDecimal()` — `org/h2/value/ValueReal.java:137`
+`ValueReal.getDouble()` — `org/h2/value/ValueReal.java:152`
+`ValueReal.getFloat()` — `org/h2/value/ValueReal.java:147`
+`ValueReal.getSQL()` — `org/h2/value/ValueReal.java:97`
+`ValueReal.getSignum()` — `org/h2/value/ValueReal.java:132`
+`ValueReal.getString()` — `org/h2/value/ValueReal.java:157`
+`ValueReal.getType()` — `org/h2/value/ValueReal.java:117`
+`ValueReal.getValueType()` — `org/h2/value/ValueReal.java:122`
+`ValueReal.hashCode()` — `org/h2/value/ValueReal.java:162`
+`ValueReal.modulus()` — `org/h2/value/ValueReal.java:88`
+`ValueReal.multiply()` — `org/h2/value/ValueReal.java:74`
+`ValueReal.negate()` — `org/h2/value/ValueReal.java:69`
+`ValueReal.subtract()` — `org/h2/value/ValueReal.java:64`
+`ValueSmallint.add()` — `org/h2/value/ValueSmallint.java:43`
+`ValueSmallint.compareTypeSafe()` — `org/h2/value/ValueSmallint.java:156`
+`ValueSmallint.divide()` — `org/h2/value/ValueSmallint.java:79`
+`ValueSmallint.equals()` — `org/h2/value/ValueSmallint.java:181`
+`ValueSmallint.get()` — `org/h2/value/ValueSmallint.java:176`
+`ValueSmallint.getBigDecimal()` — `org/h2/value/ValueSmallint.java:141`
+`ValueSmallint.getBigInteger()` — `org/h2/value/ValueSmallint.java:136`
+`ValueSmallint.getBytes()` — `org/h2/value/ValueSmallint.java:115`
+`ValueSmallint.getDouble()` — `org/h2/value/ValueSmallint.java:151`
+`ValueSmallint.getFloat()` — `org/h2/value/ValueSmallint.java:146`
+`ValueSmallint.getInt()` — `org/h2/value/ValueSmallint.java:126`
+`ValueSmallint.getLong()` — `org/h2/value/ValueSmallint.java:131`
+`ValueSmallint.getSQL()` — `org/h2/value/ValueSmallint.java:97`
+`ValueSmallint.getShort()` — `org/h2/value/ValueSmallint.java:121`
+`ValueSmallint.getSignum()` — `org/h2/value/ValueSmallint.java:57`
+`ValueSmallint.getString()` — `org/h2/value/ValueSmallint.java:161`
+`ValueSmallint.getType()` — `org/h2/value/ValueSmallint.java:105`
+`ValueSmallint.getValueType()` — `org/h2/value/ValueSmallint.java:110`
+`ValueSmallint.hashCode()` — `org/h2/value/ValueSmallint.java:166`
+`ValueSmallint.modulus()` — `org/h2/value/ValueSmallint.java:88`
+`ValueSmallint.multiply()` — `org/h2/value/ValueSmallint.java:73`
+`ValueSmallint.negate()` — `org/h2/value/ValueSmallint.java:62`
+`ValueSmallint.subtract()` — `org/h2/value/ValueSmallint.java:67`
+`ValueTime.add()` — `org/h2/value/ValueTime.java:142`
+`ValueTime.compareTypeSafe()` — `org/h2/value/ValueTime.java:127`
+`ValueTime.divide()` — `org/h2/value/ValueTime.java:159`
+`ValueTime.equals()` — `org/h2/value/ValueTime.java:132`
+`ValueTime.fromNanos()` — `org/h2/value/ValueTime.java:70`
+`ValueTime.getNanos()` — `org/h2/value/ValueTime.java:102`
+`ValueTime.getSQL()` — `org/h2/value/ValueTime.java:122`
+`ValueTime.getString()` — `org/h2/value/ValueTime.java:117`
+`ValueTime.getType()` — `org/h2/value/ValueTime.java:107`
+`ValueTime.getValueType()` — `org/h2/value/ValueTime.java:112`
+`ValueTime.hashCode()` — `org/h2/value/ValueTime.java:137`
+`ValueTime.multiply()` — `org/h2/value/ValueTime.java:154`
+`ValueTime.parse()` — `org/h2/value/ValueTime.java:90`
+`ValueTime.subtract()` — `org/h2/value/ValueTime.java:148`
+`ValueTimeTimeZone.compareTypeSafe()` — `org/h2/value/ValueTimeTimeZone.java:139`
+`ValueTimeTimeZone.equals()` — `org/h2/value/ValueTimeTimeZone.java:146`
+`ValueTimeTimeZone.fromNanos()` — `org/h2/value/ValueTimeTimeZone.java:59`
+`ValueTimeTimeZone.getMemory()` — `org/h2/value/ValueTimeTimeZone.java:120`
+`ValueTimeTimeZone.getNanos()` — `org/h2/value/ValueTimeTimeZone.java:96`
+`ValueTimeTimeZone.getSQL()` — `org/h2/value/ValueTimeTimeZone.java:130`
+`ValueTimeTimeZone.getString()` — `org/h2/value/ValueTimeTimeZone.java:125`
+`ValueTimeTimeZone.getTimeZoneOffsetSeconds()` — `org/h2/value/ValueTimeTimeZone.java:105`
+`ValueTimeTimeZone.getType()` — `org/h2/value/ValueTimeTimeZone.java:110`
+`ValueTimeTimeZone.getValueType()` — `org/h2/value/ValueTimeTimeZone.java:115`
+`ValueTimeTimeZone.hashCode()` — `org/h2/value/ValueTimeTimeZone.java:157`
+`ValueTimeTimeZone.parse()` — `org/h2/value/ValueTimeTimeZone.java:85`
+`ValueNull.compareTypeSafe()` — `org/h2/value/ValueNull.java:137`
+`ValueNull.containsNull()` — `org/h2/value/ValueNull.java:142`
+`ValueNull.equals()` — `org/h2/value/ValueNull.java:152`
+`ValueNull.getBigDecimal()` — `org/h2/value/ValueNull.java:122`
+`ValueNull.getBigInteger()` — `org/h2/value/ValueNull.java:117`
+`ValueNull.getBoolean()` — `org/h2/value/ValueNull.java:92`
+`ValueNull.getByte()` — `org/h2/value/ValueNull.java:97`
+`ValueNull.getBytes()` — `org/h2/value/ValueNull.java:77`
+`ValueNull.getDouble()` — `org/h2/value/ValueNull.java:132`
+`ValueNull.getFloat()` — `org/h2/value/ValueNull.java:127`
+`ValueNull.getInputStream()` — `org/h2/value/ValueNull.java:82`
+`ValueNull.getInt()` — `org/h2/value/ValueNull.java:107`
+`ValueNull.getLong()` — `org/h2/value/ValueNull.java:112`
+`ValueNull.getMemory()` — `org/h2/value/ValueNull.java:56`
+`ValueNull.getReader()` — `org/h2/value/ValueNull.java:67`
+`ValueNull.getSQL()` — `org/h2/value/ValueNull.java:41`
+`ValueNull.getShort()` — `org/h2/value/ValueNull.java:102`
+`ValueNull.getString()` — `org/h2/value/ValueNull.java:62`
+`ValueNull.getType()` — `org/h2/value/ValueNull.java:46`
+`ValueNull.getValueType()` — `org/h2/value/ValueNull.java:51`
+`ValueNull.hashCode()` — `org/h2/value/ValueNull.java:147`
+`ValueEnumBase.add()` — `org/h2/value/ValueEnumBase.java:31`
+`ValueEnumBase.compareTypeSafe()` — `org/h2/value/ValueEnumBase.java:37`
+`ValueEnumBase.divide()` — `org/h2/value/ValueEnumBase.java:42`
+`ValueEnumBase.equals()` — `org/h2/value/ValueEnumBase.java:48`
+`ValueEnumBase.get()` — `org/h2/value/ValueEnumBase.java:60`
+`ValueEnumBase.getBigDecimal()` — `org/h2/value/ValueEnumBase.java:80`
+`ValueEnumBase.getBigInteger()` — `org/h2/value/ValueEnumBase.java:75`
+`ValueEnumBase.getDouble()` — `org/h2/value/ValueEnumBase.java:90`
+`ValueEnumBase.getFloat()` — `org/h2/value/ValueEnumBase.java:85`
+`ValueEnumBase.getInt()` — `org/h2/value/ValueEnumBase.java:65`
+`ValueEnumBase.getLong()` — `org/h2/value/ValueEnumBase.java:70`
+`ValueEnumBase.getMemory()` — `org/h2/value/ValueEnumBase.java:120`
+`ValueEnumBase.getSQL()` — `org/h2/value/ValueEnumBase.java:100`
+`ValueEnumBase.getSignum()` — `org/h2/value/ValueEnumBase.java:95`
+`ValueEnumBase.getString()` — `org/h2/value/ValueEnumBase.java:105`
+`ValueEnumBase.getType()` — `org/h2/value/ValueEnumBase.java:110`
+`ValueEnumBase.getValueType()` — `org/h2/value/ValueEnumBase.java:115`
+`ValueEnumBase.hashCode()` — `org/h2/value/ValueEnumBase.java:125`
+`ValueEnumBase.modulus()` — `org/h2/value/ValueEnumBase.java:133`
+`ValueEnumBase.multiply()` — `org/h2/value/ValueEnumBase.java:139`
+`ValueEnumBase.subtract()` — `org/h2/value/ValueEnumBase.java:145`
+`ValueArray.compareTypeSafe()` — `org/h2/value/ValueArray.java:96`
+`ValueArray.equals()` — `org/h2/value/ValueArray.java:129`
+`ValueArray.get()` — `org/h2/value/ValueArray.java:47`
+`ValueArray.getComponentType()` — `org/h2/value/ValueArray.java:79`
+`ValueArray.getSQL()` — `org/h2/value/ValueArray.java:116`
+`ValueArray.getString()` — `org/h2/value/ValueArray.java:84`
+`ValueArray.getType()` — `org/h2/value/ValueArray.java:65`
+`ValueArray.getValueType()` — `org/h2/value/ValueArray.java:75`
+`ValueBoolean.compareTypeSafe()` — `org/h2/value/ValueBoolean.java:122`
+`ValueBoolean.equals()` — `org/h2/value/ValueBoolean.java:142`
+`ValueBoolean.get()` — `org/h2/value/ValueBoolean.java:137`
+`ValueBoolean.getBigDecimal()` — `org/h2/value/ValueBoolean.java:102`
+`ValueBoolean.getBigInteger()` — `org/h2/value/ValueBoolean.java:97`
+`ValueBoolean.getBoolean()` — `org/h2/value/ValueBoolean.java:72`
+`ValueBoolean.getByte()` — `org/h2/value/ValueBoolean.java:77`
+`ValueBoolean.getDouble()` — `org/h2/value/ValueBoolean.java:112`
+`ValueBoolean.getFloat()` — `org/h2/value/ValueBoolean.java:107`
+`ValueBoolean.getInt()` — `org/h2/value/ValueBoolean.java:87`
+`ValueBoolean.getLong()` — `org/h2/value/ValueBoolean.java:92`
+`ValueBoolean.getMemory()` — `org/h2/value/ValueBoolean.java:56`
+`ValueBoolean.getSQL()` — `org/h2/value/ValueBoolean.java:62`
+`ValueBoolean.getShort()` — `org/h2/value/ValueBoolean.java:82`
+`ValueBoolean.getString()` — `org/h2/value/ValueBoolean.java:67`
+`ValueBoolean.getType()` — `org/h2/value/ValueBoolean.java:46`
+`ValueBoolean.getValueType()` — `org/h2/value/ValueBoolean.java:51`
+`ValueBoolean.hashCode()` — `org/h2/value/ValueBoolean.java:127`
+`ValueBoolean.negate()` — `org/h2/value/ValueBoolean.java:117`
+`ValueCollectionBase.compareWithNull()` — `org/h2/value/ValueCollectionBase.java:47`
+`ValueCollectionBase.containsNull()` — `org/h2/value/ValueCollectionBase.java:96`
+`ValueCollectionBase.getList()` — `org/h2/value/ValueCollectionBase.java:29`
+`ValueCollectionBase.getMemory()` — `org/h2/value/ValueCollectionBase.java:125`
+`ValueCollectionBase.hashCode()` — `org/h2/value/ValueCollectionBase.java:34`
+`ExtTypeInfoRow.equals()` — `org/h2/value/ExtTypeInfoRow.java:108`
+`ExtTypeInfoRow.getFields()` — `org/h2/value/ExtTypeInfoRow.java:75`
+`ExtTypeInfoRow.getSQL()` — `org/h2/value/ExtTypeInfoRow.java:80`
+`ExtTypeInfoRow.hashCode()` — `org/h2/value/ExtTypeInfoRow.java:95`
+`ValueDate.compareTypeSafe()` — `org/h2/value/ValueDate.java:83`
+`ValueDate.equals()` — `org/h2/value/ValueDate.java:88`
+`ValueDate.fromDateValue()` — `org/h2/value/ValueDate.java:39`
+`ValueDate.getDateValue()` — `org/h2/value/ValueDate.java:58`
+`ValueDate.getSQL()` — `org/h2/value/ValueDate.java:78`
+`ValueDate.getString()` — `org/h2/value/ValueDate.java:73`
+`ValueDate.getType()` — `org/h2/value/ValueDate.java:63`
+`ValueDate.getValueType()` — `org/h2/value/ValueDate.java:68`
+`ValueDate.hashCode()` — `org/h2/value/ValueDate.java:93`
+`ValueDate.parse()` — `org/h2/value/ValueDate.java:49`
+`CompareModeIcu4J.compareString()` — `org/h2/value/CompareModeIcu4J.java:32`
+`CompareModeIcu4J.equalsChars()` — `org/h2/value/CompareModeIcu4J.java:44`
+`ExtTypeInfoGeometry.equals()` — `org/h2/value/ExtTypeInfoGeometry.java:57`
+`ExtTypeInfoGeometry.getSQL()` — `org/h2/value/ExtTypeInfoGeometry.java:69`
+`ExtTypeInfoGeometry.getSrid()` — `org/h2/value/ExtTypeInfoGeometry.java:88`
+`ExtTypeInfoGeometry.getType()` — `org/h2/value/ExtTypeInfoGeometry.java:79`
+`ExtTypeInfoGeometry.hashCode()` — `org/h2/value/ExtTypeInfoGeometry.java:52`
+`ValueVarcharIgnoreCase.compareTypeSafe()` — `org/h2/value/ValueVarcharIgnoreCase.java:34`
+`ValueVarcharIgnoreCase.equals()` — `org/h2/value/ValueVarcharIgnoreCase.java:39`
+`ValueVarcharIgnoreCase.get()` — `org/h2/value/ValueVarcharIgnoreCase.java:69`
+`ValueVarcharIgnoreCase.getSQL()` — `org/h2/value/ValueVarcharIgnoreCase.java:54`
+`ValueVarcharIgnoreCase.getValueType()` — `org/h2/value/ValueVarcharIgnoreCase.java:29`
+`ValueVarcharIgnoreCase.hashCode()` — `org/h2/value/ValueVarcharIgnoreCase.java:45`
+`ValueVarbinary.get()` — `org/h2/value/ValueVarbinary.java:39`
+`ValueVarbinary.getNoCopy()` — `org/h2/value/ValueVarbinary.java:54`
+`ValueVarbinary.getString()` — `org/h2/value/ValueVarbinary.java:81`
+`ValueVarbinary.getType()` — `org/h2/value/ValueVarbinary.java:66`
+`ValueVarbinary.getValueType()` — `org/h2/value/ValueVarbinary.java:76`
+`ValueBinary.get()` — `org/h2/value/ValueBinary.java:34`
+`ValueBinary.getNoCopy()` — `org/h2/value/ValueBinary.java:45`
+`ValueBinary.getSQL()` — `org/h2/value/ValueBinary.java:69`
+`ValueBinary.getString()` — `org/h2/value/ValueBinary.java:79`
+`ValueBinary.getType()` — `org/h2/value/ValueBinary.java:54`
+`ValueBinary.getValueType()` — `org/h2/value/ValueBinary.java:64`
+`CharsetCollator.compare()` — `org/h2/value/CharsetCollator.java:30`
+`CharsetCollator.getCharset()` — `org/h2/value/CharsetCollator.java:25`
+`CharsetCollator.getCollationKey()` — `org/h2/value/CharsetCollator.java:49`
+`CharsetCollator.hashCode()` — `org/h2/value/CharsetCollator.java:54`
+`CompareModeDefault.compareString()` — `org/h2/value/CompareModeDefault.java:41`
+`CompareModeDefault.equalsChars()` — `org/h2/value/CompareModeDefault.java:61`
+`ValueVarchar.get()` — `org/h2/value/ValueVarchar.java:43`
+`ValueVarchar.getSQL()` — `org/h2/value/ValueVarchar.java:28`
+`ValueVarchar.getValueType()` — `org/h2/value/ValueVarchar.java:33`
+`ValueJavaObject.getNoCopy()` — `org/h2/value/ValueJavaObject.java:31`
+`ValueJavaObject.getSQL()` — `org/h2/value/ValueJavaObject.java:54`
+`ValueJavaObject.getString()` — `org/h2/value/ValueJavaObject.java:62`
+`ValueJavaObject.getType()` — `org/h2/value/ValueJavaObject.java:44`
+`ValueJavaObject.getValueType()` — `org/h2/value/ValueJavaObject.java:49`
+`CaseInsensitiveMap.containsKey()` — `org/h2/value/CaseInsensitiveMap.java:52`
+`CaseInsensitiveMap.get()` — `org/h2/value/CaseInsensitiveMap.java:37`
+`CaseInsensitiveMap.put()` — `org/h2/value/CaseInsensitiveMap.java:42`
+`CaseInsensitiveMap.putIfAbsent()` — `org/h2/value/CaseInsensitiveMap.java:47`
+`CaseInsensitiveMap.remove()` — `org/h2/value/CaseInsensitiveMap.java:57`
+`ValueChar.compareTypeSafe()` — `org/h2/value/ValueChar.java:27`
+`ValueChar.get()` — `org/h2/value/ValueChar.java:47`
+`ValueChar.getSQL()` — `org/h2/value/ValueChar.java:32`
+`ValueChar.getValueType()` — `org/h2/value/ValueChar.java:22`
+`CaseInsensitiveConcurrentMap.containsKey()` — `org/h2/value/CaseInsensitiveConcurrentMap.java:37`
+`CaseInsensitiveConcurrentMap.get()` — `org/h2/value/CaseInsensitiveConcurrentMap.java:22`
+`CaseInsensitiveConcurrentMap.put()` — `org/h2/value/CaseInsensitiveConcurrentMap.java:27`
+`CaseInsensitiveConcurrentMap.putIfAbsent()` — `org/h2/value/CaseInsensitiveConcurrentMap.java:32`
+`CaseInsensitiveConcurrentMap.remove()` — `org/h2/value/CaseInsensitiveConcurrentMap.java:42`
+`VersionedValue.getCommittedValue()` — `org/h2/value/VersionedValue.java:39`
+`VersionedValue.getCurrentValue()` — `org/h2/value/VersionedValue.java:34`
+`VersionedValue.getEntryId()` — `org/h2/value/VersionedValue.java:29`
+`VersionedValue.getOperationId()` — `org/h2/value/VersionedValue.java:25`
+`VersionedValue.isCommitted()` — `org/h2/value/VersionedValue.java:21`
+`ValueEnum.getEnumerators()` — `org/h2/value/ValueEnum.java:27`
+`ValueEnum.getSQL()` — `org/h2/value/ValueEnum.java:32`
+`ValueEnum.getType()` — `org/h2/value/ValueEnum.java:23`
+`ExtTypeInfoNumeric.getSQL()` — `org/h2/value/ExtTypeInfoNumeric.java:22`
+`ExtTypeInfo.toString()` — `org/h2/value/ExtTypeInfo.java:16`
+`Typed.getType()` — `org/h2/value/Typed.java:18`
+`LocalResult.addRow()` — `org/h2/result/LocalResult.java:420`
+`LocalResult.addRowForTable()` — `org/h2/result/LocalResult.java:404`
+`LocalResult.close()` — `org/h2/result/LocalResult.java:631`
+`LocalResult.containsDistinct()` — `org/h2/result/LocalResult.java:249`
+`LocalResult.containsNull()` — `org/h2/result/LocalResult.java:271`
+`LocalResult.createShallowCopy()` — `org/h2/result/LocalResult.java:159`
+`LocalResult.currentRow()` — `org/h2/result/LocalResult.java:332`
+`LocalResult.currentRowForTable()` — `org/h2/result/LocalResult.java:322`
+`LocalResult.done()` — `org/h2/result/LocalResult.java:468`
+`LocalResult.forTable()` — `org/h2/result/LocalResult.java:46`
+`LocalResult.getAlias()` — `org/h2/result/LocalResult.java:640`
+`LocalResult.getColumnName()` — `org/h2/result/LocalResult.java:655`
+`LocalResult.getColumnType()` — `org/h2/result/LocalResult.java:660`
+`LocalResult.getFetchSize()` — `org/h2/result/LocalResult.java:700`
+`LocalResult.getNullable()` — `org/h2/result/LocalResult.java:665`
+`LocalResult.getRowCount()` — `org/h2/result/LocalResult.java:582`
+`LocalResult.getRowId()` — `org/h2/result/LocalResult.java:354`
+`LocalResult.getSchemaName()` — `org/h2/result/LocalResult.java:650`
+`LocalResult.getTableName()` — `org/h2/result/LocalResult.java:645`
+`LocalResult.getVisibleColumnCount()` — `org/h2/result/LocalResult.java:461`
+`LocalResult.hasNext()` — `org/h2/result/LocalResult.java:592`
+`LocalResult.isAfterLast()` — `org/h2/result/LocalResult.java:359`
+`LocalResult.isClosed()` — `org/h2/result/LocalResult.java:695`
+`LocalResult.isIdentity()` — `org/h2/result/LocalResult.java:670`
+`LocalResult.isLazy()` — `org/h2/result/LocalResult.java:129`
+`LocalResult.limitsWereApplied()` — `org/h2/result/LocalResult.java:587`
+`LocalResult.needToClose()` — `org/h2/result/LocalResult.java:626`
+`LocalResult.next()` — `org/h2/result/LocalResult.java:337`
+`LocalResult.removeDistinct()` — `org/h2/result/LocalResult.java:296`
+`LocalResult.reset()` — `org/h2/result/LocalResult.java:310`
+`LocalResult.setDistinct()` — `org/h2/result/LocalResult.java:206`
+`LocalResult.setFetchPercent()` — `org/h2/result/LocalResult.java:608`
+`LocalResult.setFetchSize()` — `org/h2/result/LocalResult.java:705`
+`LocalResult.setForDataChangeDeltaTable()` — `org/h2/result/LocalResult.java:147`
+`LocalResult.setInPredicateValueListResult()` — `org/h2/result/LocalResult.java:228`
+`LocalResult.setLimit()` — `org/h2/result/LocalResult.java:601`
+`LocalResult.setMaxMemoryRows()` — `org/h2/result/LocalResult.java:140`
+`LocalResult.setOffset()` — `org/h2/result/LocalResult.java:679`
+`LocalResult.setSortOrder()` — `org/h2/result/LocalResult.java:199`
+`LocalResult.setWithTies()` — `org/h2/result/LocalResult.java:620`
+`LocalResult.toString()` — `org/h2/result/LocalResult.java:684`
+`SortOrder.addNullOrdering()` — `org/h2/result/SortOrder.java:322`
+`SortOrder.compare()` — `org/h2/result/SortOrder.java:172`
+`SortOrder.getColumn()` — `org/h2/result/SortOrder.java:260`
+`SortOrder.getOrderList()` — `org/h2/result/SortOrder.java:297`
+`SortOrder.getQueryColumnIndexes()` — `org/h2/result/SortOrder.java:248`
+`SortOrder.getRowValueComparator()` — `org/h2/result/SortOrder.java:339`
+`SortOrder.getSQL()` — `org/h2/result/SortOrder.java:132`
+`SortOrder.getSortTypes()` — `org/h2/result/SortOrder.java:288`
+`SortOrder.getSortTypesWithNullOrdering()` — `org/h2/result/SortOrder.java:308`
+`SortOrder.inverse()` — `org/h2/result/SortOrder.java:330`
+`SortOrder.ofSortTypes()` — `org/h2/result/SortOrder.java:77`
+`SortOrder.setSession()` — `org/h2/result/SortOrder.java:118`
+`SortOrder.sort()` — `org/h2/result/SortOrder.java:214`
+`SortOrder.typeToString()` — `org/h2/result/SortOrder.java:153`
+`UpdatableRow.deleteRow()` — `org/h2/result/UpdatableRow.java:257`
+`UpdatableRow.insertRow()` — `org/h2/result/UpdatableRow.java:309`
+`UpdatableRow.isUpdatable()` — `org/h2/result/UpdatableRow.java:147`
+`UpdatableRow.readRow()` — `org/h2/result/UpdatableRow.java:232`
+`UpdatableRow.updateRow()` — `org/h2/result/UpdatableRow.java:277`
+`SimpleResult.addColumn()` — `org/h2/result/SimpleResult.java:126`
+`SimpleResult.addRow()` — `org/h2/result/SimpleResult.java:168`
+`SimpleResult.close()` — `org/h2/result/SimpleResult.java:223`
+`SimpleResult.createShallowCopy()` — `org/h2/result/SimpleResult.java:283`
+`SimpleResult.currentRow()` — `org/h2/result/SimpleResult.java:179`
+`SimpleResult.getAlias()` — `org/h2/result/SimpleResult.java:228`
+`SimpleResult.getColumnName()` — `org/h2/result/SimpleResult.java:243`
+`SimpleResult.getColumnType()` — `org/h2/result/SimpleResult.java:248`
+`SimpleResult.getFetchSize()` — `org/h2/result/SimpleResult.java:268`
+`SimpleResult.getNullable()` — `org/h2/result/SimpleResult.java:258`
+`SimpleResult.getRowCount()` — `org/h2/result/SimpleResult.java:208`
+`SimpleResult.getRowId()` — `org/h2/result/SimpleResult.java:193`
+`SimpleResult.getSchemaName()` — `org/h2/result/SimpleResult.java:233`
+`SimpleResult.getTableName()` — `org/h2/result/SimpleResult.java:238`
+`SimpleResult.getVisibleColumnCount()` — `org/h2/result/SimpleResult.java:203`
+`SimpleResult.hasNext()` — `org/h2/result/SimpleResult.java:213`
+`SimpleResult.isAfterLast()` — `org/h2/result/SimpleResult.java:198`
+`SimpleResult.isClosed()` — `org/h2/result/SimpleResult.java:278`
+`SimpleResult.isIdentity()` — `org/h2/result/SimpleResult.java:253`
+`SimpleResult.isLazy()` — `org/h2/result/SimpleResult.java:273`
+`SimpleResult.limitsWereApplied()` — `org/h2/result/SimpleResult.java:288`
+`SimpleResult.needToClose()` — `org/h2/result/SimpleResult.java:218`
+`SimpleResult.next()` — `org/h2/result/SimpleResult.java:184`
+`SimpleResult.reset()` — `org/h2/result/SimpleResult.java:174`
+`SimpleResult.setFetchSize()` — `org/h2/result/SimpleResult.java:263`
+`SimpleResult.sortRows()` — `org/h2/result/SimpleResult.java:298`
+`ResultRemote.close()` — `org/h2/result/ResultRemote.java:191`
+`ResultRemote.getAlias()` — `org/h2/result/ResultRemote.java:76`
+`ResultRemote.getColumnName()` — `org/h2/result/ResultRemote.java:91`
+`ResultRemote.getColumnType()` — `org/h2/result/ResultRemote.java:96`
+`ResultRemote.getFetchSize()` — `org/h2/result/ResultRemote.java:272`
+`ResultRemote.getNullable()` — `org/h2/result/ResultRemote.java:106`
+`ResultRemote.getRowCount()` — `org/h2/result/ResultRemote.java:143`
+`ResultRemote.getSchemaName()` — `org/h2/result/ResultRemote.java:81`
+`ResultRemote.getTableName()` — `org/h2/result/ResultRemote.java:86`
+`ResultRemote.getVisibleColumnCount()` — `org/h2/result/ResultRemote.java:138`
+`ResultRemote.hasNext()` — `org/h2/result/ResultRemote.java:151`
+`ResultRemote.isClosed()` — `org/h2/result/ResultRemote.java:282`
+`ResultRemote.isIdentity()` — `org/h2/result/ResultRemote.java:101`
+`ResultRemote.isLazy()` — `org/h2/result/ResultRemote.java:71`
+`ResultRemote.reset()` — `org/h2/result/ResultRemote.java:111`
+`ResultRemote.setFetchSize()` — `org/h2/result/ResultRemote.java:277`
+`ResultRemote.toString()` — `org/h2/result/ResultRemote.java:267`
+`RowFactory.createRow()` — `org/h2/result/RowFactory.java:60`
+`RowFactory.createRowFactory()` — `org/h2/result/RowFactory.java:48`
+`RowFactory.getColumnCount()` — `org/h2/result/RowFactory.java:75`
+`RowFactory.getColumnTypes()` — `org/h2/result/RowFactory.java:73`
+`RowFactory.getDefaultRowFactory()` — `org/h2/result/RowFactory.java:29`
+`RowFactory.getIndexes()` — `org/h2/result/RowFactory.java:71`
+`RowFactory.getRowDataType()` — `org/h2/result/RowFactory.java:69`
+`RowFactory.getRowFactory()` — `org/h2/result/RowFactory.java:33`
+`ResultWithPaddedStrings.close()` — `org/h2/result/ResultWithPaddedStrings.java:128`
+`ResultWithPaddedStrings.createShallowCopy()` — `org/h2/result/ResultWithPaddedStrings.java:188`
+`ResultWithPaddedStrings.currentRow()` — `org/h2/result/ResultWithPaddedStrings.java:56`
+`ResultWithPaddedStrings.get()` — `org/h2/result/ResultWithPaddedStrings.java:30`
+`ResultWithPaddedStrings.getAlias()` — `org/h2/result/ResultWithPaddedStrings.java:133`
+`ResultWithPaddedStrings.getColumnName()` — `org/h2/result/ResultWithPaddedStrings.java:148`
+`ResultWithPaddedStrings.getColumnType()` — `org/h2/result/ResultWithPaddedStrings.java:153`
+`ResultWithPaddedStrings.getFetchSize()` — `org/h2/result/ResultWithPaddedStrings.java:173`
+`ResultWithPaddedStrings.getNullable()` — `org/h2/result/ResultWithPaddedStrings.java:163`
+`ResultWithPaddedStrings.getRowCount()` — `org/h2/result/ResultWithPaddedStrings.java:113`
+`ResultWithPaddedStrings.getRowId()` — `org/h2/result/ResultWithPaddedStrings.java:98`
+`ResultWithPaddedStrings.getSchemaName()` — `org/h2/result/ResultWithPaddedStrings.java:138`
+`ResultWithPaddedStrings.getTableName()` — `org/h2/result/ResultWithPaddedStrings.java:143`
+`ResultWithPaddedStrings.getVisibleColumnCount()` — `org/h2/result/ResultWithPaddedStrings.java:108`
+`ResultWithPaddedStrings.hasNext()` — `org/h2/result/ResultWithPaddedStrings.java:118`
+`ResultWithPaddedStrings.isAfterLast()` — `org/h2/result/ResultWithPaddedStrings.java:103`
+`ResultWithPaddedStrings.isClosed()` — `org/h2/result/ResultWithPaddedStrings.java:183`
+`ResultWithPaddedStrings.isIdentity()` — `org/h2/result/ResultWithPaddedStrings.java:158`
+`ResultWithPaddedStrings.isLazy()` — `org/h2/result/ResultWithPaddedStrings.java:178`
+`ResultWithPaddedStrings.needToClose()` — `org/h2/result/ResultWithPaddedStrings.java:123`
+`ResultWithPaddedStrings.next()` — `org/h2/result/ResultWithPaddedStrings.java:93`
+`ResultWithPaddedStrings.reset()` — `org/h2/result/ResultWithPaddedStrings.java:51`
+`ResultWithPaddedStrings.setFetchSize()` — `org/h2/result/ResultWithPaddedStrings.java:168`
+`ResultInterface.close()` — `org/h2/result/ResultInterface.java:87`
+`ResultInterface.createShallowCopy()` — `org/h2/result/ResultInterface.java:180`
+`ResultInterface.currentRow()` — `org/h2/result/ResultInterface.java:29`
+`ResultInterface.getAlias()` — `org/h2/result/ResultInterface.java:95`
+`ResultInterface.getColumnName()` — `org/h2/result/ResultInterface.java:119`
+`ResultInterface.getColumnType()` — `org/h2/result/ResultInterface.java:127`
+`ResultInterface.getFetchSize()` — `org/h2/result/ResultInterface.java:157`
+`ResultInterface.getNullable()` — `org/h2/result/ResultInterface.java:143`
+`ResultInterface.getRowCount()` — `org/h2/result/ResultInterface.java:66`
+`ResultInterface.getRowId()` — `org/h2/result/ResultInterface.java:44`
+`ResultInterface.getSchemaName()` — `org/h2/result/ResultInterface.java:103`
+`ResultInterface.getTableName()` — `org/h2/result/ResultInterface.java:111`
+`ResultInterface.getVisibleColumnCount()` — `org/h2/result/ResultInterface.java:59`
+`ResultInterface.hasNext()` — `org/h2/result/ResultInterface.java:73`
+`ResultInterface.isAfterLast()` — `org/h2/result/ResultInterface.java:51`
+`ResultInterface.isClosed()` — `org/h2/result/ResultInterface.java:171`
+`ResultInterface.isIdentity()` — `org/h2/result/ResultInterface.java:135`
+`ResultInterface.isLazy()` — `org/h2/result/ResultInterface.java:164`
+`ResultInterface.needToClose()` — `org/h2/result/ResultInterface.java:81`
+`ResultInterface.next()` — `org/h2/result/ResultInterface.java:36`
+`ResultInterface.reset()` — `org/h2/result/ResultInterface.java:22`
+`ResultInterface.setFetchSize()` — `org/h2/result/ResultInterface.java:150`
+`LazyResult.close()` — `org/h2/result/LazyResult.java:110`
+`LazyResult.getAlias()` — `org/h2/result/LazyResult.java:115`
+`LazyResult.getColumnName()` — `org/h2/result/LazyResult.java:130`
+`LazyResult.getColumnType()` — `org/h2/result/LazyResult.java:135`
+`LazyResult.getFetchSize()` — `org/h2/result/LazyResult.java:155`
+`LazyResult.getNullable()` — `org/h2/result/LazyResult.java:145`
+`LazyResult.getRowCount()` — `org/h2/result/LazyResult.java:100`
+`LazyResult.getSchemaName()` — `org/h2/result/LazyResult.java:120`
+`LazyResult.getTableName()` — `org/h2/result/LazyResult.java:125`
+`LazyResult.hasNext()` — `org/h2/result/LazyResult.java:73`
+`LazyResult.isClosed()` — `org/h2/result/LazyResult.java:105`
+`LazyResult.isIdentity()` — `org/h2/result/LazyResult.java:140`
+`LazyResult.isLazy()` — `org/h2/result/LazyResult.java:36`
+`LazyResult.reset()` — `org/h2/result/LazyResult.java:41`
+`LazyResult.setFetchSize()` — `org/h2/result/LazyResult.java:150`
+`LazyResult.setLimit()` — `org/h2/result/LazyResult.java:31`
+`LazyResult.skip()` — `org/h2/result/LazyResult.java:56`
+`SearchRow.compareTypeSafe()` — `org/h2/result/SearchRow.java:143`
+`SearchRow.copyFrom()` — `org/h2/result/SearchRow.java:103`
+`SearchRow.equals()` — `org/h2/result/SearchRow.java:138`
+`SearchRow.getColumnCount()` — `org/h2/result/SearchRow.java:46`
+`SearchRow.getKey()` — `org/h2/result/SearchRow.java:87`
+`SearchRow.getMemory()` — `org/h2/result/SearchRow.java:97`
+`SearchRow.getSQL()` — `org/h2/result/SearchRow.java:116`
+`SearchRow.getString()` — `org/h2/result/SearchRow.java:128`
+`SearchRow.getType()` — `org/h2/result/SearchRow.java:106`
+`SearchRow.getValue()` — `org/h2/result/SearchRow.java:63`
+`SearchRow.getValueType()` — `org/h2/result/SearchRow.java:111`
+`SearchRow.hashCode()` — `org/h2/result/SearchRow.java:133`
+`SearchRow.isNull()` — `org/h2/result/SearchRow.java:53`
+`SearchRow.setKey()` — `org/h2/result/SearchRow.java:78`
+`SearchRow.setValue()` — `org/h2/result/SearchRow.java:71`
+`DefaultRow.copyFrom()` — `org/h2/result/DefaultRow.java:110`
+`DefaultRow.getColumnCount()` — `org/h2/result/DefaultRow.java:59`
+`DefaultRow.getMemory()` — `org/h2/result/DefaultRow.java:64`
+`DefaultRow.getValue()` — `org/h2/result/DefaultRow.java:45`
+`DefaultRow.getValueList()` — `org/h2/result/DefaultRow.java:100`
+`DefaultRow.hasSharedData()` — `org/h2/result/DefaultRow.java:105`
+`DefaultRow.setValue()` — `org/h2/result/DefaultRow.java:50`
+`DefaultRow.toString()` — `org/h2/result/DefaultRow.java:72`
+`ResultColumn.writeColumn()` — `org/h2/result/ResultColumn.java:80`
+`MergedResult.add()` — `org/h2/result/MergedResult.java:35`
+`MergedResult.getResult()` — `org/h2/result/MergedResult.java:68`
+`MergedResult.toString()` — `org/h2/result/MergedResult.java:84`
+`Row.get()` — `org/h2/result/Row.java:24`
+`Row.getValueList()` — `org/h2/result/Row.java:47`
+`Row.hasSameValues()` — `org/h2/result/Row.java:57`
+`Row.hasSharedData()` — `org/h2/result/Row.java:73`
+`ResultExternal.addRow()` — `org/h2/result/ResultExternal.java:35`
+`ResultExternal.addRows()` — `org/h2/result/ResultExternal.java:43`
+`ResultExternal.close()` — `org/h2/result/ResultExternal.java:48`
+`ResultExternal.contains()` — `org/h2/result/ResultExternal.java:65`
+`ResultExternal.createShallowCopy()` — `org/h2/result/ResultExternal.java:72`
+`ResultExternal.next()` — `org/h2/result/ResultExternal.java:27`
+`ResultExternal.removeRow()` — `org/h2/result/ResultExternal.java:57`
+`ResultExternal.reset()` — `org/h2/result/ResultExternal.java:20`
+`SimpleRowValue.copyFrom()` — `org/h2/result/SimpleRowValue.java:70`
+`SimpleRowValue.getColumnCount()` — `org/h2/result/SimpleRowValue.java:32`
+`SimpleRowValue.getMemory()` — `org/h2/result/SimpleRowValue.java:60`
+`SimpleRowValue.getValue()` — `org/h2/result/SimpleRowValue.java:37`
+`SimpleRowValue.isNull()` — `org/h2/result/SimpleRowValue.java:65`
+`SimpleRowValue.setValue()` — `org/h2/result/SimpleRowValue.java:45`
+`SimpleRowValue.toString()` — `org/h2/result/SimpleRowValue.java:54`
+`ResultWithGeneratedKeys.getGeneratedKeys()` — `org/h2/result/ResultWithGeneratedKeys.java:59`
+`ResultWithGeneratedKeys.getUpdateCount()` — `org/h2/result/ResultWithGeneratedKeys.java:68`
+`ResultWithGeneratedKeys.of()` — `org/h2/result/ResultWithGeneratedKeys.java:44`
+`FetchedResult.createShallowCopy()` — `org/h2/result/FetchedResult.java:64`
+`FetchedResult.currentRow()` — `org/h2/result/FetchedResult.java:28`
+`FetchedResult.getRowId()` — `org/h2/result/FetchedResult.java:54`
+`FetchedResult.isAfterLast()` — `org/h2/result/FetchedResult.java:49`
+`FetchedResult.needToClose()` — `org/h2/result/FetchedResult.java:59`
+`FetchedResult.next()` — `org/h2/result/FetchedResult.java:33`
+`Sparse.copyFrom()` — `org/h2/result/Sparse.java:55`
+`Sparse.getColumnCount()` — `org/h2/result/Sparse.java:30`
+`Sparse.getValue()` — `org/h2/result/Sparse.java:35`
+`Sparse.setValue()` — `org/h2/result/Sparse.java:44`
+`BatchResult.getExceptions()` — `org/h2/result/BatchResult.java:36`
+`BatchResult.getGeneratedKeys()` — `org/h2/result/BatchResult.java:32`
+`BatchResult.getUpdateCounts()` — `org/h2/result/BatchResult.java:28`
+`ResultTarget.addRow()` — `org/h2/result/ResultTarget.java:20`
+`ResultTarget.getRowCount()` — `org/h2/result/ResultTarget.java:27`
+`ResultTarget.limitsWereApplied()` — `org/h2/result/ResultTarget.java:34`
+`LobDataDatabase.getDataHandler()` — `org/h2/value/lob/LobDataDatabase.java:77`
+`LobDataDatabase.getInputStream()` — `org/h2/value/lob/LobDataDatabase.java:68`
+`LobDataDatabase.getLobId()` — `org/h2/value/lob/LobDataDatabase.java:63`
+`LobDataDatabase.getTableId()` — `org/h2/value/lob/LobDataDatabase.java:59`
+`LobDataDatabase.isLinkedToTable()` — `org/h2/value/lob/LobDataDatabase.java:50`
+`LobDataDatabase.remove()` — `org/h2/value/lob/LobDataDatabase.java:37`
+`LobDataDatabase.toString()` — `org/h2/value/lob/LobDataDatabase.java:82`
+`LobDataFetchOnDemand.getDataHandler()` — `org/h2/value/lob/LobDataFetchOnDemand.java:75`
+`LobDataFetchOnDemand.getInputStream()` — `org/h2/value/lob/LobDataFetchOnDemand.java:70`
+`LobDataFetchOnDemand.getLobId()` — `org/h2/value/lob/LobDataFetchOnDemand.java:65`
+`LobDataFetchOnDemand.getTableId()` — `org/h2/value/lob/LobDataFetchOnDemand.java:61`
+`LobDataFetchOnDemand.isLinkedToTable()` — `org/h2/value/lob/LobDataFetchOnDemand.java:52`
+`LobDataFetchOnDemand.toString()` — `org/h2/value/lob/LobDataFetchOnDemand.java:80`
+`LobDataFile.getDataHandler()` — `org/h2/value/lob/LobDataFile.java:63`
+`LobDataFile.getInputStream()` — `org/h2/value/lob/LobDataFile.java:55`
+`LobDataFile.remove()` — `org/h2/value/lob/LobDataFile.java:41`
+`LobDataFile.toString()` — `org/h2/value/lob/LobDataFile.java:68`
+`LobData.getDataHandler()` — `org/h2/value/lob/LobData.java:28`
+`LobData.getInputStream()` — `org/h2/value/lob/LobData.java:26`
+`LobData.getMemory()` — `org/h2/value/lob/LobData.java:49`
+`LobData.isLinkedToTable()` — `org/h2/value/lob/LobData.java:32`
+`LobData.remove()` — `org/h2/value/lob/LobData.java:41`
+`LobDataInMemory.getInputStream()` — `org/h2/value/lob/LobDataInMemory.java:29`
+`LobDataInMemory.getMemory()` — `org/h2/value/lob/LobDataInMemory.java:43`
+`LobDataInMemory.getSmall()` — `org/h2/value/lob/LobDataInMemory.java:38`
+```
 
 上面两张表交代的是本篇两个主责包的规模，以及 `org.h2.value` 的公开入口行号；剩下的算法在 6.4 起的存储篇与查询篇里展开。
 
@@ -10410,7 +11728,7 @@ keysPerPage 的权衡：
   树深度:    4-5 层                               2-3 层
   查找比较:  每层 4 次 × 5 层 = 20 次             每层 7 次 × 3 层 = 21 次
   分裂频率:  频繁（页面易满）                       较少（页面容量大）
-  内存碎片:  更多页面。开销大                       页面更大，内存占用高
+  内存碎片:  更多页面。开销大                       页面更大。内存占用高
   COW 代价:  路径短 (5 页) 但分裂多                 路径短 (3 页) 分裂少
   顺序扫描:  叶子链表长。跳转多                       叶子链表短，跳转少
 
@@ -12167,7 +13485,7 @@ tx2: BEGIN (新事务)
 
 缓解手段有四条：缩短事务持有时间，压缩写操作与提交之间的间隔；批量写入，减少 CAS 次数；交给 `TxDecisionMaker` 自动重试；把热点键拆成多个子键。
 
-冲突概率按独立散列近似估算：`P(冲突) = 1 - (1 - 1/N_txn)^(N_active - 1)`。其中 `N_txn` 是键总数、`N_active` 是活跃事务数。对 1000 个键，10 个活跃事务的冲突率约 0.9%，50 个活跃事务升到约 4.8%。如图 6-19 所示，
+冲突概率按独立散列近似估算：`P(conflict) = 1 - (1 - 1/N_txn)^(N_active - 1)`。其中 `N_txn` 是键总数、`N_active` 是活跃事务数。对 1000 个键，10 个活跃事务的冲突率约 0.9%，50 个活跃事务升到约 4.8%。如图 6-19 所示，
 正是这条概率推动了下文的冲突检测与解决流程。
 **图 6-19: 事务冲突检测与解决流程**
 
@@ -12862,6 +14180,11 @@ undo log vs. 多版本存储 (MVTO) 对比：
 - 本书第6.8-6.10节《查询算法》 — Optimizer/R-Tree/Parser 算法
 - 本书第10章《锁与并发控制》 — MVCC 在并发控制中的实际应用
 
+本章公开类型的源码范围索引：
+
+- `org.h2.result`：`BatchResult`（`BatchResult.java:14-54`）、`DefaultRow`（`DefaultRow.java:15-131`）、`FetchedResult`（`FetchedResult.java:14-83`）、`LazyResult`（`LazyResult.java:19-179`）、`LocalResult`（`LocalResult.java:35-744`）、`MergedResult`（`MergedResult.java:24-112`）、`ResultColumn`（`ResultColumn.java:17-112`）、`ResultExternal`（`ResultExternal.java:15-89`）、`ResultInterface`（`ResultInterface.java:16-198`）、`ResultRemote`（`ResultRemote.java:25-311`）、`ResultTarget`（`ResultTarget.java:13-49`）、`ResultWithGeneratedKeys`（`ResultWithGeneratedKeys.java:11-83`）、`ResultWithPaddedStrings`（`ResultWithPaddedStrings.java:18-211`）、`Row`（`Row.java:15-92`）、`RowFactory`（`RowFactory.java:23-223`）、`SearchRow`（`SearchRow.java:18-164`）、`SimpleResult`（`SimpleResult.java:20-322`）、`SimpleRowValue`（`SimpleRowValue.java:16-90`）、`SortOrder`（`SortOrder.java:28-371`）、`Sparse`（`Sparse.java:19-83`）、`UpdatableRow`（`UpdatableRow.java:32-372`）
+- `org.h2.value`：`CaseInsensitiveConcurrentMap`（`CaseInsensitiveConcurrentMap.java:17-63`）、`CaseInsensitiveMap`（`CaseInsensitiveMap.java:16-77`）、`CharsetCollator`（`CharsetCollator.java:17-96`）、`CompareMode`（`CompareMode.java:19-296`）、`CompareModeDefault`（`CompareModeDefault.java:18-96`）、`CompareModeIcu4J`（`CompareModeIcu4J.java:20-115`）、`DataType`（`DataType.java:28-855`）、`ExtTypeInfo`（`ExtTypeInfo.java:13-33`）、`ExtTypeInfoEnum`（`ExtTypeInfoEnum.java:19-233`）、`ExtTypeInfoGeometry`（`ExtTypeInfoGeometry.java:15-107`）、`ExtTypeInfoNumeric`（`ExtTypeInfoNumeric.java:11-37`）、`ExtTypeInfoRow`（`ExtTypeInfoRow.java:21-151`）、`Transfer`（`Transfer.java:49-1416`）、`Typed`（`Typed.java:11-31`）、`TypeInfo`（`TypeInfo.java:23-1561`）、`Value`（`Value.java:53-2925`）、`ValueArray`（`ValueArray.java:15-164`）、`ValueBigint`（`ValueBigint.java:20-258`）、`ValueBinary`（`ValueBinary.java:16-99`）、`ValueBlob`（`ValueBlob.java:35-362`）、`ValueBoolean`（`ValueBoolean.java:16-163`）、`ValueChar`（`ValueChar.java:15-70`）、`ValueClob`（`ValueClob.java:36-403`）、`ValueCollectionBase`（`ValueCollectionBase.java:16-149`）、`ValueDate`（`ValueDate.java:16-113`）、`ValueDecfloat`（`ValueDecfloat.java:18-379`）、`ValueDouble`（`ValueDouble.java:17-213`）、`ValueEnum`（`ValueEnum.java:13-53`）、`ValueEnumBase`（`ValueEnumBase.java:20-170`）、`ValueGeometry`（`ValueGeometry.java:30-291`）、`ValueInteger`（`ValueInteger.java:20-223`）、`ValueInterval`（`ValueInterval.java:27-427`）、`ValueJavaObject`（`ValueJavaObject.java:16-82`）、`ValueJson`（`ValueJson.java:31-325`）、`ValueLob`（`ValueLob.java:35-348`）、`ValueNull`（`ValueNull.java:19-175`）、`ValueNumeric`（`ValueNumeric.java:19-237`）、`ValueReal`（`ValueReal.java:17-213`）、`ValueRow`（`ValueRow.java:20-225`）、`ValueSmallint`（`ValueSmallint.java:18-203`）、`ValueTime`（`ValueTime.java:18-181`）、`ValueTimestamp`（`ValueTimestamp.java:16-218`）、`ValueTimestampTimeZone`（`ValueTimestampTimeZone.java:16-235`）、`ValueTimeTimeZone`（`ValueTimeTimeZone.java:16-177`）、`ValueTinyint`（`ValueTinyint.java:18-223`）、`ValueToObjectConverter`（`ValueToObjectConverter.java:54-695`）、`ValueToObjectConverter2`（`ValueToObjectConverter2.java:48-480`）、`ValueUuid`（`ValueUuid.java:23-264`）、`ValueVarbinary`（`ValueVarbinary.java:16-101`）、`ValueVarchar`（`ValueVarchar.java:15-82`）、`ValueVarcharIgnoreCase`（`ValueVarcharIgnoreCase.java:15-102`）
+- `org.h2.value.lob`：`LobData`（`LobData.java:16-69`）、`LobDataDatabase`（`LobDataDatabase.java:18-103`）、`LobDataFetchOnDemand`（`LobDataFetchOnDemand.java:19-103`）、`LobDataFile`（`LobDataFile.java:22-94`）、`LobDataInMemory`（`LobDataInMemory.java:14-65`）
 > **本章导读**: 本章继续第 6 章的算法主线，聚焦 MVStore 的自动维护体系：Chunk 的压缩整理、LIRS 缓存替换、空闲空间的分配与回收，以及 MVStore 的自动平衡机制。这些算法决定了存储引擎在长时间运行下的写入吞吐与空间利用率。
 
 > **本文件内容**：本篇承接 6.1-6.3 的 B-Tree、Copy-on-Write 与 MVCC 基础，转入第6章的存储算法部分：Chunk 压缩整理（6.4）、LIRS 缓存替换（6.5）、磁盘空间管理（6.6）和 MVStore 平衡（6.7）。关注点从”页面和版本如何在内存中组织”转为”这些页面如何落盘、缓存、回收并保持树结构稳定”。完整算法索引见 ch6-1 开头的索引表。
@@ -12871,7 +14194,6 @@ undo log vs. 多版本存储 (MVTO) 对比：
 > - 说明 LIRS 如何用近期访问与频繁访问两级历史抵抗扫描污染
 > - 描述 Free Space 的空间位图如何回收页面并再次分配
 > - 说出 MVStore 自动平衡在长时间运行中的作用
->
 
 ## 6.8 Chunk 压缩整理
 
@@ -14558,7 +15880,6 @@ LIRS vs LRU vs LFU 在不同负载下的命中率:
 
 **图 6-37: 缓存算法适用场景分布**
 
-<!-- 示意：三种缓存算法在七类场景下的适用性评分（评分为编者给出） -->
 
 三种缓存算法在不同场景下的适用性评分 (6.1-10):
 
@@ -14888,7 +16209,6 @@ occupiedCount()       | Long.bitCount() 统计             | O(N)       | 计算
 
 **图 6-41: 分配扫描算法流程**
 
-<!-- 示意：first-fit、best-fit、next-fit 三种扫描策略的维度对照（H2 采用 first-fit） -->
 
 | 特性 | first-fit | best-fit | next-fit |
 | --- | --- | --- | --- |
@@ -15643,9 +16963,10 @@ getMovePriority 的计算原理和示例：
 
 H2 选 first-fit。后台压缩（`compactMoveChunks`）会合并碎片区域。不值得为 best-fit 的额外扫描付代价。
 
-如图 6-50 所示，---
 
 ## 6.11 MVStore 平衡（分裂/合并）
+
+如图 6-50 所示，Tokenizer 与 Parser 分两阶段完成 SQL 文本到语法树的转换。
 
 **图 6-50: Tokenizer/Parser 两阶段架构的职责分离**
 
@@ -17685,6 +19006,15 @@ Chunk 压缩整理、LIRS 缓存替换、Free Space 分配回收与 MVStore 平�
 - H2 官方文档《MVStore》(`h2/src/docsrc/html/mvstore.html#caching`) — LIRS 缓存机制
 - 本书第9章《持久化引擎深度解析》 — Chunk 格式和文件布局详解
 - 论文: Jiang & Zhang, "LIRS: An Efficient Low Inter-reference Recency Set Replacement Policy" (2002)
+
+本章公开类型的源码范围索引：
+
+- `org.h2.mvstore`：`AppendOnlyMultiFileStore`（`AppendOnlyMultiFileStore.java:28-328`）、`Chunk`（`Chunk.java:26-641`）、`Cursor`（`Cursor.java:17-202`）、`CursorPos`（`CursorPos.java:14-137`）、`DataUtils`（`DataUtils.java:26-1210`）、`FileStore`（`FileStore.java:60-2445`）、`FreeSpaceBitSet`（`FreeSpaceBitSet.java:15-336`）、`MVMap`（`MVMap.java:35-2215`）、`MVStore`（`MVStore.java:132-2356`）、`MVStoreException`（`MVStoreException.java:11-36`）、`MVStoreTool`（`MVStoreTool.java:33-706`）、`OffHeapStore`（`OffHeapStore.java:18-174`）、`Page`（`Page.java:39-1817`）、`RandomAccessStore`（`RandomAccessStore.java:28-878`）、`RootReference`（`RootReference.java:16-272`）、`SingleFileStore`（`SingleFileStore.java:28-276`）、`StreamStore`（`StreamStore.java:38-609`）、`WriteBuffer`（`WriteBuffer.java:13-344`）
+- `org.h2.mvstore.cache`：`CacheLongKeyLIRS`（`CacheLongKeyLIRS.java:46-1269`）、`FilePathCache`（`FilePathCache.java:19-200`）
+- `org.h2.mvstore.db`：`LobStorageMap`（`LobStorageMap.java:56-695`）、`MVDelegateIndex`（`MVDelegateIndex.java:28-177`）、`MVIndex`（`MVIndex.java:21-73`）、`MVPrimaryIndex`（`MVPrimaryIndex.java:40-552`）、`MVSecondaryIndex`（`MVSecondaryIndex.java:42-492`）、`MVSpatialIndex`（`MVSpatialIndex.java:51-585`）、`MVTable`（`MVTable.java:53-1066`）、`MVTempResult`（`MVTempResult.java:34-263`）、`NullValueDataType`（`NullValueDataType.java:20-93`）、`RowDataType`（`RowDataType.java:29-291`）、`SpatialKey`（`SpatialKey.java:18-160`）、`Store`（`Store.java:41-425`）、`ValueDataType`（`ValueDataType.java:78-976`）
+- `org.h2.mvstore.rtree`：`MVRTreeMap`（`MVRTreeMap.java:25-651`）、`Spatial`（`Spatial.java:15-91`）、`SpatialDataType`（`SpatialDataType.java:20-387`）
+- `org.h2.mvstore.tx`：`BitSetHelper`（`BitSetHelper.java:15-104`）、`Transaction`（`Transaction.java:25-878`）、`TransactionMap`（`TransactionMap.java:41-1217`）、`TransactionStore`（`TransactionStore.java:41-1119`）、`VersionedValueType`（`VersionedValueType.java:24-224`）
+- `org.h2.mvstore.type`：`BasicDataType`（`BasicDataType.java:17-115`）、`ByteArrayDataType`（`ByteArrayDataType.java:18-70`）、`DataType`（`DataType.java:16-111`）、`IntegerDataType`（`IntegerDataType.java:21-105`）、`LongDataType`（`LongDataType.java:20-103`）、`MetaType`（`MetaType.java:23-134`）、`ObjectDataType`（`ObjectDataType.java:30-1653`）、`StatefulDataType`（`StatefulDataType.java:19-66`）、`StringDataType`（`StringDataType.java:15-87`）
 > **本章导读**: 本章收束第 6 章，转向查询侧算法：基于代价的连接顺序选择、R-Tree 空间索引，以及把 SQL 文本变成语法树的递归下降解析。三者合起来解释了声明式 SQL 如何被转成可执行的访问路径。
 
 > **本文件内容**：本篇是第6章《H2 数据库核心算法分析》的查询算法部分。它建立在前两篇的数据结构和存储算法基础上，集中讨论查询优化连接顺序（6.8）、空间索引 R-Tree（6.9）和 SQL 递归下降解析（6.10）。关注点从”数据如何组织和落盘”转向”SQL 请求如何被解析、优化，并映射到索引与存储结构”。完整算法索引见 ch6-1 开头的索引表。
@@ -17694,13 +19024,12 @@ Chunk 压缩整理、LIRS 缓存替换、Free Space 分配回收与 MVStore 平�
 > - 解释索引条件评估与表达式优化各自解决什么问题
 > - 描述 R-Tree 在多维范围查询中的适用条件
 > - 概括递归下降解析器把 SQL 文本转成语法树的三个阶段
->
 
 ## 6.16 查询优化连接顺序
 
 ### 6.8.1 核心描述
 
-多表 JOIN 时，表的访问顺序直接影响查询性能（差异可达多个数量级）。H2 的 `Optimizer` 实现了三层策略。根据表数量自动选择最合适的算法，确保优化时间不会超过查询执行时间本身。关于 H2 优化器的完整框架详见第8章《查询优化器深度解读》。
+多表 JOIN 时，表的访问顺序直接影响查询性能（差异可达多个数量级）。H2 第4章的 `Optimizer` 实现了三层策略。根据表数量自动选择最合适的算法，确保优化时间不会超过查询执行时间本身。关于 H2 优化器的完整框架详见第8章《查询优化器深度解读》。
 
 **优化问题的本质：**
 
@@ -17875,26 +19204,7 @@ Chunk 压缩整理、LIRS 缓存替换、Free Space 分配回收与 MVStore 平�
 
 策略只由表数量决定：1 张表直接试、不超过 7 张全排列、再多就用贪心加遗传。
 
-策略的选择只取决于表数量，`calculateBestPlan()` 是这一判断的入口：
-
-```java
-// Optimizer.java:78-92
-    private void calculateBestPlan(boolean isSelectCommand) {
-        cost = -1;
-        if (filters.length == 1) {
-            testPlan(filters, isSelectCommand);
-        } else {
-            startNs = System.nanoTime();
-            if (filters.length <= MAX_BRUTE_FORCE_FILTERS) {
-                calculateBruteForceAll(isSelectCommand);
-            } else {
-                calculateBruteForceSome(isSelectCommand);
-                random = new Random(0);
-                calculateGenetic(isSelectCommand);
-            }
-        }
-    }
-```
+策略的选择只取决于表数量，`calculateBestPlan()` 的判定逻辑见 §6.8.1。
 
 `MAX_BRUTE_FORCE_FILTERS` 以下是全排列。以上先暴力部分再贪心补全，最后再用遗传算法搜一轮。如图 6-68 所示。
 
@@ -18110,7 +19420,7 @@ Optimizer.calculateBestPlan() 决策树：
   Permutations 使用 next() 方法按字典序生成所有排列
   采用经典算法：从右向左找第一个降序对，交换并反转后缀
 
-**排列枚举的剪枝优化：**
+**排列枚举的剪枝优化**：通过 cost 提前终止无效排列，降低全排列枚举开销。
 
 **图 6-70: 暴力枚举排列示意图**
 
@@ -18581,7 +19891,7 @@ Optimizer.calculateBestPlan() 决策树：
 
 | 文件 | 类/方法 | 行号 | 职责 |
 |------|---------|------|------|
-| `command/query/Optimizer.java` | `Optimizer` | 21-266 | 优化器主类 |
+| `command/query/Optimizer.java` | `Optimizer`（第4章） | 21-266 | 优化器主类 |
 | `command/query/Optimizer.java` | `calculateBestPlan()` | 78-92 | 入口，分派到三个策略 |
 | `command/query/Optimizer.java` | `calculateBruteForceAll()` | 107-113 | 暴力枚举所有排列 |
 | `command/query/Optimizer.java` | `calculateBruteForceSome()` | 115-151 | 混合策略 |
@@ -21286,6 +22596,9 @@ H2 手工编写的递归下降解析器与 ANTLR 生成解析器在设计哲学�
 - 本书第8章《查询优化器深度解读》 — 代价估算和 Join 顺序优化的详细分析
 - 论文: Guttman, "R-Trees: A Dynamic Index Structure for Spatial Searching" (1984)
 
+本章公开类型的源码范围索引：
+
+- `org.h2.index`：`Cursor`（`Cursor.java:20-73`）、`DualIndex`（`DualIndex.java:21-79`）、`Index`（`Index.java:40-883`）、`IndexCondition`（`IndexCondition.java:43-717`）、`IndexCursor`（`IndexCursor.java:33-526`）、`IndexSort`（`IndexSort.java:11-105`）、`IndexType`（`IndexType.java:15-236`）、`LinkedCursor`（`LinkedCursor.java:21-96`）、`LinkedIndex`（`LinkedIndex.java:32-329`）、`MetaCursor`（`MetaCursor.java:17-65`）、`MetaIndex`（`MetaIndex.java:24-175`）、`QueryExpressionCursor`（`QueryExpressionCursor.java:19-105`）、`QueryExpressionIndex`（`QueryExpressionIndex.java:21-113`）、`RangeIndex`（`RangeIndex.java:25-134`）、`RecursiveIndex`（`RecursiveIndex.java:30-150`）、`RegularQueryExpressionIndex`（`RegularQueryExpressionIndex.java:28-251`）、`SingleRowCursor`（`SingleRowCursor.java:15-74`）、`SpatialIndex`（`SpatialIndex.java:15-47`）、`VirtualConstructedTableIndex`（`VirtualConstructedTableIndex.java:22-89`）、`VirtualTableIndex`（`VirtualTableIndex.java:17-85`）
 # 第7章 SQL 执行全流程
 
 > **本章导读**: 本章跟踪 SQL 语句从客户端到引擎再到存储的完整执行链路。本章重点分析 SELECT、INSERT、UPDATE、DELETE 四大 DML 语句的执行流程。从 Parser 解析、Prepared 编译到最终执行的各阶段，结合源码类和方法进行逐层剖析。
@@ -21295,7 +22608,7 @@ H2 手工编写的递归下降解析器与 ANTLR 生成解析器在设计哲学�
 > - 掌握 SELECT 的查询编译和执行过程
 > - 熟悉 INSERT/UPDATE/DELETE 的修改执行流程
 > - 了解 LOB 处理、Batch 更新等特殊机制
-> **术语参考**: 本章涉及的专业术语详见书末[术语表](back/glossary.md)。
+> **术语参考**: 第{num}章涉及的专业术语详见书末[术语表](back/glossary.md)。
 
 > 本章追踪一条 SQL 语句从 JDBC 接口到存储层的完整执行链路。本章涵盖解析、缓存、Command 框架与表达式求值。Command 层整体架构详见第2章《分层模块划分》2.1.3 Command 层，相关包结构详见第3章《核心包结构详解》3.4-3.5 节。各核心算法的基础原理详见第6章《H2 数据库核心算法分析》。完整流程可结合第5章《核心流程解读》第5.1-5.4 节的 SELECT/INSERT/UPDATE/DELETE 流程对照阅读。本章共 81 张插图，信息量较大，建议分段阅读。
 
@@ -21309,81 +22622,82 @@ JDBC 层是整条执行链的入口：这一节把入口到存储的每一跳都
 
 下面这些链是从本章四个包的公开方法出发、能在本仓源码里逐跳走通的路径：每一行的入口与终点都给了坐标。读代码时可以直接照着跳。
 
-<!-- generated:paths -->
 
-本章主责包中，从公开方法出发能沿本仓代码走通的调用链 243 条（按跳数降序，下表取 20 条）。只列以业务流程为终点的链：以异常工厂或纯工具类收尾的、以及同一入口重复抵达同一终点的，都不进表。每一跳都在源码里，断链处标为静态解析中断，不猜目标。
+本章源码清单共记录 1492 条可解析路径：按入口→落点去重并剔除异常工厂与纯工具类终点后保留 611 条（剔除 881 条，含重复组合）；下表按跳数降序列出 20 条，另有 591 条未列。第7章按跳数降序下表最多列出 20 行，
+其余 591 条不在表内。
 
-| 入口 | 关键一跳/终点 | 跳数 | 终点坐标 |
-| --- | --- | --- | --- |
-| `getValue` · `org/h2/expression/IntervalOperation.java:199` | `IntervalUtils.validateInterval` · `org/h2/util/IntervalUtils.java:603` | 3 | `org/h2/util/IntervalUtils.java:603` |
-| `dateadd` · `org/h2/expression/function/DateTimeFunction.java:642` | 静态解析中断于 `Value.cache` | 2 | — |
-| `getValue` · `org/h2/expression/function/FileFunction.java:56` | `FilePath.get` · `org/h2/store/fs/FilePath.java:76` | 2 | `org/h2/store/fs/FilePath.java:76` |
-| `parseDateTime` · `org/h2/expression/function/DateTimeFormatFunction.java:208` | 静态解析中断于 `Value.cache` | 2 | — |
-| `applyJSON` · `org/h2/expression/Format.java:51` | `JSONStringSource.normalize` · `org/h2/util/json/JSONStringSource.java:40` | 2 | `org/h2/util/json/JSONStringSource.java:40` |
-| `getValue` · `org/h2/expression/ArrayElementReference.java:36` | `JSONStringSource.normalize` · `org/h2/util/json/JSONStringSource.java:40` | 2 | `org/h2/util/json/JSONStringSource.java:40` |
-| `getValue` · `org/h2/expression/TimeZoneOperation.java:42` | `DateTimeUtils.decrementDateValue` · `org/h2/util/DateTimeUtils.java:959` | 2 | `org/h2/util/DateTimeUtils.java:959` |
-| `getValue` · `org/h2/expression/FieldReference.java:44` | `JSONStringSource.normalize` · `org/h2/util/json/JSONStringSource.java:40` | 2 | `org/h2/util/json/JSONStringSource.java:40` |
-| `getValue` · `org/h2/expression/CompatibilityDatePlusTimeOperation.java:68` | 静态解析中断于 `Value.cache` | 2 | — |
-| `update` · `org/h2/command/dml/Set.java:85` | 静态解析中断于 `ZoneId.systemDefault` | 2 | — |
-| `dateadd` · `org/h2/expression/function/DateTimeFunction.java:642` | `DateTimeUtils.dateAndTimeFromValue` · `org/h2/util/DateTimeUtils.java:479` | 1 | `org/h2/util/DateTimeUtils.java:479` |
-| `dateadd` · `org/h2/expression/function/DateTimeFunction.java:642` | `DateTimeUtils.absoluteDayFromDateValue` · `org/h2/util/DateTimeUtils.java:873` | 1 | `org/h2/util/DateTimeUtils.java:873` |
-| `dateadd` · `org/h2/expression/function/DateTimeFunction.java:642` | `DateTimeUtils.dateValueFromAbsoluteDay` · `org/h2/util/DateTimeUtils.java:902` | 1 | `org/h2/util/DateTimeUtils.java:902` |
-| `formatDateTime` · `org/h2/expression/function/DateTimeFormatFunction.java:139` | `JSR310Utils.valueToLocalDateTime` · `org/h2/util/JSR310Utils.java:112` | 1 | `org/h2/util/JSR310Utils.java:112` |
-| `formatDateTime` · `org/h2/expression/function/DateTimeFormatFunction.java:139` | 静态解析中断于 `LocalTime.ofNanoOfDay` | 1 | — |
-| `formatDateTime` · `org/h2/expression/function/DateTimeFormatFunction.java:139` | 静态解析中断于 `OffsetTime.of` | 1 | — |
-| `formatDateTime` · `org/h2/expression/function/DateTimeFormatFunction.java:139` | 静态解析中断于 `OffsetDateTime.of` | 1 | — |
-| `getValue` · `org/h2/expression/function/CSVWriteFunction.java:31` | `ValueInteger.get` · `org/h2/value/ValueInteger.java:62` | 1 | `org/h2/value/ValueInteger.java:62` |
-| `getValue` · `org/h2/expression/function/SubstringFunction.java:32` | 静态解析中断于 `Value.cache` | 1 | — |
-| `getValue` · `org/h2/expression/function/TruncateValueFunction.java:33` | 静态解析中断于 `ZERO.equals` | 1 | — |
-<!-- /generated -->
+| 入口 | 关键一跳/终点 | 跳数 | 终点坐标 | 中间跳调用点 |
+| --- | --- | --- | --- | --- |
+| `optimize` · `org/h2/expression/SimpleCase.java:74` | `Value.compareWithNull` · `org/h2/value/Value.java:2717` | 3 | `org/h2/value/Value.java:2717` | `Expression.getWhenValue`（`org/h2/expression/SimpleCase.java:92`） → `SessionLocal.compareWithNull`（`org/h2/expression/Expression.java:524`） |
+| `getAggregatedValue` · `org/h2/expression/aggregate/Aggregate.java:571` | `TypeInfo.getValueType` · `org/h2/value/TypeInfo.java:998` | 3 | `org/h2/value/TypeInfo.java:998` | `ValueArray.get`（`org/h2/expression/aggregate/Aggregate.java:640`） → `TypeInfo.getHigherType`（`org/h2/value/ValueArray.java:48`） |
+| `update` · `org/h2/command/dml/MergeUsing.java:82` | `Index.find` · `org/h2/index/Index.java:253` | 3 | `org/h2/index/Index.java:253` | `TableFilter.next`（`org/h2/command/dml/MergeUsing.java:97`） → `IndexCursor.find`（`org/h2/table/TableFilter.java:458`） |
+| `update` · `org/h2/command/dml/MergeUsing.java:82` | `Cursor.get` · `org/h2/index/Cursor.java:28` | 3 | `org/h2/index/Cursor.java:28` | `TableFilter.get`（`org/h2/command/dml/MergeUsing.java:98`） → `IndexCursor.get`（`org/h2/table/TableFilter.java:579`） |
+| `applyJSON` · `org/h2/expression/Format.java:59` | `JSONStringSource.normalize` · `org/h2/util/json/JSONStringSource.java:40` | 2 | `org/h2/util/json/JSONStringSource.java:40` | `ValueJson.fromJson`（`org/h2/expression/Format.java:67`） |
+| `getAllRows` · `org/h2/expression/Subquery.java:78` | `SortOrder.setSession` · `org/h2/result/SortOrder.java:118` | 2 | `org/h2/result/SortOrder.java:118` | `Query.setSession`（`org/h2/expression/Subquery.java:80`） |
+| `getAllRows` · `org/h2/expression/Subquery.java:78` | `ResultInterface.isClosed` · `org/h2/result/ResultInterface.java:171` | 2 | `org/h2/result/ResultInterface.java:171` | `Query.query`（`org/h2/expression/Subquery.java:81`） |
+| `getNotIfPossible` · `org/h2/expression/ExpressionColumn.java:545` | `Value.getValueType` · `org/h2/value/Value.java:445` | 2 | `org/h2/value/Value.java:445` | `ValueExpression.get`（`org/h2/expression/ExpressionColumn.java:587`） |
+| `getTypeIfStaticallyKnown` · `org/h2/expression/ExpressionList.java:118` | `TypeInfo.getValueType` · `org/h2/value/TypeInfo.java:998` | 2 | `org/h2/value/TypeInfo.java:998` | `TypeInfo.getHigherType`（`org/h2/expression/ExpressionList.java:128`） |
+| `getTypeIfStaticallyKnown` · `org/h2/expression/Subquery.java:178` | `Expression.isConstant` · `org/h2/expression/Expression.java:304` | 2 | `org/h2/expression/Expression.java:304` | `Query.isConstantQuery`（`org/h2/expression/Subquery.java:179`） |
+| `getUnenclosedSQL` · `org/h2/expression/TypedValueExpression.java:88` | `Value.getTypeName` · `org/h2/value/Value.java:417` | 2 | `org/h2/value/Value.java:417` | `TypeInfo.getSQL`（`org/h2/expression/TypedValueExpression.java:93`） |
+| `getUnenclosedSQL` · `org/h2/expression/ExpressionColumn.java:142` | `Database.getMode` · `org/h2/engine/Database.java:2180` | 2 | `org/h2/engine/Database.java:2180` | `ModeFunction.getCompatibilityDateTimeValueFunction`（`org/h2/expression/ExpressionColumn.java:177`） |
+| `getValue` · `org/h2/expression/ArrayElementReference.java:36` | `JSONStringSource.normalize` · `org/h2/util/json/JSONStringSource.java:40` | 2 | `org/h2/util/json/JSONStringSource.java:40` | `ValueJson.fromJson`（`org/h2/expression/ArrayElementReference.java:53`） |
+| `getValue` · `org/h2/expression/TimeZoneOperation.java:42` | `DateTimeUtils.decrementDateValue` · `org/h2/util/DateTimeUtils.java:959` | 2 | `org/h2/util/DateTimeUtils.java:959` | `DateTimeUtils.timestampTimeZoneAtOffset`（`org/h2/expression/TimeZoneOperation.java:72`） |
+| `getValue` · `org/h2/expression/ArrayConstructorByQuery.java:50` | `SortOrder.setSession` · `org/h2/result/SortOrder.java:118` | 2 | `org/h2/result/SortOrder.java:118` | `Query.setSession`（`org/h2/expression/ArrayConstructorByQuery.java:51`） |
+| `getValue` · `org/h2/expression/ArrayConstructorByQuery.java:50` | `ResultInterface.isClosed` · `org/h2/result/ResultInterface.java:171` | 2 | `org/h2/result/ResultInterface.java:171` | `Query.query`（`org/h2/expression/ArrayConstructorByQuery.java:53`） |
+| `getValue` · `org/h2/expression/ExpressionColumn.java:370` | `SelectGroups.isCurrentGroup` · `org/h2/command/query/SelectGroups.java:272` | 2 | `org/h2/command/query/SelectGroups.java:272` | `Select.getGroupDataIfCurrent`（`org/h2/expression/ExpressionColumn.java:373`） |
+| `getWhenValue` · `org/h2/expression/Expression.java:523` | `Value.compareWithNull` · `org/h2/value/Value.java:2717` | 2 | `org/h2/value/Value.java:2717` | `SessionLocal.compareWithNull`（`org/h2/expression/Expression.java:524`） |
+| `isConstant` · `org/h2/expression/Subquery.java:188` | `Expression.isConstant` · `org/h2/expression/Expression.java:304` | 2 | `org/h2/expression/Expression.java:304` | `Query.isConstantQuery`（`org/h2/expression/Subquery.java:189`） |
+| `optimize` · `org/h2/expression/Rownum.java:47` | `Value.getValueType` · `org/h2/value/Value.java:445` | 2 | `org/h2/value/Value.java:445` | `ValueExpression.get`（`org/h2/expression/Rownum.java:48`） |
 
 本章主责的四个包在解析、类型转换与 I/O 等各类路径上都可能抛出异常。下表是本章的失败入口清单：类型一列是语句点名的类——`DbException` 是异常本身。`Store` 这类是提供 `*Exception` 工厂的类型。声明行的类型则是方法签名里 `throws` 的异常。
 
 清单开在这一节，是因为它按包横跨全章。它不属于任何一个小节：`command.ddl` 与 `command.dml` 的语句实现要到 §7.4 才展开。`expression` 与 `expression.function` 的求值在 §7.6。读具体语句时回到这里对一行，比在六节里各找一遍省事。
 
-<!-- generated:failure -->
 
-`org.h2.expression.function`、`org.h2.command.ddl`、`org.h2.expression`、`org.h2.command.dml` 4 个包共 403 条失败入口（`throw` 383 条、声明 `throws` 20 条）。下表按 20 行封顶、
-按包轮流取行（包内按源码顺序）。`org.h2.expression.function`（5 条）、`org.h2.command.ddl`（5 条）、`org.h2.expression`（5 条）、`org.h2.command.dml`（5 条）；其余 383 条不在表内。触发点一列过长时按词截断，
-以 `…` 结尾。
+本章源码切片来自 `org.h2.expression`、`org.h2.expression.function`、`org.h2.command.ddl`、`org.h2.expression.aggregate`、
+`org.h2.expression.condition`、`org.h2.command.dml`、
+`org.h2.expression.function.table` 7 个包共 468 条失败入口（`throw` 447 条、声明 `throws` 21 条）。可恢复的错误返回见机制事实表。
+
+`org.h2.expression`（3 条）、`org.h2.expression.function`（3 条）、`org.h2.command.ddl`（3 条）、`org.h2.expression.aggregate`（3 条）、
+`org.h2.expression.condition`（3 条）、`org.h2.command.dml`（3 条）、`org.h2.expression.function.table`（2 条）；其余 448 条不在表内。
 
 | 类型 | 抛出方式 | 触发点 | 源码坐标 |
 | --- | --- | --- | --- |
+| `DbException` | `throw` | SUBQUERY_IS_NOT_SINGLE_COLUMN | `org/h2/expression/ArrayConstructorByQuery.java:75` |
 | `DbException` | `throw` | ARRAY_ELEMENT_ERROR_2 | `org/h2/expression/function/ArrayFunction.java:67` |
 | `DbException` | `throw` | DOMAIN_NOT_FOUND_1 | `org/h2/command/ddl/AlterDomain.java:104` |
-| `DbException` | `throw` | SUBQUERY_IS_NOT_SINGLE_COLUMN | `org/h2/expression/ArrayConstructorByQuery.java:75` |
+| `DbException` | `throw` | getInternalError | `org/h2/expression/aggregate/Aggregate.java:107` |
+| `IndexOutOfBoundsException` | `throw` | — | `org/h2/expression/condition/BetweenPredicate.java:203` |
 | `DbException` | `throw` | TABLE_OR_VIEW_NOT_FOUND_1 | `org/h2/command/dml/AlterTableSet.java:60` |
+| `DbException` | `throw` | INVALID_PARAMETER_COUNT_2 | `org/h2/expression/function/table/ArrayTableFunction.java:69` |
+| `DbException` | `throw` | ARRAY_ELEMENT_ERROR_2 | `org/h2/expression/ArrayElementReference.java:47` |
 | `DbException` | `throw` | ARRAY_ELEMENT_ERROR_2 | `org/h2/expression/function/ArrayFunction.java:77` |
 | `DbException` | `throw` | CONSTRAINT_ALREADY_EXISTS_1 | `org/h2/command/ddl/AlterDomainAddConstraint.java:62` |
-| `DbException` | `throw` | ARRAY_ELEMENT_ERROR_2 | `org/h2/expression/ArrayElementReference.java:47` |
+| `DbException` | `throw` | getInvalidValueException | `org/h2/expression/aggregate/Aggregate.java:340` |
+| `DbException` | `throw` | getUnsupportedException | `org/h2/expression/condition/CompareLike.java:142` |
 | `DbException` | `throw` | getInternalError | `org/h2/command/dml/AlterTableSet.java:70` |
+| `DbException` | `throw` | convert | `org/h2/expression/function/table/CSVReadFunction.java:55` |
+| `Store` | `throw` | getInvalidExpressionTypeException | `org/h2/expression/ArrayElementReference.java:82` |
 | `DbException` | `throw` | getInternalError | `org/h2/expression/function/ArrayFunction.java:141` |
 | `DbException` | `throw` | CONSTRAINT_NOT_FOUND_1 | `org/h2/command/ddl/AlterDomainDropConstraint.java:41` |
-| `Store` | `throw` | getInvalidExpressionTypeException | `org/h2/expression/ArrayElementReference.java:82` |
+| `DbException` | `throw` | getInternalError | `org/h2/expression/aggregate/Aggregate.java:512` |
+| `DbException` | `throw` | LIKE_ESCAPE_ERROR_1 | `org/h2/expression/condition/CompareLike.java:213` |
 | `DbException` | `throw` | DATABASE_IS_NOT_PERSISTENT | `org/h2/command/dml/BackupCommand.java:52` |
-| `Store` | `throw` | getInvalidExpressionTypeException | `org/h2/expression/function/ArrayFunction.java:156` |
-| `DbException` | `throw` | getInternalError | `org/h2/command/ddl/AlterDomainExpressions.java:49` |
-| `DbException` | `throw` | getInternalError | `org/h2/expression/BinaryOperation.java:92` |
-| `DbException` | `throw` | convertIOException | `org/h2/command/dml/BackupCommand.java:78` |
-| `DbException` | `throw` | getInternalError | `org/h2/expression/function/ArrayFunction.java:164` |
-| `DbException` | `throw` | DOMAIN_ALREADY_EXISTS_1 | `org/h2/command/ddl/AlterDomainRename.java:36` |
-| `DbException` | `throw` | getInternalError | `org/h2/expression/BinaryOperation.java:125` |
-| `DbException` | `throw` | getInvalidValueException | `org/h2/command/dml/Delete.java:52` |
-<!-- /generated -->
 
 表里 `org.h2.expression.function`、`org.h2.command.ddl`、`org.h2.expression`、`org.h2.command.dml` 四个包都有几行。抛出点落在 §7.4 与 §7.6 要读的那些语句实现里，坐标形状一致，可以互相对照。下面先看四个包的规模。
 
 本章的代码落在四个包里，它们从 JDBC 入口一路覆盖到 SQL 语句与表达式求值。规模按行数降序如下：
 
-<!-- generated:packages -->
 
 | 包 | 文件数 | 行数 | 职责 |
 | --- | --- | --- | --- |
-| `org.h2.expression.function` | 51 | 9,524 | Functions. |
-| `org.h2.command.ddl` | 64 | 7,273 | Contains DDL (data definition language) and related SQL statements. |
-| `org.h2.expression` | 36 | 5,870 | Expressions include mathematical operations, simple values, and others. |
-| `org.h2.command.dml` | 25 | 5,760 | Contains DML (data manipulation language) and related SQL statements. |
-<!-- /generated -->
+| `org.h2.expression` | 36 | 5,845 | Expressions include mathematical operations, simple values, and others. |
+| `org.h2.expression.function` | 51 | 9,482 | Functions. |
+| `org.h2.command.ddl` | 64 | 7,361 | Contains DDL (data definition language) and related SQL statements. |
+| `org.h2.expression.aggregate` | 21 | 3,775 | Aggregate functions. |
+| `org.h2.expression.condition` | 21 | 4,507 | Condition expressions. |
+| `org.h2.command.dml` | 25 | 5,734 | Contains DML (data manipulation language) and related SQL statements. |
+| `org.h2.expression.function.table` | 6 | 603 | Table value functions. |
 
 四个包里，`command.ddl` 与 `command.dml` 的语句实现在 §7.4 展开。`expression` 与 `expression.function` 的求值机制在 §7.6 展开。
 
@@ -22661,24 +23975,24 @@ SQL 到执行计划的对象变换链
 
 
 ```java
-// SessionLocal.java:658-674
-if (queryCacheSize > 0) {
-    if (queryCache == null) {
-        queryCache = SmallLRUCache.newInstance(queryCacheSize);
-        modificationMetaID = getDatabase().getModificationMetaId();
-    } else {
-        long newModificationMetaID = getDatabase().getModificationMetaId();
-        if (newModificationMetaID != modificationMetaID) {
-            queryCache.clear();      // DDL 后清空缓存
-            modificationMetaID = newModificationMetaID;
+// SessionLocal.java:672-688
+        if (queryCacheSize > 0) {
+            if (queryCache == null) {
+                queryCache = SmallLRUCache.newInstance(queryCacheSize);
+                modificationMetaID = getDatabase().getModificationMetaId();
+            } else {
+                long newModificationMetaID = getDatabase().getModificationMetaId();
+                if (newModificationMetaID != modificationMetaID) {
+                    queryCache.clear();
+                    modificationMetaID = newModificationMetaID;
+                }
+                command = queryCache.get(sql);
+                if (command != null && command.canReuse()) {
+                    command.reuse();
+                    return command;
+                }
+            }
         }
-        command = queryCache.get(sql);      // 精确匹配 SQL 文本
-        if (command != null && command.canReuse()) {
-            command.reuse();
-            return command;                 // 缓存命中
-        }
-    }
-}
 ```
 
 缓存在整个 Session 中的位置和与周边组件的关系如下：
@@ -25154,6 +26468,15 @@ DATE 提升为 TIMESTAMP。这些转换规则确保了跨类型比较的正确�
 
 ---
 
+本章公开类型的源码范围索引：
+
+- `org.h2.command.ddl`：`AlterDomain`（`AlterDomain.java:22-133`）、`AlterDomainAddConstraint`（`AlterDomainAddConstraint.java:21-126`）、`AlterDomainDropConstraint`（`AlterDomainDropConstraint.java:21-75`）、`AlterDomainExpressions`（`AlterDomainExpressions.java:24-116`）、`AlterDomainRename`（`AlterDomainRename.java:19-71`）、`AlterDomainRenameConstraint`（`AlterDomainRenameConstraint.java:22-81`）、`AlterIndexRename`（`AlterIndexRename.java:21-95`）、`AlterSchemaRename`（`AlterSchemaRename.java:21-86`）、`AlterSequence`（`AlterSequence.java:20-126`）、`AlterTable`（`AlterTable.java:18-69`）、`AlterTableAddConstraint`（`AlterTableAddConstraint.java:41-560`）、`AlterTableAlterColumn`（`AlterTableAlterColumn.java:58-791`）、`AlterTableDropConstraint`（`AlterTableDropConstraint.java:23-105`）、`AlterTableRename`（`AlterTableRename.java:20-71`）、`AlterTableRenameColumn`（`AlterTableRenameColumn.java:21-97`）、`AlterTableRenameConstraint`（`AlterTableRenameConstraint.java:24-90`）、`AlterType`、`AlterUser`（`AlterUser.java:23-128`）、`AlterView`（`AlterView.java:17-69`）、`Analyze`（`Analyze.java:28-285`）、`CommandWithColumns`（`CommandWithColumns.java:19-197`）、`CreateAggregate`（`CreateAggregate.java:20-89`）、`CreateConstant`（`CreateConstant.java:22-89`）、`CreateDomain`（`CreateDomain.java:27-158`）、`CreateFunctionAlias`（`CreateFunctionAlias.java:21-112`）、`CreateIndex`（`CreateIndex.java:25-160`）、`CreateLinkedTable`（`CreateLinkedTable.java:20-167`）、`CreateMaterializedView`（`CreateMaterializedView.java:22-132`）、`CreateRole`（`CreateRole.java:20-82`）、`CreateSchema`（`CreateSchema.java:21-95`）、`CreateSequence`（`CreateSequence.java:19-89`）、`CreateSynonym`（`CreateSynonym.java:20-130`）、`CreateSynonymData`、`CreateTable`（`CreateTable.java:29-303`）、`CreateTableData`、`CreateTrigger`（`CreateTrigger.java:22-167`）、`CreateUser`（`CreateUser.java:25-168`）、`CreateView`（`CreateView.java:31-181`）、`DeallocateProcedure`（`DeallocateProcedure.java:15-53`）、`DefineCommand`（`DefineCommand.java:16-73`）、`DropAggregate`（`DropAggregate.java:20-76`）、`DropConstant`（`DropConstant.java:20-76`）、`DropDatabase`（`DropDatabase.java:30-180`）、`DropDomain`（`DropDomain.java:26-134`）、`DropFunctionAlias`（`DropFunctionAlias.java:20-76`）、`DropIndex`（`DropIndex.java:23-107`）、`DropMaterializedView`（`DropMaterializedView.java:21-93`）、`DropRole`（`DropRole.java:20-82`）、`DropSchema`（`DropSchema.java:22-105`）、`DropSequence`（`DropSequence.java:19-76`）、`DropSynonym`（`DropSynonym.java:19-73`）、`DropTable`（`DropTable.java:30-187`）、`DropTrigger`（`DropTrigger.java:22-82`）、`DropUser`（`DropUser.java:20-94`）、`DropView`（`DropView.java:24-112`）、`GrantRevoke`（`GrantRevoke.java:32-261`）、`PrepareProcedure`（`PrepareProcedure.java:20-82`）、`RefreshMaterializedView`（`RefreshMaterializedView.java:18-73`）、`SchemaCommand`、`SequenceOptions`（`SequenceOptions.java:22-384`）、`SetComment`（`SetComment.java:23-212`）、`TruncateTable`（`TruncateTable.java:21-85`）
+- `org.h2.command.dml`：`AlterTableSet`（`AlterTableSet.java:21-101`）、`BackupCommand`（`BackupCommand.java:29-145`）、`Call`（`Call.java:25-156`）、`CommandWithValues`、`DataChangeStatement`（`DataChangeStatement.java:21-130`）、`Delete`（`Delete.java:33-162`）、`ExecuteImmediate`（`ExecuteImmediate.java:20-77`）、`ExecuteProcedure`（`ExecuteProcedure.java:23-116`）、`Explain`（`Explain.java:31-187`）、`Help`（`Help.java:33-196`）、`Insert`（`Insert.java:44-499`）、`Merge`（`Merge.java:43-409`）、`MergeUsing`（`MergeUsing.java:42-639`）、`NoOperation`（`NoOperation.java:16-68`）、`RunScriptCommand`（`RunScriptCommand.java:25-194`）、`ScriptCommand`（`ScriptCommand.java:74-931`）、`Set`（`Set.java:42-693`）、`SetClauseList`（`SetClauseList.java:36-542`）、`SetSessionCharacteristics`（`SetSessionCharacteristics.java:17-69`）、`SetTypes`（`SetTypes.java:13-341`）、`TransactionCommand`（`TransactionCommand.java:18-148`）、`Update`（`Update.java:34-188`）
+- `org.h2.expression`：`Alias`（`Alias.java:18-144`）、`ArrayConstructorByQuery`（`ArrayConstructorByQuery.java:25-127`）、`ArrayElementReference`（`ArrayElementReference.java:23-110`）、`BinaryOperation`（`BinaryOperation.java:23-477`）、`CompatibilityDatePlusTimeOperation`（`CompatibilityDatePlusTimeOperation.java:25-142`）、`ConcatenationOperation`（`ConcatenationOperation.java:26-279`）、`DomainValueExpression`（`DomainValueExpression.java:20-98`）、`Expression`（`Expression.java:28-578`）、`ExpressionColumn`（`ExpressionColumn.java:44-623`）、`ExpressionList`（`ExpressionList.java:22-200`）、`ExpressionVisitor`（`ExpressionVisitor.java:20-436`）、`ExpressionWithFlags`（`ExpressionWithFlags.java:11-39`）、`ExpressionWithVariableParameters`（`ExpressionWithVariableParameters.java:13-46`）、`FieldReference`（`FieldReference.java:27-122`）、`Format`（`Format.java:17-128`）、`IntervalOperation`（`IntervalOperation.java:41-421`）、`Operation0`（`Operation0.java:15-55`）、`Operation1`（`Operation1.java:16-91`）、`Operation1_2`（`Operation1_2.java:16-113`）、`Operation2`（`Operation2.java:16-104`）、`OperationN`（`OperationN.java:20-221`）、`Parameter`（`Parameter.java:23-167`）、`ParameterInterface`（`ParameterInterface.java:15-76`）、`ParameterRemote`（`ParameterRemote.java:21-110`）、`Rownum`（`Rownum.java:18-93`）、`SearchedCase`（`SearchedCase.java:16-111`）、`SequenceValue`（`SequenceValue.java:19-122`）、`SimpleCase`（`SimpleCase.java:18-306`）、`Subquery`（`Subquery.java:29-221`）、`TimeZoneOperation`（`TimeZoneOperation.java:24-202`）、`TypedValueExpression`（`TypedValueExpression.java:18-121`）、`UnaryOperation`（`UnaryOperation.java:16-71`）、`ValueExpression`（`ValueExpression.java:20-177`）、`Variable`（`Variable.java:16-77`）、`Wildcard`（`Wildcard.java:26-161`）
+- `org.h2.expression.aggregate`：`AbstractAggregate`（`AbstractAggregate.java:30-363`）、`Aggregate`（`Aggregate.java:69-1476`）、`AggregateType`、`JavaAggregate`（`JavaAggregate.java:29-254`）、`ListaggArguments`（`ListaggArguments.java:13-149`）
+- `org.h2.expression.condition`：`BetweenPredicate`（`BetweenPredicate.java:23-230`）、`CompareLike`（`CompareLike.java:35-678`）、`Comparison`（`Comparison.java:39-739`）、`ConditionAndOr`（`ConditionAndOr.java:23-390`）、`ConditionAndOrN`（`ConditionAndOrN.java:29-371`）、`ConditionInArray`（`ConditionInArray.java:29-281`）、`ConditionInConstantSet`（`ConditionInConstantSet.java:32-250`）、`ConditionInList`（`ConditionInList.java:31-278`）、`ConditionInQuery`（`ConditionInQuery.java:28-283`）、`ConditionLocalAndGlobal`（`ConditionLocalAndGlobal.java:23-175`）、`ConditionNot`（`ConditionNot.java:21-130`）、`ExistsPredicate`（`ExistsPredicate.java:16-49`）、`IsJsonPredicate`（`IsJsonPredicate.java:29-246`）、`NullPredicate`（`NullPredicate.java:25-178`）、`SimplePredicate`（`SimplePredicate.java:18-116`）、`TypePredicate`（`TypePredicate.java:20-110`）、`UniquePredicate`（`UniquePredicate.java:24-149`）
+- `org.h2.expression.function`：`ArrayFunction`（`ArrayFunction.java:27-204`）、`BitFunction`（`BitFunction.java:33-762`）、`BuiltinFunctions`（`BuiltinFunctions.java:16-152`）、`CardinalityExpression`（`CardinalityExpression.java:24-116`）、`CastSpecification`（`CastSpecification.java:26-188`）、`CoalesceFunction`（`CoalesceFunction.java:19-173`）、`CompatibilitySequenceValueFunction`（`CompatibilitySequenceValueFunction.java:24-124`）、`CompressFunction`（`CompressFunction.java:20-97`）、`ConcatFunction`（`ConcatFunction.java:20-139`）、`CryptFunction`（`CryptFunction.java:24-111`）、`CSVWriteFunction`（`CSVWriteFunction.java:24-151`）、`CurrentDateTimeValueFunction`（`CurrentDateTimeValueFunction.java:19-131`）、`CurrentGeneralValueSpecification`（`CurrentGeneralValueSpecification.java:24-171`）、`DataTypeSQLFunction`（`DataTypeSQLFunction.java:28-185`）、`DateTimeFormatFunction`（`DateTimeFormatFunction.java:42-380`）、`DateTimeFunction`（`DateTimeFunction.java:46-1126`）、`DayMonthNameFunction`（`DayMonthNameFunction.java:24-131`）、`DBObjectFunction`（`DBObjectFunction.java:27-230`）、`FileFunction`（`FileFunction.java:32-178`）、`Function0_1`（`Function0_1.java:18-114`）、`Function1`（`Function1.java:14-39`）、`Function1_2`（`Function1_2.java:18-84`）、`Function2`（`Function2.java:18-76`）、`FunctionN`（`FunctionN.java:18-95`）、`GCDFunction`（`GCDFunction.java:23-201`）、`HashFunction`（`HashFunction.java:30-225`）、`JavaFunction`（`JavaFunction.java:23-163`）、`JsonConstructorFunction`（`JsonConstructorFunction.java:27-209`）、`LengthFunction`（`LengthFunction.java:20-116`）、`MathFunction`（`MathFunction.java:31-435`）、`MathFunction1`（`MathFunction1.java:21-239`）、`MathFunction2`（`MathFunction2.java:19-119`）、`NamedExpression`（`NamedExpression.java:11-31`）、`NullIfFunction`（`NullIfFunction.java:18-68`）、`RandFunction`（`RandFunction.java:25-149`）、`RegexpFunction`（`RegexpFunction.java:28-298`）、`SessionControlFunction`（`SessionControlFunction.java:21-121`）、`SetFunction`（`SetFunction.java:19-83`）、`SignalFunction`（`SignalFunction.java:19-68`）、`SoundexFunction`（`SoundexFunction.java:22-150`）、`StringFunction`（`StringFunction.java:23-267`）、`StringFunction1`（`StringFunction1.java:30-313`）、`StringFunction2`（`StringFunction2.java:19-127`）、`SubstringFunction`（`SubstringFunction.java:25-151`）、`SysInfoFunction`（`SysInfoFunction.java:25-201`）、`TableInfoFunction`（`TableInfoFunction.java:26-133`）、`ToCharFunction`（`ToCharFunction.java:37-1195`）、`TrimFunction`（`TrimFunction.java:19-127`）、`TruncateValueFunction`（`TruncateValueFunction.java:26-131`）、`XMLFunction`（`XMLFunction.java:22-183`）
+- `org.h2.expression.function.table`：`ArrayTableFunction`（`ArrayTableFunction.java:30-225`）、`CSVReadFunction`（`CSVReadFunction.java:24-143`）、`JavaTableFunction`（`JavaTableFunction.java:18-81`）、`LinkSchemaFunction`（`LinkSchemaFunction.java:27-153`）、`TableFunction`（`TableFunction.java:21-111`）
 # 第8章 查询优化器深度解读
 
 > **本章导读**: 本章深入分析 H2 查询优化器的实现，涵盖基于代价的优化框架、连接顺序选择、索引条件评估、表达式预处理和子查询优化等核心主题。
@@ -25163,7 +26486,7 @@ DATE 提升为 TIMESTAMP。这些转换规则确保了跨类型比较的正确�
 > - 掌握连接顺序选择的算法和策略
 > - 熟悉索引条件下推和表达式优化的实现
 > - 了解子查询和视图的优化处理
-> **术语参考**: 本章涉及的专业术语详见书末[术语表](back/glossary.md)。
+> **术语参考**: 第{num}章涉及的专业术语详见书末[术语表](back/glossary.md)。
 
 > 查询优化器是 SQL 执行的核心组件。其涉及的基础算法（B-Tree 索引、代价估算等）详见第6章《H2 数据库核心算法分析》。本章共 100 张插图，信息量较大，建议分段阅读。
 
@@ -25175,13 +26498,11 @@ DATE 提升为 TIMESTAMP。这些转换规则确保了跨类型比较的正确�
 
 本章的代码落在 `org.h2.table` 与 `org.h2.expression.analysis` 两个包里。本章正文以 `Optimizer` 为主线。没有专讲这两个包的小节，所以把它们的规模表开在首节。
 
-<!-- generated:packages -->
 
 | 包 | 文件数 | 行数 | 职责 |
 | --- | --- | --- | --- |
-| `org.h2.table` | 32 | 13,458 | Classes related to a table and table meta data. |
-| `org.h2.expression.analysis` | 11 | 2,881 | Base classes for data analysis operations and implementations of window functions. |
-<!-- /generated -->
+| `org.h2.table` | 32 | 13,487 | Classes related to a table and table meta data. |
+| `org.h2.expression.analysis` | 11 | 2,871 | Base classes for data analysis operations and implementations of window functions. |
 
 `org.h2.table` 的 `TableFilter` 与 `Table` 是 §8.3 代价模型和 §8.5 条件求值的输入。`org.h2.expression.analysis` 则给出窗口函数的基类。
 
@@ -25293,7 +26614,7 @@ Optimizer(TableFilter[] filters, Expression condition, SessionLocal session)
 如图 8-1 所示，在 `Select.preparePlan()` 中创建并调用：
 
 ```java
-// Select.java:1416-1418
+// Select.java:1441-1443
         Optimizer optimizer = new Optimizer(topArray, condition, session);
         optimizer.optimize(parse, /*isSelectCommand*/true);
         topTableFilter = optimizer.getTopFilter();
@@ -28432,7 +29753,7 @@ TableFilter 链:
 **外连接处理（`TableFilter.next()`，`TableFilter.java:492-499`）：**
 
 ```java
-// TableFilter.java:500-507
+// TableFilter.java:507-514
             // if no more rows found, try the null row (for outer joins only)
             if (state == AFTER_LAST) {
                 if (joinOuter && !foundOne) {
@@ -29082,7 +30403,7 @@ JOIN 顺序优化可视化
 ```
 ### 8.6.4 IN 列表优化
 
-`IN` 列表的优化入口是 `org/h2/expression/condition/ConditionIn.java:237` 的 `ConditionIn.optimize()`。常量集合最终走哈希查找。
+`IN` 列表的索引优化入口是 `org/h2/expression/condition/ConditionIn.java:72` 的 `ConditionIn.createIndexConditions()`。常量集合最终走哈希查找。
 
 如图 8-82 所示，对于 `IN` 常量列表。H2 使用 `ConditionInConstantSet` 转化为哈希集合：
 
@@ -29965,6 +31286,11 @@ EXPLAIN 输出的注释部分是理解 H2 执行计划的关键。注释格式�
 - 本书第6章§6.16《Optimizer — 查询优化器》 — 优化器连接顺序选择算法
 - 本书第6章§6.18《Parser — 递归下降解析》 — SQL 解析的底层实现
 - 本书第5章§5.1-5.4 — DML 流程入口与 Command 层的关系
+
+本章公开类型的源码范围索引：
+
+- `org.h2.expression.analysis`：`DataAnalysisOperation`（`DataAnalysisOperation.java:29-577`）、`PartitionData`、`Window`（`Window.java:28-366`）、`WindowFrame`（`WindowFrame.java:28-905`）、`WindowFrameBound`（`WindowFrameBound.java:15-179`）、`WindowFrameBoundType`（`WindowFrameBoundType.java:11-65`）、`WindowFrameExclusion`（`WindowFrameExclusion.java:11-73`）、`WindowFrameUnits`（`WindowFrameUnits.java:11-51`）、`WindowFunction`（`WindowFunction.java:29-573`）、`WindowFunctionType`（`WindowFunctionType.java:11-152`）
+- `org.h2.table`：`Column`（`Column.java:40-906`）、`ColumnResolver`（`ColumnResolver.java:17-146`）、`ColumnTemplate`（`ColumnTemplate.java:15-76`）、`CTE`（`CTE.java:23-140`）、`DataChangeDeltaTable`（`DataChangeDeltaTable.java:21-155`）、`DerivedTable`（`DerivedTable.java:24-126`）、`DualTable`（`DualTable.java:16-90`）、`FunctionTable`（`FunctionTable.java:17-86`）、`IndexColumn`（`IndexColumn.java:16-208`）、`IndexHints`（`IndexHints.java:21-78`）、`InformationSchemaTable`（`InformationSchemaTable.java:78-3376`）、`InformationSchemaTableLegacy`（`InformationSchemaTableLegacy.java:81-2404`）、`MaterializedView`（`MaterializedView.java:26-271`）、`MetaTable`（`MetaTable.java:32-351`）、`QueryExpressionTable`（`QueryExpressionTable.java:35-348`）、`RangeTable`（`RangeTable.java:23-198`）、`ShadowTable`（`ShadowTable.java:16-64`）、`Table`（`Table.java:52-1497`）、`TableBase`（`TableBase.java:24-173`）、`TableFilter`（`TableFilter.java:47-1407`）、`TableLink`（`TableLink.java:48-765`）、`TableLinkConnection`（`TableLinkConnection.java:19-182`）、`TableSynonym`（`TableSynonym.java:20-140`）、`TableType`（`TableType.java:11-69`）、`TableValueConstructorTable`（`TableValueConstructorTable.java:20-90`）、`TableView`（`TableView.java:35-396`）、`VirtualConstructedTable`（`VirtualConstructedTable.java:17-61`）、`VirtualTable`（`VirtualTable.java:21-120`）
 # 第9章 持久化引擎深度解析
 
 > **本章导读**: 本章拆解 H2 v2.0 起的默认存储引擎 MVStore。先看写路径怎么把改动攒成一个版本，再看 Page 与 Chunk 的磁盘布局。然后读 undo log 与崩溃恢复，最后到检查点、后台写入、压缩与加密。
@@ -29975,7 +31301,7 @@ EXPLAIN 输出的注释部分是理解 H2 执行计划的关键。注释格式�
 > - 熟悉 Page 的二进制格式、页头位域与 64-bit Page Pointer 编码
 > - 分清检查点、后台写入与崩溃恢复各自接哪一段
 > - 掌握 MVStore 文件的三级布局（File Header/Chunk/Page）与 undo log 的恢复判据
-> **术语参考**: 本章涉及的专业术语详见书末[术语表](back/glossary.md)。
+> **术语参考**: 第{num}章涉及的专业术语详见书末[术语表](back/glossary.md)。
 
 H2 Database 从 1.4.x 版本开始实验性支持 MVStore。在 v2.0 中取代 PageStore 成为默认存储引擎。MVStore 是一种 log-structured（日志结构）、append-only（仅追加写入）、
 基于 B-Tree 的键值存储系统。其设计思想受 RethinkDB 的存储引擎和经典的 LSM-Tree 启发，但与 LSM-Tree 不同的是。MVStore 不使用单独的写前日志（WAL），而是通过原子性的 chunk 写入和版本化的 B-Tree 根指针来实现崩溃安全和事务持久性。
@@ -29986,6 +31312,21 @@ H2 Database 从 1.4.x 版本开始实验性支持 MVStore。在 v2.0 中取代 P
 本章结构：9.1 概述 MVStore 的总体架构、生命周期和版本控制机制；9.2 拆解 B-Tree 与 Page 的内部结构和序列化格式；9.3 解析 Chunk 的文件布局与空间分配策略；9.4 说明 undo log 机制及崩溃安全保障；9.5 讲检查点的触发逻辑、
 后台写入线程与紧缩预算；9.6 逐层给出二进制文件格式（file header、chunk、page）；9.7 走一遍崩溃恢复，从两份 store header 到事务恢复的判据；9.8 收在压缩与加密两条可选链路；9.9–9.12 依次是本章小结、常见误区、延伸思考与延展阅读。锁与并发控制另成一章，
 详见第10章《锁实现与并发控制》；从 ACID 视角对事务保证的总结在第10.8节。
+
+
+| 包 | 文件数 | 行数 | 职责 |
+| --- | --- | --- | --- |
+| `org.h2.store.fs` | 8 | 1,352 | A file system abstraction. |
+| `org.h2.store.fs.mem` | 5 | 790 | This file system keeps files fully in memory. |
+| `org.h2.store.fs.niomem` | 5 | 803 | This file system keeps files fully in off-java-heap memory. |
+| `org.h2.store.fs.encrypt` | 4 | 551 | An encrypted file system abstraction. |
+| `org.h2.store.fs.zip` | 3 | 410 | A zip-file base file system abstraction. |
+| `org.h2.store.fs.rec` | 3 | 240 | A file system that records all write operations and can re-play them. |
+| `org.h2.store.fs.disk` | 2 | 510 | This file system stores files on disk. |
+| `org.h2.store.fs.split` | 3 | 409 | A file system that may split files into multiple smaller files (required for a FAT32 because it only support files up to 2 GiB). |
+| `org.h2.store.fs.retry` | 3 | 284 | A file system that re-opens and re-tries the operation if the file was closed, because a thread was interrupted. |
+| `org.h2.store.fs.niomapped` | 3 | 248 | This file system stores files on disk and uses {@code java.nio} to access the memory mapped files. |
+| `org.h2.store.fs.async` | 3 | 128 | This file system stores files on disk and uses {@link java.nio.channels.AsynchronousFileChannel} to access the files. |
 
 ## 9.1 MVStore 总体架构
 
@@ -30061,10 +31402,10 @@ MVStore 的关键设计决策是：**使用 `ReentrantLock`（名为 `storeLock`
 它确保长时间运行的后台操作不会饥饿前台线程。
 
 ```java
-// MVStore.java:163
+// MVStore.java:168
 private final ReentrantLock storeLock = new ReentrantLock(true);
 
-// MVStore.java:169-169
+// MVStore.java:174
 private final AtomicBoolean storeOperationInProgress = new AtomicBoolean();
 ```
 
@@ -30237,9 +31578,9 @@ MVStore 使用了一种"积累-刷盘"的写入策略，而不是每条写入都
   放开 storeLock：写入回到内存里继续攒，等下一次结账
 ```
 
-`unsavedMemory` 计数器由 `registerUnsavedMemory()` 累加（`MVStore.java:1372`）。每当一个 Page 被修改，它的内存占用量就加到计数器上。加完若 `needStore()` 成立（`MVStore.java:1423`：`autoCommitMemory > 0` 且 `fileStore.shouldSaveNow(unsavedMemory, autoCommitMemory)`）。`saveNeeded` 被置起。`registerUnsavedMemoryAndCommitIfNeeded()`（`MVStore.java:1384`）随即提交一次。
+`unsavedMemory` 计数器由 `registerUnsavedMemory()` 累加（`MVStore.java:1372`）。每当一个 Page 被修改，它的内存占用量就加到计数器上。加完若 `needStore()` 成立（`MVStore.java:1454`：`autoCommitMemory > 0` 且 `fileStore.shouldSaveNow(unsavedMemory, autoCommitMemory)`）。`saveNeeded` 被置起。`registerUnsavedMemoryAndCommitIfNeeded()`（`MVStore.java:1384`）随即提交一次。
 
-内存涨得比刷盘快时，`beforeWrite()` 改用 `requireStore()` 的判据（`MVStore.java:1419`：`3 * unsavedMemory > 4 * autoCommitMemory`）做背压。非单写者的映射当场提交，免得堆里堆到溢出。（如图 9-5 所示）
+内存涨得比刷盘快时，`beforeWrite()` 改用 `requireStore()` 的判据（`MVStore.java:1450`：`3 * unsavedMemory > 4 * autoCommitMemory`）做背压。非单写者的映射当场提交，免得堆里堆到溢出。（如图 9-5 所示）
 
 这种积累型写入策略的设计目标是：
 1. **减少 I/O 次数**：将多次小写入合并为一次大写入（Chunk）
@@ -30284,6 +31625,16 @@ MVStore 的 B-Tree 实现由 `Page<K,V>` 抽象类定义。它包含两种具体
 **核心文件**: `org/h2/mvstore/Page.java`
 
 Page 是 B-Tree 的基本构建块。每个 Page 属于一个特定的 MVMap，包含一个键数组和值数组（叶子节点）或子节点引用数组（内部节点）。
+
+
+| 类型 | 行数 | 公开方法 | 职责 |
+| --- | --- | --- | --- |
+| `FileUtils` | 476 | 29 | This utility class contains utility functions that use the file system abstraction. |
+| `FilePath` | 366 | 29 | A path to a file. |
+| `FilePathWrapper` | 170 | 22 | The base class for wrapping / delegating file systems such as the split file system. |
+| `FakeFileChannel` | 112 | 11 | Fake file channel to use by in-memory and ZIP file systems. |
+| `FileBase` | 91 | 8 | The base class for file implementations. |
+| `FileBaseDefault` | 68 | 4 | Default implementation of the slow operations that need synchronization because they involve the file position. |
 
 ### 9.2.1 Page 字段设计
 
@@ -30788,11 +32139,38 @@ MVStore 的内存管理比较复杂。原因是页面既在内存中存在（用
 
 MVStore 没有传统数据库中的 Buffer Pool 页面置换机制（如 LRU）。相反，它依赖于 Java GC 和不可变对象的特性。当一个页面的更新版本替代旧版本后，旧版本如果没有被任何事务的快照引用，GC 会自动回收。这种设计简化了代码，但依赖于 JVM 的内存管理和 GC 性能。（如图 9-14 所示）
 
+
+本章范围内共 229 个公开入口，分布在 20 个类型或函数中（全章 30 个单元，其中 10 个无公开入口）；下面先列 6 项作为阅读起点，完整入口与源码坐标见 §9.8.3。
+
+- `FileUtils.canWrite()` — `org/h2/store/fs/FileUtils.java:317`
+- `FileUtils.createDirectories()` — `org/h2/store/fs/FileUtils.java:372`
+- `FileUtils.createDirectory()` — `org/h2/store/fs/FileUtils.java:84`
+- `FileUtils.createFile()` — `org/h2/store/fs/FileUtils.java:96`
+- `FileUtils.createTempFile()` — `org/h2/store/fs/FileUtils.java:412`
+- `FileUtils.delete()` — `org/h2/store/fs/FileUtils.java:108`
+
 ## 9.3 Chunk 文件布局
 
 Chunk 是 MVStore 中一次性持久化写入的数据单元。每次 `store()` 调用会产生一个新的 Chunk，其中包含所有脏页面的序列化数据。
 
 **核心文件**: `org/h2/mvstore/Chunk.java`, `mvstore/SFChunk.java`, `mvstore/FileStore.java`
+
+
+公开入口数列与 §9.8.3 的入口清单一致；公开实质单元清单另见下一小节。
+
+| 包 | 类型 | 函数 | 常量 | 公开入口 |
+| --- | --- | --- | --- | --- |
+| `org.h2.store.fs` | 6 | 0 | 0 | 104 |
+| `org.h2.store.fs.mem` | 4 | 0 | 0 | 20 |
+| `org.h2.store.fs.niomem` | 4 | 0 | 0 | 20 |
+| `org.h2.store.fs.encrypt` | 3 | 0 | 0 | 14 |
+| `org.h2.store.fs.zip` | 2 | 0 | 0 | 21 |
+| `org.h2.store.fs.rec` | 2 | 0 | 0 | 11 |
+| `org.h2.store.fs.disk` | 1 | 0 | 0 | 22 |
+| `org.h2.store.fs.split` | 2 | 0 | 0 | 11 |
+| `org.h2.store.fs.retry` | 2 | 0 | 0 | 2 |
+| `org.h2.store.fs.niomapped` | 2 | 0 | 0 | 2 |
+| `org.h2.store.fs.async` | 2 | 0 | 0 | 2 |
 
 ### 9.3.1 Chunk 字段
 
@@ -30865,6 +32243,34 @@ int collectPriority;           // 垃圾回收优先级 (0=需要回收, 值越�
 │                                                                         │
 └─────────────────────────────────────────────────────────────────────────┘
 ```
+
+
+本章源码清单共记录 64 条可解析路径：按入口→落点去重并剔除异常工厂与纯工具类终点后保留 166 条（剔除 0 条，含重复组合）；下表按跳数降序列出 20 条，另有 146 条未列。第9章按跳数降序下表最多列出 20 行，
+其余 146 条不在表内。
+
+| 入口 | 关键一跳/终点 | 跳数 | 终点坐标 | 中间跳调用点 |
+| --- | --- | --- | --- | --- |
+| `open` · `org/h2/store/fs/encrypt/FilePathEncrypt.java:33` | 静态解析中断于 `String.replace` | 2 | — | `FileUtils.open`（`org/h2/store/fs/encrypt/FilePathEncrypt.java:35`） |
+| `register` · `org/h2/store/fs/encrypt/FilePathEncrypt.java:28` | `FilePath.getScheme` · `org/h2/store/fs/FilePath.java:343` | 2 | `org/h2/store/fs/FilePath.java:343` | `FilePath.register`（`org/h2/store/fs/encrypt/FilePathEncrypt.java:29`） |
+| `register` · `org/h2/store/fs/rec/FilePathRec.java:29` | `FilePath.getScheme` · `org/h2/store/fs/FilePath.java:343` | 2 | `org/h2/store/fs/FilePath.java:343` | `FilePath.register`（`org/h2/store/fs/rec/FilePathRec.java:30`） |
+| `createTempFile` · `org/h2/store/fs/FilePath.java:298` | `FilePath.exists` · `org/h2/store/fs/FilePath.java:139` | 1 | `org/h2/store/fs/FilePath.java:139` | — |
+| `canWrite` · `org/h2/store/fs/FilePathWrapper.java:72` | `FilePath.canWrite` · `org/h2/store/fs/FilePath.java:201` | 1 | `org/h2/store/fs/FilePath.java:201` | — |
+| `canWrite` · `org/h2/store/fs/FileUtils.java:317` | 静态解析中断于 `String.replace` | 1 | — | — |
+| `createDirectory` · `org/h2/store/fs/FilePathWrapper.java:77` | `FilePath.createDirectory` · `org/h2/store/fs/FilePath.java:206` | 1 | `org/h2/store/fs/FilePath.java:206` | — |
+| `createDirectory` · `org/h2/store/fs/FileUtils.java:84` | 静态解析中断于 `String.replace` | 1 | — | — |
+| `createFile` · `org/h2/store/fs/FilePathWrapper.java:82` | `FilePath.createFile` · `org/h2/store/fs/FilePath.java:132` | 1 | `org/h2/store/fs/FilePath.java:132` | — |
+| `createFile` · `org/h2/store/fs/FileUtils.java:96` | 静态解析中断于 `String.replace` | 1 | — | — |
+| `createTempFile` · `org/h2/store/fs/FilePath.java:298` | `FilePath.createFile` · `org/h2/store/fs/FilePath.java:132` | 1 | `org/h2/store/fs/FilePath.java:132` | — |
+| `createTempFile` · `org/h2/store/fs/FilePath.java:298` | `FilePath.open` · `org/h2/store/fs/FilePath.java:270` | 1 | `org/h2/store/fs/FilePath.java:270` | — |
+| `createTempFile` · `org/h2/store/fs/FileUtils.java:412` | 静态解析中断于 `String.replace` | 1 | — | — |
+| `delete` · `org/h2/store/fs/FilePathWrapper.java:87` | `FilePath.delete` · `org/h2/store/fs/FilePath.java:145` | 1 | `org/h2/store/fs/FilePath.java:145` | — |
+| `delete` · `org/h2/store/fs/FileUtils.java:108` | 静态解析中断于 `String.replace` | 1 | — | — |
+| `exists` · `org/h2/store/fs/FileUtils.java:73` | 静态解析中断于 `String.replace` | 1 | — | — |
+| `exists` · `org/h2/store/fs/FilePathWrapper.java:92` | `FilePath.exists` · `org/h2/store/fs/FilePath.java:139` | 1 | `org/h2/store/fs/FilePath.java:139` | — |
+| `get` · `org/h2/store/fs/FilePath.java:76` | `FilePath.getPath` · `org/h2/store/fs/FilePath.java:354` | 1 | `org/h2/store/fs/FilePath.java:354` | — |
+| `getName` · `org/h2/store/fs/FileUtils.java:182` | 静态解析中断于 `String.replace` | 1 | — | — |
+| `getParent` · `org/h2/store/fs/FilePathWrapper.java:97` | `FilePath.getParent` · `org/h2/store/fs/FilePath.java:166` | 1 | `org/h2/store/fs/FilePath.java:166` | — |
+
 ### 9.3.2 文件布局
 **图 9-15: 标注数据文件里 block 与 Chunk 的排布**
 
@@ -30923,6 +32329,246 @@ Footer 中的 Fletcher32 校验和用于检测 chunk 是否完整写入。在 `S
 
 > **参考**: H2 官方文档《MVStore》(`h2/src/docsrc/html/mvstore.html#fileFormat`)
 > 详细说明了 page 的二进制格式：length、checksum、mapId、keys/values 数组以及 64-bit page pointer 编码。
+
+
+本章范围内共 229 个公开入口，下表列出前 20 项入口与源码坐标；其余入口列在表后。
+
+| 入口 | 源码坐标 | 职责/用途 |
+| --- | --- | --- |
+| `FileUtils.canWrite()` | `org/h2/store/fs/FileUtils.java:317` | 公开入口（源码未附职责注释） |
+| `FileUtils.createDirectories()` | `org/h2/store/fs/FileUtils.java:372` | 公开入口（源码未附职责注释） |
+| `FileUtils.createDirectory()` | `org/h2/store/fs/FileUtils.java:84` | 公开入口（源码未附职责注释） |
+| `FileUtils.createFile()` | `org/h2/store/fs/FileUtils.java:96` | 公开入口（源码未附职责注释） |
+| `FileUtils.createTempFile()` | `org/h2/store/fs/FileUtils.java:412` | 公开入口（源码未附职责注释） |
+| `FileUtils.delete()` | `org/h2/store/fs/FileUtils.java:108` | 公开入口（源码未附职责注释） |
+| `FileUtils.deleteRecursive()` | `org/h2/store/fs/FileUtils.java:352` | 公开入口（源码未附职责注释） |
+| `FileUtils.exists()` | `org/h2/store/fs/FileUtils.java:73` | 公开入口（源码未附职责注释） |
+| `FileUtils.getName()` | `org/h2/store/fs/FileUtils.java:182` | 公开入口（源码未附职责注释） |
+| `FileUtils.getParent()` | `org/h2/store/fs/FileUtils.java:131` | 公开入口（源码未附职责注释） |
+| `FileUtils.isAbsolute()` | `org/h2/store/fs/FileUtils.java:143` | 公开入口（源码未附职责注释） |
+| `FileUtils.isDirectory()` | `org/h2/store/fs/FileUtils.java:238` | 公开入口（源码未附职责注释） |
+| `FileUtils.isRegularFile()` | `org/h2/store/fs/FileUtils.java:248` | 公开入口（源码未附职责注释） |
+| `FileUtils.lastModified()` | `org/h2/store/fs/FileUtils.java:213` | 公开入口（源码未附职责注释） |
+| `FileUtils.modeToOptions()` | `org/h2/store/fs/FileUtils.java:455` | 公开入口（源码未附职责注释） |
+| `FileUtils.move()` | `org/h2/store/fs/FileUtils.java:159` | 公开入口（源码未附职责注释） |
+| `FileUtils.moveAtomicReplace()` | `org/h2/store/fs/FileUtils.java:171` | 公开入口（源码未附职责注释） |
+| `FileUtils.newBufferedReader()` | `org/h2/store/fs/FileUtils.java:290` | 公开入口（源码未附职责注释） |
+| `FileUtils.newDirectoryStream()` | `org/h2/store/fs/FileUtils.java:194` | 公开入口（源码未附职责注释） |
+| `FileUtils.newInputStream()` | `org/h2/store/fs/FileUtils.java:276` | 公开入口（源码未附职责注释） |
+
+其余公开入口与源码坐标：
+
+```text
+`FileUtils.newOutputStream()` — `org/h2/store/fs/FileUtils.java:305`
+`FileUtils.open()` — `org/h2/store/fs/FileUtils.java:262`
+`FileUtils.readFully()` — `org/h2/store/fs/FileUtils.java:425`
+`FileUtils.setReadOnly()` — `org/h2/store/fs/FileUtils.java:329`
+`FileUtils.size()` — `org/h2/store/fs/FileUtils.java:226`
+`FileUtils.toRealPath()` — `org/h2/store/fs/FileUtils.java:119`
+`FileUtils.tryDelete()` — `org/h2/store/fs/FileUtils.java:393`
+`FileUtils.unwrap()` — `org/h2/store/fs/FileUtils.java:340`
+`FileUtils.writeFully()` — `org/h2/store/fs/FileUtils.java:442`
+`FilePath.canWrite()` — `org/h2/store/fs/FilePath.java:201`
+`FilePath.correctFileName()` — `org/h2/store/fs/FilePath.java:224`
+`FilePath.createDirectory()` — `org/h2/store/fs/FilePath.java:206`
+`FilePath.createFile()` — `org/h2/store/fs/FilePath.java:132`
+`FilePath.createTempFile()` — `org/h2/store/fs/FilePath.java:298`
+`FilePath.delete()` — `org/h2/store/fs/FilePath.java:145`
+`FilePath.exists()` — `org/h2/store/fs/FilePath.java:139`
+`FilePath.get()` — `org/h2/store/fs/FilePath.java:76`
+`FilePath.getName()` — `org/h2/store/fs/FilePath.java:213`
+`FilePath.getParent()` — `org/h2/store/fs/FilePath.java:166`
+`FilePath.getPath()` — `org/h2/store/fs/FilePath.java:354`
+`FilePath.getScheme()` — `org/h2/store/fs/FilePath.java:343`
+`FilePath.isAbsolute()` — `org/h2/store/fs/FilePath.java:187`
+`FilePath.isDirectory()` — `org/h2/store/fs/FilePath.java:173`
+`FilePath.isRegularFile()` — `org/h2/store/fs/FilePath.java:180`
+`FilePath.lastModified()` — `org/h2/store/fs/FilePath.java:194`
+`FilePath.moveTo()` — `org/h2/store/fs/FilePath.java:125`
+`FilePath.newDirectoryStream()` — `org/h2/store/fs/FilePath.java:152`
+`FilePath.newFileChannelOutputStream()` — `org/h2/store/fs/FilePath.java:252`
+`FilePath.newInputStream()` — `org/h2/store/fs/FilePath.java:278`
+`FilePath.newOutputStream()` — `org/h2/store/fs/FilePath.java:240`
+`FilePath.open()` — `org/h2/store/fs/FilePath.java:270`
+`FilePath.register()` — `org/h2/store/fs/FilePath.java:98`
+`FilePath.setReadOnly()` — `org/h2/store/fs/FilePath.java:287`
+`FilePath.size()` — `org/h2/store/fs/FilePath.java:116`
+`FilePath.toRealPath()` — `org/h2/store/fs/FilePath.java:159`
+`FilePath.toString()` — `org/h2/store/fs/FilePath.java:332`
+`FilePath.unregister()` — `org/h2/store/fs/FilePath.java:107`
+`FilePath.unwrap()` — `org/h2/store/fs/FilePath.java:362`
+`FilePathWrapper.canWrite()` — `org/h2/store/fs/FilePathWrapper.java:72`
+`FilePathWrapper.createDirectory()` — `org/h2/store/fs/FilePathWrapper.java:77`
+`FilePathWrapper.createFile()` — `org/h2/store/fs/FilePathWrapper.java:82`
+`FilePathWrapper.createTempFile()` — `org/h2/store/fs/FilePathWrapper.java:166`
+`FilePathWrapper.delete()` — `org/h2/store/fs/FilePathWrapper.java:87`
+`FilePathWrapper.exists()` — `org/h2/store/fs/FilePathWrapper.java:92`
+`FilePathWrapper.getParent()` — `org/h2/store/fs/FilePathWrapper.java:97`
+`FilePathWrapper.getPath()` — `org/h2/store/fs/FilePathWrapper.java:23`
+`FilePathWrapper.isAbsolute()` — `org/h2/store/fs/FilePathWrapper.java:102`
+`FilePathWrapper.isDirectory()` — `org/h2/store/fs/FilePathWrapper.java:107`
+`FilePathWrapper.isRegularFile()` — `org/h2/store/fs/FilePathWrapper.java:112`
+`FilePathWrapper.lastModified()` — `org/h2/store/fs/FilePathWrapper.java:117`
+`FilePathWrapper.moveTo()` — `org/h2/store/fs/FilePathWrapper.java:136`
+`FilePathWrapper.newDirectoryStream()` — `org/h2/store/fs/FilePathWrapper.java:127`
+`FilePathWrapper.newInputStream()` — `org/h2/store/fs/FilePathWrapper.java:141`
+`FilePathWrapper.newOutputStream()` — `org/h2/store/fs/FilePathWrapper.java:146`
+`FilePathWrapper.open()` — `org/h2/store/fs/FilePathWrapper.java:151`
+`FilePathWrapper.setReadOnly()` — `org/h2/store/fs/FilePathWrapper.java:156`
+`FilePathWrapper.size()` — `org/h2/store/fs/FilePathWrapper.java:161`
+`FilePathWrapper.toRealPath()` — `org/h2/store/fs/FilePathWrapper.java:122`
+`FilePathWrapper.unwrap()` — `org/h2/store/fs/FilePathWrapper.java:38`
+`FilePathWrapper.wrap()` — `org/h2/store/fs/FilePathWrapper.java:33`
+`FakeFileChannel.force()` — `org/h2/store/fs/FakeFileChannel.java:109`
+`FakeFileChannel.lock()` — `org/h2/store/fs/FakeFileChannel.java:34`
+`FakeFileChannel.map()` — `org/h2/store/fs/FakeFileChannel.java:39`
+`FakeFileChannel.position()` — `org/h2/store/fs/FakeFileChannel.java:44`
+`FakeFileChannel.read()` — `org/h2/store/fs/FakeFileChannel.java:54`
+`FakeFileChannel.size()` — `org/h2/store/fs/FakeFileChannel.java:69`
+`FakeFileChannel.transferFrom()` — `org/h2/store/fs/FakeFileChannel.java:74`
+`FakeFileChannel.transferTo()` — `org/h2/store/fs/FakeFileChannel.java:79`
+`FakeFileChannel.truncate()` — `org/h2/store/fs/FakeFileChannel.java:84`
+`FakeFileChannel.tryLock()` — `org/h2/store/fs/FakeFileChannel.java:89`
+`FakeFileChannel.write()` — `org/h2/store/fs/FakeFileChannel.java:94`
+`FileBase.force()` — `org/h2/store/fs/FileBase.java:42`
+`FileBase.lock()` — `org/h2/store/fs/FileBase.java:52`
+`FileBase.map()` — `org/h2/store/fs/FileBase.java:58`
+`FileBase.read()` — `org/h2/store/fs/FileBase.java:22`
+`FileBase.transferFrom()` — `org/h2/store/fs/FileBase.java:70`
+`FileBase.transferTo()` — `org/h2/store/fs/FileBase.java:75`
+`FileBase.tryLock()` — `org/h2/store/fs/FileBase.java:80`
+`FileBase.write()` — `org/h2/store/fs/FileBase.java:32`
+`FileBaseDefault.position()` — `org/h2/store/fs/FileBaseDefault.java:21`
+`FileBaseDefault.read()` — `org/h2/store/fs/FileBaseDefault.java:35`
+`FileBaseDefault.truncate()` — `org/h2/store/fs/FileBaseDefault.java:53`
+`FileBaseDefault.write()` — `org/h2/store/fs/FileBaseDefault.java:44`
+`Recorder.log()` — `org/h2/store/fs/Recorder.java:57`
+`FilePathMem.canWrite()` — `org/h2/store/fs/mem/FilePathMem.java:109`
+`FilePathMem.createDirectory()` — `org/h2/store/fs/mem/FilePathMem.java:158`
+`FilePathMem.createFile()` — `org/h2/store/fs/mem/FilePathMem.java:53`
+`FilePathMem.delete()` — `org/h2/store/fs/mem/FilePathMem.java:74`
+`FilePathMem.exists()` — `org/h2/store/fs/mem/FilePathMem.java:64`
+`FilePathMem.getParent()` — `org/h2/store/fs/mem/FilePathMem.java:114`
+`FilePathMem.getPath()` — `org/h2/store/fs/mem/FilePathMem.java:27`
+`FilePathMem.getScheme()` — `org/h2/store/fs/mem/FilePathMem.java:209`
+`FilePathMem.isAbsolute()` — `org/h2/store/fs/mem/FilePathMem.java:142`
+`FilePathMem.isDirectory()` — `org/h2/store/fs/mem/FilePathMem.java:120`
+`FilePathMem.isRegularFile()` — `org/h2/store/fs/mem/FilePathMem.java:131`
+`FilePathMem.lastModified()` — `org/h2/store/fs/mem/FilePathMem.java:153`
+`FilePathMem.moveTo()` — `org/h2/store/fs/mem/FilePathMem.java:39`
+`FilePathMem.newDirectoryStream()` — `org/h2/store/fs/mem/FilePathMem.java:87`
+`FilePathMem.open()` — `org/h2/store/fs/mem/FilePathMem.java:169`
+`FilePathMem.setReadOnly()` — `org/h2/store/fs/mem/FilePathMem.java:104`
+`FilePathMem.size()` — `org/h2/store/fs/mem/FilePathMem.java:34`
+`FilePathMem.toRealPath()` — `org/h2/store/fs/mem/FilePathMem.java:148`
+`FilePathMemLZF.getPath()` — `org/h2/store/fs/mem/FilePathMemLZF.java:14`
+`FilePathMemLZF.getScheme()` — `org/h2/store/fs/mem/FilePathMemLZF.java:26`
+`FilePathNioMem.canWrite()` — `org/h2/store/fs/niomem/FilePathNioMem.java:108`
+`FilePathNioMem.createDirectory()` — `org/h2/store/fs/niomem/FilePathNioMem.java:159`
+`FilePathNioMem.createFile()` — `org/h2/store/fs/niomem/FilePathNioMem.java:57`
+`FilePathNioMem.delete()` — `org/h2/store/fs/niomem/FilePathNioMem.java:78`
+`FilePathNioMem.exists()` — `org/h2/store/fs/niomem/FilePathNioMem.java:68`
+`FilePathNioMem.getParent()` — `org/h2/store/fs/niomem/FilePathNioMem.java:113`
+`FilePathNioMem.getPath()` — `org/h2/store/fs/niomem/FilePathNioMem.java:31`
+`FilePathNioMem.getScheme()` — `org/h2/store/fs/niomem/FilePathNioMem.java:205`
+`FilePathNioMem.isAbsolute()` — `org/h2/store/fs/niomem/FilePathNioMem.java:143`
+`FilePathNioMem.isDirectory()` — `org/h2/store/fs/niomem/FilePathNioMem.java:119`
+`FilePathNioMem.isRegularFile()` — `org/h2/store/fs/niomem/FilePathNioMem.java:131`
+`FilePathNioMem.lastModified()` — `org/h2/store/fs/niomem/FilePathNioMem.java:154`
+`FilePathNioMem.moveTo()` — `org/h2/store/fs/niomem/FilePathNioMem.java:43`
+`FilePathNioMem.newDirectoryStream()` — `org/h2/store/fs/niomem/FilePathNioMem.java:88`
+`FilePathNioMem.open()` — `org/h2/store/fs/niomem/FilePathNioMem.java:168`
+`FilePathNioMem.setReadOnly()` — `org/h2/store/fs/niomem/FilePathNioMem.java:103`
+`FilePathNioMem.size()` — `org/h2/store/fs/niomem/FilePathNioMem.java:38`
+`FilePathNioMem.toRealPath()` — `org/h2/store/fs/niomem/FilePathNioMem.java:149`
+`FilePathNioMemLZF.getPath()` — `org/h2/store/fs/niomem/FilePathNioMemLZF.java:19`
+`FilePathNioMemLZF.getScheme()` — `org/h2/store/fs/niomem/FilePathNioMemLZF.java:40`
+`FileEncrypt.force()` — `org/h2/store/fs/encrypt/FileEncrypt.java:280`
+`FileEncrypt.read()` — `org/h2/store/fs/encrypt/FileEncrypt.java:152`
+`FileEncrypt.size()` — `org/h2/store/fs/encrypt/FileEncrypt.java:256`
+`FileEncrypt.toString()` — `org/h2/store/fs/encrypt/FileEncrypt.java:290`
+`FileEncrypt.tryLock()` — `org/h2/store/fs/encrypt/FileEncrypt.java:285`
+`FileEncrypt.write()` — `org/h2/store/fs/encrypt/FileEncrypt.java:202`
+`FilePathEncrypt.getPasswordBytes()` — `org/h2/store/fs/encrypt/FilePathEncrypt.java:106`
+`FilePathEncrypt.getScheme()` — `org/h2/store/fs/encrypt/FilePathEncrypt.java:41`
+`FilePathEncrypt.newInputStream()` — `org/h2/store/fs/encrypt/FilePathEncrypt.java:72`
+`FilePathEncrypt.newOutputStream()` — `org/h2/store/fs/encrypt/FilePathEncrypt.java:67`
+`FilePathEncrypt.open()` — `org/h2/store/fs/encrypt/FilePathEncrypt.java:33`
+`FilePathEncrypt.register()` — `org/h2/store/fs/encrypt/FilePathEncrypt.java:28`
+`FilePathEncrypt.size()` — `org/h2/store/fs/encrypt/FilePathEncrypt.java:57`
+`FilePathEncrypt.unwrap()` — `org/h2/store/fs/encrypt/FilePathEncrypt.java:52`
+`FilePathZip.canWrite()` — `org/h2/store/fs/zip/FilePathZip.java:124`
+`FilePathZip.createDirectory()` — `org/h2/store/fs/zip/FilePathZip.java:34`
+`FilePathZip.createFile()` — `org/h2/store/fs/zip/FilePathZip.java:39`
+`FilePathZip.createTempFile()` — `org/h2/store/fs/zip/FilePathZip.java:241`
+`FilePathZip.delete()` — `org/h2/store/fs/zip/FilePathZip.java:44`
+`FilePathZip.exists()` — `org/h2/store/fs/zip/FilePathZip.java:49`
+`FilePathZip.getParent()` — `org/h2/store/fs/zip/FilePathZip.java:69`
+`FilePathZip.getPath()` — `org/h2/store/fs/zip/FilePathZip.java:27`
+`FilePathZip.getScheme()` — `org/h2/store/fs/zip/FilePathZip.java:249`
+`FilePathZip.isAbsolute()` — `org/h2/store/fs/zip/FilePathZip.java:75`
+`FilePathZip.isDirectory()` — `org/h2/store/fs/zip/FilePathZip.java:86`
+`FilePathZip.isRegularFile()` — `org/h2/store/fs/zip/FilePathZip.java:91`
+`FilePathZip.lastModified()` — `org/h2/store/fs/zip/FilePathZip.java:64`
+`FilePathZip.moveTo()` — `org/h2/store/fs/zip/FilePathZip.java:198`
+`FilePathZip.newDirectoryStream()` — `org/h2/store/fs/zip/FilePathZip.java:146`
+`FilePathZip.newOutputStream()` — `org/h2/store/fs/zip/FilePathZip.java:193`
+`FilePathZip.open()` — `org/h2/store/fs/zip/FilePathZip.java:182`
+`FilePathZip.setReadOnly()` — `org/h2/store/fs/zip/FilePathZip.java:129`
+`FilePathZip.size()` — `org/h2/store/fs/zip/FilePathZip.java:134`
+`FilePathZip.toRealPath()` — `org/h2/store/fs/zip/FilePathZip.java:214`
+`FilePathZip.unwrap()` — `org/h2/store/fs/zip/FilePathZip.java:81`
+`FilePathRec.createFile()` — `org/h2/store/fs/rec/FilePathRec.java:43`
+`FilePathRec.createTempFile()` — `org/h2/store/fs/rec/FilePathRec.java:49`
+`FilePathRec.delete()` — `org/h2/store/fs/rec/FilePathRec.java:55`
+`FilePathRec.getScheme()` — `org/h2/store/fs/rec/FilePathRec.java:115`
+`FilePathRec.isTrace()` — `org/h2/store/fs/rec/FilePathRec.java:77`
+`FilePathRec.moveTo()` — `org/h2/store/fs/rec/FilePathRec.java:72`
+`FilePathRec.newOutputStream()` — `org/h2/store/fs/rec/FilePathRec.java:66`
+`FilePathRec.open()` — `org/h2/store/fs/rec/FilePathRec.java:61`
+`FilePathRec.register()` — `org/h2/store/fs/rec/FilePathRec.java:29`
+`FilePathRec.setRecorder()` — `org/h2/store/fs/rec/FilePathRec.java:38`
+`FilePathRec.setTrace()` — `org/h2/store/fs/rec/FilePathRec.java:81`
+`FilePathDisk.canWrite()` — `org/h2/store/fs/disk/FilePathDisk.java:259`
+`FilePathDisk.createDirectory()` — `org/h2/store/fs/disk/FilePathDisk.java:369`
+`FilePathDisk.createFile()` — `org/h2/store/fs/disk/FilePathDisk.java:194`
+`FilePathDisk.createTempFile()` — `org/h2/store/fs/disk/FilePathDisk.java:479`
+`FilePathDisk.delete()` — `org/h2/store/fs/disk/FilePathDisk.java:216`
+`FilePathDisk.exists()` — `org/h2/store/fs/disk/FilePathDisk.java:211`
+`FilePathDisk.expandUserHomeDirectory()` — `org/h2/store/fs/disk/FilePathDisk.java:129`
+`FilePathDisk.getParent()` — `org/h2/store/fs/disk/FilePathDisk.java:339`
+`FilePathDisk.getPath()` — `org/h2/store/fs/disk/FilePathDisk.java:58`
+`FilePathDisk.getScheme()` — `org/h2/store/fs/disk/FilePathDisk.java:474`
+`FilePathDisk.isAbsolute()` — `org/h2/store/fs/disk/FilePathDisk.java:355`
+`FilePathDisk.isDirectory()` — `org/h2/store/fs/disk/FilePathDisk.java:345`
+`FilePathDisk.isRegularFile()` — `org/h2/store/fs/disk/FilePathDisk.java:350`
+`FilePathDisk.lastModified()` — `org/h2/store/fs/disk/FilePathDisk.java:360`
+`FilePathDisk.moveTo()` — `org/h2/store/fs/disk/FilePathDisk.java:139`
+`FilePathDisk.newDirectoryStream()` — `org/h2/store/fs/disk/FilePathDisk.java:248`
+`FilePathDisk.newInputStream()` — `org/h2/store/fs/disk/FilePathDisk.java:416`
+`FilePathDisk.newOutputStream()` — `org/h2/store/fs/disk/FilePathDisk.java:396`
+`FilePathDisk.open()` — `org/h2/store/fs/disk/FilePathDisk.java:467`
+`FilePathDisk.setReadOnly()` — `org/h2/store/fs/disk/FilePathDisk.java:269`
+`FilePathDisk.size()` — `org/h2/store/fs/disk/FilePathDisk.java:66`
+`FilePathDisk.toRealPath()` — `org/h2/store/fs/disk/FilePathDisk.java:304`
+`FilePathSplit.delete()` — `org/h2/store/fs/split/FilePathSplit.java:54`
+`FilePathSplit.getScheme()` — `org/h2/store/fs/split/FilePathSplit.java:238`
+`FilePathSplit.lastModified()` — `org/h2/store/fs/split/FilePathSplit.java:66`
+`FilePathSplit.moveTo()` — `org/h2/store/fs/split/FilePathSplit.java:183`
+`FilePathSplit.newDirectoryStream()` — `org/h2/store/fs/split/FilePathSplit.java:95`
+`FilePathSplit.newInputStream()` — `org/h2/store/fs/split/FilePathSplit.java:107`
+`FilePathSplit.newOutputStream()` — `org/h2/store/fs/split/FilePathSplit.java:178`
+`FilePathSplit.open()` — `org/h2/store/fs/split/FilePathSplit.java:122`
+`FilePathSplit.setReadOnly()` — `org/h2/store/fs/split/FilePathSplit.java:40`
+`FilePathSplit.size()` — `org/h2/store/fs/split/FilePathSplit.java:81`
+`FilePathSplit.unwrap()` — `org/h2/store/fs/split/FilePathSplit.java:35`
+`FilePathRetryOnInterrupt.getScheme()` — `org/h2/store/fs/retry/FilePathRetryOnInterrupt.java:30`
+`FilePathRetryOnInterrupt.open()` — `org/h2/store/fs/retry/FilePathRetryOnInterrupt.java:25`
+`FilePathNioMapped.getScheme()` — `org/h2/store/fs/niomapped/FilePathNioMapped.java:24`
+`FilePathNioMapped.open()` — `org/h2/store/fs/niomapped/FilePathNioMapped.java:19`
+`FilePathAsync.getScheme()` — `org/h2/store/fs/async/FilePathAsync.java:24`
+`FilePathAsync.open()` — `org/h2/store/fs/async/FilePathAsync.java:19`
+```
 
 ### 9.3.3 Store Header 详细格式
 
@@ -30984,6 +32630,38 @@ Store header 是 MVStore 文件的"超级块"。它位于文件最开头的两�
 `clean` 字段是一个重要的恢复提示。当 MVStore 正常关闭时（`close()` 成功完成），`clean` 被设置为 1。如果进程崩溃，`clean` 保持为 0，表示恢复时需要额外的校验步骤。但即使 `clean == 1`，
 MVStore 仍然会执行完整的校验流程。`clean` 字段只是一个提示，不是可靠性的唯一保证。
 
+
+本章源码切片来自 `org.h2.store.fs`、`org.h2.store.fs.mem`、`org.h2.store.fs.niomem`、`org.h2.store.fs.encrypt`、
+`org.h2.store.fs.zip`、`org.h2.store.fs.rec`、`org.h2.store.fs.disk`、`org.h2.store.fs.split`、`org.h2.store.fs.retry`、
+`org.h2.store.fs.niomapped`、`org.h2.store.fs.async` 11 个包共 245 条失败入口（`throw` 85 条、声明 `throws` 160 条）。可恢复的错误返回见机制事实表。
+
+`org.h2.store.fs`（2 条）、`org.h2.store.fs.mem`（2 条）、`org.h2.store.fs.niomem`（2 条）、`org.h2.store.fs.encrypt`（2 条）、
+`org.h2.store.fs.zip`（2 条）、`org.h2.store.fs.rec`（2 条）、`org.h2.store.fs.disk`（2 条）、`org.h2.store.fs.split`（2 条）、
+`org.h2.store.fs.retry`（2 条）、`org.h2.store.fs.niomapped`（1 条）、`org.h2.store.fs.async`（1 条）；其余 225 条不在表内。
+
+| 类型 | 抛出方式 | 触发点 | 源码坐标 |
+| --- | --- | --- | --- |
+| `IOException` | 声明 `throws` | — | `org/h2/store/fs/FakeFileChannel.java:29` |
+| `IOException` | 声明 `throws` | — | `org/h2/store/fs/mem/FileMem.java:40` |
+| `IOException` | 声明 `throws` | — | `org/h2/store/fs/niomem/FileNioMem.java:40` |
+| `DataUtils` | `throw` | newMVStoreException | `org/h2/store/fs/encrypt/FileEncrypt.java:90` |
+| `DbException` | `throw` | getUnsupportedException | `org/h2/store/fs/zip/FilePathZip.java:40` |
+| `IOException` | 声明 `throws` | — | `org/h2/store/fs/rec/FilePathRec.java:49` |
+| `DbException` | `throw` | FILE_RENAME_FAILED_2 | `org/h2/store/fs/disk/FilePathDisk.java:143` |
+| `IOException` | 声明 `throws` | — | `org/h2/store/fs/split/FilePathSplit.java:107` |
+| `IOException` | 声明 `throws` | — | `org/h2/store/fs/retry/FilePathRetryOnInterrupt.java:25` |
+| `IOException` | 声明 `throws` | — | `org/h2/store/fs/niomapped/FileNioMapped.java:36` |
+| `IOException` | 声明 `throws` | — | `org/h2/store/fs/async/FileAsync.java:26` |
+| `IOException` | `throw` | — | `org/h2/store/fs/FakeFileChannel.java:30` |
+| `NonWritableChannelException` | `throw` | — | `org/h2/store/fs/mem/FileMem.java:43` |
+| `NonWritableChannelException` | `throw` | — | `org/h2/store/fs/niomem/FileNioMem.java:43` |
+| `IOException` | 声明 `throws` | — | `org/h2/store/fs/encrypt/FileEncrypt.java:95` |
+| `DbException` | `throw` | getUnsupportedException | `org/h2/store/fs/zip/FilePathZip.java:45` |
+| `IOException` | 声明 `throws` | — | `org/h2/store/fs/rec/FilePathRec.java:61` |
+| `DbException` | `throw` | FILE_RENAME_FAILED_2 | `org/h2/store/fs/disk/FilePathDisk.java:152` |
+| `IOException` | 声明 `throws` | — | `org/h2/store/fs/split/FilePathSplit.java:122` |
+| `IOException` | 声明 `throws` | — | `org/h2/store/fs/retry/FileRetryOnInterrupt.java:28` |
+
 ### 9.3.4 Chunk 生命周期
 
 **图 9-17: 追踪 Chunk 从写出到空间可复用**
@@ -31010,6 +32688,17 @@ Chunk 从写出来到空间被复用
 ```
 
 Chunk 从创建到回收经历多个阶段，如图 9-17 所示。每个 Chunk 的 `collectPriority` 和 `pageCountLive` 字段共同决定其当前所处的生命周期阶段。
+
+
+本章源码切片来自 `org.h2.store.fs`、`org.h2.store.fs.encrypt` 2 个包共 3 条不变量（`assert` 1 条、注释 2 条）。
+注释一项由 never / always / must / 必须 / 绝不 / 只会 这组词匹配而来（`org/h2/store/fs/FileUtils.java:78` 是命中的一例）：第9章下表只列检测到的条目，
+并不是源码里全部的不变量。下表全部列出。
+
+| 类型 | 内容 | 源码坐标 |
+| --- | --- | --- |
+| 注释 | `Create a directory (all required parent directories must already exist). This method is similar to Java 7…` | `org/h2/store/fs/FileUtils.java:78` |
+| `assert` | `size == 0` | `org/h2/store/fs/encrypt/FileEncrypt.java:109` |
+| 注释 | `Convert a char array to a byte array, in UTF-16 format. The char array is not cleared after use (this must be done by…` | `org/h2/store/fs/encrypt/FilePathEncrypt.java:101` |
 
 ### 9.3.5 Chunk 分配策略
 **图 9-18: 拆解空间从哪来：追加与复用废弃 Chunk**
@@ -31340,6 +33029,23 @@ MVStore 的原子提交依赖于精心设计的写入顺序和校验机制。其
 恢复时 `init(` 先看名字里的状态位（`TransactionStore.java:221`）。名字里没有标记时，`logId` 超过 `LOG_ID_MASK` 也算已提交（`TransactionStore.java:249`）。
 提交顺序再从最后一条记录的 `mapId` 取负数（`TransactionStore.java:255`）。两条都认是有原因的。旧版本用名字记提交状态，新版本改用记录。
 
+
+下表把第9章所在包的项目内包依赖与标准库/第三方导入分开列出：项目内依赖参与反向依赖与改动传播判断。外部导入只说明运行依赖；括号内数字为 import 出现次数。
+
+| 包 | 项目内依赖（前 4） | 外部依赖（前 4，标准库/第三方） |
+| --- | --- | --- |
+| `org.h2.store.fs` | `org.h2` | — |
+| `org.h2.store.fs.mem` | `org.h2`, `org.h2.store` | — |
+| `org.h2.store.fs.niomem` | `org.h2`, `org.h2.store` | — |
+| `org.h2.store.fs.encrypt` | `org.h2`, `org.h2.store` | — |
+| `org.h2.store.fs.zip` | `org.h2.store`, `org.h2`, `org.h2.store.fs` | — |
+| `org.h2.store.fs.rec` | `org.h2.store` | — |
+| `org.h2.store.fs.disk` | `org.h2`, `org.h2.store` | — |
+| `org.h2.store.fs.split` | `org.h2`, `org.h2.store` | — |
+| `org.h2.store.fs.retry` | `org.h2.store` | — |
+| `org.h2.store.fs.niomapped` | `org.h2.store`, `org.h2` | — |
+| `org.h2.store.fs.async` | `org.h2.store` | — |
+
 ## 9.5 检查点 (Checkpoint)
 
 MVStore 的检查点机制比传统数据库简单得多。它将内存中的脏页面写入一个新 Chunk。（如图 9-23 所示）
@@ -31369,10 +33075,10 @@ MVStore 的检查点机制比传统数据库简单得多。它将内存中的脏
 
 ```
 
-`MVStore.java` 第 1419-1425 行决定了是否需要自动保存：
+`MVStore.java` 相关方法位于当前源码的 1450-1456 行：
 
 ```java
-// MVStore.java:1419-1425
+// MVStore.java:1450-1456
     private boolean requireStore() {
         return 3 * unsavedMemory > 4 * autoCommitMemory;
     }
@@ -31384,8 +33090,8 @@ MVStore 的检查点机制比传统数据库简单得多。它将内存中的脏
 
 当预估的未保存内存超过 autoCommitMemory 的约 133% 时，触发自动保存。此外，`saveNeeded` 标志也会在某些操作（如 map 写入回调）中被设置。
 
-自动保存的两条阈值管的事不一样。平时由 `MVStore.needStore(` 把内存估算交给文件层（`MVStore.java:1423`）。触发后走 `MVStore.tryCommit(`，拿不到 store 锁就跳过这一轮。未保存内存涨到 `autoCommitMemory` 的 4/3 时，
-判据换成另一条。`MVStore.requireStore(` 就在这时为真（`MVStore.java:1419`）。这时改写线程被挡在 `commit(` 上，等一次同步写入。那是背压，不是常规触发。
+自动保存的两条阈值管的事不一样。平时由 `MVStore.needStore(` 把内存估算交给文件层（`MVStore.java:1454`）。触发后走 `MVStore.tryCommit(`，拿不到 store 锁就跳过这一轮。未保存内存涨到 `autoCommitMemory` 的 4/3 时，
+判据换成另一条。`MVStore.requireStore(` 就在这时为真（`MVStore.java:1450`）。这时改写线程被挡在 `commit(` 上，等一次同步写入。那是背压，不是常规触发。
 
 ```text
 ┌──────────────────────────────────────────────┐
@@ -32405,6 +34111,13 @@ MVStore 的恢复过程在 `MVStore.java` 的构造方法和 `SingleFileStore.st
 
 MVStore 支持可选的页面级压缩和文件级加密。（如图 9-37 所示）
 
+
+按 `import` 出现次数排序，数值越大耦合越深，重构窗口越窄。
+
+| 来源包 | 目标包 | 次数 |
+| --- | --- | --- |
+| `org.h2.store.fs` | `org.h2` | 2 |
+
 ### 9.8.1 压缩
 
 **图 9-37: 拆解写页时的压缩器选择与 expLen 门槛**
@@ -32467,7 +34180,7 @@ MVStore 支持可选的页面级压缩和文件级加密。（如图 9-37 所示
 文件级加密用的 XTS-AES 加密即 XTS 模式：存储加密的标准模式（IEEE 1619）。它将数据划分为固定大小的块。每个块使用不同的 tweak key 加密，从而支持随机访问解密，而无需解密整个文件。
 
 ```java
-// MVStore.java:288-303
+// MVStore.java:296-311
 char[] encryptionKey = (char[]) config.remove("encryptionKey");
     // ...
 try {
@@ -32673,6 +34386,14 @@ MVStore 的文件加密使用 XTS-AES 模式，这是一种专为存储加密设
 
 如图 9-39 所示，压缩与加密的性能代价：两者都吃 CPU，压缩还额外带来 I/O 收益。
 
+
+下表汇总本章必须记住的类型，按包分组；规模与公开方法数用于排阅读顺序。
+
+| 类型 | 包 | 行数 | 公开方法 | 职责 |
+| --- | --- | --- | --- | --- |
+| `FileUtils` | `org.h2.store.fs` | 477 | 29 | This utility class contains utility functions that use the file system abstraction. |
+| `FilePath` | `org.h2.store.fs` | 353 | 28 | A path to a file. |
+
 ## 9.9 本章小结
 
 本章从存储引擎的视角，深入剖析了 H2 Database 的 MVStore 持久化机制。它涵盖文件结构、数据组织、事务保证、崩溃恢复及安全存储等核心议题。（如图 9-36 所示）
@@ -32732,6 +34453,20 @@ MVStore 的文件加密使用 XTS-AES 模式，这是一种专为存储加密设
 - 本书第10章《锁实现与并发控制》 — 并发访问与事务隔离
 
 ---
+
+本章公开类型的源码范围索引：
+
+- `org.h2.store.fs`：`FakeFileChannel`（`FakeFileChannel.java:19-130`）、`FileBase`（`FileBase.java:19-110`）、`FileBaseDefault`（`FileBaseDefault.java:16-84`）、`FilePath`（`FilePath.java:24-376`）、`FilePathWrapper`（`FilePathWrapper.java:18-188`）、`FileUtils`（`FileUtils.java:33-509`）、`Recorder`
+- `org.h2.store.fs.async`：`FilePathAsync`（`FilePathAsync.java:16-44`）
+- `org.h2.store.fs.disk`：`FilePathDisk`（`FilePathDisk.java:53-549`）
+- `org.h2.store.fs.encrypt`：`FileEncrypt`（`FileEncrypt.java:24-318`）、`FilePathEncrypt`（`FilePathEncrypt.java:21-139`）
+- `org.h2.store.fs.mem`：`FilePathMem`（`FilePathMem.java:20-244`）、`FilePathMemLZF`（`FilePathMemLZF.java:11-40`）
+- `org.h2.store.fs.niomapped`：`FilePathNioMapped`（`FilePathNioMapped.java:16-44`）
+- `org.h2.store.fs.niomem`：`FilePathNioMem`（`FilePathNioMem.java:20-240`）、`FilePathNioMemLZF`（`FilePathNioMemLZF.java:11-54`）
+- `org.h2.store.fs.rec`：`FilePathRec`（`FilePathRec.java:18-137`）
+- `org.h2.store.fs.retry`：`FilePathRetryOnInterrupt`（`FilePathRetryOnInterrupt.java:17-52`）
+- `org.h2.store.fs.split`：`FilePathSplit`（`FilePathSplit.java:25-267`）
+- `org.h2.store.fs.zip`：`FilePathZip`（`FilePathZip.java:24-277`）
 # 第10章 锁实现与并发控制
 
 > **本章导读**: 本章分析 H2 的锁机制和并发控制实现，涵盖表级锁的实现细节、事务隔离级别、MVCC 并发控制以及锁超时和死锁检测等实用主题。
@@ -32741,15 +34476,35 @@ MVStore 的文件加密使用 XTS-AES 模式，这是一种专为存储加密设
 > - 掌握 5 种事务隔离级别的行为差异
 > - 熟悉 MVCC 模式下读写不互斥的实现
 > - 了解锁超时、死锁检测等实用机制
-> **术语参考**: 本章涉及的专业术语详见书末[术语表](back/glossary.md)。
+> **术语参考**: 第{num}章涉及的专业术语详见书末[术语表](back/glossary.md)。
 
 H2 Database 的 MVStore 引擎实现了多层次的并发控制机制：表级锁、行级 MVCC、CAS 无锁读和文件级锁。共同构成了完整的并发控制体系。
+
+
+| 包 | 文件数 | 行数 | 职责 |
+| --- | --- | --- | --- |
+| `org.h2.util` | 49 | 14,408 | Internal utility classes. |
+| `org.h2.util.geometry` | 6 | 2,887 | Internal utility classes for GEOMETRY data type. |
+| `org.h2.store` | 18 | 2,707 | Storage abstractions and helper classes. |
+| `org.h2.util.json` | 20 | 2,214 | Internal utility classes for JSON data type. |
 
 ## 10.1 MVTable 表级锁
 
 **核心文件**: `org/h2/mvstore/db/MVTable.java`
 
 `MVTable` 是 MVStore 存储模式下的表实现。它提供了表级的共享锁（读锁）和排他锁（写锁）机制。该类在模块层面的职责与字段布局详见第4章《核心模块深度解读》4.6 节。
+
+
+按 `import` 出现次数排序，数值越大耦合越深，重构窗口越窄。
+
+| 来源包 | 目标包 | 次数 |
+| --- | --- | --- |
+| `org.h2.util` | `org.h2` | 89 |
+| `org.h2.util` | `org.h2.util.DateTimeTemplate` | 16 |
+| `org.h2.util` | `org.h2.store` | 5 |
+| `org.h2.store` | `org.h2` | 59 |
+| `org.h2.store` | `org.h2.util` | 1 |
+| `org.h2.store` | `org.h2.store.fs` | 1 |
 
 ### 10.1.1 锁状态字段
 
@@ -32998,7 +34753,7 @@ unlock() 先还清自己那一份，再问「还有人在等吗」
 ```
 
 ```java
-// MVTable.java:295-306
+// MVTable.java:308-319
     public void unlock(SessionLocal s) {
         if (database != null) {
             int lockType;
@@ -33014,6 +34769,33 @@ unlock() 先还清自己那一份，再问「还有人在等吗」
 ```
 
 解锁时如果还有等待者，调用 `notifyAll()` 唤醒所有等待线程，而不是 `notify()`，因为可能同时有读锁和写锁等待者需要竞争。
+
+
+本章源码清单共记录 248 条可解析路径：按入口→落点去重并剔除异常工厂与纯工具类终点后保留 140 条（剔除 108 条，含重复组合）；下表按跳数降序列出 20 条，另有 120 条未列。第10章按跳数降序下表最多列出 20 行，
+其余 120 条不在表内。
+
+| 入口 | 关键一跳/终点 | 跳数 | 终点坐标 | 中间跳调用点 |
+| --- | --- | --- | --- | --- |
+| `valueToDuration` · `org/h2/util/JSR310Utils.java:230` | `IntervalQualifier.valueOf` · `org/h2/api/IntervalQualifier.java:87` | 3 | `org/h2/api/IntervalQualifier.java:87` | `IntervalUtils.intervalToAbsolute`（`org/h2/util/JSR310Utils.java:237`） → `ValueInterval.getQualifier`（`org/h2/util/IntervalUtils.java:474`） |
+| `copyFiles` · `org/h2/util/IOUtils.java:446` | 静态解析中断于 `String.replace` | 2 | — | `FileUtils.newInputStream`（`org/h2/util/IOUtils.java:447`） |
+| `getMetaResultSet` · `org/h2/util/JdbcUtils.java:628` | 静态解析中断于 `String.equalsIgnoreCase` | 2 | — | `SimpleResultSet.addColumn`（`org/h2/util/JdbcUtils.java:698`） |
+| `intervalToAbsolute` · `org/h2/util/IntervalUtils.java:472` | `IntervalQualifier.valueOf` · `org/h2/api/IntervalQualifier.java:87` | 2 | `org/h2/api/IntervalQualifier.java:87` | `ValueInterval.getQualifier`（`org/h2/util/IntervalUtils.java:474`） |
+| `valueToPeriod` · `org/h2/util/JSR310Utils.java:204` | `ValueInteger.get` · `org/h2/value/ValueInteger.java:62` | 2 | `org/h2/value/ValueInteger.java:62` | `Value.convertToInt`（`org/h2/util/JSR310Utils.java:216`） |
+| `valueToPeriod` · `org/h2/util/JSR310Utils.java:204` | `IntervalQualifier.valueOf` · `org/h2/api/IntervalQualifier.java:87` | 2 | `org/h2/api/IntervalQualifier.java:87` | `ValueInterval.getQualifier`（`org/h2/util/JSR310Utils.java:212`） |
+| `getDir` · `org/h2/store/FileLister.java:78` | 静态解析中断于 `String.replace` | 2 | — | `FileUtils.toRealPath`（`org/h2/store/FileLister.java:82`） |
+| `log` · `org/h2/store/RecoverTester.java:58` | 静态解析中断于 `String.replace` | 2 | — | `FileUtils.size`（`org/h2/store/RecoverTester.java:69`） |
+| `openFile` · `org/h2/store/FileStore.java:470` | 静态解析中断于 `String.replace` | 2 | — | `FileUtils.open`（`org/h2/store/FileStore.java:472`） |
+| `run` · `org/h2/store/FileLock.java:477` | 静态解析中断于 `String.replace` | 2 | — | `FileUtils.exists`（`org/h2/store/FileLock.java:482`） |
+| `jsonObjectAppend` · `org/h2/util/json/JsonConstructorUtils.java:44` | 静态解析中断于 `Integer.toString` | 2 | — | `Value.convertToJson`（`org/h2/util/json/JsonConstructorUtils.java:49`） |
+| `addFile` · `org/h2/util/TempFileDeleter.java:42` | `IOUtils.trace` · `org/h2/util/IOUtils.java:418` | 1 | `org/h2/util/IOUtils.java:418` | — |
+| `clear` · `org/h2/util/CacheSecondLevel.java:26` | `Cache.clear` · `org/h2/util/Cache.java:25` | 1 | `org/h2/util/Cache.java:25` | — |
+| `compareTo` · `org/h2/util/CacheObject.java:76` | `CacheObject.getPos` · `org/h2/util/CacheObject.java:57` | 1 | `org/h2/util/CacheObject.java:57` | — |
+| `currentTimestamp` · `org/h2/util/DateTimeUtils.java:143` | `TimeZoneProvider.getTimeZoneOffsetUTC` · `org/h2/util/TimeZoneProvider.java:186` | 1 | `org/h2/util/TimeZoneProvider.java:186` | — |
+| `dateAndTimeFromValue` · `org/h2/util/DateTimeUtils.java:479` | `ValueTimestamp.getDateValue` · `org/h2/value/ValueTimestamp.java:98` | 1 | `org/h2/value/ValueTimestamp.java:98` | — |
+| `dateAndTimeFromValue` · `org/h2/util/DateTimeUtils.java:479` | `ValueTimestamp.getTimeNanos` · `org/h2/value/ValueTimestamp.java:107` | 1 | `org/h2/value/ValueTimestamp.java:107` | — |
+| `dateTimeToValue` · `org/h2/util/DateTimeUtils.java:517` | `Value.getValueType` · `org/h2/value/Value.java:445` | 1 | `org/h2/value/Value.java:445` | — |
+| `dateValueFromLocalMillis` · `org/h2/util/LegacyDateTimeUtils.java:127` | `DateTimeUtils.dateValueFromAbsoluteDay` · `org/h2/util/DateTimeUtils.java:902` | 1 | `org/h2/util/DateTimeUtils.java:902` | — |
+| `deleteFile` · `org/h2/util/TempFileDeleter.java:61` | `IOUtils.trace` · `org/h2/util/IOUtils.java:418` | 1 | `org/h2/util/IOUtils.java:418` | — |
 
 ### 10.1.6 调试支持
 
@@ -33388,6 +35170,16 @@ MVTable 支持锁升级。同一个 session 可以从共享锁升级为排他锁
 记录某个键在某一版本上的值与提交状态。快照隔离（Snapshot Isolation——事务开始时的数据快照作为整个事务期间的一致读视图，
 写入时采用 first-committer-wins 策略解决冲突）。版本链在 `MVStore` 内的持久化形态（undo log 的写入与提交时的一次性落盘）详见第9章《持久化引擎深度解析》9.4 节。
 
+
+| 类型 | 行数 | 公开方法 | 职责 |
+| --- | --- | --- | --- |
+| `StringUtils` | 1,414 | 44 | A few String-related utility functions. |
+| `DateTimeUtils` | 1,170 | 41 | This utility class contains time conversion functions. |
+| `IntervalUtils` | 856 | 12 | This utility class contains interval conversion functions. |
+| `Utils` | 831 | 31 | This utility class contains miscellaneous functions. |
+| `JdbcUtils` | 784 | 14 | This is a utility class with JDBC helper functions. |
+| `TimeZoneProvider` | 441 | 9 | Provides access to time zone API. |
+
 ### 10.2.1 VersionedValue 结构
 
 **图 10-7: 拆解 VersionedValue 的 operationId 位域**
@@ -33469,6 +35261,16 @@ VersionedValue<V>:
 │                                                                  │
 └──────────────────────────────────────────────────────────────────┘
 ```
+
+
+| 类型 | 行数 | 公开方法 | 职责 |
+| --- | --- | --- | --- |
+| `EWKTUtils` | 888 | 7 | EWKT format support for GEOMETRY data type. |
+| `EWKBUtils` | 566 | 5 | EWKB format support for GEOMETRY data type. |
+| `JTSUtils` | 488 | 4 | Utilities for Geometry data type from JTS library. |
+| `GeometryUtils` | 480 | 3 | Utilities for GEOMETRY data type. |
+| `GeoJsonUtils` | 455 | 2 | GeoJson format support for GEOMETRY data type. |
+
 ### 10.2.2 快照隔离 (Snapshot Isolation)
 **图 10-8: 对比快照隔离下读者取值与写者判冲突**
 
@@ -33800,11 +35602,32 @@ private V set(Object key, TxDecisionMaker<K,V> decisionMaker, int timeoutMillis)
 │                                                                  │
 └──────────────────────────────────────────────────────────────────┘
 ```
+
+
+本章范围内共 607 个公开入口，分布在 86 个类型或函数中；下面先列 6 项作为阅读起点，完整入口与源码坐标见 §10.8.3。
+
+- `StringUtils.addAsterisk()` — `org/h2/util/StringUtils.java:283`
+- `StringUtils.appendHex()` — `org/h2/util/StringUtils.java:1277`
+- `StringUtils.appendToLength()` — `org/h2/util/StringUtils.java:1360`
+- `StringUtils.appendTwoDigits()` — `org/h2/util/StringUtils.java:1327`
+- `StringUtils.appendZeroPadded()` — `org/h2/util/StringUtils.java:1342`
+- `StringUtils.arrayCombine()` — `org/h2/util/StringUtils.java:525`
+
 ## 10.3 死锁检测算法
 
 **核心文件**: `org/h2/mvstore/db/MVTable.java` 第 866-912 行。（如图 10-11 所示）
 
 MVTable 使用 DFS（深度优先搜索）检测表级锁死锁。死锁检测在 `doLock1()` 的等待循环中触发，并且在第一次超时检测后开始。
+
+
+公开入口数列与 §10.8.3 的入口清单一致；公开实质单元清单另见下一小节。
+
+| 包 | 类型 | 函数 | 常量 | 公开入口 |
+| --- | --- | --- | --- | --- |
+| `org.h2.util` | 6 | 0 | 0 | 375 |
+| `org.h2.util.geometry` | 5 | 0 | 0 | 21 |
+| `org.h2.store` | 6 | 0 | 0 | 104 |
+| `org.h2.util.json` | 6 | 0 | 0 | 107 |
 
 ### 10.3.1 算法原理
 
@@ -33967,6 +35790,651 @@ ASCII 死锁链:
 
 如图 10-12 所示，一个具体的等待环演示检测过程：两个事务互相等对方手里的锁。
 
+
+本章范围内共 607 个公开入口，下表列出前 20 项入口与源码坐标；其余入口列在表后。
+
+| 入口 | 源码坐标 | 职责/用途 |
+| --- | --- | --- |
+| `StringUtils.addAsterisk()` | `org/h2/util/StringUtils.java:283` | 公开入口（源码未附职责注释） |
+| `StringUtils.appendHex()` | `org/h2/util/StringUtils.java:1277` | 公开入口（源码未附职责注释） |
+| `StringUtils.appendToLength()` | `org/h2/util/StringUtils.java:1360` | 公开入口（源码未附职责注释） |
+| `StringUtils.appendTwoDigits()` | `org/h2/util/StringUtils.java:1327` | 公开入口（源码未附职责注释） |
+| `StringUtils.appendZeroPadded()` | `org/h2/util/StringUtils.java:1342` | 公开入口（源码未附职责注释） |
+| `StringUtils.arrayCombine()` | `org/h2/util/StringUtils.java:525` | 公开入口（源码未附职责注释） |
+| `StringUtils.arraySplit()` | `org/h2/util/StringUtils.java:489` | 公开入口（源码未附职责注释） |
+| `StringUtils.cache()` | `org/h2/util/StringUtils.java:1066` | 公开入口（源码未附职责注释） |
+| `StringUtils.clearCache()` | `org/h2/util/StringUtils.java:1091` | 公开入口（源码未附职责注释） |
+| `StringUtils.cloneCharArray()` | `org/h2/util/StringUtils.java:892` | 公开入口（源码未附职责注释） |
+| `StringUtils.convertBytesToHex()` | `org/h2/util/StringUtils.java:1215` | 公开入口（源码未附职责注释） |
+| `StringUtils.convertHexToBytes()` | `org/h2/util/StringUtils.java:1133` | 公开入口（源码未附职责注释） |
+| `StringUtils.convertHexWithSpacesToBytes()` | `org/h2/util/StringUtils.java:1167` | 公开入口（源码未附职责注释） |
+| `StringUtils.decodeUnicodeStringSQL()` | `org/h2/util/StringUtils.java:155` | 公开入口（源码未附职责注释） |
+| `StringUtils.escapeMetaDataPattern()` | `org/h2/util/StringUtils.java:1379` | 公开入口（源码未附职责注释） |
+| `StringUtils.indent()` | `org/h2/util/StringUtils.java:613` | 公开入口（源码未附职责注释） |
+| `StringUtils.isNullOrEmpty()` | `org/h2/util/StringUtils.java:840` | 公开入口（源码未附职责注释） |
+| `StringUtils.isNumber()` | `org/h2/util/StringUtils.java:1291` | 公开入口（源码未附职责注释） |
+| `StringUtils.isWhitespaceOrEmpty()` | `org/h2/util/StringUtils.java:1311` | 公开入口（源码未附职责注释） |
+| `StringUtils.javaDecode()` | `org/h2/util/StringUtils.java:303` | 公开入口（源码未附职责注释） |
+
+其余公开入口与源码坐标：
+
+```text
+`StringUtils.javaEncode()` — `org/h2/util/StringUtils.java:200`
+`StringUtils.pad()` — `org/h2/util/StringUtils.java:853`
+`StringUtils.parseUInt31()` — `org/h2/util/StringUtils.java:1103`
+`StringUtils.quoteIdentifier()` — `org/h2/util/StringUtils.java:782`
+`StringUtils.quoteJavaIntArray()` — `org/h2/util/StringUtils.java:424`
+`StringUtils.quoteJavaString()` — `org/h2/util/StringUtils.java:387`
+`StringUtils.quoteJavaStringArray()` — `org/h2/util/StringUtils.java:403`
+`StringUtils.quoteStringSQL()` — `org/h2/util/StringUtils.java:120`
+`StringUtils.replaceAll()` — `org/h2/util/StringUtils.java:755`
+`StringUtils.startsWith()` — `org/h2/util/StringUtils.java:1394`
+`StringUtils.startsWithIgnoringCase()` — `org/h2/util/StringUtils.java:1405`
+`StringUtils.toLowerEnglish()` — `org/h2/util/StringUtils.java:108`
+`StringUtils.toUpperEnglish()` — `org/h2/util/StringUtils.java:86`
+`StringUtils.trim()` — `org/h2/util/StringUtils.java:912`
+`StringUtils.trimSubstring()` — `org/h2/util/StringUtils.java:991`
+`StringUtils.truncateString()` — `org/h2/util/StringUtils.java:1048`
+`StringUtils.urlDecode()` — `org/h2/util/StringUtils.java:459`
+`StringUtils.urlEncode()` — `org/h2/util/StringUtils.java:444`
+`StringUtils.xmlAttr()` — `org/h2/util/StringUtils.java:554`
+`StringUtils.xmlCData()` — `org/h2/util/StringUtils.java:662`
+`StringUtils.xmlComment()` — `org/h2/util/StringUtils.java:637`
+`StringUtils.xmlNode()` — `org/h2/util/StringUtils.java:567`
+`StringUtils.xmlStartDoc()` — `org/h2/util/StringUtils.java:675`
+`StringUtils.xmlText()` — `org/h2/util/StringUtils.java:685`
+`DateTimeUtils.absoluteDayFromDateValue()` — `org/h2/util/DateTimeUtils.java:873`
+`DateTimeUtils.absoluteDayFromYear()` — `org/h2/util/DateTimeUtils.java:857`
+`DateTimeUtils.appendDate()` — `org/h2/util/DateTimeUtils.java:981`
+`DateTimeUtils.appendTime()` — `org/h2/util/DateTimeUtils.java:1003`
+`DateTimeUtils.appendTimeZone()` — `org/h2/util/DateTimeUtils.java:1063`
+`DateTimeUtils.convertScale()` — `org/h2/util/DateTimeUtils.java:1123`
+`DateTimeUtils.currentTimestamp()` — `org/h2/util/DateTimeUtils.java:129`
+`DateTimeUtils.dateAndTimeFromValue()` — `org/h2/util/DateTimeUtils.java:479`
+`DateTimeUtils.dateTimeToValue()` — `org/h2/util/DateTimeUtils.java:517`
+`DateTimeUtils.dateValue()` — `org/h2/util/DateTimeUtils.java:771`
+`DateTimeUtils.dateValueFromAbsoluteDay()` — `org/h2/util/DateTimeUtils.java:902`
+`DateTimeUtils.dateValueFromDenormalizedDate()` — `org/h2/util/DateTimeUtils.java:788`
+`DateTimeUtils.dateValueFromLocalSeconds()` — `org/h2/util/DateTimeUtils.java:813`
+`DateTimeUtils.dayFromDateValue()` — `org/h2/util/DateTimeUtils.java:759`
+`DateTimeUtils.decrementDateValue()` — `org/h2/util/DateTimeUtils.java:959`
+`DateTimeUtils.getDayOfWeek()` — `org/h2/util/DateTimeUtils.java:544`
+`DateTimeUtils.getDayOfWeekFromAbsolute()` — `org/h2/util/DateTimeUtils.java:555`
+`DateTimeUtils.getDayOfYear()` — `org/h2/util/DateTimeUtils.java:567`
+`DateTimeUtils.getDaysInMonth()` — `org/h2/util/DateTimeUtils.java:710`
+`DateTimeUtils.getEpochSeconds()` — `org/h2/util/DateTimeUtils.java:466`
+`DateTimeUtils.getIsoDayOfWeek()` — `org/h2/util/DateTimeUtils.java:588`
+`DateTimeUtils.getIsoWeekOfYear()` — `org/h2/util/DateTimeUtils.java:601`
+`DateTimeUtils.getIsoWeekYear()` — `org/h2/util/DateTimeUtils.java:614`
+`DateTimeUtils.getSundayDayOfWeek()` — `org/h2/util/DateTimeUtils.java:626`
+`DateTimeUtils.getTimeZone()` — `org/h2/util/DateTimeUtils.java:114`
+`DateTimeUtils.getWeekOfYear()` — `org/h2/util/DateTimeUtils.java:642`
+`DateTimeUtils.getWeekYear()` — `org/h2/util/DateTimeUtils.java:689`
+`DateTimeUtils.getWeekYearAbsoluteStart()` — `org/h2/util/DateTimeUtils.java:667`
+`DateTimeUtils.incrementDateValue()` — `org/h2/util/DateTimeUtils.java:933`
+`DateTimeUtils.isValidDate()` — `org/h2/util/DateTimeUtils.java:729`
+`DateTimeUtils.monthFromDateValue()` — `org/h2/util/DateTimeUtils.java:749`
+`DateTimeUtils.nanosFromLocalSeconds()` — `org/h2/util/DateTimeUtils.java:828`
+`DateTimeUtils.normalizeNanosOfDay()` — `org/h2/util/DateTimeUtils.java:842`
+`DateTimeUtils.parseDateValue()` — `org/h2/util/DateTimeUtils.java:165`
+`DateTimeUtils.parseTime()` — `org/h2/util/DateTimeUtils.java:410`
+`DateTimeUtils.parseTimeNanos()` — `org/h2/util/DateTimeUtils.java:209`
+`DateTimeUtils.parseTimestamp()` — `org/h2/util/DateTimeUtils.java:321`
+`DateTimeUtils.resetCalendar()` — `org/h2/util/DateTimeUtils.java:105`
+`DateTimeUtils.timeZoneNameFromOffsetSeconds()` — `org/h2/util/DateTimeUtils.java:1091`
+`DateTimeUtils.timestampTimeZoneAtOffset()` — `org/h2/util/DateTimeUtils.java:1148`
+`DateTimeUtils.yearFromDateValue()` — `org/h2/util/DateTimeUtils.java:739`
+`DateTimeTemplate.format()` — `org/h2/util/DateTimeTemplate.java:626`
+`DateTimeTemplate.of()` — `org/h2/util/DateTimeTemplate.java:430`
+`DateTimeTemplate.parse()` — `org/h2/util/DateTimeTemplate.java:685`
+`IntervalUtils.appendInterval()` — `org/h2/util/IntervalUtils.java:402`
+`IntervalUtils.daysFromInterval()` — `org/h2/util/IntervalUtils.java:724`
+`IntervalUtils.hoursFromInterval()` — `org/h2/util/IntervalUtils.java:753`
+`IntervalUtils.intervalFromAbsolute()` — `org/h2/util/IntervalUtils.java:540`
+`IntervalUtils.intervalToAbsolute()` — `org/h2/util/IntervalUtils.java:472`
+`IntervalUtils.minutesFromInterval()` — `org/h2/util/IntervalUtils.java:792`
+`IntervalUtils.monthsFromInterval()` — `org/h2/util/IntervalUtils.java:695`
+`IntervalUtils.nanosFromInterval()` — `org/h2/util/IntervalUtils.java:834`
+`IntervalUtils.parseFormattedInterval()` — `org/h2/util/IntervalUtils.java:62`
+`IntervalUtils.parseInterval()` — `org/h2/util/IntervalUtils.java:220`
+`IntervalUtils.validateInterval()` — `org/h2/util/IntervalUtils.java:603`
+`IntervalUtils.yearsFromInterval()` — `org/h2/util/IntervalUtils.java:670`
+`Utils.callMethod()` — `org/h2/util/Utils.java:465`
+`Utils.callStaticMethod()` — `org/h2/util/Utils.java:446`
+`Utils.cloneByteArray()` — `org/h2/util/Utils.java:218`
+`Utils.collectGarbage()` — `org/h2/util/Utils.java:289`
+`Utils.compareSecure()` — `org/h2/util/Utils.java:118`
+`Utils.copy()` — `org/h2/util/Utils.java:146`
+`Utils.copyBytes()` — `org/h2/util/Utils.java:198`
+`Utils.createBackgroundThread()` — `org/h2/util/Utils.java:765`
+`Utils.createSingleThreadExecutor()` — `org/h2/util/Utils.java:756`
+`Utils.currentNanoTime()` — `org/h2/util/Utils.java:714`
+`Utils.currentNanoTimePlusMillis()` — `org/h2/util/Utils.java:731`
+`Utils.flushExecutor()` — `org/h2/util/Utils.java:778`
+`Utils.getByteArrayHash()` — `org/h2/util/Utils.java:89`
+`Utils.getGarbageCollectionCount()` — `org/h2/util/Utils.java:272`
+`Utils.getGarbageCollectionTime()` — `org/h2/util/Utils.java:261`
+`Utils.getMemoryFree()` — `org/h2/util/Utils.java:247`
+`Utils.getMemoryMax()` — `org/h2/util/Utils.java:257`
+`Utils.getMemoryUsed()` — `org/h2/util/Utils.java:235`
+`Utils.getNonPrimitiveClass()` — `org/h2/util/Utils.java:549`
+`Utils.getProperty()` — `org/h2/util/Utils.java:634`
+`Utils.getResource()` — `org/h2/util/Utils.java:389`
+`Utils.indexOf()` — `org/h2/util/Utils.java:62`
+`Utils.isBackgroundThread()` — `org/h2/util/Utils.java:800`
+`Utils.nanoTimePlusMillis()` — `org/h2/util/Utils.java:746`
+`Utils.newBytes()` — `org/h2/util/Utils.java:169`
+`Utils.newInstance()` — `org/h2/util/Utils.java:505`
+`Utils.newSmallArrayList()` — `org/h2/util/Utils.java:304`
+`Utils.parseBoolean()` — `org/h2/util/Utils.java:587`
+`Utils.scaleForAvailableMemory()` — `org/h2/util/Utils.java:682`
+`Utils.shutdownExecutor()` — `org/h2/util/Utils.java:791`
+`Utils.sortTopN()` — `org/h2/util/Utils.java:318`
+`JdbcUtils.addClassFactory()` — `org/h2/util/JdbcUtils.java:114`
+`JdbcUtils.closeSilently()` — `org/h2/util/JdbcUtils.java:222`
+`JdbcUtils.deserialize()` — `org/h2/util/JdbcUtils.java:408`
+`JdbcUtils.deserializeUuid()` — `org/h2/util/JdbcUtils.java:459`
+`JdbcUtils.getConnection()` — `org/h2/util/JdbcUtils.java:272`
+`JdbcUtils.getDriver()` — `org/h2/util/JdbcUtils.java:349`
+`JdbcUtils.getMetaResultSet()` — `org/h2/util/JdbcUtils.java:628`
+`JdbcUtils.isBuiltIn()` — `org/h2/util/JdbcUtils.java:763`
+`JdbcUtils.load()` — `org/h2/util/JdbcUtils.java:367`
+`JdbcUtils.loadUserClass()` — `org/h2/util/JdbcUtils.java:148`
+`JdbcUtils.removeClassFactory()` — `org/h2/util/JdbcUtils.java:123`
+`JdbcUtils.serialize()` — `org/h2/util/JdbcUtils.java:382`
+`JdbcUtils.set()` — `org/h2/util/JdbcUtils.java:475`
+`JdbcUtils.split()` — `org/h2/util/JdbcUtils.java:773`
+`ParserUtil.getTokenType()` — `org/h2/util/ParserUtil.java:678`
+`ParserUtil.isKeyword()` — `org/h2/util/ParserUtil.java:620`
+`ParserUtil.isSimpleIdentifier()` — `org/h2/util/ParserUtil.java:633`
+`ParserUtil.quoteIdentifier()` — `org/h2/util/ParserUtil.java:602`
+`SourceCompiler.getClass()` — `org/h2/util/SourceCompiler.java:130`
+`SourceCompiler.getCompiledScript()` — `org/h2/util/SourceCompiler.java:208`
+`SourceCompiler.getMethod()` — `org/h2/util/SourceCompiler.java:240`
+`SourceCompiler.isJavaxScriptSource()` — `org/h2/util/SourceCompiler.java:197`
+`SourceCompiler.setJavaSystemCompiler()` — `org/h2/util/SourceCompiler.java:119`
+`SourceCompiler.setSource()` — `org/h2/util/SourceCompiler.java:109`
+`Profiler.getInstrumentation()` — `org/h2/util/Profiler.java:116`
+`Profiler.getTop()` — `org/h2/util/Profiler.java:445`
+`Profiler.main()` — `org/h2/util/Profiler.java:127`
+`Profiler.premain()` — `org/h2/util/Profiler.java:107`
+`Profiler.run()` — `org/h2/util/Profiler.java:331`
+`Profiler.startCollecting()` — `org/h2/util/Profiler.java:305`
+`Profiler.stopCollecting()` — `org/h2/util/Profiler.java:317`
+`IOUtils.closeSilently()` — `org/h2/util/IOUtils.java:45`
+`IOUtils.copy()` — `org/h2/util/IOUtils.java:153`
+`IOUtils.copyAndClose()` — `org/h2/util/IOUtils.java:111`
+`IOUtils.copyAndCloseInput()` — `org/h2/util/IOUtils.java:133`
+`IOUtils.copyFiles()` — `org/h2/util/IOUtils.java:446`
+`IOUtils.getAsciiReader()` — `org/h2/util/IOUtils.java:407`
+`IOUtils.getBufferedWriter()` — `org/h2/util/IOUtils.java:395`
+`IOUtils.getInputStreamFromString()` — `org/h2/util/IOUtils.java:432`
+`IOUtils.getReader()` — `org/h2/util/IOUtils.java:382`
+`IOUtils.nameSeparatorsToNative()` — `org/h2/util/IOUtils.java:458`
+`IOUtils.readBytesAndClose()` — `org/h2/util/IOUtils.java:274`
+`IOUtils.readFully()` — `org/h2/util/IOUtils.java:326`
+`IOUtils.readStringAndClose()` — `org/h2/util/IOUtils.java:300`
+`IOUtils.skipFully()` — `org/h2/util/IOUtils.java:65`
+`IOUtils.trace()` — `org/h2/util/IOUtils.java:418`
+`TimeZoneProvider.getDefault()` — `org/h2/util/TimeZoneProvider.java:163`
+`TimeZoneProvider.getEpochSecondsFromLocal()` — `org/h2/util/TimeZoneProvider.java:209`
+`TimeZoneProvider.getId()` — `org/h2/util/TimeZoneProvider.java:216`
+`TimeZoneProvider.getShortId()` — `org/h2/util/TimeZoneProvider.java:226`
+`TimeZoneProvider.getTimeZoneOffsetLocal()` — `org/h2/util/TimeZoneProvider.java:198`
+`TimeZoneProvider.getTimeZoneOffsetUTC()` — `org/h2/util/TimeZoneProvider.java:186`
+`TimeZoneProvider.hasFixedOffset()` — `org/h2/util/TimeZoneProvider.java:235`
+`TimeZoneProvider.ofId()` — `org/h2/util/TimeZoneProvider.java:63`
+`TimeZoneProvider.ofOffset()` — `org/h2/util/TimeZoneProvider.java:44`
+`JSR310Utils.durationToValue()` — `org/h2/util/JSR310Utils.java:412`
+`JSR310Utils.instantToValue()` — `org/h2/util/JSR310Utils.java:286`
+`JSR310Utils.localDateTimeToValue()` — `org/h2/util/JSR310Utils.java:272`
+`JSR310Utils.localDateToValue()` — `org/h2/util/JSR310Utils.java:249`
+`JSR310Utils.localTimeToValue()` — `org/h2/util/JSR310Utils.java:261`
+`JSR310Utils.offsetDateTimeToValue()` — `org/h2/util/JSR310Utils.java:306`
+`JSR310Utils.offsetTimeToValue()` — `org/h2/util/JSR310Utils.java:338`
+`JSR310Utils.periodToValue()` — `org/h2/util/JSR310Utils.java:361`
+`JSR310Utils.valueToDuration()` — `org/h2/util/JSR310Utils.java:230`
+`JSR310Utils.valueToInstant()` — `org/h2/util/JSR310Utils.java:128`
+`JSR310Utils.valueToLocalDate()` — `org/h2/util/JSR310Utils.java:75`
+`JSR310Utils.valueToLocalDateTime()` — `org/h2/util/JSR310Utils.java:112`
+`JSR310Utils.valueToLocalTime()` — `org/h2/util/JSR310Utils.java:97`
+`JSR310Utils.valueToOffsetDateTime()` — `org/h2/util/JSR310Utils.java:155`
+`JSR310Utils.valueToOffsetTime()` — `org/h2/util/JSR310Utils.java:189`
+`JSR310Utils.valueToPeriod()` — `org/h2/util/JSR310Utils.java:204`
+`JSR310Utils.valueToZonedDateTime()` — `org/h2/util/JSR310Utils.java:172`
+`JSR310Utils.zonedDateTimeToValue()` — `org/h2/util/JSR310Utils.java:322`
+`NetUtils.closeSilently()` — `org/h2/util/NetUtils.java:243`
+`NetUtils.createLoopbackSocket()` — `org/h2/util/NetUtils.java:45`
+`NetUtils.createServerSocket()` — `org/h2/util/NetUtils.java:167`
+`NetUtils.createSocket()` — `org/h2/util/NetUtils.java:70`
+`NetUtils.getHostName()` — `org/h2/util/NetUtils.java:311`
+`NetUtils.getLocalAddress()` — `org/h2/util/NetUtils.java:260`
+`NetUtils.ipToShortForm()` — `org/h2/util/NetUtils.java:333`
+`NetUtils.isLocalAddress()` — `org/h2/util/NetUtils.java:220`
+`CacheLRU.clear()` — `org/h2/util/CacheLRU.java:99`
+`CacheLRU.find()` — `org/h2/util/CacheLRU.java:291`
+`CacheLRU.get()` — `org/h2/util/CacheLRU.java:300`
+`CacheLRU.getAllChanged()` — `org/h2/util/CacheLRU.java:341`
+`CacheLRU.getCache()` — `org/h2/util/CacheLRU.java:77`
+`CacheLRU.getMaxMemory()` — `org/h2/util/CacheLRU.java:366`
+`CacheLRU.getMemory()` — `org/h2/util/CacheLRU.java:371`
+`CacheLRU.put()` — `org/h2/util/CacheLRU.java:109`
+`CacheLRU.remove()` — `org/h2/util/CacheLRU.java:258`
+`CacheLRU.setMaxMemory()` — `org/h2/util/CacheLRU.java:357`
+`CacheLRU.update()` — `org/h2/util/CacheLRU.java:127`
+`ScriptReader.close()` — `org/h2/util/ScriptReader.java:80`
+`ScriptReader.isBlockRemark()` — `org/h2/util/ScriptReader.java:323`
+`ScriptReader.isInsideRemark()` — `org/h2/util/ScriptReader.java:313`
+`ScriptReader.readStatement()` — `org/h2/util/ScriptReader.java:94`
+`ScriptReader.setSkipRemarks()` — `org/h2/util/ScriptReader.java:332`
+`LegacyDateTimeUtils.dateValueFromLocalMillis()` — `org/h2/util/LegacyDateTimeUtils.java:127`
+`LegacyDateTimeUtils.fromDate()` — `org/h2/util/LegacyDateTimeUtils.java:58`
+`LegacyDateTimeUtils.fromTime()` — `org/h2/util/LegacyDateTimeUtils.java:75`
+`LegacyDateTimeUtils.fromTimestamp()` — `org/h2/util/LegacyDateTimeUtils.java:92`
+`LegacyDateTimeUtils.getMillis()` — `org/h2/util/LegacyDateTimeUtils.java:230`
+`LegacyDateTimeUtils.getTimeZoneOffsetMillis()` — `org/h2/util/LegacyDateTimeUtils.java:243`
+`LegacyDateTimeUtils.legacyClassToType()` — `org/h2/util/LegacyDateTimeUtils.java:316`
+`LegacyDateTimeUtils.legacyObjectToValue()` — `org/h2/util/LegacyDateTimeUtils.java:262`
+`LegacyDateTimeUtils.nanosFromLocalMillis()` — `org/h2/util/LegacyDateTimeUtils.java:144`
+`LegacyDateTimeUtils.toDate()` — `org/h2/util/LegacyDateTimeUtils.java:160`
+`LegacyDateTimeUtils.toTime()` — `org/h2/util/LegacyDateTimeUtils.java:173`
+`LegacyDateTimeUtils.toTimestamp()` — `org/h2/util/LegacyDateTimeUtils.java:194`
+`LegacyDateTimeUtils.valueToLegacyType()` — `org/h2/util/LegacyDateTimeUtils.java:290`
+`MathUtils.convertIntToShort()` — `org/h2/util/MathUtils.java:255`
+`MathUtils.convertLongToInt()` — `org/h2/util/MathUtils.java:237`
+`MathUtils.generateAlternativeSeed()` — `org/h2/util/MathUtils.java:130`
+`MathUtils.nextPowerOf2()` — `org/h2/util/MathUtils.java:221`
+`MathUtils.randomBytes()` — `org/h2/util/MathUtils.java:279`
+`MathUtils.randomInt()` — `org/h2/util/MathUtils.java:305`
+`MathUtils.roundUpInt()` — `org/h2/util/MathUtils.java:46`
+`MathUtils.roundUpLong()` — `org/h2/util/MathUtils.java:60`
+`MathUtils.secureRandomBytes()` — `org/h2/util/MathUtils.java:289`
+`MathUtils.secureRandomInt()` — `org/h2/util/MathUtils.java:316`
+`MathUtils.secureRandomLong()` — `org/h2/util/MathUtils.java:270`
+`OsgiDataSourceFactory.createConnectionPoolDataSource()`
+`org/h2/util/OsgiDataSourceFactory.java:85`
+`OsgiDataSourceFactory.createDataSource()` — `org/h2/util/OsgiDataSourceFactory.java:55`
+`OsgiDataSourceFactory.createDriver()` — `org/h2/util/OsgiDataSourceFactory.java:144`
+`OsgiDataSourceFactory.createXADataSource()` — `org/h2/util/OsgiDataSourceFactory.java:115`
+`AbbaLockingDetector.reset()` — `org/h2/util/AbbaLockingDetector.java:55`
+`AbbaLockingDetector.run()` — `org/h2/util/AbbaLockingDetector.java:79`
+`AbbaLockingDetector.startCollecting()` — `org/h2/util/AbbaLockingDetector.java:45`
+`AbbaLockingDetector.stopCollecting()` — `org/h2/util/AbbaLockingDetector.java:65`
+`ThreadDeadlockDetector.dumpAllThreadsAndLocks()` — `org/h2/util/ThreadDeadlockDetector.java:77`
+`ThreadDeadlockDetector.init()` — `org/h2/util/ThreadDeadlockDetector.java:53`
+`MemoryEstimator.estimateMemory()` — `org/h2/util/MemoryEstimator.java:61`
+`MemoryEstimator.samplingPct()` — `org/h2/util/MemoryEstimator.java:144`
+`Permutations.create()` — `org/h2/util/Permutations.java:66`
+`Permutations.next()` — `org/h2/util/Permutations.java:162`
+`SortedProperties.fromLines()` — `org/h2/util/SortedProperties.java:161`
+`SortedProperties.getBooleanProperty()` — `org/h2/util/SortedProperties.java:53`
+`SortedProperties.getIntProperty()` — `org/h2/util/SortedProperties.java:71`
+`SortedProperties.getStringProperty()` — `org/h2/util/SortedProperties.java:89`
+`SortedProperties.keys()` — `org/h2/util/SortedProperties.java:36`
+`SortedProperties.loadProperties()` — `org/h2/util/SortedProperties.java:100`
+`SortedProperties.store()` — `org/h2/util/SortedProperties.java:117`
+`SortedProperties.toLines()` — `org/h2/util/SortedProperties.java:147`
+`IntArray.add()` — `org/h2/util/IntArray.java:50`
+`IntArray.ensureCapacity()` — `org/h2/util/IntArray.java:89`
+`IntArray.equals()` — `org/h2/util/IntArray.java:97`
+`IntArray.get()` — `org/h2/util/IntArray.java:63`
+`IntArray.hashCode()` — `org/h2/util/IntArray.java:114`
+`IntArray.remove()` — `org/h2/util/IntArray.java:75`
+`IntArray.removeRange()` — `org/h2/util/IntArray.java:162`
+`IntArray.size()` — `org/h2/util/IntArray.java:131`
+`IntArray.toArray()` — `org/h2/util/IntArray.java:140`
+`IntArray.toString()` — `org/h2/util/IntArray.java:145`
+`Tool.isOption()` — `org/h2/util/Tool.java:139`
+`Tool.runTool()` — `org/h2/util/Tool.java:46`
+`Tool.setOut()` — `org/h2/util/Tool.java:36`
+`TempFileDeleter.addFile()` — `org/h2/util/TempFileDeleter.java:42`
+`TempFileDeleter.deleteAll()` — `org/h2/util/TempFileDeleter.java:97`
+`TempFileDeleter.deleteFile()` — `org/h2/util/TempFileDeleter.java:61`
+`TempFileDeleter.deleteUnused()` — `org/h2/util/TempFileDeleter.java:107`
+`TempFileDeleter.getInstance()` — `org/h2/util/TempFileDeleter.java:30`
+`TempFileDeleter.stopAutoDelete()` — `org/h2/util/TempFileDeleter.java:121`
+`CacheTQ.clear()` — `org/h2/util/CacheTQ.java:38`
+`CacheTQ.find()` — `org/h2/util/CacheTQ.java:46`
+`CacheTQ.get()` — `org/h2/util/CacheTQ.java:55`
+`CacheTQ.getAllChanged()` — `org/h2/util/CacheTQ.java:76`
+`CacheTQ.getMaxMemory()` — `org/h2/util/CacheTQ.java:86`
+`CacheTQ.getMemory()` — `org/h2/util/CacheTQ.java:91`
+`CacheTQ.put()` — `org/h2/util/CacheTQ.java:96`
+`CacheTQ.remove()` — `org/h2/util/CacheTQ.java:108`
+`CacheTQ.setMaxMemory()` — `org/h2/util/CacheTQ.java:118`
+`CacheTQ.update()` — `org/h2/util/CacheTQ.java:126`
+`Task.call()` — `org/h2/util/Task.java:39`
+`Task.execute()` — `org/h2/util/Task.java:56`
+`Task.get()` — `org/h2/util/Task.java:80`
+`Task.getException()` — `org/h2/util/Task.java:102`
+`Task.isFinished()` — `org/h2/util/Task.java:93`
+`Task.join()` — `org/h2/util/Task.java:114`
+`Task.run()` — `org/h2/util/Task.java:42`
+`AbbaDetector.begin()` — `org/h2/util/AbbaDetector.java:43`
+`ByteStack.isEmpty()` — `org/h2/util/ByteStack.java:98`
+`ByteStack.peek()` — `org/h2/util/ByteStack.java:85`
+`ByteStack.poll()` — `org/h2/util/ByteStack.java:69`
+`ByteStack.pop()` — `org/h2/util/ByteStack.java:53`
+`ByteStack.push()` — `org/h2/util/ByteStack.java:36`
+`ByteStack.size()` — `org/h2/util/ByteStack.java:107`
+`CloseWatcher.getCloseable()` — `org/h2/util/CloseWatcher.java:113`
+`CloseWatcher.getOpenStackTrace()` — `org/h2/util/CloseWatcher.java:109`
+`CloseWatcher.pollUnclosed()` — `org/h2/util/CloseWatcher.java:57`
+`CloseWatcher.register()` — `org/h2/util/CloseWatcher.java:82`
+`CloseWatcher.unregister()` — `org/h2/util/CloseWatcher.java:99`
+`SoftValuesHashMap.clear()` — `org/h2/util/SoftValuesHashMap.java:85`
+`SoftValuesHashMap.entrySet()` — `org/h2/util/SoftValuesHashMap.java:91`
+`SoftValuesHashMap.get()` — `org/h2/util/SoftValuesHashMap.java:47`
+`SoftValuesHashMap.put()` — `org/h2/util/SoftValuesHashMap.java:65`
+`SoftValuesHashMap.remove()` — `org/h2/util/SoftValuesHashMap.java:78`
+`NetworkConnectionInfo.getClient()` — `org/h2/util/NetworkConnectionInfo.java:100`
+`NetworkConnectionInfo.getClientAddr()` — `org/h2/util/NetworkConnectionInfo.java:73`
+`NetworkConnectionInfo.getClientInfo()` — `org/h2/util/NetworkConnectionInfo.java:91`
+`NetworkConnectionInfo.getClientPort()` — `org/h2/util/NetworkConnectionInfo.java:82`
+`NetworkConnectionInfo.getServer()` — `org/h2/util/NetworkConnectionInfo.java:64`
+`Cache.clear()` — `org/h2/util/Cache.java:25`
+`Cache.find()` — `org/h2/util/Cache.java:69`
+`Cache.get()` — `org/h2/util/Cache.java:34`
+`Cache.getAllChanged()` — `org/h2/util/Cache.java:20`
+`Cache.getMaxMemory()` — `org/h2/util/Cache.java:83`
+`Cache.getMemory()` — `org/h2/util/Cache.java:90`
+`Cache.put()` — `org/h2/util/Cache.java:42`
+`Cache.remove()` — `org/h2/util/Cache.java:60`
+`Cache.setMaxMemory()` — `org/h2/util/Cache.java:76`
+`Cache.update()` — `org/h2/util/Cache.java:52`
+`MemoryUnmapper.unmap()` — `org/h2/util/MemoryUnmapper.java:65`
+`Bits.uuidToBytes()` — `org/h2/util/Bits.java:70`
+`SmallMap.addObject()` — `org/h2/util/SmallMap.java:42`
+`SmallMap.freeObject()` — `org/h2/util/SmallMap.java:60`
+`SmallMap.getObject()` — `org/h2/util/SmallMap.java:77`
+`CacheObject.canRemove()` — `org/h2/util/CacheObject.java:41`
+`CacheObject.compareTo()` — `org/h2/util/CacheObject.java:76`
+`CacheObject.getMemory()` — `org/h2/util/CacheObject.java:48`
+`CacheObject.getPos()` — `org/h2/util/CacheObject.java:57`
+`CacheObject.isChanged()` — `org/h2/util/CacheObject.java:67`
+`CacheObject.isStream()` — `org/h2/util/CacheObject.java:80`
+`CacheObject.setChanged()` — `org/h2/util/CacheObject.java:71`
+`CacheObject.setPos()` — `org/h2/util/CacheObject.java:50`
+`SimpleColumnInfo.equals()` — `org/h2/util/SimpleColumnInfo.java:65`
+`SimpleColumnInfo.hashCode()` — `org/h2/util/SimpleColumnInfo.java:77`
+`HasSQL.getSQL()` — `org/h2/util/HasSQL.java:61`
+`HasSQL.getTraceSQL()` — `org/h2/util/HasSQL.java:49`
+`Utils10.getTcpQuickack()` — `org/h2/util/Utils10.java:31`
+`Utils10.setTcpQuickack()` — `org/h2/util/Utils10.java:44`
+`DbDriverActivator.start()` — `org/h2/util/DbDriverActivator.java:28`
+`DbDriverActivator.stop()` — `org/h2/util/DbDriverActivator.java:48`
+`SmallLRUCache.newInstance()` — `org/h2/util/SmallLRUCache.java:35`
+`SmallLRUCache.setMaxSize()` — `org/h2/util/SmallLRUCache.java:39`
+`DebuggingThreadLocal.get()` — `org/h2/util/DebuggingThreadLocal.java:32`
+`DebuggingThreadLocal.getSnapshotOfAllThreads()` — `org/h2/util/DebuggingThreadLocal.java:41`
+`DebuggingThreadLocal.remove()` — `org/h2/util/DebuggingThreadLocal.java:28`
+`DebuggingThreadLocal.set()` — `org/h2/util/DebuggingThreadLocal.java:21`
+`Utils21.newVirtualThread()` — `org/h2/util/Utils21.java:31`
+`CacheWriter.flushLog()` — `org/h2/util/CacheWriter.java:29`
+`CacheWriter.getTrace()` — `org/h2/util/CacheWriter.java:36`
+`CacheWriter.writeBack()` — `org/h2/util/CacheWriter.java:21`
+`CacheHead.canRemove()` — `org/h2/util/CacheHead.java:14`
+`CacheHead.getMemory()` — `org/h2/util/CacheHead.java:19`
+`EWKTUtils.ewkb2ewkt()` — `org/h2/util/geometry/EWKTUtils.java:523`
+`EWKTUtils.ewkt2ewkb()` — `org/h2/util/geometry/EWKTUtils.java:549`
+`EWKTUtils.formatGeometryTypeAndDimensionSystem()` — `org/h2/util/geometry/EWKTUtils.java:636`
+`EWKTUtils.getDimensionSystem()` — `org/h2/util/geometry/EWKTUtils.java:878`
+`EWKTUtils.parseDimensionSystem()` — `org/h2/util/geometry/EWKTUtils.java:616`
+`EWKTUtils.parseEWKT()` — `org/h2/util/geometry/EWKTUtils.java:577`
+`EWKTUtils.parseGeometryType()` — `org/h2/util/geometry/EWKTUtils.java:591`
+`EWKBUtils.envelope2wkb()` — `org/h2/util/geometry/EWKBUtils.java:525`
+`EWKBUtils.ewkb2ewkb()` — `org/h2/util/geometry/EWKBUtils.java:271`
+`EWKBUtils.getDimensionSystem()` — `org/h2/util/geometry/EWKBUtils.java:502`
+`EWKBUtils.parseEWKB()` — `org/h2/util/geometry/EWKBUtils.java:301`
+`EWKBUtils.type2dimensionSystem()` — `org/h2/util/geometry/EWKBUtils.java:316`
+`JTSUtils.ewkb2geometry()` — `org/h2/util/geometry/JTSUtils.java:237`
+`JTSUtils.geometry2ewkb()` — `org/h2/util/geometry/JTSUtils.java:263`
+`JTSUtils.getDimensionSystem()` — `org/h2/util/geometry/JTSUtils.java:436`
+`JTSUtils.parseGeometry()` — `org/h2/util/geometry/JTSUtils.java:292`
+`GeometryUtils.getEnvelope()` — `org/h2/util/geometry/GeometryUtils.java:390`
+`GeometryUtils.intersects()` — `org/h2/util/geometry/GeometryUtils.java:405`
+`GeometryUtils.union()` — `org/h2/util/geometry/GeometryUtils.java:423`
+`GeoJsonUtils.ewkbToGeoJson()` — `org/h2/util/geometry/GeoJsonUtils.java:225`
+`GeoJsonUtils.geoJsonToEwkb()` — `org/h2/util/geometry/GeoJsonUtils.java:243`
+`FileLock.getFileLockMethod()` — `org/h2/store/FileLock.java:458`
+`FileLock.getUniqueId()` — `org/h2/store/FileLock.java:472`
+`FileLock.load()` — `org/h2/store/FileLock.java:262`
+`FileLock.lock()` — `org/h2/store/FileLock.java:103`
+`FileLock.run()` — `org/h2/store/FileLock.java:477`
+`FileLock.save()` — `org/h2/store/FileLock.java:184`
+`FileLock.setProperty()` — `org/h2/store/FileLock.java:171`
+`FileLock.unlock()` — `org/h2/store/FileLock.java:126`
+`FileStore.autoDelete()` — `org/h2/store/FileStore.java:429`
+`FileStore.close()` — `org/h2/store/FileStore.java:221`
+`FileStore.closeAndDeleteSilently()` — `org/h2/store/FileStore.java:249`
+`FileStore.closeFile()` — `org/h2/store/FileStore.java:447`
+`FileStore.closeSilently()` — `org/h2/store/FileStore.java:238`
+`FileStore.getFilePointer()` — `org/h2/store/FileStore.java:400`
+`FileStore.init()` — `org/h2/store/FileStore.java:185`
+`FileStore.length()` — `org/h2/store/FileStore.java:373`
+`FileStore.open()` — `org/h2/store/FileStore.java:103`
+`FileStore.openFile()` — `org/h2/store/FileStore.java:470`
+`FileStore.readFully()` — `org/h2/store/FileStore.java:275`
+`FileStore.readFullyDirect()` — `org/h2/store/FileStore.java:264`
+`FileStore.releaseLock()` — `org/h2/store/FileStore.java:501`
+`FileStore.seek()` — `org/h2/store/FileStore.java:293`
+`FileStore.setCheckedWriting()` — `org/h2/store/FileStore.java:165`
+`FileStore.setLength()` — `org/h2/store/FileStore.java:346`
+`FileStore.stopAutoDelete()` — `org/h2/store/FileStore.java:438`
+`FileStore.sync()` — `org/h2/store/FileStore.java:417`
+`FileStore.tryLock()` — `org/h2/store/FileStore.java:488`
+`FileStore.write()` — `org/h2/store/FileStore.java:325`
+`Data.checkCapacity()` — `org/h2/store/Data.java:171`
+`Data.copyString()` — `org/h2/store/Data.java:204`
+`Data.create()` — `org/h2/store/Data.java:92`
+`Data.fillAligned()` — `org/h2/store/Data.java:188`
+`Data.getBytes()` — `org/h2/store/Data.java:111`
+`Data.length()` — `org/h2/store/Data.java:102`
+`Data.read()` — `org/h2/store/Data.java:142`
+`Data.readByte()` — `org/h2/store/Data.java:161`
+`Data.readInt()` — `org/h2/store/Data.java:61`
+`Data.reset()` — `org/h2/store/Data.java:118`
+`Data.setPos()` — `org/h2/store/Data.java:152`
+`Data.write()` — `org/h2/store/Data.java:129`
+`Data.writeInt()` — `org/h2/store/Data.java:50`
+`RecoverTester.init()` — `org/h2/store/RecoverTester.java:50`
+`RecoverTester.log()` — `org/h2/store/RecoverTester.java:58`
+`RecoverTester.setTestEvery()` — `org/h2/store/RecoverTester.java:172`
+`FileStoreInputStream.available()` — `org/h2/store/FileStoreInputStream.java:48`
+`FileStoreInputStream.close()` — `org/h2/store/FileStoreInputStream.java:132`
+`FileStoreInputStream.read()` — `org/h2/store/FileStoreInputStream.java:53`
+`DataReader.close()` — `org/h2/store/DataReader.java:93`
+`DataReader.read()` — `org/h2/store/DataReader.java:98`
+`DataReader.readByte()` — `org/h2/store/DataReader.java:36`
+`DataReader.readVarInt()` — `org/h2/store/DataReader.java:50`
+`FileLister.getDatabaseFiles()` — `org/h2/store/FileLister.java:95`
+`FileLister.getDir()` — `org/h2/store/FileLister.java:78`
+`FileLister.tryUnlockDatabase()` — `org/h2/store/FileLister.java:37`
+`CountingReaderInputStream.close()` — `org/h2/store/CountingReaderInputStream.java:108`
+`CountingReaderInputStream.getLength()` — `org/h2/store/CountingReaderInputStream.java:103`
+`CountingReaderInputStream.read()` — `org/h2/store/CountingReaderInputStream.java:44`
+`DataHandler.checkPowerOff()` — `org/h2/store/DataHandler.java:42`
+`DataHandler.checkWritingAllowed()` — `org/h2/store/DataHandler.java:49`
+`DataHandler.getCompareMode()` — `org/h2/store/DataHandler.java:104`
+`DataHandler.getDatabasePath()` — `org/h2/store/DataHandler.java:24`
+`DataHandler.getLobFileListCache()` — `org/h2/store/DataHandler.java:77`
+`DataHandler.getLobStorage()` — `org/h2/store/DataHandler.java:84`
+`DataHandler.getLobSyncObject()` — `org/h2/store/DataHandler.java:70`
+`DataHandler.getMaxLengthInplaceLob()` — `org/h2/store/DataHandler.java:56`
+`DataHandler.getTempFileDeleter()` — `org/h2/store/DataHandler.java:63`
+`DataHandler.openFile()` — `org/h2/store/DataHandler.java:34`
+`DataHandler.readLob()` — `org/h2/store/DataHandler.java:97`
+`RangeReader.close()` — `org/h2/store/RangeReader.java:100`
+`RangeReader.mark()` — `org/h2/store/RangeReader.java:90`
+`RangeReader.markSupported()` — `org/h2/store/RangeReader.java:85`
+`RangeReader.read()` — `org/h2/store/RangeReader.java:40`
+`RangeReader.ready()` — `org/h2/store/RangeReader.java:77`
+`RangeReader.reset()` — `org/h2/store/RangeReader.java:95`
+`RangeReader.skip()` — `org/h2/store/RangeReader.java:67`
+`RangeInputStream.available()` — `org/h2/store/RangeInputStream.java:76`
+`RangeInputStream.close()` — `org/h2/store/RangeInputStream.java:85`
+`RangeInputStream.mark()` — `org/h2/store/RangeInputStream.java:90`
+`RangeInputStream.markSupported()` — `org/h2/store/RangeInputStream.java:99`
+`RangeInputStream.read()` — `org/h2/store/RangeInputStream.java:39`
+`RangeInputStream.reset()` — `org/h2/store/RangeInputStream.java:94`
+`RangeInputStream.skip()` — `org/h2/store/RangeInputStream.java:66`
+`LobStorageFrontend.copyLob()` — `org/h2/store/LobStorageFrontend.java:68`
+`LobStorageFrontend.createBlob()` — `org/h2/store/LobStorageFrontend.java:78`
+`LobStorageFrontend.createClob()` — `org/h2/store/LobStorageFrontend.java:93`
+`LobStorageFrontend.getInputStream()` — `org/h2/store/LobStorageFrontend.java:49`
+`LobStorageFrontend.isReadOnly()` — `org/h2/store/LobStorageFrontend.java:63`
+`LobStorageFrontend.removeAllForTable()` — `org/h2/store/LobStorageFrontend.java:73`
+`LobStorageFrontend.removeLob()` — `org/h2/store/LobStorageFrontend.java:44`
+`LobStorageInterface.close()` — `org/h2/store/LobStorageInterface.java:93`
+`LobStorageInterface.copyLob()` — `org/h2/store/LobStorageInterface.java:46`
+`LobStorageInterface.createBlob()` — `org/h2/store/LobStorageInterface.java:37`
+`LobStorageInterface.createClob()` — `org/h2/store/LobStorageInterface.java:28`
+`LobStorageInterface.getInputStream()` — `org/h2/store/LobStorageInterface.java:56`
+`LobStorageInterface.isReadOnly()` — `org/h2/store/LobStorageInterface.java:88`
+`LobStorageInterface.removeAllForTable()` — `org/h2/store/LobStorageInterface.java:81`
+`LobStorageInterface.removeLob()` — `org/h2/store/LobStorageInterface.java:74`
+`FileStoreOutputStream.close()` — `org/h2/store/FileStoreOutputStream.java:74`
+`FileStoreOutputStream.write()` — `org/h2/store/FileStoreOutputStream.java:37`
+`InDoubtTransaction.getState()` — `org/h2/store/InDoubtTransaction.java:44`
+`InDoubtTransaction.getStateDescription()` — `org/h2/store/InDoubtTransaction.java:51`
+`InDoubtTransaction.getTransactionName()` — `org/h2/store/InDoubtTransaction.java:70`
+`InDoubtTransaction.setState()` — `org/h2/store/InDoubtTransaction.java:37`
+`LobStorageRemoteInputStream.read()` — `org/h2/store/LobStorageRemoteInputStream.java:41`
+`JSONBytesSource.normalize()` — `org/h2/util/json/JSONBytesSource.java:91`
+`JSONBytesSource.parse()` — `org/h2/util/json/JSONBytesSource.java:28`
+`JSONBytesSource.toString()` — `org/h2/util/json/JSONBytesSource.java:254`
+`JSONByteArrayTarget.encodeString()` — `org/h2/util/json/JSONByteArrayTarget.java:46`
+`JSONByteArrayTarget.endArray()` — `org/h2/util/json/JSONByteArrayTarget.java:156`
+`JSONByteArrayTarget.endObject()` — `org/h2/util/json/JSONByteArrayTarget.java:139`
+`JSONByteArrayTarget.getResult()` — `org/h2/util/json/JSONByteArrayTarget.java:246`
+`JSONByteArrayTarget.isPropertyExpected()` — `org/h2/util/json/JSONByteArrayTarget.java:236`
+`JSONByteArrayTarget.isValueSeparatorExpected()` — `org/h2/util/json/JSONByteArrayTarget.java:241`
+`JSONByteArrayTarget.member()` — `org/h2/util/json/JSONByteArrayTarget.java:165`
+`JSONByteArrayTarget.startArray()` — `org/h2/util/json/JSONByteArrayTarget.java:148`
+`JSONByteArrayTarget.startObject()` — `org/h2/util/json/JSONByteArrayTarget.java:131`
+`JSONByteArrayTarget.valueFalse()` — `org/h2/util/json/JSONByteArrayTarget.java:182`
+`JSONByteArrayTarget.valueNull()` — `org/h2/util/json/JSONByteArrayTarget.java:175`
+`JSONByteArrayTarget.valueNumber()` — `org/h2/util/json/JSONByteArrayTarget.java:196`
+`JSONByteArrayTarget.valueString()` — `org/h2/util/json/JSONByteArrayTarget.java:211`
+`JSONByteArrayTarget.valueTrue()` — `org/h2/util/json/JSONByteArrayTarget.java:189`
+`JSONStringTarget.encodeString()` — `org/h2/util/json/JSONStringTarget.java:44`
+`JSONStringTarget.endArray()` — `org/h2/util/json/JSONStringTarget.java:152`
+`JSONStringTarget.endObject()` — `org/h2/util/json/JSONStringTarget.java:135`
+`JSONStringTarget.getResult()` — `org/h2/util/json/JSONStringTarget.java:240`
+`JSONStringTarget.isPropertyExpected()` — `org/h2/util/json/JSONStringTarget.java:230`
+`JSONStringTarget.isValueSeparatorExpected()` — `org/h2/util/json/JSONStringTarget.java:235`
+`JSONStringTarget.member()` — `org/h2/util/json/JSONStringTarget.java:161`
+`JSONStringTarget.startArray()` — `org/h2/util/json/JSONStringTarget.java:144`
+`JSONStringTarget.startObject()` — `org/h2/util/json/JSONStringTarget.java:127`
+`JSONStringTarget.valueFalse()` — `org/h2/util/json/JSONStringTarget.java:178`
+`JSONStringTarget.valueNull()` — `org/h2/util/json/JSONStringTarget.java:171`
+`JSONStringTarget.valueNumber()` — `org/h2/util/json/JSONStringTarget.java:192`
+`JSONStringTarget.valueString()` — `org/h2/util/json/JSONStringTarget.java:205`
+`JSONStringTarget.valueTrue()` — `org/h2/util/json/JSONStringTarget.java:185`
+`JSONStringSource.normalize()` — `org/h2/util/json/JSONStringSource.java:40`
+`JSONStringSource.parse()` — `org/h2/util/json/JSONStringSource.java:28`
+`JSONStringSource.toString()` — `org/h2/util/json/JSONStringSource.java:157`
+`JSONValidationTargetWithUniqueKeys.endArray()`
+`org/h2/util/json/JSONValidationTargetWithUniqueKeys.java:66`
+`JSONValidationTargetWithUniqueKeys.endObject()`
+`org/h2/util/json/JSONValidationTargetWithUniqueKeys.java:46`
+`JSONValidationTargetWithUniqueKeys.getResult()`
+`org/h2/util/json/JSONValidationTargetWithUniqueKeys.java:150`
+`JSONValidationTargetWithUniqueKeys.isPropertyExpected()`
+`org/h2/util/json/JSONValidationTargetWithUniqueKeys.java:140`
+`JSONValidationTargetWithUniqueKeys.isValueSeparatorExpected()`
+`org/h2/util/json/JSONValidationTargetWithUniqueKeys.java:145`
+`JSONValidationTargetWithUniqueKeys.member()`
+`org/h2/util/json/JSONValidationTargetWithUniqueKeys.java:75`
+`JSONValidationTargetWithUniqueKeys.startArray()`
+`org/h2/util/json/JSONValidationTargetWithUniqueKeys.java:58`
+`JSONValidationTargetWithUniqueKeys.startObject()`
+`org/h2/util/json/JSONValidationTargetWithUniqueKeys.java:38`
+`JSONValidationTargetWithUniqueKeys.valueFalse()`
+`org/h2/util/json/JSONValidationTargetWithUniqueKeys.java:90`
+`JSONValidationTargetWithUniqueKeys.valueNull()`
+`org/h2/util/json/JSONValidationTargetWithUniqueKeys.java:84`
+`JSONValidationTargetWithUniqueKeys.valueNumber()`
+`org/h2/util/json/JSONValidationTargetWithUniqueKeys.java:102`
+`JSONValidationTargetWithUniqueKeys.valueString()`
+`org/h2/util/json/JSONValidationTargetWithUniqueKeys.java:108`
+`JSONValidationTargetWithUniqueKeys.valueTrue()`
+`org/h2/util/json/JSONValidationTargetWithUniqueKeys.java:96`
+`JSONValueTarget.endArray()` — `org/h2/util/json/JSONValueTarget.java:64`
+`JSONValueTarget.endObject()` — `org/h2/util/json/JSONValueTarget.java:43`
+`JSONValueTarget.getResult()` — `org/h2/util/json/JSONValueTarget.java:148`
+`JSONValueTarget.isPropertyExpected()` — `org/h2/util/json/JSONValueTarget.java:138`
+`JSONValueTarget.isValueSeparatorExpected()` — `org/h2/util/json/JSONValueTarget.java:143`
+`JSONValueTarget.member()` — `org/h2/util/json/JSONValueTarget.java:74`
+`JSONValueTarget.startArray()` — `org/h2/util/json/JSONValueTarget.java:56`
+`JSONValueTarget.startObject()` — `org/h2/util/json/JSONValueTarget.java:35`
+`JSONValueTarget.valueFalse()` — `org/h2/util/json/JSONValueTarget.java:89`
+`JSONValueTarget.valueNull()` — `org/h2/util/json/JSONValueTarget.java:83`
+`JSONValueTarget.valueNumber()` — `org/h2/util/json/JSONValueTarget.java:101`
+`JSONValueTarget.valueString()` — `org/h2/util/json/JSONValueTarget.java:107`
+`JSONValueTarget.valueTrue()` — `org/h2/util/json/JSONValueTarget.java:95`
+`JSONValidationTargetWithoutUniqueKeys.endArray()`
+`org/h2/util/json/JSONValidationTargetWithoutUniqueKeys.java:59`
+`JSONValidationTargetWithoutUniqueKeys.endObject()`
+`org/h2/util/json/JSONValidationTargetWithoutUniqueKeys.java:44`
+`JSONValidationTargetWithoutUniqueKeys.getResult()`
+`org/h2/util/json/JSONValidationTargetWithoutUniqueKeys.java:136`
+`JSONValidationTargetWithoutUniqueKeys.isPropertyExpected()`
+`org/h2/util/json/JSONValidationTargetWithoutUniqueKeys.java:126`
+`JSONValidationTargetWithoutUniqueKeys.isValueSeparatorExpected()`
+`org/h2/util/json/JSONValidationTargetWithoutUniqueKeys.java:131`
+`JSONValidationTargetWithoutUniqueKeys.member()`
+`org/h2/util/json/JSONValidationTargetWithoutUniqueKeys.java:67`
+`JSONValidationTargetWithoutUniqueKeys.startArray()`
+`org/h2/util/json/JSONValidationTargetWithoutUniqueKeys.java:52`
+`JSONValidationTargetWithoutUniqueKeys.startObject()`
+`org/h2/util/json/JSONValidationTargetWithoutUniqueKeys.java:37`
+`JSONValidationTargetWithoutUniqueKeys.valueFalse()`
+`org/h2/util/json/JSONValidationTargetWithoutUniqueKeys.java:82`
+`JSONValidationTargetWithoutUniqueKeys.valueNull()`
+`org/h2/util/json/JSONValidationTargetWithoutUniqueKeys.java:76`
+`JSONValidationTargetWithoutUniqueKeys.valueNumber()`
+`org/h2/util/json/JSONValidationTargetWithoutUniqueKeys.java:94`
+`JSONValidationTargetWithoutUniqueKeys.valueString()`
+`org/h2/util/json/JSONValidationTargetWithoutUniqueKeys.java:100`
+`JSONValidationTargetWithoutUniqueKeys.valueTrue()`
+`org/h2/util/json/JSONValidationTargetWithoutUniqueKeys.java:88`
+`JSONTarget.endArray()` — `org/h2/util/json/JSONTarget.java:36`
+`JSONTarget.endObject()` — `org/h2/util/json/JSONTarget.java:26`
+`JSONTarget.getResult()` — `org/h2/util/json/JSONTarget.java:103`
+`JSONTarget.isPropertyExpected()` — `org/h2/util/json/JSONTarget.java:89`
+`JSONTarget.isValueSeparatorExpected()` — `org/h2/util/json/JSONTarget.java:96`
+`JSONTarget.member()` — `org/h2/util/json/JSONTarget.java:44`
+`JSONTarget.startArray()` — `org/h2/util/json/JSONTarget.java:31`
+`JSONTarget.startObject()` — `org/h2/util/json/JSONTarget.java:21`
+`JSONTarget.valueFalse()` — `org/h2/util/json/JSONTarget.java:58`
+`JSONTarget.valueNull()` — `org/h2/util/json/JSONTarget.java:51`
+`JSONTarget.valueNumber()` — `org/h2/util/json/JSONTarget.java:73`
+`JSONTarget.valueString()` — `org/h2/util/json/JSONTarget.java:81`
+`JSONTarget.valueTrue()` — `org/h2/util/json/JSONTarget.java:65`
+`JsonConstructorUtils.jsonArrayAppend()` — `org/h2/util/json/JsonConstructorUtils.java:91`
+`JsonConstructorUtils.jsonObjectAppend()` — `org/h2/util/json/JsonConstructorUtils.java:44`
+`JsonConstructorUtils.jsonObjectFinish()` — `org/h2/util/json/JsonConstructorUtils.java:66`
+`JSONArray.addTo()` — `org/h2/util/json/JSONArray.java:33`
+`JSONArray.getArray()` — `org/h2/util/json/JSONArray.java:55`
+`JSONArray.getElement()` — `org/h2/util/json/JSONArray.java:87`
+`JSONArray.length()` — `org/h2/util/json/JSONArray.java:46`
+`JSONObject.addTo()` — `org/h2/util/json/JSONObject.java:33`
+`JSONObject.getFirst()` — `org/h2/util/json/JSONObject.java:60`
+`JSONObject.getMembers()` — `org/h2/util/json/JSONObject.java:48`
+`JSONItemType.includes()` — `org/h2/util/json/JSONItemType.java:41`
+`JSONBoolean.addTo()` — `org/h2/util/json/JSONBoolean.java:30`
+`JSONBoolean.getBoolean()` — `org/h2/util/json/JSONBoolean.java:43`
+`JSONNumber.addTo()` — `org/h2/util/json/JSONNumber.java:22`
+`JSONNumber.getBigDecimal()` — `org/h2/util/json/JSONNumber.java:31`
+`JSONString.addTo()` — `org/h2/util/json/JSONString.java:20`
+`JSONString.getString()` — `org/h2/util/json/JSONString.java:29`
+`JSONValue.addTo()` — `org/h2/util/json/JSONValue.java:22`
+`JSONValue.toString()` — `org/h2/util/json/JSONValue.java:25`
+`JSONNull.addTo()` — `org/h2/util/json/JSONNull.java:22`
+`JSONValidationTarget.getResult()` — `org/h2/util/json/JSONValidationTarget.java:18`
+```
+
 ### 10.3.3 死锁解除
 **图 10-13: 追踪选定牺牲者后回滚与唤醒的先后**
 
@@ -33993,7 +36461,7 @@ ASCII 死锁链:
 当检测到死锁时，当前等待的 session 会抛出 `DbException.get(ErrorCode.DEADLOCK_1)`：
 
 ```java
-// MVTable.java:215-221
+// MVTable.java:228-234
             if (checkDeadlock) {
                 ArrayList<SessionLocal> sessions = checkDeadlock(session, null, null);
                 if (sessions != null) {
@@ -34004,6 +36472,32 @@ ASCII 死锁链:
 ```
 
 选为牺牲的 session 会释放它已持有的所有锁（通过异常传播，最终由上层事务管理代码回滚），使得线程死锁链得以解除。等待中的 session 可以继续执行。（如图 10-13 所示）
+
+
+可恢复的错误返回见机制事实表。`org.h2.util`（5 条）、`org.h2.util.geometry`（5 条）、`org.h2.store`（5 条）、`org.h2.util.json`（5 条）；其余 423 条不在表内。
+
+| 类型 | 抛出方式 | 触发点 | 源码坐标 |
+| --- | --- | --- | --- |
+| `NoSuchElementException` | `throw` | — | `org/h2/util/ByteStack.java:56` |
+| `IllegalArgumentException` | `throw` | — | `org/h2/util/geometry/EWKBUtils.java:161` |
+| `IOException` | 声明 `throws` | — | `org/h2/store/CountingReaderInputStream.java:44` |
+| `DbException` | `throw` | DATA_CONVERSION_ERROR_1 | `org/h2/util/json/JSONByteArrayTarget.java:94` |
+| `OutOfMemoryError` | `throw` | — | `org/h2/util/ByteStack.java:115` |
+| `IllegalArgumentException` | `throw` | — | `org/h2/util/geometry/EWKBUtils.java:166` |
+| `IOException` | 声明 `throws` | — | `org/h2/store/CountingReaderInputStream.java:54` |
+| `IllegalStateException` | `throw` | — | `org/h2/util/json/JSONByteArrayTarget.java:141` |
+| `IllegalArgumentException` | `throw` | — | `org/h2/util/CacheLRU.java:59` |
+| `IllegalArgumentException` | `throw` | — | `org/h2/util/geometry/EWKBUtils.java:305` |
+| `IOException` | 声明 `throws` | — | `org/h2/store/CountingReaderInputStream.java:61` |
+| `IllegalStateException` | `throw` | — | `org/h2/util/json/JSONByteArrayTarget.java:158` |
+| `IllegalStateException` | `throw` | This much cache memory is not supported: | `org/h2/util/CacheLRU.java:63` |
+| `IllegalArgumentException` | `throw` | — | `org/h2/util/geometry/EWKBUtils.java:355` |
+| `IOException` | 声明 `throws` | — | `org/h2/store/CountingReaderInputStream.java:68` |
+| `IllegalStateException` | `throw` | — | `org/h2/util/json/JSONByteArrayTarget.java:167` |
+| `DbException` | `throw` | getInvalidValueException | `org/h2/util/CacheLRU.java:90` |
+| `IllegalArgumentException` | `throw` | — | `org/h2/util/geometry/EWKBUtils.java:384` |
+| `IOException` | 声明 `throws` | — | `org/h2/store/CountingReaderInputStream.java:108` |
+| `IllegalStateException` | `throw` | — | `org/h2/util/json/JSONByteArrayTarget.java:219` |
 
 ### 10.3.4 DFS 锁等待图遍历
 
@@ -34066,6 +36560,34 @@ MVTable 的死锁检测算法是 DFS 在锁等待图上的遍历。等待图的�
 │                                                                  │
 └──────────────────────────────────────────────────────────────────┘
 ```
+
+
+注释一项由 never / always / must / 必须 / 绝不 / 只会 这组词匹配而来（`org/h2/util/CacheTQ.java:14` 是命中的一例）：第10章下表只列检测到的条目，并不是源码里全部的不变量。
+`org.h2.util`（13 条）、`org.h2.util.geometry`（2 条）、`org.h2.store`（5 条）；其余 9 条不在表内。
+
+| 类型 | 内容 | 源码坐标 |
+| --- | --- | --- |
+| 注释 | `An alternative cache implementation. This implementation uses two caches: an LRU cache and a FIFO cache. Entries are…` | `org/h2/util/CacheTQ.java:14` |
+| 注释 | `EWKB format support for GEOMETRY data type. <p> This class provides limited support of EWKB. EWKB is based on…` | `org/h2/util/geometry/EWKBUtils.java:41` |
+| 注释 | `must copy everything, because pos could be 0 and data may be still required` | `org/h2/store/Data.java:179` |
+| 注释 | `The reference set. Must keep it, otherwise the references are garbage collected first and thus never enqueued.` | `org/h2/util/CloseWatcher.java:29` |
+| 注释 | `Never write SRID in inner objects` | `org/h2/util/geometry/EWKBUtils.java:138` |
+| 注释 | `Open a file at the given location. @param name: the file name @param mode: the mode @param mustExist: whether the file…` | `org/h2/store/DataHandler.java:31` |
+| 注释 | `Returns current timestamp using the specified instant for its value. @param timeZone: the time zone @param now…` | `org/h2/util/DateTimeUtils.java:139` |
+| 注释 | `Get the list of database files. @param dir: the directory (must be normalized) @param db: the database name (null for…` | `org/h2/store/FileLister.java:88` |
+| 注释 | `Get the SQL statement of this expression. This may not always be the original SQL statement, specially after…` | `org/h2/util/HasSQL.java:54` |
+| `assert` | `a = true` | `org/h2/store/FileStore.java:44` |
+| 注释 | `Copy data from the input FileChannel to the output stream. Both source and destination are kept open. @param in: the…` | `org/h2/util/IOUtils.java:197` |
+| `assert` | `(length >= 0)` | `org/h2/store/LobStorageRemoteInputStream.java:54` |
+| 注释 | `Convert this list to an array. The target array must be big enough. @param array: the target array` | `org/h2/util/IntArray.java:136` |
+| 注释 | `Round the value up to the next block size. The block size must be a power of two. As an example, using the block size…` | `org/h2/util/MathUtils.java:37` |
+| 注释 | `Round the value up to the next block size. The block size must be a power of two. As an example, using the block size…` | `org/h2/util/MathUtils.java:51` |
+| 注释 | `this never reduces randomness` | `org/h2/util/MathUtils.java:106` |
+| 注释 | `Returns a driver. The H2 driver does not support any properties. @param properties: must be null or empty list.…` | `org/h2/util/OsgiDataSourceFactory.java:139` |
+| 注释 | `Constants below must be sorted` | `org/h2/util/ParserUtil.java:22` |
+| 注释 | `Constants above must be sorted` | `org/h2/util/ParserUtil.java:469` |
+| 注释 | `The elements from m to n are always kept ascending right to left. This keeps the dip in the interesting region.` | `org/h2/util/Permutations.java:53` |
+
 ### 10.3.5 死锁解除流程
 **图 10-14: 描绘死锁从被检测到被解除的时序**
 
@@ -34581,6 +37103,17 @@ TransactionMap 根据隔离级别选择不同的迭代器类型。以下决策�
 │                                                                  │
 └──────────────────────────────────────────────────────────────────┘
 ```
+
+
+下表把第10章所在包的项目内包依赖与标准库/第三方导入分开列出：项目内依赖参与反向依赖与改动传播判断。外部导入只说明运行依赖；括号内数字为 import 出现次数。
+
+| 包 | 项目内依赖（前 4） | 外部依赖（前 4，标准库/第三方） |
+| --- | --- | --- |
+| `org.h2.util` | `org.h2`, `org.h2.store`, `org.h2.mvstore`, `org.h2.engine` | `org.h2.util.DateTimeTemplate` |
+| `org.h2.util.geometry` | `org.h2.util`, `org.h2` | — |
+| `org.h2.store` | `org.h2`, `org.h2.store.fs`, `org.h2.util` | — |
+| `org.h2.util.json` | `org.h2` | — |
+
 ## 10.5 RootReference CAS 无锁读
 
 **核心文件**: `org/h2/mvstore/RootReference.java`, `mvstore/MVMap.java`。（如图 10-20 所示）
@@ -35524,7 +38057,7 @@ FileLock 的心跳机制确保在持有锁的进程崩溃后，其他进程可�
 
 ```
 
-`.lock.db` 文件是一个 Java Properties 格式的文本文件，包含用于锁验证的所有必要信息。如图 10-30 所示：
+`.lock.db` 文件是一个 Java Properties 格式文件，包含用于锁验证的所有必要信息。如图 10-30 所示：
 
 ```text
 ┌─────────────────────────────────────────────────────────────────────┐
@@ -35660,7 +38193,7 @@ H2 Database 的 MVStore 引擎实现了一个多层次的并发控制体系，�
 │                                                                      │
 └──────────────────────────────────────────────────────────────────────┘
 ```
-这种分层设计使得 MVStore 同时保持数据一致性的同时，实现高吞吐量的读写操作。读操作为无锁（Lock-Free），写操作通过 CAS + 退避策略减少冲突。事务通过 MVCC 实现隔离性，文件锁则保持跨进程的安全性。（如图 10-32 所示）
+这种分层设计让 MVStore 保持数据一致性的同时，实现高吞吐量的读写操作。读操作为无锁（Lock-Free），写操作通过 CAS + 退避策略减少冲突。事务通过 MVCC 实现隔离性，文件锁则保持跨进程的安全性。（如图 10-32 所示）
 **图 10-32: 追踪三类请求在五层并发控制里的取锁路径**
 
 
@@ -35967,6 +38500,16 @@ H2 官方文档在《Advanced》一章中专门讨论了 ACID 的支持范围（
 > **参考**: H2 官方文档《Advanced》(`h2/src/docsrc/html/advanced.html#acid` 和 `advanced.html#durability_problems`)
 > 完整讨论了 ACID 四个特性的支持情况，以及持久性测试的方法和结果。
 
+
+下表汇总本章必须记住的类型，按包分组；规模与公开方法数用于排阅读顺序。
+
+| 类型 | 包 | 行数 | 公开方法 | 职责 |
+| --- | --- | --- | --- | --- |
+| `StringUtils` | `org.h2.util` | 1,415 | 55 | A few String-related utility functions. |
+| `DateTimeUtils` | `org.h2.util` | 1,171 | 42 | This utility class contains time conversion functions. |
+| `FileLock` | `org.h2.store` | 514 | 8 | The file lock is used to lock a database so that only one process can write to it. |
+| `FileStore` | `org.h2.store` | 513 | 22 | This class is an abstraction of a random access file. |
+
 ## 10.9 本章小结
 
 本章围绕 H2 Database MVStore 存储引擎的并发控制体系展开深入分析。这一体系从表级锁到文件级锁，构建了完整的五层并发控制模型。
@@ -36038,6 +38581,13 @@ H2 官方文档在《Advanced》一章中专门讨论了 ACID 的支持范围（
 也是崩溃后启动时自动恢复路径的复用基础（命令行用法见第11章的调试工具一节）。`VersionedValue` 是带版本标记的值记录。它的序列化格式决定新旧数据文件能否互读。
 
 同一份差异写两遍没有任何收益：改一次要记得改两处，而读者只会看到其中一处与源码对不上，所以正文只留指针。本书分析的源码版本以封面「源代码信息」表为准，正文不重复声明版本号。
+
+本章公开类型的源码范围索引：
+
+- `org.h2.store`：`CountingReaderInputStream`（`CountingReaderInputStream.java:23-134`）、`Data`（`Data.java:28-247`）、`DataHandler`（`DataHandler.java:17-122`）、`DataReader`（`DataReader.java:17-149`）、`FileLister`（`FileLister.java:23-145`）、`FileLock`（`FileLock.java:39-552`）、`FileStore`（`FileStore.java:26-538`）、`FileStoreInputStream`（`FileStoreInputStream.java:18-172`）、`FileStoreOutputStream`、`InDoubtTransaction`（`InDoubtTransaction.java:13-84`）、`LobStorageFrontend`（`LobStorageFrontend.java:20-119`）、`LobStorageInterface`（`LobStorageInterface.java:19-113`）、`LobStorageRemoteInputStream`（`LobStorageRemoteInputStream.java:18-88`）、`RangeInputStream`（`RangeInputStream.java:17-119`）、`RangeReader`（`RangeReader.java:16-119`）、`RecoverTester`（`RecoverTester.java:32-207`）
+- `org.h2.util`：`AbbaDetector`、`AbbaLockingDetector`（`AbbaLockingDetector.java:23-278`）、`Bits`（`Bits.java:17-108`）、`ByteStack`（`ByteStack.java:15-137`）、`Cache`（`Cache.java:13-105`）、`CacheHead`（`CacheHead.java:11-34`）、`CacheLRU`（`CacheLRU.java:18-399`）、`CacheObject`（`CacheObject.java:13-97`）、`CacheTQ`（`CacheTQ.java:18-151`）、`CacheWriter`（`CacheWriter.java:14-52`）、`CloseWatcher`（`CloseWatcher.java:21-138`）、`DateTimeTemplate`（`DateTimeTemplate.java:46-904`）、`DateTimeUtils`（`DateTimeUtils.java:29-1199`）、`DbDriverActivator`（`DbDriverActivator.java:15-67`）、`DebuggingThreadLocal`（`DebuggingThreadLocal.java:17-62`）、`HasSQL`（`HasSQL.java:11-87`）、`IntArray`（`IntArray.java:13-183`）、`IntervalUtils`（`IntervalUtils.java:23-879`）、`IOUtils`（`IOUtils.java:34-510`）、`JdbcUtils`（`JdbcUtils.java:55-839`）、`JSR310Utils`（`JSR310Utils.java:48-472`）、`LegacyDateTimeUtils`（`LegacyDateTimeUtils.java:31-359`）、`MathUtils`（`MathUtils.java:19-339`）、`MemoryEstimator`（`MemoryEstimator.java:30-225`）、`MemoryUnmapper`（`MemoryUnmapper.java:19-111`）、`NetUtils`（`NetUtils.java:25-419`）、`NetworkConnectionInfo`（`NetworkConnectionInfo.java:14-118`）、`OsgiDataSourceFactory`（`OsgiDataSourceFactory.java:39-351`）、`ParserUtil`（`ParserUtil.java:9-703`）、`Permutations`（`Permutations.java:32-205`）、`Profiler`（`Profiler.java:32-543`）、`ScriptReader`（`ScriptReader.java:20-356`）、`SimpleColumnInfo`（`SimpleColumnInfo.java:16-96`）、`SmallLRUCache`（`SmallLRUCache.java:17-65`）、`SmallMap`（`SmallMap.java:17-105`）、`SoftValuesHashMap`（`SoftValuesHashMap.java:24-132`）、`SortedProperties`（`SortedProperties.java:31-203`）、`SourceCompiler`（`SourceCompiler.java:55-663`）、`StringUtils`（`StringUtils.java:28-1442`）、`Task`（`Task.java:14-140`）、`TempFileDeleter`（`TempFileDeleter.java:21-156`）、`ThreadDeadlockDetector`（`ThreadDeadlockDetector.java:27-224`）、`TimeZoneProvider`（`TimeZoneProvider.java:20-461`）、`Tool`（`Tool.java:22-171`）、`Utils`（`Utils.java:33-864`）、`Utils10`（`Utils10.java:18-74`）、`Utils21`（`Utils21.java:14-54`）
+- `org.h2.util.geometry`：`EWKBUtils`（`EWKBUtils.java:46-612`）、`EWKTUtils`（`EWKTUtils.java:41-929`）、`GeoJsonUtils`（`GeoJsonUtils.java:43-498`）、`GeometryUtils`（`GeometryUtils.java:11-491`）、`JTSUtils`（`JTSUtils.java:49-537`）
+- `org.h2.util.json`：`JSONArray`（`JSONArray.java:15-109`）、`JSONBoolean`（`JSONBoolean.java:11-58`）、`JSONByteArrayTarget`（`JSONByteArrayTarget.java:23-276`）、`JSONBytesSource`（`JSONBytesSource.java:15-273`）、`JsonConstructorUtils`（`JsonConstructorUtils.java:19-124`）、`JSONItemType`（`JSONItemType.java:11-59`）、`JSONNull`（`JSONNull.java:11-37`）、`JSONNumber`（`JSONNumber.java:13-48`）、`JSONObject`（`JSONObject.java:15-84`）、`JSONString`（`JSONString.java:11-44`）、`JSONStringSource`（`JSONStringSource.java:15-176`）、`JSONStringTarget`（`JSONStringTarget.java:15-262`）、`JSONTarget`（`JSONTarget.java:16-121`）、`JSONTextSource`、`JSONValidationTarget`（`JSONValidationTarget.java:11-31`）、`JSONValidationTargetWithoutUniqueKeys`（`JSONValidationTargetWithoutUniqueKeys.java:15-158`）、`JSONValidationTargetWithUniqueKeys`（`JSONValidationTargetWithUniqueKeys.java:17-174`）、`JSONValue`（`JSONValue.java:11-42`）、`JSONValueTarget`（`JSONValueTarget.java:14-169`）
 # 第11章 核心源代码导读指引
 
 > **本章导读**: 本章为希望深入源码学习的读者提供实用的开发指南。这份指南包括高效的源码阅读路线、调试环境搭建方法和 H2 测试框架的使用说明。
@@ -36047,7 +38597,7 @@ H2 官方文档在《Advanced》一章中专门讨论了 ACID 的支持范围（
 > - 学会搭建 H2 源码的调试和开发环境
 > - 了解 H2 的测试框架和编写测试的方法
 > - 熟悉常用调试技巧和工具
-> **术语参考**: 本章涉及的专业术语详见书末[术语表](back/glossary.md)。
+> **术语参考**: 第{num}章涉及的专业术语详见书末[术语表](back/glossary.md)。
 
 ## 11.1 按功能分类的文件索引
 
@@ -36341,6 +38891,17 @@ H2 官方文档在《Advanced》一章中专门讨论了 ACID 的支持范围（
 
 **表达式系统**实现了 SQL 中所有值计算逻辑（详见第7章《SQL 执行全流程》第7.6节）。`Expression` 是所有表达式节点的基类，定义了 `getValue()` 接口。整个表达式树采用 **Composite Pattern** 组织：比较运算、条件组合、
 函数调用都是表达式的组合节点。`Aggregate` 实现聚合函数（SUM、COUNT、AVG 等）。`Window` 实现窗口函数（ROW_NUMBER、RANK 等）。两者都基于 `SelectGroups` 的分组逻辑。`BuiltinFunctions` 通过注册机制管理数百个内置函数，支持动态扩展。
+
+
+第12章引用或共享的包如下；
+
+| 包 | 主责章节 |
+| --- | --- |
+| `org.h2.jdbc.meta` | 第11章《二次开发指南》 |
+| `org.h2` | 第1章《H2 总体架构》 |
+| `org.h2.command` | 第4章《模块边界与依赖治理》 |
+| `org.h2.expression` | 第7章《SQL 解析与执行》 |
+| `org.h2.schema` | 第3章《包结构与模块职责》 |
 
 ### 11.1.7 表与索引
 
@@ -36918,9 +39479,9 @@ H2 官方文档在《Advanced》一章中专门讨论了 ACID 的支持范围（
 
 ## 11.3 调试与测试入口
 
-调试从两个入口进：测试目录里现成的用例，和 JDBC 一侧的断点。
+调试从两个入口进：仓库自带测试套件里的现成用例，和 JDBC 一侧的断点。
 
-- **测试目录**: `h2/src/test/`
+- **测试入口**: 仓库自带独立的测试源码树（不在本书分析范围内），用例按套件组织
 - **SQL 流程断点入口**: 在 `JdbcStatement.executeQuery()` 设置断点，跟踪 SQL 从 JDBC 到引擎的完整执行路径
 - **测试服务器启动**: `org.h2.tools.Server` 的 `main()` 方法，支持 `-tcp`、`-web`、`-pg` 等命令行参数
 - **H2 Console 地址**: `http://localhost:8082`（由 `WebServer` 提供服务）
@@ -37088,6 +39649,53 @@ H2 官方文档在《Advanced》一章中专门讨论了 ACID 的支持范围（
   │ compact()            │ MVStore.java               │ 观察 Compaction      │
   └──────────────────────┴────────────────────────────┴──────────────────────┘
 ```
+
+
+本章源码清单共记录 595 条可解析路径：按入口→落点去重并剔除异常工厂与纯工具类终点后保留 94 条（剔除 501 条，含重复组合）；下表按跳数降序列出 20 条，另有 74 条未列。第12章按跳数降序下表最多列出 20 行，
+其余 74 条不在表内。
+
+| 入口 | 关键一跳/终点 | 跳数 | 终点坐标 | 中间跳调用点 |
+| --- | --- | --- | --- | --- |
+| `getBestRowIdentifier` · `org/h2/jdbc/meta/DatabaseMetaLocal.java:801` | `TypeInfo.getValueType` · `org/h2/value/TypeInfo.java:998` | 1 | `org/h2/value/TypeInfo.java:998` | — |
+| `defaultNullOrdering` · `org/h2/jdbc/meta/DatabaseMetaRemote.java:111` | `DefaultNullOrdering.valueOf` · `org/h2/mode/DefaultNullOrdering.java:49` | 1 | `org/h2/mode/DefaultNullOrdering.java:49` | — |
+| `defaultNullOrdering` · `org/h2/jdbc/meta/DatabaseMetaRemote.java:111` | `ResultInterface.next` · `org/h2/result/ResultInterface.java:36` | 1 | `org/h2/result/ResultInterface.java:36` | — |
+| `defaultNullOrdering` · `org/h2/jdbc/meta/DatabaseMetaRemote.java:111` | `ResultInterface.currentRow` · `org/h2/result/ResultInterface.java:29` | 1 | `org/h2/result/ResultInterface.java:29` | — |
+| `getBestRowIdentifier` · `org/h2/jdbc/meta/DatabaseMetaRemote.java:220` | `ValueInteger.get` · `org/h2/value/ValueInteger.java:62` | 1 | `org/h2/value/ValueInteger.java:62` | — |
+| `getBestRowIdentifier` · `org/h2/jdbc/meta/DatabaseMetaRemote.java:220` | `ValueBoolean.get` · `org/h2/value/ValueBoolean.java:137` | 1 | `org/h2/value/ValueBoolean.java:137` | — |
+| `getBestRowIdentifier` · `org/h2/jdbc/meta/DatabaseMetaLocal.java:801` | `Column.getType` · `org/h2/table/Column.java:338` | 1 | `org/h2/table/Column.java:338` | — |
+| `getBestRowIdentifier` · `org/h2/jdbc/meta/DatabaseMetaLocal.java:801` | `Column.getName` · `org/h2/table/Column.java:333` | 1 | `org/h2/table/Column.java:333` | — |
+| `getBestRowIdentifier` · `org/h2/jdbc/meta/DatabaseMetaLocal.java:801` | `TypeInfo.getPrecision` · `org/h2/value/TypeInfo.java:1007` | 1 | `org/h2/value/TypeInfo.java:1007` | — |
+| `getBestRowIdentifier` · `org/h2/jdbc/meta/DatabaseMetaLocal.java:801` | `TypeInfo.getScale` · `org/h2/value/TypeInfo.java:1104` | 1 | `org/h2/value/TypeInfo.java:1104` | — |
+| `getColumnPrivileges` · `org/h2/jdbc/meta/DatabaseMetaLocal.java:641` | `Database.getShortName` · `org/h2/engine/Database.java:1484` | 1 | `org/h2/engine/Database.java:1484` | — |
+| `getColumnPrivileges` · `org/h2/jdbc/meta/DatabaseMetaLocal.java:641` | `Table.getColumns` · `org/h2/table/Table.java:719` | 1 | `org/h2/table/Table.java:719` | — |
+| `getColumns` · `org/h2/jdbc/meta/DatabaseMetaLocal.java:522` | `Database.getShortName` · `org/h2/engine/Database.java:1484` | 1 | `org/h2/engine/Database.java:1484` | — |
+| `getColumns` · `org/h2/jdbc/meta/DatabaseMetaLocal.java:522` | `TableSynonym.getSynonymFor` · `org/h2/table/TableSynonym.java:37` | 1 | `org/h2/table/TableSynonym.java:37` | — |
+| `getCrossReference` · `org/h2/jdbc/meta/DatabaseMetaLocal.java:986` | `Database.getShortName` · `org/h2/engine/Database.java:1484` | 1 | `org/h2/engine/Database.java:1484` | — |
+| `getCrossReference` · `org/h2/jdbc/meta/DatabaseMetaLocal.java:986` | `ConstraintReferential.getRefTable` · `org/h2/constraint/ConstraintReferential.java:552` | 1 | `org/h2/constraint/ConstraintReferential.java:552` | — |
+| `getDatabaseMajorVersion` · `org/h2/jdbc/meta/DatabaseMetaRemote.java:291` | `ResultInterface.next` · `org/h2/result/ResultInterface.java:36` | 1 | `org/h2/result/ResultInterface.java:36` | — |
+| `getDatabaseMajorVersion` · `org/h2/jdbc/meta/DatabaseMetaRemote.java:291` | `ResultInterface.currentRow` · `org/h2/result/ResultInterface.java:29` | 1 | `org/h2/result/ResultInterface.java:29` | — |
+| `getDatabaseMinorVersion` · `org/h2/jdbc/meta/DatabaseMetaRemote.java:298` | `ResultInterface.next` · `org/h2/result/ResultInterface.java:36` | 1 | `org/h2/result/ResultInterface.java:36` | — |
+| `getDatabaseMinorVersion` · `org/h2/jdbc/meta/DatabaseMetaRemote.java:298` | `ResultInterface.currentRow` · `org/h2/result/ResultInterface.java:29` | 1 | `org/h2/result/ResultInterface.java:29` | — |
+
+
+本章源码切片来自 `org.h2.jdbc.meta` 1 个包共 14 条失败入口（`throw` 14 条）。可恢复的错误返回见机制事实表。下表全部列出。
+
+| 类型 | 抛出方式 | 触发点 | 源码坐标 |
+| --- | --- | --- | --- |
+| `DbException` | `throw` | DATABASE_CALLED_AT_SHUTDOWN | `org/h2/jdbc/meta/DatabaseMetaLegacy.java:674` |
+| `DbException` | `throw` | convert | `org/h2/jdbc/meta/DatabaseMetaLocal.java:204` |
+| `DbException` | `throw` | getInvalidValueException | `org/h2/jdbc/meta/DatabaseMetaLocal.java:643` |
+| `DbException` | `throw` | getInvalidValueException | `org/h2/jdbc/meta/DatabaseMetaLocal.java:804` |
+| `DbException` | `throw` | getInvalidValueException | `org/h2/jdbc/meta/DatabaseMetaLocal.java:865` |
+| `DbException` | `throw` | getInvalidValueException | `org/h2/jdbc/meta/DatabaseMetaLocal.java:918` |
+| `DbException` | `throw` | getInvalidValueException | `org/h2/jdbc/meta/DatabaseMetaLocal.java:953` |
+| `DbException` | `throw` | getInvalidValueException | `org/h2/jdbc/meta/DatabaseMetaLocal.java:989` |
+| `DbException` | `throw` | getInvalidValueException | `org/h2/jdbc/meta/DatabaseMetaLocal.java:992` |
+| `DbException` | `throw` | getInternalError | `org/h2/jdbc/meta/DatabaseMetaLocal.java:1109` |
+| `DbException` | `throw` | getInvalidValueException | `org/h2/jdbc/meta/DatabaseMetaLocal.java:1193` |
+| `DbException` | `throw` | DATABASE_CALLED_AT_SHUTDOWN | `org/h2/jdbc/meta/DatabaseMetaLocal.java:1388` |
+| `DbException` | `throw` | DATABASE_CALLED_AT_SHUTDOWN | `org/h2/jdbc/meta/DatabaseMetaRemote.java:331` |
+| `DbException` | `throw` | getUnsupportedException | `org/h2/jdbc/meta/DatabaseMetaServer.java:150` |
 
 ### 11.3.4 常用调试技巧
 
@@ -37387,10 +39995,15 @@ public class H2EmbeddedTest {
 > - 理解 H2 在嵌入式数据库领域的定位和优劣势
 > - 了解不同场景下数据库选型的考量因素
 > - 获得进一步学习 H2 和数据库技术的建议
-> **术语参考**: 本章涉及的专业术语详见书末[术语表](back/glossary.md)。
+> **术语参考**: 第{num}章涉及的专业术语详见书末[术语表](back/glossary.md)。
 
 > **参考**: H2 官方文档《Features》(`h2/src/docsrc/html/features.html#feature_list`)
 > 官方完整特性列表，可与本书分析内容对照阅读。
+
+
+| 包 | 文件数 | 行数 | 职责 |
+| --- | --- | --- | --- |
+| `org.h2.jdbc.meta` | 7 | 3,345 | Implementation of the JDBC database metadata API (package {@code java.sql}). |
 
 ## 12.1 架构设计权衡
 
@@ -37866,6 +40479,25 @@ H2 的分层选择代表了"可维护性优先"的设计哲学——在嵌入式
 
 ---
 
+
+按 `import` 出现次数排序，数值越大耦合越深，重构窗口越窄。
+
+| 来源包 | 目标包 | 次数 |
+| --- | --- | --- |
+| `org.h2.tools` | `org.h2` | 130 |
+| `org.h2.tools` | `org.h2.store` | 10 |
+| `org.h2.tools` | `org.h2.mvstore` | 7 |
+
+
+本章源码切片来自 `org.h2.jdbc.meta` 1 个包共 2 条不变量（注释 2 条）。
+注释一项由 never / always / must / 必须 / 绝不 / 只会 这组词匹配而来（`org/h2/jdbc/meta/DatabaseMetaLocal.java:116` 是命中的一例）：第12章下表只列检测到的条目，
+并不是源码里全部的不变量。下表全部列出。
+
+| 类型 | 内容 | 源码坐标 |
+| --- | --- | --- |
+| 注释 | `This list must be ordered` | `org/h2/jdbc/meta/DatabaseMetaLocal.java:116` |
+| 注释 | `Order by SCOPE (always the same)` | `org/h2/jdbc/meta/DatabaseMetaLocal.java:854` |
+
 ### 12.1.5 安全机制
 
 ```text
@@ -37927,9 +40559,10 @@ H2 提供了多层安全防护（详见官方文档 `security.html` 和 `advance
 > 完整安全特性列表。官方《Advanced》文档中对 SQL 注入防护、远程访问保护
 > 和安全协议有更详细的配置说明。
 
-如图 12-8 所示，---
 
 ## 12.2 H2 与其他数据库的设计差异
+
+如图 12-8 所示，H2、SQLite、Derby 等嵌入式数据库在八项能力上各有侧重。
 
 **图 12-8: 多维能力对比 (1-5 分， 分数越高越强)**
 
@@ -38066,9 +40699,147 @@ H2 提供了多层安全防护（详见官方文档 `security.html` 和 `advance
 **体积与部署**：H2 的核心 JAR 约 2MB，包含完整的 SQL 引擎、JDBC 驱动、网络服务和 Web Console。SQLite 的库文件约 1MB，但仅提供 C 语言 API。Java 封装（sqlite-jdbc）需要额外依赖。Derby 约 3MB，
 功能相对全面但较为臃肿。HSQLDB 约 1.5MB，在体积和功能之间取得了较好的平衡。
 
-如图 12-11 所示，---
+
+
+本章范围内共 117 个公开入口，下表列出前 20 项入口与源码坐标；其余入口列在表后。
+
+| 入口 | 源码坐标 | 职责/用途 |
+| --- | --- | --- |
+| `DatabaseMetaLocal.defaultNullOrdering()` | `org/h2/jdbc/meta/DatabaseMetaLocal.java:133` | 公开入口（源码未附职责注释） |
+| `DatabaseMetaLocal.getBestRowIdentifier()` | `org/h2/jdbc/meta/DatabaseMetaLocal.java:801` | 公开入口（源码未附职责注释） |
+| `DatabaseMetaLocal.getCatalogs()` | `org/h2/jdbc/meta/DatabaseMetaLocal.java:500` | 公开入口（源码未附职责注释） |
+| `DatabaseMetaLocal.getColumnPrivileges()` | `org/h2/jdbc/meta/DatabaseMetaLocal.java:641` | 公开入口（源码未附职责注释） |
+| `DatabaseMetaLocal.getColumns()` | `org/h2/jdbc/meta/DatabaseMetaLocal.java:522` | 公开入口（源码未附职责注释） |
+| `DatabaseMetaLocal.getCrossReference()` | `org/h2/jdbc/meta/DatabaseMetaLocal.java:986` | 公开入口（源码未附职责注释） |
+| `DatabaseMetaLocal.getExportedKeys()` | `org/h2/jdbc/meta/DatabaseMetaLocal.java:951` | 公开入口（源码未附职责注释） |
+| `DatabaseMetaLocal.getImportedKeys()` | `org/h2/jdbc/meta/DatabaseMetaLocal.java:916` | 公开入口（源码未附职责注释） |
+| `DatabaseMetaLocal.getIndexInfo()` | `org/h2/jdbc/meta/DatabaseMetaLocal.java:1190` | 公开入口（源码未附职责注释） |
+| `DatabaseMetaLocal.getNumericFunctions()` | `org/h2/jdbc/meta/DatabaseMetaLocal.java:164` | 公开入口（源码未附职责注释） |
+| `DatabaseMetaLocal.getPrimaryKeys()` | `org/h2/jdbc/meta/DatabaseMetaLocal.java:863` | 公开入口（源码未附职责注释） |
+| `DatabaseMetaLocal.getProcedureColumns()` | `org/h2/jdbc/meta/DatabaseMetaLocal.java:292` | 公开入口（源码未附职责注释） |
+| `DatabaseMetaLocal.getProcedures()` | `org/h2/jdbc/meta/DatabaseMetaLocal.java:215` | 公开入口（源码未附职责注释） |
+| `DatabaseMetaLocal.getPseudoColumns()` | `org/h2/jdbc/meta/DatabaseMetaLocal.java:1310` | 公开入口（源码未附职责注释） |
+| `DatabaseMetaLocal.getSQLKeywords()` | `org/h2/jdbc/meta/DatabaseMetaLocal.java:138` | 公开入口（源码未附职责注释） |
+| `DatabaseMetaLocal.getSchemas()` | `org/h2/jdbc/meta/DatabaseMetaLocal.java:495` | 公开入口（源码未附职责注释） |
+| `DatabaseMetaLocal.getSearchStringEscape()` | `org/h2/jdbc/meta/DatabaseMetaLocal.java:210` | 公开入口（源码未附职责注释） |
+| `DatabaseMetaLocal.getStringFunctions()` | `org/h2/jdbc/meta/DatabaseMetaLocal.java:169` | 公开入口（源码未附职责注释） |
+| `DatabaseMetaLocal.getSystemFunctions()` | `org/h2/jdbc/meta/DatabaseMetaLocal.java:174` | 公开入口（源码未附职责注释） |
+| `DatabaseMetaLocal.getTablePrivileges()` | `org/h2/jdbc/meta/DatabaseMetaLocal.java:684` | 公开入口（源码未附职责注释） |
+
+
+```text
+`DatabaseMetaLocal.getTableTypes()` — `org/h2/jdbc/meta/DatabaseMetaLocal.java:509`
+`DatabaseMetaLocal.getTables()` — `org/h2/jdbc/meta/DatabaseMetaLocal.java:414`
+`DatabaseMetaLocal.getTimeDateFunctions()` — `org/h2/jdbc/meta/DatabaseMetaLocal.java:179`
+`DatabaseMetaLocal.getTypeInfo()` — `org/h2/jdbc/meta/DatabaseMetaLocal.java:1114`
+`DatabaseMetaLegacy.defaultNullOrdering()` — `org/h2/jdbc/meta/DatabaseMetaLegacy.java:48`
+`DatabaseMetaLegacy.getBestRowIdentifier()` — `org/h2/jdbc/meta/DatabaseMetaLegacy.java:432`
+`DatabaseMetaLegacy.getCatalogs()` — `org/h2/jdbc/meta/DatabaseMetaLegacy.java:268`
+`DatabaseMetaLegacy.getColumnPrivileges()` — `org/h2/jdbc/meta/DatabaseMetaLegacy.java:387`
+`DatabaseMetaLegacy.getColumns()` — `org/h2/jdbc/meta/DatabaseMetaLegacy.java:282`
+`DatabaseMetaLegacy.getCrossReference()` — `org/h2/jdbc/meta/DatabaseMetaLegacy.java:540`
+`DatabaseMetaLegacy.getExportedKeys()` — `org/h2/jdbc/meta/DatabaseMetaLegacy.java:512`
+`DatabaseMetaLegacy.getImportedKeys()` — `org/h2/jdbc/meta/DatabaseMetaLegacy.java:484`
+`DatabaseMetaLegacy.getIndexInfo()` — `org/h2/jdbc/meta/DatabaseMetaLegacy.java:600`
+`DatabaseMetaLegacy.getNumericFunctions()` — `org/h2/jdbc/meta/DatabaseMetaLegacy.java:70`
+`DatabaseMetaLegacy.getPrimaryKeys()` — `org/h2/jdbc/meta/DatabaseMetaLegacy.java:463`
+`DatabaseMetaLegacy.getProcedureColumns()` — `org/h2/jdbc/meta/DatabaseMetaLegacy.java:143`
+`DatabaseMetaLegacy.getProcedures()` — `org/h2/jdbc/meta/DatabaseMetaLegacy.java:120`
+`DatabaseMetaLegacy.getPseudoColumns()` — `org/h2/jdbc/meta/DatabaseMetaLegacy.java:646`
+`DatabaseMetaLegacy.getSQLKeywords()` — `org/h2/jdbc/meta/DatabaseMetaLegacy.java:53`
+`DatabaseMetaLegacy.getSchemas()` — `org/h2/jdbc/meta/DatabaseMetaLegacy.java:259`
+`DatabaseMetaLegacy.getSearchStringEscape()` — `org/h2/jdbc/meta/DatabaseMetaLegacy.java:115`
+`DatabaseMetaLegacy.getStringFunctions()` — `org/h2/jdbc/meta/DatabaseMetaLegacy.java:75`
+`DatabaseMetaLegacy.getSystemFunctions()` — `org/h2/jdbc/meta/DatabaseMetaLegacy.java:80`
+`DatabaseMetaLegacy.getTablePrivileges()` — `org/h2/jdbc/meta/DatabaseMetaLegacy.java:411`
+`DatabaseMetaLegacy.getTableTypes()` — `org/h2/jdbc/meta/DatabaseMetaLegacy.java:274`
+`DatabaseMetaLegacy.getTables()` — `org/h2/jdbc/meta/DatabaseMetaLegacy.java:181`
+`DatabaseMetaLegacy.getTimeDateFunctions()` — `org/h2/jdbc/meta/DatabaseMetaLegacy.java:85`
+`DatabaseMetaLegacy.getTypeInfo()` — `org/h2/jdbc/meta/DatabaseMetaLegacy.java:575`
+`DatabaseMeta.defaultNullOrdering()` — `org/h2/jdbc/meta/DatabaseMeta.java:25`
+`DatabaseMeta.getAttributes()` — `org/h2/jdbc/meta/DatabaseMeta.java:327`
+`DatabaseMeta.getBestRowIdentifier()` — `org/h2/jdbc/meta/DatabaseMeta.java:196`
+`DatabaseMeta.getCatalogs()` — `org/h2/jdbc/meta/DatabaseMeta.java:136`
+`DatabaseMeta.getColumnPrivileges()` — `org/h2/jdbc/meta/DatabaseMeta.java:170`
+`DatabaseMeta.getColumns()` — `org/h2/jdbc/meta/DatabaseMeta.java:156`
+`DatabaseMeta.getCrossReference()` — `org/h2/jdbc/meta/DatabaseMeta.java:256`
+`DatabaseMeta.getDatabaseMajorVersion()` — `org/h2/jdbc/meta/DatabaseMeta.java:336`
+`DatabaseMeta.getDatabaseMinorVersion()` — `org/h2/jdbc/meta/DatabaseMeta.java:344`
+`DatabaseMeta.getDatabaseProductVersion()` — `org/h2/jdbc/meta/DatabaseMeta.java:33`
+`DatabaseMeta.getExportedKeys()` — `org/h2/jdbc/meta/DatabaseMeta.java:241`
+`DatabaseMeta.getFunctionColumns()` — `org/h2/jdbc/meta/DatabaseMeta.java:378`
+`DatabaseMeta.getFunctions()` — `org/h2/jdbc/meta/DatabaseMeta.java:365`
+`DatabaseMeta.getImportedKeys()` — `org/h2/jdbc/meta/DatabaseMeta.java:230`
+`DatabaseMeta.getIndexInfo()` — `org/h2/jdbc/meta/DatabaseMeta.java:279`
+`DatabaseMeta.getNumericFunctions()` — `org/h2/jdbc/meta/DatabaseMeta.java:49`
+`DatabaseMeta.getPrimaryKeys()` — `org/h2/jdbc/meta/DatabaseMeta.java:219`
+`DatabaseMeta.getProcedureColumns()` — `org/h2/jdbc/meta/DatabaseMeta.java:105`
+`DatabaseMeta.getProcedures()` — `org/h2/jdbc/meta/DatabaseMeta.java:92`
+`DatabaseMeta.getPseudoColumns()` — `org/h2/jdbc/meta/DatabaseMeta.java:392`
+`DatabaseMeta.getSQLKeywords()` — `org/h2/jdbc/meta/DatabaseMeta.java:41`
+`DatabaseMeta.getSchemas()` — `org/h2/jdbc/meta/DatabaseMeta.java:128`
+`DatabaseMeta.getSearchStringEscape()` — `org/h2/jdbc/meta/DatabaseMeta.java:81`
+`DatabaseMeta.getStringFunctions()` — `org/h2/jdbc/meta/DatabaseMeta.java:57`
+`DatabaseMeta.getSuperTables()` — `org/h2/jdbc/meta/DatabaseMeta.java:314`
+`DatabaseMeta.getSuperTypes()` — `org/h2/jdbc/meta/DatabaseMeta.java:303`
+`DatabaseMeta.getSystemFunctions()` — `org/h2/jdbc/meta/DatabaseMeta.java:65`
+`DatabaseMeta.getTablePrivileges()` — `org/h2/jdbc/meta/DatabaseMeta.java:182`
+`DatabaseMeta.getTableTypes()` — `org/h2/jdbc/meta/DatabaseMeta.java:144`
+`DatabaseMeta.getTables()` — `org/h2/jdbc/meta/DatabaseMeta.java:119`
+`DatabaseMeta.getTimeDateFunctions()` — `org/h2/jdbc/meta/DatabaseMeta.java:73`
+`DatabaseMeta.getTypeInfo()` — `org/h2/jdbc/meta/DatabaseMeta.java:265`
+`DatabaseMeta.getUDTs()` — `org/h2/jdbc/meta/DatabaseMeta.java:292`
+`DatabaseMeta.getVersionColumns()` — `org/h2/jdbc/meta/DatabaseMeta.java:208`
+`DatabaseMetaRemote.defaultNullOrdering()` — `org/h2/jdbc/meta/DatabaseMetaRemote.java:111`
+`DatabaseMetaRemote.getAttributes()` — `org/h2/jdbc/meta/DatabaseMetaRemote.java:284`
+`DatabaseMetaRemote.getBestRowIdentifier()` — `org/h2/jdbc/meta/DatabaseMetaRemote.java:220`
+`DatabaseMetaRemote.getCatalogs()` — `org/h2/jdbc/meta/DatabaseMetaRemote.java:191`
+`DatabaseMetaRemote.getColumnPrivileges()` — `org/h2/jdbc/meta/DatabaseMetaRemote.java:208`
+`DatabaseMetaRemote.getColumns()` — `org/h2/jdbc/meta/DatabaseMetaRemote.java:201`
+`DatabaseMetaRemote.getCrossReference()` — `org/h2/jdbc/meta/DatabaseMetaRemote.java:247`
+`DatabaseMetaRemote.getDatabaseMajorVersion()` — `org/h2/jdbc/meta/DatabaseMetaRemote.java:291`
+`DatabaseMetaRemote.getDatabaseMinorVersion()` — `org/h2/jdbc/meta/DatabaseMetaRemote.java:298`
+`DatabaseMetaRemote.getDatabaseProductVersion()` — `org/h2/jdbc/meta/DatabaseMetaRemote.java:118`
+`DatabaseMetaRemote.getExportedKeys()` — `org/h2/jdbc/meta/DatabaseMetaRemote.java:242`
+`DatabaseMetaRemote.getFunctionColumns()` — `org/h2/jdbc/meta/DatabaseMetaRemote.java:316`
+`DatabaseMetaRemote.getFunctions()` — `org/h2/jdbc/meta/DatabaseMetaRemote.java:310`
+`DatabaseMetaRemote.getImportedKeys()` — `org/h2/jdbc/meta/DatabaseMetaRemote.java:237`
+`DatabaseMetaRemote.getIndexInfo()` — `org/h2/jdbc/meta/DatabaseMetaRemote.java:259`
+`DatabaseMetaRemote.getNumericFunctions()` — `org/h2/jdbc/meta/DatabaseMetaRemote.java:132`
+`DatabaseMetaRemote.getPrimaryKeys()` — `org/h2/jdbc/meta/DatabaseMetaRemote.java:232`
+`DatabaseMetaRemote.getProcedureColumns()` — `org/h2/jdbc/meta/DatabaseMetaRemote.java:173`
+`DatabaseMetaRemote.getProcedures()` — `org/h2/jdbc/meta/DatabaseMetaRemote.java:167`
+`DatabaseMetaRemote.getPseudoColumns()` — `org/h2/jdbc/meta/DatabaseMetaRemote.java:323`
+`DatabaseMetaRemote.getSQLKeywords()` — `org/h2/jdbc/meta/DatabaseMetaRemote.java:125`
+`DatabaseMetaRemote.getSchemas()` — `org/h2/jdbc/meta/DatabaseMetaRemote.java:186`
+`DatabaseMetaRemote.getSearchStringEscape()` — `org/h2/jdbc/meta/DatabaseMetaRemote.java:160`
+`DatabaseMetaRemote.getStringFunctions()` — `org/h2/jdbc/meta/DatabaseMetaRemote.java:139`
+`DatabaseMetaRemote.getSuperTables()` — `org/h2/jdbc/meta/DatabaseMetaRemote.java:278`
+`DatabaseMetaRemote.getSuperTypes()` — `org/h2/jdbc/meta/DatabaseMetaRemote.java:272`
+`DatabaseMetaRemote.getSystemFunctions()` — `org/h2/jdbc/meta/DatabaseMetaRemote.java:146`
+`DatabaseMetaRemote.getTablePrivileges()` — `org/h2/jdbc/meta/DatabaseMetaRemote.java:214`
+`DatabaseMetaRemote.getTableTypes()` — `org/h2/jdbc/meta/DatabaseMetaRemote.java:196`
+`DatabaseMetaRemote.getTables()` — `org/h2/jdbc/meta/DatabaseMetaRemote.java:180`
+`DatabaseMetaRemote.getTimeDateFunctions()` — `org/h2/jdbc/meta/DatabaseMetaRemote.java:153`
+`DatabaseMetaRemote.getTypeInfo()` — `org/h2/jdbc/meta/DatabaseMetaRemote.java:254`
+`DatabaseMetaRemote.getUDTs()` — `org/h2/jdbc/meta/DatabaseMetaRemote.java:266`
+`DatabaseMetaRemote.getVersionColumns()` — `org/h2/jdbc/meta/DatabaseMetaRemote.java:227`
+`DatabaseMetaServer.process()` — `org/h2/jdbc/meta/DatabaseMetaServer.java:67`
+```
+
+
+本章范围内共 117 个公开入口，分布在 5 个类型或函数中（全章 6 个单元，其中 1 个无公开入口）；下面先列 6 项作为阅读起点，完整入口与源码坐标见 §12.8.3。
+
+- `DatabaseMetaLocal.defaultNullOrdering()` — `org/h2/jdbc/meta/DatabaseMetaLocal.java:133`
+- `DatabaseMetaLocal.getBestRowIdentifier()` — `org/h2/jdbc/meta/DatabaseMetaLocal.java:801`
+- `DatabaseMetaLocal.getCatalogs()` — `org/h2/jdbc/meta/DatabaseMetaLocal.java:500`
+- `DatabaseMetaLocal.getColumnPrivileges()` — `org/h2/jdbc/meta/DatabaseMetaLocal.java:641`
+- `DatabaseMetaLocal.getColumns()` — `org/h2/jdbc/meta/DatabaseMetaLocal.java:522`
+- `DatabaseMetaLocal.getCrossReference()` — `org/h2/jdbc/meta/DatabaseMetaLocal.java:986`
 
 ## 12.3 源码学习价值
+
+如图 12-11 所示，源码学习路径分为入门、理解、实践与贡献四个阶段。
 
 **图 12-11: 源码学习路径图 —— 从入门到贡献的四阶段路径**
 
@@ -38244,7 +41015,7 @@ H2 提供了多层安全防护（详见官方文档 `security.html` 和 `advance
 **事务系统（mvstore/tx/）**：`TransactionStore`、`Transaction` 和 `TransactionMap` 共同实现了 MVCC 事务模型。理解这段代码需要掌握：事务 ID 分配、提交日志（Commit Log）、快照隔离（Snapshot Isolation）、
 可见性规则（Visibility Rules）、写偏斜（Write Skew）等概念。`TransactionMap` 中的 `get()` 和 `put()` 方法是最值得阅读的——它们展示了如何在纯存储引擎之上增加事务语义而不修改下层代码。
 
-**并发编程（RootReference + CAS）**：H2 的 CAS 无锁读机制是多线程编程的经典案例。`RootReference` 使用 `AtomicReference`（或 `VarHandle`) 实现 CAS 更新。读操作通过 `getVolatile()` 获取根引用后遍历 B-Tree。
+**并发编程（RootReference + CAS）**：H2 的 CAS 无锁读机制是多线程编程的经典案例。`RootReference` 使用 `AtomicReference`（或 `VarHandle`）实现 CAS 更新。读操作通过 `getVolatile()` 获取根引用后遍历 B-Tree。
 整个过程中读线程之间不存在任何竞争。写线程在构建完新的 B-Tree 路径后通过一次 CAS 原子性地切换根引用。这个设计展示了"无锁数据结构"（Lock-Free Data Structure）如何在实践中实现高并发。
 
 ## 12.4 多方向研读指引
@@ -38596,6 +41367,13 @@ COW B-Tree 的无锁并发和 Log-Structured 的顺序写入。最后探索高�
 
 ---
 
+
+下表把第12章所在包的项目内包依赖与标准库/第三方导入分开列出：项目内依赖参与反向依赖与改动传播判断。外部导入只说明运行依赖；
+
+| 包 | 项目内依赖（前 4） | 外部依赖（前 4，标准库/第三方） |
+| --- | --- | --- |
+| `org.h2.jdbc.meta` | `org.h2`, `org.h2.command`, `org.h2.expression`, `org.h2.schema` | — |
+
 ## 12.5 本章小结
 
 
@@ -38646,6 +41424,37 @@ H2 源码研读是一个循序渐进的过程，第 11 章给方法，本章给�
 - 快速入门与命令行指南：H2 官方文档《Tutorial》(`h2/src/docsrc/html/tutorial.html`)
 - H2 官方文档《Advanced》(`h2/src/docsrc/html/advanced.html#sql_injection`) — SQL 注入防护配置
 - 本书第1章§1.1 — H2 核心特性对比总览
+
+
+| 类型 | 行数 | 公开方法 | 职责 |
+| --- | --- | --- | --- |
+| `DatabaseMetaLocal` | 1,489 | 24 | Local implementation of database meta information. |
+| `DatabaseMetaLegacy` | 694 | 24 | Legacy implementation of database meta information. |
+| `DatabaseMeta` | 395 | 34 | Database meta information. |
+| `DatabaseMetaRemote` | 386 | 34 | Remote implementation of database meta information. |
+| `DatabaseMetaServer` | 198 | 1 | Server side support of database meta information. |
+| `DatabaseMetaLocalBase` | 173 | 0 | Base implementation of database meta information. |
+
+
+公开入口数列与 §12.8.3 的入口清单一致；公开实质单元清单另见下一小节。
+
+| 包 | 类型 | 函数 | 常量 | 公开入口 |
+| --- | --- | --- | --- | --- |
+| `org.h2.jdbc.meta` | 6 | 0 | 0 | 117 |
+
+
+下表汇总本章必须记住的类型，按包分组；规模与公开方法数用于排阅读顺序。
+
+| 类型 | 包 | 行数 | 公开方法 | 职责 |
+| --- | --- | --- | --- | --- |
+| `SimpleResultSet` | `org.h2.tools` | 2,480 | 228 | This class is a simple result set and meta data implementation. |
+| `Csv` | `org.h2.tools` | 986 | 33 | A facility to read from and write to CSV (comma separated values) files. |
+
+本章公开类型的源码范围索引：
+
+- `org.h2.jdbc`：`JdbcArray`（`JdbcArray.java:27-340`）、`JdbcBatchUpdateException`（`JdbcBatchUpdateException.java:16-94`）、`JdbcBlob`（`JdbcBlob.java:28-344`）、`JdbcCallableStatement`（`JdbcCallableStatement.java:61-1923`）、`JdbcClob`（`JdbcClob.java:28-292`）、`JdbcConnection`（`JdbcConnection.java:72-2001`）、`JdbcDatabaseMetaData`（`JdbcDatabaseMetaData.java:33-2788`）、`JdbcException`（`JdbcException.java:11-62`）、`JdbcLob`（`JdbcLob.java:27-257`）、`JdbcParameterMetaData`（`JdbcParameterMetaData.java:25-282`）、`JdbcPreparedStatement`（`JdbcPreparedStatement.java:81-1709`）、`JdbcResultSet`（`JdbcResultSet.java:77-4367`）、`JdbcResultSetMetaData`（`JdbcResultSetMetaData.java:21-486`）、`JdbcSavepoint`（`JdbcSavepoint.java:22-143`）、`JdbcSQLDataException`（`JdbcSQLDataException.java:17-104`）、`JdbcSQLException`（`JdbcSQLException.java:17-104`）、`JdbcSQLFeatureNotSupportedException`（`JdbcSQLFeatureNotSupportedException.java:17-105`）、`JdbcSQLIntegrityConstraintViolationException`（`JdbcSQLIntegrityConstraintViolationException.java:17-105`）、`JdbcSQLInvalidAuthorizationSpecException`（`JdbcSQLInvalidAuthorizationSpecException.java:17-105`）、`JdbcSQLNonTransientConnectionException`（`JdbcSQLNonTransientConnectionException.java:17-105`）、`JdbcSQLNonTransientException`（`JdbcSQLNonTransientException.java:17-104`）、`JdbcSQLSyntaxErrorException`（`JdbcSQLSyntaxErrorException.java:17-104`）、`JdbcSQLTimeoutException`（`JdbcSQLTimeoutException.java:17-104`）、`JdbcSQLTransactionRollbackException`（`JdbcSQLTransactionRollbackException.java:17-105`）、`JdbcSQLTransientException`（`JdbcSQLTransientException.java:17-104`）、`JdbcSQLXML`（`JdbcSQLXML.java:56-326`）、`JdbcStatement`（`JdbcStatement.java:48-1549`）
+- `org.h2.jdbc.meta`：`DatabaseMeta`（`DatabaseMeta.java:14-409`）、`DatabaseMetaLegacy`（`DatabaseMetaLegacy.java:29-723`）、`DatabaseMetaLocal`（`DatabaseMetaLocal.java:61-1550`）、`DatabaseMetaRemote`（`DatabaseMetaRemote.java:29-415`）、`DatabaseMetaServer`
+- `org.h2.tools`：`CompressionType`、`CompressTool`（`CompressTool.java:39-602`）、`Console`（`Console.java:22-345`）、`ConvertTraceFile`（`ConvertTraceFile.java:26-257`）、`CreateCluster`、`Csv`（`Csv.java:49-1034`）、`DirectRecover`（`DirectRecover.java:124-890`）、`GUIConsole`（`GUIConsole.java:42-663`）、`MultiDimension`（`MultiDimension.java:20-359`）、`Recover`（`Recover.java:74-995`）、`RunScript`、`Script`、`Server`（`Server.java:27-849`）、`Shell`（`Shell.java:36-674`）、`SimpleResultSet`（`SimpleResultSet.java:62-2541`）、`SimpleRowSource`（`SimpleRowSource.java:14-49`）、`TriggerAdapter`（`TriggerAdapter.java:18-121`）、`Upgrade`（`Upgrade.java:37-454`）、`ZeroBytesEOFInputStream`（`ZeroBytesEOFInputStream.java:17-140`）
 # 附录 A：端到端案例研究
 
 > 本附录用三个端到端案例把分散在第 1-10 章的关键论述连成单线叙事：
@@ -38677,7 +41486,7 @@ Parser、Optimizer、TableFilter、B-Tree、Page Cache 与 FileStore 八个层�
 
 如图 A-1 所示，全链路泳道图给出整体形貌；后续 A-2 至 A-6 各自聚焦一个
 子阶段。读者若只想了解整体，可只读 §A.1.1 与 §A.1.8。若想深入某一步，
-可沿 `详见 §X.Y` 跳转回原章节。
+可沿 §X.Y 的指路跳转回原章节。
 
 **图 A-1: 串联 SELECT 八泳道执行轨迹**
 
@@ -39310,7 +42119,7 @@ TableFilter 把过滤条件下推给索引。B-Tree 的 Page Pointer 把逻辑�
 **3. 【动手】★★★ 在 H2 测试目录下编写一段 JUnit 用例。
 对同一条 `SELECT * FROM users WHERE id = ?` 反复执行 1 万次并打印 `Command.canReuse()` 的命中次数；再在两次执行之间穿插一条 `ALTER TABLE users ADD COLUMN tag VARCHAR(8)`，观察缓存被作废的瞬间。**
 
-> 提示：参考 `org/h2/test/db/TestPreparedStatement.java` 的现有测试骨架；DDL 触发的缓存失效路径见正文相应说明。
+> 提示：可在仓库自带的 JUnit 测试套件中寻找同类的 PreparedStatement 用例骨架；DDL 触发的缓存失效路径见正文相应说明。
 > 回顾：§7.3.6、§7.4.4
 
 ---
@@ -39334,7 +42143,7 @@ TableFilter 把过滤条件下推给索引。B-Tree 的 Page Pointer 把逻辑�
 其他会话可见。
 
 为了让叙事可被源码逐行追溯，案例使用如下脚本作为运行实例。所有 §X.Y 反向
-引用、`ClassName.java:行号`、字段名均以仓库当前主分支 (`org/h2/...`) 为
+引用、`ClassName.java` 的行号、字段名均以仓库当前主分支 (`org/h2/...`) 为
 准；与案例 A 一致，文中不再重复打印每一行 SQL 的 AST/计划，而是聚焦在
 TransactionStore 状态、`MVMap` 根引用、Undo Log、可见性翻转与 Chunk 持久
 化这一条主线上。
@@ -39877,7 +42686,7 @@ A.2 的"提交全链路"推广为"crash + recovery 全链路"。
 本案例关注的是"启动路径"：从 `MVStore.open()` 到对外开放写入之间。恢复子系统经过的 8 个流水线步骤。每一步都需要在"前向推进"与"回退到上一已知良好状态"之间做出明确决策。决策依据则来自磁盘上的校验信息以及 Undo Log map 名后缀（详见 §9.7.1）。
 
 为了让讨论具体化，本案例使用如下运行示例：一个 H2 数据库在崩溃前已经成功提交了 3 个事务（生成 Chunk 1、Chunk 2、Chunk 3）。最新的 File Header 双副本指向 Chunk 3。第 4 个事务正在写入：Chunk 4 的 Header 与若干 Page 已经落盘，
-但写到 Chunk 4 Footer 的最后 64 字节时操作系统断电。Footer 中的 Fletcher-32 字段尚未更新；同时 File Header 副本仍然停留在指向 Chunk 3 的旧版本上。我们将以这一实例贯穿全篇，明确每个分支的决策点。
+但写到 Chunk 4 Footer 的最后 64 字节时操作系统断电。Footer 中的 Fletcher-32 字段尚未更新；同时 File Header 副本仍然停留在指向 Chunk 3 的旧版本上。下文以这一实例贯穿全篇，明确每个分支的决策点。
 
 ### A.3.1 崩溃发生场景：第 4 个事务写到一半
 
@@ -39938,7 +42747,7 @@ A.2 的"提交全链路"推广为"crash + recovery 全链路"。
 如图 A-13 所示，进程内存中的 `committingTransactions` BitSet、`undoLogs[]` 数组、所有 RootReference 链以及 dirty page 表都被无差别清除；恢复子系统能够利用的输入只有磁盘上残留的字节流（详见 §9.7.6）。
 Chunk 4 的"半成品"特征是本案例两个分支的分水岭：File Header 仍然指向 Chunk 3。因此正常路径会先把 Chunk 3 当作起点；而 Chunk 4 的 Header 已经落盘，但 Footer 校验失败。因此异常路径会被触发——后续步骤将在同一棵决策树上把这两条分支收敛回一致状态。
 
-需要强调的一点是：H2 不依赖传统 WAL 进行重做。它依赖的是"最新一个完整 Chunk"的快照语义（详见 §9.4.2）。这意味着崩溃后丢失的最大粒度是"一个 Chunk 中所有 commit 的变更"。本案例中第 4 个事务的所有效果都将被丢弃。
+需要强调的一点是：H2 不依赖传统 WAL 重做事务。它依赖的是"最新一个完整 Chunk"的快照语义（详见 §9.4.2）。这意味着崩溃后丢失的最大粒度是"一个 Chunk 中所有 commit 的变更"。本案例中第 4 个事务的所有效果都将被丢弃。
 但这并不违反 ACID——T4 在 SQL 客户端那一侧从未收到 `COMMIT OK` 响应。
 
 为了让恢复决策更清晰，下面把崩溃发生前后磁盘上的"承诺位"摘录如下。承诺位即决定一段字节是否被恢复流程视为"已存在"的关键校验字段：
@@ -40210,7 +43019,7 @@ B-Tree 根重建后，`TransactionStore.open()` 被调用。它在 metaMap 中�
 原 UPDATE 的记录被 PUT 回旧值。这一步与 SQL 层的 ROLLBACK 命令走的是完全相同的代码路径——区别只在于 ROLLBACK 由用户线程触发，而恢复期的回滚由 `TransactionStore.open()` 在打开数据库时自动触发（详见 §9.7.4 阶段 5）。
 
 值得注意的是：在异常分支下，整个 Chunk 4 都被丢弃。这意味着 T4 的 undo log 事实上**根本没有写入磁盘**（它原本就在 Chunk 4 中），因此扫描 metaMap 时根本不会发现 `.undoLog.4`。本案例中 T4 的回滚动作其实是"零操作"——A.3.7 所描述的回滚流程，
-是在另一种崩溃场景下（Chunk 4 落盘成功、但 commit 阶段崩溃）触发的。我们仍然完整描述这条路径。以便读者理解恢复决策矩阵的两个相邻单元（详见 §9.7.7 中"事务写入 undo log 后崩溃"和"commit() 期间崩溃"两行）。
+是在另一种崩溃场景下（Chunk 4 落盘成功、但 commit 阶段崩溃）触发的。下文仍然完整描述这条路径。以便读者理解恢复决策矩阵的两个相邻单元（详见 §9.7.7 中"事务写入 undo log 后崩溃"和"commit() 期间崩溃"两行）。
 
 如果后缀是 `-`（COMMITTED），恢复路径会走 `commit(t, recovery=true)` 而非 rollback：CommitDecisionMaker 把 VersionedValueUncommitted 转换为 VersionedValue，
 去掉 operationId。这一动作是**幂等**的——崩溃前如果已经部分提交过。重做不会破坏一致性（详见 §9.7.6 末尾的"未决问题与解决方案"段落）。
@@ -41282,6 +44091,25 @@ FileStore 流水线重构；事务子系统的 `TransactionStore` 状态机改�
   三值逻辑因此是表达式求值、索引匹配与约束检查都要单独走一遍的分支。
   **章节**：第3章 §3.10.1（value 包的值类型系统）、第7章 §7.6.3（`Comparison.evaluate()`）
   **相关**：[[Value]]、[[Expression]]、[[Comparison]]
+
+## 补充术语
+
+- **DatabaseMetaLocal**: Local implementation of database meta information.。
+  **章节**：第11章
+- **ResultInterface**: The result interface is used by the LocalResult and ResultRemote class.。
+  **章节**：第6章
+- **DatabaseMetaRemote**: Remote implementation of database meta information.。
+  **章节**：第11章
+- **ValueInteger**: Implementation of the INTEGER data type.。
+  **章节**：第6章
+- **DatabaseMeta**: Database meta information.。
+  **章节**：第11章
+- **Utils**: This utility class contains miscellaneous functions.。
+  **章节**：第10章
+- **JdbcDataSource**: A data source for H2 database connections.。
+  **章节**：第1章
+- **DataType**: A data type.。
+  **章节**：第6章
 # 附录 D：概念索引
 
 > 关键概念、API 类名和算法名的章节位置索引。条目按字母顺序排列；中文词条单列于末尾。

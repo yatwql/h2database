@@ -24,17 +24,17 @@ H2 Database 从 1.4.x 版本开始实验性支持 MVStore。在 v2.0 中取代 P
 
 | 包 | 文件数 | 行数 | 职责 |
 | --- | --- | --- | --- |
-| `org.h2.store.fs` | 8 | 1,359 | A file system abstraction. |
-| `org.h2.store.fs.mem` | 5 | 792 | This file system keeps files fully in memory. |
-| `org.h2.store.fs.niomem` | 5 | 805 | This file system keeps files fully in off-java-heap memory. |
-| `org.h2.store.fs.encrypt` | 4 | 554 | An encrypted file system abstraction. |
-| `org.h2.store.fs.zip` | 3 | 412 | A zip-file base file system abstraction. |
-| `org.h2.store.fs.rec` | 3 | 242 | A file system that records all write operations and can re-play them. |
-| `org.h2.store.fs.disk` | 2 | 512 | This file system stores files on disk. |
-| `org.h2.store.fs.split` | 3 | 411 | A file system that may split files into multiple smaller files (required for a FAT32 because it only support files up to 2 GiB). |
-| `org.h2.store.fs.retry` | 3 | 286 | A file system that re-opens and re-tries the operation if the file was closed, because a thread was interrupted. |
-| `org.h2.store.fs.niomapped` | 3 | 250 | This file system stores files on disk and uses {@code java.nio} to access the memory mapped files. |
-| `org.h2.store.fs.async` | 3 | 130 | This file system stores files on disk and uses {@link java.nio.channels.AsynchronousFileChannel} to access the files. |
+| `org.h2.store.fs` | 8 | 1,352 | A file system abstraction. |
+| `org.h2.store.fs.mem` | 5 | 790 | This file system keeps files fully in memory. |
+| `org.h2.store.fs.niomem` | 5 | 803 | This file system keeps files fully in off-java-heap memory. |
+| `org.h2.store.fs.encrypt` | 4 | 551 | An encrypted file system abstraction. |
+| `org.h2.store.fs.zip` | 3 | 410 | A zip-file base file system abstraction. |
+| `org.h2.store.fs.rec` | 3 | 240 | A file system that records all write operations and can re-play them. |
+| `org.h2.store.fs.disk` | 2 | 510 | This file system stores files on disk. |
+| `org.h2.store.fs.split` | 3 | 409 | A file system that may split files into multiple smaller files (required for a FAT32 because it only support files up to 2 GiB). |
+| `org.h2.store.fs.retry` | 3 | 284 | A file system that re-opens and re-tries the operation if the file was closed, because a thread was interrupted. |
+| `org.h2.store.fs.niomapped` | 3 | 248 | This file system stores files on disk and uses {@code java.nio} to access the memory mapped files. |
+| `org.h2.store.fs.async` | 3 | 128 | This file system stores files on disk and uses {@link java.nio.channels.AsynchronousFileChannel} to access the files. |
 <!-- /generated -->
 
 ## 9.1 MVStore 总体架构
@@ -350,12 +350,12 @@ Page 是 B-Tree 的基本构建块。每个 Page 属于一个特定的 MVMap，�
 
 | 类型 | 行数 | 公开方法 | 职责 |
 | --- | --- | --- | --- |
-| `FileUtils` | 477 | 29 | This utility class contains utility functions that use the file system abstraction. |
-| `FilePath` | 367 | 29 | A path to a file. |
-| `FilePathWrapper` | 171 | 22 | The base class for wrapping / delegating file systems such as the split file system. |
+| `FileUtils` | 476 | 29 | This utility class contains utility functions that use the file system abstraction. |
+| `FilePath` | 366 | 29 | A path to a file. |
+| `FilePathWrapper` | 170 | 22 | The base class for wrapping / delegating file systems such as the split file system. |
 | `FakeFileChannel` | 112 | 11 | Fake file channel to use by in-memory and ZIP file systems. |
-| `FileBase` | 92 | 8 | The base class for file implementations. |
-| `FileBaseDefault` | 69 | 4 | Default implementation of the slow operations that need synchronization because they involve the file position. |
+| `FileBase` | 91 | 8 | The base class for file implementations. |
+| `FileBaseDefault` | 68 | 4 | Default implementation of the slow operations that need synchronization because they involve the file position. |
 <!-- /generated -->
 
 ### 9.2.1 Page 字段设计
@@ -886,7 +886,7 @@ MVStore 没有传统数据库中的 Buffer Pool 页面置换机制（如 LRU）�
 
 <!-- generated:api -->
 
-本章范围内共 229 个公开入口，分布在 20 个类型或函数中；下面先列 6 项作为阅读起点，完整入口与源码坐标见 §9.8.3。
+本章范围内共 229 个公开入口，分布在 20 个类型或函数中（全章 30 个单元，其中 10 个无公开入口）；下面先列 6 项作为阅读起点，完整入口与源码坐标见 §9.8.3。
 
 - `FileUtils.canWrite()` — `org/h2/store/fs/FileUtils.java:317`
 - `FileUtils.createDirectories()` — `org/h2/store/fs/FileUtils.java:372`
@@ -904,7 +904,7 @@ Chunk 是 MVStore 中一次性持久化写入的数据单元。每次 `store()` 
 
 <!-- generated:type-list -->
 
-下表按核心单元种类分开计数（类型 / 函数 / 常量，与 §9.7 的候选单元表同源）。公开入口数列与 §9.8.3 的入口清单一致。
+公开入口数列与 §9.8.3 的入口清单一致；公开实质单元清单另见下一小节。
 
 | 包 | 类型 | 函数 | 常量 | 公开入口 |
 | --- | --- | --- | --- | --- |
@@ -996,30 +996,31 @@ int collectPriority;           // 垃圾回收优先级 (0=需要回收, 值越�
 
 <!-- generated:paths -->
 
-本章主责包中，从记录到的入口方法出发能沿本仓代码走通的调用链 167 条（按跳数降序，下表取 20 条）。
+本章源码清单共记录 64 条可解析路径：按入口→落点去重并剔除异常工厂与纯工具类终点后保留 166 条（剔除 0 条，含重复组合）；下表按跳数降序列出 20 条，另有 146 条未列。第9章按跳数降序下表最多列出 20 行，
+其余 146 条不在表内。
 
-| 入口 | 关键一跳/终点 | 跳数 | 终点坐标 |
-| --- | --- | --- | --- |
-| `createTempFile` · `org/h2/store/fs/FilePathWrapper.java:166` | `FilePath.exists` · `org/h2/store/fs/FilePath.java:139` | 2 | `org/h2/store/fs/FilePath.java:139` |
-| `open` · `org/h2/store/fs/encrypt/FilePathEncrypt.java:33` | 静态解析中断于 `String.replace` | 2 | — |
-| `register` · `org/h2/store/fs/encrypt/FilePathEncrypt.java:28` | `FilePath.getScheme` · `org/h2/store/fs/FilePath.java:343` | 2 | `org/h2/store/fs/FilePath.java:343` |
-| `register` · `org/h2/store/fs/rec/FilePathRec.java:29` | `FilePath.getScheme` · `org/h2/store/fs/FilePath.java:343` | 2 | `org/h2/store/fs/FilePath.java:343` |
-| `canWrite` · `org/h2/store/fs/FilePathWrapper.java:72` | `FilePath.canWrite` · `org/h2/store/fs/FilePath.java:201` | 1 | `org/h2/store/fs/FilePath.java:201` |
-| `canWrite` · `org/h2/store/fs/FileUtils.java:317` | 静态解析中断于 `String.replace` | 1 | — |
-| `createDirectory` · `org/h2/store/fs/FilePathWrapper.java:77` | `FilePath.createDirectory` · `org/h2/store/fs/FilePath.java:206` | 1 | `org/h2/store/fs/FilePath.java:206` |
-| `createDirectory` · `org/h2/store/fs/FileUtils.java:84` | 静态解析中断于 `String.replace` | 1 | — |
-| `createFile` · `org/h2/store/fs/FilePathWrapper.java:82` | `FilePath.createFile` · `org/h2/store/fs/FilePath.java:132` | 1 | `org/h2/store/fs/FilePath.java:132` |
-| `createFile` · `org/h2/store/fs/FileUtils.java:96` | 静态解析中断于 `String.replace` | 1 | — |
-| `createTempFile` · `org/h2/store/fs/FilePath.java:298` | `FilePath.exists` · `org/h2/store/fs/FilePath.java:139` | 1 | `org/h2/store/fs/FilePath.java:139` |
-| `createTempFile` · `org/h2/store/fs/FilePath.java:298` | `FilePath.createFile` · `org/h2/store/fs/FilePath.java:132` | 1 | `org/h2/store/fs/FilePath.java:132` |
-| `createTempFile` · `org/h2/store/fs/FilePath.java:298` | `FilePath.open` · `org/h2/store/fs/FilePath.java:270` | 1 | `org/h2/store/fs/FilePath.java:270` |
-| `createTempFile` · `org/h2/store/fs/FileUtils.java:412` | 静态解析中断于 `String.replace` | 1 | — |
-| `delete` · `org/h2/store/fs/FilePathWrapper.java:87` | `FilePath.delete` · `org/h2/store/fs/FilePath.java:145` | 1 | `org/h2/store/fs/FilePath.java:145` |
-| `delete` · `org/h2/store/fs/FileUtils.java:108` | 静态解析中断于 `String.replace` | 1 | — |
-| `exists` · `org/h2/store/fs/FileUtils.java:73` | 静态解析中断于 `String.replace` | 1 | — |
-| `exists` · `org/h2/store/fs/FilePathWrapper.java:92` | `FilePath.exists` · `org/h2/store/fs/FilePath.java:139` | 1 | `org/h2/store/fs/FilePath.java:139` |
-| `get` · `org/h2/store/fs/FilePath.java:76` | `FilePath.getPath` · `org/h2/store/fs/FilePath.java:354` | 1 | `org/h2/store/fs/FilePath.java:354` |
-| `getName` · `org/h2/store/fs/FileUtils.java:182` | 静态解析中断于 `String.replace` | 1 | — |
+| 入口 | 关键一跳/终点 | 跳数 | 终点坐标 | 中间跳调用点 |
+| --- | --- | --- | --- | --- |
+| `open` · `org/h2/store/fs/encrypt/FilePathEncrypt.java:33` | 静态解析中断于 `String.replace` | 2 | — | `FileUtils.open`（`org/h2/store/fs/encrypt/FilePathEncrypt.java:35`） |
+| `register` · `org/h2/store/fs/encrypt/FilePathEncrypt.java:28` | `FilePath.getScheme` · `org/h2/store/fs/FilePath.java:343` | 2 | `org/h2/store/fs/FilePath.java:343` | `FilePath.register`（`org/h2/store/fs/encrypt/FilePathEncrypt.java:29`） |
+| `register` · `org/h2/store/fs/rec/FilePathRec.java:29` | `FilePath.getScheme` · `org/h2/store/fs/FilePath.java:343` | 2 | `org/h2/store/fs/FilePath.java:343` | `FilePath.register`（`org/h2/store/fs/rec/FilePathRec.java:30`） |
+| `createTempFile` · `org/h2/store/fs/FilePath.java:298` | `FilePath.exists` · `org/h2/store/fs/FilePath.java:139` | 1 | `org/h2/store/fs/FilePath.java:139` | — |
+| `canWrite` · `org/h2/store/fs/FilePathWrapper.java:72` | `FilePath.canWrite` · `org/h2/store/fs/FilePath.java:201` | 1 | `org/h2/store/fs/FilePath.java:201` | — |
+| `canWrite` · `org/h2/store/fs/FileUtils.java:317` | 静态解析中断于 `String.replace` | 1 | — | — |
+| `createDirectory` · `org/h2/store/fs/FilePathWrapper.java:77` | `FilePath.createDirectory` · `org/h2/store/fs/FilePath.java:206` | 1 | `org/h2/store/fs/FilePath.java:206` | — |
+| `createDirectory` · `org/h2/store/fs/FileUtils.java:84` | 静态解析中断于 `String.replace` | 1 | — | — |
+| `createFile` · `org/h2/store/fs/FilePathWrapper.java:82` | `FilePath.createFile` · `org/h2/store/fs/FilePath.java:132` | 1 | `org/h2/store/fs/FilePath.java:132` | — |
+| `createFile` · `org/h2/store/fs/FileUtils.java:96` | 静态解析中断于 `String.replace` | 1 | — | — |
+| `createTempFile` · `org/h2/store/fs/FilePath.java:298` | `FilePath.createFile` · `org/h2/store/fs/FilePath.java:132` | 1 | `org/h2/store/fs/FilePath.java:132` | — |
+| `createTempFile` · `org/h2/store/fs/FilePath.java:298` | `FilePath.open` · `org/h2/store/fs/FilePath.java:270` | 1 | `org/h2/store/fs/FilePath.java:270` | — |
+| `createTempFile` · `org/h2/store/fs/FileUtils.java:412` | 静态解析中断于 `String.replace` | 1 | — | — |
+| `delete` · `org/h2/store/fs/FilePathWrapper.java:87` | `FilePath.delete` · `org/h2/store/fs/FilePath.java:145` | 1 | `org/h2/store/fs/FilePath.java:145` | — |
+| `delete` · `org/h2/store/fs/FileUtils.java:108` | 静态解析中断于 `String.replace` | 1 | — | — |
+| `exists` · `org/h2/store/fs/FileUtils.java:73` | 静态解析中断于 `String.replace` | 1 | — | — |
+| `exists` · `org/h2/store/fs/FilePathWrapper.java:92` | `FilePath.exists` · `org/h2/store/fs/FilePath.java:139` | 1 | `org/h2/store/fs/FilePath.java:139` | — |
+| `get` · `org/h2/store/fs/FilePath.java:76` | `FilePath.getPath` · `org/h2/store/fs/FilePath.java:354` | 1 | `org/h2/store/fs/FilePath.java:354` | — |
+| `getName` · `org/h2/store/fs/FileUtils.java:182` | 静态解析中断于 `String.replace` | 1 | — | — |
+| `getParent` · `org/h2/store/fs/FilePathWrapper.java:97` | `FilePath.getParent` · `org/h2/store/fs/FilePath.java:166` | 1 | `org/h2/store/fs/FilePath.java:166` | — |
 <!-- /generated -->
 
 ### 9.3.2 文件布局
@@ -1089,30 +1090,30 @@ Footer 中的 Fletcher32 校验和用于检测 chunk 是否完整写入。在 `S
 
 <!-- generated:coords -->
 
-本章范围内共 229 个公开入口，下表按 20 行封顶。先列出前 20 项入口与源码坐标；完整索引按覆盖矩阵核对。
+本章范围内共 229 个公开入口，下表列出前 20 项入口与源码坐标；其余入口列在表后。
 
-| 入口 | 源码坐标 |
-| --- | --- |
-| `FileUtils.canWrite()` | `org/h2/store/fs/FileUtils.java:317` |
-| `FileUtils.createDirectories()` | `org/h2/store/fs/FileUtils.java:372` |
-| `FileUtils.createDirectory()` | `org/h2/store/fs/FileUtils.java:84` |
-| `FileUtils.createFile()` | `org/h2/store/fs/FileUtils.java:96` |
-| `FileUtils.createTempFile()` | `org/h2/store/fs/FileUtils.java:412` |
-| `FileUtils.delete()` | `org/h2/store/fs/FileUtils.java:108` |
-| `FileUtils.deleteRecursive()` | `org/h2/store/fs/FileUtils.java:352` |
-| `FileUtils.exists()` | `org/h2/store/fs/FileUtils.java:73` |
-| `FileUtils.getName()` | `org/h2/store/fs/FileUtils.java:182` |
-| `FileUtils.getParent()` | `org/h2/store/fs/FileUtils.java:131` |
-| `FileUtils.isAbsolute()` | `org/h2/store/fs/FileUtils.java:143` |
-| `FileUtils.isDirectory()` | `org/h2/store/fs/FileUtils.java:238` |
-| `FileUtils.isRegularFile()` | `org/h2/store/fs/FileUtils.java:248` |
-| `FileUtils.lastModified()` | `org/h2/store/fs/FileUtils.java:213` |
-| `FileUtils.modeToOptions()` | `org/h2/store/fs/FileUtils.java:455` |
-| `FileUtils.move()` | `org/h2/store/fs/FileUtils.java:159` |
-| `FileUtils.moveAtomicReplace()` | `org/h2/store/fs/FileUtils.java:171` |
-| `FileUtils.newBufferedReader()` | `org/h2/store/fs/FileUtils.java:290` |
-| `FileUtils.newDirectoryStream()` | `org/h2/store/fs/FileUtils.java:194` |
-| `FileUtils.newInputStream()` | `org/h2/store/fs/FileUtils.java:276` |
+| 入口 | 源码坐标 | 职责/用途 |
+| --- | --- | --- |
+| `FileUtils.canWrite()` | `org/h2/store/fs/FileUtils.java:317` | 公开入口（源码未附职责注释） |
+| `FileUtils.createDirectories()` | `org/h2/store/fs/FileUtils.java:372` | 公开入口（源码未附职责注释） |
+| `FileUtils.createDirectory()` | `org/h2/store/fs/FileUtils.java:84` | 公开入口（源码未附职责注释） |
+| `FileUtils.createFile()` | `org/h2/store/fs/FileUtils.java:96` | 公开入口（源码未附职责注释） |
+| `FileUtils.createTempFile()` | `org/h2/store/fs/FileUtils.java:412` | 公开入口（源码未附职责注释） |
+| `FileUtils.delete()` | `org/h2/store/fs/FileUtils.java:108` | 公开入口（源码未附职责注释） |
+| `FileUtils.deleteRecursive()` | `org/h2/store/fs/FileUtils.java:352` | 公开入口（源码未附职责注释） |
+| `FileUtils.exists()` | `org/h2/store/fs/FileUtils.java:73` | 公开入口（源码未附职责注释） |
+| `FileUtils.getName()` | `org/h2/store/fs/FileUtils.java:182` | 公开入口（源码未附职责注释） |
+| `FileUtils.getParent()` | `org/h2/store/fs/FileUtils.java:131` | 公开入口（源码未附职责注释） |
+| `FileUtils.isAbsolute()` | `org/h2/store/fs/FileUtils.java:143` | 公开入口（源码未附职责注释） |
+| `FileUtils.isDirectory()` | `org/h2/store/fs/FileUtils.java:238` | 公开入口（源码未附职责注释） |
+| `FileUtils.isRegularFile()` | `org/h2/store/fs/FileUtils.java:248` | 公开入口（源码未附职责注释） |
+| `FileUtils.lastModified()` | `org/h2/store/fs/FileUtils.java:213` | 公开入口（源码未附职责注释） |
+| `FileUtils.modeToOptions()` | `org/h2/store/fs/FileUtils.java:455` | 公开入口（源码未附职责注释） |
+| `FileUtils.move()` | `org/h2/store/fs/FileUtils.java:159` | 公开入口（源码未附职责注释） |
+| `FileUtils.moveAtomicReplace()` | `org/h2/store/fs/FileUtils.java:171` | 公开入口（源码未附职责注释） |
+| `FileUtils.newBufferedReader()` | `org/h2/store/fs/FileUtils.java:290` | 公开入口（源码未附职责注释） |
+| `FileUtils.newDirectoryStream()` | `org/h2/store/fs/FileUtils.java:194` | 公开入口（源码未附职责注释） |
+| `FileUtils.newInputStream()` | `org/h2/store/fs/FileUtils.java:276` | 公开入口（源码未附职责注释） |
 
 其余公开入口与源码坐标：
 
@@ -1395,7 +1396,8 @@ MVStore 仍然会执行完整的校验流程。`clean` 字段只是一个提示�
 
 本章源码切片来自 `org.h2.store.fs`、`org.h2.store.fs.mem`、`org.h2.store.fs.niomem`、`org.h2.store.fs.encrypt`、
 `org.h2.store.fs.zip`、`org.h2.store.fs.rec`、`org.h2.store.fs.disk`、`org.h2.store.fs.split`、`org.h2.store.fs.retry`、
-`org.h2.store.fs.niomapped`、`org.h2.store.fs.async` 11 个包共 245 条失败入口（`throw` 85 条、声明 `throws` 160 条）。
+`org.h2.store.fs.niomapped`、`org.h2.store.fs.async` 11 个包共 245 条失败入口（`throw` 85 条、声明 `throws` 160 条）。可恢复的错误返回见机制事实表。
+
 `org.h2.store.fs`（2 条）、`org.h2.store.fs.mem`（2 条）、`org.h2.store.fs.niomem`（2 条）、`org.h2.store.fs.encrypt`（2 条）、
 `org.h2.store.fs.zip`（2 条）、`org.h2.store.fs.rec`（2 条）、`org.h2.store.fs.disk`（2 条）、`org.h2.store.fs.split`（2 条）、
 `org.h2.store.fs.retry`（2 条）、`org.h2.store.fs.niomapped`（1 条）、`org.h2.store.fs.async`（1 条）；其余 225 条不在表内。
@@ -1456,14 +1458,14 @@ Chunk 从创建到回收经历多个阶段，如图 9-17 所示。每个 Chunk �
 <!-- generated:invariants -->
 
 本章源码切片来自 `org.h2.store.fs`、`org.h2.store.fs.encrypt` 2 个包共 3 条不变量（`assert` 1 条、注释 2 条）。
-注释一项由 never / always / must / 必须 / 绝不 / 只会 这组词匹配而来（`org/h2/store/fs/FileUtils.java:77` 是命中的一例）：
-第9章扫描命中行只列检测到的条目而不是源码里全部的不变量。下表全部列出。
+注释一项由 never / always / must / 必须 / 绝不 / 只会 这组词匹配而来（`org/h2/store/fs/FileUtils.java:78` 是命中的一例）：第9章下表只列检测到的条目，
+并不是源码里全部的不变量。下表全部列出。
 
 | 类型 | 内容 | 源码坐标 |
 | --- | --- | --- |
-| 注释 | `Create a directory (all required parent directories must already exist). This method is similar to Java 7…` | `org/h2/store/fs/FileUtils.java:77` |
+| 注释 | `Create a directory (all required parent directories must already exist). This method is similar to Java 7…` | `org/h2/store/fs/FileUtils.java:78` |
 | `assert` | `size == 0` | `org/h2/store/fs/encrypt/FileEncrypt.java:109` |
-| 注释 | `Convert a char array to a byte array, in UTF-16 format. The char array is not cleared after use (this must be done by…` | `org/h2/store/fs/encrypt/FilePathEncrypt.java:99` |
+| 注释 | `Convert a char array to a byte array, in UTF-16 format. The char array is not cleared after use (this must be done by…` | `org/h2/store/fs/encrypt/FilePathEncrypt.java:101` |
 <!-- /generated -->
 
 ### 9.3.5 Chunk 分配策略

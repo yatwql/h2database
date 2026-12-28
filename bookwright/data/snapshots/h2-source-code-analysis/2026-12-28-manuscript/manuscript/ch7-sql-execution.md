@@ -23,30 +23,31 @@ JDBC 层是整条执行链的入口：这一节把入口到存储的每一跳都
 
 <!-- generated:paths -->
 
-本章主责包中，从公开方法出发能沿本仓代码走通的调用链 243 条（按跳数降序，下表取 20 条）。只列以业务流程为终点的链：以异常工厂或纯工具类收尾的、以及同一入口重复抵达同一终点的，都不进表。每一跳都在源码里，断链处标为静态解析中断，不猜目标。
+本章源码清单共记录 1492 条可解析路径：按入口→落点去重并剔除异常工厂与纯工具类终点后保留 611 条（剔除 881 条，含重复组合）；下表按跳数降序列出 20 条，另有 591 条未列。第7章按跳数降序下表最多列出 20 行，
+其余 591 条不在表内。
 
-| 入口 | 关键一跳/终点 | 跳数 | 终点坐标 |
-| --- | --- | --- | --- |
-| `getValue` · `org/h2/expression/IntervalOperation.java:199` | `IntervalUtils.validateInterval` · `org/h2/util/IntervalUtils.java:603` | 3 | `org/h2/util/IntervalUtils.java:603` |
-| `dateadd` · `org/h2/expression/function/DateTimeFunction.java:642` | 静态解析中断于 `Value.cache` | 2 | — |
-| `getValue` · `org/h2/expression/function/FileFunction.java:56` | `FilePath.get` · `org/h2/store/fs/FilePath.java:76` | 2 | `org/h2/store/fs/FilePath.java:76` |
-| `parseDateTime` · `org/h2/expression/function/DateTimeFormatFunction.java:208` | 静态解析中断于 `Value.cache` | 2 | — |
-| `applyJSON` · `org/h2/expression/Format.java:51` | `JSONStringSource.normalize` · `org/h2/util/json/JSONStringSource.java:40` | 2 | `org/h2/util/json/JSONStringSource.java:40` |
-| `getValue` · `org/h2/expression/ArrayElementReference.java:36` | `JSONStringSource.normalize` · `org/h2/util/json/JSONStringSource.java:40` | 2 | `org/h2/util/json/JSONStringSource.java:40` |
-| `getValue` · `org/h2/expression/TimeZoneOperation.java:42` | `DateTimeUtils.decrementDateValue` · `org/h2/util/DateTimeUtils.java:959` | 2 | `org/h2/util/DateTimeUtils.java:959` |
-| `getValue` · `org/h2/expression/FieldReference.java:44` | `JSONStringSource.normalize` · `org/h2/util/json/JSONStringSource.java:40` | 2 | `org/h2/util/json/JSONStringSource.java:40` |
-| `getValue` · `org/h2/expression/CompatibilityDatePlusTimeOperation.java:68` | 静态解析中断于 `Value.cache` | 2 | — |
-| `update` · `org/h2/command/dml/Set.java:85` | 静态解析中断于 `ZoneId.systemDefault` | 2 | — |
-| `dateadd` · `org/h2/expression/function/DateTimeFunction.java:642` | `DateTimeUtils.dateAndTimeFromValue` · `org/h2/util/DateTimeUtils.java:479` | 1 | `org/h2/util/DateTimeUtils.java:479` |
-| `dateadd` · `org/h2/expression/function/DateTimeFunction.java:642` | `DateTimeUtils.absoluteDayFromDateValue` · `org/h2/util/DateTimeUtils.java:873` | 1 | `org/h2/util/DateTimeUtils.java:873` |
-| `dateadd` · `org/h2/expression/function/DateTimeFunction.java:642` | `DateTimeUtils.dateValueFromAbsoluteDay` · `org/h2/util/DateTimeUtils.java:902` | 1 | `org/h2/util/DateTimeUtils.java:902` |
-| `formatDateTime` · `org/h2/expression/function/DateTimeFormatFunction.java:139` | `JSR310Utils.valueToLocalDateTime` · `org/h2/util/JSR310Utils.java:112` | 1 | `org/h2/util/JSR310Utils.java:112` |
-| `formatDateTime` · `org/h2/expression/function/DateTimeFormatFunction.java:139` | 静态解析中断于 `LocalTime.ofNanoOfDay` | 1 | — |
-| `formatDateTime` · `org/h2/expression/function/DateTimeFormatFunction.java:139` | 静态解析中断于 `OffsetTime.of` | 1 | — |
-| `formatDateTime` · `org/h2/expression/function/DateTimeFormatFunction.java:139` | 静态解析中断于 `OffsetDateTime.of` | 1 | — |
-| `getValue` · `org/h2/expression/function/CSVWriteFunction.java:31` | `ValueInteger.get` · `org/h2/value/ValueInteger.java:62` | 1 | `org/h2/value/ValueInteger.java:62` |
-| `getValue` · `org/h2/expression/function/SubstringFunction.java:32` | 静态解析中断于 `Value.cache` | 1 | — |
-| `getValue` · `org/h2/expression/function/TruncateValueFunction.java:33` | 静态解析中断于 `ZERO.equals` | 1 | — |
+| 入口 | 关键一跳/终点 | 跳数 | 终点坐标 | 中间跳调用点 |
+| --- | --- | --- | --- | --- |
+| `optimize` · `org/h2/expression/SimpleCase.java:74` | `Value.compareWithNull` · `org/h2/value/Value.java:2717` | 3 | `org/h2/value/Value.java:2717` | `Expression.getWhenValue`（`org/h2/expression/SimpleCase.java:92`） → `SessionLocal.compareWithNull`（`org/h2/expression/Expression.java:524`） |
+| `getAggregatedValue` · `org/h2/expression/aggregate/Aggregate.java:571` | `TypeInfo.getValueType` · `org/h2/value/TypeInfo.java:998` | 3 | `org/h2/value/TypeInfo.java:998` | `ValueArray.get`（`org/h2/expression/aggregate/Aggregate.java:640`） → `TypeInfo.getHigherType`（`org/h2/value/ValueArray.java:48`） |
+| `update` · `org/h2/command/dml/MergeUsing.java:82` | `Index.find` · `org/h2/index/Index.java:253` | 3 | `org/h2/index/Index.java:253` | `TableFilter.next`（`org/h2/command/dml/MergeUsing.java:97`） → `IndexCursor.find`（`org/h2/table/TableFilter.java:458`） |
+| `update` · `org/h2/command/dml/MergeUsing.java:82` | `Cursor.get` · `org/h2/index/Cursor.java:28` | 3 | `org/h2/index/Cursor.java:28` | `TableFilter.get`（`org/h2/command/dml/MergeUsing.java:98`） → `IndexCursor.get`（`org/h2/table/TableFilter.java:579`） |
+| `applyJSON` · `org/h2/expression/Format.java:59` | `JSONStringSource.normalize` · `org/h2/util/json/JSONStringSource.java:40` | 2 | `org/h2/util/json/JSONStringSource.java:40` | `ValueJson.fromJson`（`org/h2/expression/Format.java:67`） |
+| `getAllRows` · `org/h2/expression/Subquery.java:78` | `SortOrder.setSession` · `org/h2/result/SortOrder.java:118` | 2 | `org/h2/result/SortOrder.java:118` | `Query.setSession`（`org/h2/expression/Subquery.java:80`） |
+| `getAllRows` · `org/h2/expression/Subquery.java:78` | `ResultInterface.isClosed` · `org/h2/result/ResultInterface.java:171` | 2 | `org/h2/result/ResultInterface.java:171` | `Query.query`（`org/h2/expression/Subquery.java:81`） |
+| `getNotIfPossible` · `org/h2/expression/ExpressionColumn.java:545` | `Value.getValueType` · `org/h2/value/Value.java:445` | 2 | `org/h2/value/Value.java:445` | `ValueExpression.get`（`org/h2/expression/ExpressionColumn.java:587`） |
+| `getTypeIfStaticallyKnown` · `org/h2/expression/ExpressionList.java:118` | `TypeInfo.getValueType` · `org/h2/value/TypeInfo.java:998` | 2 | `org/h2/value/TypeInfo.java:998` | `TypeInfo.getHigherType`（`org/h2/expression/ExpressionList.java:128`） |
+| `getTypeIfStaticallyKnown` · `org/h2/expression/Subquery.java:178` | `Expression.isConstant` · `org/h2/expression/Expression.java:304` | 2 | `org/h2/expression/Expression.java:304` | `Query.isConstantQuery`（`org/h2/expression/Subquery.java:179`） |
+| `getUnenclosedSQL` · `org/h2/expression/TypedValueExpression.java:88` | `Value.getTypeName` · `org/h2/value/Value.java:417` | 2 | `org/h2/value/Value.java:417` | `TypeInfo.getSQL`（`org/h2/expression/TypedValueExpression.java:93`） |
+| `getUnenclosedSQL` · `org/h2/expression/ExpressionColumn.java:142` | `Database.getMode` · `org/h2/engine/Database.java:2180` | 2 | `org/h2/engine/Database.java:2180` | `ModeFunction.getCompatibilityDateTimeValueFunction`（`org/h2/expression/ExpressionColumn.java:177`） |
+| `getValue` · `org/h2/expression/ArrayElementReference.java:36` | `JSONStringSource.normalize` · `org/h2/util/json/JSONStringSource.java:40` | 2 | `org/h2/util/json/JSONStringSource.java:40` | `ValueJson.fromJson`（`org/h2/expression/ArrayElementReference.java:53`） |
+| `getValue` · `org/h2/expression/TimeZoneOperation.java:42` | `DateTimeUtils.decrementDateValue` · `org/h2/util/DateTimeUtils.java:959` | 2 | `org/h2/util/DateTimeUtils.java:959` | `DateTimeUtils.timestampTimeZoneAtOffset`（`org/h2/expression/TimeZoneOperation.java:72`） |
+| `getValue` · `org/h2/expression/ArrayConstructorByQuery.java:50` | `SortOrder.setSession` · `org/h2/result/SortOrder.java:118` | 2 | `org/h2/result/SortOrder.java:118` | `Query.setSession`（`org/h2/expression/ArrayConstructorByQuery.java:51`） |
+| `getValue` · `org/h2/expression/ArrayConstructorByQuery.java:50` | `ResultInterface.isClosed` · `org/h2/result/ResultInterface.java:171` | 2 | `org/h2/result/ResultInterface.java:171` | `Query.query`（`org/h2/expression/ArrayConstructorByQuery.java:53`） |
+| `getValue` · `org/h2/expression/ExpressionColumn.java:370` | `SelectGroups.isCurrentGroup` · `org/h2/command/query/SelectGroups.java:272` | 2 | `org/h2/command/query/SelectGroups.java:272` | `Select.getGroupDataIfCurrent`（`org/h2/expression/ExpressionColumn.java:373`） |
+| `getWhenValue` · `org/h2/expression/Expression.java:523` | `Value.compareWithNull` · `org/h2/value/Value.java:2717` | 2 | `org/h2/value/Value.java:2717` | `SessionLocal.compareWithNull`（`org/h2/expression/Expression.java:524`） |
+| `isConstant` · `org/h2/expression/Subquery.java:188` | `Expression.isConstant` · `org/h2/expression/Expression.java:304` | 2 | `org/h2/expression/Expression.java:304` | `Query.isConstantQuery`（`org/h2/expression/Subquery.java:189`） |
+| `optimize` · `org/h2/expression/Rownum.java:47` | `Value.getValueType` · `org/h2/value/Value.java:445` | 2 | `org/h2/value/Value.java:445` | `ValueExpression.get`（`org/h2/expression/Rownum.java:48`） |
 <!-- /generated -->
 
 本章主责的四个包在解析、类型转换与 I/O 等各类路径上都可能抛出异常。下表是本章的失败入口清单：类型一列是语句点名的类——`DbException` 是异常本身。`Store` 这类是提供 `*Exception` 工厂的类型。声明行的类型则是方法签名里 `throws` 的异常。
@@ -55,32 +56,35 @@ JDBC 层是整条执行链的入口：这一节把入口到存储的每一跳都
 
 <!-- generated:failure -->
 
-`org.h2.expression.function`、`org.h2.command.ddl`、`org.h2.expression`、`org.h2.command.dml` 4 个包共 403 条失败入口（`throw` 383 条、声明 `throws` 20 条）。下表按 20 行封顶、
-按包轮流取行（包内按源码顺序）。`org.h2.expression.function`（5 条）、`org.h2.command.ddl`（5 条）、`org.h2.expression`（5 条）、`org.h2.command.dml`（5 条）；其余 383 条不在表内。触发点一列过长时按词截断，
-以 `…` 结尾。
+本章源码切片来自 `org.h2.expression`、`org.h2.expression.function`、`org.h2.command.ddl`、`org.h2.expression.aggregate`、
+`org.h2.expression.condition`、`org.h2.command.dml`、
+`org.h2.expression.function.table` 7 个包共 468 条失败入口（`throw` 447 条、声明 `throws` 21 条）。可恢复的错误返回见机制事实表。
+
+`org.h2.expression`（3 条）、`org.h2.expression.function`（3 条）、`org.h2.command.ddl`（3 条）、`org.h2.expression.aggregate`（3 条）、
+`org.h2.expression.condition`（3 条）、`org.h2.command.dml`（3 条）、`org.h2.expression.function.table`（2 条）；其余 448 条不在表内。
 
 | 类型 | 抛出方式 | 触发点 | 源码坐标 |
 | --- | --- | --- | --- |
+| `DbException` | `throw` | SUBQUERY_IS_NOT_SINGLE_COLUMN | `org/h2/expression/ArrayConstructorByQuery.java:75` |
 | `DbException` | `throw` | ARRAY_ELEMENT_ERROR_2 | `org/h2/expression/function/ArrayFunction.java:67` |
 | `DbException` | `throw` | DOMAIN_NOT_FOUND_1 | `org/h2/command/ddl/AlterDomain.java:104` |
-| `DbException` | `throw` | SUBQUERY_IS_NOT_SINGLE_COLUMN | `org/h2/expression/ArrayConstructorByQuery.java:75` |
+| `DbException` | `throw` | getInternalError | `org/h2/expression/aggregate/Aggregate.java:107` |
+| `IndexOutOfBoundsException` | `throw` | — | `org/h2/expression/condition/BetweenPredicate.java:203` |
 | `DbException` | `throw` | TABLE_OR_VIEW_NOT_FOUND_1 | `org/h2/command/dml/AlterTableSet.java:60` |
+| `DbException` | `throw` | INVALID_PARAMETER_COUNT_2 | `org/h2/expression/function/table/ArrayTableFunction.java:69` |
+| `DbException` | `throw` | ARRAY_ELEMENT_ERROR_2 | `org/h2/expression/ArrayElementReference.java:47` |
 | `DbException` | `throw` | ARRAY_ELEMENT_ERROR_2 | `org/h2/expression/function/ArrayFunction.java:77` |
 | `DbException` | `throw` | CONSTRAINT_ALREADY_EXISTS_1 | `org/h2/command/ddl/AlterDomainAddConstraint.java:62` |
-| `DbException` | `throw` | ARRAY_ELEMENT_ERROR_2 | `org/h2/expression/ArrayElementReference.java:47` |
+| `DbException` | `throw` | getInvalidValueException | `org/h2/expression/aggregate/Aggregate.java:340` |
+| `DbException` | `throw` | getUnsupportedException | `org/h2/expression/condition/CompareLike.java:142` |
 | `DbException` | `throw` | getInternalError | `org/h2/command/dml/AlterTableSet.java:70` |
+| `DbException` | `throw` | convert | `org/h2/expression/function/table/CSVReadFunction.java:55` |
+| `Store` | `throw` | getInvalidExpressionTypeException | `org/h2/expression/ArrayElementReference.java:82` |
 | `DbException` | `throw` | getInternalError | `org/h2/expression/function/ArrayFunction.java:141` |
 | `DbException` | `throw` | CONSTRAINT_NOT_FOUND_1 | `org/h2/command/ddl/AlterDomainDropConstraint.java:41` |
-| `Store` | `throw` | getInvalidExpressionTypeException | `org/h2/expression/ArrayElementReference.java:82` |
+| `DbException` | `throw` | getInternalError | `org/h2/expression/aggregate/Aggregate.java:512` |
+| `DbException` | `throw` | LIKE_ESCAPE_ERROR_1 | `org/h2/expression/condition/CompareLike.java:213` |
 | `DbException` | `throw` | DATABASE_IS_NOT_PERSISTENT | `org/h2/command/dml/BackupCommand.java:52` |
-| `Store` | `throw` | getInvalidExpressionTypeException | `org/h2/expression/function/ArrayFunction.java:156` |
-| `DbException` | `throw` | getInternalError | `org/h2/command/ddl/AlterDomainExpressions.java:49` |
-| `DbException` | `throw` | getInternalError | `org/h2/expression/BinaryOperation.java:92` |
-| `DbException` | `throw` | convertIOException | `org/h2/command/dml/BackupCommand.java:78` |
-| `DbException` | `throw` | getInternalError | `org/h2/expression/function/ArrayFunction.java:164` |
-| `DbException` | `throw` | DOMAIN_ALREADY_EXISTS_1 | `org/h2/command/ddl/AlterDomainRename.java:36` |
-| `DbException` | `throw` | getInternalError | `org/h2/expression/BinaryOperation.java:125` |
-| `DbException` | `throw` | getInvalidValueException | `org/h2/command/dml/Delete.java:52` |
 <!-- /generated -->
 
 表里 `org.h2.expression.function`、`org.h2.command.ddl`、`org.h2.expression`、`org.h2.command.dml` 四个包都有几行。抛出点落在 §7.4 与 §7.6 要读的那些语句实现里，坐标形状一致，可以互相对照。下面先看四个包的规模。
@@ -91,10 +95,13 @@ JDBC 层是整条执行链的入口：这一节把入口到存储的每一跳都
 
 | 包 | 文件数 | 行数 | 职责 |
 | --- | --- | --- | --- |
-| `org.h2.expression.function` | 51 | 9,524 | Functions. |
-| `org.h2.command.ddl` | 64 | 7,273 | Contains DDL (data definition language) and related SQL statements. |
-| `org.h2.expression` | 36 | 5,870 | Expressions include mathematical operations, simple values, and others. |
-| `org.h2.command.dml` | 25 | 5,760 | Contains DML (data manipulation language) and related SQL statements. |
+| `org.h2.expression` | 36 | 5,845 | Expressions include mathematical operations, simple values, and others. |
+| `org.h2.expression.function` | 51 | 9,482 | Functions. |
+| `org.h2.command.ddl` | 64 | 7,361 | Contains DDL (data definition language) and related SQL statements. |
+| `org.h2.expression.aggregate` | 21 | 3,775 | Aggregate functions. |
+| `org.h2.expression.condition` | 21 | 4,507 | Condition expressions. |
+| `org.h2.command.dml` | 25 | 5,734 | Contains DML (data manipulation language) and related SQL statements. |
+| `org.h2.expression.function.table` | 6 | 603 | Table value functions. |
 <!-- /generated -->
 
 四个包里，`command.ddl` 与 `command.dml` 的语句实现在 §7.4 展开。`expression` 与 `expression.function` 的求值机制在 §7.6 展开。
@@ -751,7 +758,7 @@ public CommandInterface prepareCommand(String sql) {
 ```text
 <!-- 围栏 ch7:7-14 -->
 <!-- 源：org/h2/engine/SessionLocal.java:590-692 -->
-省略：prepare 的两个重载、prepareQueryExpression、newModificationMetaID
+省略：prepare 的两个重载、prepareQueryExpression、newModificationMetaID、getLockTimeout、lockTimeout、setLockTimeout、tx
 （图只画 prepareCommand 与 prepareLocal 两条）
 锁在 Session 方法调用链中的传递路径
                         │
@@ -1037,7 +1044,7 @@ Parser.parse(sql)
 ```text
 <!-- 围栏 ch7:7-20 -->
 <!-- 源：org/h2/command/Parser.java:2911-2931 -->
-省略：command、oldSelect、oldPrepared、outerUsedParameters、filter
+省略：command、oldSelect、oldPrepared、outerUsedParameters、filter、distinctExpressions、temp
 parseQuery() 内部的调用与对象创建
 Parser.prepareCommand(sql)                                   :487
   │
@@ -1088,7 +1095,7 @@ Parser.prepareCommand(sql)                                   :487
 ```text
 <!-- 围栏 ch7:7-21 -->
 <!-- 源：org/h2/command/Parser.java:3109-3155 -->
-省略：ConditionAndOr/ConditionAndOrN 的构造，局部变量 expr2、r1、r2、expressions
+省略：ConditionAndOr/ConditionAndOrN 的构造，局部变量 expr2、r1、r2、expressions、beginIndex、commandTokens、endIndex、old、readExpressionOrDefault、setSQL、subList
 递归下降的调用深度（第 0 层 = Parser.prepareCommand）
 
  0  Parser.prepareCommand(sql)                                Parser.java:487
@@ -1458,24 +1465,24 @@ SQL 到执行计划的对象变换链
 
 
 ```java
-// SessionLocal.java:658-674
-if (queryCacheSize > 0) {
-    if (queryCache == null) {
-        queryCache = SmallLRUCache.newInstance(queryCacheSize);
-        modificationMetaID = getDatabase().getModificationMetaId();
-    } else {
-        long newModificationMetaID = getDatabase().getModificationMetaId();
-        if (newModificationMetaID != modificationMetaID) {
-            queryCache.clear();      // DDL 后清空缓存
-            modificationMetaID = newModificationMetaID;
+// SessionLocal.java:672-688
+        if (queryCacheSize > 0) {
+            if (queryCache == null) {
+                queryCache = SmallLRUCache.newInstance(queryCacheSize);
+                modificationMetaID = getDatabase().getModificationMetaId();
+            } else {
+                long newModificationMetaID = getDatabase().getModificationMetaId();
+                if (newModificationMetaID != modificationMetaID) {
+                    queryCache.clear();
+                    modificationMetaID = newModificationMetaID;
+                }
+                command = queryCache.get(sql);
+                if (command != null && command.canReuse()) {
+                    command.reuse();
+                    return command;
+                }
+            }
         }
-        command = queryCache.get(sql);      // 精确匹配 SQL 文本
-        if (command != null && command.canReuse()) {
-            command.reuse();
-            return command;                 // 缓存命中
-        }
-    }
-}
 ```
 
 缓存在整个 Session 中的位置和与周边组件的关系如下：
@@ -4113,3 +4120,14 @@ DATE 提升为 TIMESTAMP。这些转换规则确保了跨类型比较的正确�
 
 ---
 
+<!-- type-index:start -->
+本章公开类型的源码范围索引：
+
+- `org.h2.command.ddl`：`AlterDomain`（`AlterDomain.java:22-133`）、`AlterDomainAddConstraint`（`AlterDomainAddConstraint.java:21-126`）、`AlterDomainDropConstraint`（`AlterDomainDropConstraint.java:21-75`）、`AlterDomainExpressions`（`AlterDomainExpressions.java:24-116`）、`AlterDomainRename`（`AlterDomainRename.java:19-71`）、`AlterDomainRenameConstraint`（`AlterDomainRenameConstraint.java:22-81`）、`AlterIndexRename`（`AlterIndexRename.java:21-95`）、`AlterSchemaRename`（`AlterSchemaRename.java:21-86`）、`AlterSequence`（`AlterSequence.java:20-126`）、`AlterTable`（`AlterTable.java:18-69`）、`AlterTableAddConstraint`（`AlterTableAddConstraint.java:41-560`）、`AlterTableAlterColumn`（`AlterTableAlterColumn.java:58-791`）、`AlterTableDropConstraint`（`AlterTableDropConstraint.java:23-105`）、`AlterTableRename`（`AlterTableRename.java:20-71`）、`AlterTableRenameColumn`（`AlterTableRenameColumn.java:21-97`）、`AlterTableRenameConstraint`（`AlterTableRenameConstraint.java:24-90`）、`AlterType`、`AlterUser`（`AlterUser.java:23-128`）、`AlterView`（`AlterView.java:17-69`）、`Analyze`（`Analyze.java:28-285`）、`CommandWithColumns`（`CommandWithColumns.java:19-197`）、`CreateAggregate`（`CreateAggregate.java:20-89`）、`CreateConstant`（`CreateConstant.java:22-89`）、`CreateDomain`（`CreateDomain.java:27-158`）、`CreateFunctionAlias`（`CreateFunctionAlias.java:21-112`）、`CreateIndex`（`CreateIndex.java:25-160`）、`CreateLinkedTable`（`CreateLinkedTable.java:20-167`）、`CreateMaterializedView`（`CreateMaterializedView.java:22-132`）、`CreateRole`（`CreateRole.java:20-82`）、`CreateSchema`（`CreateSchema.java:21-95`）、`CreateSequence`（`CreateSequence.java:19-89`）、`CreateSynonym`（`CreateSynonym.java:20-130`）、`CreateSynonymData`、`CreateTable`（`CreateTable.java:29-303`）、`CreateTableData`、`CreateTrigger`（`CreateTrigger.java:22-167`）、`CreateUser`（`CreateUser.java:25-168`）、`CreateView`（`CreateView.java:31-181`）、`DeallocateProcedure`（`DeallocateProcedure.java:15-53`）、`DefineCommand`（`DefineCommand.java:16-73`）、`DropAggregate`（`DropAggregate.java:20-76`）、`DropConstant`（`DropConstant.java:20-76`）、`DropDatabase`（`DropDatabase.java:30-180`）、`DropDomain`（`DropDomain.java:26-134`）、`DropFunctionAlias`（`DropFunctionAlias.java:20-76`）、`DropIndex`（`DropIndex.java:23-107`）、`DropMaterializedView`（`DropMaterializedView.java:21-93`）、`DropRole`（`DropRole.java:20-82`）、`DropSchema`（`DropSchema.java:22-105`）、`DropSequence`（`DropSequence.java:19-76`）、`DropSynonym`（`DropSynonym.java:19-73`）、`DropTable`（`DropTable.java:30-187`）、`DropTrigger`（`DropTrigger.java:22-82`）、`DropUser`（`DropUser.java:20-94`）、`DropView`（`DropView.java:24-112`）、`GrantRevoke`（`GrantRevoke.java:32-261`）、`PrepareProcedure`（`PrepareProcedure.java:20-82`）、`RefreshMaterializedView`（`RefreshMaterializedView.java:18-73`）、`SchemaCommand`、`SequenceOptions`（`SequenceOptions.java:22-384`）、`SetComment`（`SetComment.java:23-212`）、`TruncateTable`（`TruncateTable.java:21-85`）
+- `org.h2.command.dml`：`AlterTableSet`（`AlterTableSet.java:21-101`）、`BackupCommand`（`BackupCommand.java:29-145`）、`Call`（`Call.java:25-156`）、`CommandWithValues`、`DataChangeStatement`（`DataChangeStatement.java:21-130`）、`Delete`（`Delete.java:33-162`）、`ExecuteImmediate`（`ExecuteImmediate.java:20-77`）、`ExecuteProcedure`（`ExecuteProcedure.java:23-116`）、`Explain`（`Explain.java:31-187`）、`Help`（`Help.java:33-196`）、`Insert`（`Insert.java:44-499`）、`Merge`（`Merge.java:43-409`）、`MergeUsing`（`MergeUsing.java:42-639`）、`NoOperation`（`NoOperation.java:16-68`）、`RunScriptCommand`（`RunScriptCommand.java:25-194`）、`ScriptCommand`（`ScriptCommand.java:74-931`）、`Set`（`Set.java:42-693`）、`SetClauseList`（`SetClauseList.java:36-542`）、`SetSessionCharacteristics`（`SetSessionCharacteristics.java:17-69`）、`SetTypes`（`SetTypes.java:13-341`）、`TransactionCommand`（`TransactionCommand.java:18-148`）、`Update`（`Update.java:34-188`）
+- `org.h2.expression`：`Alias`（`Alias.java:18-144`）、`ArrayConstructorByQuery`（`ArrayConstructorByQuery.java:25-127`）、`ArrayElementReference`（`ArrayElementReference.java:23-110`）、`BinaryOperation`（`BinaryOperation.java:23-477`）、`CompatibilityDatePlusTimeOperation`（`CompatibilityDatePlusTimeOperation.java:25-142`）、`ConcatenationOperation`（`ConcatenationOperation.java:26-279`）、`DomainValueExpression`（`DomainValueExpression.java:20-98`）、`Expression`（`Expression.java:28-578`）、`ExpressionColumn`（`ExpressionColumn.java:44-623`）、`ExpressionList`（`ExpressionList.java:22-200`）、`ExpressionVisitor`（`ExpressionVisitor.java:20-436`）、`ExpressionWithFlags`（`ExpressionWithFlags.java:11-39`）、`ExpressionWithVariableParameters`（`ExpressionWithVariableParameters.java:13-46`）、`FieldReference`（`FieldReference.java:27-122`）、`Format`（`Format.java:17-128`）、`IntervalOperation`（`IntervalOperation.java:41-421`）、`Operation0`（`Operation0.java:15-55`）、`Operation1`（`Operation1.java:16-91`）、`Operation1_2`（`Operation1_2.java:16-113`）、`Operation2`（`Operation2.java:16-104`）、`OperationN`（`OperationN.java:20-221`）、`Parameter`（`Parameter.java:23-167`）、`ParameterInterface`（`ParameterInterface.java:15-76`）、`ParameterRemote`（`ParameterRemote.java:21-110`）、`Rownum`（`Rownum.java:18-93`）、`SearchedCase`（`SearchedCase.java:16-111`）、`SequenceValue`（`SequenceValue.java:19-122`）、`SimpleCase`（`SimpleCase.java:18-306`）、`Subquery`（`Subquery.java:29-221`）、`TimeZoneOperation`（`TimeZoneOperation.java:24-202`）、`TypedValueExpression`（`TypedValueExpression.java:18-121`）、`UnaryOperation`（`UnaryOperation.java:16-71`）、`ValueExpression`（`ValueExpression.java:20-177`）、`Variable`（`Variable.java:16-77`）、`Wildcard`（`Wildcard.java:26-161`）
+- `org.h2.expression.aggregate`：`AbstractAggregate`（`AbstractAggregate.java:30-363`）、`Aggregate`（`Aggregate.java:69-1476`）、`AggregateType`、`JavaAggregate`（`JavaAggregate.java:29-254`）、`ListaggArguments`（`ListaggArguments.java:13-149`）
+- `org.h2.expression.condition`：`BetweenPredicate`（`BetweenPredicate.java:23-230`）、`CompareLike`（`CompareLike.java:35-678`）、`Comparison`（`Comparison.java:39-739`）、`ConditionAndOr`（`ConditionAndOr.java:23-390`）、`ConditionAndOrN`（`ConditionAndOrN.java:29-371`）、`ConditionInArray`（`ConditionInArray.java:29-281`）、`ConditionInConstantSet`（`ConditionInConstantSet.java:32-250`）、`ConditionInList`（`ConditionInList.java:31-278`）、`ConditionInQuery`（`ConditionInQuery.java:28-283`）、`ConditionLocalAndGlobal`（`ConditionLocalAndGlobal.java:23-175`）、`ConditionNot`（`ConditionNot.java:21-130`）、`ExistsPredicate`（`ExistsPredicate.java:16-49`）、`IsJsonPredicate`（`IsJsonPredicate.java:29-246`）、`NullPredicate`（`NullPredicate.java:25-178`）、`SimplePredicate`（`SimplePredicate.java:18-116`）、`TypePredicate`（`TypePredicate.java:20-110`）、`UniquePredicate`（`UniquePredicate.java:24-149`）
+- `org.h2.expression.function`：`ArrayFunction`（`ArrayFunction.java:27-204`）、`BitFunction`（`BitFunction.java:33-762`）、`BuiltinFunctions`（`BuiltinFunctions.java:16-152`）、`CardinalityExpression`（`CardinalityExpression.java:24-116`）、`CastSpecification`（`CastSpecification.java:26-188`）、`CoalesceFunction`（`CoalesceFunction.java:19-173`）、`CompatibilitySequenceValueFunction`（`CompatibilitySequenceValueFunction.java:24-124`）、`CompressFunction`（`CompressFunction.java:20-97`）、`ConcatFunction`（`ConcatFunction.java:20-139`）、`CryptFunction`（`CryptFunction.java:24-111`）、`CSVWriteFunction`（`CSVWriteFunction.java:24-151`）、`CurrentDateTimeValueFunction`（`CurrentDateTimeValueFunction.java:19-131`）、`CurrentGeneralValueSpecification`（`CurrentGeneralValueSpecification.java:24-171`）、`DataTypeSQLFunction`（`DataTypeSQLFunction.java:28-185`）、`DateTimeFormatFunction`（`DateTimeFormatFunction.java:42-380`）、`DateTimeFunction`（`DateTimeFunction.java:46-1126`）、`DayMonthNameFunction`（`DayMonthNameFunction.java:24-131`）、`DBObjectFunction`（`DBObjectFunction.java:27-230`）、`FileFunction`（`FileFunction.java:32-178`）、`Function0_1`（`Function0_1.java:18-114`）、`Function1`（`Function1.java:14-39`）、`Function1_2`（`Function1_2.java:18-84`）、`Function2`（`Function2.java:18-76`）、`FunctionN`（`FunctionN.java:18-95`）、`GCDFunction`（`GCDFunction.java:23-201`）、`HashFunction`（`HashFunction.java:30-225`）、`JavaFunction`（`JavaFunction.java:23-163`）、`JsonConstructorFunction`（`JsonConstructorFunction.java:27-209`）、`LengthFunction`（`LengthFunction.java:20-116`）、`MathFunction`（`MathFunction.java:31-435`）、`MathFunction1`（`MathFunction1.java:21-239`）、`MathFunction2`（`MathFunction2.java:19-119`）、`NamedExpression`（`NamedExpression.java:11-31`）、`NullIfFunction`（`NullIfFunction.java:18-68`）、`RandFunction`（`RandFunction.java:25-149`）、`RegexpFunction`（`RegexpFunction.java:28-298`）、`SessionControlFunction`（`SessionControlFunction.java:21-121`）、`SetFunction`（`SetFunction.java:19-83`）、`SignalFunction`（`SignalFunction.java:19-68`）、`SoundexFunction`（`SoundexFunction.java:22-150`）、`StringFunction`（`StringFunction.java:23-267`）、`StringFunction1`（`StringFunction1.java:30-313`）、`StringFunction2`（`StringFunction2.java:19-127`）、`SubstringFunction`（`SubstringFunction.java:25-151`）、`SysInfoFunction`（`SysInfoFunction.java:25-201`）、`TableInfoFunction`（`TableInfoFunction.java:26-133`）、`ToCharFunction`（`ToCharFunction.java:37-1195`）、`TrimFunction`（`TrimFunction.java:19-127`）、`TruncateValueFunction`（`TruncateValueFunction.java:26-131`）、`XMLFunction`（`XMLFunction.java:22-183`）
+- `org.h2.expression.function.table`：`ArrayTableFunction`（`ArrayTableFunction.java:30-225`）、`CSVReadFunction`（`CSVReadFunction.java:24-143`）、`JavaTableFunction`（`JavaTableFunction.java:18-81`）、`LinkSchemaFunction`（`LinkSchemaFunction.java:27-153`）、`TableFunction`（`TableFunction.java:21-111`）
+<!-- type-index:end -->

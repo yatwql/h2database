@@ -20,6 +20,23 @@ H2 Database 从 1.4.x 版本开始实验性支持 MVStore。在 v2.0 中取代 P
 后台写入线程与紧缩预算；9.6 逐层给出二进制文件格式（file header、chunk、page）；9.7 走一遍崩溃恢复，从两份 store header 到事务恢复的判据；9.8 收在压缩与加密两条可选链路；9.9–9.12 依次是本章小结、常见误区、延伸思考与延展阅读。锁与并发控制另成一章，
 详见第10章《锁实现与并发控制》；从 ACID 视角对事务保证的总结在第10.8节。
 
+<!-- generated:packages -->
+
+| 包 | 文件数 | 行数 | 职责 |
+| --- | --- | --- | --- |
+| `org.h2.store.fs` | 8 | 1,352 | A file system abstraction. |
+| `org.h2.store.fs.mem` | 5 | 790 | This file system keeps files fully in memory. |
+| `org.h2.store.fs.niomem` | 5 | 803 | This file system keeps files fully in off-java-heap memory. |
+| `org.h2.store.fs.encrypt` | 4 | 551 | An encrypted file system abstraction. |
+| `org.h2.store.fs.zip` | 3 | 410 | A zip-file base file system abstraction. |
+| `org.h2.store.fs.rec` | 3 | 240 | A file system that records all write operations and can re-play them. |
+| `org.h2.store.fs.disk` | 2 | 510 | This file system stores files on disk. |
+| `org.h2.store.fs.split` | 3 | 409 | A file system that may split files into multiple smaller files (required for a FAT32 because it only support files up to 2 GiB). |
+| `org.h2.store.fs.retry` | 3 | 284 | A file system that re-opens and re-tries the operation if the file was closed, because a thread was interrupted. |
+| `org.h2.store.fs.niomapped` | 3 | 248 | This file system stores files on disk and uses {@code java.nio} to access the memory mapped files. |
+| `org.h2.store.fs.async` | 3 | 128 | This file system stores files on disk and uses {@link java.nio.channels.AsynchronousFileChannel} to access the files. |
+<!-- /generated -->
+
 ## 9.1 MVStore 总体架构
 
 > **参考**: H2 官方文档《MVStore》(`h2/src/docsrc/html/mvstore.html#overview`)
@@ -95,10 +112,10 @@ MVStore 的关键设计决策是：**使用 `ReentrantLock`（名为 `storeLock`
 它确保长时间运行的后台操作不会饥饿前台线程。
 
 ```java
-// MVStore.java:163
+// MVStore.java:168
 private final ReentrantLock storeLock = new ReentrantLock(true);
 
-// MVStore.java:169-169
+// MVStore.java:174
 private final AtomicBoolean storeOperationInProgress = new AtomicBoolean();
 ```
 
@@ -279,9 +296,9 @@ MVStore 使用了一种"积累-刷盘"的写入策略，而不是每条写入都
   放开 storeLock：写入回到内存里继续攒，等下一次结账
 ```
 
-`unsavedMemory` 计数器由 `registerUnsavedMemory()` 累加（`MVStore.java:1372`）。每当一个 Page 被修改，它的内存占用量就加到计数器上。加完若 `needStore()` 成立（`MVStore.java:1423`：`autoCommitMemory > 0` 且 `fileStore.shouldSaveNow(unsavedMemory, autoCommitMemory)`）。`saveNeeded` 被置起。`registerUnsavedMemoryAndCommitIfNeeded()`（`MVStore.java:1384`）随即提交一次。
+`unsavedMemory` 计数器由 `registerUnsavedMemory()` 累加（`MVStore.java:1372`）。每当一个 Page 被修改，它的内存占用量就加到计数器上。加完若 `needStore()` 成立（`MVStore.java:1454`：`autoCommitMemory > 0` 且 `fileStore.shouldSaveNow(unsavedMemory, autoCommitMemory)`）。`saveNeeded` 被置起。`registerUnsavedMemoryAndCommitIfNeeded()`（`MVStore.java:1384`）随即提交一次。
 
-内存涨得比刷盘快时，`beforeWrite()` 改用 `requireStore()` 的判据（`MVStore.java:1419`：`3 * unsavedMemory > 4 * autoCommitMemory`）做背压。非单写者的映射当场提交，免得堆里堆到溢出。（如图 9-5 所示）
+内存涨得比刷盘快时，`beforeWrite()` 改用 `requireStore()` 的判据（`MVStore.java:1450`：`3 * unsavedMemory > 4 * autoCommitMemory`）做背压。非单写者的映射当场提交，免得堆里堆到溢出。（如图 9-5 所示）
 
 这种积累型写入策略的设计目标是：
 1. **减少 I/O 次数**：将多次小写入合并为一次大写入（Chunk）
@@ -328,6 +345,18 @@ MVStore 的 B-Tree 实现由 `Page<K,V>` 抽象类定义。它包含两种具体
 **核心文件**: `org/h2/mvstore/Page.java`
 
 Page 是 B-Tree 的基本构建块。每个 Page 属于一个特定的 MVMap，包含一个键数组和值数组（叶子节点）或子节点引用数组（内部节点）。
+
+<!-- generated:types-1 -->
+
+| 类型 | 行数 | 公开方法 | 职责 |
+| --- | --- | --- | --- |
+| `FileUtils` | 476 | 29 | This utility class contains utility functions that use the file system abstraction. |
+| `FilePath` | 366 | 29 | A path to a file. |
+| `FilePathWrapper` | 170 | 22 | The base class for wrapping / delegating file systems such as the split file system. |
+| `FakeFileChannel` | 112 | 11 | Fake file channel to use by in-memory and ZIP file systems. |
+| `FileBase` | 91 | 8 | The base class for file implementations. |
+| `FileBaseDefault` | 68 | 4 | Default implementation of the slow operations that need synchronization because they involve the file position. |
+<!-- /generated -->
 
 ### 9.2.1 Page 字段设计
 
@@ -855,11 +884,42 @@ MVStore 的内存管理比较复杂。原因是页面既在内存中存在（用
 
 MVStore 没有传统数据库中的 Buffer Pool 页面置换机制（如 LRU）。相反，它依赖于 Java GC 和不可变对象的特性。当一个页面的更新版本替代旧版本后，旧版本如果没有被任何事务的快照引用，GC 会自动回收。这种设计简化了代码，但依赖于 JVM 的内存管理和 GC 性能。（如图 9-14 所示）
 
+<!-- generated:api -->
+
+本章范围内共 229 个公开入口，分布在 20 个类型或函数中（全章 30 个单元，其中 10 个无公开入口）；下面先列 6 项作为阅读起点，完整入口与源码坐标见 §9.8.3。
+
+- `FileUtils.canWrite()` — `org/h2/store/fs/FileUtils.java:317`
+- `FileUtils.createDirectories()` — `org/h2/store/fs/FileUtils.java:372`
+- `FileUtils.createDirectory()` — `org/h2/store/fs/FileUtils.java:84`
+- `FileUtils.createFile()` — `org/h2/store/fs/FileUtils.java:96`
+- `FileUtils.createTempFile()` — `org/h2/store/fs/FileUtils.java:412`
+- `FileUtils.delete()` — `org/h2/store/fs/FileUtils.java:108`
+<!-- /generated -->
+
 ## 9.3 Chunk 文件布局
 
 Chunk 是 MVStore 中一次性持久化写入的数据单元。每次 `store()` 调用会产生一个新的 Chunk，其中包含所有脏页面的序列化数据。
 
 **核心文件**: `org/h2/mvstore/Chunk.java`, `mvstore/SFChunk.java`, `mvstore/FileStore.java`
+
+<!-- generated:type-list -->
+
+公开入口数列与 §9.8.3 的入口清单一致；公开实质单元清单另见下一小节。
+
+| 包 | 类型 | 函数 | 常量 | 公开入口 |
+| --- | --- | --- | --- | --- |
+| `org.h2.store.fs` | 6 | 0 | 0 | 104 |
+| `org.h2.store.fs.mem` | 4 | 0 | 0 | 20 |
+| `org.h2.store.fs.niomem` | 4 | 0 | 0 | 20 |
+| `org.h2.store.fs.encrypt` | 3 | 0 | 0 | 14 |
+| `org.h2.store.fs.zip` | 2 | 0 | 0 | 21 |
+| `org.h2.store.fs.rec` | 2 | 0 | 0 | 11 |
+| `org.h2.store.fs.disk` | 1 | 0 | 0 | 22 |
+| `org.h2.store.fs.split` | 2 | 0 | 0 | 11 |
+| `org.h2.store.fs.retry` | 2 | 0 | 0 | 2 |
+| `org.h2.store.fs.niomapped` | 2 | 0 | 0 | 2 |
+| `org.h2.store.fs.async` | 2 | 0 | 0 | 2 |
+<!-- /generated -->
 
 ### 9.3.1 Chunk 字段
 
@@ -933,6 +993,36 @@ int collectPriority;           // 垃圾回收优先级 (0=需要回收, 值越�
 │                                                                         │
 └─────────────────────────────────────────────────────────────────────────┘
 ```
+
+<!-- generated:paths -->
+
+本章源码清单共记录 64 条可解析路径：按入口→落点去重并剔除异常工厂与纯工具类终点后保留 166 条（剔除 0 条，含重复组合）；下表按跳数降序列出 20 条，另有 146 条未列。第9章按跳数降序下表最多列出 20 行，
+其余 146 条不在表内。
+
+| 入口 | 关键一跳/终点 | 跳数 | 终点坐标 | 中间跳调用点 |
+| --- | --- | --- | --- | --- |
+| `open` · `org/h2/store/fs/encrypt/FilePathEncrypt.java:33` | 静态解析中断于 `String.replace` | 2 | — | `FileUtils.open`（`org/h2/store/fs/encrypt/FilePathEncrypt.java:35`） |
+| `register` · `org/h2/store/fs/encrypt/FilePathEncrypt.java:28` | `FilePath.getScheme` · `org/h2/store/fs/FilePath.java:343` | 2 | `org/h2/store/fs/FilePath.java:343` | `FilePath.register`（`org/h2/store/fs/encrypt/FilePathEncrypt.java:29`） |
+| `register` · `org/h2/store/fs/rec/FilePathRec.java:29` | `FilePath.getScheme` · `org/h2/store/fs/FilePath.java:343` | 2 | `org/h2/store/fs/FilePath.java:343` | `FilePath.register`（`org/h2/store/fs/rec/FilePathRec.java:30`） |
+| `createTempFile` · `org/h2/store/fs/FilePath.java:298` | `FilePath.exists` · `org/h2/store/fs/FilePath.java:139` | 1 | `org/h2/store/fs/FilePath.java:139` | — |
+| `canWrite` · `org/h2/store/fs/FilePathWrapper.java:72` | `FilePath.canWrite` · `org/h2/store/fs/FilePath.java:201` | 1 | `org/h2/store/fs/FilePath.java:201` | — |
+| `canWrite` · `org/h2/store/fs/FileUtils.java:317` | 静态解析中断于 `String.replace` | 1 | — | — |
+| `createDirectory` · `org/h2/store/fs/FilePathWrapper.java:77` | `FilePath.createDirectory` · `org/h2/store/fs/FilePath.java:206` | 1 | `org/h2/store/fs/FilePath.java:206` | — |
+| `createDirectory` · `org/h2/store/fs/FileUtils.java:84` | 静态解析中断于 `String.replace` | 1 | — | — |
+| `createFile` · `org/h2/store/fs/FilePathWrapper.java:82` | `FilePath.createFile` · `org/h2/store/fs/FilePath.java:132` | 1 | `org/h2/store/fs/FilePath.java:132` | — |
+| `createFile` · `org/h2/store/fs/FileUtils.java:96` | 静态解析中断于 `String.replace` | 1 | — | — |
+| `createTempFile` · `org/h2/store/fs/FilePath.java:298` | `FilePath.createFile` · `org/h2/store/fs/FilePath.java:132` | 1 | `org/h2/store/fs/FilePath.java:132` | — |
+| `createTempFile` · `org/h2/store/fs/FilePath.java:298` | `FilePath.open` · `org/h2/store/fs/FilePath.java:270` | 1 | `org/h2/store/fs/FilePath.java:270` | — |
+| `createTempFile` · `org/h2/store/fs/FileUtils.java:412` | 静态解析中断于 `String.replace` | 1 | — | — |
+| `delete` · `org/h2/store/fs/FilePathWrapper.java:87` | `FilePath.delete` · `org/h2/store/fs/FilePath.java:145` | 1 | `org/h2/store/fs/FilePath.java:145` | — |
+| `delete` · `org/h2/store/fs/FileUtils.java:108` | 静态解析中断于 `String.replace` | 1 | — | — |
+| `exists` · `org/h2/store/fs/FileUtils.java:73` | 静态解析中断于 `String.replace` | 1 | — | — |
+| `exists` · `org/h2/store/fs/FilePathWrapper.java:92` | `FilePath.exists` · `org/h2/store/fs/FilePath.java:139` | 1 | `org/h2/store/fs/FilePath.java:139` | — |
+| `get` · `org/h2/store/fs/FilePath.java:76` | `FilePath.getPath` · `org/h2/store/fs/FilePath.java:354` | 1 | `org/h2/store/fs/FilePath.java:354` | — |
+| `getName` · `org/h2/store/fs/FileUtils.java:182` | 静态解析中断于 `String.replace` | 1 | — | — |
+| `getParent` · `org/h2/store/fs/FilePathWrapper.java:97` | `FilePath.getParent` · `org/h2/store/fs/FilePath.java:166` | 1 | `org/h2/store/fs/FilePath.java:166` | — |
+<!-- /generated -->
+
 ### 9.3.2 文件布局
 **图 9-15: 标注数据文件里 block 与 Chunk 的排布**
 
@@ -998,6 +1088,249 @@ Footer 中的 Fletcher32 校验和用于检测 chunk 是否完整写入。在 `S
 > **参考**: H2 官方文档《MVStore》(`h2/src/docsrc/html/mvstore.html#fileFormat`)
 > 详细说明了 page 的二进制格式：length、checksum、mapId、keys/values 数组以及 64-bit page pointer 编码。
 
+<!-- generated:coords -->
+
+本章范围内共 229 个公开入口，下表列出前 20 项入口与源码坐标；其余入口列在表后。
+
+| 入口 | 源码坐标 | 职责/用途 |
+| --- | --- | --- |
+| `FileUtils.canWrite()` | `org/h2/store/fs/FileUtils.java:317` | 公开入口（源码未附职责注释） |
+| `FileUtils.createDirectories()` | `org/h2/store/fs/FileUtils.java:372` | 公开入口（源码未附职责注释） |
+| `FileUtils.createDirectory()` | `org/h2/store/fs/FileUtils.java:84` | 公开入口（源码未附职责注释） |
+| `FileUtils.createFile()` | `org/h2/store/fs/FileUtils.java:96` | 公开入口（源码未附职责注释） |
+| `FileUtils.createTempFile()` | `org/h2/store/fs/FileUtils.java:412` | 公开入口（源码未附职责注释） |
+| `FileUtils.delete()` | `org/h2/store/fs/FileUtils.java:108` | 公开入口（源码未附职责注释） |
+| `FileUtils.deleteRecursive()` | `org/h2/store/fs/FileUtils.java:352` | 公开入口（源码未附职责注释） |
+| `FileUtils.exists()` | `org/h2/store/fs/FileUtils.java:73` | 公开入口（源码未附职责注释） |
+| `FileUtils.getName()` | `org/h2/store/fs/FileUtils.java:182` | 公开入口（源码未附职责注释） |
+| `FileUtils.getParent()` | `org/h2/store/fs/FileUtils.java:131` | 公开入口（源码未附职责注释） |
+| `FileUtils.isAbsolute()` | `org/h2/store/fs/FileUtils.java:143` | 公开入口（源码未附职责注释） |
+| `FileUtils.isDirectory()` | `org/h2/store/fs/FileUtils.java:238` | 公开入口（源码未附职责注释） |
+| `FileUtils.isRegularFile()` | `org/h2/store/fs/FileUtils.java:248` | 公开入口（源码未附职责注释） |
+| `FileUtils.lastModified()` | `org/h2/store/fs/FileUtils.java:213` | 公开入口（源码未附职责注释） |
+| `FileUtils.modeToOptions()` | `org/h2/store/fs/FileUtils.java:455` | 公开入口（源码未附职责注释） |
+| `FileUtils.move()` | `org/h2/store/fs/FileUtils.java:159` | 公开入口（源码未附职责注释） |
+| `FileUtils.moveAtomicReplace()` | `org/h2/store/fs/FileUtils.java:171` | 公开入口（源码未附职责注释） |
+| `FileUtils.newBufferedReader()` | `org/h2/store/fs/FileUtils.java:290` | 公开入口（源码未附职责注释） |
+| `FileUtils.newDirectoryStream()` | `org/h2/store/fs/FileUtils.java:194` | 公开入口（源码未附职责注释） |
+| `FileUtils.newInputStream()` | `org/h2/store/fs/FileUtils.java:276` | 公开入口（源码未附职责注释） |
+
+其余公开入口与源码坐标：
+
+```text
+<!-- 围栏 ch9:FileUtils-9bc90dda -->
+`FileUtils.newOutputStream()` — `org/h2/store/fs/FileUtils.java:305`
+`FileUtils.open()` — `org/h2/store/fs/FileUtils.java:262`
+`FileUtils.readFully()` — `org/h2/store/fs/FileUtils.java:425`
+`FileUtils.setReadOnly()` — `org/h2/store/fs/FileUtils.java:329`
+`FileUtils.size()` — `org/h2/store/fs/FileUtils.java:226`
+`FileUtils.toRealPath()` — `org/h2/store/fs/FileUtils.java:119`
+`FileUtils.tryDelete()` — `org/h2/store/fs/FileUtils.java:393`
+`FileUtils.unwrap()` — `org/h2/store/fs/FileUtils.java:340`
+`FileUtils.writeFully()` — `org/h2/store/fs/FileUtils.java:442`
+`FilePath.canWrite()` — `org/h2/store/fs/FilePath.java:201`
+`FilePath.correctFileName()` — `org/h2/store/fs/FilePath.java:224`
+`FilePath.createDirectory()` — `org/h2/store/fs/FilePath.java:206`
+`FilePath.createFile()` — `org/h2/store/fs/FilePath.java:132`
+`FilePath.createTempFile()` — `org/h2/store/fs/FilePath.java:298`
+`FilePath.delete()` — `org/h2/store/fs/FilePath.java:145`
+`FilePath.exists()` — `org/h2/store/fs/FilePath.java:139`
+`FilePath.get()` — `org/h2/store/fs/FilePath.java:76`
+`FilePath.getName()` — `org/h2/store/fs/FilePath.java:213`
+`FilePath.getParent()` — `org/h2/store/fs/FilePath.java:166`
+`FilePath.getPath()` — `org/h2/store/fs/FilePath.java:354`
+`FilePath.getScheme()` — `org/h2/store/fs/FilePath.java:343`
+`FilePath.isAbsolute()` — `org/h2/store/fs/FilePath.java:187`
+`FilePath.isDirectory()` — `org/h2/store/fs/FilePath.java:173`
+`FilePath.isRegularFile()` — `org/h2/store/fs/FilePath.java:180`
+`FilePath.lastModified()` — `org/h2/store/fs/FilePath.java:194`
+`FilePath.moveTo()` — `org/h2/store/fs/FilePath.java:125`
+`FilePath.newDirectoryStream()` — `org/h2/store/fs/FilePath.java:152`
+`FilePath.newFileChannelOutputStream()` — `org/h2/store/fs/FilePath.java:252`
+`FilePath.newInputStream()` — `org/h2/store/fs/FilePath.java:278`
+`FilePath.newOutputStream()` — `org/h2/store/fs/FilePath.java:240`
+`FilePath.open()` — `org/h2/store/fs/FilePath.java:270`
+`FilePath.register()` — `org/h2/store/fs/FilePath.java:98`
+`FilePath.setReadOnly()` — `org/h2/store/fs/FilePath.java:287`
+`FilePath.size()` — `org/h2/store/fs/FilePath.java:116`
+`FilePath.toRealPath()` — `org/h2/store/fs/FilePath.java:159`
+`FilePath.toString()` — `org/h2/store/fs/FilePath.java:332`
+`FilePath.unregister()` — `org/h2/store/fs/FilePath.java:107`
+`FilePath.unwrap()` — `org/h2/store/fs/FilePath.java:362`
+`FilePathWrapper.canWrite()` — `org/h2/store/fs/FilePathWrapper.java:72`
+`FilePathWrapper.createDirectory()` — `org/h2/store/fs/FilePathWrapper.java:77`
+`FilePathWrapper.createFile()` — `org/h2/store/fs/FilePathWrapper.java:82`
+`FilePathWrapper.createTempFile()` — `org/h2/store/fs/FilePathWrapper.java:166`
+`FilePathWrapper.delete()` — `org/h2/store/fs/FilePathWrapper.java:87`
+`FilePathWrapper.exists()` — `org/h2/store/fs/FilePathWrapper.java:92`
+`FilePathWrapper.getParent()` — `org/h2/store/fs/FilePathWrapper.java:97`
+`FilePathWrapper.getPath()` — `org/h2/store/fs/FilePathWrapper.java:23`
+`FilePathWrapper.isAbsolute()` — `org/h2/store/fs/FilePathWrapper.java:102`
+`FilePathWrapper.isDirectory()` — `org/h2/store/fs/FilePathWrapper.java:107`
+`FilePathWrapper.isRegularFile()` — `org/h2/store/fs/FilePathWrapper.java:112`
+`FilePathWrapper.lastModified()` — `org/h2/store/fs/FilePathWrapper.java:117`
+`FilePathWrapper.moveTo()` — `org/h2/store/fs/FilePathWrapper.java:136`
+`FilePathWrapper.newDirectoryStream()` — `org/h2/store/fs/FilePathWrapper.java:127`
+`FilePathWrapper.newInputStream()` — `org/h2/store/fs/FilePathWrapper.java:141`
+`FilePathWrapper.newOutputStream()` — `org/h2/store/fs/FilePathWrapper.java:146`
+`FilePathWrapper.open()` — `org/h2/store/fs/FilePathWrapper.java:151`
+`FilePathWrapper.setReadOnly()` — `org/h2/store/fs/FilePathWrapper.java:156`
+`FilePathWrapper.size()` — `org/h2/store/fs/FilePathWrapper.java:161`
+`FilePathWrapper.toRealPath()` — `org/h2/store/fs/FilePathWrapper.java:122`
+`FilePathWrapper.unwrap()` — `org/h2/store/fs/FilePathWrapper.java:38`
+`FilePathWrapper.wrap()` — `org/h2/store/fs/FilePathWrapper.java:33`
+`FakeFileChannel.force()` — `org/h2/store/fs/FakeFileChannel.java:109`
+`FakeFileChannel.lock()` — `org/h2/store/fs/FakeFileChannel.java:34`
+`FakeFileChannel.map()` — `org/h2/store/fs/FakeFileChannel.java:39`
+`FakeFileChannel.position()` — `org/h2/store/fs/FakeFileChannel.java:44`
+`FakeFileChannel.read()` — `org/h2/store/fs/FakeFileChannel.java:54`
+`FakeFileChannel.size()` — `org/h2/store/fs/FakeFileChannel.java:69`
+`FakeFileChannel.transferFrom()` — `org/h2/store/fs/FakeFileChannel.java:74`
+`FakeFileChannel.transferTo()` — `org/h2/store/fs/FakeFileChannel.java:79`
+`FakeFileChannel.truncate()` — `org/h2/store/fs/FakeFileChannel.java:84`
+`FakeFileChannel.tryLock()` — `org/h2/store/fs/FakeFileChannel.java:89`
+`FakeFileChannel.write()` — `org/h2/store/fs/FakeFileChannel.java:94`
+`FileBase.force()` — `org/h2/store/fs/FileBase.java:42`
+`FileBase.lock()` — `org/h2/store/fs/FileBase.java:52`
+`FileBase.map()` — `org/h2/store/fs/FileBase.java:58`
+`FileBase.read()` — `org/h2/store/fs/FileBase.java:22`
+`FileBase.transferFrom()` — `org/h2/store/fs/FileBase.java:70`
+`FileBase.transferTo()` — `org/h2/store/fs/FileBase.java:75`
+`FileBase.tryLock()` — `org/h2/store/fs/FileBase.java:80`
+`FileBase.write()` — `org/h2/store/fs/FileBase.java:32`
+`FileBaseDefault.position()` — `org/h2/store/fs/FileBaseDefault.java:21`
+`FileBaseDefault.read()` — `org/h2/store/fs/FileBaseDefault.java:35`
+`FileBaseDefault.truncate()` — `org/h2/store/fs/FileBaseDefault.java:53`
+`FileBaseDefault.write()` — `org/h2/store/fs/FileBaseDefault.java:44`
+`Recorder.log()` — `org/h2/store/fs/Recorder.java:57`
+`FilePathMem.canWrite()` — `org/h2/store/fs/mem/FilePathMem.java:109`
+`FilePathMem.createDirectory()` — `org/h2/store/fs/mem/FilePathMem.java:158`
+`FilePathMem.createFile()` — `org/h2/store/fs/mem/FilePathMem.java:53`
+`FilePathMem.delete()` — `org/h2/store/fs/mem/FilePathMem.java:74`
+`FilePathMem.exists()` — `org/h2/store/fs/mem/FilePathMem.java:64`
+`FilePathMem.getParent()` — `org/h2/store/fs/mem/FilePathMem.java:114`
+`FilePathMem.getPath()` — `org/h2/store/fs/mem/FilePathMem.java:27`
+`FilePathMem.getScheme()` — `org/h2/store/fs/mem/FilePathMem.java:209`
+`FilePathMem.isAbsolute()` — `org/h2/store/fs/mem/FilePathMem.java:142`
+`FilePathMem.isDirectory()` — `org/h2/store/fs/mem/FilePathMem.java:120`
+`FilePathMem.isRegularFile()` — `org/h2/store/fs/mem/FilePathMem.java:131`
+`FilePathMem.lastModified()` — `org/h2/store/fs/mem/FilePathMem.java:153`
+`FilePathMem.moveTo()` — `org/h2/store/fs/mem/FilePathMem.java:39`
+`FilePathMem.newDirectoryStream()` — `org/h2/store/fs/mem/FilePathMem.java:87`
+`FilePathMem.open()` — `org/h2/store/fs/mem/FilePathMem.java:169`
+`FilePathMem.setReadOnly()` — `org/h2/store/fs/mem/FilePathMem.java:104`
+`FilePathMem.size()` — `org/h2/store/fs/mem/FilePathMem.java:34`
+`FilePathMem.toRealPath()` — `org/h2/store/fs/mem/FilePathMem.java:148`
+`FilePathMemLZF.getPath()` — `org/h2/store/fs/mem/FilePathMemLZF.java:14`
+`FilePathMemLZF.getScheme()` — `org/h2/store/fs/mem/FilePathMemLZF.java:26`
+`FilePathNioMem.canWrite()` — `org/h2/store/fs/niomem/FilePathNioMem.java:108`
+`FilePathNioMem.createDirectory()` — `org/h2/store/fs/niomem/FilePathNioMem.java:159`
+`FilePathNioMem.createFile()` — `org/h2/store/fs/niomem/FilePathNioMem.java:57`
+`FilePathNioMem.delete()` — `org/h2/store/fs/niomem/FilePathNioMem.java:78`
+`FilePathNioMem.exists()` — `org/h2/store/fs/niomem/FilePathNioMem.java:68`
+`FilePathNioMem.getParent()` — `org/h2/store/fs/niomem/FilePathNioMem.java:113`
+`FilePathNioMem.getPath()` — `org/h2/store/fs/niomem/FilePathNioMem.java:31`
+`FilePathNioMem.getScheme()` — `org/h2/store/fs/niomem/FilePathNioMem.java:205`
+`FilePathNioMem.isAbsolute()` — `org/h2/store/fs/niomem/FilePathNioMem.java:143`
+`FilePathNioMem.isDirectory()` — `org/h2/store/fs/niomem/FilePathNioMem.java:119`
+`FilePathNioMem.isRegularFile()` — `org/h2/store/fs/niomem/FilePathNioMem.java:131`
+`FilePathNioMem.lastModified()` — `org/h2/store/fs/niomem/FilePathNioMem.java:154`
+`FilePathNioMem.moveTo()` — `org/h2/store/fs/niomem/FilePathNioMem.java:43`
+`FilePathNioMem.newDirectoryStream()` — `org/h2/store/fs/niomem/FilePathNioMem.java:88`
+`FilePathNioMem.open()` — `org/h2/store/fs/niomem/FilePathNioMem.java:168`
+`FilePathNioMem.setReadOnly()` — `org/h2/store/fs/niomem/FilePathNioMem.java:103`
+`FilePathNioMem.size()` — `org/h2/store/fs/niomem/FilePathNioMem.java:38`
+`FilePathNioMem.toRealPath()` — `org/h2/store/fs/niomem/FilePathNioMem.java:149`
+`FilePathNioMemLZF.getPath()` — `org/h2/store/fs/niomem/FilePathNioMemLZF.java:19`
+`FilePathNioMemLZF.getScheme()` — `org/h2/store/fs/niomem/FilePathNioMemLZF.java:40`
+`FileEncrypt.force()` — `org/h2/store/fs/encrypt/FileEncrypt.java:280`
+`FileEncrypt.read()` — `org/h2/store/fs/encrypt/FileEncrypt.java:152`
+`FileEncrypt.size()` — `org/h2/store/fs/encrypt/FileEncrypt.java:256`
+`FileEncrypt.toString()` — `org/h2/store/fs/encrypt/FileEncrypt.java:290`
+`FileEncrypt.tryLock()` — `org/h2/store/fs/encrypt/FileEncrypt.java:285`
+`FileEncrypt.write()` — `org/h2/store/fs/encrypt/FileEncrypt.java:202`
+`FilePathEncrypt.getPasswordBytes()` — `org/h2/store/fs/encrypt/FilePathEncrypt.java:106`
+`FilePathEncrypt.getScheme()` — `org/h2/store/fs/encrypt/FilePathEncrypt.java:41`
+`FilePathEncrypt.newInputStream()` — `org/h2/store/fs/encrypt/FilePathEncrypt.java:72`
+`FilePathEncrypt.newOutputStream()` — `org/h2/store/fs/encrypt/FilePathEncrypt.java:67`
+`FilePathEncrypt.open()` — `org/h2/store/fs/encrypt/FilePathEncrypt.java:33`
+`FilePathEncrypt.register()` — `org/h2/store/fs/encrypt/FilePathEncrypt.java:28`
+`FilePathEncrypt.size()` — `org/h2/store/fs/encrypt/FilePathEncrypt.java:57`
+`FilePathEncrypt.unwrap()` — `org/h2/store/fs/encrypt/FilePathEncrypt.java:52`
+`FilePathZip.canWrite()` — `org/h2/store/fs/zip/FilePathZip.java:124`
+`FilePathZip.createDirectory()` — `org/h2/store/fs/zip/FilePathZip.java:34`
+`FilePathZip.createFile()` — `org/h2/store/fs/zip/FilePathZip.java:39`
+`FilePathZip.createTempFile()` — `org/h2/store/fs/zip/FilePathZip.java:241`
+`FilePathZip.delete()` — `org/h2/store/fs/zip/FilePathZip.java:44`
+`FilePathZip.exists()` — `org/h2/store/fs/zip/FilePathZip.java:49`
+`FilePathZip.getParent()` — `org/h2/store/fs/zip/FilePathZip.java:69`
+`FilePathZip.getPath()` — `org/h2/store/fs/zip/FilePathZip.java:27`
+`FilePathZip.getScheme()` — `org/h2/store/fs/zip/FilePathZip.java:249`
+`FilePathZip.isAbsolute()` — `org/h2/store/fs/zip/FilePathZip.java:75`
+`FilePathZip.isDirectory()` — `org/h2/store/fs/zip/FilePathZip.java:86`
+`FilePathZip.isRegularFile()` — `org/h2/store/fs/zip/FilePathZip.java:91`
+`FilePathZip.lastModified()` — `org/h2/store/fs/zip/FilePathZip.java:64`
+`FilePathZip.moveTo()` — `org/h2/store/fs/zip/FilePathZip.java:198`
+`FilePathZip.newDirectoryStream()` — `org/h2/store/fs/zip/FilePathZip.java:146`
+`FilePathZip.newOutputStream()` — `org/h2/store/fs/zip/FilePathZip.java:193`
+`FilePathZip.open()` — `org/h2/store/fs/zip/FilePathZip.java:182`
+`FilePathZip.setReadOnly()` — `org/h2/store/fs/zip/FilePathZip.java:129`
+`FilePathZip.size()` — `org/h2/store/fs/zip/FilePathZip.java:134`
+`FilePathZip.toRealPath()` — `org/h2/store/fs/zip/FilePathZip.java:214`
+`FilePathZip.unwrap()` — `org/h2/store/fs/zip/FilePathZip.java:81`
+`FilePathRec.createFile()` — `org/h2/store/fs/rec/FilePathRec.java:43`
+`FilePathRec.createTempFile()` — `org/h2/store/fs/rec/FilePathRec.java:49`
+`FilePathRec.delete()` — `org/h2/store/fs/rec/FilePathRec.java:55`
+`FilePathRec.getScheme()` — `org/h2/store/fs/rec/FilePathRec.java:115`
+`FilePathRec.isTrace()` — `org/h2/store/fs/rec/FilePathRec.java:77`
+`FilePathRec.moveTo()` — `org/h2/store/fs/rec/FilePathRec.java:72`
+`FilePathRec.newOutputStream()` — `org/h2/store/fs/rec/FilePathRec.java:66`
+`FilePathRec.open()` — `org/h2/store/fs/rec/FilePathRec.java:61`
+`FilePathRec.register()` — `org/h2/store/fs/rec/FilePathRec.java:29`
+`FilePathRec.setRecorder()` — `org/h2/store/fs/rec/FilePathRec.java:38`
+`FilePathRec.setTrace()` — `org/h2/store/fs/rec/FilePathRec.java:81`
+`FilePathDisk.canWrite()` — `org/h2/store/fs/disk/FilePathDisk.java:259`
+`FilePathDisk.createDirectory()` — `org/h2/store/fs/disk/FilePathDisk.java:369`
+`FilePathDisk.createFile()` — `org/h2/store/fs/disk/FilePathDisk.java:194`
+`FilePathDisk.createTempFile()` — `org/h2/store/fs/disk/FilePathDisk.java:479`
+`FilePathDisk.delete()` — `org/h2/store/fs/disk/FilePathDisk.java:216`
+`FilePathDisk.exists()` — `org/h2/store/fs/disk/FilePathDisk.java:211`
+`FilePathDisk.expandUserHomeDirectory()` — `org/h2/store/fs/disk/FilePathDisk.java:129`
+`FilePathDisk.getParent()` — `org/h2/store/fs/disk/FilePathDisk.java:339`
+`FilePathDisk.getPath()` — `org/h2/store/fs/disk/FilePathDisk.java:58`
+`FilePathDisk.getScheme()` — `org/h2/store/fs/disk/FilePathDisk.java:474`
+`FilePathDisk.isAbsolute()` — `org/h2/store/fs/disk/FilePathDisk.java:355`
+`FilePathDisk.isDirectory()` — `org/h2/store/fs/disk/FilePathDisk.java:345`
+`FilePathDisk.isRegularFile()` — `org/h2/store/fs/disk/FilePathDisk.java:350`
+`FilePathDisk.lastModified()` — `org/h2/store/fs/disk/FilePathDisk.java:360`
+`FilePathDisk.moveTo()` — `org/h2/store/fs/disk/FilePathDisk.java:139`
+`FilePathDisk.newDirectoryStream()` — `org/h2/store/fs/disk/FilePathDisk.java:248`
+`FilePathDisk.newInputStream()` — `org/h2/store/fs/disk/FilePathDisk.java:416`
+`FilePathDisk.newOutputStream()` — `org/h2/store/fs/disk/FilePathDisk.java:396`
+`FilePathDisk.open()` — `org/h2/store/fs/disk/FilePathDisk.java:467`
+`FilePathDisk.setReadOnly()` — `org/h2/store/fs/disk/FilePathDisk.java:269`
+`FilePathDisk.size()` — `org/h2/store/fs/disk/FilePathDisk.java:66`
+`FilePathDisk.toRealPath()` — `org/h2/store/fs/disk/FilePathDisk.java:304`
+`FilePathSplit.delete()` — `org/h2/store/fs/split/FilePathSplit.java:54`
+`FilePathSplit.getScheme()` — `org/h2/store/fs/split/FilePathSplit.java:238`
+`FilePathSplit.lastModified()` — `org/h2/store/fs/split/FilePathSplit.java:66`
+`FilePathSplit.moveTo()` — `org/h2/store/fs/split/FilePathSplit.java:183`
+`FilePathSplit.newDirectoryStream()` — `org/h2/store/fs/split/FilePathSplit.java:95`
+`FilePathSplit.newInputStream()` — `org/h2/store/fs/split/FilePathSplit.java:107`
+`FilePathSplit.newOutputStream()` — `org/h2/store/fs/split/FilePathSplit.java:178`
+`FilePathSplit.open()` — `org/h2/store/fs/split/FilePathSplit.java:122`
+`FilePathSplit.setReadOnly()` — `org/h2/store/fs/split/FilePathSplit.java:40`
+`FilePathSplit.size()` — `org/h2/store/fs/split/FilePathSplit.java:81`
+`FilePathSplit.unwrap()` — `org/h2/store/fs/split/FilePathSplit.java:35`
+`FilePathRetryOnInterrupt.getScheme()` — `org/h2/store/fs/retry/FilePathRetryOnInterrupt.java:30`
+`FilePathRetryOnInterrupt.open()` — `org/h2/store/fs/retry/FilePathRetryOnInterrupt.java:25`
+`FilePathNioMapped.getScheme()` — `org/h2/store/fs/niomapped/FilePathNioMapped.java:24`
+`FilePathNioMapped.open()` — `org/h2/store/fs/niomapped/FilePathNioMapped.java:19`
+`FilePathAsync.getScheme()` — `org/h2/store/fs/async/FilePathAsync.java:24`
+`FilePathAsync.open()` — `org/h2/store/fs/async/FilePathAsync.java:19`
+```
+<!-- /generated -->
+
 ### 9.3.3 Store Header 详细格式
 
 Store header 是 MVStore 文件的"超级块"。它位于文件最开头的两个 block 中。
@@ -1059,6 +1392,40 @@ Store header 是 MVStore 文件的"超级块"。它位于文件最开头的两�
 `clean` 字段是一个重要的恢复提示。当 MVStore 正常关闭时（`close()` 成功完成），`clean` 被设置为 1。如果进程崩溃，`clean` 保持为 0，表示恢复时需要额外的校验步骤。但即使 `clean == 1`，
 MVStore 仍然会执行完整的校验流程。`clean` 字段只是一个提示，不是可靠性的唯一保证。
 
+<!-- generated:failure -->
+
+本章源码切片来自 `org.h2.store.fs`、`org.h2.store.fs.mem`、`org.h2.store.fs.niomem`、`org.h2.store.fs.encrypt`、
+`org.h2.store.fs.zip`、`org.h2.store.fs.rec`、`org.h2.store.fs.disk`、`org.h2.store.fs.split`、`org.h2.store.fs.retry`、
+`org.h2.store.fs.niomapped`、`org.h2.store.fs.async` 11 个包共 245 条失败入口（`throw` 85 条、声明 `throws` 160 条）。可恢复的错误返回见机制事实表。
+
+`org.h2.store.fs`（2 条）、`org.h2.store.fs.mem`（2 条）、`org.h2.store.fs.niomem`（2 条）、`org.h2.store.fs.encrypt`（2 条）、
+`org.h2.store.fs.zip`（2 条）、`org.h2.store.fs.rec`（2 条）、`org.h2.store.fs.disk`（2 条）、`org.h2.store.fs.split`（2 条）、
+`org.h2.store.fs.retry`（2 条）、`org.h2.store.fs.niomapped`（1 条）、`org.h2.store.fs.async`（1 条）；其余 225 条不在表内。
+
+| 类型 | 抛出方式 | 触发点 | 源码坐标 |
+| --- | --- | --- | --- |
+| `IOException` | 声明 `throws` | — | `org/h2/store/fs/FakeFileChannel.java:29` |
+| `IOException` | 声明 `throws` | — | `org/h2/store/fs/mem/FileMem.java:40` |
+| `IOException` | 声明 `throws` | — | `org/h2/store/fs/niomem/FileNioMem.java:40` |
+| `DataUtils` | `throw` | newMVStoreException | `org/h2/store/fs/encrypt/FileEncrypt.java:90` |
+| `DbException` | `throw` | getUnsupportedException | `org/h2/store/fs/zip/FilePathZip.java:40` |
+| `IOException` | 声明 `throws` | — | `org/h2/store/fs/rec/FilePathRec.java:49` |
+| `DbException` | `throw` | FILE_RENAME_FAILED_2 | `org/h2/store/fs/disk/FilePathDisk.java:143` |
+| `IOException` | 声明 `throws` | — | `org/h2/store/fs/split/FilePathSplit.java:107` |
+| `IOException` | 声明 `throws` | — | `org/h2/store/fs/retry/FilePathRetryOnInterrupt.java:25` |
+| `IOException` | 声明 `throws` | — | `org/h2/store/fs/niomapped/FileNioMapped.java:36` |
+| `IOException` | 声明 `throws` | — | `org/h2/store/fs/async/FileAsync.java:26` |
+| `IOException` | `throw` | — | `org/h2/store/fs/FakeFileChannel.java:30` |
+| `NonWritableChannelException` | `throw` | — | `org/h2/store/fs/mem/FileMem.java:43` |
+| `NonWritableChannelException` | `throw` | — | `org/h2/store/fs/niomem/FileNioMem.java:43` |
+| `IOException` | 声明 `throws` | — | `org/h2/store/fs/encrypt/FileEncrypt.java:95` |
+| `DbException` | `throw` | getUnsupportedException | `org/h2/store/fs/zip/FilePathZip.java:45` |
+| `IOException` | 声明 `throws` | — | `org/h2/store/fs/rec/FilePathRec.java:61` |
+| `DbException` | `throw` | FILE_RENAME_FAILED_2 | `org/h2/store/fs/disk/FilePathDisk.java:152` |
+| `IOException` | 声明 `throws` | — | `org/h2/store/fs/split/FilePathSplit.java:122` |
+| `IOException` | 声明 `throws` | — | `org/h2/store/fs/retry/FileRetryOnInterrupt.java:28` |
+<!-- /generated -->
+
 ### 9.3.4 Chunk 生命周期
 
 **图 9-17: 追踪 Chunk 从写出到空间可复用**
@@ -1087,6 +1454,19 @@ Chunk 从写出来到空间被复用
 ```
 
 Chunk 从创建到回收经历多个阶段，如图 9-17 所示。每个 Chunk 的 `collectPriority` 和 `pageCountLive` 字段共同决定其当前所处的生命周期阶段。
+
+<!-- generated:invariants -->
+
+本章源码切片来自 `org.h2.store.fs`、`org.h2.store.fs.encrypt` 2 个包共 3 条不变量（`assert` 1 条、注释 2 条）。
+注释一项由 never / always / must / 必须 / 绝不 / 只会 这组词匹配而来（`org/h2/store/fs/FileUtils.java:78` 是命中的一例）：第9章下表只列检测到的条目，
+并不是源码里全部的不变量。下表全部列出。
+
+| 类型 | 内容 | 源码坐标 |
+| --- | --- | --- |
+| 注释 | `Create a directory (all required parent directories must already exist). This method is similar to Java 7…` | `org/h2/store/fs/FileUtils.java:78` |
+| `assert` | `size == 0` | `org/h2/store/fs/encrypt/FileEncrypt.java:109` |
+| 注释 | `Convert a char array to a byte array, in UTF-16 format. The char array is not cleared after use (this must be done by…` | `org/h2/store/fs/encrypt/FilePathEncrypt.java:101` |
+<!-- /generated -->
 
 ### 9.3.5 Chunk 分配策略
 **图 9-18: 拆解空间从哪来：追加与复用废弃 Chunk**
@@ -1432,6 +1812,25 @@ MVStore 的原子提交依赖于精心设计的写入顺序和校验机制。其
 恢复时 `init(` 先看名字里的状态位（`TransactionStore.java:221`）。名字里没有标记时，`logId` 超过 `LOG_ID_MASK` 也算已提交（`TransactionStore.java:249`）。
 提交顺序再从最后一条记录的 `mapId` 取负数（`TransactionStore.java:255`）。两条都认是有原因的。旧版本用名字记提交状态，新版本改用记录。
 
+<!-- generated:deps -->
+
+下表把第9章所在包的项目内包依赖与标准库/第三方导入分开列出：项目内依赖参与反向依赖与改动传播判断。外部导入只说明运行依赖；括号内数字为 import 出现次数。
+
+| 包 | 项目内依赖（前 4） | 外部依赖（前 4，标准库/第三方） |
+| --- | --- | --- |
+| `org.h2.store.fs` | `org.h2` | — |
+| `org.h2.store.fs.mem` | `org.h2`, `org.h2.store` | — |
+| `org.h2.store.fs.niomem` | `org.h2`, `org.h2.store` | — |
+| `org.h2.store.fs.encrypt` | `org.h2`, `org.h2.store` | — |
+| `org.h2.store.fs.zip` | `org.h2.store`, `org.h2`, `org.h2.store.fs` | — |
+| `org.h2.store.fs.rec` | `org.h2.store` | — |
+| `org.h2.store.fs.disk` | `org.h2`, `org.h2.store` | — |
+| `org.h2.store.fs.split` | `org.h2`, `org.h2.store` | — |
+| `org.h2.store.fs.retry` | `org.h2.store` | — |
+| `org.h2.store.fs.niomapped` | `org.h2.store`, `org.h2` | — |
+| `org.h2.store.fs.async` | `org.h2.store` | — |
+<!-- /generated -->
+
 ## 9.5 检查点 (Checkpoint)
 
 MVStore 的检查点机制比传统数据库简单得多。它将内存中的脏页面写入一个新 Chunk。（如图 9-23 所示）
@@ -1463,10 +1862,10 @@ MVStore 的检查点机制比传统数据库简单得多。它将内存中的脏
 
 ```
 
-`MVStore.java` 第 1419-1425 行决定了是否需要自动保存：
+`MVStore.java` 相关方法位于当前源码的 1450-1456 行：
 
 ```java
-// MVStore.java:1419-1425
+// MVStore.java:1450-1456
     private boolean requireStore() {
         return 3 * unsavedMemory > 4 * autoCommitMemory;
     }
@@ -1478,8 +1877,8 @@ MVStore 的检查点机制比传统数据库简单得多。它将内存中的脏
 
 当预估的未保存内存超过 autoCommitMemory 的约 133% 时，触发自动保存。此外，`saveNeeded` 标志也会在某些操作（如 map 写入回调）中被设置。
 
-自动保存的两条阈值管的事不一样。平时由 `MVStore.needStore(` 把内存估算交给文件层（`MVStore.java:1423`）。触发后走 `MVStore.tryCommit(`，拿不到 store 锁就跳过这一轮。未保存内存涨到 `autoCommitMemory` 的 4/3 时，
-判据换成另一条。`MVStore.requireStore(` 就在这时为真（`MVStore.java:1419`）。这时改写线程被挡在 `commit(` 上，等一次同步写入。那是背压，不是常规触发。
+自动保存的两条阈值管的事不一样。平时由 `MVStore.needStore(` 把内存估算交给文件层（`MVStore.java:1454`）。触发后走 `MVStore.tryCommit(`，拿不到 store 锁就跳过这一轮。未保存内存涨到 `autoCommitMemory` 的 4/3 时，
+判据换成另一条。`MVStore.requireStore(` 就在这时为真（`MVStore.java:1450`）。这时改写线程被挡在 `commit(` 上，等一次同步写入。那是背压，不是常规触发。
 
 ```text
 <!-- 围栏 ch9:Background-4c9e6606 -->
@@ -2549,6 +2948,15 @@ MVStore 的恢复过程在 `MVStore.java` 的构造方法和 `SingleFileStore.st
 
 MVStore 支持可选的页面级压缩和文件级加密。（如图 9-37 所示）
 
+<!-- generated:dep-detail -->
+
+按 `import` 出现次数排序，数值越大耦合越深，重构窗口越窄。
+
+| 来源包 | 目标包 | 次数 |
+| --- | --- | --- |
+| `org.h2.store.fs` | `org.h2` | 2 |
+<!-- /generated -->
+
 ### 9.8.1 压缩
 
 **图 9-37: 拆解写页时的压缩器选择与 expLen 门槛**
@@ -2614,7 +3022,7 @@ MVStore 支持可选的页面级压缩和文件级加密。（如图 9-37 所示
 文件级加密用的 XTS-AES 加密即 XTS 模式：存储加密的标准模式（IEEE 1619）。它将数据划分为固定大小的块。每个块使用不同的 tweak key 加密，从而支持随机访问解密，而无需解密整个文件。
 
 ```java
-// MVStore.java:288-303
+// MVStore.java:296-311
 char[] encryptionKey = (char[]) config.remove("encryptionKey");
     // ...
 try {
@@ -2826,6 +3234,16 @@ MVStore 的文件加密使用 XTS-AES 模式，这是一种专为存储加密设
 
 如图 9-39 所示，压缩与加密的性能代价：两者都吃 CPU，压缩还额外带来 I/O 收益。
 
+<!-- generated:knowledge -->
+
+下表汇总本章必须记住的类型，按包分组；规模与公开方法数用于排阅读顺序。
+
+| 类型 | 包 | 行数 | 公开方法 | 职责 |
+| --- | --- | --- | --- | --- |
+| `FileUtils` | `org.h2.store.fs` | 477 | 29 | This utility class contains utility functions that use the file system abstraction. |
+| `FilePath` | `org.h2.store.fs` | 353 | 28 | A path to a file. |
+<!-- /generated -->
+
 ## 9.9 本章小结
 
 本章从存储引擎的视角，深入剖析了 H2 Database 的 MVStore 持久化机制。它涵盖文件结构、数据组织、事务保证、崩溃恢复及安全存储等核心议题。（如图 9-36 所示）
@@ -2885,3 +3303,19 @@ MVStore 的文件加密使用 XTS-AES 模式，这是一种专为存储加密设
 - 本书第10章《锁实现与并发控制》 — 并发访问与事务隔离
 
 ---
+
+<!-- type-index:start -->
+本章公开类型的源码范围索引：
+
+- `org.h2.store.fs`：`FakeFileChannel`（`FakeFileChannel.java:19-130`）、`FileBase`（`FileBase.java:19-110`）、`FileBaseDefault`（`FileBaseDefault.java:16-84`）、`FilePath`（`FilePath.java:24-376`）、`FilePathWrapper`（`FilePathWrapper.java:18-188`）、`FileUtils`（`FileUtils.java:33-509`）、`Recorder`
+- `org.h2.store.fs.async`：`FilePathAsync`（`FilePathAsync.java:16-44`）
+- `org.h2.store.fs.disk`：`FilePathDisk`（`FilePathDisk.java:53-549`）
+- `org.h2.store.fs.encrypt`：`FileEncrypt`（`FileEncrypt.java:24-318`）、`FilePathEncrypt`（`FilePathEncrypt.java:21-139`）
+- `org.h2.store.fs.mem`：`FilePathMem`（`FilePathMem.java:20-244`）、`FilePathMemLZF`（`FilePathMemLZF.java:11-40`）
+- `org.h2.store.fs.niomapped`：`FilePathNioMapped`（`FilePathNioMapped.java:16-44`）
+- `org.h2.store.fs.niomem`：`FilePathNioMem`（`FilePathNioMem.java:20-240`）、`FilePathNioMemLZF`（`FilePathNioMemLZF.java:11-54`）
+- `org.h2.store.fs.rec`：`FilePathRec`（`FilePathRec.java:18-137`）
+- `org.h2.store.fs.retry`：`FilePathRetryOnInterrupt`（`FilePathRetryOnInterrupt.java:17-52`）
+- `org.h2.store.fs.split`：`FilePathSplit`（`FilePathSplit.java:25-267`）
+- `org.h2.store.fs.zip`：`FilePathZip`（`FilePathZip.java:24-277`）
+<!-- type-index:end -->

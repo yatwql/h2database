@@ -23,8 +23,8 @@
 
 | 包 | 文件数 | 行数 | 职责 |
 | --- | --- | --- | --- |
-| `org.h2.table` | 32 | 13,458 | Classes related to a table and table meta data. |
-| `org.h2.expression.analysis` | 11 | 2,881 | Base classes for data analysis operations and implementations of window functions. |
+| `org.h2.table` | 32 | 13,487 | Classes related to a table and table meta data. |
+| `org.h2.expression.analysis` | 11 | 2,871 | Base classes for data analysis operations and implementations of window functions. |
 <!-- /generated -->
 
 `org.h2.table` 的 `TableFilter` 与 `Table` 是 §8.3 代价模型和 §8.5 条件求值的输入。`org.h2.expression.analysis` 则给出窗口函数的基类。
@@ -142,7 +142,7 @@ Optimizer(TableFilter[] filters, Expression condition, SessionLocal session)
 如图 8-1 所示，在 `Select.preparePlan()` 中创建并调用：
 
 ```java
-// Select.java:1416-1418
+// Select.java:1441-1443
         Optimizer optimizer = new Optimizer(topArray, condition, session);
         optimizer.optimize(parse, /*isSelectCommand*/true);
         topTableFilter = optimizer.getTopFilter();
@@ -3483,7 +3483,7 @@ TableFilter 链:
 **外连接处理（`TableFilter.next()`，`TableFilter.java:492-499`）：**
 
 ```java
-// TableFilter.java:500-507
+// TableFilter.java:507-514
             // if no more rows found, try the null row (for outer joins only)
             if (state == AFTER_LAST) {
                 if (joinOuter && !foundOne) {
@@ -4175,7 +4175,7 @@ JOIN 顺序优化可视化
 ```
 ### 8.6.4 IN 列表优化
 
-`IN` 列表的优化入口是 `org/h2/expression/condition/ConditionIn.java:237` 的 `ConditionIn.optimize()`。常量集合最终走哈希查找。
+`IN` 列表的索引优化入口是 `org/h2/expression/condition/ConditionIn.java:72` 的 `ConditionIn.createIndexConditions()`。常量集合最终走哈希查找。
 
 如图 8-82 所示，对于 `IN` 常量列表。H2 使用 `ConditionInConstantSet` 转化为哈希集合：
 
@@ -5115,3 +5115,10 @@ EXPLAIN 输出的注释部分是理解 H2 执行计划的关键。注释格式�
 - 本书第6章§6.16《Optimizer — 查询优化器》 — 优化器连接顺序选择算法
 - 本书第6章§6.18《Parser — 递归下降解析》 — SQL 解析的底层实现
 - 本书第5章§5.1-5.4 — DML 流程入口与 Command 层的关系
+
+<!-- type-index:start -->
+本章公开类型的源码范围索引：
+
+- `org.h2.expression.analysis`：`DataAnalysisOperation`（`DataAnalysisOperation.java:29-577`）、`PartitionData`、`Window`（`Window.java:28-366`）、`WindowFrame`（`WindowFrame.java:28-905`）、`WindowFrameBound`（`WindowFrameBound.java:15-179`）、`WindowFrameBoundType`（`WindowFrameBoundType.java:11-65`）、`WindowFrameExclusion`（`WindowFrameExclusion.java:11-73`）、`WindowFrameUnits`（`WindowFrameUnits.java:11-51`）、`WindowFunction`（`WindowFunction.java:29-573`）、`WindowFunctionType`（`WindowFunctionType.java:11-152`）
+- `org.h2.table`：`Column`（`Column.java:40-906`）、`ColumnResolver`（`ColumnResolver.java:17-146`）、`ColumnTemplate`（`ColumnTemplate.java:15-76`）、`CTE`（`CTE.java:23-140`）、`DataChangeDeltaTable`（`DataChangeDeltaTable.java:21-155`）、`DerivedTable`（`DerivedTable.java:24-126`）、`DualTable`（`DualTable.java:16-90`）、`FunctionTable`（`FunctionTable.java:17-86`）、`IndexColumn`（`IndexColumn.java:16-208`）、`IndexHints`（`IndexHints.java:21-78`）、`InformationSchemaTable`（`InformationSchemaTable.java:78-3376`）、`InformationSchemaTableLegacy`（`InformationSchemaTableLegacy.java:81-2404`）、`MaterializedView`（`MaterializedView.java:26-271`）、`MetaTable`（`MetaTable.java:32-351`）、`QueryExpressionTable`（`QueryExpressionTable.java:35-348`）、`RangeTable`（`RangeTable.java:23-198`）、`ShadowTable`（`ShadowTable.java:16-64`）、`Table`（`Table.java:52-1497`）、`TableBase`（`TableBase.java:24-173`）、`TableFilter`（`TableFilter.java:47-1407`）、`TableLink`（`TableLink.java:48-765`）、`TableLinkConnection`（`TableLinkConnection.java:19-182`）、`TableSynonym`（`TableSynonym.java:20-140`）、`TableType`（`TableType.java:11-69`）、`TableValueConstructorTable`（`TableValueConstructorTable.java:20-90`）、`TableView`（`TableView.java:35-396`）、`VirtualConstructedTable`（`VirtualConstructedTable.java:17-61`）、`VirtualTable`（`VirtualTable.java:21-120`）
+<!-- type-index:end -->

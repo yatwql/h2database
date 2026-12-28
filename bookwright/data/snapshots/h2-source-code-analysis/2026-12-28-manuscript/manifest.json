@@ -1,8 +1,8 @@
 {
-  "label": "2026-12-13-manuscript",
-  "date": "2026-12-13",
+  "label": "2026-12-28-manuscript",
+  "date": "2026-12-28",
   "source_archive": "books/h2-source-code-analysis/manuscript",
-  "archive_sha256": "5ef32086abdb247790e4715ac08bff9d95cdad9c8596249b80ab753b3932f188",
+  "archive_sha256": "d4cff9b3cca2f6b3df2b5f4f2d93da12de0f407580fb2c462d0ad9b37345dcb0",
   "edition": "",
   "identity": {
     "book": {
@@ -21,16 +21,16 @@
       "version": "2.5.259-SNAPSHOT"
     },
     "tool": {
-      "version": "0.9-dev",
-      "config": "b24d4b64ad99"
+      "version": "0.10-dev",
+      "config": "c459f2864646"
     },
     "language": "zh"
   },
   "files": {
     "appendix-a-case-studies.md": {
-      "bytes": 121502,
+      "bytes": 121519,
       "lines": 1813,
-      "sha256": "b3ff5b6971d54ec2d75bdd6ddd9d79b1af68ce952b88e5ee478197da25294514"
+      "sha256": "6fcd06869e1e127da181cb44e618732c6fa39ce863b0ca94248a2fdde36dfda1"
     },
     "appendix-b-version-changes.md": {
       "bytes": 10024,
@@ -38,9 +38,9 @@
       "sha256": "ffb7c06c3bd0c81213776033cab4c66dc64c7ef8dfa5657d6e6b16994b1670d1"
     },
     "back/glossary.md": {
-      "bytes": 39556,
-      "lines": 773,
-      "sha256": "9db5c13aa733be2ca2de7cfdcd9e709f0a9eff7a87451852faeb9d9eb50f4e12"
+      "bytes": 40303,
+      "lines": 792,
+      "sha256": "f89f822c96d93df9d3584733963d708534d6ca75926c804048519b25e76fe83a"
     },
     "back/index.md": {
       "bytes": 18226,
@@ -53,59 +53,59 @@
       "sha256": "7efe9207ac82175ef61cbd576b975682012491ef693f72c2c87f3eb5c3d2715f"
     },
     "ch1-2-architecture.md": {
-      "bytes": 188821,
-      "lines": 2546,
-      "sha256": "ab44e04f8f70345f18cae785da33edb227550f082dee091f5a3d9d6e66bb115e"
+      "bytes": 226496,
+      "lines": 3004,
+      "sha256": "a0ebc0b228a3f612df0f3a3c3f49911805c318bead3b3e46b96865bcfc61fa6d"
     },
     "ch10-locking-concurrency.md": {
-      "bytes": 295855,
-      "lines": 3427,
-      "sha256": "894bf8f4a16fd92b8437e5ba600a1c4a445fb139aab54368c0e005d6962efa02"
+      "bytes": 358921,
+      "lines": 4269,
+      "sha256": "ee146a73de04171654c83cbf23b1a8468ffac381dc41a5b81e32347622b25c04"
     },
     "ch11-12-guide-summary.md": {
-      "bytes": 199989,
-      "lines": 2748,
-      "sha256": "8e9857d2b86a594688ea38b284e61354cb1e25ce4c601f7aa8a9801fa10c7508"
+      "bytes": 224748,
+      "lines": 3034,
+      "sha256": "587658c08f0f2ae0407a6fd9aa516a56de1cda05d0ed396d5189d432540c05c6"
     },
     "ch3-packages.md": {
-      "bytes": 166187,
-      "lines": 2674,
-      "sha256": "1d6f159f4b1d7def9314136337aec90f3e221fe1944e288b011444ffb5873afb"
+      "bytes": 167790,
+      "lines": 2684,
+      "sha256": "77b153f985126867be1c395129bb25194f279ab6d56d71ed30a503f3a72a1dfa"
     },
     "ch4-5-modules-processes.md": {
-      "bytes": 280887,
-      "lines": 4840,
-      "sha256": "213bc8a9504f90e49e85422ca54bd00c6ed4996cdb87453f766119b421f5ce1c"
+      "bytes": 282022,
+      "lines": 4847,
+      "sha256": "28752115842471a9242e8f72e8668564611c36e1ba3f1ebfa5b9f742f2bf9ef2"
     },
     "ch6-1-data-structures.md": {
-      "bytes": 164626,
-      "lines": 3194,
-      "sha256": "d138efa69c37a098703ebd6344d3c1a357646762c4adf8d27ffb502ce6a9184b"
+      "bytes": 230328,
+      "lines": 4094,
+      "sha256": "d37430736f09643ca9b6fe208e5273a7b43b2559c5ca0cfcdc0f632fd39336b9"
     },
     "ch6-2-storage-algorithms.md": {
-      "bytes": 256824,
-      "lines": 5057,
-      "sha256": "66d7e9e38e5b8b63becc80b719f1bb31370a9a9bea36e2e69281fae94b1b3b44"
+      "bytes": 259584,
+      "lines": 5068,
+      "sha256": "5c3e1e5e47803c49c9d8873fa37cf9210f0180946f0fc92ef668059795987d1e"
     },
     "ch6-3-query-algorithms.md": {
-      "bytes": 201330,
-      "lines": 3761,
-      "sha256": "3e93f7b72406e40ec60020f77080d0f472e4a6ede0da8f6fb2ee4e7def3a286c"
+      "bytes": 201983,
+      "lines": 3746,
+      "sha256": "5937073ff13831f53afabd18ae2996b3e274912c921a17a6d07b60a9f2d536fb"
     },
     "ch7-sql-execution.md": {
-      "bytes": 269357,
-      "lines": 4115,
-      "sha256": "cbe0d1d099b039709988675c0c84d319a946f08dc48c7149f4ad7d302e6ab6b4"
+      "bytes": 282601,
+      "lines": 4133,
+      "sha256": "5c8c3c646b80432f23cad68fe8a33357f5d4cfce692b714b27e476bf9742a233"
     },
     "ch8-query-optimizer.md": {
-      "bytes": 293307,
-      "lines": 5117,
-      "sha256": "cbede2283bf9a0a60333b49327f4fd2103081811af2f5b3e9c7d03cf234aeb07"
+      "bytes": 295432,
+      "lines": 5124,
+      "sha256": "9f8a401146cbfc0891cf1872bcaab06630de749bc36833764555b5b935870dbd"
     },
     "ch9-persistence-engine.md": {
-      "bytes": 227036,
-      "lines": 2887,
-      "sha256": "927c4c31a4e8746dd845c3e7ae1ed9bd8033c7e6e4380ccf04331c3c02e4d5dc"
+      "bytes": 258915,
+      "lines": 3321,
+      "sha256": "f8921f72192e443944940c3b85c8832ce4db12e88ef67657940f55c242c79b40"
     },
     "cover.md": {
       "bytes": 963,
@@ -130,15 +130,15 @@
   },
   "totals": {
     "files": 20,
-    "bytes": 2757879,
-    "lines": 44066
+    "bytes": 3003244,
+    "lines": 47043
   },
   "companions": [
-    "2026-12-13"
+    "2026-12-28"
   ],
   "batch": {
-    "id": "6622e32d5e21",
-    "manuscript_sha256": "5ef32086abdb247790e4715ac08bff9d95cdad9c8596249b80ab753b3932f188",
-    "merged_sha256": "4b46fca88e65b7abdad88d0b65abd08c03607b19d9e62ddf2694a0d2d8d0575d"
+    "id": "58fb5777e5d9",
+    "manuscript_sha256": "d4cff9b3cca2f6b3df2b5f4f2d93da12de0f407580fb2c462d0ad9b37345dcb0",
+    "merged_sha256": "88021780bebf4b2814d303888f9f967b4ac093c0f4dfdc9699bd250b39f6a3c2"
   }
 }

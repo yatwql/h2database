@@ -526,7 +526,7 @@ H2 在极小的体积内提供了完整的关系数据库能力：全面 SQL 支
 
 <!-- generated:deps -->
 
-下表把第2章所在包的项目内包依赖与标准库/第三方导入分开列出：项目内依赖参与反向依赖与改动传播判断。外部导入只说明运行依赖；括号内数字为 import 出现次数。
+下表把第2章所在包的项目内包依赖与标准库/第三方导入分开列出：项目内依赖参与反向依赖与改动传播判断。外部导入只说明运行依赖；
 
 | 包 | 项目内依赖（前 4） | 外部依赖（前 4，标准库/第三方） |
 | --- | --- | --- |
@@ -601,14 +601,14 @@ H2 在极小的体积内提供了完整的关系数据库能力：全面 SQL 支
 
 | 包 | 文件数 | 行数 | 职责 |
 | --- | --- | --- | --- |
-| `org.h2.compress` | 7 | 924 | Lossless data compression classes. |
-| `org.h2.jdbcx` | 8 | 1,499 | Implementation of the extended JDBC API (package {@code javax.sql}). |
-| `org.h2` | 2 | 216 | Implementation of the JDBC driver. |
-| `org.h2.server` | 5 | 1,388 | A TCP server. |
-| `org.h2.mode` | 17 | 3,613 | Utility classes for compatibility with other database, for example MySQL. |
-| `org.h2.server.pg` | 3 | 2,308 | PostgreSQL server implementation of this database. |
-| `org.h2.jmx` | 4 | 442 | Implementation of the Java Management Extension (JMX) features. |
-| `org.h2.security.auth.impl` | 6 | 372 | Authentication classes. |
+| `org.h2.compress` | 7 | 918 | Lossless data compression classes. |
+| `org.h2.jdbcx` | 8 | 1,491 | Implementation of the extended JDBC API (package {@code javax.sql}). |
+| `org.h2` | 2 | 214 | Implementation of the JDBC driver. |
+| `org.h2.server` | 5 | 1,383 | A TCP server. |
+| `org.h2.mode` | 17 | 3,596 | Utility classes for compatibility with other database, for example MySQL. |
+| `org.h2.server.pg` | 3 | 2,305 | PostgreSQL server implementation of this database. |
+| `org.h2.jmx` | 4 | 438 | Implementation of the Java Management Extension (JMX) features. |
+| `org.h2.security.auth.impl` | 6 | 366 | Authentication classes. |
 <!-- /generated -->
 
 ## 2.1 八层架构详解
@@ -2591,16 +2591,16 @@ MVStore 的引入不仅仅是性能的提升。更重要的是，
 | 类型 | 行数 | 公开方法 | 职责 |
 | --- | --- | --- | --- |
 | `CompressLZF` | 473 | 4 | This class implements the LZF lossless data compression algorithm. |
-| `LZFInputStream` | 134 | 2 | An input stream to read from an LZF stream. |
-| `LZFOutputStream` | 103 | 3 | An output stream to write an LZF stream. |
-| `CompressDeflate` | 96 | 4 | This is a wrapper class for the Deflater class. |
-| `Compressor` | 69 | 4 | Each data compression algorithm must implement this interface. |
-| `CompressNo` | 38 | 4 | This class implements a data compression algorithm that does in fact not compress. |
+| `LZFInputStream` | 133 | 2 | An input stream to read from an LZF stream. |
+| `LZFOutputStream` | 102 | 3 | An output stream to write an LZF stream. |
+| `CompressDeflate` | 95 | 4 | This is a wrapper class for the Deflater class. |
+| `Compressor` | 68 | 4 | Each data compression algorithm must implement this interface. |
+| `CompressNo` | 37 | 4 | This class implements a data compression algorithm that does in fact not compress. |
 <!-- /generated -->
 
 <!-- generated:type-list -->
 
-下表按核心单元种类分开计数（类型 / 函数 / 常量，与 §2.7 的候选单元表同源）。公开入口数列与 §2.8.3 的入口清单一致。
+公开入口数列与 §2.8.3 的入口清单一致；公开实质单元清单另见下一小节。
 
 | 包 | 类型 | 函数 | 常量 | 公开入口 |
 | --- | --- | --- | --- | --- |
@@ -2616,32 +2616,31 @@ MVStore 的引入不仅仅是性能的提升。更重要的是，
 
 <!-- generated:coords -->
 
-本章范围内共 224 个公开入口，下表按 20 行封顶。先列出前 20 项入口与源码坐标；完整索引按覆盖矩阵核对。
+本章范围内共 224 个公开入口，下表列出前 20 项入口与源码坐标；其余入口列在表后。
 
-| 入口 | 源码坐标 |
-| --- | --- |
-| `CompressLZF.compress()` | `org/h2/compress/CompressLZF.java:158` |
-| `CompressLZF.expand()` | `org/h2/compress/CompressLZF.java:370` |
-| `CompressLZF.getAlgorithm()` | `org/h2/compress/CompressLZF.java:469` |
-| `CompressLZF.setOptions()` | `org/h2/compress/CompressLZF.java:116` |
-| `LZFInputStream.close()` | `org/h2/compress/LZFInputStream.java:129` |
-| `LZFInputStream.read()` | `org/h2/compress/LZFInputStream.java:85` |
-| `LZFOutputStream.close()` | `org/h2/compress/LZFOutputStream.java:97` |
-| `LZFOutputStream.flush()` | `org/h2/compress/LZFOutputStream.java:91` |
-| `LZFOutputStream.write()` | `org/h2/compress/LZFOutputStream.java:47` |
-| `CompressDeflate.compress()` | `org/h2/compress/CompressDeflate.java:55` |
-| `CompressDeflate.expand()` | `org/h2/compress/CompressDeflate.java:79` |
-| `CompressDeflate.getAlgorithm()` | `org/h2/compress/CompressDeflate.java:74` |
-| `CompressDeflate.setOptions()` | `org/h2/compress/CompressDeflate.java:33` |
-| `Compressor.compress()` | `org/h2/compress/Compressor.java:46` |
-| `Compressor.expand()` | `org/h2/compress/Compressor.java:58` |
-| `Compressor.getAlgorithm()` | `org/h2/compress/Compressor.java:34` |
-| `Compressor.setOptions()` | `org/h2/compress/Compressor.java:67` |
-| `CompressNo.compress()` | `org/h2/compress/CompressNo.java:26` |
-| `CompressNo.expand()` | `org/h2/compress/CompressNo.java:32` |
-| `CompressNo.getAlgorithm()` | `org/h2/compress/CompressNo.java:16` |
+| 入口 | 源码坐标 | 职责/用途 |
+| --- | --- | --- |
+| `CompressLZF.compress()` | `org/h2/compress/CompressLZF.java:158` | 公开入口（源码未附职责注释） |
+| `CompressLZF.expand()` | `org/h2/compress/CompressLZF.java:370` | 公开入口（源码未附职责注释） |
+| `CompressLZF.getAlgorithm()` | `org/h2/compress/CompressLZF.java:469` | 公开入口（源码未附职责注释） |
+| `CompressLZF.setOptions()` | `org/h2/compress/CompressLZF.java:116` | 公开入口（源码未附职责注释） |
+| `LZFInputStream.close()` | `org/h2/compress/LZFInputStream.java:129` | 公开入口（源码未附职责注释） |
+| `LZFInputStream.read()` | `org/h2/compress/LZFInputStream.java:85` | 公开入口（源码未附职责注释） |
+| `LZFOutputStream.close()` | `org/h2/compress/LZFOutputStream.java:97` | 公开入口（源码未附职责注释） |
+| `LZFOutputStream.flush()` | `org/h2/compress/LZFOutputStream.java:91` | 公开入口（源码未附职责注释） |
+| `LZFOutputStream.write()` | `org/h2/compress/LZFOutputStream.java:47` | 公开入口（源码未附职责注释） |
+| `CompressDeflate.compress()` | `org/h2/compress/CompressDeflate.java:55` | 公开入口（源码未附职责注释） |
+| `CompressDeflate.expand()` | `org/h2/compress/CompressDeflate.java:79` | 公开入口（源码未附职责注释） |
+| `CompressDeflate.getAlgorithm()` | `org/h2/compress/CompressDeflate.java:74` | 公开入口（源码未附职责注释） |
+| `CompressDeflate.setOptions()` | `org/h2/compress/CompressDeflate.java:33` | 公开入口（源码未附职责注释） |
+| `Compressor.compress()` | `org/h2/compress/Compressor.java:46` | 公开入口（源码未附职责注释） |
+| `Compressor.expand()` | `org/h2/compress/Compressor.java:58` | 公开入口（源码未附职责注释） |
+| `Compressor.getAlgorithm()` | `org/h2/compress/Compressor.java:34` | 公开入口（源码未附职责注释） |
+| `Compressor.setOptions()` | `org/h2/compress/Compressor.java:67` | 公开入口（源码未附职责注释） |
+| `CompressNo.compress()` | `org/h2/compress/CompressNo.java:26` | 公开入口（源码未附职责注释） |
+| `CompressNo.expand()` | `org/h2/compress/CompressNo.java:32` | 公开入口（源码未附职责注释） |
+| `CompressNo.getAlgorithm()` | `org/h2/compress/CompressNo.java:16` | 公开入口（源码未附职责注释） |
 
-其余公开入口与源码坐标：
 
 ```text
 <!-- 围栏 ch1-2:CompressNo-0a7d2023 -->
@@ -2861,10 +2860,8 @@ MVStore 的引入不仅仅是性能的提升。更重要的是，
 
 <!-- generated:failure -->
 
-本章源码切片来自 `org.h2.compress`、`org.h2.jdbcx`、`org.h2`、`org.h2.server`、`org.h2.mode`、`org.h2.server.pg`、`org.h2.jmx`、
-`org.h2.security.auth.impl` 8 个包共 197 条失败入口（`throw` 89 条、声明 `throws` 108 条）。`org.h2.compress`（3 条）、`org.h2.jdbcx`（3 条）、
-`org.h2`（3 条）、`org.h2.server`（3 条）、`org.h2.mode`（2 条）、`org.h2.server.pg`（2 条）、`org.h2.jmx`（2 条）、
-`org.h2.security.auth.impl`（2 条）；其余 177 条不在表内。
+可恢复的错误返回见机制事实表。`org.h2.compress`（3 条）、`org.h2.jdbcx`（3 条）、`org.h2`（3 条）、`org.h2.server`（3 条）、`org.h2.mode`（2 条）、
+`org.h2.server.pg`（2 条）、`org.h2.jmx`（2 条）、`org.h2.security.auth.impl`（2 条）；其余 177 条不在表内。
 
 | 类型 | 抛出方式 | 触发点 | 源码坐标 |
 | --- | --- | --- | --- |
@@ -2892,49 +2889,49 @@ MVStore 的引入不仅仅是性能的提升。更重要的是，
 
 <!-- generated:paths -->
 
-本章主责包中，从记录到的入口方法出发能沿本仓代码走通的调用链 149 条（按跳数降序，下表取 20 条）。
+本章源码清单共记录 575 条可解析路径：按入口→落点去重并剔除异常工厂与纯工具类终点后保留 122 条（剔除 453 条，含重复组合）；下表按跳数降序列出 20 条，另有 102 条未列。第2章按跳数降序下表最多列出 20 行，
+其余 102 条不在表内。
 
-| 入口 | 关键一跳/终点 | 跳数 | 终点坐标 |
-| --- | --- | --- | --- |
-| `getUnenclosedSQL` · `org/h2/mode/OnDuplicateKeyValues.java:41` | 静态解析中断于 `String.length` | 3 | — |
-| `close` · `org/h2/jdbcx/JdbcXAConnection.java:71` | 静态解析中断于 `refs.remove` | 2 | — |
-| `start` · `org/h2/jdbcx/JdbcXAConnection.java:307` | 静态解析中断于 `ReentrantLock.lock` | 2 | — |
-| `generateRows` · `org/h2/mode/PgCatalogTable.java:336` | `TypeInfo.getValueType` · `org/h2/value/TypeInfo.java:998` | 2 | `org/h2/value/TypeInfo.java:998` |
-| `getValue` · `org/h2/mode/Regclass.java:32` | `ValueInteger.get` · `org/h2/value/ValueInteger.java:62` | 2 | `org/h2/value/ValueInteger.java:62` |
-| `getValue` · `org/h2/mode/CompatibilityDateTimeValueFunction.java:51` | `DateTimeUtils.decrementDateValue` · `org/h2/util/DateTimeUtils.java:959` | 2 | `org/h2/util/DateTimeUtils.java:959` |
-| `getValue` · `org/h2/mode/FunctionsPostgreSQL.java:211` | `Value.getTypeName` · `org/h2/value/Value.java:417` | 2 | `org/h2/value/Value.java:417` |
-| `optimize` · `org/h2/mode/Regclass.java:64` | `Value.getValueType` · `org/h2/value/Value.java:445` | 2 | `org/h2/value/Value.java:445` |
-| `optimize` · `org/h2/mode/FunctionsOracle.java:86` | `Value.getValueType` · `org/h2/value/Value.java:445` | 2 | `org/h2/value/Value.java:445` |
-| `optimize` · `org/h2/mode/FunctionsMSSQLServer.java:127` | `Value.getValueType` · `org/h2/value/Value.java:445` | 2 | `org/h2/value/Value.java:445` |
-| `optimize` · `org/h2/mode/FunctionsPostgreSQL.java:189` | `Value.getValueType` · `org/h2/value/Value.java:445` | 2 | `org/h2/value/Value.java:445` |
-| `optimize` · `org/h2/mode/FunctionsMySQL.java:193` | `Value.getValueType` · `org/h2/value/Value.java:445` | 2 | `org/h2/value/Value.java:445` |
-| `validateCredentials` · `org/h2/security/auth/impl/StaticUserCredentialsValidator.java:44` | `ConnectionInfo.getUserName` · `org/h2/engine/ConnectionInfo.java:499` | 2 | `org/h2/engine/ConnectionInfo.java:499` |
-| `validateCredentials` · `org/h2/security/auth/impl/LdapCredentialsValidator.java:50` | `ConnectionInfo.getUserName` · `org/h2/engine/ConnectionInfo.java:499` | 2 | `org/h2/engine/ConnectionInfo.java:499` |
-| `commit` · `org/h2/jdbcx/JdbcXAConnection.java:337` | `JdbcConnection.createStatement` · `org/h2/jdbc/JdbcConnection.java:229` | 1 | `org/h2/jdbc/JdbcConnection.java:229` |
-| `create` · `org/h2/jdbcx/JdbcConnectionPool.java:109` | `JdbcDataSource.setUser` · `org/h2/jdbcx/JdbcDataSource.java:271` | 1 | `org/h2/jdbcx/JdbcDataSource.java:271` |
-| `getObjectInstance` · `org/h2/jdbcx/JdbcDataSourceFactory.java:56` | `JdbcDataSource.setUser` · `org/h2/jdbcx/JdbcDataSource.java:271` | 1 | `org/h2/jdbcx/JdbcDataSource.java:271` |
-| `getObjectInstance` · `org/h2/jdbcx/JdbcDataSourceFactory.java:56` | `JdbcDataSource.setDescription` · `org/h2/jdbcx/JdbcDataSource.java:291` | 1 | `org/h2/jdbcx/JdbcDataSource.java:291` |
-| `getObjectInstance` · `org/h2/jdbcx/JdbcDataSourceFactory.java:56` | `JdbcDataSource.setLoginTimeout` · `org/h2/jdbcx/JdbcDataSource.java:120` | 1 | `org/h2/jdbcx/JdbcDataSource.java:120` |
-| `getObjectInstance` · `org/h2/jdbcx/JdbcDataSourceFactory.java:56` | `Trace.isDebugEnabled` · `org/h2/message/Trace.java:161` | 1 | `org/h2/message/Trace.java:161` |
+| 入口 | 关键一跳/终点 | 跳数 | 终点坐标 | 中间跳调用点 |
+| --- | --- | --- | --- | --- |
+| `getUnenclosedSQL` · `org/h2/mode/OnDuplicateKeyValues.java:41` | 静态解析中断于 `String.length` | 3 | — | `Column.getSQL`（`org/h2/mode/OnDuplicateKeyValues.java:42`） → `ParserBase.quoteIdentifier`（`org/h2/table/Column.java:314`） |
+| `close` · `org/h2/jdbcx/JdbcXAConnection.java:71` | 静态解析中断于 `refs.remove` | 2 | — | `JdbcConnection.close`（`org/h2/jdbcx/JdbcXAConnection.java:80`） |
+| `start` · `org/h2/jdbcx/JdbcXAConnection.java:307` | 静态解析中断于 `ReentrantLock.lock` | 2 | — | `JdbcConnection.setAutoCommit`（`org/h2/jdbcx/JdbcXAConnection.java:322`） |
+| `generateRows` · `org/h2/mode/PgCatalogTable.java:336` | `TypeInfo.getValueType` · `org/h2/value/TypeInfo.java:998` | 2 | `org/h2/value/TypeInfo.java:998` | `PgServer.convertType`（`org/h2/mode/PgCatalogTable.java:479`） |
+| `getValue` · `org/h2/mode/CompatibilityDateTimeValueFunction.java:51` | `DateTimeUtils.decrementDateValue` · `org/h2/util/DateTimeUtils.java:959` | 2 | `org/h2/util/DateTimeUtils.java:959` | `DateTimeUtils.timestampTimeZoneAtOffset`（`org/h2/mode/CompatibilityDateTimeValueFunction.java:59`） |
+| `getValue` · `org/h2/mode/FunctionsPostgreSQL.java:211` | `Value.getTypeName` · `org/h2/value/Value.java:417` | 2 | `org/h2/value/Value.java:417` | `PgServer.formatType`（`org/h2/mode/FunctionsPostgreSQL.java:226`） |
+| `optimize` · `org/h2/mode/Regclass.java:64` | `Value.getValueType` · `org/h2/value/Value.java:445` | 2 | `org/h2/value/Value.java:445` | `ValueExpression.get`（`org/h2/mode/Regclass.java:67`） |
+| `validateCredentials` · `org/h2/security/auth/impl/StaticUserCredentialsValidator.java:44` | `ConnectionInfo.getUserName` · `org/h2/engine/ConnectionInfo.java:499` | 2 | `org/h2/engine/ConnectionInfo.java:499` | `AuthenticationInfo.getUserName`（`org/h2/security/auth/impl/StaticUserCredentialsValidator.java:46`） |
+| `commit` · `org/h2/jdbcx/JdbcXAConnection.java:337` | `JdbcConnection.createStatement` · `org/h2/jdbc/JdbcConnection.java:229` | 1 | `org/h2/jdbc/JdbcConnection.java:229` | — |
+| `create` · `org/h2/jdbcx/JdbcConnectionPool.java:109` | `JdbcDataSource.setUser` · `org/h2/jdbcx/JdbcDataSource.java:271` | 1 | `org/h2/jdbcx/JdbcDataSource.java:271` | — |
+| `getObjectInstance` · `org/h2/jdbcx/JdbcDataSourceFactory.java:56` | `JdbcDataSource.setUser` · `org/h2/jdbcx/JdbcDataSource.java:271` | 1 | `org/h2/jdbcx/JdbcDataSource.java:271` | — |
+| `getObjectInstance` · `org/h2/jdbcx/JdbcDataSourceFactory.java:56` | `JdbcDataSource.setDescription` · `org/h2/jdbcx/JdbcDataSource.java:291` | 1 | `org/h2/jdbcx/JdbcDataSource.java:291` | — |
+| `getObjectInstance` · `org/h2/jdbcx/JdbcDataSourceFactory.java:56` | `JdbcDataSource.setLoginTimeout` · `org/h2/jdbcx/JdbcDataSource.java:120` | 1 | `org/h2/jdbcx/JdbcDataSource.java:120` | — |
+| `getObjectInstance` · `org/h2/jdbcx/JdbcDataSourceFactory.java:56` | `Trace.isDebugEnabled` · `org/h2/message/Trace.java:161` | 1 | `org/h2/message/Trace.java:161` | — |
+| `prepare` · `org/h2/jdbcx/JdbcXAConnection.java:220` | `JdbcConnection.createStatement` · `org/h2/jdbc/JdbcConnection.java:229` | 1 | `org/h2/jdbc/JdbcConnection.java:229` | — |
+| `recover` · `org/h2/jdbcx/JdbcXAConnection.java:188` | `JdbcConnection.createStatement` · `org/h2/jdbc/JdbcConnection.java:229` | 1 | `org/h2/jdbc/JdbcConnection.java:229` | — |
+| `rollback` · `org/h2/jdbcx/JdbcXAConnection.java:258` | `JdbcConnection.createStatement` · `org/h2/jdbc/JdbcConnection.java:229` | 1 | `org/h2/jdbc/JdbcConnection.java:229` | — |
+| `setURL` · `org/h2/jdbcx/JdbcDataSource.java:191` | 静态解析中断于 `String.indexOf` | 1 | — | — |
+| `setUrl` · `org/h2/jdbcx/JdbcDataSource.java:215` | 静态解析中断于 `String.indexOf` | 1 | — | — |
+| `toString` · `org/h2/jdbcx/JdbcDataSource.java:415` | 静态解析中断于 `String.indexOf` | 1 | — | — |
 <!-- /generated -->
 
 <!-- generated:invariants -->
 
-本章源码切片来自 `org.h2.compress`、`org.h2.jdbcx`、`org.h2.server`、`org.h2.mode`、`org.h2.server.pg` 5 个包共 9 条不变量（注释 9 条）。
-注释一项由 never / always / must / 必须 / 绝不 / 只会 这组词匹配而来（`org/h2/compress/CompressLZF.java:1` 是命中的一例）：
-第2章扫描命中行只列检测到的条目而不是源码里全部的不变量。下表全部列出。
+注释一项由 never / always / must / 必须 / 绝不 / 只会 这组词匹配而来（`org/h2/compress/CompressLZF.java:27` 是命中的一例）：第2章下表只列检测到的条目，
+并不是源码里全部的不变量。下表全部列出。
 
 | 类型 | 内容 | 源码坐标 |
 | --- | --- | --- |
-| 注释 | `Copyright 2004-2026 H2 Group. Multiple-Licensed under the MPL 2.0, and the EPL 1.0…` | `org/h2/compress/CompressLZF.java:1` |
-| 注释 | `Each data compression algorithm must implement this interface.` | `org/h2/compress/Compressor.java:9` |
-| 注释 | `Retrieves a connection from the connection pool. If <code>maxConnections</code> connections are already in use, the…` | `org/h2/jdbcx/JdbcConnectionPool.java:178` |
-| 注释 | `Get the list of prepared transaction branches. This method is called by the transaction manager during recovery.…` | `org/h2/jdbcx/JdbcXAConnection.java:179` |
-| 注释 | `Start the service. This usually means create the server socket. This method must not block. @throws SQLException: on…` | `org/h2/server/Service.java:33` |
+| 注释 | `Copyright 2004-2026 H2 Group. Multiple-Licensed under the MPL 2.0, and the EPL 1.0…` | `org/h2/compress/CompressLZF.java:27` |
+| 注释 | `Each data compression algorithm must implement this interface.` | `org/h2/compress/Compressor.java:10` |
+| 注释 | `Retrieves a connection from the connection pool. If <code>maxConnections</code> connections are already in use, the…` | `org/h2/jdbcx/JdbcConnectionPool.java:183` |
+| 注释 | `Get the list of prepared transaction branches. This method is called by the transaction manager during recovery.…` | `org/h2/jdbcx/JdbcXAConnection.java:184` |
+| 注释 | `Start the service. This usually means create the server socket. This method must not block. @throws SQLException: on…` | `org/h2/server/Service.java:35` |
 | 注释 | `catch this separately otherwise such errors will never hit the console` | `org/h2/server/TcpServerThread.java:183` |
-| 注释 | `If this function always returns the same value for the same parameters.` | `org/h2/mode/FunctionInfo.java:38` |
-| 注释 | `Creates new instance of built-in function information. @param name: the name of the function @param type: the function…` | `org/h2/mode/FunctionInfo.java:43` |
-| 注释 | `An array element must be quoted when it is empty, contains a delimiter, a brace, a double quote, a backslash or white…` | `org/h2/server/pg/PgServerThread.java:92` |
+| 注释 | `If this function always returns the same value for the same parameters.` | `org/h2/mode/FunctionInfo.java:39` |
+| 注释 | `Creates new instance of built-in function information. @param name: the name of the function @param type: the function…` | `org/h2/mode/FunctionInfo.java:58` |
+| 注释 | `An array element must be quoted when it is empty, contains a delimiter, a brace, a double quote, a backslash or white…` | `org/h2/server/pg/PgServerThread.java:93` |
 <!-- /generated -->
 
 <!-- generated:knowledge -->
@@ -2971,6 +2968,18 @@ MVStore 的引入不仅仅是性能的提升。更重要的是，
 | `org.h2.server.pg` | 第1章《H2 总体架构》 |
 | `org.h2.jmx` | 第1章《H2 总体架构》 |
 | `org.h2.security.auth.impl` | 第1章《H2 总体架构》 |
+| `org.h2.api` | 第3章《包结构与模块职责》 |
+| `org.h2.bnf` | 第1章《H2 总体架构》 |
+| `org.h2.bnf.context` | 第1章《H2 总体架构》 |
+| `org.h2.command` | 第4章《模块边界与依赖治理》 |
+| `org.h2.command.ddl` | 第7章《SQL 解析与执行》 |
+| `org.h2.command.dml` | 第7章《SQL 解析与执行》 |
+| `org.h2.command.query` | 第4章《模块边界与依赖治理》 |
+| `org.h2.constraint` | 第1章《H2 总体架构》 |
+| `org.h2.engine` | 第1章《H2 总体架构》 |
+| `org.h2.expression` | 第7章《SQL 解析与执行》 |
+| `org.h2.expression.aggregate` | 第7章《SQL 解析与执行》 |
+| `org.h2.expression.analysis` | 第8章《查询优化器》 |
 <!-- /generated -->
 
 <!-- type-index:start -->

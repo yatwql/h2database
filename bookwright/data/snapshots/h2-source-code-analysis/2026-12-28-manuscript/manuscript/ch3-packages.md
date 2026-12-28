@@ -19,8 +19,8 @@
 
 | 包 | 文件数 | 行数 | 职责 |
 | --- | --- | --- | --- |
-| `org.h2.api` | 13 | 4,162 | Contains interfaces for user-defined extensions, such as triggers and user-defined aggregate functions. |
-| `org.h2.schema` | 12 | 3,225 | Schema implementation and objects that are stored in a schema (for example, sequences and constants). |
+| `org.h2.api` | 13 | 4,151 | Contains interfaces for user-defined extensions, such as triggers and user-defined aggregate functions. |
+| `org.h2.schema` | 12 | 3,218 | Schema implementation and objects that are stored in a schema (for example, sequences and constants). |
 <!-- /generated -->
 Schema 即一组表、视图、序列等数据库对象的命名空间。
 
@@ -30,10 +30,12 @@ Schema 即一组表、视图、序列等数据库对象的命名空间。
 
 | 类型 | 行数 | 公开方法 | 职责 |
 | --- | --- | --- | --- |
-| `ErrorCode` | 2,367 | 2 | This class defines the error codes used for SQL exceptions. |
-| `Interval` | 636 | 33 | INTERVAL representation for result sets. |
-| `IntervalQualifier` | 353 | 13 | Interval qualifier. |
-| `H2Type` | 322 | 6 | Data types of H2. |
+| `ErrorCode` | 2,366 | 2 | This class defines the error codes used for SQL exceptions. |
+| `Interval` | 635 | 32 | INTERVAL representation for result sets. |
+| `IntervalQualifier` | 352 | 12 | Interval qualifier. |
+| `H2Type` | 321 | 6 | Data types of H2. |
+| `DatabaseEventListener` | 112 | 5 | A class that implements this interface can get notified about exceptions and other events. |
+| `Trigger` | 104 | 4 | A class that implements this interface can be used as a trigger. |
 <!-- /generated -->
 
 上面两张表只交代本章主责的两个包，其余包按层在 §3.2 起展开；下一段的图给出 `org.h2` 下 25 个一级子包的分层关系。
@@ -438,7 +440,7 @@ SessionLocal 同时负责锁管理，但锁有两级。表级锁归 `MVTable`：
 编译入口把整段准备过程包在会话锁里。锁的粒度是会话而不是表：
 
 ```java
-// SessionLocal.java:589-597
+// SessionLocal.java:603-611
     @Override
     public CommandInterface prepareCommand(String sql) {
         lock();
@@ -474,7 +476,7 @@ SessionLocal 同时负责锁管理，但锁有两级。表级锁归 `MVTable`：
 > **参考**: H2 官方文档《Architecture》(`h2/src/docsrc/html/architecture.html#command`)
 > 官方说明：Parser 直接生成命令执行对象（无中间 IR），然后在命令上运行优化步骤。
 
-两个模板方法的默认实现都是“用错了就报错”。实际行为由 `Select`、`Insert` 等子类覆盖一个（`Insert` 的 DML 路径见第 7 章）：
+两个模板方法的默认实现都是“用错了就报错”。实际行为由第4章的 `Select`、`Insert` 等子类覆盖一个（`Insert` 的 DML 路径见第 7 章）：
 
 ```java
 // Prepared.java:226-253
@@ -838,7 +840,7 @@ Step 7: 返回 LocalResult → JdbcResultSet
 
 如图 3-16 所示，TableFilter 是连接执行的核心引擎。Optimizer 通过 `PlanItem.cost` 估算每个 TableFilter 的扫描代价。它据此决定表的连接顺序——小表驱动大表，
 利用索引减少内层表的扫描行数。`IndexCondition` 描述了 WHERE 条件中可以被索引加速的谓词。TableFilter 将这些条件传递给 `Index.find()` 方法以缩小扫描范围。
-Optimizer 即优化器，负责在候选计划里挑出代价最低的一个；`PlanItem` 即计划树上的一个节点，`WHERE` 即 SQL 里筛选行的条件子句，`IndexCondition` 即其中能走索引的谓词（详见第 8 章）。
+Optimizer 即优化器，负责在候选计划里挑出代价最低的一个；`PlanItem` 即计划树上的一个节点，`WHERE` 即 SQL 里筛选行的条件子句。`IndexCondition` 即其中能走索引的谓词（详见第 8 章）。
 
 **图 3-17: H2 支持的连接策略对比**
 
@@ -990,7 +992,7 @@ mvstore 包是不认识 SQL 的键值引擎：`MVMap` 是它交给上层的全�
 关键类表第一行 `MVStore.java` 的入口是一个静态工厂。打开文件与打开内存库走同一条路：
 
 ```java
-// MVStore.java:534-545
+// MVStore.java:542-553
     /**
      * Open a store in exclusive mode. For a file-based store, the parent
      * directory must already exist.
@@ -1472,7 +1474,7 @@ LIRS 行为 (简化):
   访问: B → [A (LIR), B (HIR)]
   ...扫描序列 E~K ...
   访问: A → [A (LIR), K (HIR)]
-            ↑ A 始终在缓存中!
+            ↑ A 始终在缓存中
 
   → LIRS 有效抵抗了扫描污染
 
@@ -1675,7 +1677,7 @@ java.nio.channels.FileChannel → 操作系统 VFS
   └───────────────────┘  └───────────────┘  └─────────────┘  └─────────────────┘
 ```
 
-如图 3-34 所示，FilePath 系列采用了**策略模式 + 装饰器模式**的组合：FilePath 是文件读写的统一入口。FilePathDisk 是直接落到本地文件系统的实现。FilePathEncrypt 在它外面加一层加解密。`FilePath` 定义了统一的文件操作接口，
+如图 3-34 所示，FilePath 系列采用了**策略模式 + 装饰器模式**的组合：FilePath 是文件读写的统一入口。第9章的 FilePathDisk 是直接落到本地文件系统的实现。FilePathEncrypt 在它外面加一层加解密。`FilePath` 定义了统一的文件操作接口，
 各种具体实现提供了不同的后端策略。`FilePathEncrypt` 是装饰器模式的典型应用——它在不改变 FilePath 接口的前提下。透明地为文件 I/O 添加了 AES 加解密功能。当用户指定加密数据库时，
 H2 在初始化文件通道时创建 `FilePathEncrypt` 实例。此时，`FilePathEncrypt` 内部包装的是 `FilePathDisk`。每次读写操作时，`FilePathEncrypt` 在数据到达磁盘之前完成加解密，对上层完全透明。
 
@@ -1879,7 +1881,7 @@ Value (抽象基类)
 - NULL → ANY:  直接返回 ValueNull (空值传播)
 
 如图 3-39 所示，
-类型转换矩阵展示了 SQL 类型之间的隐式转换规则。在表达式求值过程中，`BinaryOperation` 和 `CastSpecification` 会调用 `Value.convertTo(TypeInfo)` 来完成类型转换。转换规则的三个原则是：精度提升（INTEGER → DECIMAL 不会丢失精度）、
+类型转换矩阵展示了 SQL 类型之间的隐式转换规则。在表达式求值过程中，`BinaryOperation` 和 `CastSpecification`（第7章）会调用 `Value.convertTo(TypeInfo)` 来完成类型转换。转换规则的三个原则是：精度提升（INTEGER → DECIMAL 不会丢失精度）、
 语义兼容（DATE → TIMESTAMP 是安全的，但 BOOLEAN → TIMESTAMP 无意义）和空值传播（任何包含 NULL 的转换结果都是 NULL）。
 
 ---
@@ -1982,7 +1984,7 @@ FilePathEncrypt 在每次 I/O 操作时
     └── 写: 明文 → AES.encrypt → 写入 FileChannel
 ```
 
-如图 3-42 所示，加密对上层完全透明。`FilePathEncrypt` 作为 `FilePath` 的装饰器。在 I/O 通道层面完成加解密。存储层和引擎层无需任何修改。加密与认证的全流程如图 3-41 所示。
+如图 3-42 所示，加密对上层完全透明。第9章的 `FilePathEncrypt` 作为 `FilePath` 的装饰器。在 I/O 通道层面完成加解密。存储层和引擎层无需任何修改。加密与认证的全流程如图 3-41 所示。
 
 **图 3-42: 认证与加密的安全架构**
 
@@ -2024,7 +2026,7 @@ FilePathEncrypt 在每次 I/O 操作时
 ```
 
 如图 3-42 所示，安全架构分为三层：认证层验证用户身份，授权层控制数据访问权限，加密层保护静态数据。认证使用 SHA-256 加盐哈希存储密码，防止彩虹表攻击。加密使用 AES/CBC 模式，每个 128 位块独立加密，
-密钥通过用户提供的密码短语派生。`FilePathEncrypt` 作为装饰器位于 I/O 栈中。加解密过程对上层完全透明——存储层和引擎层感知不到加密的存在。`Authenticator` 采用策略模式。允许用户自定义认证逻辑（如集成 LDAP 或 OAuth）。
+密钥通过用户提供的密码短语派生。第9章的 `FilePathEncrypt` 作为装饰器位于 I/O 栈中。加解密过程对上层完全透明——存储层和引擎层感知不到加密的存在。`Authenticator` 采用策略模式。允许用户自定义认证逻辑（如集成 LDAP 或 OAuth）。
 
 ---
 
@@ -2417,9 +2419,10 @@ LZF 压缩示例 ("ABCABCABCD"):
   └─────────────────────────────────────────────┘
 ```
 
-如图 3-50 所示，---
 
 ## 3.12 包间依赖总结
+
+如图 3-50 所示，H2 各源码包之间的 import 依赖构成完整的关系网络。
 
 **图 3-50: 包间完整依赖关系图**
 
@@ -2624,7 +2627,7 @@ ResultSet rs = stat.executeQuery("SELECT * FROM test WHERE id = 1");
 | org.h2.server | ~20 | TcpServer, PgServer |
 | org.h2.security | ~15 | AES, SHA256 |
 | org.h2.tools | ~20 | Server, Shell, Recover |
-| 总计 | ~545 | (核心包不完全统计，剩余 ~300 分布在 test/util/mode 等) |
+| 总计 | ~545 | (核心包不完全统计，剩余 ~300 分布在测试支持、工具与兼容模式等辅助包) |
 
 如图 3-53 所示，注：以上为核心包不完全统计，完整H2源码包含843个Java文件。
 
@@ -2672,3 +2675,10 @@ ResultSet rs = stat.executeQuery("SELECT * FROM test WHERE id = 1");
 - 本书第2章《分层模块划分》 — 各层的抽象职责与交互关系
 - 本书第4-5章《核心模块与流程》 — Command/Expression 模块的详细分析
 - 本书第9章《持久化引擎深度解析》 — MVStore 和 FileSystem 层的深入分析
+
+<!-- type-index:start -->
+本章公开类型的源码范围索引：
+
+- `org.h2.api`：`Aggregate`（`Aggregate.java:15-74`）、`AggregateFunction`（`AggregateFunction.java:20-83`）、`CredentialsValidator`（`CredentialsValidator.java:18-50`）、`DatabaseEventListener`（`DatabaseEventListener.java:17-129`）、`ErrorCode`（`ErrorCode.java:27-2393`）、`H2Type`（`H2Type.java:17-338`）、`Interval`（`Interval.java:17-652`）、`IntervalQualifier`（`IntervalQualifier.java:11-363`）、`JavaObjectSerializer`（`JavaObjectSerializer.java:14-48`）、`TableEngine`（`TableEngine.java:17-44`）、`Trigger`（`Trigger.java:14-118`）、`UserToRolesMapper`（`UserToRolesMapper.java:21-54`）
+- `org.h2.schema`：`Constant`（`Constant.java:18-72`）、`Domain`（`Domain.java:26-266`）、`FunctionAlias`（`FunctionAlias.java:50-611`）、`InformationSchema`、`MetaSchema`（`MetaSchema.java:20-117`）、`Schema`（`Schema.java:39-886`）、`SchemaObject`（`SchemaObject.java:13-63`）、`Sequence`（`Sequence.java:22-607`）、`TriggerObject`（`TriggerObject.java:38-580`）、`UserAggregate`（`UserAggregate.java:25-144`）、`UserDefinedFunction`（`UserDefinedFunction.java:13-43`）
+<!-- type-index:end -->

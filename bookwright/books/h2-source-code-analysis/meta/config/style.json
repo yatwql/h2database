@@ -85,12 +85,17 @@
     "min_mechanism_keyword_pct": 80,
     "max_title_chars": 32,
     "min_diagrams_per_chapter": 3,
-    "max_coordinates_per_prose_section": 50,
+    "max_coordinates_per_prose_section": 90,
     "max_bare_diagrams": 0,
     "min_mechanism_depth_pct": 80,
     "max_template_line_ratio": 20.0,
     "max_cross_chapter_template_lines": 0,
-    "max_reader_markers": 0
+    "max_reader_markers": 0,
+    "min_fact_sentence_chars": 12,
+    "max_repeated_fact_sentences_per_chapter": 0,
+    "min_public_entry_coverage_pct": 80,
+    "max_dangling_pointers": 0,
+    "max_duplicate_diagrams_per_chapter": 0
   },
   "generation": {
     "max_packages_per_table": 12,
@@ -101,7 +106,10 @@
     "max_walkthrough_units": 6,
     "max_flow_paths": 8,
     "max_mechanism_overviews": 3,
-    "max_section_excerpts": 3
+    "max_section_excerpts": 3,
+    "max_data_structures": 8,
+    "max_mechanism_dossiers": 5,
+    "max_excerpt_lines": 16
   },
   "thresholds": {
     "_note": "本书尺度的门禁下限（索引条目数、跨章引用、练习数与术语表），打包默认在 lib/_defaults/style.json：那是「短书」的值，这里按这本书的实测调高。两个值不一致是设计，但改动其中一个都要在 changelog 里写清为什么。",

@@ -19,8 +19,8 @@
 
 | 包 | 文件数 | 行数 | 职责 |
 | --- | --- | --- | --- |
-| `org.h2.api` | 13 | 4,162 | Contains interfaces for user-defined extensions, such as triggers and user-defined aggregate functions. |
-| `org.h2.schema` | 12 | 3,230 | Schema implementation and objects that are stored in a schema (for example, sequences and constants). |
+| `org.h2.api` | 13 | 4,151 | Contains interfaces for user-defined extensions, such as triggers and user-defined aggregate functions. |
+| `org.h2.schema` | 12 | 3,218 | Schema implementation and objects that are stored in a schema (for example, sequences and constants). |
 <!-- /generated -->
 Schema 即一组表、视图、序列等数据库对象的命名空间。
 
@@ -30,12 +30,12 @@ Schema 即一组表、视图、序列等数据库对象的命名空间。
 
 | 类型 | 行数 | 公开方法 | 职责 |
 | --- | --- | --- | --- |
-| `ErrorCode` | 2,367 | 2 | This class defines the error codes used for SQL exceptions. |
-| `Interval` | 636 | 32 | INTERVAL representation for result sets. |
-| `IntervalQualifier` | 353 | 12 | Interval qualifier. |
-| `H2Type` | 322 | 6 | Data types of H2. |
-| `DatabaseEventListener` | 113 | 5 | A class that implements this interface can get notified about exceptions and other events. |
-| `Trigger` | 105 | 4 | A class that implements this interface can be used as a trigger. |
+| `ErrorCode` | 2,366 | 2 | This class defines the error codes used for SQL exceptions. |
+| `Interval` | 635 | 32 | INTERVAL representation for result sets. |
+| `IntervalQualifier` | 352 | 12 | Interval qualifier. |
+| `H2Type` | 321 | 6 | Data types of H2. |
+| `DatabaseEventListener` | 112 | 5 | A class that implements this interface can get notified about exceptions and other events. |
+| `Trigger` | 104 | 4 | A class that implements this interface can be used as a trigger. |
 <!-- /generated -->
 
 上面两张表只交代本章主责的两个包，其余包按层在 §3.2 起展开；下一段的图给出 `org.h2` 下 25 个一级子包的分层关系。
@@ -1474,7 +1474,7 @@ LIRS 行为 (简化):
   访问: B → [A (LIR), B (HIR)]
   ...扫描序列 E~K ...
   访问: A → [A (LIR), K (HIR)]
-            ↑ A 始终在缓存中!
+            ↑ A 始终在缓存中
 
   → LIRS 有效抵抗了扫描污染
 
@@ -2419,9 +2419,10 @@ LZF 压缩示例 ("ABCABCABCD"):
   └─────────────────────────────────────────────┘
 ```
 
-如图 3-50 所示，---
 
 ## 3.12 包间依赖总结
+
+如图 3-50 所示，H2 各源码包之间的 import 依赖构成完整的关系网络。
 
 **图 3-50: 包间完整依赖关系图**
 

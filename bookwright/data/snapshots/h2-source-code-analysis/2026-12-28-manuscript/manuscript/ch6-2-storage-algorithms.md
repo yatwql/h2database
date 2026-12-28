@@ -7,7 +7,6 @@
 > - 说明 LIRS 如何用近期访问与频繁访问两级历史抵抗扫描污染
 > - 描述 Free Space 的空间位图如何回收页面并再次分配
 > - 说出 MVStore 自动平衡在长时间运行中的作用
->
 
 ## 6.8 Chunk 压缩整理
 
@@ -2902,9 +2901,10 @@ getMovePriority 的计算原理和示例：
 
 H2 选 first-fit。后台压缩（`compactMoveChunks`）会合并碎片区域。不值得为 best-fit 的额外扫描付代价。
 
-如图 6-50 所示，---
 
 ## 6.11 MVStore 平衡（分裂/合并）
+
+如图 6-50 所示，Tokenizer 与 Parser 分两阶段完成 SQL 文本到语法树的转换。
 
 **图 6-50: Tokenizer/Parser 两阶段架构的职责分离**
 
@@ -5055,3 +5055,14 @@ Chunk 压缩整理、LIRS 缓存替换、Free Space 分配回收与 MVStore 平�
 - H2 官方文档《MVStore》(`h2/src/docsrc/html/mvstore.html#caching`) — LIRS 缓存机制
 - 本书第9章《持久化引擎深度解析》 — Chunk 格式和文件布局详解
 - 论文: Jiang & Zhang, "LIRS: An Efficient Low Inter-reference Recency Set Replacement Policy" (2002)
+
+<!-- type-index:start -->
+本章公开类型的源码范围索引：
+
+- `org.h2.mvstore`：`AppendOnlyMultiFileStore`（`AppendOnlyMultiFileStore.java:28-328`）、`Chunk`（`Chunk.java:26-641`）、`Cursor`（`Cursor.java:17-202`）、`CursorPos`（`CursorPos.java:14-137`）、`DataUtils`（`DataUtils.java:26-1210`）、`FileStore`（`FileStore.java:60-2445`）、`FreeSpaceBitSet`（`FreeSpaceBitSet.java:15-336`）、`MVMap`（`MVMap.java:35-2215`）、`MVStore`（`MVStore.java:132-2356`）、`MVStoreException`（`MVStoreException.java:11-36`）、`MVStoreTool`（`MVStoreTool.java:33-706`）、`OffHeapStore`（`OffHeapStore.java:18-174`）、`Page`（`Page.java:39-1817`）、`RandomAccessStore`（`RandomAccessStore.java:28-878`）、`RootReference`（`RootReference.java:16-272`）、`SingleFileStore`（`SingleFileStore.java:28-276`）、`StreamStore`（`StreamStore.java:38-609`）、`WriteBuffer`（`WriteBuffer.java:13-344`）
+- `org.h2.mvstore.cache`：`CacheLongKeyLIRS`（`CacheLongKeyLIRS.java:46-1269`）、`FilePathCache`（`FilePathCache.java:19-200`）
+- `org.h2.mvstore.db`：`LobStorageMap`（`LobStorageMap.java:56-695`）、`MVDelegateIndex`（`MVDelegateIndex.java:28-177`）、`MVIndex`（`MVIndex.java:21-73`）、`MVPrimaryIndex`（`MVPrimaryIndex.java:40-552`）、`MVSecondaryIndex`（`MVSecondaryIndex.java:42-492`）、`MVSpatialIndex`（`MVSpatialIndex.java:51-585`）、`MVTable`（`MVTable.java:53-1066`）、`MVTempResult`（`MVTempResult.java:34-263`）、`NullValueDataType`（`NullValueDataType.java:20-93`）、`RowDataType`（`RowDataType.java:29-291`）、`SpatialKey`（`SpatialKey.java:18-160`）、`Store`（`Store.java:41-425`）、`ValueDataType`（`ValueDataType.java:78-976`）
+- `org.h2.mvstore.rtree`：`MVRTreeMap`（`MVRTreeMap.java:25-651`）、`Spatial`（`Spatial.java:15-91`）、`SpatialDataType`（`SpatialDataType.java:20-387`）
+- `org.h2.mvstore.tx`：`BitSetHelper`（`BitSetHelper.java:15-104`）、`Transaction`（`Transaction.java:25-878`）、`TransactionMap`（`TransactionMap.java:41-1217`）、`TransactionStore`（`TransactionStore.java:41-1119`）、`VersionedValueType`（`VersionedValueType.java:24-224`）
+- `org.h2.mvstore.type`：`BasicDataType`（`BasicDataType.java:17-115`）、`ByteArrayDataType`（`ByteArrayDataType.java:18-70`）、`DataType`（`DataType.java:16-111`）、`IntegerDataType`（`IntegerDataType.java:21-105`）、`LongDataType`（`LongDataType.java:20-103`）、`MetaType`（`MetaType.java:23-134`）、`ObjectDataType`（`ObjectDataType.java:30-1653`）、`StatefulDataType`（`StatefulDataType.java:19-66`）、`StringDataType`（`StringDataType.java:15-87`）
+<!-- type-index:end -->

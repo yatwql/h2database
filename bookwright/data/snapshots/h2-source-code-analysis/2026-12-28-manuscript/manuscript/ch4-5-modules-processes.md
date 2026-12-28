@@ -761,7 +761,7 @@ private final ReentrantLock storeLock = new ReentrantLock(true);
 
 ```text
 <!-- 围栏 ch4-5:4-20 -->
-<!-- 源：org/h2/mvstore/MVStore.java:188-190 -->
+<!-- 示意：文件、Chunk、页三层的字段指向关系；按 MVStore 与 Chunk 的字段组织绘制，不落在单一类型的一段 -->
 ┌────────────────────────────────────────────────────────────┐
 │                       MVStore                              │
 │                     AutoCloseable                          │
@@ -1766,7 +1766,7 @@ void rollbackTo(Transaction t, long maxLogId, long toLogId) {
 ```text
 <!-- 围栏 ch4-5:4-44 -->
 <!-- 源：org/h2/mvstore/tx/TransactionMap.java:564-580 -->
-省略：useSnapshot 自身与方法内的局部变量 holder、prevCommittingTransactions（画中记作 prev、cur）
+省略：useSnapshot 自身与方法内的局部变量 holder、prevCommittingTransactions（画中记作 prev、cur）、createSnapshot
   while (true) {
       prev = committingTransactions  // 读 A
       root = map.getRoot()           // 读 B
@@ -1943,7 +1943,7 @@ MVTable 的锁模型由本组图覆盖。结构、流程与冲突三种观察角
 ```text
 <!-- 围栏 ch4-5:4-49 -->
 <!-- 源：org/h2/mvstore/db/MVTable.java:867-913 -->
-省略：方法内的局部变量 copyOfLockExclusiveSession、error，以及直接返回的 null
+省略：方法内的局部变量 copyOfLockExclusiveSession、error，以及直接返回的 null、canGetRowCount、canTruncate、false、ref、true
   输入: 当前会话 session, 等待的表 table
   输出: 是否检测到死锁
 
@@ -2229,7 +2229,7 @@ public void removeRow(SessionLocal session, Row row) {
 
 | 包 | 文件数 | 行数 | 职责 |
 | --- | --- | --- | --- |
-| `org.h2.command` | 12 | 15,032 | This package contains the parser and the base classes for prepared SQL statements. |
+| `org.h2.command` | 12 | 15,095 | This package contains the parser and the base classes for prepared SQL statements. |
 <!-- /generated -->
 
 包内的 `Parser` 与 `CommandContainer` 是下面流程图的入口：前者把 SQL 文本编译成 `Command` 子类，后者缓存编译结果。
@@ -4327,7 +4327,7 @@ Chunk 压缩整理是 MVStore 在 Chunk 层面执行的碎片回收流程。
 ```text
 <!-- 围栏 ch4-5:5-41 -->
 <!-- 源：org/h2/mvstore/tx/TransactionMap.java:564-580 -->
-省略：方法内的局部变量 prevCommittingTransactions（画中记作 prev）
+省略：方法内的局部变量 prevCommittingTransactions（画中记作 prev）、createSnapshot
 TransactionMap.get(key)
   [TransactionMap.java:511-520]
        │
@@ -4838,3 +4838,10 @@ MVSecondaryIndex.find(session, searchRow)
 
 > 本文档基于 H2 Database 源码 (master branch, commit c39970fff) 撰写。
 > 所有路径均相对于 `org/h2/`。
+
+<!-- type-index:start -->
+本章公开类型的源码范围索引：
+
+- `org.h2.command`：`Command`（`Command.java:35-480`）、`CommandContainer`（`CommandContainer.java:40-308`）、`CommandInterface`（`CommandInterface.java:18-671`）、`CommandRemote`（`CommandRemote.java:36-477`）、`Parser`（`Parser.java:427-9899`）、`ParserBase`（`ParserBase.java:44-817`）、`Prepared`（`Prepared.java:28-530`）、`QueryScope`、`Token`（`Token.java:23-780`）、`Tokenizer`
+- `org.h2.command.query`：`AllColumnsForPlan`、`ForUpdate`（`ForUpdate.java:15-143`）、`Query`（`Query.java:58-1302`）、`QueryOrderBy`（`QueryOrderBy.java:14-58`）、`Select`（`Select.java:80-2104`）、`SelectGroups`（`SelectGroups.java:45-488`）、`SelectListColumnResolver`（`SelectListColumnResolver.java:29-109`）、`SelectUnion`（`SelectUnion.java:33-504`）、`TableValueConstructor`（`TableValueConstructor.java:38-435`）
+<!-- type-index:end -->
