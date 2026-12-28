@@ -3,7 +3,7 @@
 > 软件：bookwright — 源码分析成书工具 v0.10-dev
 > 版本：v0.10-dev
 > 定位：**问题台账**——当前在办缺陷与已修复记录；不记设计决策（看 `technical.md`），不复述变更清单（看 `changelog.md`）。
-> **编号源**：`rf-next = 510`（新增问题提出后取此编号，写入后更新为 +1；已用最大 rf-509，递增保证唯一，归档不回收。编号与 `plan.md` 的 `plan-N` 是两套，互不占用）
+> **编号源**：`rf-next = 511`（新增问题提出后取此编号，写入后更新为 +1；已用最大 rf-510，递增保证唯一，归档不回收。编号与 `plan.md` 的 `plan-N` 是两套，互不占用）
 
 **状态词只有四个**：`待处理`（未开工；含 H1/H2/H3 分档与文件膨胀登记）、`进行中`（已有一部分落地，余下仍开放）、`已修复`（当前版本）、`归档`（`docs/archive/` 下的历史台账）。`已修复` 表按修复先后追加到表尾，不重排、不插行。
 
@@ -55,6 +55,7 @@
 | rf-507 | `analyze` 重建 API 索引围栏时用章号生成命名空间 `ch-{cn}`，多章同文件（ch1-2/ch6-1/ch9/ch10/ch11-12）产出错误围栏 id，重跑后 `fence_ids` 回退 | 改用 `ctx.chapter_key` 生成围栏命名空间，补回归测试 | `src/python/ingest/api_sections.py`、`src/test/test_ingest_chapters_sections.py` | 已修复：`ApiSectionTest` 10 项通过，生成 id 与 `fence_ids` 期望一致 |
 | rf-508 | Java 注释型不变量坐标指向注释块首行（`/*`/`/**`），`analyze` 重建后在 `book_consistency` 触发 fact-coordinate 失败 | 注释 invariant 行号改为块内第一条含 invariant 规则词的行，更新 Java 黄金夹具与回归 | `src/python/ingest/languages/java.py`、`src/python/ingest/languages/_java_lex.py`、`src/test/test_languages.py`、`src/test/fixtures/golden/java-edge-inventory.json` | 已修复：多行 Javadoc 回归通过，相关语言测试 211 项通过 |
 | rf-509 | 合并章节文件（如 ch1-2/ch11-12）的 outline 路径总数与 generation evidence 子集口径不一致，重建后出现 path-count-mismatch（212/324 vs 575/595） | 新增 `outline.chapter_path_total` 并将完整章节路径总数传入 evidence/长文证据，保持去重与展示逻辑不变 | `src/python/ingest/outline.py`、`design_sections.py`、`chapter_body.py`、`longform_evidence.py`、`src/test/test_ingest_outline.py`、`src/test/test_ingest_chapters_sections.py` | 已修复：路径总数回归与 316 项相关测试通过，H2/BoltDB book_consistency 通过 |
+| rf-510 | rf-476 离线回放2 中生成器重复输出同一指针句（`原文见 §3.2.1 与 §3.8.6`）及模板残句（`完整见下表`/`原文见 §`），book_quality 失败导致离线门槛未过 | 风险/权衡要点分别指向不同事实表并改写模板句，机制表指引只保留一条带坐标句；补回归测试 | `src/python/ingest/design_bullets.py`、`design_fallbacks.py`、`reference_brief.py`、`src/test/test_ingest_longform_rationale.py`、`src/test/test_ingest_mechanism_facts_edges.py` | 已修复：replay3 book_quality exit=0、book_proxy passed=true、12/12 门禁与 book_consistency 通过 |
 
 ## 归档
 - [`archived_review-findings.0.1.md`](../archive/v0.1/archived_review-findings.0.1.md) — 0.1

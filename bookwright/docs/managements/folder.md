@@ -197,6 +197,7 @@ bookwright/docs/managements/        # 管理文档；总索引在 bookwright/REA
 | `proxy_report.py` | 运行离线七维代理分并把报告写到声明路径（`book_proxy.build_report` 只算不写）。 |
 | `longform_apply.py` | Safe `--apply` for accepted longform drafts: re-validates contract/citations, locates the marked or headed section, backs up originals deterministically, runs citation/crossref gates and rolls back on failure. |
 | `book_benchmark.py` | 陌生仓库成书质量基准：可选脚手架/重建/模板同步/确定性或 LLM 分析，串联现有门禁并采集手稿结构、覆盖、评分、`book_quality` 分项读数与 problems、LLM 用量、长文报告与耗时，输出 `data/tmp/benchmarks/` JSON 报告；`--chapter` 记录作用域与受影响文件，LLM 章运行只改目标章。 |
+| `book_eval.py` | 固定语料统一离线评估入口：校验 manifest 路径/去重并记录 sha256，同配置两次运行 `book_benchmark` 后规范化投影严格比对指标/门禁/失败/差距/作用域/账目，校验语言黄金夹具与 LLM 用量零变化，输出 diffs、哈希与全量报告到 `data/tmp/eval/`。 |
 | `controlled_run.py` | 受控单章批次：离线付费闸门→单章 LLM 基准→12/12 门禁检查→自包含评审包→报告与账目落盘（`data/tmp/controlled-runs/`），拒绝前置零调用，支持 `run-long` 后台一次取结论。 |
 | `ingest_report.py` | Post-ingest report lines: volume verdict and the bounded longform review pass appended after LLM generation (refreshes config after chapter_plan rewrites book.toml, config toggle/rounds, non-fatal failures, standalone `longform-review` action). |
 | `llm_session.py` | Channel-facing facade over `lib._llm` session usage helpers (`session_start/track`, `log_session_usage`, `session_compact/summary/totals`) so `app/` keeps the `app -> core -> lib` edge. |
@@ -452,7 +453,7 @@ bookwright/docs/managements/        # 管理文档；总索引在 bookwright/REA
 
 夹具与工具以 `_` 开头，其余是测试模块；目的取模块 docstring 首行。
 
-共 362 个测试模块、8 个夹具/工具模块。
+共 363 个测试模块、8 个夹具/工具模块。
 
 ### 夹具与工具
 
@@ -618,6 +619,7 @@ bookwright/docs/managements/        # 管理文档；总索引在 bookwright/REA
 | `test_core_review_rounds.py` | Multi-round review: lenses, verbatim quotes, cross-lens dedupe and the report contract. |
 | `test_core_longform_rounds.py` | Longform orchestration: citation/contract rejection, bounded repair retry, review-lens aggregation/dedupe, bounded post-generation caps, dry-run, deterministic report and clean error paths. |
 | `test_core_book_benchmark.py` | Unfamiliar-repository benchmark protocol: metrics, gates, LLM usage, longform report, exit codes, missing artifacts, no-source graceful behavior and scaffold/deterministic generation. |
+| `test_core_book_eval.py` | 统一离线评估入口：manifest 校验与 sha256、一致/不一致 diff 与哈希、缺失条目与报告、黄金夹具失败、LLM 用量零变化与 JSON 输出。 |
 | `test_core_controlled_run.py` | 受控单章运行：章作用域与预算/失败前置拒绝零调用、单次失败不重试、作用域/受影响文件记录、批次报告/评审包/账目/退出码一致与可重复。 |
 | `test_core_longform_integration.py` | LLM ingest post-pass integration: 1-1 placeholder/confirm and 1-3 paths, deterministic modes unaffected, toggle/rounds, non-fatal failures, standalone `longform-review` action. |
 | `test_core_wrappers.py` | The core modules behind the thin wrappers: bootstrap plan/install/epubcheck, long-run start/status/stop, content-edit and check-book gates, hook installer, detached-process helpers. |
