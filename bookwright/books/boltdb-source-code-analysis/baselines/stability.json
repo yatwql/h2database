@@ -8,27 +8,27 @@
   "artifacts": {
     "html": {
       "pages": 0.0,
-      "bytes": 691651.0,
-      "chars": 257567.0,
-      "cjk": 47274.0,
+      "bytes": 679017.0,
+      "chars": 253890.0,
+      "cjk": 45885.0,
       "lines": 0.0,
       "prose_pt": 0.0,
       "pitch": 0.0
     },
     "md": {
       "pages": 0.0,
-      "bytes": 452510.0,
+      "bytes": 443768.0,
       "chars": 0.0,
-      "cjk": 44572.0,
-      "lines": 6245.0,
+      "cjk": 43159.0,
+      "lines": 6162.0,
       "prose_pt": 0.0,
       "pitch": 0.0
     }
   },
   "reviewed": {
     "by": "评审人",
-    "at": "2026-12-28T09:21:49Z",
-    "commit": "8b39526e70",
+    "at": "2026-12-28T09:30:25Z",
+    "commit": "4ad763680a",
     "reason": "恢复第3章最佳基线快照（76.5）"
   }
 }
