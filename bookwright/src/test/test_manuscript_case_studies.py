@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""In-process smoke + behaviour tests for every delivery script.
+"""Case-study outline and cover statistics against the fixture book.
 
 Each script is executed with ``runpy`` against the fixture book, so coverage
 counts the real code paths (a subprocess run would not) while staying

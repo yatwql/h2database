@@ -14,7 +14,7 @@ from unittest import mock
 
 import _fixture
 
-TAGS = ('layer:infra', 'tier:fast')
+TAGS = ('layer:audit', 'tier:fast')
 
 TOOLS_DIR = os.path.join(
     os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'python'

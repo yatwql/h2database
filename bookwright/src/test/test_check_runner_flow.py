@@ -12,7 +12,7 @@ from unittest import mock
 
 import _fixture
 
-TAGS = ("layer:infra", "tier:fast")
+TAGS = ("layer:core", "tier:fast")
 
 _fixture.ensure_tools_path()
 

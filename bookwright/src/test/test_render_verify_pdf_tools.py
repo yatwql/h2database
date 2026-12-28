@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Tests for the print/delivery gates: _audit_ascii, verify_epub, verify_pdf."""
+"""PDF verification helpers: heading extraction, annotation rectangles, print target and missing files."""
 
 import importlib
 import os

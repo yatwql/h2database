@@ -18,7 +18,7 @@ from contextlib import redirect_stderr, redirect_stdout
 
 import _fixture
 
-TAGS = ('layer:infra', 'tier:fast')
+TAGS = ('layer:app', 'tier:fast')
 
 _fixture.ensure_tools_path()
 

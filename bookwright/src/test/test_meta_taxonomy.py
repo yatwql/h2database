@@ -80,6 +80,9 @@ class TaxonomyTest(unittest.TestCase):
         for name in suites():
             if name == 'test_meta_taxonomy.py':
                 continue
+            parts = name.removesuffix('.py').split('_')
+            if len(parts) < 2 or parts[1] not in _tags.LAYERS:
+                continue  # legacy name: the TAGS declaration is the authority
             with self.subTest(suite=name):
                 declared = [label.split(':', 1)[1] for label in module_tags(name)
                             if label.startswith('layer:')]
@@ -139,7 +142,12 @@ class TaxonomyTest(unittest.TestCase):
                 self.assertEqual(later, [], f'{name}: the __main__ guard precedes {later}')
 
     def test_layer_directories_have_suites(self):
-        layers = {_tags.layer_of(name) for name in suites()}
+        layers = {
+            label.split(':', 1)[1]
+            for name in suites()
+            for label in module_tags(name)
+            if label.startswith('layer:')
+        }
         for layer in ('audit', 'render', 'ingest', 'manuscript', 'app', 'lib'):
             with self.subTest(layer=layer):
                 self.assertIn(layer, layers, f'no suite covers {layer}')

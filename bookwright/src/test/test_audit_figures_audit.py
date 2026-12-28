@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Tests for the print/delivery gates: _audit_ascii, verify_epub, verify_pdf."""
+"""Diagram source file audit: wide lines, tabs, trailing whitespace and mixed borders."""
 
 import importlib
 import os

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Error and fallback paths of the delivery scripts.
+"""verify_pdf error paths and TOC-link success cases.
 
 Missing optional tools (pandoc, chromium), missing prerequisites and malformed
 artifacts are the branches that never run in the happy path but do fire in real

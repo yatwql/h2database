@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Tests for the print/delivery gates: _audit_ascii, verify_epub, verify_pdf."""
+"""EPUB archive verification: mimetype, navigation file and missing artifacts."""
 
 import importlib
 import os

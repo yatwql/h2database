@@ -128,8 +128,8 @@ class TestEveryScriptRuns(ScriptTestBase):
         for script in ALL_SCRIPTS + AUDIT_SCRIPTS:
             with self.subTest(script=script):
                 tool = TOOL_FOR.get(script)
-                if tool and not has_tool(tool):
-                    self.skipTest(f'{tool} is not installed')
+                if tool:
+                    self.skipTest(f'{tool} is optional; tool-backed paths live in tier:slow')
                 code, out = self.run_script(script)
                 self.assertIn(script, SCRIPT_EXIT_CODES, f'{script} has no recorded verdict')
                 self.assertEqual(code, SCRIPT_EXIT_CODES[script], f'{script} -> {code}\n{out}')

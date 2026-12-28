@@ -21,7 +21,7 @@ from http import server
 
 import _fixture
 
-TAGS = ('layer:infra', 'tier:fast')  # the three front ends over core.actions
+TAGS = ('layer:app', 'tier:fast')  # the three front ends over core.actions
 
 _fixture.ensure_tools_path()
 

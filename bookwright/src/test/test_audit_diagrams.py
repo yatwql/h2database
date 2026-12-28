@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""End-to-end tests: run the delivery scripts against a fixture book.
+"""ASCII diagram audit: scan scope, width and box warnings, baselines and image figures.
 
 Each test materialises a miniature book (book.toml + manuscript/ + dist/) in a
 temporary directory, points BOOK_ROOT at it, and asserts the script's real

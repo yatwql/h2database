@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Error and fallback paths of the delivery scripts.
+"""Delivery prerequisites: missing tools, missing inputs and the real print-grade build.
 
 Missing optional tools (pandoc, chromium), missing prerequisites and malformed
 artifacts are the branches that never run in the happy path but do fire in real

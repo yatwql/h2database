@@ -12,7 +12,7 @@ from unittest import mock
 
 import _fixture
 
-TAGS = ('layer:render', 'tier:slow')
+TAGS = ('layer:render', 'tier:fast')
 
 _fixture.ensure_tools_path()
 

@@ -13,7 +13,7 @@ import unittest
 
 import _fixture
 
-TAGS = ('layer:infra', 'tier:fast')
+TAGS = ('layer:pipeline', 'tier:fast')
 
 TOOLS_DIR = os.path.join(
     os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'python'

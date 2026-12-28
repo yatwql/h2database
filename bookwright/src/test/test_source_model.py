@@ -9,7 +9,7 @@ import unittest
 
 import _fixture
 
-TAGS = ("layer:infra", "tier:fast")
+TAGS = ("layer:ingest", "tier:fast")
 
 _fixture.ensure_tools_path()
 

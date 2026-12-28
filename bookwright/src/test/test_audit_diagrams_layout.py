@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Tests for the print/delivery gates: _audit_ascii, verify_epub, verify_pdf."""
+"""Diagram layout helpers: display width, text-block selection and mixed box borders."""
 
 import importlib
 import os

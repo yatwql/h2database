@@ -13,7 +13,7 @@ from unittest import mock
 import _fixture
 import _netguard
 
-TAGS = ("layer:infra", "tier:fast")
+TAGS = ("layer:lib", "tier:fast")
 
 TOOLS_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "python")
 if TOOLS_DIR not in sys.path:
