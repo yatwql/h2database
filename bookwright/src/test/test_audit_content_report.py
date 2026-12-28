@@ -277,6 +277,22 @@ class ReportBranchCoverageTest(unittest.TestCase):
         self.assertEqual((data["last_action"], data["last_rc"]), ("build", 0))
         self.assertEqual((data["warnings"], data["errors"]), (1, 1))
 
+    def test_logs_count_only_the_latest_build_window(self):
+        log = self.write(
+            "logs/bookwright.log",
+            "2026-01-01 00:00:00 ERROR old failure\n"
+            "2026-01-01 00:00:01 action deliver-all start\n"
+            "2026-01-01 00:00:02 WARNING current noise\n"
+            "2026-01-01 00:00:03 action deliver-all done rc=0\n"
+            "2026-01-01 00:00:04 ERROR later unrelated check\n",
+        )
+        with mock.patch.object(
+            self.report._config, "TOOLCHAIN_ROOT", os.path.dirname(os.path.dirname(log))
+        ):
+            data = self.report._logs()
+        self.assertEqual((data["warnings"], data["errors"]), (1, 0))
+        self.assertEqual((data["last_action"], data["last_rc"]), ("deliver-all", 0))
+
     def test_every_finding_and_suggestion_branch_is_reachable(self):
         products = [
             {"name": "Markdown", "exists": False, "metrics": {}},
@@ -309,7 +325,10 @@ class ReportBranchCoverageTest(unittest.TestCase):
         chapters = [{"file": "ok.md", "exists": True, "image_figures": 3}]
         with mock.patch.object(self.report.figurequality, "configured_form", return_value="ascii"):
             findings, suggestions = self.report._derived(
-                products, chapters, {"out_of_band_new": 0, "no_verb_new": 0}, {"errors": 0, "warnings": 0}
+                products,
+                chapters,
+                {"out_of_band_new": 0, "no_verb_new": 0},
+                {"errors": 0, "warnings": 0},
             )
         self.assertEqual(findings, ["未发现缺失产物、缺失手稿、字体或日志问题"])
         self.assertEqual(suggestions, [])

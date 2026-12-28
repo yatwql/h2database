@@ -138,12 +138,13 @@ class PartScaleCoverageTest(unittest.TestCase):
             self.split.part_scales(self.mixed_spans(), self.mixed_scales())
         log.warning.assert_called_once()
         _line, *args = log.warning.call_args.args
-        self.assertEqual(args[:2], [2, 2])  # the two unreadable pages, the two parts
+        self.assertEqual(args[:2], [2, 1])  # two unreadable pages, one real unread part
         names = args[2]
         self.assertIn("第7章 SQL 执行全流程", names)
         self.assertIn(self.split.UNREAD_NO_TRANSFORM, names)
-        self.assertIn("part-001", names)
-        self.assertIn(self.split.UNREAD_NO_SHEETS, names)
+        # a part with no body sheets is expected, not a warning
+        self.assertNotIn("part-001", names)
+        self.assertNotIn(self.split.UNREAD_NO_SHEETS, names)
         # a part that was measured is not named as missing
         self.assertNotIn("第6章 H2 数据库核心算法分析", names)
         self.assertNotIn("第1章 引言", names)
@@ -160,9 +161,10 @@ class PartScaleCoverageTest(unittest.TestCase):
             self.split.part_scales(spans, scales)
         log.warning.assert_not_called()
 
-    def test_a_part_with_no_sheets_is_named_even_when_every_other_part_reads(self):
+    def test_a_part_with_no_sheets_says_nothing_when_every_other_part_reads(self):
         # the shape a delivered edition reports when every page of it reads: the one part
-        # without a reading is a part with nothing in it, and naming it says so
+        # without a reading is a part with nothing in it, so it is named by unread_spans
+        # but never raised as a build warning
         spans = [
             {"name": "第7章 SQL 执行全流程", "start": 0, "pages": 2},
             {"name": "part-001", "start": 2, "pages": 0},
@@ -182,10 +184,7 @@ class PartScaleCoverageTest(unittest.TestCase):
         log = mock.MagicMock()
         with mock.patch.object(self.split._log, "get_logger", return_value=log):
             self.split.part_scales(spans, scales)
-        log.warning.assert_called_once()
-        _line, *args = log.warning.call_args.args
-        self.assertEqual(args[:2], [0, 1])  # no page went unread; one part has no sheets
-        self.assertIn("part-001", args[2])
+        log.warning.assert_not_called()
 
 
 if __name__ == "__main__":

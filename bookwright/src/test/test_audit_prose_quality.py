@@ -109,6 +109,37 @@ class ProseUnrecordedTest(FixtureCase):
         self.assertIn("未记录：", buffer.getvalue())
 
 
+class ProseThinSectionRatchetTest(FixtureCase):
+    """The per-chapter thin-section reading is recorded and judged beside the ratios."""
+
+    def test_a_chapter_with_more_thin_sections_than_recorded_fails(self):
+        module = self.module("prose_quality")
+        report = {
+            "per_file": {
+                "ch1-test.md": {"long_sentence_ratio": 5.0, "thin_sections": 4},
+            }
+        }
+        with (
+            mock.patch.object(module, "recorded_ratios", return_value={"ch1-test.md": 5.0}),
+            mock.patch.object(module, "recorded_thin_sections", return_value={"ch1-test.md": 3}),
+        ):
+            problems = module.chapter_ratchet(report)
+        self.assertEqual(problems, ["ch1-test.md：薄节 4 > 记录 3"])
+
+    def test_update_records_both_long_sentences_and_thin_sections(self):
+        module = self.module("prose_quality")
+        report = {
+            "per_file": {
+                "ch1-test.md": {"long_sentence_ratio": 5.0, "thin_sections": 4},
+            }
+        }
+        with mock.patch.object(module._baseline, "save_at") as save:
+            module.chapter_ratchet(report, update=True)
+        payload = save.call_args.args[1]
+        self.assertEqual(payload["chapters"], {"ch1-test.md": 5.0})
+        self.assertEqual(payload["thin_sections"], {"ch1-test.md": 4})
+
+
 class ProseDriftTest(unittest.TestCase):
     """A record the reading has left far behind is named, not silently held."""
 
