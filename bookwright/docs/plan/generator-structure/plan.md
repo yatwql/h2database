@@ -2,7 +2,7 @@
 
 > **状态：进行中**
 
-当前单章复评 recheck74 三评 68.0/71.6/74.7（均值 71.4，门槛 ≥80 未达）；rf-489～rf-499 已落地，剩余缺陷集中于系统地图/类型协作图信息重叠、§3.5.2 事实表可读性与非核心公开入口深度均衡。
+第 3 章当前基线 76.5（目标 ≥80，未达）；剩余缺陷集中于系统地图/类型协作图信息重叠、§3.5.2 事实表可读性、非核心公开入口深度均衡、跨节复述与注释截断。
 
 ## 范围
 
@@ -18,4 +18,4 @@
 
 ## 事实位
 
-`data/tmp/plan148-recheck74/reviews/`、`src/python/ingest/`、`src/python/lib/`、`src/python/audit/content_checks.py`。
+`data/tmp/rf476-baseline/`、`src/python/ingest/`、`src/python/lib/`、`src/python/audit/content_checks.py`。

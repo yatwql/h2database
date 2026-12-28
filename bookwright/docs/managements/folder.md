@@ -888,6 +888,7 @@ bookwright/docs/managements/        # 管理文档；总索引在 bookwright/REA
 | `fact-contract/plan.md` | 通用文档块与事实语义契约（待办） |
 | `figure-design/plan.md` | 图的版式与字体（待办，不排期） |
 | `generator-structure/plan.md` | 生成器结构整改：跨节去重、图示协作者与计数单一来源（进行中） |
+| `general-pipeline/plan.md` | 通用多语言多书流水线与可复现评估体系 |
 | `hidden-image-refs/plan.md` | 移出隐藏图片引用（待办，不排期） |
 | `java-foundation/plan.md` | Java 解析保障与共享词法基座 |
 | `kotlin-language/plan.md` | Kotlin 语言真实源码树验收 |

@@ -1,7 +1,7 @@
 # 陌生仓库成书质量基准与迭代打磨（plan-118）
 
 > **状态：进行中**
-> 本项只维护尺子/语料/读数，最终 LLM/盲评验收归 `plan-128`，付费前离线回放闸门归 `plan-141`。
+> 本项只维护尺子/语料/读数，最终 LLM/盲评验收归 `plan-128`，离线评估底座与预算闸门按 `plan-153`。
 >
 > 版本：v0.10-dev
 > 定位：陌生仓库成书质量基准的协议、语料、读数与当前缺口。
@@ -14,11 +14,11 @@
 
 脚手架/重建 → 模板同步 → 确定性 `analyze` 或 LLM `analyze-llm`/`replan-chapters` → 长文审稿 → 门禁/`book_score`/`source_coverage`/`book_quality` → 结构化报告。机制事实/读者失败读数统一采集进 `metrics.quality`：标题长度、图类型/图数、坐标密度、空壳图、重复摘录、机制关键词覆盖、机制路径/步骤/落点、控制流主干/分支分离、字段/状态读写覆盖、接口实现与跨文件调用解析率。
 
-人工盲评分两级口径（`docs/managements/benchmark-rubric.md` §1.2、§5）：单章诊断由 `audit/review_packet.py --chapter <章节文件>` 生成自包含只读评审包（目标章、书末术语表、被引用章节快照、书级地图/目录、坐标源码快照，不读基准报告/自动分/他评），只作快速迭代，不设 ≥80 门槛、不替代整书终验；整书最终验收以 ≥80 为唯一总分门槛。单章复核与可比基线记录见 `docs/archive/v0.10/single-chapter-pilot-protocol/README.md`。
+人工盲评分两级口径（`docs/managements/benchmark-rubric.md` §1.2、§5）：单章诊断由 `audit/review_packet.py --chapter <章节文件>` 生成自包含只读评审包（目标章、书末术语表、被引用章节快照、书级地图/目录、坐标源码快照，不读基准报告/自动分/他评），只作快速迭代；整书最终验收以 ≥80 为唯一总分门槛。
 
 ## 当前读数
 
-活动书 `boltdb-source-code-analysis` 最新读数：确定性冒烟 `book_score` 100.0/100、覆盖 100%、门禁 12/12；单章复评 recheck74 三评 68.0/71.6/74.7（均值 71.4，目标 ≥80 未达，`data/tmp/plan148-recheck74/reviews/`）。
+活动书 `boltdb-source-code-analysis` 当前读数：确定性冒烟 `book_score` 100.0/100、覆盖 100%、门禁 12/12；第 3 章当前基线 76.5（目标 ≥80，未达，`data/tmp/rf476-baseline/`）。
 
 ## 当前语料
 
@@ -31,8 +31,8 @@
 
 ## 验收
 
-评估协议与评分表可复跑、语料只落 `data/tmp/`；多语言报告可对比且重复实验读数稳定；机制事实/读者失败读数进入 `metrics.quality`。
+评估协议与评分表可复跑、语料只落 `data/tmp/`；多语言报告可对比且重复实验读数稳定；机制事实/读者失败读数进入 `metrics.quality`；产物可直接被 `plan-153` M1 复跑并纳入固定语料清单。
 
 ## 事实位
 
-`docs/plan/quality-benchmark/`；基准工具 `core/book_benchmark.py`、`core/longform_rounds.py`、`core/longform_apply.py`；读数 `audit/book_score.py`、`audit/source_coverage.py`、`audit/book_quality.py`；评分与语料口径 `docs/managements/benchmark-rubric.md`、`docs/archive/v0.10/unfamiliar-repo-mechanism/`。
+`docs/plan/quality-benchmark/`；基准工具 `core/book_benchmark.py`、`core/longform_rounds.py`、`core/longform_apply.py`；读数 `audit/book_score.py`、`audit/source_coverage.py`、`audit/book_quality.py`；评分与语料口径 `docs/managements/benchmark-rubric.md`。
