@@ -18,7 +18,7 @@
 
 ## 当前读数
 
-活动书 `boltdb-source-code-analysis` 当前读数：确定性冒烟 `book_score` 100.0/100、覆盖 100%、门禁 12/12；第 3 章 recheck83 三评均值 84.2、中位 86.3（目标 ≥80 达标，`data/tmp/plan148-recheck83/`）；M1 固定语料 BoltDB+Caddy 两次一致（`outcome=ok`）；固定清单已由 `plan-153` M5 扩为 14 条目（2 书、6 语言真实树与 6 语言确定性夹具），两次 `book_eval` 14/14 一致、`outcome=ok`（`data/tmp/plan153-m5-corpus/`）。
+活动书 `boltdb-source-code-analysis` 当前读数：自动门禁 12/12、`book_score` 100.0/100、覆盖 100%；第 3 章三评均值 84.2、中位 86.3；整书盲评 62.1/67.4（`plan-154` 整改中）；M1 固定语料 14 条目两次一致（`outcome=ok`）；固定清单已由 `plan-153` M5 扩为 14 条目（2 书、6 语言真实树与 6 语言确定性夹具），两次 `book_eval` 14/14 一致、`outcome=ok`（`data/tmp/plan153-m5-corpus/`）。
 
 ## 当前语料
 

@@ -10,7 +10,7 @@
 
 ## 1. 现状
 
-文档摘要、failures 的 mode/reason、invariants 的 kind 此前在各适配器各自实现，语义与截断规则不统一。
+文档摘要、failures 的 mode/reason、invariants 的 kind 由共享底座统一 schema 与截断规则，各语言适配器只保留本语言语法规则。
 
 ## 2. 动作
 

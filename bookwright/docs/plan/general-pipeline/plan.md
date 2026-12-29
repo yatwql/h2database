@@ -27,12 +27,14 @@
 
 ### M2 单章达标（BoltDB 第 3 章）
 
-**现状**：M2 已达成：第 3 章 recheck83 三评 77.9/88.4/86.3，均值 84.2、中位 86.3；无维度 <2、架构/覆盖/样板 ≥3；12/12 门禁、`book_score` 100、覆盖 100%、质量 `problems=[]`、零拒收。
+**现状**：M2 已达成：第 3 章三评 77.9/88.4/86.3，均值 84.2、中位 86.3；无维度 <2、架构/覆盖/样板 ≥3；12/12 门禁、`book_score` 100、覆盖 100%、质量 `problems=[]`、零拒收。
 
 - 在 M1 基线对比下按单一根因类别整改；离线回归通过且旧稿 diff 无回退后，才允许一次受控付费重建。
 - 验收：三评平均/中位 ≥80，无维度 <2，架构/覆盖/样板 ≥3，门禁与质量全绿。
 
 ### M3 BoltDB 整书达标
+
+**现状**：M3 付费候选自动门禁 12/12、质量/一致性全绿，但整书盲评 62.1/67.4 未达 ≥80；整书级缺陷系统整改见 `plan-154`（单一事实源/语义契约/结构呈现/门禁），离线验收通过后再重跑 M3。
 
 - 完成整书生成/重建与整书盲评，覆盖、引用、一致性、图表、质量/体量/可读性门禁全绿；
   验收 ≥80 且成本、耗时、调用数可复算。
@@ -71,4 +73,4 @@
 
 ## 事实位
 
-`docs/plan/general-pipeline/`、`data/tmp/eval/`、`data/tmp/plan148-recheck83/`、`src/python/ingest/languages/`、`src/python/audit/`、`books/`。
+`docs/plan/general-pipeline/`、`data/tmp/eval/`、`data/tmp/plan153-m3-review/`、`src/python/ingest/languages/`、`src/python/audit/`、`books/`。

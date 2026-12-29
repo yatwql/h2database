@@ -3,7 +3,7 @@
 > 软件：bookwright — 源码分析成书工具 v0.10-dev
 > 版本：v0.10-dev
 > 定位：**问题台账**——当前在办缺陷与已修复记录；不记设计决策（看 `technical.md`），不复述变更清单（看 `changelog.md`）。
-> **编号源**：`rf-next = 522`（新增问题提出后取此编号，写入后更新为 +1；已用最大 rf-521，递增保证唯一，归档不回收。编号与 `plan.md` 的 `plan-N` 是两套，互不占用）
+> **编号源**：`rf-next = 523`（新增问题提出后取此编号，写入后更新为 +1；已用最大 rf-522，递增保证唯一，归档不回收。编号与 `plan.md` 的 `plan-N` 是两套，互不占用）
 
 **状态词只有四个**：`待处理`（未开工；含 H1/H2/H3 分档与文件膨胀登记）、`进行中`（已有一部分落地，余下仍开放）、`已修复`（当前版本）、`归档`（`docs/archive/` 下的历史台账）。`已修复` 表按修复先后追加到表尾，不重排、不插行。
 
@@ -24,6 +24,7 @@
 
 | # | 问题 | 修复方向 | 依据 | 状态 |
 | --- | --- | --- | --- | --- |
+| rf-522 | BoltDB 整书盲评 62.1/67.4：跨节单元/常量/路径计数矛盾、模板句与源码分支/清理语义相反、封面占位符与前置页/依赖方向缺失、图引用/重复表/索引章号错位 | 按 `plan-154` A 单一事实源 → B 语义契约 → C 结构呈现 → D 整书门禁与 manifest 系统整改，离线全绿后重跑付费整书盲评 | `data/tmp/plan153-m3-review/`、`docs/plan/whole-book-remediation/plan.md` | 进行中 |
 
 ### H3 — 持续监控：兼容残留
 
@@ -63,7 +64,7 @@
 | rf-516 | 核心入口步骤链/失败分支交叉引用指向 §x.3.1 机制综述，而实际步骤表在 §x.5.2 核心机制事实，导致正文自指矛盾 | 将 reference_brief 与应用入口 note 的指针统一改为 deep_dive 事实表 §x.5.2；补/改回归 | `src/python/ingest/reference_brief.py`、`src/python/ingest/design_fallbacks.py`、`src/test/test_ingest_design_delegation.py` | 已修复：相关 94 项测试通过 |
 | rf-517 | 机制调用分析只在顶层扫描控制语句，循环体内部的 `if` 分支被漏记（如 `Tx.check` 的两个条件分支记为 0） | 允许循环体内的控制语句进入分支扫描，仍不把嵌套在普通条件块内的控制提升为顶层分支；补回归 | `src/python/ingest/mechanism_call_plan.py`、`src/test/test_ingest_mechanism_facts_edges.py` | 已修复：嵌套循环分支回归与相关 146 项测试通过 |
 | rf-518 | 单包类型表引导句写「`{top}` 的前 N 个类型」，与单包多文件章节按所选单元列类型的口径不符 | 打包与默认模板的 `types_intro_single` 改为按本章选入类型数列出，模板版本升至 12 并同步两书 `book.toml`；更新模板回归 | `data/templates/templates.toml`、`src/python/lib/_defaults/templates.toml`、`src/python/lib/_defaults/template-version.json`、`src/test/test_core_scaffold_branches.py`、`src/test/test_core_template_sync.py`、`books/boltdb-source-code-analysis/meta/templates/templates.toml`、两书 `meta/book.toml` | 已修复：模板版本 12 与两书同步，模板及脚手架回归通过 |
-| rf-476 | BoltDB 第 3 章图示、事实表、跨节复述与入口叙事缺陷（单章验收线 ≥80） | 单包多文件系统地图按文件清单绘制；重复指针与模板残句收敛；长句切分、入口计数与交叉引用、循环条件分支、单包类型表口径修正 | `data/tmp/plan148-recheck83/`、`books/boltdb-source-code-analysis/manuscript/ch-3-bolt-tx.md`、`books/boltdb-source-code-analysis/baselines/stability.json` | 已修复：recheck83 受控运行 20 调用/0.734857 元/12 门禁，三评 77.9/88.4/86.3，均值 84.2、中位 86.3；各维 ≥3、无维度 <2；候选已落盘并刷新稳定性基线 |
+| rf-476 | BoltDB 第 3 章图示、事实表、跨节复述与入口叙事缺陷（单章验收线 ≥80） | 单包多文件系统地图按文件清单绘制；重复指针与模板残句收敛；长句切分、入口计数与交叉引用、循环条件分支、单包类型表口径修正 | `books/boltdb-source-code-analysis/manuscript/ch-3-bolt-tx.md`、`books/boltdb-source-code-analysis/baselines/stability.json` | 已修复：单章受控运行 20 调用/0.734857 元/12 门禁，三评 77.9/88.4/86.3，均值 84.2、中位 86.3；各维 ≥3、无维度 <2；候选已落盘并刷新稳定性基线 |
 | rf-519 | 长句切分后的事实从句脱离条件/入口/坐标：跨节重复批量赋值模式句、跨机制重复分支返回与落点碎片、跨入口重复签名，BoltDB 第 3 章 `repeated_fact_sentences` 4 处 | 条件分支效果并入带坐标的条件句；落点条目收进所属机制句；公开入口行为段的批量赋值只留结论与坐标，模式只在核心机制事实展开；重复签名补坐标；补回归 | `src/python/ingest/design_behavior.py`、`src/python/ingest/design_fallbacks.py`、`src/test/test_ingest_fact_sentence_dedupe.py`、`src/test/test_ingest_design_delegation.py` | 已修复：第 3 章 `repeated_fact_sentences` 归零，`book_quality`/`book_consistency` 与 11 项基准门禁通过，相关 336 项测试通过 |
 | rf-520 | 隔离嵌套树下 `book_choice.cleanup_stale()` 误删外层仓库的 `book-*-content.yml` workflow，破坏陌生库/脚手架隔离验证 | workflow 清理仅处理当前树容器内的遗留，不向上误删外层工作流；补两条回归测试 | `src/python/core/book_choice.py`、`src/test/test_core_scaffold_branches.py`、`data/tmp/plan153-m4/README.md` | 已修复：脚手架/启动契约 136 项与 56 子测试通过，M4 隔离 Caddy 双跑一致 |
 | rf-521 | `longform_rounds` 门禁在全拒收/零审稿时仍判 ok=true，报告 calls 少计契约修复调用，`llm_metrics` 将拒收行错归类；`BOOK_LLM_OFFLINE=1` 无拦截且默认 longform 路径无界 | 收紧门禁判据与 ledger 计数归类、加离线拦截与有界默认，补回归 | `src/python/lib/_benchmetrics.py`、`src/python/core/book_benchmark.py`、`src/python/lib/_llm_contract.py`、`src/python/lib/_llm.py`、`src/python/core/longform_rounds.py`、`src/test/test_core_book_benchmark.py`、`src/test/test_lib_llm_contract.py`、`src/test/test_core_longform_rounds.py`、`src/test/test_llm_offline.py`、`data/tmp/plan153-longform-fix/README.md` | 已修复：门禁要求 errors=0、calls>0、accepted_drafts>0 且 review_calls>0；契约修复调用计入报告与 counts；ledger 条目带 kind 且 `llm_metrics` 兼容旧行按 task 归类；`BOOK_LLM_OFFLINE=1` 在网络 provider 前拦截；默认 CLI 应用有界章节/任务上限；定向 223 项测试与架构检查通过 |
