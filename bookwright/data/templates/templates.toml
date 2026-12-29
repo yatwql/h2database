@@ -4,7 +4,7 @@ map_intro = "第{num}章覆盖 {pkgs} 个包（{sig}）中的 {units} 个核心�
 
 types_intro = "作为数据结构说明的支撑附录，在 `{top}` 之外本章还有 {others} 个包；下表每包取前 {take} 个类型，按行数降序（第{num}章）。"
 
-types_intro_single = "下表按行数列出 `{top}` 的前 {take} 个类型（第{num}章）。"
+types_intro_single = "下表按行数列出本章选入的 {take} 个类型，规模按所选单元计（第{num}章）。"
 
 api_intro = "把 {pkgcount} 个包的关键入口与源码位置对应起来，共 {rows} 条坐标，行号由脚本核验（第{num}章），供按需跳转核对。"
 
