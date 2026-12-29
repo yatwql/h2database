@@ -498,7 +498,8 @@ class DefaultPackageTest(unittest.TestCase):
             self.assertIn(key, templates)
         self.assertIn("longform_review = true", book)
         self.assertIn("longform_rounds = 1", book)
-        self.assertIn("template_version = 10", book)
+        self.assertIn("template_version = 11", book)
+        self.assertIn("包间依赖或文件间协作方向", templates)
 
     def test_the_packaged_default_package_is_complete(self):
         for name in (
