@@ -78,6 +78,37 @@ class BookVersions:
         """Date the manuscript last changed."""
         return self._last_change(os.path.relpath(self.manuscript_dir, self.root))
 
+    def source_updated(self) -> str:
+        """Date the configured source tree last changed (git, then mtime)."""
+        source_tree = getattr(self, "source_tree", None)
+        try:
+            base = source_tree("src_main") if source_tree else ""
+        except Exception:
+            base = ""
+        if not base or not os.path.isdir(base):
+            return ""
+        try:
+            result = subprocess.run(
+                ["git", "-C", base, "log", "-1", "--format=%cs"],
+                capture_output=True,
+                text=True,
+                timeout=GIT_TIMEOUT,
+                check=False,
+            )
+            stamp = (result.stdout or "").strip()
+            if result.returncode == 0 and stamp:
+                return stamp
+        except (OSError, subprocess.SubprocessError):
+            pass
+        newest = 0.0
+        for folder, _dirs, files in os.walk(base):
+            for name in files:
+                try:
+                    newest = max(newest, os.path.getmtime(os.path.join(folder, name)))
+                except OSError:
+                    continue
+        return datetime.date.fromtimestamp(newest).isoformat() if newest else ""
+
     def tool_version(self) -> str:
         """The toolchain's own version (independent of book and source)."""
         from lib._version import TOOL_VERSION
@@ -109,7 +140,13 @@ class BookVersions:
         if root:
             base = root if os.path.isabs(root) else os.path.join(tree_root, root)
         else:
-            base = os.path.join(tree_root, self.sources.get("src_main", ""))
+            source_tree = getattr(self, "source_tree", None)
+            try:
+                base = source_tree("src_main") if source_tree else os.path.join(
+                    tree_root, self.sources.get("src_main", "")
+                )
+            except Exception:
+                base = os.path.join(tree_root, self.sources.get("src_main", ""))
         base = os.path.normpath(base)
         # manifests may sit next to the source root (maven) or inside it (rust/python)
         candidates: list[str] = []

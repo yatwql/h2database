@@ -325,6 +325,16 @@ def _source_versions() -> tuple[str, str, str]:
         return _config.tool_version(), "", _config.doc_version()
 
 
+def _source_updated() -> str:
+    try:
+        updated = _config.source_updated()
+        if updated:
+            return updated
+    except Exception:
+        pass
+    return _source_state.updated_at(_config.state_path("source-inventory.json"))
+
+
 def summary() -> dict:
     """Book identity plus the settings shown in the UI header."""
     tool_version, source_version, doc_version = _source_versions()
@@ -341,7 +351,7 @@ def summary() -> dict:
         "log_level": get("log.level") if "log.level" in spec_table() else "",
         "llm_provider": get("llm.provider"),
         "source_dir": source_dir,
-        "source_updated": _source_state.updated_at(_config.state_path("source-inventory.json")),
+        "source_updated": _source_updated(),
         "llm_spend": spend_summary(),
         "llm_session": session_summary(),
         "volume_margin": volume_summary(),
