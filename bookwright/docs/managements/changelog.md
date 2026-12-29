@@ -9,6 +9,7 @@
 
 ## [0.10-dev]
 
+- **plan-153 M3/M4 进展**：整书离线确定性回放达 12/12 门禁与质量零问题；调用图路径采样/长句分组修复，Caddy `longform_rounds` 可运行并登记 rf-521。
 - **plan-100 收口**：Java 文档块/失败抽取沉淀为可配置共享底座，六语言适配器与真实树/黄金锁验证通过。
 - **plan-92 通用文档块与事实语义契约**：共享底座统一 failures/invariants 行 schema、mode/kind 词表与截断规则，文档摘要提取形状下沉为可配置 `DocSummarySpec`；六个语言适配器只保留本语言语法规则，补 `doc-present`/`doc-missing` 黄金夹具、共享底座单测与多语言事实契约矩阵断言。
 - **测试隔离强约束**：`conftest` 会话快照覆盖整个 `books/` 树，禁止测试/脚手架/回放在 `books/` 创建临时书；硬性规则与 `testplan.md` 同步。

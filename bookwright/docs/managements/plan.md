@@ -35,7 +35,7 @@
 #### `plan-153` 通用多语言多书流水线与可复现评估体系
 **状态**：进行中
 
-**现状**：M1 评估底座已落地：`core/book_eval.py` 按固定语料 manifest 两次确定性运行并输出 `data/tmp/eval/` 报告，BoltDB 书 + Caddy 源码树两次一致（`outcome=ok`）；M2 单章已达成：BoltDB 第 3 章 recheck83 三评 77.9/88.4/86.3，均值 84.2、中位 86.3，无维度 <2、12/12 门禁、零拒收。M4 零付费准备已验证 `bookctl new` 脚手架、缺 venv 回退、单/多书启动入口及 Caddy 确定性双跑一致；Caddy 手工脚手架内容门禁仍有 `diagrams`/`source_refs`/`book_consistency` 等缺口待收口。评估报告已支持每轮预算/调用/回滚字段（`--budget`）；M5 零付费核对 6 语言真实树各两次 inventory 一致、golden 35 项与语言单测 242 项通过、四组 `book_eval` 与多书 2/2 一致，固定语料清单仍待扩充；当前缺口：M3 BoltDB 整书确定性重建仍需先修复 `book_consistency`/`book_quality` 再申请付费，M4 内容门禁与未知仓库验收、M5 固定语料矩阵扩充待收口。
+**现状**：M1 评估底座与 M2 单章（recheck83 三评均值 84.2、中位 86.3）已达成；M3 离线整书确定性回放最新达 12/12 门禁、`book_quality problems=[]`、`avg_sentence_chars 44.3`、机制深度 100%、`narrative_ratio 0.472`，待按预算闸门申请整书付费复评；M4 Caddy 零付费复验已把 `diagrams` 20→0、`source_refs` offset/ambiguous→0、`longform_rounds` 可运行（11/12），剩余 28 条 `book_consistency`；M5 已核对 6 语言 deterministic inventory/golden，固定语料矩阵扩充在办。
 
 **动作**：按 `docs/plan/general-pipeline/plan.md` 继续 M3 整书达标 → M4 陌生源码库验证 → M5 多语言与多书稳定性；每阶段先离线验证、每轮唯一根因、付费预算硬闸门。
 
@@ -62,7 +62,7 @@
 #### `plan-135` 盲评缺口整改：机制深度、图示与自洽性
 **状态**：进行中
 
-**现状**：图示入向/分层、表行数与编号、术语定义/锚点、去重与因果叙述的门禁及负面测试已覆盖；第 3 章 recheck83 复评达标（三评均值 84.2、中位 86.3，12/12 门禁、`book_score` 100、覆盖 100%、质量 `problems=[]`），`rf-476` 已修复；摘录上限与符号身份去重修复后离线整书 `narrative_ratio` 0.431→0.474、逐章最低 0.368→0.418；剩余：整书重放仍有 6 条 `book_quality` 既有问题与 2 条 `book_consistency` 坐标违反、第1章低比值（图/事实表）、§3.5.2 事实表可读性与图 3-1/3-2 口径待收口。
+**现状**：第 3 章 recheck83 三评均值 84.2、中位 86.3，12/12 门禁、`book_score` 100、覆盖 100%、质量 `problems=[]`，`rf-476` 已修复；离线整书确定性回放最新 `book_quality problems=[]`、12/12 门禁、`narrative_ratio 0.472`、`avg_sentence_chars 44.3`、机制深度 100%；剩余结构可读性/图示口径项归 plan-152 继续收口。
 
 **动作**：按 `docs/plan/blind-review-remediation/plan.md` 收口上述剩余缺陷并固化门禁/负面测试；每类在 `plan-153` M1 离线评估下按单一根因类别验证，再由 `plan-148` 复评。
 
@@ -75,7 +75,7 @@
 #### `plan-152` 生成器结构整改：跨节去重、图示协作者与计数单一来源
 **状态**：进行中
 
-**现状**：第 3 章 recheck83 三评均值 84.2、中位 86.3，12/12 门禁、零拒收；摘录上限/符号去重已修复（离线 `narrative_ratio` 0.474）；剩余结构问题集中在 §3.5.2 事实表 `<br>` 大单元格可读性、图 3-1/3-2 信息重叠与路径条数口径、第1章图/表压缩。
+**现状**：第 3 章 recheck83 三评均值 84.2、中位 86.3，12/12 门禁、零拒收；摘录上限/符号去重、事实句分组、调用图路径采样锚点与 M3/M4 一致性根因修复已落地；离线整书回放达 12/12 门禁与 `book_quality problems=[]`，Caddy M4 剩余 28 条 consistency 与 longform 门禁计量缺陷在办。
 
 **动作**：在工具链层按单一根因类别继续结构整改：§3.5.2 事实表拆分为可扫读摘要、系统地图与类型协作图去重并补信息增量、非核心公开入口行为均衡、复用跨节事实单源与内容层门禁回归；每类先离线对比当前候选快照 `data/tmp/plan148-recheck83/`，无回退才提交；完成后交 `plan-148` 复评。
 
