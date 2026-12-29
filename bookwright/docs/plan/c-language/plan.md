@@ -20,6 +20,7 @@
 
 - **类型单元**：`struct`/`union`/`enum` 标签定义、`typedef` 别名、头文件函数原型统一进 `classes`，`kind` 取 `struct`/`union`/`enum`/`typedef`/`function`；`lines` 取声明跨度（花括号体或到顶层 `;`），不再复制整文件行数。
 - **函数单元**：`.c` 顶层函数定义成为 `function` 单元——非 `static` 定义按外部链接公开并带自 API 与定义行号，`static` 辅助函数为私有单元且不进 API；头文件原型与同名 `.c` 定义共存时由头文件原型单元独占（摘要、行号取声明处），不因文件发现顺序重复。
+- **调用边**：函数体内调用按字符区间跨行扫描并跳过函数声明头，预处理宏定义名与 `assert` 不计入调用。
 - **依赖与 public**：`#include "…"` → 本树内包级 `depends_on`，`#include <…>` 丢弃，同包不计；头文件声明过的类型/原型与非 `static` `.c` 顶层函数定义算 public，`static` 函数与只在 `.c` 里定义的类型算私有；`api` 取头文件顶层函数原型（头文件只有原型时由单一 `header` 单元承载），公开 `.c` 函数以自身名为 API；`api_lines` 填声明/定义行号；文件级摘要只取首个代码前的首部注释，取不到为空串。
 - **夹具与单测**：`src/test/fixtures/<mini-c>/`（`include/common.h`、`widget.h`、`widget.c`、`run.c` 分属 `include/`、`src/`、`tools/`，含块注释、无注释文件、`static` 函数、引号/尖括号 include 各一）；`src/test/test_languages.py` 覆盖包归属、include→依赖、public/私有、无注释文件摘要为空串、`.h`/`.c` 同包、声明跨度、导出/static、头文件原型独占、首部注释与注释忽略；`src/test/test_ingest_chapters_sections.py` 覆盖私有单元不得回退进公开索引。
 - **坐标字面量去 Java 化**：`manuscript/cover.py`、`audit/balance.py`、`audit/book_quality.py`、`audit/prose_quality.py`（`COORD_RE`）、`audit/smart.py`、`manuscript/terms.py` 均按 `sources.suffixes` 取值。
@@ -32,7 +33,6 @@
 
 ## 4. 当前缺口
 
-- C `calls` 仍为空，归 `plan-91` 语言无关调用边模型。
 - 同一文件内 101 个单元因共享文件聚类仍只成 1 章；大单文件仓会过长。
 - 0 字节 `.c` 包在模块版图里仍以 `—` 职责占位一行。
 - 私有类型被公开函数挤出前 6 后不在正文单列。

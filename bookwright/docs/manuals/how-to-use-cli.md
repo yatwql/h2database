@@ -4,8 +4,8 @@
 > 软件：bookwright — 源码分析成书工具 v0.10-dev
 
 命令行入口是 `bookwright/src/python/app/cli.py`。日常请用薄封装 `bookwright/scripts/bookctl`
-（Windows：`bookctl.ps1`），它按 `$PYTHON` → `bookwright/.venv/bin/python` → `python3` 解析解释器，
-不必输入 python 路径：
+（Windows：`bookctl.ps1`），它与 `launch`/`scripts/python` 共用 `scripts/_python.sh`（Windows 为 `_python.ps1`）
+解析解释器（规则见《与虚拟环境》），不必输入 python 路径：
 
 ```bash
 bookwright/scripts/bookctl status              # 书籍 + 配置 + LLM 状态
@@ -155,9 +155,11 @@ python bookwright/src/python/make.py check --keep-going
 
 ## 与虚拟环境
 
-启动器与 `scripts/python` 走 `scripts/_python.sh`：优先 `bookwright/.venv`（`$PYTHON` 可显式覆盖）；
+启动器、`bookctl` 与 `scripts/python` 走 `scripts/_python.sh`：优先 `bookwright/.venv`（`$PYTHON` 可显式覆盖）；
 `.venv` 缺失时先自动跑 `bootstrap.sh`（`BOOK_NO_AUTO_BOOTSTRAP=1` 可关），仍不可用且系统有 `python3`
 就带提示回落到它，连 `python3` 都没有才报错；`BOOK_ALLOW_SYSTEM_PYTHON=1` 跳过自动 bootstrap 直接用系统解释器。
+Windows 的 `.ps1` 包装走 `scripts/_python.ps1`，规则相同：`$env:PYTHON` → `.venv\Scripts\python.exe` →
+自动 `bootstrap.ps1` → 带提示回落到 PATH 上的 `python`。
 `make.py` 另守一条：`.venv` 存在时拒绝用别的解释器跑（退出码 3，`BOOK_ALLOW_SYSTEM_PYTHON=1` 可临时放行，
 交付流程不用）。只有在没有 `.venv` 的机器上（例如 CI）才回落到你自己按 `requirements-dev.txt` 装好的那个解释器——
 首次运行见 README 的「快速开始」。

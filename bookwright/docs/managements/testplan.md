@@ -42,7 +42,7 @@ CI（`.github/workflows/bookwright.yml`）自动执行 lint、单元测试、工
 与 `v*` 标签上 `make.py build` 后跑 `--category toolchain`，`slow` 与 `deliver` 只在 `master`／标签上跑；
 workflow 按分支与标签条件挑 job，不调用 `check_runner.auto_mode()`。`dev` 推送也触发
 lint／fast／windows 三个 job（重活仍在 master 与标签上）；另有一个 `windows-latest` job
-实跑 `scripts/bookctl.ps1` 与 `scripts/check.ps1 p0`——`.ps1` 包装器不执行就没有证据，它与
+实跑 `scripts/bookctl.ps1`、`scripts/launch.ps1` 与 `scripts/check.ps1 p0`——`.ps1` 包装器不执行就没有证据，它与
 `.sh` 的等价性只能靠这一步验。
 
 ### 1.2 交付分档
@@ -139,8 +139,8 @@ Linux 全绿只说明平台分支没碰坏 POSIX，不得当成上表任何一�
 测试模块用 `src/test/_tags.py` 的两维标签分类：每个模块的 `TAGS` 必须声明恰好一个
 `layer:<lib|core|ingest|manuscript|audit|render|app|pipeline|infra>` 与一个 `tier:<fast|slow>`，
 `tier:fast` 不拉起浏览器、pandoc 或网络，`tier:slow` 需要这些工具或启动整条流水线。
-`test_meta_taxonomy.py` 判声明合法与命名规则（优先 `test_<层>_<对象>.py`，legacy 文件名以 `TAGS` 为准）；
-`conftest.py` 把标签映射成 pytest marker，`coverage_report.py` 把按层/按档的套件分布写进 `test-coverage.md`，
+测试模块 test_meta_taxonomy.py 判声明合法与命名规则（优先 `test_<层>_<对象>.py`，legacy 文件名以 `TAGS` 为准）；
+测试目录 conftest.py 把标签映射成 pytest marker，`coverage_report.py` 把按层/按档的套件分布写进 `test-coverage.md`，
 `test_report.py collect` 按同一份 `TAGS` 统计 fast/slow 用例。
 
 度量类走 `make.py report`（六维评分）与 `make.py cover`（覆盖率棘轮），不再为度量

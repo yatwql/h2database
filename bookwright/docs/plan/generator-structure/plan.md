@@ -2,7 +2,7 @@
 
 > **状态：进行中**
 
-第 3 章当前基线 76.5（目标 ≥80，未达）；剩余缺陷集中于系统地图/类型协作图信息重叠、§3.5.2 事实表可读性、非核心公开入口深度均衡、跨节复述与注释截断。
+第 3 章 recheck83 已达标（三评均值 84.2、中位 86.3，12/12 门禁、零拒收）；剩余结构问题集中在 §3.5.2 事实表 `<br>` 大单元格可读性、图 3-1/3-2 信息重叠与路径条数口径、注释摘录截断与符号命名口径。
 
 ## 范围
 
@@ -18,4 +18,4 @@
 
 ## 事实位
 
-`data/tmp/rf476-baseline/`、`src/python/ingest/`、`src/python/lib/`、`src/python/audit/content_checks.py`。
+`data/tmp/plan148-recheck83/`、`src/python/ingest/`、`src/python/lib/`、`src/python/audit/content_checks.py`。

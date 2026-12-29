@@ -101,7 +101,7 @@
    标准版与印刷版页数、EPUB 字节；
 3. 四项都在预算内才提交；`stability` 的形状重记与这一批的提交绑在一起写进提交说明，不单独重记。
 
-写图引用一律走 `manuscript/diagram_assets.py --apply`（alt 的括号会被换成 `·`，rf-205），
+写图引用一律走 `manuscript/diagram_assets.py --apply`（alt 的括号会被换成 `·`），
 不再手写 `![…](…)` 行。
 
 ### 阶段 5：试点铺开判定

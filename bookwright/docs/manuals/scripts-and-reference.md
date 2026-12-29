@@ -33,7 +33,7 @@
 | `scripts/bootstrap.sh` | 封装 | 建 `.venv`、装 `requirements*.txt`；`--with-epubcheck` 另装阅读侧校验工具 |
 | `scripts/python` | 封装 | 一次性的项目解释器命令，避免落到系统 `python3` |
 | `scripts/check.sh` / `.ps1` | 封装 | 唯一档位入口：`p0/p1/p2`（或 `fast/full/release`）与 `docs`、`manuscript`、`config`、`tests`、`code`、`quick`，其余参数透传给 `check_runner`（`--json` 机读） |
-| `scripts/_python.sh` | 封装 | 解释器解析（`.venv` 优先，`$PYTHON` 可覆盖），被上述脚本引用 |
+| `scripts/_python.sh` / `.ps1` | 封装 | 解释器解析（`$PYTHON` 覆盖 → `.venv` 优先 → 自动 bootstrap → 带提示回落），被上述脚本引用 |
 | `scripts/new-book.sh` | 封装 | 脚手架：新书或翻译版的五份文档侧配置 + 派生 `style.json` 与基线种子 |
 | `scripts/check-book.sh` / `.ps1` | 封装 | 一本书的内容门禁：先 `build`，再 `make.py check --category content`；`--no-build` 复用现有合并稿。每本书的 CI 作业跑的就是它 |
 | `scripts/check-content-edit.sh` / `.ps1` | 封装 | 改手稿后、提交前跑的四问：`compare_prose`（事实没丢）、`comprehension`（术语定义没被拆走）、`content_contract`、`claims`；任一红则非零退出 |
@@ -103,11 +103,11 @@
 
 | 脚本 | 作用 |
 | --- | --- |
-| `bookctl` / `bookctl.ps1` | 统一分发器：`bookctl <action>` 转发到 `app/cli.py`；解释器按 `$PYTHON` → `.venv/bin/python` → `python3` 解析（`bookctl new` 转发到 `core/scaffold.py`，`bookctl make` 转发到 `make.py`） |
+| `bookctl` / `bookctl.ps1` | 统一分发器：`bookctl <action>` 转发到 `app/cli.py`；解释器走 `scripts/_python.sh`（Windows 走 `_python.ps1`，与 `launch`/`python` 同规则）（`bookctl new` 转发到 `core/scaffold.py`，`bookctl make` 转发到 `make.py`） |
 | `launch.sh` / `launch.ps1` | 交互入口：默认进 TUI，`launch.sh cli <action>` / `launch.sh web` 切渠道 |
 | `bootstrap.sh` / `bootstrap.ps1` | 建 `.venv`、装 `requirements*.txt`（首次使用由 `launch` 自动调用，也可手动跑一次）；`--with-epubcheck`（或 `BOOK_EPUBCHECK=1`）另把 `epubcheck` 下到书的 `books/<书标识>/tmp/epubcheck/`，EPUB 的阅读侧校验才有读数 |
 | `python` | 临时命令用项目解释器：`bookwright/scripts/python - <<'PY'`。解析规则同 `_python.sh`（`.venv` 优先，缺失时自动 bootstrap，仍不可用则带提示回落系统 `python3`），免得一次性片段跑到系统的 `python3` 上——两者的依赖版本不同，同一个脚本会给出不同答案而输出里看不出来 |
-| `_python.sh` / `_python.ps1` | 解释器解析（被上列 `.sh` 引用）：`.venv/bin/python` 优先，可用 `$PYTHON` 显式覆盖；`.venv` 缺失时先自动跑 `bootstrap.sh`（`BOOK_NO_AUTO_BOOTSTRAP=1` 可关），仍不可用且系统有 `python3` 就带提示回落，连 `python3` 都没有才报错。`BOOK_ALLOW_SYSTEM_PYTHON=1` 跳过自动 bootstrap 直接用系统解释器（给 CI 调试用，交付流程不用） |
+| `_python.sh` / `_python.ps1` | 解释器解析（被上列包装引用）：`.venv/bin/python`（Windows `.venv\Scripts\python.exe`）优先，可用 `$PYTHON`（Windows `$env:PYTHON`）显式覆盖；`.venv` 缺失时先自动跑 `bootstrap.sh`/`bootstrap.ps1`（`BOOK_NO_AUTO_BOOTSTRAP=1` 可关），仍不可用且系统有 `python3`/`python` 就带提示回落，连解释器都没有才报错。`BOOK_ALLOW_SYSTEM_PYTHON=1` 跳过自动 bootstrap 直接用系统解释器（给 CI 调试用，交付流程不用） |
 | `new-book.sh` / `.ps1` | 脚手架：生成新书（或翻译版）的五份文档侧配置 + 按目标语言派生的 `style.json` 与打包默认基线种子 |
 | `check-churn.sh` / `.ps1` | 列出被格式化器改过、没有人做过决定的文件，用于提交前复原：空白差异，以及 `.py` 两版语法树逐字相等（引号归一化也算） |
 | `check-content-edit.sh` / `.ps1` | 改手稿后提交前的四问：事实没丢、术语定义没被拆走、图与引用一致、没有新增无据断言 |
@@ -116,7 +116,7 @@
 | `release.sh` / `.ps1` | 发布流程：`status` / `gate`（P2）/ `publish --title`（P2 + 写发布清单）/ `manifest` |
 | `install-hooks.sh` / `.ps1` | 把 `core.hooksPath` 指到仓库内的 `.githooks/`（pre-commit=P0，pre-push=P1） |
 
-全部支持 `PYTHON=/path/to/python` 覆盖解释器。
+全部支持 `PYTHON=/path/to/python`（Windows `$env:PYTHON`）覆盖解释器。
 
 ### 测试报告与归档
 
@@ -348,7 +348,7 @@ bookwright/scripts/install-hooks.sh     # core.hooksPath=.githooks
 共用 Markdown——TUI 传终端列数走 `--width N` 的竖排折行模式，Agent 与 Web 用 `--json`）、`review_packet.py`
 （失败集合；`--chapter <章节文件>` 生成自包含单章评审包，`--json` 输出输入清单）、`failure_extract.py`（从日志提取失败项）、`compare.py`（两版对比）、
 `pdf_invariants.py`（PDF 不变式读数）、`epub_diff.py`（EPUB 对比）、
-`font_coverage.py`（候选字体覆盖）、`pdf_metrics.py`（版式度量）、`paid_gate.py`（付费闸门：`--round`/`--prior`/`--chapter`/`--budget`/`--ledger`，`--json` 给出决定与作用域/预算账目）、`cost_audit.py`（同配置成本拆解与 ≤1/4 判定）、`quality_defects.py`（生成章节缺陷判据的审计侧入口，共享契约在 `lib/chapter_defects.py`）。只读判定工具另含：
+`font_coverage.py`（候选字体覆盖）、`pdf_metrics.py`（版式度量）、`paid_gate.py`（付费闸门：`--round`/`--prior`/`--chapter`/`--budget`/`--ledger`，`--json` 给出决定与作用域/预算账目）、`cost_audit.py`（同配置成本拆解与 ≤1/4 判定；`--report` + `--whole-book-ledger` + `--budget` + `--out` 复算证据并核预算，不可比/超限/缺项退出 1）、`quality_defects.py`（生成章节缺陷判据的审计侧入口，共享契约在 `lib/chapter_defects.py`）。只读判定工具另含：
 `source_coverage.py`（覆盖矩阵：公开包/实质单元/关键 API 对章节映射与正文证据；`--report-only` 只报不判，无源码清单写明 `no-inventory` 退出 0）与 `book_score.py`
 （确定性 0–100 分：覆盖/跨章引用/空壳图/测试污染/章节深度，`--json`）。
 

@@ -11,11 +11,12 @@
 `make.py check` 不受影响。
 
 **Q：能不能不写 python 路径？**
-可以。用 `bookwright/scripts/bookctl <动作>`（Windows：`bookctl.ps1`），它按 `$PYTHON` →
-`bookwright/.venv/bin/python` → `python3` 解析解释器；`bookctl make …` 透传 `make.py`。
+可以。用 `bookwright/scripts/bookctl <动作>`（Windows：`bookctl.ps1`），它与 `launch`/`scripts/python`
+共用 `scripts/_python.sh`（Windows 用 `_python.ps1`）：`$PYTHON` 覆盖 → `.venv` 优先 → 自动 bootstrap →
+带提示回落系统解释器；`bookctl make …` 透传 `make.py`。
 
 **Q：为什么启动器找不到 Python？**
-首次运行 `bookwright/scripts/launch.sh`（Windows：`launch.ps1`）会自动运行 `bootstrap` 创建 `bookwright/.venv`；也可手动执行 `bookwright/scripts/bootstrap.sh`（Windows：`bootstrap.ps1`）。`.venv` 建不成时，只要系统有 `python3` 就会带 `info:` 提示回落到它（`BOOK_NO_AUTO_BOOTSTRAP=1` 可关自动 bootstrap，`BOOK_ALLOW_SYSTEM_PYTHON=1` 跳过 bootstrap 直接用系统解释器）；连 `python3` 都没有才报错。别的解释器上的依赖版本不同，跑出来的结论说的不是这棵树，看到回落提示时先修好 `.venv`。
+首次运行 `bookwright/scripts/launch.sh`、`bookctl` 或 `scripts/python`（Windows：对应的 `.ps1` 包装）会自动运行 `bootstrap` 创建 `bookwright/.venv`；也可手动执行 `bookwright/scripts/bootstrap.sh`（Windows：`bootstrap.ps1`）。`.venv` 建不成时，只要系统有 `python3` 就会带 `info:` 提示回落到它（`BOOK_NO_AUTO_BOOTSTRAP=1` 可关自动 bootstrap，`BOOK_ALLOW_SYSTEM_PYTHON=1` 跳过 bootstrap 直接用系统解释器）；连 `python3` 都没有才报错。别的解释器上的依赖版本不同，跑出来的结论说的不是这棵树，看到回落提示时先修好 `.venv`。
 
 **Q：`BOOK_ROOT` 是什么？**
 `lib/_config.py` 用它把整条链路指向另一份书籍目录（测试与多书场景用）。

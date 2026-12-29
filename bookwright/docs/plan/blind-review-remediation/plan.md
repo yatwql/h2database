@@ -11,13 +11,13 @@
 
 ## 当前状态
 
-- 第 3 章当前基线 76.5（目标 ≥80，未达）：系统地图与图 3-1/3-2 信息重叠、§3.5.2 事实表 `<br>` 大单元格可读性差、Commit 外公开入口深度不均、模板残留与个别坐标口径需清理。
-- 整改在工具链/模板层按单一根因类别收口，先离线回放/门禁验证，再由 `plan-148` 复评；本项只维护盲评缺陷清单与验收标准。
+- 第 3 章 recheck83 受控复评达标：三评 77.9/88.4/86.3，均值 84.2、中位 86.3；各维 ≥3、无维度 <2；12/12 门禁、`book_score` 100、覆盖 100%、质量 `problems=[]`、零拒收；`rf-476` 已修复。
+- 剩余：整体 `narrative_ratio` 0.422、逐章最低 0.368（未达 ≥0.45）；recheck83 指出的 §3.5.2 事实表 `<br>` 大单元格可读性、图 3-1/3-2 信息重叠与路径条数口径、注释摘录截断与符号命名口径仍待收口，与 `plan-152` 联动。
 
 ## 单章测量复核与基线
 
 - 单章复核使用自包含评审包，口径见 `docs/managements/benchmark-rubric.md` §1.2、§5；生成命令为 `audit/review_packet.py --chapter <章节文件>`（目标章 + 书末术语表 + 被引用章节快照 + 书级目录 + 坐标源码快照，隔离基准报告/自动分/他评）。
-- 复核区分测量偏差与真实缺陷；真实缺陷见本项当前剩余与 `review-findings.md`（`rf-476`）。
+- 复核区分测量偏差与真实缺陷；真实缺陷见本项当前剩余与 `review-findings.md`。
 
 ## 验收
 
@@ -25,4 +25,4 @@
 
 ## 事实位
 
-`docs/plan/blind-review-remediation/`、`rf-476`；实现入口 `src/python/ingest/{mechanism_dossier,narrative_plan,narrative_figures,chapter_body,chapter_sections,api_sections}.py`、`src/python/ingest/languages/_base.py`、`src/python/lib/{_llm_contract,_llm_prompts,_prose_format}.py`、`src/python/audit/{book_consistency,book_quality,book_score}.py`、`src/python/render/merge.py`。
+`docs/plan/blind-review-remediation/`、`data/tmp/plan148-recheck83/`；实现入口 `src/python/ingest/{mechanism_dossier,narrative_plan,narrative_figures,chapter_body,chapter_sections,api_sections}.py`、`src/python/ingest/languages/_base.py`、`src/python/lib/{_llm_contract,_llm_prompts,_prose_format}.py`、`src/python/audit/{book_consistency,book_quality,book_score}.py`、`src/python/render/merge.py`。

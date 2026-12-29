@@ -10,7 +10,7 @@
 
 ## 1. 现状
 
-Windows 缺 `.venv\Scripts\python.exe` 时由 `_python.ps1` 回退到 PATH 上的 `python`（保留 `.venv` 优先与 `PYTHON` 覆盖）并给出提示。多书选择屏、CLI 列表提示、Web 书单由核心 `book_choice` 提供。当前缺口：其余 `.sh`/`.ps1` 包装回退规则与脚本契约测试、Windows 启动冒烟待补。
+`_python.sh`/`_python.ps1` 使用同一解释器规则：`PYTHON` 覆盖 → `.venv` 优先 → 自动 bootstrap → 带提示回落到 PATH 解释器；`launch`/`bookctl`/`check` 等 `.sh`/`.ps1` 包装均引用该规则并透传参数与退出码。多书选择屏、CLI 列表提示、Web 书单由核心 `book_choice` 提供：单书免参数直启，多书仅在无选择时提示，非交互渠道列书目并以退出码 2 结束、不打印 traceback。启动与契约测试覆盖缺 venv 提示、多书选择与 Windows `.ps1` 静态/模拟契约。待 `plan-153` M4 复验新书脚手架与启动入口。
 
 ## 2. 动作
 

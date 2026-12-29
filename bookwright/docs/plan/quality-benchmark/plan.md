@@ -18,7 +18,7 @@
 
 ## 当前读数
 
-活动书 `boltdb-source-code-analysis` 当前读数：确定性冒烟 `book_score` 100.0/100、覆盖 100%、门禁 12/12；第 3 章当前基线 76.5（目标 ≥80，未达，`data/tmp/rf476-baseline/`）。
+活动书 `boltdb-source-code-analysis` 当前读数：确定性冒烟 `book_score` 100.0/100、覆盖 100%、门禁 12/12；第 3 章 recheck83 三评均值 84.2、中位 86.3（目标 ≥80 达标，`data/tmp/plan148-recheck83/`）；M1 固定语料 BoltDB+Caddy 两次一致（`outcome=ok`）。
 
 ## 当前语料
 
@@ -27,7 +27,7 @@
 
 ## 当前缺口
 
-- 固定语料的两次独立基准读数尚未全部录齐；当前单章质量瓶颈为系统地图/图示信息增量、事实表可读性与非核心入口深度，继续由 `plan-152`/`plan-148` 收口并由复评校准。
+- SkyWalking 完整复验见 `plan-120`；单章剩余结构/可读性缺口由 `plan-152`/`plan-135`/`plan-148` 收口并由复评校准。
 
 ## 验收
 

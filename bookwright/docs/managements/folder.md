@@ -161,7 +161,7 @@ bookwright/docs/managements/        # 管理文档；总索引在 bookwright/REA
 | `unfenced_samples.py` | 围栏之外的样例块：本该在 `text` 围栏里的键值／表格样例被排成了正文。 |
 | `typecheck.py` | Run the static type checker over the toolchain (optional gate). |
 | `version_consistency.py` | Keep the three versions coherent: tool, analyzed source, document. |
-| `cost_audit.py` | 离线成本账目审计：按 scenario 拆调用/Token/成本，并对比同 provider/币种的整书账目，输出可比性与 ≤1/4 判定。 |
+| `cost_audit.py` | 离线成本账目审计：按 scenario 拆调用/Token/成本，对比同 provider/币种的整书账目（含无 `kind` 的 usage 快照），输出可比性与 ≤1/4 判定；`--report`/`--budget`/`--out` 复算验收与预算证据。 |
 | `failure_taxonomy.py` | 离线失败特征化：读取受控运行账目与 book 状态账目，把拒收问题分类并识别 provider 计费 Token 远大于返回文本的短文本/截断信号。 |
 | `figure_facts.py` | 图里的字段／方法／注解是否还等于它声称的源码声明（缺成员判红，`省略：` 行是可评审的明示省略）。 |
 | `figure_members.py` | 图点名的标识符在源码树里存在吗：默认读 `name(`、`Type.member`、八字符以上的驼峰名，逐个查树的标识符词表并按章计数（排行工具）；`--wide` 换成宽判据——围栏里任一驼峰词（反引号与否、是不是调用都算），树里没有的分成「树中有标识符以它开头」（盒子比名字窄，`truncated`）与「不存在」（`absent`）两类，按 `baselines/figure-wide.json` 每文件棘轮，是内容门禁 `figure_wide` |
@@ -453,7 +453,7 @@ bookwright/docs/managements/        # 管理文档；总索引在 bookwright/REA
 
 夹具与工具以 `_` 开头，其余是测试模块；目的取模块 docstring 首行。
 
-共 363 个测试模块、8 个夹具/工具模块。每个测试模块的 `TAGS` 声明两维分类：`layer:<lib|core|ingest|manuscript|audit|render|app|pipeline|infra>` 与 `tier:<fast|slow>`（取值见 `_tags.py`，声明合法与命名规则由 `test_meta_taxonomy.py` 判）；按层/按档的套件分布写进 `test-coverage.md`，`tier:fast` 不拉起浏览器、pandoc 或网络。
+共 365 个测试模块、8 个夹具/工具模块。每个测试模块的 `TAGS` 声明两维分类：`layer:<lib|core|ingest|manuscript|audit|render|app|pipeline|infra>` 与 `tier:<fast|slow>`（取值见 `_tags.py`，声明合法与命名规则由 `test_meta_taxonomy.py` 判）；按层/按档的套件分布写进 `test-coverage.md`，`tier:fast` 不拉起浏览器、pandoc 或网络。
 
 ### 夹具与工具
 
@@ -513,7 +513,7 @@ bookwright/docs/managements/        # 管理文档；总索引在 bookwright/REA
 | `test_audit_captions_topic.py` | Caption/drawing topic check: a caption that echoes a neighbouring figure instead of its own is flagged. |
 | `test_audit_check_architecture.py` | Architecture gate: each rule is proven with a synthetic source tree. |
 | `test_audit_claims.py` | The claims gate: a strong assertion must point at something checkable. |
-| `test_audit_cost_audit.py` | 成本账目审计：同配置对比、≤1/4 判定与 provider/币种不可比拒绝。 |
+| `test_audit_cost_audit.py` | 成本账目审计：同配置对比、≤1/4 判定、无 kind 整书 usage 账目、report/budget 证据复算与 provider/币种不可比拒绝。 |
 | `test_audit_compare.py` | The comparison report: two states of one book, content and page, in numbers. |
 | `test_audit_failure_taxonomy.py` | 失败特征化：真实拒收样本分类、短文本/截断诊断与分流。 |
 | `test_audit_comprehension.py` | Reader-side metrics: proxies for "can a reader follow this", measured per chapter. |
@@ -658,6 +658,7 @@ bookwright/docs/managements/        # 管理文档；总索引在 bookwright/REA
 | `test_ingest_digest_and_archive_cli.py` | The inventory merge and the docs-archive CLI: the two paths nothing drove. |
 | `test_ingest_factblocks_markers.py` | Marker planning: put generated blocks into a chapter that was written first. |
 | `test_ingest_factblocks_whitelist.py` | Per-chapter whitelist of generated blocks: only the blocks a chapter declares reach it. |
+| `test_ingest_fact_sentence_dedupe.py` | Repeated generated fact sentences keep their condition, mechanism and coordinate across sections and entries. |
 | `test_ingest_figureblocks.py` | Placing a generated diagram: one block, refreshed in place, nothing else touched. |
 | `test_ingest_go_calls.py` | Go analyzer: conservative cross-type call rows from proved receiver types. |
 | `test_ingest_language_python.py` | Python analyzer: modules from directories, units from the AST. |
@@ -698,6 +699,7 @@ bookwright/docs/managements/        # 管理文档；总索引在 bookwright/REA
 | `test_lib_config_books.py` | The configuration is one object per book, not one process-wide singleton. |
 | `test_lib_config_edges.py` | lib._config: the answers a book either does not give or gives badly. |
 | `test_lib_errors.py` | A toolchain failure carries its message and its exit code together. |
+| `test_launcher_compat.py` | Launcher compatibility: one interpreter rule, Windows twins, and book selection. |
 | `test_lib_facts.py` | Identity facts: the tokens a page may use instead of copying a version by hand. |
 | `test_lib_figurekit.py` | Generated diagrams: fixed order, fixed width, and the same bytes on every run. |
 | `test_lib_fonts.py` | Font resolution judges files by their content and stacks by script. |

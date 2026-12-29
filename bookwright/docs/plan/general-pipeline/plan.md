@@ -27,6 +27,8 @@
 
 ### M2 单章达标（BoltDB 第 3 章）
 
+**现状**：M2 已达成：第 3 章 recheck83 三评 77.9/88.4/86.3，均值 84.2、中位 86.3；无维度 <2、架构/覆盖/样板 ≥3；12/12 门禁、`book_score` 100、覆盖 100%、质量 `problems=[]`、零拒收。
+
 - 在 M1 基线对比下按单一根因类别整改；离线回归通过且旧稿 diff 无回退后，才允许一次受控付费重建。
 - 验收：三评平均/中位 ≥80，无维度 <2，架构/覆盖/样板 ≥3，门禁与质量全绿。
 
@@ -47,10 +49,10 @@
 
 ## 动作
 
-1. 先建 M1 评估底座与固定语料清单，不消耗付费 Token。
+1. M1 评估底座与固定语料清单、M2 单章达标已收官；继续按 M3 整书 → M4 陌生源码库 → M5 多语言稳定性推进。
 2. 每阶段只选一个根因类别，离线验证通过才进入下一阶段；保存该阶段基线、候选 diff、测试与门禁证据。
 3. 付费运行前写死预算/停止条件；均分不升或出现回退立即回滚，不追加试错。
-4. 单章/整书/新库各阶段完成后同步本计划、`plan.md`、`changelog.md` 与相应台账。
+4. 阶段完成后同步本计划、`plan.md`、`changelog.md` 与相应台账。
 
 ## 验收
 
@@ -66,4 +68,4 @@
 
 ## 事实位
 
-`docs/plan/general-pipeline/`、`data/tmp/rf476-baseline/`、`data/tmp/`、`src/python/ingest/languages/`、`src/python/audit/`、`books/`。
+`docs/plan/general-pipeline/`、`data/tmp/eval/`、`data/tmp/plan148-recheck83/`、`src/python/ingest/languages/`、`src/python/audit/`、`books/`。

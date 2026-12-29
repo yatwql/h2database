@@ -3,7 +3,7 @@
 > 软件：bookwright — 源码分析成书工具 v0.10-dev
 > 版本：v0.10-dev
 > 定位：**问题台账**——当前在办缺陷与已修复记录；不记设计决策（看 `technical.md`），不复述变更清单（看 `changelog.md`）。
-> **编号源**：`rf-next = 518`（新增问题提出后取此编号，写入后更新为 +1；已用最大 rf-517，递增保证唯一，归档不回收。编号与 `plan.md` 的 `plan-N` 是两套，互不占用）
+> **编号源**：`rf-next = 520`（新增问题提出后取此编号，写入后更新为 +1；已用最大 rf-519，递增保证唯一，归档不回收。编号与 `plan.md` 的 `plan-N` 是两套，互不占用）
 
 **状态词只有四个**：`待处理`（未开工；含 H1/H2/H3 分档与文件膨胀登记）、`进行中`（已有一部分落地，余下仍开放）、`已修复`（当前版本）、`归档`（`docs/archive/` 下的历史台账）。`已修复` 表按修复先后追加到表尾，不重排、不插行。
 
@@ -43,8 +43,7 @@
 ## 已修复
 
 | # | 问题 | 修复方向 | 依据 | 状态 |
-|| rf-476 | 第 3 章原基线 76.5（目标 ≥80）的图示/事实表/跨节复述/入口叙事缺陷 | 按 plan-153 M1 离线评估与 plan-152/135 单根因迭代：图 3-1 单包多文件地图、重复指针与模板残句、长句切分、入口计数与交叉引用、循环条件分支、类型表口径；每轮离线门禁通过后单次受控重建，三评均值/中位 ≥80 且无维度 <2 才保留 | `data/tmp/rf476-baseline/`、`data/tmp/plan148-recheck83/`、`books/boltdb-source-code-analysis/manuscript/ch-3-bolt-tx.md`、`books/boltdb-source-code-analysis/baselines/stability.json` | 已修复：recheck83 受控运行 20 调用/0.734857 元/12 门禁，三评 77.9/88.4/86.3 均值 84.2 中位 86.3；各维 ≥3、无维度 <2；候选落盘并刷新稳定性基线 |
- --- | --- | --- | --- | --- |
+| --- | --- | --- | --- | --- |
 | rf-500 | `content-report` 日志统计混入历史执行 | 日志计数按最近一次 build/deliver 窗口过滤 | `src/python/audit/content_report.py`、`src/test/test_audit_content_report.py` | 已修复：只统计最新 build/deliver 窗口，新增回归；定向 61 项测试通过 |
 | rf-501 | PDF 分卷把无正文页 `part-001` 记成缩放警告 | 无正文页分部跳过 WARNING，真异常仍告警 | `src/python/render/pdf_split.py`、`src/test/test_render_part_scale_coverage.py` | 已修复：`part_scales` 只对含正文页的无读分部告警，回归已更新 |
 | rf-503 | H2 重建稿坐标/符号、长句与薄节分布需复核基线 | 把逐章薄节数与长句比一并写入可读性棘轮基线 | `src/python/audit/prose_quality.py`、`src/test/test_audit_prose_quality.py`、`books/h2-source-code-analysis/baselines/prose_chapters.json` | 已修复：H2 基线已记录 13 章薄节/长句比，`--ratchet` 通过；高密度章重复句复核无堆叠 |
@@ -55,7 +54,7 @@
 | rf-507 | `analyze` 重建 API 索引围栏时用章号生成命名空间 `ch-{cn}`，多章同文件（ch1-2/ch6-1/ch9/ch10/ch11-12）产出错误围栏 id，重跑后 `fence_ids` 回退 | 改用 `ctx.chapter_key` 生成围栏命名空间，补回归测试 | `src/python/ingest/api_sections.py`、`src/test/test_ingest_chapters_sections.py` | 已修复：`ApiSectionTest` 10 项通过，生成 id 与 `fence_ids` 期望一致 |
 | rf-508 | Java 注释型不变量坐标指向注释块首行（`/*`/`/**`），`analyze` 重建后在 `book_consistency` 触发 fact-coordinate 失败 | 注释 invariant 行号改为块内第一条含 invariant 规则词的行，更新 Java 黄金夹具与回归 | `src/python/ingest/languages/java.py`、`src/python/ingest/languages/_java_lex.py`、`src/test/test_languages.py`、`src/test/fixtures/golden/java-edge-inventory.json` | 已修复：多行 Javadoc 回归通过，相关语言测试 211 项通过 |
 | rf-509 | 合并章节文件（如 ch1-2/ch11-12）的 outline 路径总数与 generation evidence 子集口径不一致，重建后出现 path-count-mismatch（212/324 vs 575/595） | 新增 `outline.chapter_path_total` 并将完整章节路径总数传入 evidence/长文证据，保持去重与展示逻辑不变 | `src/python/ingest/outline.py`、`design_sections.py`、`chapter_body.py`、`longform_evidence.py`、`src/test/test_ingest_outline.py`、`src/test/test_ingest_chapters_sections.py` | 已修复：路径总数回归与 316 项相关测试通过，H2/BoltDB book_consistency 通过 |
-| rf-510 | rf-476 离线回放2 中生成器重复输出同一指针句（`原文见 §3.2.1 与 §3.8.6`）及模板残句（`完整见下表`/`原文见 §`），book_quality 失败导致离线门槛未过 | 风险/权衡要点分别指向不同事实表并改写模板句，机制表指引只保留一条带坐标句；补回归测试 | `src/python/ingest/design_bullets.py`、`design_fallbacks.py`、`reference_brief.py`、`src/test/test_ingest_longform_rationale.py`、`src/test/test_ingest_mechanism_facts_edges.py` | 已修复：replay3 book_quality exit=0、book_proxy passed=true、12/12 门禁与 book_consistency 通过 |
+| rf-510 | 生成器重复输出同一指针句及模板残句，`book_quality` 失败 | 风险/权衡要点分别指向不同事实表并改写模板句，机制表指引只保留一条带坐标句；补回归测试 | `src/python/ingest/design_bullets.py`、`design_fallbacks.py`、`reference_brief.py`、`src/test/test_ingest_longform_rationale.py`、`src/test/test_ingest_mechanism_facts_edges.py` | 已修复：`book_quality` exit=0、`book_proxy` passed=true、12/12 门禁与 `book_consistency` 通过 |
 | rf-511 | 长句切分把标签前缀后的条件/承接从句在逗号处切成了独立句（`失效后果：若…之前。锁…`、`…数据页。留下…`、`…对应字段。diff …`） | 句切分识别标签后的条件起句与承接动词短语，不在其前切分；补三类回归 | `src/python/lib/_prose_format.py`、`src/test/test_lib_prose_format.py` | 已修复：`test_lib_prose_format` 20 项通过 |
 | rf-512 | §3.5.1 写「公开入口行为 18 个」但未说明被跳过的核心入口 `Tx.Commit`，与全章 `Tx` 19 个公开入口口径不一致 | `entry_behavior_paragraph` 引导句显式注明核心入口与总数；补回归 | `src/python/ingest/design_behavior.py`、`src/test/test_ingest_chapters_figures_surface.py` | 已修复：公开入口计数回归与 65 项相关测试通过 |
 | rf-513 | 设计取舍摘要把失败入口坐标误标为「失效后果」（§3.4.2 将 assert/panic 坐标写成失效后果），与正文语义撞名 | 将该摘要的失败条目改标「失败入口」，补回归 | `src/python/ingest/design_bullets.py`、`src/test/test_ingest_chapters_figures_surface.py` | 已修复：标签回归与相关 30 项测试通过 |
@@ -63,6 +62,9 @@
 | rf-515 | 不变量/失败入口计数在流程约束、取舍摘要、章节小结重复披露（同一章多次「不变量 2 条、失败入口 3 条」类样板句） | 保留 synthesis 一处集中披露，流程/取舍/小结只保留指向与坐标，不再复述计数；更新回归断言 | `src/python/ingest/design_fallbacks.py`、`src/python/ingest/chapter_body_tail.py`、`src/test/test_ingest_longform_sections.py` | 已修复：相关 148 项测试通过 |
 | rf-516 | 核心入口步骤链/失败分支交叉引用指向 §x.3.1 机制综述，而实际步骤表在 §x.5.2 核心机制事实，导致正文自指矛盾 | 将 reference_brief 与应用入口 note 的指针统一改为 deep_dive 事实表 §x.5.2；补/改回归 | `src/python/ingest/reference_brief.py`、`src/python/ingest/design_fallbacks.py`、`src/test/test_ingest_design_delegation.py` | 已修复：相关 94 项测试通过 |
 | rf-517 | 机制调用分析只在顶层扫描控制语句，循环体内部的 `if` 分支被漏记（如 `Tx.check` 的两个条件分支记为 0） | 允许循环体内的控制语句进入分支扫描，仍不把嵌套在普通条件块内的控制提升为顶层分支；补回归 | `src/python/ingest/mechanism_call_plan.py`、`src/test/test_ingest_mechanism_facts_edges.py` | 已修复：嵌套循环分支回归与相关 146 项测试通过 |
+| rf-518 | 单包类型表引导句写「`{top}` 的前 N 个类型」，与单包多文件章节按所选单元列类型的口径不符 | 打包与默认模板的 `types_intro_single` 改为按本章选入类型数列出，模板版本升至 12 并同步两书 `book.toml`；更新模板回归 | `data/templates/templates.toml`、`src/python/lib/_defaults/templates.toml`、`src/python/lib/_defaults/template-version.json`、`src/test/test_core_scaffold_branches.py`、`src/test/test_core_template_sync.py`、`books/boltdb-source-code-analysis/meta/templates/templates.toml`、两书 `meta/book.toml` | 已修复：模板版本 12 与两书同步，模板及脚手架回归通过 |
+| rf-476 | BoltDB 第 3 章图示、事实表、跨节复述与入口叙事缺陷（单章验收线 ≥80） | 单包多文件系统地图按文件清单绘制；重复指针与模板残句收敛；长句切分、入口计数与交叉引用、循环条件分支、单包类型表口径修正 | `data/tmp/plan148-recheck83/`、`books/boltdb-source-code-analysis/manuscript/ch-3-bolt-tx.md`、`books/boltdb-source-code-analysis/baselines/stability.json` | 已修复：recheck83 受控运行 20 调用/0.734857 元/12 门禁，三评 77.9/88.4/86.3，均值 84.2、中位 86.3；各维 ≥3、无维度 <2；候选已落盘并刷新稳定性基线 |
+| rf-519 | 长句切分后的事实从句脱离条件/入口/坐标：跨节重复批量赋值模式句、跨机制重复分支返回与落点碎片、跨入口重复签名，BoltDB 第 3 章 `repeated_fact_sentences` 4 处 | 条件分支效果并入带坐标的条件句；落点条目收进所属机制句；公开入口行为段的批量赋值只留结论与坐标，模式只在核心机制事实展开；重复签名补坐标；补回归 | `src/python/ingest/design_behavior.py`、`src/python/ingest/design_fallbacks.py`、`src/test/test_ingest_fact_sentence_dedupe.py`、`src/test/test_ingest_design_delegation.py` | 已修复：第 3 章 `repeated_fact_sentences` 归零，`book_quality`/`book_consistency` 与 11 项基准门禁通过，相关 336 项测试通过 |
 
 ## 归档
 - [`archived_review-findings.0.1.md`](../archive/v0.1/archived_review-findings.0.1.md) — 0.1

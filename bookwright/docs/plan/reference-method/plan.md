@@ -13,10 +13,14 @@
 - `ingest/narrative_plan.py`/`narrative_figures.py` 生成分层、核心类型与主路径/条件分支图；`chapter_body.py` 在机制总览后紧跟三类机制图，表/坐标/依赖/阅读路径作支撑附录。
 - `templates.toml` 提供标题/图题/图首说明模板，`style.json` 提供标题长度、图数、坐标密度与空壳图门禁，`baselines/narrative.json` 为叙事基线种子。
 
+## 当前状态
+
+单章方法已按 `plan-153` M1/M2 收口：第 3 章 recheck83 三评均值 84.2、中位 86.3，12/12 门禁、`book_score` 100、覆盖 100%；整书两次 LLM 构建与双盲验收待 `plan-149` 成本达标后按 `plan-153` M3/M4 执行。
+
 ## 两层验证
 
 1. **快层（无 LLM）**：`test_ingest_reference_method.py`、`test_ingest_narrative_plan.py`、`test_ingest_chapters_sections.py`、`test_audit_book_quality.py` 断言机制骨架、图类型/图题/锚点、短标题、坐标密度、空壳图、重复摘录与机制关键词覆盖；`p0` 与 docs 门禁须绿。
-2. **评审节点**：通过 `plan-141` 离线回放后，按 `benchmark-rubric.md` 执行两次完整 LLM 构建与两名独立盲评；门槛：`book_score` 100、门禁 12/12、覆盖 100%，盲评总分 ≥80、无维度 <2、架构/覆盖/样板 ≥3。
+2. **评审节点**：按 `benchmark-rubric.md` 执行两次完整 LLM 构建与两名独立盲评；门槛：`book_score` 100、门禁 12/12、覆盖 100%，盲评总分 ≥80、无维度 <2、架构/覆盖/样板 ≥3。
 
 ## 验收
 
@@ -24,7 +28,7 @@
 
 ## 依赖与新计划关系
 
-硬前置为 `plan-145→149` 全部完成（`plan-142/143/144` 随之结项）；付费调用需用户逐轮预算内确认。
+硬前置为 `plan-149` 成本达标；整书与陌生库验收按 `plan-153` M3/M4；付费调用需用户逐轮预算内确认。
 
 ## 事实位
 

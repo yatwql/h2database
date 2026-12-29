@@ -46,10 +46,12 @@ bookwright/scripts/launch.sh             # TUI：1 源码→手稿 · 2 MD+HTML 
 bookwright/scripts/launch.sh web         # Web 控制台
 ```
 
-`bookctl` 只是薄封装：按 `$PYTHON` → `bookwright/.venv/bin/python` → `python3` 解析解释器后转发到
-`app/cli.py`；`bookctl make <args>` 直接透传 `make.py`。`launch.sh` 与 `scripts/python` 走 `scripts/_python.sh`：
-`.venv` 缺失时先自动跑 `bootstrap.sh`（`BOOK_NO_AUTO_BOOTSTRAP=1` 可关），仍不可用且系统有 `python3` 就带提示回落，
-连 `python3` 都没有才报错；`BOOK_ALLOW_SYSTEM_PYTHON=1` 跳过自动 bootstrap 直接用系统解释器。不用启动脚本时：
+`bookctl`、`launch.sh` 与 `scripts/python` 都走 `scripts/_python.sh`：`$PYTHON` 可显式覆盖，否则优先
+`bookwright/.venv`；`.venv` 缺失时先自动跑 `bootstrap.sh`（`BOOK_NO_AUTO_BOOTSTRAP=1` 可关），仍不可用且系统有
+`python3` 就带提示回落，连 `python3` 都没有才报错；`BOOK_ALLOW_SYSTEM_PYTHON=1` 跳过自动 bootstrap 直接用系统解释器。
+`bookctl` 转发到 `app/cli.py`，`bookctl make <args>` 直接透传 `make.py`。Windows 的 `.ps1` 包装走 `scripts/_python.ps1`：
+`$env:PYTHON` 覆盖 → `.venv\Scripts\python.exe` 优先 → 自动 `bootstrap.ps1` → 带提示回落到 PATH 上的 `python`。
+不用启动脚本时：
 
 ```bash
 python bookwright/src/python/make.py check     # 全部门禁（只读）
