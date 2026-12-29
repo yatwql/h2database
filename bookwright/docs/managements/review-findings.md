@@ -3,7 +3,7 @@
 > 软件：bookwright — 源码分析成书工具 v0.10-dev
 > 版本：v0.10-dev
 > 定位：**问题台账**——当前在办缺陷与已修复记录；不记设计决策（看 `technical.md`），不复述变更清单（看 `changelog.md`）。
-> **编号源**：`rf-next = 515`（新增问题提出后取此编号，写入后更新为 +1；已用最大 rf-514，递增保证唯一，归档不回收。编号与 `plan.md` 的 `plan-N` 是两套，互不占用）
+> **编号源**：`rf-next = 516`（新增问题提出后取此编号，写入后更新为 +1；已用最大 rf-515，递增保证唯一，归档不回收。编号与 `plan.md` 的 `plan-N` 是两套，互不占用）
 
 **状态词只有四个**：`待处理`（未开工；含 H1/H2/H3 分档与文件膨胀登记）、`进行中`（已有一部分落地，余下仍开放）、`已修复`（当前版本）、`归档`（`docs/archive/` 下的历史台账）。`已修复` 表按修复先后追加到表尾，不重排、不插行。
 
@@ -60,6 +60,7 @@
 | rf-512 | §3.5.1 写「公开入口行为 18 个」但未说明被跳过的核心入口 `Tx.Commit`，与全章 `Tx` 19 个公开入口口径不一致 | `entry_behavior_paragraph` 引导句显式注明核心入口与总数；补回归 | `src/python/ingest/design_behavior.py`、`src/test/test_ingest_chapters_figures_surface.py` | 已修复：公开入口计数回归与 65 项相关测试通过 |
 | rf-513 | 设计取舍摘要把失败入口坐标误标为「失效后果」（§3.4.2 将 assert/panic 坐标写成失效后果），与正文语义撞名 | 将该摘要的失败条目改标「失败入口」，补回归 | `src/python/ingest/design_bullets.py`、`src/test/test_ingest_chapters_figures_surface.py` | 已修复：标签回归与相关 30 项测试通过 |
 | rf-514 | 图 3-1 引导句固定写「箭头标注包依赖方向」，与单包多文件图中文件间协作/调用路径箭头语义不符 | 打包、树级与两书模板统一改为「包间依赖或文件间协作方向」，模板版本 10→11 并同步两书 book.toml；更新模板回归 | `data/templates/templates.toml`、`src/python/lib/_defaults/templates.toml`、`src/python/lib/_defaults/template-version.json`、两书 `meta/templates/templates.toml` 与 `meta/book.toml` | 已修复：模板契约 79 项相关测试通过 |
+| rf-515 | 不变量/失败入口计数在流程约束、取舍摘要、章节小结重复披露（同一章多次「不变量 2 条、失败入口 3 条」类样板句） | 保留 synthesis 一处集中披露，流程/取舍/小结只保留指向与坐标，不再复述计数；更新回归断言 | `src/python/ingest/design_fallbacks.py`、`src/python/ingest/chapter_body_tail.py`、`src/test/test_ingest_longform_sections.py` | 已修复：相关 148 项测试通过 |
 
 ## 归档
 - [`archived_review-findings.0.1.md`](../archive/v0.1/archived_review-findings.0.1.md) — 0.1
