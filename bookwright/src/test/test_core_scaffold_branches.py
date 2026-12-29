@@ -693,6 +693,44 @@ class StaleBookCleanupTest(unittest.TestCase):
         self.choice.cleanup_stale(self.tree, out=output)
         self.assertIn("清理遗留：已修正选书记录", output.getvalue())
 
+    def test_nested_tree_does_not_adopt_the_enclosing_tree_workflows(self):
+        outer = os.path.join(self.tmp.name, "outer")
+        workflows = os.path.join(outer, ".github", "workflows")
+        os.makedirs(workflows)
+        os.makedirs(os.path.join(outer, "data", "config"))
+        outer_live = os.path.join(workflows, "book-outer-content.yml")
+        with open(outer_live, "w", encoding="utf-8") as fh:
+            fh.write("name: outer\n")
+        nested = os.path.join(outer, "data", "tmp", "isolated")
+        meta = os.path.join(nested, "books", "inner", "meta")
+        os.makedirs(meta)
+        os.makedirs(os.path.join(nested, "data", "config"))
+        with open(os.path.join(meta, "book.toml"), "w", encoding="utf-8") as fh:
+            fh.write('[book]\ntitle = "inner"\n')
+        notes = self.choice.cleanup_stale(nested)
+        self.assertTrue(os.path.exists(outer_live))
+        self.assertEqual(notes, [])
+
+    def test_a_tree_inside_its_own_repository_uses_the_parent_workflow_dir(self):
+        repo = os.path.join(self.tmp.name, "repo")
+        workflows = os.path.join(repo, ".github", "workflows")
+        os.makedirs(workflows)
+        tree = os.path.join(repo, "toolchain")
+        os.makedirs(os.path.join(tree, "data", "config"))
+        meta = os.path.join(tree, "data", "books", "live", "meta")
+        os.makedirs(meta)
+        with open(os.path.join(meta, "book.toml"), "w", encoding="utf-8") as fh:
+            fh.write('[book]\ntitle = "live"\n')
+        live = os.path.join(workflows, "book-live-content.yml")
+        ghost = os.path.join(workflows, "book-ghost-content.yml")
+        for path in (live, ghost):
+            with open(path, "w", encoding="utf-8") as fh:
+                fh.write("name: x\n")
+        notes = self.choice.cleanup_stale(tree)
+        self.assertTrue(os.path.exists(live))
+        self.assertFalse(os.path.exists(ghost))
+        self.assertTrue(any("已删除遗留书级 CI" in note for note in notes))
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -100,9 +100,17 @@ WORKFLOW_RE = re.compile(r"^book-(.+)-content\.yml$")
 
 
 def _workflow_dir(tree: str) -> str:
-    """The repository workflow directory above ``tree``, or '' outside one."""
-    probe = os.path.abspath(tree)
+    """The repository workflow directory above ``tree``, or '' outside one.
+
+    A tree nested under another tree (for example an isolated evaluation container
+    under ``data/tmp/``) must not adopt the enclosing tree's workflows: those name
+    the outer container's books and cleanup would delete them.
+    """
+    start = os.path.abspath(tree)
+    probe = start
     while True:
+        if probe != start and os.path.isdir(os.path.join(probe, "data", "config")):
+            return ""
         candidate = os.path.join(probe, ".github", "workflows")
         if os.path.isdir(candidate):
             return candidate
