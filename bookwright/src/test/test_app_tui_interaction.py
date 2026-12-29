@@ -763,9 +763,9 @@ class TuiInteractionTest(unittest.TestCase):
         with (
             mock.patch.object(self.tui.actions, "run", side_effect=lambda *a, **k: (0, "ok")),
             mock.patch.object(
-                self.tui._source_state,
-                "change_line",
-                return_value=("源码清单：已变化（新增包 b）", True),
+                self.tui.actions,
+                "source_preview",
+                return_value="源码清单：已变化（新增包 b）",
             ),
             redirect_stdout(buffer),
         ):

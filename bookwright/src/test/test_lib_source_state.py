@@ -149,6 +149,37 @@ class ChangeLineTest(unittest.TestCase):
         self.assertTrue(changed)
         self.assertIn("不可读", line)
 
+class PreviewLineTest(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.root = _fixture.build_book(self.tmp.name)
+        self.state = _fixture.load_module(self.root, "_source_state")
+        self.current = self.state.inventory_path()
+        self.previous = self.state.inventory_path(previous=True)
+        os.makedirs(os.path.dirname(self.current), exist_ok=True)
+        payload = {**inventory({"a": 1}, 10, 1), "source_digest": "3f9a1c2e"}
+        for path in (self.current, self.previous):
+            with open(path, "w", encoding="utf-8") as handle:
+                json.dump(payload, handle)
+
+    def test_a_live_identity_matching_the_stored_digest_reads_as_unchanged(self):
+        line, changed = self.state.preview_line("3f9a1c2e", self.current, self.previous)
+        self.assertFalse(changed)
+        self.assertIn("与上次一致", line)
+
+    def test_a_moved_live_tree_is_reported_even_when_the_stored_pair_agrees(self):
+        line, changed = self.state.preview_line("8a1b2c3d", self.current, self.previous)
+        self.assertTrue(changed)
+        self.assertIn("源码已变化", line)
+        self.assertIn("3f9a1c2e → 8a1b2c3d", line)
+
+    def test_an_empty_live_identity_falls_back_to_the_stored_pair(self):
+        line, changed = self.state.preview_line("", self.current, self.previous)
+        self.assertFalse(changed)
+        self.assertIn("与上次一致", line)
+
+
 class UpdatedAtTest(unittest.TestCase):
     """首页「源码」那一行要能看出这份清单是什么时候记的。"""
 
