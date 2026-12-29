@@ -192,6 +192,20 @@ class ChangeStampTest(BookCase):
         self.assertEqual(stamp, "2025-02-03")
         run.assert_called_once()
 
+    def test_source_update_date_is_scoped_to_the_source_tree(self):
+        cfg = _config.Config(self.root)
+        base = cfg.source_tree("src_main")
+        os.makedirs(base, exist_ok=True)
+        done = _book_versions.subprocess.CompletedProcess(
+            args=[], returncode=0, stdout="2025-02-03\n"
+        )
+        with mock.patch.object(_book_versions.subprocess, "run", return_value=done) as run:
+            stamp = cfg.source_updated()
+        self.assertEqual(stamp, "2025-02-03")
+        argv = run.call_args.args[0]
+        self.assertEqual(argv[:3], ["git", "-C", base])
+        self.assertEqual(argv[-2:], ["--", "."])
+
     def test_a_file_that_cannot_be_stat_ed_contributes_nothing(self):
         target = os.path.join(self.root, "src", "python")
         os.makedirs(target)
