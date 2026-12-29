@@ -59,7 +59,7 @@ def locate(name: str) -> str:
 
 
 def code_of(line: str) -> str:
-    """The code part of an excerpt line, without the annotated comment."""
+    """The code part of an excerpt or source line, without a trailing comment."""
     return _mdutil.excerpt_code(line).strip()
 
 
@@ -121,7 +121,7 @@ def drift_of(name: str, start: int, end: int | None, body: list[str]) -> str:
     shown = [code_of(row) for row in body if code_of(row)]
     elided = any(is_elision(row) for row in body)
     if end is None:
-        if shown and (start - 1 >= len(source) or shown[0] != source[start - 1]):
+        if shown and (start - 1 >= len(source) or shown[0] != code_of(source[start - 1])):
             return "head line does not match the cited start"
         return ""
     span = source[start - 1 : end]
@@ -137,7 +137,7 @@ def drift_of(name: str, start: int, end: int | None, body: list[str]) -> str:
         return ""
     cursor = 0
     for code in shown:
-        while cursor < len(span) and span[cursor] != code:
+        while cursor < len(span) and code_of(span[cursor]) != code:
             cursor += 1
         if cursor == len(span):
             return "a shown line is not inside the cited span"
@@ -193,9 +193,13 @@ def _retarget(
     A body that cites a span also has to land on a span of the same length: the head promises
     `end - start + 1` lines, and a longer span cites lines the block does not show. A body
     with no declared span (`end` is None) has no length to keep.
+
+    Source lines are compared by their code part, so a trailing comment on a source line does
+    not hide a match for a body that strips annotations the same way.
     """
     if not codes:
         return [], "shown lines are not in the file"
+    source = [code_of(row) for row in source]
     length = None if end is None else end - start + 1
     anchors = [index for index, line in enumerate(source) if line == codes[0]]
     if not anchors:
