@@ -433,6 +433,121 @@ class BookEvalTest(unittest.TestCase):
             payload["entries"][0]["hashes"]["run2"]["metrics_sha256"],
         )
 
+    def _budget(self, payload: object, name: str = "budget.json") -> str:
+        path = os.path.join(self.tmp.name, name)
+        _write(path, json.dumps(payload, ensure_ascii=False))
+        return path
+
+    def test_report_records_per_round_budget_calls_and_rollback_conditions(self):
+        manifest, _digest = self._manifest(
+            [{"id": "fixture-book", "kind": "book", "book_root": self.root}]
+        )
+        budget_path = self._budget({"max_calls": 40, "max_cost": 1.0})
+        out_dir = os.path.join(self.tmp.name, "policy-ok")
+
+        def record_usage(report, _run_no, _command):
+            report["ledger"].update({"calls": 1, "tokens": 120, "cost": 0.25, "currency": "CNY"})
+            report["metrics"]["llm"].update(
+                {"rows": 5, "tokens": 900, "cost": 2.5, "currency": "CNY"}
+            )
+
+        code, stdout, stderr = self._run_cli(
+            ["--manifest", manifest, "--out-dir", out_dir, "--budget", budget_path, "--json"],
+            self._fake_runner(report_hook=record_usage),
+        )
+        self.assertEqual(code, 0, stdout + stderr)
+        payload = json.loads(stdout)
+        protocol = payload["protocol"]
+        self.assertEqual(
+            protocol["budget"]["limits"],
+            {"max_calls": 40, "max_tokens": None, "max_cost": 1.0},
+        )
+        self.assertTrue(protocol["budget"]["configured"])
+        conditions = {item["id"]: item for item in protocol["rollback_conditions"]}
+        self.assertTrue(conditions["inconsistent_runs"]["evaluated"])
+        self.assertTrue(conditions["budget_exceeded"]["evaluated"])
+        self.assertFalse(conditions["paid_review_regressed"]["evaluated"])
+        entry = payload["entries"][0]
+        self.assertEqual(entry["usage"]["run1"]["calls"], 1)
+        self.assertEqual(entry["usage"]["run2"]["tokens"], 120)
+        self.assertEqual(entry["usage"]["book"]["rows"], 5)
+        self.assertEqual(entry["usage"]["book"]["cost"], 2.5)
+        self.assertEqual(payload["budget"]["rounds"]["run1"]["calls"], 1)
+        self.assertEqual(payload["budget"]["rounds"]["run2"]["cost"], 0.25)
+        self.assertTrue(payload["budget"]["ok"])
+        self.assertFalse(payload["rollback"]["required"])
+        self.assertEqual(payload["rollback"]["triggered"], [])
+
+    def test_budget_exceeded_triggers_rollback_and_fails_evaluation(self):
+        manifest, _digest = self._manifest(
+            [{"id": "fixture-book", "kind": "book", "book_root": self.root}]
+        )
+        budget_path = self._budget({"max_calls": 1, "max_cost": 0.5}, "budget-tight.json")
+        out_dir = os.path.join(self.tmp.name, "policy-budget")
+
+        def over_budget(report, _run_no, _command):
+            report["ledger"].update({"calls": 2, "tokens": 10, "cost": 0.75, "currency": "CNY"})
+
+        code, stdout, stderr = self._run_cli(
+            ["--manifest", manifest, "--out-dir", out_dir, "--budget", budget_path],
+            self._fake_runner(report_hook=over_budget),
+        )
+        self.assertEqual(code, 1, stdout + stderr)
+        payload = json.load(open(self._report_path(stdout), encoding="utf-8"))
+        self.assertEqual(payload["outcome"], "failed")
+        self.assertFalse(payload["budget"]["ok"])
+        self.assertTrue(payload["budget"]["problems"])
+        self.assertEqual(payload["budget"]["rounds"]["run1"]["calls"], 2)
+        self.assertIn("budget_exceeded", payload["rollback"]["triggered"])
+        self.assertTrue(payload["rollback"]["required"])
+        self.assertTrue(any(item.startswith("budget:") for item in payload["failures"]))
+
+    def test_gate_quality_and_run_failures_trigger_rollback(self):
+        manifest, _digest = self._manifest(
+            [{"id": "fixture-book", "kind": "book", "book_root": self.root}]
+        )
+        out_dir = os.path.join(self.tmp.name, "policy-rollback")
+
+        def degrade(report, _run_no, _command):
+            report["outcome"] = "failed"
+            report["failures"] = [{"gate": "crossrefs", "summary": "failed"}]
+            report["gates"]["crossrefs"].update({"ok": False, "exit_code": 1})
+            report["metrics"]["quality"] = {
+                "available": True,
+                "exit_code": 1,
+                "problems": ["sample quality problem"],
+            }
+
+        code, stdout, stderr = self._run_cli(
+            ["--manifest", manifest, "--out-dir", out_dir],
+            self._fake_runner(report_hook=degrade),
+        )
+        self.assertEqual(code, 0, stdout + stderr)
+        payload = json.load(open(self._report_path(stdout), encoding="utf-8"))
+        self.assertEqual(payload["outcome"], "ok")
+        self.assertTrue(payload["rollback"]["required"])
+        triggered = payload["rollback"]["triggered"]
+        for condition in ("run_failed", "gate_failed", "quality_problems"):
+            self.assertIn(condition, triggered)
+        entry = payload["entries"][0]
+        self.assertTrue(entry["consistent"])
+        self.assertTrue(entry["rollback"]["triggered"])
+        self.assertEqual(payload["failures"], [])
+
+    def test_invalid_budget_exits_two_and_writes_nothing(self):
+        manifest, _digest = self._manifest(
+            [{"id": "fixture-book", "kind": "book", "book_root": self.root}]
+        )
+        bad_budget = self._budget("not-an-object", "budget-bad.json")
+        out_dir = os.path.join(self.tmp.name, "policy-bad")
+        code, stdout, stderr = self._run_cli(
+            ["--manifest", manifest, "--out-dir", out_dir, "--budget", bad_budget],
+            self._fake_runner(),
+        )
+        self.assertEqual(code, 2, stdout + stderr)
+        self.assertIn("budget", stderr)
+        self.assertFalse(os.path.exists(out_dir))
+
 
 if __name__ == "__main__":
     unittest.main()
