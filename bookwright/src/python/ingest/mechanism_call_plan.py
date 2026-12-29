@@ -187,7 +187,7 @@ def _scan_braced_call_plan(
                 pending, pending_row, rest, lineno, depth, base_depth, active, record
             )
             continue
-        if top and CONTROL_RE.match(head):
+        if CONTROL_RE.match(head) and (top or any(entry[2] for entry in active)):
             pending, pending_row, depth = _advance_control(
                 head, rest, lineno, depth, base_depth, active, conditions, loops, record
             )
