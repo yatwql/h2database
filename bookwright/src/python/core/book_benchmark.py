@@ -642,16 +642,23 @@ def _longform_gate(longform: dict) -> dict:
             "findings": [],
         }
     counts = longform.get("counts") or {}
+    issues = longform.get("issues") or []
+    summary = (
+        f"tasks={counts.get('tasks', 0)} calls={counts.get('calls', 0)} "
+        f"accepted={counts.get('accepted_drafts', 0)} "
+        f"rejected={counts.get('rejected_drafts', 0)} "
+        f"review={counts.get('review_calls', 0)} "
+        f"findings={counts.get('findings', 0)} errors={counts.get('errors', 0)}"
+    )
+    if issues:
+        summary += "; " + ", ".join(str(issue) for issue in issues)
     return {
         "ok": bool(longform.get("ok")),
         "available": True,
         "exit_code": 0 if longform.get("ok") else 1,
         "seconds": 0.0,
-        "summary": (
-            f"tasks={counts.get('tasks', 0)} calls={counts.get('calls', 0)} "
-            f"findings={counts.get('findings', 0)} errors={counts.get('errors', 0)}"
-        ),
-        "findings": longform.get("errors") or [],
+        "summary": summary,
+        "findings": list(longform.get("errors") or []) + list(issues),
     }
 
 
@@ -698,6 +705,8 @@ def _gaps(report: dict) -> list[str]:
             gaps.append(
                 f"longform: {counts.get('findings', 0)} findings, {counts.get('errors', 0)} errors"
             )
+        if longform.get("ok") is False and longform.get("issues"):
+            gaps.append("longform: " + "; ".join(str(item) for item in longform["issues"]))
     quality = metrics.get("quality") or {}
     for problem in (quality.get("problems") or [])[:FINDING_LIMIT]:
         gaps.append(f"quality: {problem}")

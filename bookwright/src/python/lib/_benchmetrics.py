@@ -39,6 +39,17 @@ def book_path(cfg, path: str) -> str:
         return path
 
 
+def _ledger_kind(row: dict) -> str:
+    """Ledger entry kind, deriving it from `task` for rows written before `kind` existed."""
+    kind = str(row.get("kind") or "")
+    if kind:
+        return kind
+    task = str(row.get("task") or "")
+    if not task or "accepted" not in row:
+        return ""
+    return "review" if task.startswith("review") else "draft"
+
+
 def llm_metrics(cfg) -> dict:
     """LLM usage and contract rejections recorded by the active book."""
     state = cfg.state_dir()
@@ -57,11 +68,12 @@ def llm_metrics(cfg) -> dict:
         costs[currency] += _float(amount)
         currencies.append(currency)
     primary = currencies[-1] if currencies else None
-    rejected_rows = [row for row in ledger_rows if row.get("accepted") is False]
-    review_tasks = {"review", "review_technical", "review_structure"}
-    draft_rows = [row for row in ledger_rows if str(row.get("task") or "") not in review_tasks]
+    typed_rows = [{**row, "kind": _ledger_kind(row)} for row in ledger_rows]
+    rejected_rows = [row for row in typed_rows if row.get("accepted") is False]
+    draft_rows = [row for row in typed_rows if row.get("kind") == "draft"]
+    review_rows = [row for row in typed_rows if row.get("kind") == "review"]
     rejected_drafts = _runscope.unresolved_rejected_drafts(draft_rows)
-    rejected_reviews = len(rejected_rows) - rejected_drafts
+    rejected_reviews = sum(1 for row in review_rows if row.get("accepted") is False)
     return {
         "available": os.path.isfile(usage_path),
         "usage_path": book_path(cfg, usage_path),
@@ -106,7 +118,15 @@ def longform_metrics(cfg) -> dict:
         counts = {}
     errors = payload.get("errors") if isinstance(payload, dict) else []
     error_rows = [str(item) for item in errors[:FINDING_LIMIT]] if isinstance(errors, list) else []
-    ok = _int(counts.get("errors", len(error_rows))) == 0
+    issues: list[str] = []
+    if _int(counts.get("errors", len(error_rows))):
+        issues.append(f"errors={_int(counts.get('errors', len(error_rows)))}")
+    if _int(counts.get("calls", 0)) == 0:
+        issues.append("no model calls")
+    if _int(counts.get("accepted_drafts", 0)) == 0:
+        issues.append("no accepted drafts")
+    if _int(counts.get("review_calls", 0)) == 0:
+        issues.append("no review calls")
     return {
         "available": True,
         "path": book_path(cfg, path),
@@ -117,5 +137,6 @@ def longform_metrics(cfg) -> dict:
         },
         "findings_count": _int(counts.get("findings", 0)),
         "errors": error_rows,
-        "ok": ok,
+        "issues": issues,
+        "ok": not issues,
     }

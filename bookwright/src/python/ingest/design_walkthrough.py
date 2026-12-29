@@ -514,8 +514,12 @@ def _failure_effect(text: str) -> str:
         rest = match.group(1).strip()
         return f"返回 `{rest}`" if rest else "直接返回"
     if raw.startswith("panic"):
-        rest = raw[len("panic") :].strip()
-        return f"触发 `panic`{('：' + rest) if rest else ''}"
+        rest = _mdutil.clip_complete(raw[len("panic") :].strip(), 120)
+        if rest:
+            return f"触发 `panic`：{rest}"
+        message = re.search(r'"([^"]*)"', raw)
+        quoted = _mdutil.clip_complete(message.group(1), 120) if message else ""
+        return f"触发 `panic`：{quoted}" if quoted else "触发 `panic`"
     if raw.lstrip().lower().startswith(("_assert", "assert")):
         return f"断言 `{raw}`"
     return f"`{raw}`"
@@ -745,14 +749,7 @@ def _delegation_paragraph(
 
 
 def delegation_observation_paragraph(unit: Mapping, info: Mapping | None) -> str:
-    """Deterministic source-fact paragraph for forwarding entries and read-only observers.
-
-    Delegated entries are thin wrappers whose body returns one call on a field path of the
-    receiver; the target declaration is resolved through the field type. Read-only
-    observations return data without mutating the receiver or invoking side-effect verbs,
-    and their semantics come from the source doc comments. Every name and coordinate is
-    read from the unit and its source, never from a chapter template.
-    """
+    """Deterministic source-fact paragraph for forwarding entries and read-only observers."""
     rel = _norm_rel(unit.get("rel") or unit.get("file"))
     if not rel:
         return ""

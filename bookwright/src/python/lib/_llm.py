@@ -1,23 +1,5 @@
 #!/usr/bin/env python3
-"""LLM access layer: configuration, provider routing and a thin client.
-
-Configuration lives in two files so policy and secrets stay separate:
-
-  data/config/llm_provider.json   providers, models, routing (scenario/book/chapter)
-  data/config/llm_settings.json   generation parameters per scenario/book/chapter
-
-Secrets come from two places, resolved in this order:
-
-  1. the environment variable named by the provider entry (``api_key_env``)
-  2. ``data/config/llm_key.json`` (gitignored, shape: ``{"keys": {provider: key}}``)
-
-Nothing secret is ever committed: ``llm_key.json`` is ignored by git and the
-``llm_policy`` gate fails if a key file is tracked. The shipped config points
-at real providers; a ``kind: mock`` entry can be added for offline runs and is
-what the test fixtures use.
-
-Routing precedence: chapter > book > scenario > default_provider.
-"""
+"""LLM provider session, usage accounting and offline guard."""
 
 from __future__ import annotations
 
@@ -75,6 +57,11 @@ def _load(path: str) -> dict:
         raise LLMError(f"missing LLM config: {path}") from exc
     except json.JSONDecodeError as exc:
         raise LLMError(f"invalid JSON in {path}: {exc}") from exc
+
+
+def offline() -> bool:
+    """Whether this process must refuse providers that reach the network."""
+    return os.environ.get("BOOK_LLM_OFFLINE", "").strip().lower() in {"1", "true", "yes", "on"}
 
 
 def providers() -> dict:
@@ -436,6 +423,10 @@ def _attempt(prompt: str, provider: str, spec: dict, params: dict, model: str | 
         return _mock(prompt, spec, params)
     if kind == "replay":
         return _attempt_replay(prompt, spec, params)
+    if offline():
+        raise LLMError(
+            f"BOOK_LLM_OFFLINE is set: refusing network provider {provider!r} (kind={kind})"
+        )
 
     _respect_pacing(provider, spec)
     if kind == "anthropic":

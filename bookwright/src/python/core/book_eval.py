@@ -4,10 +4,11 @@
 The evaluator reads a local fixed-corpus manifest (default
 ``data/tmp/bench-corpora/eval-manifest.json``), validates entry ids and paths, and
 runs the existing ``core/book_benchmark.py`` twice per entry with the same
-configuration (deterministic by default; existing books are read-only). Both reports
-are projected to the comparable sections and normalized for timing and temporary
-scaffold roots, then compared strictly for metrics, protocol, gates, failures, gaps,
-outcome, scope and ledger.
+configuration. An entry may declare ``generate`` (``none`` or ``deterministic``) to
+override ``--generate`` for that entry; existing books are read-only and require
+``none``. Both reports are projected to the comparable sections and normalized for
+timing and temporary scaffold roots, then compared strictly for metrics, protocol,
+gates, failures, gaps, outcome, scope and ledger.
 
 It also checks the language inventory golden fixtures and asserts LLM usage files are
 byte-identical before and after the runs. Per-entry diff files, normalized hashes,
@@ -68,6 +69,7 @@ TIMING_KEYS = frozenset(
     }
 )
 ENTRY_KINDS = ("book", "source")
+GENERATE_MODES = ("none", "deterministic")
 
 
 def _default_manifest() -> str:
@@ -163,7 +165,30 @@ def _normalize_entry(raw: object, index: int, manifest_dir: str, manifest_path: 
         if not isinstance(value, str):
             raise _errors.ToolError(f"error: {where} {field} must be a string", 2)
         entry[field] = value.strip() if field != "title" else value
+    generate = raw.get("generate")
+    if generate is not None:
+        if not isinstance(generate, str) or generate.strip() not in GENERATE_MODES:
+            raise _errors.ToolError(
+                f"error: {where} generate must be one of {', '.join(GENERATE_MODES)}", 2
+            )
+        entry["generate"] = generate.strip()
     return entry
+
+
+def _resolve_generate(entries: list[dict], default: str) -> list[str]:
+    modes: list[str] = []
+    for entry in entries:
+        mode = entry.get("generate") or default
+        if mode not in GENERATE_MODES:
+            raise _errors.ToolError(
+                f"error: generate must be one of {', '.join(GENERATE_MODES)}", 2
+            )
+        if entry["kind"] == "book" and mode != "none":
+            raise _errors.ToolError(
+                "error: existing book entries are read-only; use --generate none", 2
+            )
+        modes.append(mode)
+    return modes
 
 
 def _load_manifest(path: str) -> tuple[list[dict], str]:
@@ -642,6 +667,7 @@ def _evaluate_entry(
         "id": entry["id"],
         "kind": entry["kind"],
         "role": entry["role"],
+        "generate": generate,
         "book_root": _display_path(entry["book_root"]) if entry["kind"] == "book" else None,
         "source": _display_path(entry["source"]) if entry["kind"] == "source" else None,
         "consistent": consistent,
@@ -722,7 +748,7 @@ def _parser() -> argparse.ArgumentParser:
         "--generate",
         choices=("none", "deterministic"),
         default="none",
-        help="benchmark generation mode; existing book entries require none",
+        help="generation mode for entries without a manifest generate field; books require none",
     )
     parser.add_argument(
         "--budget",
@@ -744,12 +770,12 @@ def _validate_out_dir(entries: list[dict], out_dir: str) -> None:
 
 
 def _evaluate_all(
-    entries: list[dict], runs_dir: str, work_dir: str, diffs_dir: str, generate: str
+    entries: list[dict], modes: list[str], runs_dir: str, work_dir: str, diffs_dir: str
 ) -> tuple[dict, list[dict]]:
     golden = _run_golden()
     entry_results = [
-        _evaluate_entry(entry, index, runs_dir, work_dir, diffs_dir, generate)
-        for index, entry in enumerate(entries, start=1)
+        _evaluate_entry(entry, index, runs_dir, work_dir, diffs_dir, mode)
+        for index, (entry, mode) in enumerate(zip(entries, modes, strict=True), start=1)
     ]
     return golden, entry_results
 
@@ -865,10 +891,7 @@ def main(argv: list[str] | None = None) -> int:
         os.path.abspath(args.manifest) if args.manifest else os.path.abspath(_default_manifest())
     )
     entries, manifest_sha = _load_manifest(manifest_path)
-    if args.generate != "none" and any(entry["kind"] == "book" for entry in entries):
-        raise _errors.ToolError(
-            "error: existing book entries are read-only; use --generate none", 2
-        )
+    modes = _resolve_generate(entries, args.generate)
     try:
         budget_spec = _evalpolicy.budget_spec(args.budget)
     except ValueError as exc:
@@ -884,7 +907,7 @@ def main(argv: list[str] | None = None) -> int:
     )
     for folder in (diffs_dir, runs_dir, work_dir):
         _ensure_dir(folder)
-    golden, entry_results = _evaluate_all(entries, runs_dir, work_dir, diffs_dir, args.generate)
+    golden, entry_results = _evaluate_all(entries, modes, runs_dir, work_dir, diffs_dir)
     budget_report, rollback_report = _evalpolicy.summarize_policy(
         budget_spec, golden, entry_results
     )

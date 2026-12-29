@@ -15,6 +15,7 @@ from collections.abc import Mapping, Sequence
 from ingest import mechanism_dossier
 from ingest.design_choice import _design_choice_paragraph, lock_release_motivation
 from ingest.design_lifecycle import close_lifecycle_notes, lifecycle_and_read_path_notes
+from ingest.languages import _syntax
 from lib import _mdutil
 
 UNDO_CALL_RE = re.compile(r"(?:^|[._])(?:rollback|restore|revert|undo)", re.IGNORECASE)
@@ -455,11 +456,10 @@ def _anchor_line(anchor: object) -> tuple[str, int]:
 
 
 def _first_sentence(text: object) -> str:
-    raw = " ".join(str(text or "").split())
+    raw = _syntax.first_sentence(str(text or ""))
     if not raw:
         return ""
-    match = re.match(r"(.+?[。.!?])(?:\s|$)", raw)
-    return match.group(1) if match else raw
+    return _mdutil.clip_complete(raw, 220)
 
 
 def _is_sync_call(name: object) -> bool:
@@ -724,9 +724,7 @@ def _initialization_match(
     return None
 
 
-def _initialization_branch(
-    analysis: Mapping, choice: str, coordinates: list[str]
-) -> str:
+def _initialization_branch(analysis: Mapping, choice: str, coordinates: list[str]) -> str:
     branches = _rows(analysis, "conditional")
     if not branches:
         return choice

@@ -469,7 +469,22 @@ def _draft_task(
         chapter=str(task.get("file") or ""),
     )
     cleaned, problems = _accept_draft(task, prompt, reply)
-    if not cleaned and _llm_contract.repair_needed(problems):
+    accepted = bool(cleaned)
+    calls.append(
+        {
+            "task": task["kind"],
+            "kind": task["kind"],
+            "stage": "draft",
+            "prompt": task["prompt_kind"],
+            "round": 1,
+            "file": task["file"],
+            "chapter": task["chapter"],
+            "section": task["section"],
+            "accepted": accepted,
+            "problems": problems,
+        }
+    )
+    if not accepted and _llm_contract.repair_needed(problems):
         repair_prompt = _llm_contract.repair_prompt(
             prompt, cleaned or reply, problems, _check_facts(task)
         )
@@ -483,20 +498,21 @@ def _draft_task(
         cleaned, problems = _accept_draft(
             task, repair_prompt, repair_reply, repair_of=_llm_contract.digest(prompt)
         )
-    accepted = bool(cleaned)
-    call = {
-        "task": task["kind"],
-        "kind": task["kind"],
-        "stage": "draft",
-        "prompt": task["prompt_kind"],
-        "round": 1,
-        "file": task["file"],
-        "chapter": task["chapter"],
-        "section": task["section"],
-        "accepted": accepted,
-        "problems": problems,
-    }
-    calls.append(call)
+        accepted = bool(cleaned)
+        calls.append(
+            {
+                "task": task["kind"],
+                "kind": task["kind"],
+                "stage": "repair",
+                "prompt": task["prompt_kind"],
+                "round": 1,
+                "file": task["file"],
+                "chapter": task["chapter"],
+                "section": task["section"],
+                "accepted": accepted,
+                "problems": problems,
+            }
+        )
     text = cleaned or str(task.get("fallback") or "")
     report.update(
         {
@@ -708,9 +724,25 @@ def bounded_review(
     return report, write_report(report)
 
 
-def plan_payload(files: list[str], section_filter: str | None, rounds: int) -> dict:
+def _default_bounds(chapter: str | None) -> tuple[list[str], int | None, int | None]:
+    """Chapter files and task caps: an explicit chapter is exact, the default is bounded."""
+    if chapter:
+        return chapter_files(chapter), None, None
+    return post_generation_files(), POST_TASK_LIMIT, POST_TASKS_PER_CHAPTER
+
+
+def plan_payload(
+    files: list[str],
+    section_filter: str | None,
+    rounds: int,
+    *,
+    max_tasks: int | None = None,
+    max_per_chapter: int | None = None,
+) -> dict:
     """The --dry-run plan: targets and cost bounds, with no model call or write."""
     contexts, tasks = collect_tasks(files, section_filter)
+    if max_tasks is not None or max_per_chapter is not None:
+        tasks = _bounded_tasks(tasks, max_tasks, max_per_chapter)
     return {
         "dry_run": True,
         "chapters": [os.path.basename(path) for path in files],
@@ -792,13 +824,28 @@ def _summary_lines(report: dict, written: str, apply: bool) -> list[str]:
 def main(argv: list[str] | None = None) -> int:
     args = _parser().parse_args(argv)
     rounds = _rounds(args.rounds)
-    files = chapter_files(args.chapter)
+    files, max_tasks, max_per_chapter = _default_bounds(args.chapter)
+    if not files:
+        raise _errors.ToolError("error: no chapter files to work on", 2)
     if args.dry_run:
-        plan = plan_payload(files, args.section, rounds)
+        plan = plan_payload(
+            files,
+            args.section,
+            rounds,
+            max_tasks=max_tasks,
+            max_per_chapter=max_per_chapter,
+        )
         print(json.dumps(plan, ensure_ascii=False, indent=2, sort_keys=True))
         return 0
     try:
-        report = run_rounds(files, args.section, rounds, apply=args.apply)
+        report = run_rounds(
+            files,
+            args.section,
+            rounds,
+            max_tasks=max_tasks,
+            max_per_chapter=max_per_chapter,
+            apply=args.apply,
+        )
     except _llm.LLMError as exc:
         message = f"模型调用失败：{exc}"
         if args.json:

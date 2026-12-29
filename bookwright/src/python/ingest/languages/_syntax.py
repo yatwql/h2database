@@ -246,7 +246,11 @@ def scan(text: str, spec: LexicalSpec = LexicalSpec()) -> tuple[str, list[tuple[
 
 def _directive(body: str) -> bool:
     """Whether a comment line is a tool/build directive rather than documentation."""
-    return body.startswith(("go:", "+build", "line ", "nolint"))
+    # `//line file:line` is a compiler directive; a prose line that merely starts with
+    # the word `line` is documentation and must stay in the doc block.
+    return body.startswith(("go:", "+build", "nolint")) or bool(
+        re.match(r"^line\s+\S+:\d+(?::\d+)?\s*$", body)
+    )
 
 
 def _block_end_line(lines: list[str], start: int) -> int:
@@ -348,16 +352,27 @@ def _rule_word_pos(piece: str, words: Sequence[str]) -> int:
 
 
 def _sentence_spans(text: str) -> list[tuple[int, int]]:
-    """(start, end) spans of sentences, keeping dots inside identifiers intact."""
+    """(start, end) spans of sentences, keeping dots inside identifiers intact.
+
+    Dotted initialisms (`i.e.`, `e.g.`) and dots inside a parenthetical do not end a
+    sentence; cutting there left a rule citation such as `… map[string]any (i.e.` with
+    an unclosed parenthesis in the fact table and prose.
+    """
     spans: list[tuple[int, int]] = []
     start = 0
     for index, char in enumerate(text):
         boundary = char in "。！？" or (
             char in ".!?" and (index + 1 == len(text) or text[index + 1].isspace())
         )
-        if boundary:
-            spans.append((start, index + 1))
-            start = index + 1
+        if not boundary:
+            continue
+        if char in ".!?":
+            if char == "." and _DOTTED_INITIALISM.search(text[: index + 1]):
+                continue
+            if _inside_parenthetical(text[:index]):
+                continue
+        spans.append((start, index + 1))
+        start = index + 1
     if start < len(text) and text[start:].strip():
         spans.append((start, len(text)))
     return spans

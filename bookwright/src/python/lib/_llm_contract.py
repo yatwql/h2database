@@ -1,26 +1,4 @@
-"""The contract a drafted paragraph must satisfy, and the ledger that makes runs auditable.
-
-A model may draft prose for chapter leads and section recaps; it may not add facts. Three
-mechanisms keep that honest:
-
-    contract   `book.toml [llm_tasks]` declares, per task, the length window and whether
-               digits from outside the supplied facts are allowed. A draft that breaks the
-               contract is rejected, and the deterministic text stands in for it.
-    facts      a draft has to carry one reference back from the facts it was given — a
-               symbol or a `file:line` — because a paragraph that cannot be checked
-               against anything is a description, not a finding.
-    ledger     every attempt — accepted or rejected — appends one line to
-               `state/llm-ledger.jsonl` in the book's state with the prompt digest, the
-               response digest,
-               the model and a fingerprint of the resolved configuration. Same inputs give
-               the same digests, so a run can be reproduced or explained later.
-
-Both are configuration-driven: a book with no `[llm_tasks]` table gets the defaults below,
-which are the toolchain's idea of a safe draft, not any particular book's style.
-
-A review is the other half of the same contract: its findings are kept or dropped by where
-`verify_quotes` finds their quote, never by how convincing their reason reads.
-"""
+"""LLM output contract checks: citations, references and repair rules."""
 
 import hashlib
 import json
@@ -556,7 +534,9 @@ def check(task: str, text: str, facts: dict) -> list[str]:
     problems.extend(_fragment_problems(body))
     problems.extend(_claim_problems(body, facts))
     if task == "summary":
-        problems.extend(_prose_rules.summary_tradeoff_problems(body, _allowed_text(facts), CITATION_SPAN_RE))
+        problems.extend(
+            _prose_rules.summary_tradeoff_problems(body, _allowed_text(facts), CITATION_SPAN_RE)
+        )
     if _prose_rules.unclosed_quote(body):
         problems.append("unbalanced quotation marks (truncated quote)")
     for placeholder in _prose_rules.placeholder_fragments(body):
@@ -953,6 +933,7 @@ def record(
     response_digest = digest(response)
     prompt_digest = digest(prompt)
     entry = {
+        "kind": "review" if task.startswith("review") else "draft",
         "task": task,
         "prompt": prompt_digest,
         "response": response_digest,

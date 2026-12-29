@@ -218,8 +218,17 @@ def repair_argument_dots(text: str) -> str:
     A long sentence split at an argument separator leaves `free(tx.meta.txid. tx.db.page)`;
     the comma after `txid` was the only thing separating two arguments. Putting the comma
     back keeps a call expression legal instead of shipping the torn text to the reader.
+    Dotted initialisms such as `(i.e.` and `(e.g.` already end in a period and must not
+    have it rewritten to a comma.
     """
-    return re.sub(r"(\([A-Za-z_][\w.]*|,)[ \t]?\.[ \t]+(?=[A-Za-z_])", r"\1, ", text)
+
+    def replace(match: re.Match[str]) -> str:
+        prefix = match.group(1)
+        if re.fullmatch(r"[A-Za-z]\.[A-Za-z]", prefix.lstrip("(")):
+            return match.group(0)
+        return f"{prefix}, "
+
+    return re.sub(r"(\([A-Za-z_][\w.]*|,)[ \t]?\.[ \t]+(?=[A-Za-z_])", replace, text)
 
 
 def split_sentence_list(text: str, limit: int = SENTENCE_LIMIT) -> list[str]:
