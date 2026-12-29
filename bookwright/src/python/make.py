@@ -203,7 +203,9 @@ def _step_process(cmd: list[str], limit: float) -> subprocess.CompletedProcess:
     orphan keeps burning CPU while the next run is judged slow for a reason nobody can
     see. `lib/_proc.run_in_own_group` is where the group is started and killed.
     """
-    return _proc.run_in_own_group(cmd, timeout=limit, cwd=book_root())
+    env = dict(os.environ)
+    env["BOOK_ROOT"] = book_root()
+    return _proc.run_in_own_group(cmd, timeout=limit, cwd=book_root(), env=env)
 
 
 STEPS: list[Step] = [
