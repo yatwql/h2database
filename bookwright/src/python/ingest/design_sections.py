@@ -493,6 +493,9 @@ def chapter_evidence_for(
     shared_with = _dependency_owner_chapter(chapter_file, packages)
     if ctx.get("cn"):
         evidence["chapter"] = _int(ctx.get("cn"))
+    appendix_refs = ctx.get("appendix_refs")
+    if isinstance(appendix_refs, Mapping):
+        evidence["appendix_refs"] = dict(appendix_refs)
     if shared_with is not None and evidence.get("dependencies"):
         evidence["dependencies_shared_with"] = shared_with
     return evidence

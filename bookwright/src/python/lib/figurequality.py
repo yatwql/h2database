@@ -544,15 +544,22 @@ _HONEST_EMPTY_NOTES = (
 )
 
 
+def _is_layer_diagram(block: str, *, is_flow: bool) -> bool:
+    """Whether the block is a package layers map (including single-package titles)."""
+    return not is_flow and (
+        "模块分层与依赖方向" in block
+        or "模块分层与包依赖关系" in block
+        or "模块分层（依赖方向" in block
+        or "系统地图与协作边界" in block
+        or "单包内部单元与依赖关系" in block
+    )
+
+
 def _diagram_edges_violations(chapter: str, block: str) -> list[dict]:
     out: list[dict] = []
     is_flow = "主路径与条件分支" in block or "条件/失败分支" in block
     is_structure = "核心类型与协作关系" in block or "类型协作" in block
-    is_layers = not is_flow and (
-        "模块分层与依赖方向" in block
-        or "模块分层与包依赖关系" in block
-        or "模块分层（依赖方向" in block
-    )
+    is_layers = _is_layer_diagram(block, is_flow=is_flow)
 
     def add(code: str, message: str) -> None:
         out.append({"code": code, "file": chapter, "message": message})
@@ -601,7 +608,7 @@ def _diagram_edges_violations(chapter: str, block: str) -> list[dict]:
 
 
 def _layer_package_boxes(block: str) -> int:
-    """Count only source-package boxes; skip internal-group and out-of-chapter sections."""
+    """Count only source-package nodes; skip internal-group and out-of-chapter sections."""
     count = 0
     skipped = False
     for raw in block.splitlines():
@@ -609,12 +616,15 @@ def _layer_package_boxes(block: str) -> int:
         if stripped.startswith("内部单元分组（按源码文件）"):
             skipped = True
             continue
-        if skipped and stripped.startswith(("入向依赖（", "章外依赖（")):
-            continue
         if skipped:
             continue
-        if stripped.startswith(("入向依赖（", "章外依赖（")):
+        if stripped.startswith(("入向依赖", "章外依赖")):
             skipped = True
+            continue
+        if raw != raw.lstrip():
+            continue  # indented boxes are file/type cards inside a package node
+        if " · 包 " in stripped:
+            count += 1
             continue
         count += stripped.count("┌")
     return count
@@ -624,11 +634,7 @@ def _diagram_counts_violations(chapter: str, block: str, context: str) -> list[d
     out: list[dict] = []
     is_flow = "主路径与条件分支" in block or "条件/失败分支" in block
     is_structure = "核心类型与协作关系" in block
-    is_layers = not is_flow and (
-        "模块分层与依赖方向" in block
-        or "模块分层与包依赖关系" in block
-        or "模块分层（依赖方向" in block
-    )
+    is_layers = _is_layer_diagram(block, is_flow=is_flow)
     stated = actual = None
     if is_flow:
         match = re.search(r"(\d+)\s*条(?:关键|代表性).*?(?:调用路径|路径)", context)

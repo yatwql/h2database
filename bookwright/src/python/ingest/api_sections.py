@@ -8,7 +8,7 @@ inventory and depend on the renderer only through two callables it passes in.
 
 from __future__ import annotations
 
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 
 from ingest import source_model
 from lib import _config, _mdutil
@@ -283,6 +283,59 @@ def _coord_intro(rows: list[tuple[str, str, str, str]], cap: int) -> str:
     )
 
 
+def appendix_layout(pkgs_sorted: list, facts: Mapping) -> dict:
+    """Rows and subsection numbers of the API appendix, shared by render and pointers."""
+    surface_rows = _surface_rows(pkgs_sorted)
+    rows = _api_rows(pkgs_sorted)
+    coord_rows = _coord_rows(pkgs_sorted)
+    unit_rows = _unit_surface_rows(pkgs_sorted)
+    try:
+        take = int(facts.get("take") or 0)
+    except (TypeError, ValueError):
+        take = 0
+    class_rows = _classification_rows(pkgs_sorted, limit=take)
+    guide = _guide_entries(pkgs_sorted)
+    sub_no = 1
+    class_no = guide_no = coords_no = 0
+    if class_rows:
+        class_no, sub_no = sub_no, sub_no + 1
+    if guide:
+        guide_no, sub_no = sub_no, sub_no + 1
+    if surface_rows or coord_rows or unit_rows:
+        coords_no, sub_no = sub_no, sub_no + 1
+    return {
+        "surface_rows": surface_rows,
+        "rows": rows,
+        "coord_rows": coord_rows,
+        "unit_rows": unit_rows,
+        "class_rows": class_rows,
+        "guide": guide,
+        "class_no": class_no,
+        "guide_no": guide_no,
+        "coords_no": coords_no,
+        "subcount": sub_no - 1,
+    }
+
+
+def prepare_appendix_refs(cn: int, ctx: dict) -> None:
+    """Cache the API appendix layout and the risk-table section references on `ctx`."""
+    layout = appendix_layout(ctx["pkgs_sorted"], ctx["facts"])
+    ctx["_api_layout"] = layout
+    ctx["api_subcount"] = layout["subcount"]
+    api_no = ctx["sections"].get("api_coords")
+    if not api_no:
+        return
+    from risk_sections import fact_subsection_numbers, path_rows  # noqa: PLC0415
+
+    numbers = fact_subsection_numbers(
+        layout["subcount"] + 1, has_paths=bool(path_rows(ctx["pkgs_sorted"]))
+    )
+    ctx["appendix_refs"] = {
+        "failure_table": f"§{cn}.{api_no}.{numbers['failure']} 失败路径表",
+        "invariant_table": f"§{cn}.{api_no}.{numbers['invariant']} 不变量表",
+    }
+
+
 def api_section(
     cn: int,
     ctx: dict,
@@ -306,24 +359,19 @@ def api_section(
     pkgs_sorted = ctx["pkgs_sorted"]
     L: list[str] = []
     L += [f"## {cn}.{number} 关键 API 与源码坐标", ""]
-    surface_rows = _surface_rows(pkgs_sorted)
-    rows = _api_rows(pkgs_sorted)
-    coord_rows = _coord_rows(pkgs_sorted)
-    unit_rows = _unit_surface_rows(pkgs_sorted)
-    try:
-        take = int(facts.get("take") or 0)
-    except (TypeError, ValueError):
-        take = 0
-    class_rows = _classification_rows(pkgs_sorted, limit=take)
-    guide = _guide_entries(pkgs_sorted)
-    sub_no = 1
-    class_no = guide_no = coords_no = 0
-    if class_rows:
-        class_no, sub_no = sub_no, sub_no + 1
-    if guide:
-        guide_no, sub_no = sub_no, sub_no + 1
-    if surface_rows or coord_rows or unit_rows:
-        coords_no, sub_no = sub_no, sub_no + 1
+    layout = ctx.get("_api_layout")
+    if not isinstance(layout, Mapping):
+        layout = appendix_layout(pkgs_sorted, facts)
+    surface_rows = layout["surface_rows"]
+    rows = layout["rows"]
+    coord_rows = layout["coord_rows"]
+    unit_rows = layout["unit_rows"]
+    class_rows = layout["class_rows"]
+    guide = layout["guide"]
+    class_no = layout["class_no"]
+    guide_no = layout["guide_no"]
+    coords_no = layout["coords_no"]
+    sub_no = int(layout["subcount"]) + 1
     coords_ref = f"§{cn}.{number}.{coords_no}" if coords_no else f"§{cn}.{number}"
     if surface_rows:
         start = surface_rows[: min(6, max(1, max_rows))]

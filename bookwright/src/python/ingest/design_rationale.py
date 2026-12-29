@@ -879,11 +879,15 @@ def cross_section_fact_sources(evidence: Mapping) -> dict[str, dict]:
             "section": _chapter_section_ref(evidence, role, sub),
             "coords": _coords_in(paragraph),
         }
+    refs = evidence.get("appendix_refs")
+    appendix = refs if isinstance(refs, Mapping) else {}
     invariants = [row for row in evidence.get("invariants") or [] if isinstance(row, Mapping)]
     if invariants:
         table["invariant"] = {
             "section": _chapter_section_ref(evidence, "design", 1),
-            "table": _chapter_section_ref(evidence, "api_coords", 6),
+            "table": str(
+                appendix.get("invariant_table") or _chapter_section_ref(evidence, "api_coords", 6)
+            ),
             "coords": [str(row.get("anchor") or "") for row in invariants if row.get("anchor")],
             "count": len(invariants),
         }
@@ -891,7 +895,9 @@ def cross_section_fact_sources(evidence: Mapping) -> dict[str, dict]:
     if failures:
         table["failure"] = {
             "section": _chapter_section_ref(evidence, "design", 1),
-            "table": _chapter_section_ref(evidence, "api_coords", 4),
+            "table": str(
+                appendix.get("failure_table") or _chapter_section_ref(evidence, "api_coords", 4)
+            ),
             "coords": [str(row.get("anchor") or "") for row in failures if row.get("anchor")],
             "count": len(failures),
         }

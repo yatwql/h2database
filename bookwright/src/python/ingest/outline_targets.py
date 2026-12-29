@@ -417,12 +417,35 @@ def _declared_owner(owner: str) -> str:
     return parts[-1].lstrip("*&") if parts else ""
 
 
-def _method_declaration(info: Mapping, call: str) -> tuple[str, str, str, str] | None:
+def _python_class_owner(lines: list[str], lineno: int) -> str:
+    """Enclosing Python class of the `def` on 1-based `lineno`, or '' when module-level."""
+    raw = lines[lineno - 1]
+    indent = len(raw) - len(raw.lstrip())
+    if indent == 0:
+        return ""
+    for index in range(lineno - 2, -1, -1):
+        line = lines[index]
+        stripped = line.lstrip()
+        if not stripped or stripped.startswith("#"):
+            continue
+        if len(line) - len(stripped) >= indent:
+            continue
+        match = re.match(r"class\s+([A-Za-z_]\w*)", stripped)
+        if match:
+            return match.group(1)
+        if re.match(r"(?:async\s+)?def\s+", stripped):
+            return ""
+    return ""
+
+
+def _method_declaration(info: Mapping, call: str) -> tuple[str | None, str, str, str] | None:
     """Locate a called method's declaration, canonical owner and complete body.
 
     Standard-library or unresolved receiver expressions (`f.Seek`, `os.OpenFile`) name
     no declaration in the package and are rejected; a receiver alias (`tx.page`) is
-    canonicalised to the declared receiver type (`Tx.page`).
+    canonicalised to the declared receiver type (`Tx.page`). Python declarations take
+    the enclosing class as owner and leave module-level functions unowned, so a helper
+    called from a method is not reported as `Class.helper`.
     """
     method = call.rsplit(".", 1)[-1]
     parts = [part for part in call.split(".") if part]
@@ -439,7 +462,7 @@ def _method_declaration(info: Mapping, call: str) -> tuple[str, str, str, str] |
             stripped = raw.strip()
             if not stripped or re.search(rf"\b{re.escape(method)}\s*\(", raw) is None:
                 continue
-            canonical = ""
+            canonical: str | None
             go = GO_FUNC_DECL_RE.match(raw)
             if go:
                 if go.group(2) != method:
@@ -451,14 +474,28 @@ def _method_declaration(info: Mapping, call: str) -> tuple[str, str, str, str] |
                     canonical = receiver_type
                 elif owner:
                     continue
+                else:
+                    canonical = ""
             else:
                 def_match = DEF_DECL_RE.match(raw)
                 fn_match = FN_DECL_RE.match(raw) if def_match is None else None
-                if def_match is not None or fn_match is not None:
-                    matched = def_match if def_match is not None else fn_match
-                    if matched is None or matched.group(1) != method:
+                if def_match is not None:
+                    if def_match.group(1) != method:
                         continue
-                    canonical = owner
+                    decl_owner = _python_class_owner(lines, lineno)
+                    if decl_owner:
+                        if not owner:
+                            continue
+                        canonical = decl_owner
+                    else:
+                        stem = os.path.splitext(os.path.basename(rel))[0]
+                        if owner and owner != stem:
+                            continue
+                        canonical = ""
+                elif fn_match is not None:
+                    if fn_match.group(1) != method:
+                        continue
+                    canonical = owner or None
                 else:
                     if CONTROL_LINE_RE.match(raw) or not stripped.endswith("{"):
                         continue
@@ -469,7 +506,7 @@ def _method_declaration(info: Mapping, call: str) -> tuple[str, str, str, str] |
                     declaration = C_METHOD_DECL_RE.match(raw)
                     if declaration is None or declaration.group(1) != method:
                         continue
-                    canonical = owner
+                    canonical = owner or None
             try:
                 body = _excerpt.complete_text(rel, lineno)
             except (OSError, ValueError):
@@ -479,8 +516,10 @@ def _method_declaration(info: Mapping, call: str) -> tuple[str, str, str, str] |
     return None
 
 
-def _callee_row(target: dict, canonical_owner: str, method: str, anchor: str, body: str) -> dict:
-    owner = canonical_owner or str(target.get("owner") or "")
+def _callee_row(
+    target: dict, canonical_owner: str | None, method: str, anchor: str, body: str
+) -> dict:
+    owner = str(target.get("owner") or "") if canonical_owner is None else canonical_owner
     symbol = f"{owner}.{method}" if owner else method
     return {
         "package": str(target.get("package") or ""),

@@ -19,7 +19,7 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from api_sections import api_section
+from api_sections import api_section, prepare_appendix_refs
 from chapter_sections import (
     _aspect_sections as _aspect_sections,
 )
@@ -332,6 +332,7 @@ def _sections(
             reference_brief.section_order(include_book_overview=_has_overview(ctx))
         )
     }
+    prepare_appendix_refs(cn, ctx)
     out: list[str] = []
     number = _narrative_sections(cn, ctx, out)
     number = _appendix_sections(cn, packages, ctx, out, number)
@@ -358,6 +359,7 @@ def _mechanism_overview_sections(cn: int, ctx: dict, number: int) -> list[str]:
         str(ctx.get("chapter_title") or ""),
         brief,
         max_mechanisms=int(_generation().get("max_mechanism_overviews", 3)),
+        appendix_refs=ctx.get("appendix_refs"),
     )
     fallback = "\n\n".join(paragraphs)
     drafted = prose(

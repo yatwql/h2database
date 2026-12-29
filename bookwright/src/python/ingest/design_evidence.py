@@ -205,13 +205,14 @@ def _source_notes(
         rel = _norm_rel(anchor.rpartition(":")[0])
         if selected_files is not None and _path_in_files(rel, selected_files):
             continue
-        key_anchor = (f"{owner}.{method}", anchor)
+        symbol = f"{owner}.{method}" if owner else method
+        key_anchor = (symbol, anchor)
         if key_anchor in seen_notes:
             continue
         seen_notes.add(key_anchor)
         notes.append(
             {
-                "call": f"{owner}.{method}",
+                "call": symbol,
                 "anchor": anchor,
                 "body": body,
                 "body_analysis": mechanism_dossier.analyze_body(

@@ -371,6 +371,15 @@ def _invariant_block(
     ]
 
 
+def fact_subsection_numbers(start: int, *, has_paths: bool) -> dict[str, int]:
+    """Numbers of the failure, optional path and invariant tables under the API appendix."""
+    return {
+        "failure": start,
+        "path": start + 1 if has_paths else 0,
+        "invariant": start + 1 + (1 if has_paths else 0),
+    }
+
+
 def risk_sections(
     cn: int,
     ctx: dict,
@@ -390,10 +399,12 @@ def risk_sections(
     records no comment invariants. `parent` is the API appendix section number in the
     mechanism-first skeleton; `start` follows the subsections that appendix emitted.
     """
-    lines = _failure_block(cn, ctx, cap, table, mark, parent, start)
-    path_lines, invariant_no = _path_block(
-        cn, ctx, cap, table, mark, parent, start + 1, evidence=evidence
-    )
-    lines += path_lines
-    lines += _invariant_block(cn, ctx, cap, table, mark, parent, invariant_no)
+    numbers = fact_subsection_numbers(start, has_paths=bool(path_rows(ctx["pkgs_sorted"])))
+    lines = _failure_block(cn, ctx, cap, table, mark, parent, numbers["failure"])
+    if numbers["path"]:
+        path_lines, _ = _path_block(
+            cn, ctx, cap, table, mark, parent, numbers["path"], evidence=evidence
+        )
+        lines += path_lines
+    lines += _invariant_block(cn, ctx, cap, table, mark, parent, numbers["invariant"])
     return lines

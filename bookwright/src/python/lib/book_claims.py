@@ -387,7 +387,7 @@ def _check_public_prose(
         return
     names = sorted(units, key=len, reverse=True)
     patterns = {
-        name: re.compile(rf"(?<![A-Za-z0-9_.@]){re.escape(name)}(?![A-Za-z0-9_.@])")
+        name: re.compile(rf"(?<![A-Za-z0-9_.@/\\]){re.escape(name)}(?![A-Za-z0-9_.@/\\])")
         for name in names
     }
 
@@ -914,7 +914,9 @@ def _check_diagram_claims(
                     tokens = IDENT_RE.findall(line[: match.start()])
                     if not tokens:
                         continue
-                    _check_call_site_tokens(tokens, rel, lineno, lines, chapter, violations)
+                    # Wrapped branch details can list many calls before the anchor; the
+                    # symbol meant for this coordinate is the token right before it.
+                    _check_call_site_tokens(tokens[-1:], rel, lineno, lines, chapter, violations)
                     continue
                 if edge_line:
                     continue

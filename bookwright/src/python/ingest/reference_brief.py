@@ -867,11 +867,23 @@ def _overview_flows(
     return "源码清单记录的关键调用路径包括 " + "；".join(bits) + "。"
 
 
-def _overview_risks(risks: list[dict], chapter: int = 0) -> str:
+def _overview_risk_table(
+    appendix_refs: Mapping | None, key: str, chapter: int, fallback: str
+) -> str:
+    if isinstance(appendix_refs, Mapping):
+        value = str(appendix_refs.get(key) or "")
+        if value:
+            return value
+    return f"{section_ref('api_coords', chapter)} {fallback}" if chapter else fallback
+
+
+def _overview_risks(
+    risks: list[dict], chapter: int = 0, appendix_refs: Mapping | None = None
+) -> str:
     inv_rows = [row for row in risks if row.get("kind") == "invariant"]
     fail_rows = [row for row in risks if row.get("kind") == "failure"]
-    inv_table = f"{section_ref('api_coords', chapter)}.6 不变量表" if chapter else "不变量表"
-    fail_table = f"{section_ref('api_coords', chapter)}.4 失败路径表" if chapter else "失败路径表"
+    inv_table = _overview_risk_table(appendix_refs, "invariant_table", chapter, "不变量表")
+    fail_table = _overview_risk_table(appendix_refs, "failure_table", chapter, "失败路径表")
     risk_bits: list[str] = []
     if inv_rows:
         risk_bits.append(
@@ -894,6 +906,7 @@ def format_overview(
     brief: Mapping,
     *,
     max_mechanisms: int = DEFAULT_MAX_MECHANISMS,
+    appendix_refs: Mapping | None = None,
 ) -> list[str]:
     """Mechanism-first lead-in paragraphs for one chapter, with symbols and coordinates."""
     domains = brief.get("domains") or []
@@ -912,7 +925,7 @@ def format_overview(
         "分支指条件头与失败分支；落点指路径终点。",
         _overview_flows(brief, mechanisms, max_mechanisms, cn),
     ]
-    paragraphs.append(_overview_risks(brief.get("risks") or [], cn))
+    paragraphs.append(_overview_risks(brief.get("risks") or [], cn, appendix_refs=appendix_refs))
     return paragraphs
 
 
