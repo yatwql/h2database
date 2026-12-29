@@ -9,6 +9,7 @@
 
 ## [0.10-dev]
 
+- **rf-511 句切分修复**：保留标签前缀后的条件从句与承接从句，不再把长句在逗号处切成残片。
 - **M1 统一离线评估入口**：新增 `core/book_eval.py`，按固定语料 manifest 两次确定性运行并比对 metrics/gates，校验语言黄金夹具与 LLM 用量零变化，报告落盘 `data/tmp/eval/`；固定语料 BoltDB + Caddy 两次一致（`outcome=ok`），source 条目使用隔离容器树，语言黄金夹具与 LLM 用量零变化校验通过。
 - **rf-476 可读性单根因（rf-510）**：消除跨节重复指针句与模板残句，replay3 离线回测通过 book_quality/book_proxy 与 12/12 门禁。
 - **生成器确定性回归修复**：Java 注释不变量坐标锚到规则词行；合并章节文件路径总数统一按 outline 章节口径；
