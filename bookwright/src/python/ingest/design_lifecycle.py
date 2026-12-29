@@ -338,9 +338,16 @@ def lifecycle_and_read_path_notes(evidence: Mapping) -> list[str]:
     # 2) The dirty-page cache and the read path that checks it before map/mmap access.
     cache_field: tuple[str, Mapping] | None = None
     for field_name, field in fields:
-        if "map" in str(field.get("type") or "").lower():
-            cache_field = (field_name, field)
-            break
+        declared = str(field.get("type") or "").lower()
+        if "map" not in declared and "[]" not in declared:
+            continue
+        semantics = " ".join(
+            (field_name, str(field.get("type") or ""), str(field.get("comment") or ""))
+        ).lower()
+        if not any(token in semantics for token in ("dirty", "page", "脏", "页")):
+            continue
+        cache_field = (field_name, field)
+        break
     if cache_field is not None:
         field_name, field = cache_field
         writes: list[str] = []
@@ -384,7 +391,11 @@ def lifecycle_and_read_path_notes(evidence: Mapping) -> list[str]:
             break
         anchor = str(field.get("anchor") or "")
         where = f"（`{anchor}`）" if anchor else ""
-        parts = [f"脏页缓存：字段 `{field_name}`{where} 记录本事务分配过的页"]
+        declared = str(field.get("type") or "").strip()
+        comment = " ".join(str(field.get("comment") or "").split())
+        duty = comment or "记录本事务分配过的页"
+        type_note = f"（`{declared}`）" if declared else ""
+        parts = [f"脏页缓存：字段 `{field_name}`{where}{type_note}{duty}"]
         if writes:
             parts.append("，".join(writes[:3]))
         sentence = "；".join(parts) + "。" + read_path

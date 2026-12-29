@@ -33,28 +33,6 @@ def _body_anchor_line(anchor: object, body: object, pattern: str) -> str:
     return ""
 
 
-def _comment_claims_first_only(note: str) -> bool:
-    text = " ".join(str(note or "").split())
-    return bool(re.search(r"\bonly\s+the\s+first\b[^.]*\b(?:error|failure)", text, re.I))
-
-
-def _collects_all_errors(body: str) -> bool:
-    source = str(body or "")
-    return bool(
-        re.search(r"\bappend\s*\([^)]*errs?\b", source)
-        and re.search(r"\b(?:Join|join)\s*\(", source)
-    )
-
-
-def _span_anchor(start: str, end: str) -> str:
-    rel_s, sep_s, line_s = str(start or "").rpartition(":")
-    rel_e, sep_e, line_e = str(end or "").rpartition(":")
-    if sep_s and sep_e and rel_s == rel_e and line_s.isdigit() and line_e.isdigit():
-        if line_s != line_e:
-            return f"`{rel_s}:{line_s}-{line_e}`"
-    return f"`{end}`" if end else ""
-
-
 def _write_meta_rows(analysis: Mapping) -> tuple[list[Mapping], list[Mapping], str]:
     main = [
         row
@@ -416,12 +394,10 @@ def _consumer_contract(consumers: Sequence[Mapping], short: str) -> str:
                     break
             note = " ".join(str(row.get("note") or "").split())
             panic_anchor = ""
-            panic_text = ""
             for error in _rows(analysis, "errors"):
                 text = str(error.get("text") or "")
                 if "panic" in text.lower():
                     panic_anchor = str(error.get("anchor") or "")
-                    panic_text = " ".join(text.split())
                     break
             if not body or "<-" not in body:
                 continue
@@ -429,31 +405,12 @@ def _consumer_contract(consumers: Sequence[Mapping], short: str) -> str:
             cond_text = ""
             if condition:
                 cond_text = f"条件 `{condition}`" + (f"（`{cond_anchor}`）" if cond_anchor else "") + " 成立时"
-            contradiction = bool(
-                note and _comment_claims_first_only(note) and _collects_all_errors(body)
+            tail = (
+                f"有错时 panic 终止提交（`{panic_anchor}`）"
+                if panic_anchor
+                else "有错时终止提交"
             )
-            if contradiction:
-                tail = "有错时 panic 终止提交"
-                collect_anchor = _body_anchor_line(
-                    consumer.get("anchor") or consumer.get("entry_anchor"), body, r"\bappend\s*\("
-                )
-                span = (
-                    _span_anchor(collect_anchor, panic_anchor)
-                    if collect_anchor
-                    else f"`{panic_anchor}`"
-                )
-                detail = f"`{panic_text}`" if panic_text else "panic"
-                note_text = (
-                    f"；注释称只报告首个错误，但实际实现（{span}）收集全部错误并拼接后 "
-                    f"{detail}，注释与实际实现不一致，以代码为准"
-                )
-            else:
-                tail = (
-                    f"有错时 panic 终止提交（`{panic_anchor}`）"
-                    if panic_anchor
-                    else "有错时终止提交"
-                )
-                note_text = f"；注释写明「{note}」" if note else ""
+            note_text = f"；注释写明「{note}」" if note else ""
             return (
                 f"`{entry}` 在{cond_text}从该 channel 逐条读取错误直到 channel 关闭，并在{tail}"
                 + note_text
