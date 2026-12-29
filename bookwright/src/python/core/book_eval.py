@@ -17,6 +17,7 @@ per-entry consistency and the full report are written under ``data/tmp/eval/`` (
 Usage:
   python core/book_eval.py
   python core/book_eval.py --manifest <manifest.json> --out-dir <dir>
+  python core/book_eval.py --budget <budget.json>
   python core/book_eval.py --json
 
 Exit codes: 0 every entry consistent and all checks passed, 1 report written with
@@ -36,7 +37,7 @@ import time
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from lib import _config, _errors, _fsutil
+from lib import _config, _errors, _evalpolicy, _fsutil
 from lib._version import TOOL_VERSION
 
 PY_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -580,9 +581,7 @@ def _write_diff(
     return diff_path
 
 
-def _projection_difference(
-    run1: dict, run2: dict, exit_consistent: bool
-) -> tuple[bool, list]:
+def _projection_difference(run1: dict, run2: dict, exit_consistent: bool) -> tuple[bool, list]:
     projection1 = run1["projection"]
     projection2 = run2["projection"]
     if projection1 is not None and projection2 is not None:
@@ -617,6 +616,11 @@ def _evaluate_entry(
     hashes1 = _run_hashes(run1)
     hashes2 = _run_hashes(run2)
     llm = _llm_check(entry, before, after, run1, run2)
+    signals1 = _evalpolicy.run_signals(run1)
+    signals2 = _evalpolicy.run_signals(run2)
+    rollback = _evalpolicy.entry_rollback(
+        run1, run2, signals1, signals2, consistent, differences, llm["unchanged"]
+    )
     errors = [f"run {item['run']}: {item['error']}" for item in (run1, run2) if item["error"]]
     diff_path = _write_diff(
         entry, index, diffs_dir, consistent, run1, run2, hashes1, hashes2, differences, errors
@@ -647,6 +651,12 @@ def _evaluate_entry(
         "diff_count": len(differences),
         "llm_usage_unchanged": llm["unchanged"],
         "llm_usage": llm,
+        "usage": {
+            "run1": signals1["usage"],
+            "run2": signals2["usage"],
+            "book": signals1["book"],
+        },
+        "rollback": rollback,
         "errors": errors,
         "runs": runs,
     }
@@ -679,6 +689,12 @@ def _print_summary(report: dict) -> None:
         print(f"  - {entry['id']}: {state} · diff {entry['diff_path']}")
     for failure in report["failures"][:8]:
         print(f"  ! {failure}")
+    rollback = report.get("rollback") or {}
+    if rollback.get("required"):
+        print(f"  ! 回滚条件触发：{', '.join(rollback.get('triggered') or [])}")
+    budget = report.get("budget") or {}
+    if not budget.get("ok", True):
+        print("  ! 每轮预算超限")
     print(f"  报告：{report['report_path']}")
 
 
@@ -703,6 +719,11 @@ def _parser() -> argparse.ArgumentParser:
         choices=("none", "deterministic"),
         default="none",
         help="benchmark generation mode; existing book entries require none",
+    )
+    parser.add_argument(
+        "--budget",
+        default="",
+        help="budget JSON for per-round ceilings (default: llm_settings.json budget)",
     )
     parser.add_argument("--json", action="store_true", help="print the full report as JSON")
     return parser
@@ -730,7 +751,7 @@ def _evaluate_all(
 
 
 def _collect_checks(
-    golden: dict, entry_results: list[dict]
+    golden: dict, entry_results: list[dict], budget_report: dict
 ) -> tuple[list[str], bool, int, str]:
     failures: list[str] = []
     if not golden["ok"]:
@@ -745,6 +766,8 @@ def _collect_checks(
             )
         if not entry["llm_usage_unchanged"]:
             failures.append(f"entry {entry['id']}: LLM usage changed during evaluation")
+    for problem in budget_report["problems"]:
+        failures.append(f"budget: {problem}")
     llm_unchanged = all(entry["llm_usage_unchanged"] for entry in entry_results)
     consistent_count = sum(1 for entry in entry_results if entry["consistent"])
     return failures, llm_unchanged, consistent_count, ("ok" if not failures else "failed")
@@ -763,6 +786,9 @@ def _build_report(
     llm_unchanged: bool,
     consistent_count: int,
     outcome: str,
+    budget_spec: dict,
+    budget_report: dict,
+    rollback_report: dict,
     started: float,
 ) -> dict:
     return {
@@ -783,11 +809,18 @@ def _build_report(
             "generate": args.generate,
             "comparison": list(PROJECTION_KEYS),
             "excluded": sorted(TIMING_KEYS | {"temp_root"}),
+            "budget": budget_spec,
+            "rollback_conditions": [
+                {"id": name, "rule": rule, "evaluated": evaluated}
+                for name, rule, evaluated in _evalpolicy.ROLLBACK_CONDITIONS
+            ],
         },
         "checks": {
             "language_golden": golden,
             "llm_usage": {"unchanged": llm_unchanged},
         },
+        "budget": budget_report,
+        "rollback": rollback_report,
         "entries": entry_results,
         "summary": {
             "total": len(entry_results),
@@ -795,6 +828,8 @@ def _build_report(
             "inconsistent": len(entry_results) - consistent_count,
             "language_golden_ok": golden["ok"],
             "llm_usage_unchanged": llm_unchanged,
+            "budget_ok": budget_report["ok"],
+            "rollback_required": rollback_report["required"],
         },
         "failures": failures,
         "outcome": outcome,
@@ -813,6 +848,10 @@ def main(argv: list[str] | None = None) -> int:
         raise _errors.ToolError(
             "error: existing book entries are read-only; use --generate none", 2
         )
+    try:
+        budget_spec = _evalpolicy.budget_spec(args.budget)
+    except ValueError as exc:
+        raise _errors.ToolError(f"error: budget: {exc}", 2) from exc
     out_dir = os.path.abspath(args.out_dir) if args.out_dir else _default_out_dir()
     _validate_out_dir(entries, out_dir)
     _ensure_dir(out_dir)
@@ -825,10 +864,29 @@ def main(argv: list[str] | None = None) -> int:
     for folder in (diffs_dir, runs_dir, work_dir):
         _ensure_dir(folder)
     golden, entry_results = _evaluate_all(entries, runs_dir, work_dir, diffs_dir, args.generate)
-    failures, llm_unchanged, consistent_count, outcome = _collect_checks(golden, entry_results)
+    budget_report, rollback_report = _evalpolicy.summarize_policy(
+        budget_spec, golden, entry_results
+    )
+    failures, llm_unchanged, consistent_count, outcome = _collect_checks(
+        golden, entry_results, budget_report
+    )
     report = _build_report(
-        args, manifest_path, manifest_sha, entries, out_dir, report_path,
-        golden, entry_results, failures, llm_unchanged, consistent_count, outcome, started,
+        args,
+        manifest_path,
+        manifest_sha,
+        entries,
+        out_dir,
+        report_path,
+        golden,
+        entry_results,
+        failures,
+        llm_unchanged,
+        consistent_count,
+        outcome,
+        budget_spec,
+        budget_report,
+        rollback_report,
+        started,
     )
     _fsutil.write_text(report_path, json.dumps(report, ensure_ascii=False, indent=2) + "\n")
     if args.json:
@@ -836,6 +894,7 @@ def main(argv: list[str] | None = None) -> int:
     else:
         _print_summary(report)
     return 0 if outcome == "ok" else 1
+
 
 if __name__ == "__main__":
     sys.exit(_errors.run(main, sys.argv[1:]))
