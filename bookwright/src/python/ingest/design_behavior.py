@@ -52,6 +52,18 @@ def _behavior_entry_text(record: Mapping) -> str:
     return f"`{record['name']}`（`{record['coord']}`）：" + "，".join(facts)
 
 
+def _behavior_lead(owner: str, core_entry: str, count: int) -> str:
+    """Lead-in for the non-core public entries; name the core entry so counts close."""
+    if core_entry:
+        total = count + 1
+        core = f"{owner}.{core_entry}" if owner else core_entry
+        return (
+            f"公开入口行为 {count} 个（`{owner}` 共 {total} 个公开入口，"
+            f"核心入口 `{core}` 已在机制流程与事实表展开，不再重复列举）："
+        )
+    return f"公开入口行为 {count} 个："
+
+
 def entry_behavior_paragraph(unit: Mapping, info: Mapping | None = None) -> str:
     from ingest import design_walkthrough as _w
 
@@ -101,7 +113,7 @@ def entry_behavior_paragraph(unit: Mapping, info: Mapping | None = None) -> str:
         entries.append(_behavior_entry_text(record))
     if not entries:
         return ""
-    return f"公开入口行为 {len(entries)} 个：" + "。".join(entries) + "。"
+    return _behavior_lead(owner, str(core_entry or ""), len(entries)) + "。".join(entries) + "。"
 
 
 _FIELD_BATCH_MIN = 6
