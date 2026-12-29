@@ -781,11 +781,11 @@ class BatchSuccessTest(ControlledBase):
 
         root = _fixture.TOOLCHAIN_ROOT
         quality = open(
-            os.path.join(root, "docs", "plan", "review-quality-loop", "plan.md"),
+            os.path.join(root, "docs", "archive", "v0.10", "review-quality-loop", "plan.md"),
             encoding="utf-8",
         ).read()
         cost = open(
-            os.path.join(root, "docs", "plan", "cost-scale", "plan.md"),
+            os.path.join(root, "docs", "archive", "v0.10", "cost-scale", "plan.md"),
             encoding="utf-8",
         ).read()
         for phrase in ("≥80/100", "无维度 <2", "架构/覆盖/样板均 ≥3", "当前基线", "acceptance"):
