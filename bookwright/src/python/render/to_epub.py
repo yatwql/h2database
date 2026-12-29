@@ -11,10 +11,10 @@ with proper TOC, ASCII-fence preservation, and chapter splitting; we
 just hand it the merged Markdown plus a metadata
 block and a small CSS sheet for typography.
 
-Output: ``bookwright/<merged_name>.epub``
+Output: ``books/<书标识>/dist/<merged_name>.epub``
 
 Usage:
-    python bookwright/tools/to_epub.py
+    python bookwright/src/python/render/to_epub.py
 
 Requires pandoc (https://pandoc.org/installing.html). Pandoc is *not*
 required for any other step in the pipeline; this script is purely an
@@ -63,7 +63,7 @@ if not pandoc:
         "             (or)  choco install pandoc\n"
         "  macOS   :  brew install pandoc\n"
         "  Debian  :  sudo apt install pandoc\n"
-        "Then re-run:  python bookwright/tools/to_epub.py"
+        "Then re-run:  python bookwright/src/python/render/to_epub.py"
     )
 print(f"=== Step 0: pandoc detected at {pandoc} ===")
 try:

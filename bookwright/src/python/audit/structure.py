@@ -16,9 +16,9 @@ Gate levels:
 Default: ``--gate-level p2`` runs every section (matches v5.x behaviour).
 
 Usage:
-    python bookwright/tools/structure.py                  # all (p0+p1+p2)
-    python bookwright/tools/structure.py --gate-level p1  # p0+p1
-    python bookwright/tools/structure.py --gate-level p0  # p0 only
+    python bookwright/src/python/audit/structure.py                  # all (p0+p1+p2)
+    python bookwright/src/python/audit/structure.py --gate-level p1  # p0+p1
+    python bookwright/src/python/audit/structure.py --gate-level p0  # p0 only
 """
 
 import os as _os

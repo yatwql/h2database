@@ -154,7 +154,7 @@ SCREENS: dict[str, list[tuple[str, str, str]]] = {
     "config": [
         ("1", "status", "查看书籍、配置与 LLM 状态"),
         ("2", "llm-ask", "向 LLM 提一个问题（计入用量）"),
-        ("3", OPEN_PREFIX + SETTINGS_SCREEN, "修改配置项（书名、目录、日志级别）"),
+        ("3", OPEN_PREFIX + SETTINGS_SCREEN, "修改配置项（书名、版本、目录、语言、日志、LLM 开关）"),
         ("4", OPEN_PREFIX + PROVIDERS_SCREEN, "LLM provider：先用哪一家"),
         ("5", "doctor", "检查依赖与环境"),
         ("6", "sync-templates", "同步模板与默认配置（补齐缺失项）"),
@@ -239,7 +239,7 @@ DEFAULT_YES_ACTIONS = frozenset({"build", "deliver", "deliver-all", "print"})
 # a confirmation and a progress line have to say exactly which artifacts are about to
 # be replaced, otherwise "重建产物" leaves the user guessing what will change.
 ARTIFACTS: dict[str, str] = {
-    "analyze": "手稿（data/manuscript 的章节骨架）",
+    "analyze": "手稿（本书 manuscript 的章节骨架）",
     "analyze-llm": "手稿（导读/小结的措辞）",
     "replan-chapters": "手稿（章节映射与全文骨架）",
     "analyze-refresh": "手稿里的事实块（包表、类型表、源码坐标）",

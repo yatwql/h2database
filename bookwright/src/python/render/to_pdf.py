@@ -17,9 +17,9 @@ Requirements:
     python3 -m playwright install chromium
 
 Usage:
-    python bookwright/tools/to_pdf.py
+    python bookwright/src/python/render/to_pdf.py
 
-Output: bookwright/<merged_name>.pdf
+Output: books/<书标识>/dist/<merged_name>.pdf
 """
 
 import os as _os

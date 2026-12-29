@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Clone the configured source repository into ``data/srcref/``.
+"""Clone the configured source repository into the book's ``srcref`` directory.
 
 A book may point ``[sources].repo`` at a git URL instead of a local tree. This tool
 fetches that repository once and keeps it under the book's own ``srcref`` directory,
@@ -60,7 +60,7 @@ def run(command: list[str], dry_run: bool) -> int:
 
 def main(argv: list[str] | None = None) -> int:
     _fsutil.pin_stdout_utf8()
-    parser = argparse.ArgumentParser(description="把 [sources].repo 克隆到 data/srcref/")
+    parser = argparse.ArgumentParser(description="把 [sources].repo 克隆到本书的 srcref 目录")
     parser.add_argument("--repo", default="", help="git URL（缺省取 book.toml [sources].repo）")
     parser.add_argument("--ref", default="", help="分支 / 标签 / 提交（缺省取 [sources].ref）")
     parser.add_argument("--dir", default="", help="克隆目标目录（缺省按仓库名推导）")

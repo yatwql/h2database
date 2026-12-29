@@ -11,7 +11,7 @@ reports per candidate: the file it resolves to, whether it is embeddable, and wh
 characters it cannot draw.
 
 Usage:
-    python audit/font_coverage.py [--dir data/manuscript] [--family NAME ...]
+    python audit/font_coverage.py [--dir <手稿目录>] [--family NAME ...]
 """
 
 from __future__ import annotations
@@ -66,16 +66,16 @@ def coverage(font_path: str, counts: collections.Counter) -> tuple[int, list[str
 
 def main(argv: list[str]) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--dir", default=None, help="手稿目录，默认取书根下的 data/manuscript")
+    parser.add_argument("--dir", default=None, help="手稿目录，默认取本书配置的 manuscript 目录")
     parser.add_argument("--json", action="store_true", help="输出 JSON 供工具消费")
     parser.add_argument("--family", action="append", dest="families")
     args = parser.parse_args(argv[1:])
 
     families = args.families or fonts.default_sans()
-    root = args.dir or os.path.join(_config.resolve_book_root(), "data", "manuscript")
+    root = args.dir or _config.MANUSCRIPT_DIR
     counts = manuscript_chars(root)
     if not counts:
-        print(f"{args.dir} 下没有可读手稿")
+        print(f"{root} 下没有可读手稿")
         return 1
     print(f"手稿字符集 {len(counts)} 个不同字符（{sum(counts.values())} 次出现）")
 

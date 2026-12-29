@@ -310,7 +310,7 @@ def update_baseline(
     info = provenance()
     if info["dirty"]:
         print(
-            "拒绝记账：data/manuscript 有未提交的改动。先提交手稿，再记基线——"
+            "拒绝记账：手稿有未提交的改动。先提交手稿，再记基线——"
             "基线必须指向一个可回溯的提交。",
             file=sys.stderr,
         )

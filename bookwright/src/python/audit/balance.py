@@ -20,9 +20,9 @@ Modes:
   --json             Emit machine-readable JSON to stdout (no markdown).
 
 Usage examples:
-  python bookwright/tools/balance.py
-  python bookwright/tools/balance.py --baseline bookwright/docs/managements/baseline-v5.0.json
-  python bookwright/tools/balance.py --diff bookwright/docs/managements/baseline-v5.0.json
+  python bookwright/src/python/audit/balance.py
+  python bookwright/src/python/audit/balance.py --baseline data/tmp/balance-baseline.json
+  python bookwright/src/python/audit/balance.py --diff data/tmp/balance-baseline.json
 """
 
 from __future__ import annotations
