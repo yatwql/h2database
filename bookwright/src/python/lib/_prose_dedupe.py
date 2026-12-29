@@ -25,7 +25,7 @@ NUMBERED_ITEM_RE = re.compile(r"^\s*\d+\.\s")
 MISREADING_RE = re.compile(r"^\s*(?:[-*]\s+\*\*误区\*\*|\*\*为什么\*\*)")
 # Glossary term bullets are structural definitions: two different terms may share a
 # numeric clause, and dropping the tail of one would also drop its glossary link.
-TERM_LINE_RE = re.compile(r"^\s*[-*+]\s+\*\*(?!误区\*\*)[^*]+\*\*（第\d+章）：")
+TERM_LINE_RE = _prose_format.TERM_LINE_RE
 # Sentences that carry navigation or evidence are always kept: dropping the later copy
 # could remove a chapter's only cross-reference or a gate-checked source coordinate.
 CROSS_REF_RE = re.compile(r"第\d+章|详见|§\d+")
@@ -33,11 +33,11 @@ MIN_KEY_CHARS = 21
 # Align whole-line dedupe with the book-quality reader that flags repeated template lines.
 LINE_MIN_CHARS = 16
 TEMPLATE_CLAUSE_MIN_CHARS = 16
-QUOTE_SPAN_RE = re.compile(r"「[^」\n]+」|“[^”\n]+”|『[^』\n]+』")
+QUOTE_SPAN_RE = _sentences.QUOTE_SPAN_RE
 
 
 def _split_clauses_outside_spans(text: str) -> list[str]:
-    """Split at sentence punctuation outside inline-code spans.
+    """Split at sentence punctuation outside inline-code and quoted spans.
 
     Latin `!` and `?` close a clause only when they are attached to a word and whitespace
     or the end follows; a spaced or operator `!` (`tx.pages != nil`, `在 ! tx.writable`)
@@ -45,6 +45,7 @@ def _split_clauses_outside_spans(text: str) -> list[str]:
     and `= nil 时从 tx.pages 取页。`.
     """
     masked = _mdutil.INLINE_CODE_RE.sub(lambda m: "＃" * len(m.group(0)), text)
+    masked = _sentences.QUOTE_SPAN_RE.sub(lambda m: "＃" * len(m.group(0)), masked)
     endings = set(_mdutil._conf().sentence_endings())
     latin = set(".!?")
     parts: list[str] = []

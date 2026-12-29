@@ -68,6 +68,7 @@ SPAN_RES = (
 )
 LIST_MARK_RE = re.compile(r"^\s*(?:[-*+]|\d+[.)])\s+")
 LIST_PREFIX_RE = re.compile(r"^(\s*(?:[-*+]|\d+[.)])\s+)(.*)$")
+TERM_LINE_RE = re.compile(r"^\s*[-*+]\s+\*\*(?!误区\*\*)[^*]+\*\*（第\d+章）：")
 QUOTE_PREFIX_RE = re.compile(r"^(\s*>\s?)(.*)$")
 VISIBLE_WORD_RE = re.compile(r"[A-Za-z\u4e00-\u9fff]")
 
@@ -317,6 +318,8 @@ def wrap_line(line: str, width: int = WRAP_WIDTH) -> list[str]:
     ) and not line.lstrip().startswith(">"):
         return [line]
     if _mdutil.figure_shapes()["caption"].match(line.strip()):
+        return [line]
+    if TERM_LINE_RE.match(line) and len(line) <= HARD_WRAP_WIDTH:
         return [line]
     list_match = LIST_PREFIX_RE.match(line)
     if list_match:

@@ -19,9 +19,10 @@ import re
 
 from lib import _mdutil
 
-# A `「…」` quoted source fact is one unit: punctuation inside it is the source's, not
-# the book's sentence boundary, so splitters and dedupe keep the span intact.
-QUOTE_SPAN_RE = re.compile(r"「[^」\n]*」")
+# A `「…」`, `『…』` or `“…”` quoted source fact is one unit: punctuation inside it is
+# the source's, not the book's sentence boundary, so splitters and dedupe keep the span
+# intact.
+QUOTE_SPAN_RE = re.compile(r"「[^」\n]*」|『[^』\n]*』|“[^”\n]*”")
 
 
 def sentence_split_re() -> re.Pattern[str]:

@@ -117,6 +117,27 @@ class ProseFormatTest(unittest.TestCase):
         self.assertTrue(wrapped[0].startswith("- "))
         self.assertTrue(all(piece.startswith("  ") for piece in wrapped[1:]))
 
+    def test_curly_quoted_source_sentence_is_not_split_or_wrapped(self):
+        text = (
+            "只读观测：限制与分支：`Begin`（`db.go:442-460`）：“Transactions should not be dependent on one another. "
+            "Opening a read transaction and a write transaction in the same goroutine can cause the "
+            "writer to deadlock.”；分支 条件 `writable` 时返回 `db.beginRWTx()`（`db.go:460-461`）。"
+        )
+        out = _prose_format.normalize_markdown(text, paragraph_limit=120)
+        self.assertEqual(out.count("“"), out.count("”"))
+        self.assertIn("one another. Opening a read", out)
+        self.assertNotIn("one another.\n\nOpening a read", out)
+
+    def test_glossary_term_line_stays_on_one_line_below_hard_width(self):
+        line = (
+            "- **pages**（第1章）：第5章涉及的类型 `pages`，定义于 `page.go:90`，"
+            "实现行 4 行（不含注释与空行），公开入口 3 个（如 `Len`、`Less`、`Swap`）"
+            "（[术语表](back/glossary.md)）。"
+        )
+        out = _prose_format.normalize_markdown(line)
+        self.assertEqual(len(out.splitlines()), 1)
+        self.assertIn("[术语表](back/glossary.md)", out)
+
     def test_chapter_cross_refs_are_not_split(self):
         text = "跨章衔接详见第2章《示例，标题：子标题》中的说明，以及 `src/a.go:3` 的坐标。"
         out = _prose_format.split_sentences(text)
@@ -158,7 +179,9 @@ class ProseFormatTest(unittest.TestCase):
         self.assertIn("在运行时入口保持不可变。", out)
 
     def test_a_clause_starting_with_shi_is_not_split_into_a_subjectless_sentence(self):
-        text = "Tx 位于 bolt 包中，代表数据库上的只读或读写事务，是调用方按事务边界访问数据库的入口。"
+        text = (
+            "Tx 位于 bolt 包中，代表数据库上的只读或读写事务，是调用方按事务边界访问数据库的入口。"
+        )
         out = _prose_format.split_sentences(text, limit=36)
         self.assertNotIn("。是", out)
         self.assertIn("是调用方按事务边界访问数据库的入口。", out)
@@ -173,7 +196,9 @@ class ProseFormatTest(unittest.TestCase):
         self.assertIn("再沿 c.stack", out)
 
     def test_a_label_prefixed_condition_keeps_its_main_clause(self):
-        text = "失效后果：若把回调放在 `tx.close` 之前，锁尚未释放，回调重入同一存储会被阻塞或死锁。"
+        text = (
+            "失效后果：若把回调放在 `tx.close` 之前，锁尚未释放，回调重入同一存储会被阻塞或死锁。"
+        )
         out = _prose_format.split_sentences(text, limit=24)
         self.assertNotIn("之前。", out)
         self.assertIn("之前，锁尚未释放", out)

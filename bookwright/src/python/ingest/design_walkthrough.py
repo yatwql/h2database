@@ -561,8 +561,15 @@ def _behavior_failures(
             phrase = f"`{call}`" + (f"（`{anchor}`）" if anchor else "")
             if call and phrase not in recovery:
                 recovery.append(phrase)
-    extra = [text for _line, text in comments[1:] if text]
-    extra_text = _mdutil.clip_complete(" ".join(extra), 120).rstrip("。；;，,") if extra else ""
+    extra_rows = [(line, text) for line, text in comments[1:] if text]
+    extra_text = (
+        _mdutil.clip_complete(" ".join(text for _line, text in extra_rows), 80, mark="…")
+        .replace("“", "")
+        .replace("”", "")
+        .rstrip("。；;，,")
+        if extra_rows
+        else ""
+    )
     pieces: list[str] = []
     if entries:
         if len(entries) > 2:
@@ -572,8 +579,8 @@ def _behavior_failures(
     if recovery:
         pieces.append("失败时清理 " + "、".join(recovery[:2]))
     if extra_text:
-        extra_text = extra_text.replace("“", "").replace("”", "")
-        pieces.append(f"注释边界：{extra_text}")
+        anchor = f"`{rel}:{extra_rows[0][0]}`" if rel and extra_rows[0][0] else ""
+        pieces.append(f"注释边界「{extra_text}」" + (f"（{anchor}）" if anchor else ""))
     if not pieces:
         return ""
     return "失败/边界：" + "，".join(pieces)

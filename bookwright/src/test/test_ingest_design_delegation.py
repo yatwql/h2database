@@ -278,6 +278,15 @@ class DelegationObservationTest(unittest.TestCase):
         self.assertIn("Page returns page information for a given page number.", text)
         self.assertNotIn("BoltDB", text)
 
+    def test_behavior_comment_boundary_keeps_its_source_quote_and_coordinate(self):
+        text = design_behavior.entry_behavior_paragraph(self.tx, self.info)
+        line = _line_of(TX_SOURCE, "This is only safe for concurrent use")
+        self.assertIn(
+            f"注释边界「This is only safe for concurrent use when used by a writable transaction."
+            f"」（`tx.go:{line}`）",
+            text,
+        )
+
     def test_walkthrough_paragraphs_append_the_surface_paragraph(self):
         packages = [("demo", self.info)]
         rows = design_sections.walkthrough_paragraphs(

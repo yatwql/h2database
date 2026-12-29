@@ -119,6 +119,14 @@ class CrossSectionTemplateTest(unittest.TestCase):
         )
         self.assertEqual(book_claims.cross_section_template_lines(text), 1)
 
+    def test_quoted_source_clause_with_internal_period_is_not_a_template_repeat(self):
+        quote = '「Remove path if "-work" is not set. Otherwise keep path.」'
+        text = (
+            f"## 1.1 第一节\n\n- **约束注释**（`main.go:908`）：源码注释写明{quote}；该注释紧邻条件。\n\n"
+            f"## 1.2 第二节\n\n- **依据**：`main.go:908`{quote}；\n"
+        )
+        self.assertEqual(book_claims.cross_section_template_lines(text), 0)
+
     def test_excerpt_lead_with_coordinate_is_not_a_template_repeat(self):
         lead = "以下摘录对应 `demo/file.go:40`，用于核对实现与职责摘要是否一致："
         text = f"## 1.1 第一节\n\n{lead}\n\n## 1.2 第二节\n\n{lead}\n"
