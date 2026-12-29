@@ -684,15 +684,23 @@ def _check_call_site_tokens(
 
 
 def _explicit_type_missing(token: str, rel: str, unit_files: dict[str, set[str]]) -> list[str]:
+    """Leading owner type of a dotted symbol must be declared in the anchored file.
+
+    ``Type.Member`` claims the leading capitalised segment as its type; later
+    segments are member names and may collide with unrelated unit names.
+    ``pkg.Type`` starts with a package qualifier and is a type usage (a field's
+    declared type or an argument expression) anchored where it is written, not
+    at the type declaration.
+    """
     if "." not in token:
         return []
-    missing: list[str] = []
-    for type_name in (part for part in token.split(".") if part[:1].isupper()):
-        known = unit_files.get(type_name)
-        if known and not any(rel == item or rel.endswith("/" + item) for item in known):
-            missing.append(type_name)
-            break
-    return missing
+    type_name = token.split(".", 1)[0]
+    if not type_name[:1].isupper():
+        return []
+    known = unit_files.get(type_name)
+    if known and not any(rel == item or rel.endswith("/" + item) for item in known):
+        return [type_name]
+    return []
 
 
 def _check_declaration_tokens(
