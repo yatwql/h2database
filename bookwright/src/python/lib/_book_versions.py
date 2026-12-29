@@ -104,8 +104,17 @@ class BookVersions:
         return self._last_change("src/python")
 
     def book_updated(self) -> str:
-        """Date the manuscript last changed."""
-        return self._last_change(os.path.relpath(self.manuscript_dir, self.root))
+        """Date the book's manuscript or artifacts last changed on disk.
+
+        The book date follows local content, not whether git has a commit for it:
+        manuscript edits and rebuilt artifacts both move it, while a clean checkout
+        keeps the files' own timestamps.
+        """
+        stamps = [self._newest_mtime(self.manuscript_dir)]
+        dist_dir = getattr(self, "dist_dir", "")
+        if dist_dir and os.path.isdir(dist_dir):
+            stamps.append(self._newest_mtime(dist_dir))
+        return max((stamp for stamp in stamps if stamp), default="")
 
     def _root_path(self, entry: Mapping | None = None) -> str:
         """Absolute source root for one configured root (or the main root)."""
