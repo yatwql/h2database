@@ -113,6 +113,7 @@
   `data/language/*.json`，脚本一律经 `_config` 读取。手稿只在 `books/<书标识>/manuscript/`，
   产物只在 `books/<书标识>/dist/`（生成物，手改即失效）。
 - 工具链只放 `src/python/`（薄封装可放 `scripts/`），测试只放 `src/test/`；临时产物按归属放：
+- **测试、调试、脚手架、回放与评估一律不得写入或创建 `books/` 下任何目录/文件**（包括临时书、`books/<新书>` 脚手架、手稿、基线与产物）；一切隔离副本、回放与评估证据只放 `data/tmp/` 或系统临时目录，书籍自身写入只由正式 `build/analyze` 执行。测试进程由 `BOOK_TEST_GUARD` 写守卫与 `conftest` 对 `books/` 全树的会话快照强制作出限制并检测；污染生产即阻断提交。
   工具链/树级进 `data/tmp/`，书籍专属进 `books/<书标识>/tmp/`，逐项以 `docs/managements/folder.md` 为准；
   运行工具的会话数据目录不主动写入。
 - 文档与代码注释不留过程痕迹（评审过程、批次编号、带日期计划、完成清单）；版本历史只写

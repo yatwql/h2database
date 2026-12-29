@@ -150,6 +150,12 @@ class IsolationTest(unittest.TestCase):
         self.assertIn("test isolation", proc.stderr)
         self.assertFalse(os.path.exists(target))
 
+    def test_creating_a_new_book_or_scaffold_under_books_is_refused(self):
+        target = os.path.join(_fixture.TOOLCHAIN_ROOT, "books", "probe-book", "meta")
+        with self.assertRaises(RuntimeError):
+            os.makedirs(target, exist_ok=True)
+        self.assertFalse(os.path.exists(os.path.dirname(target)))
+
     def test_replace_into_a_production_directory_is_refused(self):
         source = os.path.join(self.tmp.name, "source.txt")
         with open(source, "w", encoding="utf-8") as fh:

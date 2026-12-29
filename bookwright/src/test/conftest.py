@@ -95,7 +95,7 @@ BOOK_ROOT = _fixture.BOOK_ROOT
 _TREE_ROOT = _fixture.TOOLCHAIN_ROOT
 # The tree's log directory is production data too: the suite must not append to the
 # run log or the perf history, so it joins the guarded set like the tree's tmp/state.
-_TREE_PARTS = ("data/tmp", "data/snapshots", "data/archive", "data/state", "logs")
+_TREE_PARTS = ("books", "data/tmp", "data/snapshots", "data/archive", "data/state", "logs")
 _BEFORE: dict[str, tuple[int, int]] = {}
 _TREE_BEFORE: dict[str, tuple[int, int]] = {}
 
