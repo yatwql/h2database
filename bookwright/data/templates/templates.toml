@@ -10,7 +10,7 @@ api_intro = "把 {pkgcount} 个包的关键入口与源码位置对应起来，�
 
 path_intro = "本章先读 `{top}` 的 {chapter_files} 个源码文件（所在包共 {files} 个生产文件），再看机制叙事里的主调用链，最后按项目内依赖与调用坐标下钻。"
 
-architecture_intro = "如图 {figure} 所示，本章 {pkgs} 个源码包按职责分层，箭头标注包依赖方向，先据此建立第{num}章的系统地图。"
+architecture_intro = "如图 {figure} 所示，本章 {pkgs} 个源码包按职责分层，箭头标注包间依赖或文件间协作方向，先据此建立第{num}章的系统地图。"
 
 flow_intro = "如图 {figure} 所示，{paths} 条关键调用路径按起止顺序列出，箭头区分主干步骤与条件分支，坐标可回查第{num}章源码。"
 
