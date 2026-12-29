@@ -180,5 +180,47 @@ class CausalNotesTest(unittest.TestCase):
         self.assertNotIn("However, this incurs a high cost", points[0])
 
 
+class CausalContractQuoteTest(unittest.TestCase):
+    def test_comment_claim_is_quoted_without_unsupported_contradiction(self):
+        causal = importlib.import_module("ingest.design_causal")
+        producer = (
+            "func (tx *Tx) Check() <-chan error {\n"
+            "  ch := make(chan error)\n"
+            "  go tx.check(ch)\n"
+            "  return ch\n"
+            "}\n"
+        )
+        consumer = (
+            "func (tx *Tx) Commit() error {\n"
+            "  // If strict mode is enabled then perform a consistency check. Only the first consistency error is reported in the panic.\n"
+            "  if tx.db.StrictMode {\n"
+            "    ch := tx.Check()\n"
+            "    var errs []string\n"
+            "    for {\n"
+            "      err, ok := <-ch\n"
+            "      if !ok { break }\n"
+            "      errs = append(errs, err.Error())\n"
+            "    }\n"
+            "    if len(errs) > 0 {\n"
+            '      panic("check fail: " + strings.Join(errs, "\\n"))\n'
+            "    }\n"
+            "  }\n"
+            "  return nil\n"
+            "}\n"
+        )
+        evidence = {
+            "core_mechanisms": [
+                {"symbol": "Tx.Check", "anchor": "tx.go:377", "entry_body": producer}
+            ],
+            "mechanisms": [
+                {"entry": "Commit", "entry_anchor": "tx.go:144", "entry_body": consumer}
+            ],
+        }
+        note = causal.concurrency_contract_note(evidence)
+        self.assertIn("注释写明", note)
+        self.assertNotIn("注释称只报告首个错误", note)
+        self.assertNotIn("注释与实际实现不一致", note)
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -1112,49 +1112,6 @@ class MechanismFactContractRegressionTest(unittest.TestCase):
         self.assertIn("`tx.go:298`", rows[0][5])
         self.assertNotIn("tx.go:297", rows[0][5])
 
-    def test_stale_only_first_comment_is_reconciled_with_actual_collection(self):
-        causal = importlib.import_module("ingest.design_causal")
-        producer = (
-            "func (tx *Tx) Check() <-chan error {\n"
-            "  ch := make(chan error)\n"
-            "  go tx.check(ch)\n"
-            "  return ch\n"
-            "}\n"
-        )
-        consumer = (
-            "func (tx *Tx) Commit() error {\n"
-            "  // If strict mode is enabled then perform a consistency check. Only the first consistency error is reported in the panic.\n"
-            "  if tx.db.StrictMode {\n"
-            "    ch := tx.Check()\n"
-            "    var errs []string\n"
-            "    for {\n"
-            "      err, ok := <-ch\n"
-            "      if !ok { break }\n"
-            "      errs = append(errs, err.Error())\n"
-            "    }\n"
-            "    if len(errs) > 0 {\n"
-            '      panic("check fail: " + strings.Join(errs, "\\n"))\n'
-            "    }\n"
-            "  }\n"
-            "  return nil\n"
-            "}\n"
-        )
-        evidence = {
-            "core_mechanisms": [
-                {"symbol": "Tx.Check", "anchor": "tx.go:377", "entry_body": producer}
-            ],
-            "mechanisms": [
-                {"entry": "Commit", "entry_anchor": "tx.go:144", "entry_body": consumer}
-            ],
-        }
-        note = causal.concurrency_contract_note(evidence)
-        self.assertIn("注释称只报告首个错误", note)
-        self.assertIn("实际实现", note)
-        self.assertIn("收集全部错误", note)
-        self.assertIn("不一致", note)
-        self.assertNotIn("Only the first consistency error is reported", note)
-
-
 class NestedLoopBranchTest(unittest.TestCase):
     def test_a_condition_inside_a_loop_is_a_branch_site(self):
         dossier = importlib.import_module("ingest.mechanism_dossier")

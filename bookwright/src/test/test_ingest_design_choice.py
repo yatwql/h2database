@@ -162,3 +162,38 @@ class DesignChoiceTest(unittest.TestCase):
         self.assertIn("store.go:13", flows)
 
 
+class LifecycleFieldResponsibilityTest(unittest.TestCase):
+    def setUp(self):
+        _fixture.ensure_tools_path()
+        self.rationale = importlib.import_module("ingest.design_rationale")
+
+    def test_non_page_map_field_is_not_called_a_dirty_page_cache(self):
+        dossier = importlib.import_module("ingest.mechanism_dossier")
+        rationale = importlib.import_module("ingest.design_rationale")
+        evidence = {
+            "data_models": [
+                {
+                    "name": "Store",
+                    "fields": [
+                        {
+                            "name": "buckets",
+                            "type": "map[string]*Bucket",
+                            "comment": "cache of sub-buckets",
+                            "anchor": "store.go:12",
+                        }
+                    ],
+                }
+            ],
+            "core_mechanisms": [
+                {
+                    "symbol": "Store.get",
+                    "anchor": "store.go:20",
+                    "body_analysis": dossier.analyze_body(
+                        "func (s *Store) get(k string) *Bucket {\n  if s.buckets != nil { return s.buckets[k] }\n  return nil\n}\n",
+                        "store.go:20",
+                    ),
+                }
+            ],
+        }
+        notes = "\n".join(rationale.lifecycle_and_read_path_notes(evidence))
+        self.assertNotIn("脏页缓存", notes)
