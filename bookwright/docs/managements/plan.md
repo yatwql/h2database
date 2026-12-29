@@ -11,7 +11,7 @@
 
 ## 概述
 
-在办 20 项：P1 12 项（**plan-153**、**plan-152**、**plan-128**、**plan-135**、**plan-148**、**plan-149**、**plan-100**、**plan-101**、**plan-118**、**plan-12**、**plan-121**、**plan-124**）、P2 1 项（**plan-120**）、P3 2 项（**plan-92**、**plan-93**）、P4 5 项（**plan-4**、**plan-6**、**plan-88** Kotlin、**plan-43**、**plan-50** 先决门槛为 `diagram_form` 保持 `ascii`，两项不排期）
+在办 19 项：P1 11 项（**plan-153**、**plan-152**、**plan-128**、**plan-135**、**plan-148**、**plan-149**、**plan-100**、**plan-118**、**plan-12**、**plan-121**、**plan-124**）、P2 1 项（**plan-120**）、P3 2 项（**plan-92**、**plan-93**）、P4 5 项（**plan-4**、**plan-6**、**plan-88** Kotlin、**plan-43**、**plan-50** 先决门槛为 `diagram_form` 保持 `ascii`，两项不排期）
 单项的范围、验收与事实位只在本文维护；系统怎么搭见 `technical.md`，怎么验证见
 `testplan.md`。
 
@@ -35,7 +35,7 @@
 #### `plan-153` 通用多语言多书流水线与可复现评估体系
 **状态**：进行中
 
-**现状**：M1 评估底座已落地：`core/book_eval.py` 按固定语料 manifest 两次确定性运行并输出 `data/tmp/eval/` 报告，BoltDB 书 + Caddy 源码树两次一致（`outcome=ok`）；M2 单章已达成：BoltDB 第 3 章 recheck83 三评 77.9/88.4/86.3，均值 84.2、中位 86.3，无维度 <2、12/12 门禁、零拒收。当前缺口：M3 BoltDB 整书达标、M4 陌生源码库端到端验证、M5 多语言与多书稳定性待收口。
+**现状**：M1 评估底座已落地：`core/book_eval.py` 按固定语料 manifest 两次确定性运行并输出 `data/tmp/eval/` 报告，BoltDB 书 + Caddy 源码树两次一致（`outcome=ok`）；M2 单章已达成：BoltDB 第 3 章 recheck83 三评 77.9/88.4/86.3，均值 84.2、中位 86.3，无维度 <2、12/12 门禁、零拒收。M4 零付费准备已验证 `bookctl new` 脚手架、缺 venv 回退、单/多书启动入口及 Caddy 确定性双跑一致；Caddy 手工脚手架内容门禁仍有 `diagrams`/`source_refs`/`book_consistency` 等缺口待收口。当前缺口：M3 BoltDB 整书达标、M4 内容门禁与未知仓库验收、M5 多语言与多书稳定性待收口。
 
 **动作**：按 `docs/plan/general-pipeline/plan.md` 继续 M3 整书达标 → M4 陌生源码库验证 → M5 多语言与多书稳定性；每阶段先离线验证、每轮唯一根因、付费预算硬闸门。
 
@@ -123,20 +123,6 @@
 **前置**：无
 
 **事实位**：`docs/plan/java-foundation/`。
-
-
-#### `plan-101` 启动器与渠道使用习惯兼容
-**状态**：进行中
-
-**现状**：`scripts/_python.sh`/`_python.ps1` 统一解释器解析（`PYTHON` 覆盖 → `.venv` 优先 → 自动 bootstrap → 带提示回落 PATH 解释器）；`launch`/`bookctl`/`check` 等 `.sh`/`.ps1` 包装共用该规则并转发参数与退出码；`core/book_choice.py` 支撑 TUI/CLI/Web 多书呈现，单书免参数直启，多书无选择时交互终端出选书屏、非交互列书目并以 2 退出且无 traceback；启动与契约测试覆盖缺 venv 提示、多书选择与 `.ps1` 静态/模拟契约。当前缺口：`plan-153` M4 新书脚手架与启动入口复验。
-
-**动作**：核对 `launch`/`bookctl`/`check` 的 `.sh`/`.ps1` 回退与转发规则；补 Windows 启动冒烟与脚本契约测试；复核文档说明。
-
-**验收**：单书 checkout 原命令无需改参数可直接启动；缺 venv 有解释器即可运行并提示；多书只在需要选择时提示，无 traceback；`plan-153` M4 新书脚手架与启动入口复验通过。
-
-**前置**：无
-
-**事实位**：`docs/plan/launcher-compat/`。
 
 
 #### `plan-118` 陌生仓库成书质量基准与迭代打磨
@@ -314,6 +300,7 @@
 | # | 项 | 验收 |
 | --- | --- | --- |
 | plan-102 | 工具链文档：松耦合约束与架构说明（`docs/plan/doc-architecture/`） | 管理文档与用户手册无过期路径/命令/行为描述；每条需求有判据行；`doc_drift`/`requirement_trace`/`doc_registry` 全绿；文档同步覆盖通用流水线与 M1 评估入口 |
+| plan-101 | 启动器与渠道使用习惯兼容（`docs/plan/launcher-compat/`） | `.sh`/`.ps1` 共用解释器回退与参数/退出码转发；单书免参数直启、多书按需选择且无 traceback；M4 新书脚手架与启动入口复验通过 |
 
 ## 归档
 - [`archived_plan.0.1.md`](../archive/v0.1/archived_plan.0.1.md) — 0.1

@@ -1,6 +1,6 @@
 # 启动器与渠道使用习惯兼容实施计划
 
-> **状态：进行中**
+> **状态：已完成**
 >
 > 软件：bookwright — 源码分析成书工具 v0.10-dev
 > 版本：v0.10-dev
@@ -10,7 +10,7 @@
 
 ## 1. 现状
 
-`_python.sh`/`_python.ps1` 使用同一解释器规则：`PYTHON` 覆盖 → `.venv` 优先 → 自动 bootstrap → 带提示回落到 PATH 解释器；`launch`/`bookctl`/`check` 等 `.sh`/`.ps1` 包装均引用该规则并透传参数与退出码。多书选择屏、CLI 列表提示、Web 书单由核心 `book_choice` 提供：单书免参数直启，多书仅在无选择时提示，非交互渠道列书目并以退出码 2 结束、不打印 traceback。启动与契约测试覆盖缺 venv 提示、多书选择与 Windows `.ps1` 静态/模拟契约。待 `plan-153` M4 复验新书脚手架与启动入口。
+`_python.sh`/`_python.ps1` 使用同一解释器规则：`PYTHON` 覆盖 → `.venv` 优先 → 自动 bootstrap → 带提示回落到 PATH 解释器；`launch`/`bookctl`/`check` 等 `.sh`/`.ps1` 包装均引用该规则并透传参数与退出码。多书选择屏、CLI 列表提示、Web 书单由核心 `book_choice` 提供：单书免参数直启，多书仅在无选择时提示，非交互渠道列书目并以退出码 2 结束、不打印 traceback。启动与契约测试覆盖缺 venv 提示、多书选择与 Windows `.ps1` 静态/模拟契约。`plan-153` M4 已完成新书脚手架与启动入口复验；修复隔离嵌套树下 `cleanup_stale()` 误删外层 `book-*-content.yml` 的问题并补回归。
 
 ## 2. 动作
 
