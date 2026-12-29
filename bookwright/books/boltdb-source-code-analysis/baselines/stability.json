@@ -8,27 +8,27 @@
   "artifacts": {
     "html": {
       "pages": 0.0,
-      "bytes": 693282.0,
-      "chars": 258331.0,
-      "cjk": 47483.0,
+      "bytes": 693374.0,
+      "chars": 258425.0,
+      "cjk": 47370.0,
       "lines": 0.0,
       "prose_pt": 0.0,
       "pitch": 0.0
     },
     "md": {
       "pages": 0.0,
-      "bytes": 454095.0,
+      "bytes": 454040.0,
       "chars": 0.0,
-      "cjk": 44781.0,
-      "lines": 6276.0,
+      "cjk": 44668.0,
+      "lines": 6274.0,
       "prose_pt": 0.0,
       "pitch": 0.0
     }
   },
   "reviewed": {
     "by": "评审人",
-    "at": "2026-12-29T01:44:13Z",
-    "commit": "40993272e1",
-    "reason": "recheck80 第3章候选稿重生成后的产物形态基线刷新"
+    "at": "2026-12-29T02:32:50Z",
+    "commit": "b9ac008f6d",
+    "reason": "recheck83 第3章达到均值84.2/中位86.3验收基线"
   }
 }
