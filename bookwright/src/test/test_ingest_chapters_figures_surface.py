@@ -815,6 +815,15 @@ class MultiFileLayersTest(unittest.TestCase):
         self.assertIn("另 1 个文件未列出（共 2 个文件）", text)
 
 
+class EntryBehaviorCountTest(unittest.TestCase):
+    def test_core_entry_is_named_so_public_entry_counts_close(self):
+        module = importlib.import_module("ingest.design_behavior")
+        lead = module._behavior_lead("Tx", "Commit", 18)
+        self.assertIn("公开入口行为 18 个", lead)
+        self.assertIn("共 19 个公开入口", lead)
+        self.assertIn("核心入口 `Tx.Commit`", lead)
+        self.assertEqual(module._behavior_lead("", "", 3), "公开入口行为 3 个：")
+
 
 if __name__ == "__main__":
     unittest.main()
