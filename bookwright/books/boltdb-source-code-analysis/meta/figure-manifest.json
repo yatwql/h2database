@@ -33,6 +33,10 @@
     "file": "ch-2-bolt-bucket.md"
    },
    {
+    "figure": "3-1",
+    "file": "ch-3-bolt-tx.md"
+   },
+   {
     "figure": "3-2",
     "file": "ch-3-bolt-tx.md"
    },
@@ -77,10 +81,6 @@
    {
     "figure": "2-3",
     "file": "ch-2-bolt-bucket.md"
-   },
-   {
-    "figure": "3-1",
-    "file": "ch-3-bolt-tx.md"
    },
    {
     "figure": "4-2",
