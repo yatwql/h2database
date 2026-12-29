@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Test bootstrap: make bookwright/tools importable from the test modules."""
+"""Test bootstrap: make bookwright/src/python importable from the test modules."""
 
 import os
 import sys

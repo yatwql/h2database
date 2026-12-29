@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Tests for bookwright/tools/_fsutil.py (filesystem helpers with clean exits)."""
+"""Tests for src/python/lib/_fsutil.py (filesystem helpers with clean exits)."""
 
 import importlib
 import io
@@ -96,8 +96,6 @@ class TestEnsureDir(unittest.TestCase):
             _fsutil.ensure_dir(target)
             _fsutil.ensure_dir(target)
             self.assertTrue(os.path.isdir(tmp))
-
-
 
 
 class WriteFailureTest(unittest.TestCase):

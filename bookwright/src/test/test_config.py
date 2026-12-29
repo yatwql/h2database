@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Tests for the book's single source of truth (bookwright/book.toml + _config)."""
+"""Tests for the book's single source of truth (books/<书标识>/meta/book.toml + _config)."""
 
 import importlib
 import os
