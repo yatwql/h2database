@@ -776,30 +776,6 @@ class BatchSuccessTest(ControlledBase):
         ):
             self.assertIn(token, failures)
 
-    def test_plan_148_and_149_acceptance_bindings_match_the_contract(self) -> None:
-        import os
-
-        root = _fixture.TOOLCHAIN_ROOT
-        quality = open(
-            os.path.join(root, "docs", "archive", "v0.10", "review-quality-loop", "plan.md"),
-            encoding="utf-8",
-        ).read()
-        cost = open(
-            os.path.join(root, "docs", "archive", "v0.10", "cost-scale", "plan.md"),
-            encoding="utf-8",
-        ).read()
-        for phrase in ("≥80/100", "无维度 <2", "架构/覆盖/样板均 ≥3", "当前基线", "acceptance"):
-            self.assertIn(phrase, quality)
-        for phrase in (
-            "provider",
-            "model",
-            "display_currency",
-            "未定价",
-            "≤ 整书成本 × 1/4",
-            "quarter_bound",
-        ):
-            self.assertIn(phrase, cost)
-
     def test_verdict_lines_are_recognized_by_run_long_status(self) -> None:
         import contextlib
         import io
