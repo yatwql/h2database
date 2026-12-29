@@ -594,6 +594,40 @@ class JavaFailureAndInvariantTest(unittest.TestCase):
         self.assertLessEqual(len(text), 120)
         self.assertIn(text[:-1].split(" ")[0], "alpha")
 
+    def test_a_long_throw_message_is_clipped_at_a_word_boundary_with_ellipsis(self):
+        words = " ".join(["alpha"] * 12)
+        package = self.analyze(
+            f'    void f() {{\n        throw new IllegalStateException("{words}");\n    }}\n'
+        )
+        reason = package["failures"][0]["reason"]
+        self.assertTrue(reason.endswith("…"), reason)
+        self.assertLessEqual(len(reason), 48)
+
+    def test_a_throw_without_a_reason_keeps_the_reason_empty(self):
+        package = self.analyze(
+            "    void f() {\n        throw new IllegalStateException();\n    }\n"
+        )
+        self.assertEqual(package["failures"][0]["reason"], "")
+
+    def test_an_escaped_quote_inside_a_throw_message_is_kept(self):
+        package = self.analyze(
+            '    void f() {\n        throw new IllegalStateException("say \\"hi\\"");\n    }\n'
+        )
+        self.assertEqual(package["failures"][0]["reason"], 'say \\"hi\\"')
+
+    def test_a_javadoc_param_tag_keeps_its_member_in_the_invariant_row(self):
+        package = self.analyze(
+            "    /**\n"
+            "     * @param data the row must never be null.\n"
+            "     */\n"
+            "    void f(Object data) {\n"
+            "    }\n"
+        )
+        self.assertEqual(
+            package["invariants"][0]["text"],
+            "@param data: the row must never be null.",
+        )
+
     def test_a_file_with_nothing_to_extract_records_nothing(self):
         package = self.analyze("    int f() {\n        return 1;\n    }\n")
         self.assertEqual(package["failures"], [])

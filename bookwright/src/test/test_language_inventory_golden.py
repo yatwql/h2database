@@ -38,6 +38,7 @@ GOLDEN = os.path.join(FIXTURES, "golden")
 LANGS_DIR = os.path.join(TOOLS_DIR, "ingest", "languages")
 
 languages = importlib.import_module("ingest.languages")
+_syntax = importlib.import_module("ingest.languages._syntax")
 _config = importlib.import_module("lib._config")
 UNIT_KEYS = {
     "name",
@@ -51,8 +52,8 @@ UNIT_KEYS = {
     "api",
     "api_lines",
 }
-FAILURE_KEYS = {"type", "mode", "reason", "rel", "line"}
-INVARIANT_KEYS = {"kind", "text", "rel", "line"}
+FAILURE_KEYS = set(_syntax.FAILURE_KEYS)
+INVARIANT_KEYS = set(_syntax.INVARIANT_KEYS)
 PATH_KEYS = {
     "entry",
     "entry_rel",
@@ -77,6 +78,8 @@ def _cases() -> list[tuple[str, str, str, str]]:
         out.append((name, name, f"mini-{name}", os.path.join(FIXTURES, f"mini-{name}")))
     out.append(("java-rules", "java", "java-rules", os.path.join(FIXTURES, "java-rules")))
     out.append(("java-edge", "java", "java-edge", os.path.join(FIXTURES, "java-edge")))
+    out.append(("doc-present", "java", "doc-present", os.path.join(FIXTURES, "doc-present")))
+    out.append(("doc-missing", "java", "doc-missing", os.path.join(FIXTURES, "doc-missing")))
     return out
 
 
@@ -101,7 +104,9 @@ class LanguageInventoryGoldenTest(unittest.TestCase):
             for name in os.listdir(GOLDEN)
             if name.endswith("-inventory.json")
         )
-        expected = sorted([*languages.ANALYZERS, "java-rules", "java-edge"])
+        expected = sorted(
+            [*languages.ANALYZERS, "java-rules", "java-edge", "doc-present", "doc-missing"]
+        )
         self.assertEqual(stored, expected)
 
     def test_golden_directory_has_only_inventory_files(self):
@@ -196,7 +201,7 @@ class LanguageInventoryGoldenTest(unittest.TestCase):
                 for package in self.load_golden(name)["packages"].values():
                     for row in package["failures"]:
                         self.assertEqual(set(row), FAILURE_KEYS)
-                        self.assertIn(row["mode"], ("throw", "throws", "panic", "raise", "error"))
+                        self.assertIn(row["mode"], _syntax.FAILURE_MODES)
 
     def test_invariant_rows_carry_the_documented_keys(self):
         for name, _language, _label, _directory in _cases():
@@ -204,6 +209,7 @@ class LanguageInventoryGoldenTest(unittest.TestCase):
                 for package in self.load_golden(name)["packages"].values():
                     for row in package["invariants"]:
                         self.assertEqual(set(row), INVARIANT_KEYS)
+                        self.assertIn(row["kind"], _syntax.INVARIANT_KINDS)
 
     def test_call_paths_carry_the_documented_keys(self):
         for name, _language, _label, _directory in _cases():

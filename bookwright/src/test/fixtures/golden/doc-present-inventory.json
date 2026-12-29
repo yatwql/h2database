@@ -1,0 +1,66 @@
+{
+ "invariant_words": [
+  "never",
+  "always",
+  "must",
+  "必须",
+  "绝不",
+  "只会"
+ ],
+ "language": "java",
+ "packages": {
+  "org.example": {
+   "classes": [
+    {
+     "api": [
+      "value"
+     ],
+     "api_lines": {
+      "value": 9
+     },
+     "file": "Documented.java",
+     "kind": "type",
+     "line": 8,
+     "lines": 12,
+     "name": "Documented",
+     "public": true,
+     "public_methods": 1,
+     "rel": "org/example/Documented.java",
+     "summary": "Documented type whose first sentence speaks for the file."
+    }
+   ],
+   "depends_on": {},
+   "failures": [],
+   "file_lines": {
+    "org/example/Documented.java": 12,
+    "org/example/package-info.java": 4
+   },
+   "files": 2,
+   "invariants": [],
+   "lines": 16,
+   "path": "org/example",
+   "paths": [],
+   "public_classes": [
+    "Documented"
+   ],
+   "rationales": [
+    {
+     "kind": "comment",
+     "line": 3,
+     "rel": "org/example/Documented.java",
+     "text": "Documented type whose first sentence speaks for the file. @since 1.0"
+    }
+   ],
+   "summary": "Documented package for the shared doc-summary contract."
+  }
+ },
+ "test_totals": {
+  "files": 0,
+  "lines": 0
+ },
+ "totals": {
+  "files": 2,
+  "lines": 16,
+  "packages": 1
+ }
+}

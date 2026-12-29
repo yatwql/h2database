@@ -1024,6 +1024,76 @@ class BookConsistencyTest(Base):
             "diagram-coordinate-symbol", {item["code"] for item in report["violations"]}
         )
 
+    def test_field_type_and_method_suffix_are_not_explicit_type_claims(self) -> None:
+        self.setup_clean()
+        inventory = _inventory()
+        inventory["packages"]["bolt"]["classes"].extend(
+            [
+                {**_unit("Duration", 10, []), "rel": "caddy.go", "file": "caddy.go"},
+                {**_unit("Validate", 10, []), "rel": "caddy.go", "file": "caddy.go"},
+                {**_unit("Server", 60, ["ReadTimeout"]), "rel": "server.go", "file": "server.go"},
+                {**_unit("MatchVars", 20, ["Validate"]), "rel": "vars.go", "file": "vars.go"},
+            ]
+        )
+        self.put("data/state/source-inventory.json", json.dumps(inventory))
+        self._source_book(
+            {
+                "caddy.go": "package demo\n\ntype Duration int64\n\nfunc Validate() {}\n",
+                "server.go": (
+                    "package demo\n\ntype Server struct {\n  ReadTimeout caddy.Duration\n}\n"
+                ),
+                "vars.go": (
+                    "package demo\n\nfunc (m *MatchVars) Validate() error { return nil }\n"
+                ),
+            }
+        )
+        block = (
+            "核心类型与协作关系：\n"
+            "包 bolt（1）\n"
+            "┌──────────────┐\n"
+            "│ Server       │\n"
+            "│ server.go:1  │\n"
+            "└──────────────┘\n"
+            "字段引用类型：ReadTimeout: caddy.Duration（server.go:4）\n"
+            "`MatchVars.Validate()` — `vars.go:3`"
+        )
+        text = _chapter_1() + self._diagram(
+            "如图 1-9 所示，1 个核心类型按字段协作关系排列。",
+            "梳理核心类型与协作关系",
+            block,
+        )
+        self.put("data/manuscript/ch1-test.md", text)
+        _code, report = self.report()
+        messages = [
+            item["message"]
+            for item in report["violations"]
+            if item["code"] == "diagram-coordinate-symbol"
+        ]
+        self.assertEqual(messages, [])
+
+    def test_owner_type_attached_to_member_symbol_still_requires_its_source_file(self) -> None:
+        self.setup_clean()
+        self._source_book(
+            {
+                "db.go": "package demo\n\ntype DB struct{}\n",
+                "node.go": "package demo\n\nfunc (n *Node) page() {}\n",
+            }
+        )
+        block = "核心类型与协作关系：\n`DB.page()` — `node.go:3`"
+        text = _chapter_1() + self._diagram(
+            "如图 1-9 所示，1 个核心类型按协作关系排列。",
+            "梳理核心类型与协作关系",
+            block,
+        )
+        self.put("data/manuscript/ch1-test.md", text)
+        _code, report = self.report()
+        messages = [
+            item["message"]
+            for item in report["violations"]
+            if item["code"] == "diagram-coordinate-symbol"
+        ]
+        self.assertTrue(any("不在类型 DB" in message for message in messages), messages)
+
     def test_no_inventory_skips_cleanly(self) -> None:
         code, report = self.report()
         self.assertEqual(code, 0)

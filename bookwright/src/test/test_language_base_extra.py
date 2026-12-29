@@ -238,6 +238,30 @@ class LexicalExtraTest(unittest.TestCase):
         )
 
 
+class RationaleSpecTest(unittest.TestCase):
+    """The adapter declares its rationale lexical spec; the base does not branch on names."""
+
+    def test_the_adapter_attribute_wins_over_its_name(self):
+        spec = _syntax.LexicalSpec(line_comment="#", block_start="", block_end="", strings=("'",))
+
+        class Adapter(_base.Analyzer):
+            name = "python"
+            lexical_spec = spec
+
+        self.assertIs(Adapter().rationale_spec(), spec)
+
+        class Default(_base.Analyzer):
+            name = "java"
+
+        self.assertEqual(Default().rationale_spec(), _syntax.LexicalSpec(strings=('"', "'")))
+
+    def test_every_registered_adapter_declares_its_own_spec(self):
+        languages = importlib.import_module("ingest.languages")
+        for name in sorted(languages.ANALYZERS):
+            with self.subTest(language=name):
+                self.assertIsNotNone(languages.ANALYZERS[name].lexical_spec)
+
+
 class UnitApiCountTest(unittest.TestCase):
     def test_every_public_entry_and_line_survives_serialisation(self):
         names = [f"method{index:02d}" for index in range(30)]

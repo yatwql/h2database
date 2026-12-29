@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import importlib
 import os
+import re
 import sys
 import unittest
 
@@ -137,6 +138,108 @@ class DocBeforeTest(unittest.TestCase):
         text = "a\n/* two\nlines */\nb\n"
         _code, comments = _syntax.scan(text)
         self.assertEqual(_syntax.comment_lines(text, comments), {2, 3})
+
+
+class DocBlockSpecTest(unittest.TestCase):
+    """The doc-block base is driven by an adapter's DocSpec, not a language name."""
+
+    def setUp(self):
+        self.spec = _syntax.DocSpec(
+            block_re=re.compile(r"/\*\*(.*?)\*/", re.S),
+            inline_tag_re=re.compile(r"\{@[\w-]+\s+([^}]*)\}"),
+            named_tags=("@param",),
+        )
+
+    def test_file_doc_picks_the_block_the_adapter_names(self):
+        text = "/** first */\n/** second */\nclass A {}\n/** after */\n"
+        self.assertEqual(_syntax.file_doc(text, self.spec, module_doc=True), " first ")
+        before_type = text.index("class A")
+        self.assertEqual(_syntax.file_doc(text, self.spec, before_type), " second ")
+        self.assertEqual(_syntax.file_doc(text, self.spec), " after ")
+        self.assertEqual(_syntax.file_doc("class A {}", self.spec), "")
+
+    def test_doc_block_text_reduces_configured_tags_and_anchors_lines(self):
+        text = "/**\n * Keep the row.\n * {@code null} must never pass.\n */"
+        spans = [(0, len(text))]
+        first, words = _syntax.doc_block_text(text, spans, self.spec)
+        self.assertEqual(first, 1)
+        self.assertEqual(words, "Keep the row. null must never pass.")
+        self.assertEqual(
+            _syntax.doc_block_lines(text, spans, self.spec),
+            [(2, "Keep the row."), (3, "null must never pass.")],
+        )
+
+    def test_block_tag_line_keeps_the_member_only_for_configured_tags(self):
+        self.assertEqual(
+            _syntax.tag_line("@param data the row", ("@param",)), "@param data: the row"
+        )
+        self.assertEqual(_syntax.tag_line("@note keep this"), "@note: keep this")
+        self.assertEqual(_syntax.tag_line("@note"), "@note")
+
+    def test_another_languages_line_comment_spelling_uses_the_same_block_grouping(self):
+        spec = _syntax.DocSpec(
+            block_re=re.compile(r"/\*\*([\s\S]*?)\*/"),
+            line_comment="##",
+        )
+        text = "## first line\n## second line\ntype Row\n"
+        spans = [(0, len("## first line")), (14, 14 + len("## second line"))]
+        first, parts = _syntax.doc_block_parts(text, spans, spec)
+        self.assertEqual(first, 1)
+        self.assertEqual(parts, ["first line", "second line"])
+
+
+class FailureSpecTest(unittest.TestCase):
+    """Failure rows and reasons are configured per language by FailureSpec."""
+
+    def test_a_language_plugs_in_its_own_failure_patterns_and_mode(self):
+        spec = _syntax.FailureSpec(
+            throw_re=re.compile(r"\braise\s+([A-Z]\w*)"),
+            throws_re=re.compile(r"\braises\s+([A-Z]\w*(?:\s*;\s*[A-Z]\w*)*)"),
+            reason_rules=(
+                _syntax.ReasonRule(re.compile(r"code=([A-Z_]+)")),
+                _syntax.ReasonRule(re.compile(r"\.(\w+)\s*\("), after_throw=True),
+                _syntax.ReasonRule(re.compile(r'"((?:[^"\\]|\\.)*)"'), clip=13),
+            ),
+            throw_mode="raise",
+            throws_mode="throws",
+            throws_separator=";",
+        )
+        code_lines = [
+            (4, 'raise ValueError(code=BAD_ROW, "message")'),
+            (8, 'raise OSError.get("x")'),
+            (12, 'raise Error("hello world this is long")'),
+            (14, "def f() raises One; Two"),
+        ]
+        spoken = [
+            (4, 'raise ValueError(code=BAD_ROW, "message")'),
+            (8, 'raise OSError.get("x")'),
+            (12, 'raise Error("hello world this is long")'),
+        ]
+        rows = _syntax.failure_rows(code_lines, spoken, "pkg/mod.py", spec)
+        self.assertEqual(
+            rows[0],
+            {
+                "type": "ValueError",
+                "mode": "raise",
+                "reason": "BAD_ROW",
+                "rel": "pkg/mod.py",
+                "line": 4,
+            },
+        )
+        self.assertEqual(rows[1]["reason"], "get")
+        self.assertEqual(rows[2]["reason"], "hello world…")
+        self.assertEqual(
+            [(row["type"], row["mode"], row["reason"]) for row in rows[3:]],
+            [("One", "throws", ""), ("Two", "throws", "")],
+        )
+
+    def test_a_failure_without_a_configured_reason_rule_keeps_an_empty_reason(self):
+        spec = _syntax.FailureSpec(throw_re=re.compile(r"\bthrow\s+([A-Z]\w*)"))
+        rows = _syntax.failure_rows([(2, "throw Oops()")], None, "a.py", spec)
+        self.assertEqual(
+            rows,
+            [{"type": "Oops", "mode": "throw", "reason": "", "rel": "a.py", "line": 2}],
+        )
 
 
 class LanguageLexicalBoundaryTest(unittest.TestCase):

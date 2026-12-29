@@ -1,0 +1,57 @@
+{
+ "invariant_words": [
+  "never",
+  "always",
+  "must",
+  "必须",
+  "绝不",
+  "只会"
+ ],
+ "language": "java",
+ "packages": {
+  "org.example": {
+   "classes": [
+    {
+     "api": [
+      "value"
+     ],
+     "api_lines": {
+      "value": 4
+     },
+     "file": "Undocumented.java",
+     "kind": "type",
+     "line": 3,
+     "lines": 7,
+     "name": "Undocumented",
+     "public": true,
+     "public_methods": 1,
+     "rel": "org/example/Undocumented.java",
+     "summary": ""
+    }
+   ],
+   "depends_on": {},
+   "failures": [],
+   "file_lines": {
+    "org/example/Undocumented.java": 7
+   },
+   "files": 1,
+   "invariants": [],
+   "lines": 7,
+   "path": "org/example",
+   "paths": [],
+   "public_classes": [
+    "Undocumented"
+   ],
+   "summary": ""
+  }
+ },
+ "test_totals": {
+  "files": 0,
+  "lines": 0
+ },
+ "totals": {
+  "files": 1,
+  "lines": 7,
+  "packages": 1
+ }
+}

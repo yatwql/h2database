@@ -21,6 +21,7 @@ sys.path.insert(0, os.path.join(TOOLS_DIR, "lib"))
 FIXTURES = os.path.join(os.path.dirname(os.path.abspath(__file__)), "fixtures")
 
 languages = importlib.import_module("ingest.languages")
+_config = importlib.import_module("lib._config")
 
 
 class CSourceTreeTest(unittest.TestCase):
@@ -286,6 +287,22 @@ class JavaAnalyzerBranchesTest(unittest.TestCase):
             "/**\n * Contains example types.\n */\npackage org.example;\n",
         )
         self.assertEqual(self.analyzer.parse(path).summary, "Contains example types.")
+
+    def test_a_javadoc_after_the_type_declaration_is_not_the_type_doc(self):
+        path = self.write(
+            "Widget.java",
+            "public class Widget {\n"
+            "    public void run() {\n"
+            "        /** A member doc after the type declaration. */\n"
+            "        int x = 1;\n"
+            "    }\n"
+            "}\n",
+        )
+        self.assertEqual(self.analyzer.parse(path).summary, "")
+
+    def test_a_file_without_a_declared_type_uses_the_last_doc_block(self):
+        path = self.write("Plain.java", "/** first */\n\n/** last */\n")
+        self.assertEqual(self.analyzer.parse(path).summary, "last")
 
     def test_an_import_becomes_its_package_dependency(self):
         """The prefix comes from `[sources]`, so the case names it instead of a real one."""
@@ -709,6 +726,47 @@ class JavaScannerEdgeTest(unittest.TestCase):
         self.assertEqual(unit.api, ["accept", "label"])
         self.assertEqual(set(unit.api_lines), {"accept", "label"})
         self.assertNotIn("hidden", unit.api)
+
+
+class JavaRealTreeRegressionTest(unittest.TestCase):
+    """A bounded package slice of the local H2 source tree (skipped when absent)."""
+
+    H2_MESSAGE = os.path.normpath(
+        os.path.join(
+            os.path.dirname(os.path.abspath(__file__)),
+            "..",
+            "..",
+            "..",
+            "h2",
+            "src",
+            "main",
+            "org",
+            "h2",
+            "message",
+        )
+    )
+
+    def setUp(self):
+        if not os.path.isdir(self.H2_MESSAGE):
+            self.skipTest("本地没有 H2 真实源码树")
+
+    def test_a_real_package_keeps_its_docs_failures_and_invariants(self):
+        with mock.patch.dict(_config.SOURCES, {"package_prefix": "org.h2"}):
+            first = languages.get("java").analyze(self.H2_MESSAGE)
+            second = languages.get("java").analyze(self.H2_MESSAGE)
+        package = first["packages"]["org.h2.message"]
+        names = {unit["name"] for unit in package["classes"]}
+        self.assertIn("DbException", names)
+        self.assertIn("TraceSystem", names)
+        self.assertTrue(package["summary"])
+        self.assertTrue(
+            any(row["mode"] == "throw" and row["reason"] for row in package["failures"])
+        )
+        self.assertTrue(any(row["kind"] == "comment" for row in package["invariants"]))
+        for row in [*package["failures"], *package["invariants"]]:
+            bound = max(1, package["file_lines"].get(row["rel"], 0))
+            self.assertLessEqual(row["line"], bound, row["rel"])
+        self.assertEqual(first["packages"], second["packages"])
 
 
 if __name__ == "__main__":
