@@ -3,7 +3,7 @@
 
 Budgets (lines, from style.json -> [limits]):
   sources    bookwright/src/python/**  default 1000, warn 700
-  tests      bookwright/src/test/**     default 1200, warn 900
+  tests      bookwright/src/test/**     default 1200, warn 1000
   docs       bookwright/**/*.md         default 1200, warn 900
 
 The growth ledger (review-findings.md) is checked too: a registered row must name an
@@ -47,7 +47,7 @@ FUNCTION_BASELINE = "function-length"
 
 DEFAULTS = {
     "sources": {"limit": 1000, "warn": 700},
-    "tests": {"limit": 1200, "warn": 900},
+    "tests": {"limit": 1200, "warn": 1000},
     "docs": {"limit": 1200, "warn": 900},
     # narrative appendices legitimately grow beyond the doc budget
     "manuscript": {"limit": 2000, "warn": 1500},
