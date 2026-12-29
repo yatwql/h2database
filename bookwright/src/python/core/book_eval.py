@@ -599,6 +599,18 @@ def _projection_difference(run1: dict, run2: dict, exit_consistent: bool) -> tup
     ]
 
 
+def _entry_runs(run1: dict, run2: dict, hashes1: dict, hashes2: dict) -> list[dict]:
+    return [
+        {
+            "run": item["run"],
+            "exit_code": item["exit_code"],
+            "report_path": _display_path(item["report_path"]),
+            **item["hashes"],
+        }
+        for item in ({**run1, "hashes": hashes1}, {**run2, "hashes": hashes2})
+    ]
+
+
 def _evaluate_entry(
     entry: dict,
     index: int,
@@ -625,15 +637,7 @@ def _evaluate_entry(
     diff_path = _write_diff(
         entry, index, diffs_dir, consistent, run1, run2, hashes1, hashes2, differences, errors
     )
-    runs = [
-        {
-            "run": item["run"],
-            "exit_code": item["exit_code"],
-            "report_path": _display_path(item["report_path"]),
-            **item["hashes"],
-        }
-        for item in ({**run1, "hashes": hashes1}, {**run2, "hashes": hashes2})
-    ]
+    runs = _entry_runs(run1, run2, hashes1, hashes2)
     return {
         "id": entry["id"],
         "kind": entry["kind"],
@@ -773,6 +777,40 @@ def _collect_checks(
     return failures, llm_unchanged, consistent_count, ("ok" if not failures else "failed")
 
 
+def _report_protocol(args, budget_spec: dict) -> dict:
+    return {
+        "name": "unified-offline-corpus-evaluation",
+        "runs_per_entry": 2,
+        "generate": args.generate,
+        "comparison": list(PROJECTION_KEYS),
+        "excluded": sorted(TIMING_KEYS | {"temp_root"}),
+        "budget": budget_spec,
+        "rollback_conditions": [
+            {"id": name, "rule": rule, "evaluated": evaluated}
+            for name, rule, evaluated in _evalpolicy.ROLLBACK_CONDITIONS
+        ],
+    }
+
+
+def _report_summary(
+    entry_results: list[dict],
+    consistent_count: int,
+    golden: dict,
+    llm_unchanged: bool,
+    budget_report: dict,
+    rollback_report: dict,
+) -> dict:
+    return {
+        "total": len(entry_results),
+        "consistent": consistent_count,
+        "inconsistent": len(entry_results) - consistent_count,
+        "language_golden_ok": golden["ok"],
+        "llm_usage_unchanged": llm_unchanged,
+        "budget_ok": budget_report["ok"],
+        "rollback_required": rollback_report["required"],
+    }
+
+
 def _build_report(
     args,
     manifest_path: str,
@@ -803,18 +841,7 @@ def _build_report(
         "manifest_sha256": manifest_sha,
         "out_dir": _display_path(out_dir),
         "report_path": _display_path(report_path),
-        "protocol": {
-            "name": "unified-offline-corpus-evaluation",
-            "runs_per_entry": 2,
-            "generate": args.generate,
-            "comparison": list(PROJECTION_KEYS),
-            "excluded": sorted(TIMING_KEYS | {"temp_root"}),
-            "budget": budget_spec,
-            "rollback_conditions": [
-                {"id": name, "rule": rule, "evaluated": evaluated}
-                for name, rule, evaluated in _evalpolicy.ROLLBACK_CONDITIONS
-            ],
-        },
+        "protocol": _report_protocol(args, budget_spec),
         "checks": {
             "language_golden": golden,
             "llm_usage": {"unchanged": llm_unchanged},
@@ -822,15 +849,9 @@ def _build_report(
         "budget": budget_report,
         "rollback": rollback_report,
         "entries": entry_results,
-        "summary": {
-            "total": len(entry_results),
-            "consistent": consistent_count,
-            "inconsistent": len(entry_results) - consistent_count,
-            "language_golden_ok": golden["ok"],
-            "llm_usage_unchanged": llm_unchanged,
-            "budget_ok": budget_report["ok"],
-            "rollback_required": rollback_report["required"],
-        },
+        "summary": _report_summary(
+            entry_results, consistent_count, golden, llm_unchanged, budget_report, rollback_report
+        ),
         "failures": failures,
         "outcome": outcome,
         "runtime": {"total_s": round(time.perf_counter() - started, 3)},
