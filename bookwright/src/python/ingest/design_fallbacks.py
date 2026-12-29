@@ -563,9 +563,8 @@ def core_entry_diagram_ref(chapter: int) -> str:
 def incremental_core_entry_note(entry: str, chapter: int) -> str:
     """Pointer for a core entry whose step chain is already told elsewhere."""
     return (
-        f"核心入口 `{entry}` 的步骤链与条件分支已在 {_flow_ref(chapter)} 展开"
-        f"（如图 {chapter}-3 所示）；本节只保留单元级增量，"
-        f"完整事实见 {_facts_ref(chapter)}。"
+        f"核心入口 `{entry}` 的步骤链与条件分支已在 {_facts_ref(chapter)} 展开"
+        f"（如图 {chapter}-3 所示）；本节只保留单元级增量。"
     )
 
 
@@ -814,9 +813,7 @@ def _flow_constraint_paragraph(
         constraints.append("源码清单未记录不变量。")
     if failures:
         pointer = design_rationale.fact_pointer(evidence or {}, "failure", with_table=True)
-        constraints.append(
-            f"失败入口，{pointer}。" if pointer else "失败入口，坐标见失败路径表。"
-        )
+        constraints.append(f"失败入口，{pointer}。" if pointer else "失败入口，坐标见失败路径表。")
     else:
         constraints.append("源码清单未记录失败入口。")
     return "".join(constraints)
@@ -852,17 +849,13 @@ def _tradeoff_constraint_text(
     if invariants:
         pointer = design_rationale.fact_pointer(evidence or {}, "invariant", with_table=True)
         parts.append(
-            f"约束与失败边界：不变量，{pointer}。"
-            if pointer
-            else "约束示例，坐标见不变量表。"
+            f"约束与失败边界：不变量，{pointer}。" if pointer else "约束示例，坐标见不变量表。"
         )
     else:
         parts.append("源码清单未记录不变量。")
     if failures:
         pointer = design_rationale.fact_pointer(evidence or {}, "failure", with_table=True)
-        parts.append(
-            f"失败入口，{pointer}。" if pointer else "失败入口，坐标见失败路径表。"
-        )
+        parts.append(f"失败入口，{pointer}。" if pointer else "失败入口，坐标见失败路径表。")
     else:
         parts.append("源码清单未记录失败入口。")
     return parts

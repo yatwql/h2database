@@ -751,7 +751,7 @@ def _overview_mechanism_brief(item: Mapping, chapter: int = 0) -> str:
     if summary:
         bits.append(f"落点分布在 {summary}")
     path_ref = f"{section_ref('api_coords', chapter)}.5" if chapter else "调用路径表"
-    flow_ref = f"{section_ref('flows', chapter)}.1" if chapter else "关键流程与协作机制一节"
+    flow_ref = f"{section_ref('deep_dive', chapter)}.2" if chapter else "核心机制事实表"
     bits.append(f"入口→落点路径统计见 {path_ref}，主干步骤与失败分支见 {flow_ref}")
     return "；".join(bits) + "。"
 
