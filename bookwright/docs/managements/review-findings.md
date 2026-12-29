@@ -3,7 +3,7 @@
 > 软件：bookwright — 源码分析成书工具 v0.10-dev
 > 版本：v0.10-dev
 > 定位：**问题台账**——当前在办缺陷与已修复记录；不记设计决策（看 `technical.md`），不复述变更清单（看 `changelog.md`）。
-> **编号源**：`rf-next = 525`（新增问题提出后取此编号，写入后更新为 +1；已用最大 rf-524，递增保证唯一，归档不回收。编号与 `plan.md` 的 `plan-N` 是两套，互不占用）
+> **编号源**：`rf-next = 526`（新增问题提出后取此编号，写入后更新为 +1；已用最大 rf-525，递增保证唯一，归档不回收。编号与 `plan.md` 的 `plan-N` 是两套，互不占用）
 
 **状态词只有四个**：`待处理`（未开工；含 H1/H2/H3 分档与文件膨胀登记）、`进行中`（已有一部分落地，余下仍开放）、`已修复`（当前版本）、`归档`（`docs/archive/` 下的历史台账）。`已修复` 表按修复先后追加到表尾，不重排、不插行。
 
@@ -13,7 +13,7 @@
 
 按**风险**分档；`plan.md` 按**时机**分档（P1–P4）。新问题先取 `rf-next` 编号再入档。
 
-待处理 1 项（H1 0 项；H2 1 项待处理、1 项进行中）。
+待处理 0 项（H1 0 项；另 H2 1 项进行中）。
 
 ### H1 — 高风险：不做的风险高（尽快执行）
 
@@ -25,7 +25,6 @@
 | # | 问题 | 修复方向 | 依据 | 状态 |
 | --- | --- | --- | --- | --- |
 | rf-522 | BoltDB 整书盲评 62.1/67.4：跨节单元/常量/路径计数矛盾、模板句与源码分支/清理语义相反、封面占位符与前置页/依赖方向缺失、图引用/重复表/索引章号错位 | 按 `plan-154` A 单一事实源 → B 语义契约 → C 结构呈现 → D 整书门禁与 manifest 系统整改，离线全绿后重跑付费整书盲评 | `docs/plan/whole-book-remediation/plan.md` | 进行中 |
-| rf-524 | 印刷版前置 31 页被缩到 82.8% 时 `pdf_split` 打 WARNING，`content-report` 将这条非章节主体（门禁明确不判）的版式提示计为唯一 finding，正常交付每次都被建议复核 WARNING | 对非章节分部的缩放提示区分日志级别（门禁不判的前置页降为 INFO 或结构化标注），`content-report` 只把真实可行动告警计入 findings，并补对应日志/报告回归 | `logs/bookwright.log` 16:58 条目、`books/h2-source-code-analysis/state/pdf-part-scale.json`、`src/python/audit/content_report.py`、`src/python/lib/_stages.py` | 待处理 |
 
 ### H3 — 持续监控：兼容残留
 
@@ -47,6 +46,8 @@
 | # | 问题 | 修复方向 | 依据 | 状态 |
 | --- | --- | --- | --- | --- |
 | rf-523 | TUI 按 1/2 时先按上次保存的库存对显示“源码清单与上次一致”，`git pull` 后源码已变仍报旧身份，误导运行判断 | 预览改为计算当前源码树内容身份（与 digest 同 discover/tree_digest）再与已存 `source_digest` 比较；`preview_line` 区分一致/已变化，无法取身份才回退旧比较 | `src/python/ingest/digest.py`、`src/python/lib/_source_state.py`、`src/python/core/actions.py`、`src/test/test_lib_source_state.py` | 已修复 |
+| rf-524 | 印刷版前置 31 页被缩到 82.8% 时 `pdf_split` 打 WARNING，`content-report` 将这条非章节主体（门禁明确不判）的版式提示计为唯一 finding | `pdf_split` 对前置页缩放降为 INFO，仅章节分部保持 WARNING；补日志级别回归，content-report 不再把非行动告警计成 finding | `src/python/render/pdf_split.py`、`src/test/test_render_part_scale.py` | 已修复 |
+| rf-525 | `manuscript/excerpt.py --repair` 将 `_fsutil.read_lines` 带换行的行用 `"\n".join` 写回，重定位摘录时把整篇手稿插成双空行且吞掉围栏结束行 | 读入后去掉行尾换行再统一写入；替换头部与正文时保留结束围栏；补回归测试确认换行与围栏不被破坏 | `src/python/manuscript/excerpt.py`、`src/test/test_manuscript_excerpt.py` | 已修复 |
 
 ## 归档
 - [`archived_review-findings.0.1.md`](../archive/v0.1/archived_review-findings.0.1.md) — 0.1
