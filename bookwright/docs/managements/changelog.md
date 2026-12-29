@@ -12,6 +12,7 @@
 - **plan-154 A2 路径记录/解析/保留三数同源**：新增 `lib/_path_counts.py`，`outline.chapter_path_total`、`book_claims` 路径门禁与 `risk_sections` 调用路径块共用同一统计；H2 章节重新生成后明确区分记录数、可解析数、保留数与未列数，修正 ch9 记录 93 < 保留 161 一类倒挂。
 - **plan-155 与 rf-524 产物呈现收敛**：HTML 页面按钮改为事件委托，去掉内联 `onclick`；PDF 打印样式避免标题与清单分页孤行；段落统计按列表/引用拆开，H2 MD 超长段 62 → 46；`pdf_split` 前置页缩放提示降为 INFO，避免 `content-report` 把门禁不判的非章节版式提示报成 finding。
 - **plan-154 B1/B2 分支与清理语义**：入口条件句改报真实成立分支动作（含 return/调用/未记录）；错误清理句仅在分支确有 `return <值>` 且记录清理调用时输出，排除无返回值/help 分支。
+- **书籍/工具链更新时间计入未提交改动**：`_last_change` 在路径有未提交或未跟踪改动时取本地最新文件时间，干净工作区仍用路径限定 git 提交日期；H2 手稿本地更新后封面/头栏日期同步为当天。
 - **rf-525 摘录修复写回保留换行与结束围栏**：`manuscript/excerpt.py --repair` 不再因 `read_lines` 自带换行插入空行或丢失围栏结尾，并补回归。
 - **TUI 源码变化预览改为实时内容身份**：`ingest/digest.py --identity` 用与 digest 相同的文件发现与 hash 计算当前源码树身份，`source_preview` 与已存 `source_digest` 比较，`git pull` 后未重跑 digest 也能在按 1/2 时提示“源码已变化”。
 - **plan-154 A1 章节单元事实同源**：新增 `ingest/chapter_facts.py` 作为每章单元/类型/函数/常量名册唯一来源；outline 保留完整 `chapter_units`，序言、类型表、分类计数、导读、数据模型、索引与术语表统一从名册取数与取序；类型表在显示上限外列出剩余单元，消除“某节列 6 个、另一节数 8 个”的静默截断。
