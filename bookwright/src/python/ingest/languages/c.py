@@ -21,14 +21,15 @@ import bisect
 import os
 import re
 
-from ingest.languages._base import Analyzer, Module, Unit, first_sentence
+from ingest.languages._base import Analyzer, Module, Unit
 from ingest.languages._syntax import (
-    INVARIANT_LIMIT,
     INVARIANT_WORDS,
     LexicalSpec,
-    clip_text,
     comment_invariants,
-    doc_before,
+    doc_summary_before,
+    failure_row,
+    invariant_row,
+    leading_doc_summary,
     scan,
 )
 from lib import _fsutil, _sourceclass
@@ -51,26 +52,6 @@ KIND_BY_TAG = {"struct": "struct", "union": "union", "enum": "enum"}
 CONTROL_WORDS = frozenset({"if", "for", "while", "switch", "else", "do", "return", "sizeof"})
 FAILURE_RE = re.compile(r"\b(abort|exit)\s*\(")
 ASSERT_RE = re.compile(r"\bassert\s*\((.*)\)\s*;")
-
-
-def _doc_summary(text: str, comments: list[tuple[int, str, bool]], code: str) -> str:
-    """First sentence of the file's leading comment block, if it has one.
-
-    A comment that appears after code (inside a type, next to a macro, above a
-    function) documents that declaration, not the file; taking the first block
-    comment anywhere would attribute an enum value's comment to the package.
-    """
-    first_code = next(
-        (lineno for lineno, line in enumerate(code.split("\n"), start=1) if line.strip()),
-        1 << 30,
-    )
-    for lineno, body, _is_block in comments:
-        if lineno >= first_code:
-            break
-        summary = first_sentence(body)
-        if summary:
-            return summary
-    return ""
 
 
 def _brace_span(code_lines: list[str], start_line: int) -> int:
@@ -305,7 +286,7 @@ def _prototype_units(
             lines=_semicolon_span(code_lines, lineno),
             public=True,
             kind="function",
-            summary=first_sentence(doc_before(text, comments, lineno)) or summary,
+            summary=doc_summary_before(text, comments, lineno) or summary,
             api=[name],
             api_lines={name: lineno},
             rel=rel,
@@ -327,25 +308,10 @@ def _facts(text: str, rel: str) -> tuple[list[dict], list[dict]]:
     for lineno, line in enumerate(code.split("\n"), start=1):
         failure = FAILURE_RE.search(line)
         if failure:
-            failures.append(
-                {
-                    "type": failure.group(1),
-                    "mode": "error",
-                    "reason": "",
-                    "rel": rel,
-                    "line": lineno,
-                }
-            )
+            failures.append(failure_row(failure.group(1), "error", "", rel, lineno))
         assert_row = ASSERT_RE.search(line)
         if assert_row:
-            invariants.append(
-                {
-                    "kind": "assert",
-                    "text": clip_text(assert_row.group(1).strip(), INVARIANT_LIMIT),
-                    "rel": rel,
-                    "line": lineno,
-                }
-            )
+            invariants.append(invariant_row("assert", assert_row.group(1).strip(), rel, lineno))
     invariants.extend(comment_invariants(comments, rel, INVARIANT_WORDS))
     invariants.sort(key=lambda row: row["line"])
     return failures, invariants
@@ -357,6 +323,7 @@ class CAnalyzer(Analyzer):
     name = "c"
     suffixes = (".c", ".h")
     invariant_words = INVARIANT_WORDS
+    lexical_spec = C_SPEC
 
     def header_surface(self, root: str) -> dict[str, tuple[set[str], dict[str, int]]]:
         """Per package: the names its headers declare, and their prototype lines.
@@ -385,7 +352,7 @@ class CAnalyzer(Analyzer):
         text = _fsutil.read_text_raw(path)
         code, comments = scan(text, C_SPEC)
         lines = max(1, len(text.splitlines()))
-        summary = _doc_summary(text, comments, code)
+        summary = leading_doc_summary(code, comments)
         base, rel = os.path.basename(path), os.path.relpath(path)
         code_lines = code.split("\n")
         units = [
@@ -399,7 +366,7 @@ class CAnalyzer(Analyzer):
                 ),
                 public=path.endswith(".h"),
                 kind=kind,
-                summary=first_sentence(doc_before(text, comments, decl_line)) or summary,
+                summary=doc_summary_before(text, comments, decl_line) or summary,
                 api=[],
                 api_lines={},
                 rel=rel,
@@ -417,7 +384,7 @@ class CAnalyzer(Analyzer):
                     lines=span,
                     public=exported,
                     kind="function",
-                    summary=first_sentence(doc_before(text, comments, decl_line)) or summary,
+                    summary=doc_summary_before(text, comments, decl_line) or summary,
                     api=[name] if exported else [],
                     api_lines={name: decl_line} if exported else {},
                     rel=rel,

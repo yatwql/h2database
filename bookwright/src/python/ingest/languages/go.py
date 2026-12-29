@@ -6,15 +6,16 @@ from __future__ import annotations
 import os
 import re
 
-from ingest.languages._base import Analyzer, Module, Unit, first_sentence
+from ingest.languages._base import Analyzer, Module, Unit
 from ingest.languages._syntax import (
     ASSERT_CALL_RE,
     INVARIANT_WORDS,
+    DocSummarySpec,
     LexicalSpec,
-    clip_text,
     comment_invariants,
     comment_lines,
-    doc_before,
+    doc_summary_before,
+    failure_row,
     first_quoted,
     scan,
 )
@@ -137,42 +138,20 @@ def _facts(
         raw = raw_lines[lineno - 1] if lineno - 1 < len(raw_lines) else line
         if PANIC_RE.search(line):
             message = PANIC_MSG_RE.search(raw)
-            failures.append(
-                {
-                    "type": "panic",
-                    "mode": "panic",
-                    "reason": clip_text(message.group(1), 48) if message else first_quoted(raw),
-                    "rel": rel,
-                    "line": lineno,
-                }
-            )
+            reason = message.group(1) if message else first_quoted(raw)
+            failures.append(failure_row("panic", "panic", reason, rel, lineno))
             continue
         declared = DECLARATION_RE.match(raw)
         returned = RETURN_ERR_RE.search(line)
         if returned and returned.group(1).split(".")[-1].startswith("Err"):
-            failures.append(
-                {
-                    "type": "error",
-                    "mode": "error",
-                    "reason": clip_text(returned.group(1), 48),
-                    "rel": rel,
-                    "line": lineno,
-                }
-            )
+            failures.append(failure_row("error", "error", returned.group(1), rel, lineno))
             continue
         assert_call = ASSERT_CALL_RE.search(line)
         if assert_call and not declared:
             after = raw[assert_call.end() - 1 :]
             message = first_quoted(after) or first_quoted(raw)
-            failures.append(
-                {
-                    "type": str(assert_call.group(1)).lstrip("_") or "assert",
-                    "mode": "assert",
-                    "reason": clip_text(message, 48) if message else clip_text(raw.strip(), 48),
-                    "rel": rel,
-                    "line": lineno,
-                }
-            )
+            kind = str(assert_call.group(1)).lstrip("_") or "assert"
+            failures.append(failure_row(kind, "assert", message or raw.strip(), rel, lineno))
     invariants = comment_invariants(comments, rel, INVARIANT_WORDS)
     return failures, invariants
 
@@ -279,16 +258,14 @@ def _span_at(code_lines: list[str], lineno: int) -> int:
 
 
 BOILERPLATE_DOC_RE = re.compile(r"(?i)^(?:do not edit\b|copied from\b)")
+GO_DOC_SUMMARY = DocSummarySpec(boilerplate_re=BOILERPLATE_DOC_RE)
 
 
 def _doc_summary(
     text: str, comments: list[tuple[int, str, bool]], lineno: int, fallback: str
 ) -> str:
     """Declaration doc summary, ignoring generated-file boilerplate comments."""
-    doc = doc_before(text, comments, lineno)
-    if BOILERPLATE_DOC_RE.match(doc.strip()):
-        doc = ""
-    return first_sentence(doc) or fallback
+    return doc_summary_before(text, comments, lineno, GO_DOC_SUMMARY) or fallback
 
 
 def _go_units(
@@ -372,7 +349,7 @@ def _package_doc(text: str, code: str, comments: list[tuple[int, str, bool]]) ->
     if not match:
         return ""
     lineno = code.count("\n", 0, match.start()) + 1
-    return first_sentence(doc_before(text, comments, lineno))
+    return doc_summary_before(text, comments, lineno, GO_DOC_SUMMARY)
 
 
 def _matching_delim(code: str, start: int, opener: str, closer: str) -> int:
@@ -880,6 +857,7 @@ class GoAnalyzer(Analyzer):
     name = "go"
     suffixes = (".go",)
     invariant_words = INVARIANT_WORDS
+    lexical_spec = GO_SPEC
 
     def tree_context(self, root: str) -> object:
         """Struct field types gathered across the package's files.

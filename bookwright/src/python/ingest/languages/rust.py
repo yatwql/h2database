@@ -14,15 +14,17 @@ from __future__ import annotations
 import os
 import re
 
-from ingest.languages._base import Analyzer, Module, Unit, first_sentence
+from ingest.languages._base import Analyzer, Module, Unit
 from ingest.languages._syntax import (
-    INVARIANT_LIMIT,
     INVARIANT_WORDS,
+    DocSummarySpec,
     LexicalSpec,
-    clip_text,
     comment_invariants,
-    doc_before,
+    doc_summary,
+    doc_summary_before,
+    failure_row,
     first_quoted,
+    invariant_row,
     scan,
 )
 from lib import _fsutil, _sourceclass
@@ -260,6 +262,9 @@ def _production_text(
     return masked, scan(masked, _SPEC)
 
 
+RUST_DOC_SUMMARY = DocSummarySpec(markers="/!", attribute_prefix="#[")
+
+
 def _module_doc(text: str) -> str:
     """Module doc from leading ``//!`` comments or ``#![doc = "..."]``."""
     parts: list[str] = []
@@ -276,20 +281,12 @@ def _module_doc(text: str) -> str:
                 parts.append(match.group(1).replace('\\"', '"').replace("\\\\", "\\"))
             continue
         break
-    return first_sentence(" ".join(parts))
+    return doc_summary(" ".join(parts))
 
 
 def _item_doc(text: str, comments: list, line: int, fallback: str) -> str:
     """Declaration doc, looking past attributes between doc and declaration."""
-    raw_lines = text.split("\n")
-    probe = line
-    while probe > 1:
-        above = raw_lines[probe - 2].strip()
-        if above.startswith("#["):
-            probe -= 1
-            continue
-        break
-    return first_sentence(doc_before(text, comments, probe, doc_markers="/!")) or fallback
+    return doc_summary_before(text, comments, line, RUST_DOC_SUMMARY) or fallback
 
 
 def _impl_target(header: str) -> str:
@@ -540,7 +537,15 @@ def _collect_calls(code: str, declarations: list[tuple[int, str]], rel: str) -> 
         key = (entry, lineno, label)
         if key not in seen:
             seen.add(key)
-            out.append({"entry": entry, "entry_line": entry_line, "call": label, "line": lineno, "rel": rel})
+            out.append(
+                {
+                    "entry": entry,
+                    "entry_line": entry_line,
+                    "call": label,
+                    "line": lineno,
+                    "rel": rel,
+                }
+            )
     return out
 
 
@@ -559,25 +564,10 @@ def _facts(
         if declared:
             declarations.append((lineno, declared.group(1)))
         if PANIC_RE.search(line):
-            failures.append(
-                {
-                    "type": "panic",
-                    "mode": "panic",
-                    "reason": first_quoted(raw),
-                    "rel": rel,
-                    "line": lineno,
-                }
-            )
+            failures.append(failure_row("panic", "panic", first_quoted(raw), rel, lineno))
         assertion = ASSERT_RE.search(line)
         if assertion:
-            invariants.append(
-                {
-                    "kind": "assert",
-                    "text": clip_text(assertion.group(1).strip(), INVARIANT_LIMIT),
-                    "rel": rel,
-                    "line": lineno,
-                }
-            )
+            invariants.append(invariant_row("assert", assertion.group(1).strip(), rel, lineno))
     calls = _collect_calls(code, declarations, rel)
     invariants.extend(comment_invariants(comments, rel, INVARIANT_WORDS))
     invariants.sort(key=lambda row: row["line"])
@@ -796,6 +786,7 @@ class RustAnalyzer(Analyzer):
     name = "rust"
     suffixes = (".rs",)
     invariant_words = INVARIANT_WORDS
+    lexical_spec = LexicalSpec(strings=('"',), nested_block_comments=True)
 
     def package_of(self, root: str, path: str) -> str:
         rel = os.path.dirname(os.path.relpath(path, root))

@@ -23,42 +23,17 @@ Analyzers only read the tree; parsing is per language and never shared.
 from __future__ import annotations
 
 import os
-import re
 from dataclasses import dataclass, field
 
 from ingest.languages import _syntax
 from lib import _fsutil, _sourceclass
 
-FIRST_SENTENCE = re.compile(r"[.!?。！？]+[\"')\]}」』】》〉）]*")
-_DOTTED_INITIALISM = re.compile(r"(?:^|[^A-Za-z0-9.])(?:[A-Za-z]\.){2,}$")
+# Re-exported for adapters and tests that import the doc-summary shape from the base.
+first_sentence = _syntax.first_sentence
+
 # At most this many unresolved call rows per package reach the outline: one node of
 # "static resolution stopped here" is a finding; thousands are noise from dependencies.
 BROKEN_PATH_LIMIT = 16
-
-
-def _inside_parenthetical(prefix: str) -> bool:
-    """Whether a dot falls inside a still-open parenthesis."""
-    return (prefix.count("(") + prefix.count("（")) > (prefix.count(")") + prefix.count("）"))
-
-
-def first_sentence(text: str, limit: int = 220) -> str:
-    """First sentence of a doc comment, whitespace-normalised."""
-    body = " ".join(text.split())
-    if not body or limit <= 0:
-        return ""
-    for match in FIRST_SENTENCE.finditer(body):
-        end = match.end()
-        token = match.group()
-        if any(ch in "。！？" for ch in token):
-            return body[:end][:limit]
-        if end < len(body) and not body[end].isspace():
-            continue
-        if token == "." and _DOTTED_INITIALISM.search(body[:end]):
-            continue
-        if token == "." and _inside_parenthetical(body[: match.start()]):
-            continue
-        return body[:end][:limit]
-    return body[:limit]
 
 
 @dataclass
@@ -426,6 +401,10 @@ class Analyzer:
     # standing in for its package: the package then says whatever that file says,
     # including nothing.
     module_doc_file = ""
+    # The adapter's own comment/literal spelling for rationale extraction. Kept on the
+    # adapter so the shared base never branches on a language name; a language with no
+    # special spelling inherits the C-style default below.
+    lexical_spec: _syntax.LexicalSpec | None = None
 
     def package_of(self, root: str, path: str) -> str:
         """Package/module name for a file (default: its directory path)."""
@@ -451,26 +430,7 @@ class Analyzer:
 
     def rationale_spec(self) -> _syntax.LexicalSpec:
         """Lexical rules for reading a file's comment text when extracting rationales."""
-        name = str(getattr(self, "name", ""))
-        if name == "python":
-            return _syntax.LexicalSpec(
-                line_comment="#",
-                block_start="",
-                block_end="",
-                strings=('"', "'"),
-                multiline=("'''", '"""'),
-            )
-        if name == "rust":
-            return _syntax.LexicalSpec(strings=('"',), nested_block_comments=True)
-        if name == "kotlin":
-            return _syntax.LexicalSpec(
-                strings=('"',), multiline=('"""',), nested_block_comments=True
-            )
-        if name == "go":
-            return _syntax.LexicalSpec(strings=('"', "'"), multiline=("`",))
-        if name == "c":
-            return _syntax.LexicalSpec(strings=('"', "'"), line_continuation=True)
-        return _syntax.LexicalSpec(strings=('"', "'"))
+        return self.lexical_spec or _syntax.LexicalSpec(strings=('"', "'"))
 
     def analyze(self, root: str) -> dict:
         """Digest the whole tree into the inventory structure.

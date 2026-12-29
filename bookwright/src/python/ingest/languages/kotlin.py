@@ -6,15 +6,15 @@ from __future__ import annotations
 import os
 import re
 
-from ingest.languages._base import Analyzer, Module, Unit, first_sentence
+from ingest.languages._base import Analyzer, Module, Unit
 from ingest.languages._syntax import (
-    INVARIANT_LIMIT,
     INVARIANT_WORDS,
     LexicalSpec,
-    clip_text,
     comment_invariants,
-    doc_before,
+    doc_summary_before,
+    failure_row,
     first_quoted,
+    invariant_row,
     scan,
 )
 from lib import _fsutil
@@ -61,25 +61,11 @@ def _facts(text: str, rel: str) -> tuple[list[dict], list[dict], list[dict]]:
             entry, entry_line = declared.group(1), lineno
         thrown = THROW_RE.search(line)
         if thrown:
-            failures.append(
-                {
-                    "type": thrown.group(1).rsplit(".", 1)[-1],
-                    "mode": "throw",
-                    "reason": first_quoted(raw),
-                    "rel": rel,
-                    "line": lineno,
-                }
-            )
+            kind = thrown.group(1).rsplit(".", 1)[-1]
+            failures.append(failure_row(kind, "throw", first_quoted(raw), rel, lineno))
         assertion = ASSERT_RE.search(line)
         if assertion:
-            invariants.append(
-                {
-                    "kind": "assert",
-                    "text": clip_text(assertion.group(1).strip(), INVARIANT_LIMIT),
-                    "rel": rel,
-                    "line": lineno,
-                }
-            )
+            invariants.append(invariant_row("assert", assertion.group(1).strip(), rel, lineno))
         for call in CALL_RE.finditer(line):
             call_name = f"{call.group(1)}.{call.group(2)}"
             if entry and call_name.split(".")[0] != entry:
@@ -150,7 +136,7 @@ def _declaration_units(
                     lines=lines,
                     public=name in public,
                     kind="type",
-                    summary=first_sentence(doc_before(text, comments, decl_line)) or summary,
+                    summary=doc_summary_before(text, comments, decl_line) or summary,
                     api=api,
                     api_lines=api_lines,
                     rel=rel,
@@ -168,7 +154,7 @@ def _declaration_units(
                     lines=lines,
                     public=is_public,
                     kind=kind,
-                    summary=first_sentence(doc_before(text, comments, decl_line)) or summary,
+                    summary=doc_summary_before(text, comments, decl_line) or summary,
                     api=[],
                     api_lines={},
                     rel=rel,
@@ -185,6 +171,7 @@ class KotlinAnalyzer(Analyzer):
     name = "kotlin"
     suffixes = (".kt", ".kts")
     invariant_words = INVARIANT_WORDS
+    lexical_spec = KOTLIN_SPEC
 
     def package_of(self, root: str, path: str) -> str:
         match = PACKAGE_RE.search(_fsutil.read_text_raw(path))
@@ -201,7 +188,7 @@ class KotlinAnalyzer(Analyzer):
         package_match = PACKAGE_RE.search(code)
         if package_match:
             package_line = code.count("\n", 0, package_match.start()) + 1
-            summary = first_sentence(doc_before(text, comments, package_line))
+            summary = doc_summary_before(text, comments, package_line)
         rel = os.path.relpath(path)
         units = _declaration_units(
             text, code, comments, lines, summary, rel, os.path.basename(path)

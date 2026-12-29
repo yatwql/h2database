@@ -4,12 +4,54 @@ from __future__ import annotations
 
 import re
 
+from ingest.languages._syntax import (
+    ELISION,  # noqa: F401 - re-exported by java.py for callers of the old helper
+    REASON_LIMIT,
+    DocSpec,
+    FailureSpec,
+    ReasonRule,
+    clip_elided,
+    comment_block_spans,
+    doc_block_lines,
+    doc_block_text,
+    doc_comment_blocks,
+    tag_line,
+)
+
 MESSAGE_RE = re.compile(r'"((?:[^"\\]|\\.)*)"')
 JAVADOC_TAG_RE = re.compile(r"\{@[\w-]+\s+([^}]*)\}")
-ELISION = "…"
 NAMED_TAGS = ("@param", "@throws", "@exception", "@see", "@serialField")
 LETTER_RE = re.compile(r"[^\W\d_]")
 QUOTES = ('"', "'")
+# A Javadoc block. Which one speaks for the file depends on the file: `package-info.java`
+# carries the package's own doc (the first block), while an ordinary type file carries the
+# doc of its declared type — which is the last block *before* that declaration, not the
+# first in the file (a constant or field often comes first and would otherwise stand in).
+DOC_RE = re.compile(r"/\*\*([\s\S]*?)\*/")
+JAVA_DOC_SPEC = DocSpec(
+    block_re=DOC_RE,
+    inline_tag_re=JAVADOC_TAG_RE,
+    named_tags=NAMED_TAGS,
+)
+# What a package raises: a `throw` statement names its type (`throw new X(…)`,
+# `throw X.get(…)`), and a declaration adds a `throws` clause. A bare `throw e;` re-throws a
+# variable whose type this scan does not know, so it records nothing rather than guessing.
+THROW_RE = re.compile(r"\bthrow\s+(?:new\s+)?([A-Z][\w]*(?:\.[A-Z][\w]*)*)")
+THROWS_RE = re.compile(
+    r"(?<![@\w])throws\s+((?:[a-z_\w]*\.)*[A-Z][\w]*"
+    r"(?:\s*,\s*(?:[a-z_\w]*\.)*[A-Z][\w]*)*)"
+)
+ERROR_CODE_RE = re.compile(r"ErrorCode\.([A-Z][A-Z0-9_]*)")
+FACTORY_RE = re.compile(r"\s*\.\s*(\w+)\s*\(")
+JAVA_FAILURE_SPEC = FailureSpec(
+    throw_re=THROW_RE,
+    throws_re=THROWS_RE,
+    reason_rules=(
+        ReasonRule(ERROR_CODE_RE),
+        ReasonRule(FACTORY_RE, after_throw=True),
+        ReasonRule(MESSAGE_RE, clip=REASON_LIMIT),
+    ),
+)
 
 
 def _skip_text_block(text: str, start: int) -> int:
@@ -193,86 +235,30 @@ def _logical_lines(code: str) -> list[tuple[int, str]]:
     return out
 
 
-def _comment_block_spans(text: str, spans: list[tuple[int, int]]) -> list[list[tuple[int, int]]]:
-    """Comment spans grouped into blocks that begin a line, in source order.
-
-    A block is every comment touching the previous one with nothing but whitespace in
-    between, so a blank line stays the paragraph break it is.
-    """
-    blocks: list[list[tuple[int, int]]] = []
-    current: list[tuple[int, int]] = []
-    for span in spans:
-        line_start = text.rfind("\n", 0, span[0]) + 1
-        begins_line = not text[line_start : span[0]].strip()
-        gap = text[current[-1][1] : span[0]] if current else "\n\n"
-        if not begins_line or gap.strip() or gap.count("\n") > 1:
-            if current:
-                blocks.append(current)
-            current = []
-        if begins_line:
-            current.append(span)
-    if current:
-        blocks.append(current)
-    return blocks
+# The Java bindings keep the adapter-facing helper names callers already use; the
+# grouping and block parsing themselves live in the shared lexical foundation, driven by
+# `JAVA_DOC_SPEC`.
+_comment_block_spans = comment_block_spans
 
 
 def _comment_blocks(text: str, spans: list[tuple[int, int]]) -> list[tuple[int, str]]:
-    """`(first line, text)` of every comment block that begins a line, in source order.
-
-    `{@code …}` is reduced to its body: the markup is javadoc's, not the rule's.
-    """
-    return [_block_text(text, block) for block in _comment_block_spans(text, spans)]
-
-
-def _block_parts(text: str, spans: list[tuple[int, int]]) -> tuple[int, list[str]]:
-    """`(first line, lines)` of one comment block with the comment markers removed."""
-    raw = text[spans[0][0] : spans[-1][1]]
-    first = text.count("\n", 0, spans[0][0]) + 1
-    if raw.startswith("//"):
-        parts = [line.strip().lstrip("/").strip() for line in raw.split("\n")]
-    else:
-        body = raw[2:-2] if raw.endswith("*/") else raw[2:]
-        parts = [_tag_line(line.strip().lstrip("*").strip()) for line in body.split("\n")]
-    return first, parts
+    """`(first line, text)` of every comment block that begins a line, in source order."""
+    return doc_comment_blocks(text, spans, JAVA_DOC_SPEC)
 
 
 def _block_text(text: str, spans: list[tuple[int, int]]) -> tuple[int, str]:
     """One comment block as `(first line, its words with the comment markers removed)`."""
-    first, parts = _block_parts(text, spans)
-    words = " ".join(part for part in parts if part)
-    return first, JAVADOC_TAG_RE.sub(r"\1", words)
+    return doc_block_text(text, spans, JAVA_DOC_SPEC)
 
 
 def _block_lines(text: str, spans: list[tuple[int, int]]) -> list[tuple[int, str]]:
-    """`(line, words)` for each non-empty line of one comment block, in source order.
-
-    Keeping the source line numbers lets a rule row point at the line carrying the rule
-    word instead of at the block's opening delimiter.
-    """
-    first, parts = _block_parts(text, spans)
-    return [
-        (first + offset, JAVADOC_TAG_RE.sub(r"\1", part))
-        for offset, part in enumerate(parts)
-        if part
-    ]
+    """`(line, words)` for each non-empty line of one comment block, in source order."""
+    return doc_block_lines(text, spans, JAVA_DOC_SPEC)
 
 
 def _tag_line(line: str) -> str:
-    """A Javadoc block tag as `@param data: what it says`, so it reads inside a sentence.
-
-    Verbatim, a tag breaks the cell in the middle (`… the row directly. @param data the data
-    in UTF-8 encoding`); dropped, a precondition written under `@param` — which is a rule
-    the code states — leaves the table without it. Naming the tag and the member it
-    documents keeps both, and leaves the description where the reader can follow it.
-    """
-    if not line.startswith("@"):
-        return line
-    tag, _, rest = line.partition(" ")
-    body = rest.strip()
-    if tag not in NAMED_TAGS:
-        return f"{tag}: {body}" if body else tag
-    name, _, description = body.partition(" ")
-    return f"{tag} {name}: {description}".strip()
+    """A Javadoc block tag as `@param data: what it says`, so it reads inside a sentence."""
+    return tag_line(line, NAMED_TAGS)
 
 
 def _assert_parts(body: str) -> tuple[str, str]:
@@ -331,17 +317,4 @@ def _assert_reason(message: str) -> str:
     return ""
 
 
-def _clip(text: str, limit: int) -> str:
-    """`text` cut to `limit` characters at a word boundary, ending in `ELISION`.
-
-    A cell that stops mid-token (`…getClass` for `…getClass()`, `…must be`) reads as a
-    different identifier or a typo; the ellipsis says the text goes on, and the block's
-    lead-in says long cells are elided. Text without a space before the limit (CJK, or one
-    long token) is cut at the limit, since there is no boundary to find.
-    """
-    body = " ".join(text.split())
-    if len(body) <= limit:
-        return body
-    head = body[: limit - 1]
-    cut = head.rsplit(" ", 1)[0] if " " in head else head
-    return cut.rstrip(" ,;:") + ELISION
+_clip = clip_elided

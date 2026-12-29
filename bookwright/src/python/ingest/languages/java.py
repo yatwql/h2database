@@ -6,8 +6,20 @@ from __future__ import annotations
 import os
 import re
 
-from ingest.languages._base import Analyzer, Module, Unit, first_sentence
-from ingest.languages._syntax import INVARIANT_LIMIT, INVARIANT_WORDS, states_rule
+from ingest.languages._base import Analyzer, Module, Unit
+from ingest.languages._syntax import (
+    INVARIANT_WORDS,
+    DocSummarySpec,
+    LexicalSpec,
+    comment_block_spans,
+    doc_block_lines,
+    doc_block_text,
+    doc_summary,
+    failure_rows,
+    file_doc,
+    invariant_row,
+    states_rule,
+)
 from lib import _config, _fsutil, _mdutil, _sourceclass
 
 PACKAGE_RE = re.compile(r"^\s*package\s+([\w.]+)\s*;", re.MULTILINE)
@@ -40,35 +52,15 @@ INTERFACE_METHOD_RE = re.compile(
     r"(?:<[^>]+>\s*)?"
     r"[\w$<>\[\],.?]+(?:\s*<[^>]+>)?(?:\s*\[\s*\])*\s+(\w+)\s*\("
 )
-# A Javadoc block. Which one speaks for the file depends on the file: `package-info.java`
-# carries the package's own doc (the first block), while an ordinary type file carries the
-# doc of its declared type — which is the last block *before* that declaration, not the
-# first in the file (a constant or field often comes first and would otherwise stand in).
-DOC_RE = re.compile(r"/\*\*([\s\S]*?)\*/")
 TAG_RE = _mdutil.TAG_RE
-# What a package raises: a `throw` statement names its type (`throw new X(…)`,
-# `throw X.get(…)`), and a declaration adds a `throws` clause. A bare `throw e;` re-throws a
-# variable whose type this scan does not know, so it records nothing rather than guessing.
-THROW_RE = re.compile(r"\bthrow\s+(?:new\s+)?([A-Z][\w]*(?:\.[A-Z][\w]*)*)")
-THROWS_RE = re.compile(
-    r"(?<![@\w])throws\s+((?:[a-z_\w]*\.)*[A-Z][\w]*"
-    r"(?:\s*,\s*(?:[a-z_\w]*\.)*[A-Z][\w]*)*)"
-)
-ERROR_CODE_RE = re.compile(r"ErrorCode\.([A-Z][A-Z0-9_]*)")
-FACTORY_RE = re.compile(r"\s*\.\s*(\w+)\s*\(")
+JAVA_DOC_SUMMARY = DocSummarySpec(block_markup="*", inline_tag_re=TAG_RE)
 # An invariant is a rule the code states: an `assert`, or a comment carrying one of these
 # words. The words live in the adapter and not in the book's language pack because they are
 # the *analysed* language's comment idioms — the book's own vocabulary (style.json
 # `claims.markers`) answers a different question about the manuscript. A keyword filter is
 # all a scan can do, so the word list travels with the rows: the block that prints them says
 # which words matched.
-REASON_LIMIT = 48
 ASSERT_RE = re.compile(r"^assert\b\s*(.*)$")
-# `{@code NULL}` reads as `NULL` in a table cell; the markup is javadoc's, not the rule's.
-# What a cut cell ends with. A cap that stops mid-token reads as a typo or as a different
-# identifier (`…getClass` for `…getClass()`); the ellipsis is what says the text goes on.
-# Block tags that name the member they document; the rest (`@return`, `@since`) do not.
-# A letter, so a message made only of references (`: lazy`, `: this`) is not a reason.
 
 
 def import_re() -> re.Pattern[str]:
@@ -149,6 +141,7 @@ class JavaAnalyzer(Analyzer):
     suffixes = (".java",)
     module_doc_file = "package-info.java"
     invariant_words = INVARIANT_WORDS
+    lexical_spec = LexicalSpec(strings=('"', "'"))
 
     def package_of(self, root: str, path: str) -> str:
         text = _fsutil.read_text_raw(path)
@@ -231,15 +224,10 @@ class JavaAnalyzer(Analyzer):
         commented-out declaration stand for it.
         """
         if os.path.basename(path) == self.module_doc_file:
-            first = DOC_RE.search(text)
-            return first.group(1) if first else ""
+            return file_doc(text, JAVA_DOC_SPEC, module_doc=True)
         code = _code_only(text)
         declaration = _first_top_level_type(code)
-        limit = declaration[2] if declaration else len(text)
-        found = ""
-        for match in DOC_RE.finditer(text, 0, limit):
-            found = match.group(1)
-        return found
+        return file_doc(text, JAVA_DOC_SPEC, declaration[2] if declaration else None)
 
     def parse(self, path: str) -> Module:
         text = _fsutil.read_text_raw(path)
@@ -247,7 +235,7 @@ class JavaAnalyzer(Analyzer):
         package = self.package_of("", path)
         lines = max(1, len(text.splitlines()))
         doc = self.own_doc(text, path)
-        summary = first_sentence(TAG_RE.sub(" ", doc.replace("*", " "))) if doc else ""
+        summary = doc_summary(doc, JAVA_DOC_SUMMARY) if doc else ""
         declaration = _first_top_level_type(code)
         decl_line = text.count("\n", 0, declaration[2]) + 1 if declaration else 1
         implicit = _interface_methods(code)
@@ -362,38 +350,12 @@ class JavaAnalyzer(Analyzer):
         whose arguments continue on the next line still carries the `ErrorCode` those
         arguments name.
         """
-        rows: list[dict] = []
         # Detection reads code shape (no comments, no literals); the reason is read from the
         # same statement with its literals intact, because a message *is* the cause the
         # source states. Blanking preserves offsets and lines, so both walks align.
-        spoken = dict(_logical_lines(_blank_comments(text, spans)))
-        for lineno, statement in _logical_lines(_code_only(text)):
-            thrown = THROW_RE.search(statement)
-            if thrown:
-                said = spoken.get(lineno, statement)
-                reason = self._reason(said, THROW_RE.search(said) or thrown)
-                rows.append(
-                    {
-                        "type": self._simple(thrown.group(1)),
-                        "mode": "throw",
-                        "reason": reason,
-                        "rel": rel,
-                        "line": lineno,
-                    }
-                )
-            declared = THROWS_RE.search(statement)
-            if declared:
-                for name in declared.group(1).split(","):
-                    rows.append(
-                        {
-                            "type": self._simple(name.strip()),
-                            "mode": "throws",
-                            "reason": "",
-                            "rel": rel,
-                            "line": lineno,
-                        }
-                    )
-        return rows
+        spoken = _logical_lines(_blank_comments(text, spans))
+        code_lines = _logical_lines(_code_only(text))
+        return failure_rows(code_lines, spoken, rel, JAVA_FAILURE_SPEC, simple=self._simple)
 
     def invariants_in(self, text: str, spans: list[tuple[int, int]], rel: str) -> list[dict]:
         """Every `assert` statement and every rule-stating comment block, in source order.
@@ -417,55 +379,23 @@ class JavaAnalyzer(Analyzer):
                 condition, message = _assert_parts(assertion.group(1))
                 reason = _assert_reason(message)
                 text_of_row = condition if not reason else f"{condition} — {reason}"
-                rows.append(
-                    {
-                        "kind": "assert",
-                        "text": _clip(text_of_row, INVARIANT_LIMIT),
-                        "rel": rel,
-                        "line": lineno,
-                    }
-                )
-        for block in _comment_block_spans(text, spans):
-            first, body = _block_text(text, block)
+                rows.append(invariant_row("assert", text_of_row, rel, lineno))
+        for block in comment_block_spans(text, spans):
+            first, body = doc_block_text(text, block, JAVA_DOC_SPEC)
             if not states_rule(body, INVARIANT_WORDS):
                 continue
             lineno = first
-            for line, words in _block_lines(text, block):
+            for line, words in doc_block_lines(text, block, JAVA_DOC_SPEC):
                 if states_rule(words, INVARIANT_WORDS):
                     lineno = line
                     break
-            rows.append(
-                {
-                    "kind": "comment",
-                    "text": _clip(body, INVARIANT_LIMIT),
-                    "rel": rel,
-                    "line": lineno,
-                }
-            )
+            rows.append(invariant_row("comment", body, rel, lineno))
         return sorted(rows, key=lambda row: row["line"])
 
     @staticmethod
     def _simple(name: str) -> str:
         """`a.b.Type` -> its last segment: the type as the reader names it."""
         return name.rsplit(".", 1)[-1]
-
-    @staticmethod
-    def _reason(statement: str, thrown: re.Match) -> str:
-        """What the statement states about the trigger, or '' when it states nothing.
-
-        An `ErrorCode` constant names the failure exactly; a factory call names the check
-        that failed (`Store.getInvalidExpressionTypeException`); a message literal is what
-        the reader ends up seeing. In that order, because the first two survive string
-        concatenation and the message may not.
-        """
-        code = ERROR_CODE_RE.search(statement)
-        if code:
-            return code.group(1)
-        factory = FACTORY_RE.match(statement, thrown.end())
-        if factory:
-            return factory.group(1)
-        message = MESSAGE_RE.search(statement)
-        return _clip(" ".join(message.group(1).split()), REASON_LIMIT) if message else ""
 
 
 def _matching_brace(code: str, start: int) -> int:
@@ -559,12 +489,19 @@ def _interface_methods(code: str) -> list[tuple[int, str]]:
 
 
 from ingest.languages._java_lex import (  # noqa: E402,F401
+    DOC_RE,
     ELISION,
+    ERROR_CODE_RE,
+    FACTORY_RE,
+    JAVA_DOC_SPEC,
+    JAVA_FAILURE_SPEC,
     JAVADOC_TAG_RE,
     LETTER_RE,
     MESSAGE_RE,
     NAMED_TAGS,
     QUOTES,
+    THROW_RE,
+    THROWS_RE,
     _assert_parts,
     _assert_reason,
     _blank,

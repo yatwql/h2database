@@ -4,59 +4,33 @@
 from __future__ import annotations
 
 import ast
-import io
 import os
-import re
-import tokenize
 
-from ingest.languages._base import Analyzer, Module, Unit, first_sentence
-from ingest.languages._syntax import clip_text
+from ingest.languages._base import Analyzer, Module, Unit
+from ingest.languages._syntax import (
+    INVARIANT_WORDS,
+    LexicalSpec,
+    comment_invariants,
+    doc_summary,
+    failure_row,
+    invariant_row,
+    scan,
+)
 from lib import _config, _fsutil, _sourceclass
 
-INVARIANT_WORDS = ("never", "always", "must", "必须", "绝不", "只会")
-INVARIANT_LIMIT = 120
-REASON_LIMIT = 48
-
-
-def _states_rule(text: str) -> bool:
-    lowered = text.lower()
-    return any(
-        word in text if not word.isascii() else re.search(rf"\b{word}\b", lowered)
-        for word in INVARIANT_WORDS
-    )
+PYTHON_SPEC = LexicalSpec(
+    line_comment="#",
+    block_start="",
+    block_end="",
+    strings=('"', "'"),
+    multiline=("'''", '"""'),
+)
 
 
 def _rule_comments(text: str) -> list[dict]:
-    """Rule-stating comment blocks as invariant rows (one row per block)."""
-    blocks: list[tuple[int, str]] = []
-    block: list[str] = []
-    start = 0
-
-    def flush() -> None:
-        nonlocal block
-        if block:
-            joined = " ".join(" ".join(part.split()) for part in block)
-            if _states_rule(joined):
-                blocks.append((start, clip_text(joined, INVARIANT_LIMIT)))
-            block = []
-
-    comment_lines: dict[int, str] = {}
-    try:
-        for tok in tokenize.generate_tokens(io.StringIO(text).readline):
-            if tok.type == tokenize.COMMENT:
-                comment_lines[tok.start[0]] = tok.string.lstrip("#").strip()
-    except (IndentationError, tokenize.TokenError):
-        comment_lines = {}
-    for lineno, raw in enumerate(text.split("\n"), start=1):
-        line = raw.strip()
-        if lineno in comment_lines and line.startswith("#"):
-            if not block:
-                start = lineno
-            block.append(comment_lines[lineno])
-        else:
-            flush()
-    flush()
-    return [{"kind": "comment", "text": text, "line": line} for line, text in blocks]
+    """Rule-stating Python comment blocks as invariant rows."""
+    _code, comments = scan(text, PYTHON_SPEC)
+    return comment_invariants(comments, "")
 
 
 def _name_of(node: ast.expr) -> str:
@@ -201,22 +175,13 @@ def _facts(tree: ast.Module, text: str, rel: str) -> tuple[list[dict], list[dict
             if isinstance(node.exc, ast.Call) and node.exc.args:
                 first = node.exc.args[0]
                 if isinstance(first, ast.Constant) and isinstance(first.value, str):
-                    reason = clip_text(" ".join(first.value.split()), REASON_LIMIT)
-            failures.append(
-                {"type": kind, "mode": "raise", "reason": reason, "rel": rel, "line": node.lineno}
-            )
+                    reason = first.value
+            failures.append(failure_row(kind, "raise", reason, rel, node.lineno))
         elif isinstance(node, ast.Assert):
             condition = ast.unparse(node.test)
             if isinstance(node.msg, ast.Constant) and isinstance(node.msg.value, str):
                 condition = f"{condition} — {node.msg.value}"
-            invariants.append(
-                {
-                    "kind": "assert",
-                    "text": clip_text(condition, INVARIANT_LIMIT),
-                    "rel": rel,
-                    "line": node.lineno,
-                }
-            )
+            invariants.append(invariant_row("assert", condition, rel, node.lineno))
     for row in _rule_comments(text):
         invariants.append({**row, "rel": rel})
     for owner in [tree, *[n for n in ast.walk(tree) if isinstance(n, ast.ClassDef)]]:
@@ -289,6 +254,7 @@ class PythonAnalyzer(Analyzer):
     name = "python"
     suffixes = (".py",)
     invariant_words = INVARIANT_WORDS
+    lexical_spec = PYTHON_SPEC
 
     def tree_context(self, root: str) -> object:
         """Project package map and Protocol/ABC interface implementations."""
@@ -354,7 +320,7 @@ class PythonAnalyzer(Analyzer):
                 lines=max(1, len(text.splitlines())) if text else 0,
             )
         rel = os.path.relpath(path)
-        module_doc = first_sentence(ast.get_docstring(tree) or "")
+        module_doc = doc_summary(ast.get_docstring(tree) or "")
         units: list[Unit] = []
         lines = max(1, len(text.splitlines()))
         for node in tree.body:
@@ -378,7 +344,7 @@ class PythonAnalyzer(Analyzer):
                         lines=(getattr(node, "end_lineno", node.lineno) - node.lineno + 1),
                         public=not node.name.startswith("_"),
                         kind="class",
-                        summary=first_sentence(ast.get_docstring(node) or ""),
+                        summary=doc_summary(ast.get_docstring(node) or ""),
                         api=methods,
                         api_lines=method_lines,
                         rel=rel,
@@ -395,7 +361,7 @@ class PythonAnalyzer(Analyzer):
                         lines=(getattr(node, "end_lineno", node.lineno) - node.lineno + 1),
                         public=True,
                         kind="function",
-                        summary=first_sentence(ast.get_docstring(node) or ""),
+                        summary=doc_summary(ast.get_docstring(node) or ""),
                         api=[node.name],
                         api_lines={node.name: node.lineno},
                         rel=rel,
@@ -414,7 +380,7 @@ class PythonAnalyzer(Analyzer):
                             lines=(getattr(node, "end_lineno", node.lineno) - node.lineno + 1),
                             public=True,
                             kind="constant",
-                            summary=first_sentence(_comment_doc(text, node.lineno)),
+                            summary=doc_summary(_comment_doc(text, node.lineno)),
                             api=[],
                             api_lines={},
                             rel=rel,
