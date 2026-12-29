@@ -3,7 +3,7 @@
 > 软件：bookwright — 源码分析成书工具 v0.10-dev
 > 版本：v0.10-dev
 > 定位：**问题台账**——当前在办缺陷与已修复记录；不记设计决策（看 `technical.md`），不复述变更清单（看 `changelog.md`）。
-> **编号源**：`rf-next = 512`（新增问题提出后取此编号，写入后更新为 +1；已用最大 rf-511，递增保证唯一，归档不回收。编号与 `plan.md` 的 `plan-N` 是两套，互不占用）
+> **编号源**：`rf-next = 513`（新增问题提出后取此编号，写入后更新为 +1；已用最大 rf-512，递增保证唯一，归档不回收。编号与 `plan.md` 的 `plan-N` 是两套，互不占用）
 
 **状态词只有四个**：`待处理`（未开工；含 H1/H2/H3 分档与文件膨胀登记）、`进行中`（已有一部分落地，余下仍开放）、`已修复`（当前版本）、`归档`（`docs/archive/` 下的历史台账）。`已修复` 表按修复先后追加到表尾，不重排、不插行。
 
@@ -57,6 +57,7 @@
 | rf-509 | 合并章节文件（如 ch1-2/ch11-12）的 outline 路径总数与 generation evidence 子集口径不一致，重建后出现 path-count-mismatch（212/324 vs 575/595） | 新增 `outline.chapter_path_total` 并将完整章节路径总数传入 evidence/长文证据，保持去重与展示逻辑不变 | `src/python/ingest/outline.py`、`design_sections.py`、`chapter_body.py`、`longform_evidence.py`、`src/test/test_ingest_outline.py`、`src/test/test_ingest_chapters_sections.py` | 已修复：路径总数回归与 316 项相关测试通过，H2/BoltDB book_consistency 通过 |
 | rf-510 | rf-476 离线回放2 中生成器重复输出同一指针句（`原文见 §3.2.1 与 §3.8.6`）及模板残句（`完整见下表`/`原文见 §`），book_quality 失败导致离线门槛未过 | 风险/权衡要点分别指向不同事实表并改写模板句，机制表指引只保留一条带坐标句；补回归测试 | `src/python/ingest/design_bullets.py`、`design_fallbacks.py`、`reference_brief.py`、`src/test/test_ingest_longform_rationale.py`、`src/test/test_ingest_mechanism_facts_edges.py` | 已修复：replay3 book_quality exit=0、book_proxy passed=true、12/12 门禁与 book_consistency 通过 |
 | rf-511 | 长句切分把标签前缀后的条件/承接从句在逗号处切成了独立句（`失效后果：若…之前。锁…`、`…数据页。留下…`、`…对应字段。diff …`） | 句切分识别标签后的条件起句与承接动词短语，不在其前切分；补三类回归 | `src/python/lib/_prose_format.py`、`src/test/test_lib_prose_format.py` | 已修复：`test_lib_prose_format` 20 项通过 |
+| rf-512 | §3.5.1 写「公开入口行为 18 个」但未说明被跳过的核心入口 `Tx.Commit`，与全章 `Tx` 19 个公开入口口径不一致 | `entry_behavior_paragraph` 引导句显式注明核心入口与总数；补回归 | `src/python/ingest/design_behavior.py`、`src/test/test_ingest_chapters_figures_surface.py` | 已修复：公开入口计数回归与 65 项相关测试通过 |
 
 ## 归档
 - [`archived_review-findings.0.1.md`](../archive/v0.1/archived_review-findings.0.1.md) — 0.1
