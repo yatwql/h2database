@@ -62,24 +62,38 @@ def _primary_line(unit: Mapping) -> int:
     return 0
 
 
-def _balanced_end(rel: str, start: int, capped_end: int, end: int) -> int:
-    """Extend a capped span to the closing brace so the snippet is syntactically whole."""
+def _capped_cut(rel: str, start: int, capped_end: int, end: int) -> int:
+    """Cut at ``capped_end``, backing up to close every nested block opened in the span.
+
+    Extending to the outer closing brace would swallow the whole function and defeat the
+    cap; stopping at the last line whose brace depth returns to the declaration baseline
+    keeps the snippet bounded without leaving an inner block open.
+    """
+    if rel.endswith(".py"):
+        return capped_end
     try:
         path = _excerpt.locate(rel)
         raw = _fsutil.read_lines(path)
     except (FileNotFoundError, OSError):
         return capped_end
     lines = raw[start - 1 : end]
+    span_len = min(len(lines), capped_end - start + 1)
     depth = 0
-    for offset in range(0, min(len(lines), capped_end - start + 1)):
-        code = _excerpt._strip_code_line(lines[offset])
-        depth += code.count("{") - code.count("}")
-    index = capped_end - start + 1
-    while depth > 0 and index < len(lines):
+    baseline: int | None = None
+    last_safe = 1
+    for index in range(span_len):
         code = _excerpt._strip_code_line(lines[index])
+        if baseline is None and "{" in code:
+            depth += code.count("{") - code.count("}")
+            baseline = depth
+            last_safe = index + 1
+            continue
         depth += code.count("{") - code.count("}")
-        index += 1
-    return start + index - 1
+        if baseline is not None and depth <= baseline:
+            last_safe = index + 1
+    if baseline is None or depth <= baseline:
+        return capped_end
+    return start + last_safe - 1 if last_safe > 1 else capped_end
 
 
 def capped_block(rel: str, line: int, *, max_lines: int | None = None) -> str:
@@ -90,10 +104,7 @@ def capped_block(rel: str, line: int, *, max_lines: int | None = None) -> str:
         start, end = span
         if end - start + 1 <= cap:
             return _excerpt.complete_block(rel, line)
-        capped_end = min(end, start + cap - 1)
-        # Do not cut a brace language mid-block: extend to the closing brace of the
-        # truncated body, so the fence stays a syntactically complete snippet.
-        capped_end = _balanced_end(rel, start, capped_end, end)
+        capped_end = _capped_cut(rel, start, min(end, start + cap - 1), end)
         block = _excerpt.block(rel, start, capped_end)
         omitted = end - capped_end
         if not block or omitted <= 0:
@@ -169,6 +180,28 @@ def block_label(block: list[str], fallback: str = "") -> str:
     return fallback
 
 
+def block_identity(block: list[str] | tuple[str, ...] | str) -> str:
+    """Symbol identity of a rendered excerpt, independent of its capped line span.
+
+    The citation header names one exact span, so a capped and an uncapped rendering of
+    the same declaration looked like two excerpts. Keying on the file plus the
+    declaration line keeps one fence per symbol across lead, unit and mechanism paths.
+    """
+    lines = block.splitlines() if isinstance(block, str) else [str(line) for line in block]
+    rel = ""
+    for line in lines[:3]:
+        match = _BLOCK_HEADER_RE.match(line.strip())
+        if match:
+            rel = match.group(1).split(":", 1)[0]
+            break
+    for line in lines[1:]:
+        stripped = line.strip()
+        if not stripped or stripped.startswith(("```", "//", "#", "/*", "*")):
+            continue
+        return f"{rel}|{stripped}" if rel else stripped
+    return block_label(lines)
+
+
 def block_subject(block: list[str]) -> str:
     """The first declaration name inside a rendered excerpt block, when determinable."""
     for line in block[1:]:
@@ -241,7 +274,7 @@ def excerpt_lines(
     for unit, block in _preferred_blocks(units):
         if len([row for row in out if row.startswith("```")]) // 2 >= limit:
             break
-        bkey = block[1].strip() if len(block) > 1 else block[0].strip()
+        bkey = block_identity(block)
         if seen is not None and bkey in seen:
             continue
         if seen is not None and bkey:
@@ -302,9 +335,7 @@ def mechanism_excerpt_lines(
         if not (sep and rel and lineno.isdigit()):
             continue
         if row.get("entry"):
-            block = _excerpt.complete_block(rel, int(lineno))
-            if block and len(block.splitlines()) > 120:
-                block = ""
+            block = capped_block(rel, int(lineno))
         else:
             block = _excerpt.complete_block(rel, int(lineno))
             cap = excerpt_max_lines() + 2
@@ -317,7 +348,7 @@ def mechanism_excerpt_lines(
         lines_block = block.splitlines()
         if not _is_substantial_excerpt(lines_block):
             continue
-        bkey = lines_block[1].strip() if len(lines_block) > 1 else lines_block[0].strip()
+        bkey = block_identity(lines_block)
         if seen is not None and bkey in seen:
             continue
         if seen is not None and bkey:

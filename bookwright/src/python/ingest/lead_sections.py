@@ -16,7 +16,7 @@ from __future__ import annotations
 import re
 from collections.abc import Callable
 
-from ingest import lead_terms, source_model
+from ingest import design_excerpts, lead_terms, source_model
 from lib import _config, _errors, _excerpt, _fsutil, _glossary, _mdutil
 
 
@@ -107,15 +107,14 @@ def source_fence(
             first = min(lines) if lines else 0
             if not rel or not first:
                 continue
-            block = _excerpt.complete_block(rel, first)
+            block = design_excerpts.capped_block(rel, first)
             if not isinstance(block, str) or not block:
                 span = _excerpt.first_span(rel, first)
                 if span is None:
                     continue
                 block = _excerpt.block(rel, span[0], span[1])
             if isinstance(block, str) and block:
-                block_lines = block.splitlines()
-                key = (block_lines[1] if len(block_lines) > 1 else block_lines[0]).strip()
+                key = design_excerpts.block_identity(block)
                 if seen is not None:
                     if key in seen:
                         continue

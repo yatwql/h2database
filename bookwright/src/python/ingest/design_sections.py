@@ -799,11 +799,7 @@ def design_section(
         block = render_excerpt(unit)
         if not block:
             continue
-        bkey = (
-            block[1].strip()
-            if isinstance(block, (list, tuple)) and len(block) > 1
-            else str(block[0] if isinstance(block, (list, tuple)) and block else block).strip()
-        )
+        bkey = design_excerpts.block_identity(block)
         if seen is not None and bkey in seen:
             continue
         if seen is not None and bkey:
