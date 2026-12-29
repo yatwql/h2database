@@ -37,6 +37,28 @@ MAX_COMPLETE_LINES = 240
 COMMENT_PREFIX = {"python": "#"}
 
 
+def citation_path(path: str, root: str | None = None) -> str:
+    """The file path a citation head carries: tree-relative when inside the source root.
+
+    A bare basename is ambiguous as soon as two files share it, and the gates resolve a
+    head by the path it names. Files outside the tree (a caller quoting a pasted path or
+    a test fixture) keep the basename form.
+    """
+    if not os.path.isabs(path):
+        return path.replace("\\", "/")
+    try:
+        base_dir = root or _config.source_tree("src_main")
+    except (_config.ConfigError, OSError):
+        return os.path.basename(path)
+    try:
+        rel = os.path.relpath(path, base_dir)
+    except ValueError:
+        return os.path.basename(path)
+    if rel == os.pardir or rel.startswith(os.pardir + os.sep) or os.path.isabs(rel):
+        return os.path.basename(path)
+    return rel.replace(os.sep, "/")
+
+
 def locate(name: str, root: str | None = None) -> str:
     """The source file for a citation: exact path first, then by basename.
 
@@ -94,7 +116,7 @@ def build(path: str, start: int, end: int | None = None) -> str:
     last = start + len(body) - 1
     language = lang_of(path)
     mark = COMMENT_PREFIX.get(language, "//")
-    head = f"{mark} {os.path.basename(path)}:{start}-{last}"
+    head = f"{mark} {citation_path(path)}:{start}-{last}"
     return "\n".join([f"```{language}", head, *body, "```"])
 
 
@@ -136,7 +158,7 @@ def _strip_code_line(line: str) -> str:
                 quote = ""
             index += 1
             continue
-        if char in ("\"", "'", "`"):
+        if char in ('"', "'", "`"):
             quote = char
             index += 1
             continue
@@ -258,5 +280,5 @@ def complete_block(
     last = span[0] + len(body) - 1
     language = lang_of(path)
     mark = COMMENT_PREFIX.get(language, "//")
-    head = f"{mark} {os.path.basename(path)}:{span[0]}-{last}"
+    head = f"{mark} {citation_path(path, root)}:{span[0]}-{last}"
     return "\n".join([f"```{language}", head, *body, "```"])

@@ -1,10 +1,5 @@
 #!/usr/bin/env python3
-"""Deterministic fallback prose and prompt-fact formatting for design sections.
-
-Kept apart from `design_sections.py` so both modules stay reviewable: the functions
-here turn one chapter evidence dict into grounded sentences and the prompt fact strings,
-with no rendering or provider calls of their own.
-"""
+"""Deterministic fallback prose and prompt-fact formatting for design sections."""
 
 from __future__ import annotations
 
@@ -301,19 +296,21 @@ def body_step_paragraph(
     sinks: str = "",
     extras: list[str] | None = None,
 ) -> str:
-    """Deterministic step-level narrative: input -> state change -> branch -> sink -> cost.
-
-    Every step cites the call-site/fact coordinate carried by ``analysis``; a missing
-    coordinate is omitted rather than backfilled to the entry line. Clauses are joined
-    inside complete sentences instead of one-phrase fragments.
-    """
+    """Deterministic step-level narrative: input -> state change -> branch -> sink -> cost."""
 
     def rows_of(k):
         return [dict(r) for r in (analysis.get(k) or []) if isinstance(r, Mapping)]
 
-    main, conditional, changes, conditions, loops = (
-        rows_of(k) for k in ("main", "conditional", "changes", "conditions", "loops")
+    main, conditional, changes, conditions, loops, returns = (
+        rows_of(k) for k in ("main", "conditional", "changes", "conditions", "loops", "returns")
     )
+    loop_conditionals = [
+        row
+        for row in conditional
+        if row.get("loop")
+        or str(row.get("condition") or "").lstrip().startswith(("for ", "for(", "while ", "while("))
+    ]
+    branch_conditionals = [row for row in conditional if row not in loop_conditionals]
     inputs = [str(x) for x in (analysis.get("inputs") or []) if str(x)]
     fields = [str(x) for x in (analysis.get("fields_read") or []) if str(x)]
     sentences: list[str] = []
@@ -356,7 +353,7 @@ def body_step_paragraph(
             steps.append(f"节选 {shown_step}/{step_total} 步")
             omitted.append(f"{step_total - shown_step} 步")
         sentences.append("主干上" + "；".join(steps))
-    elif anchor and not conditional:
+    elif anchor and not branch_conditionals and not conditions:
         sentences.append(f"`{label}`{_ref(anchor)}无主干调用")
     deferred = [dict(row) for row in (analysis.get("deferred") or []) if isinstance(row, Mapping)]
     if deferred:
@@ -430,6 +427,23 @@ def body_step_paragraph(
             cond_bits.append(f"节选 2/{branch_total} 个分支条件")
             omitted.append(f"{branch_total - 2} 个分支条件")
         sentences.append("；".join(cond_bits))
+    if loop_conditionals and not (main or conditions or branch_rows):
+        loop_bits: list[str] = []
+        for row in loop_conditionals[:2]:
+            condition = _condition_expr(row.get("condition"))
+            call_text = _call_sentence(row, cite=False)
+            cite = _ref(row.get("anchor")).strip("（）")
+            item = (
+                f"循环 `{condition}` 时依次调用 {call_text}"
+                if condition
+                else f"循环中依次调用 {call_text}"
+            )
+            if cite:
+                item += f"（见 {cite}）"
+            loop_bits.append(item)
+        if len(loop_conditionals) > 2:
+            loop_bits.append(f"节选 2/{len(loop_conditionals)} 个循环")
+        sentences.append("；".join(loop_bits))
     if omitted:
         row = f"`{anchor or label}` 行" if (anchor or label) else "对应行"
         sentences.append(f"未列出的 {'、'.join(omitted)}见核心机制事实表 {row}")
@@ -449,6 +463,19 @@ def body_step_paragraph(
     sentences.append(
         f"`{label}` 代价与边界：主干 {step_total} 步、分支 {branch_count} 个、{write_count} 写入、{loop_note}"
     )
+    if returns and not (main or conditional or changes or conditions or loops):
+        return_bits: list[str] = []
+        for index, row in enumerate(returns[:2], start=1):
+            expression = _clip(row.get("expression"), 120)
+            if not expression:
+                continue
+            cite = _ref(row.get("anchor")).strip("（）")
+            item = f"步骤 {index} 返回 `{expression}`"
+            if cite and index == 1:
+                item += f"（见 {cite}）"
+            return_bits.append(item)
+        if return_bits:
+            sentences.append("；".join(return_bits))
     return "。".join(s.rstrip("。；") for s in sentences if s.strip()) + "。"
 
 
@@ -545,21 +572,6 @@ def _facts_ref(chapter: int) -> str:
     from ingest import reference_brief  # noqa: PLC0415 - keeps the section import graph flat
 
     return f"{reference_brief.section_ref('deep_dive', chapter)}.2"
-
-
-def core_entry_flow_ref(chapter: int) -> str:
-    """The flow narrative section a core entry's step chain belongs to."""
-    return _flow_ref(chapter)
-
-
-def core_entry_facts_ref(chapter: int) -> str:
-    """The mechanism fact block a core entry's full step list belongs to."""
-    return _facts_ref(chapter)
-
-
-def core_entry_diagram_ref(chapter: int) -> str:
-    """The call-flow figure numbered beside the mechanism overview."""
-    return f"图 {chapter}-3" if chapter > 0 else "调用流程图"
 
 
 def incremental_core_entry_note(entry: str, chapter: int) -> str:

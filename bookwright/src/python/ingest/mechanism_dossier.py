@@ -636,6 +636,7 @@ def analyze_body(
             if re.match(r"^\s*(?:for|while)\b", line)
         ]
     errors = mechanism_body.failure_rows(text, anchor)
+    returns = mechanism_body.return_rows(text, anchor)
     params, fields, fields_total = _method_inputs(text)
     plan_rows = (
         plan["main"]
@@ -671,6 +672,7 @@ def analyze_body(
         "changes_total": changes_total,
         "changes_omitted": max(0, changes_total - len(changes)),
         "loops": loops,
+        "returns": returns,
         "errors": errors,
         "inputs": params,
         "fields_read": fields,

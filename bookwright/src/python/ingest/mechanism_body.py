@@ -78,9 +78,12 @@ BARE_CALL_NOISE = frozenset(
     }
 )
 STATE_WRITE_RE = re.compile(
-    r"(?<![\w.])(\*?\s*[A-Za-z_]\w*(?:(?:\.|->)[A-Za-z_]\w*|\[[^\]]+\])+)"
+    r"(?<![\w.])(\*\s*[A-Za-z_]\w*(?:(?:\.|->)[A-Za-z_]\w*|\[[^\]]+\])*"
+    r"|[A-Za-z_]\w*(?:(?:\.|->)[A-Za-z_]\w*|\[[^\]]+\])+)"
     r"\s*(?:(?<![=!<>:])([+\-*/|&%^]?=(?![=>])|\+\+|--))"
 )
+RETURN_RE = re.compile(r"(?:^|[{};])\s*return\b\s*([^;}\n]*)")
+RETURN_CONSTANTS = frozenset({"nil", "null", "none", "true", "false"})
 STATE_CALL_RE = re.compile(
     r"(?<![\w.])(append|delete|clear|close|free)\s*\(\s*"
     r"([A-Za-z_]\w*(?:(?:\.|->)[A-Za-z_]\w*|\[[^\]]+\])+)"
@@ -270,6 +273,30 @@ def state_changes_rows(text: str, *, limit: int = 8) -> tuple[list[dict], int]:
                 }
             )
     return out, total
+
+
+def return_rows(text: str, anchor: object = "", *, limit: int = 4) -> list[dict]:
+    """Non-constant return expressions in source order for one method body.
+
+    Expression-bodied getters and predicates carry no call/state-write/condition row;
+    their concrete fact is the returned expression, with its line offset so the
+    narrative can still cite the declaration source.
+    """
+    if not text:
+        return []
+    rows: list[dict] = []
+    for index, line in enumerate(clean_source_lines(text)):
+        for match in RETURN_RE.finditer(line):
+            expression = match.group(1).strip().rstrip(";").strip()
+            if not expression or expression.lower() in RETURN_CONSTANTS:
+                continue
+            row = {"line": index, "expression": expression}
+            if anchor:
+                row["anchor"] = offset_anchor(anchor, index)
+            rows.append(row)
+            if len(rows) >= max(1, int(limit)):
+                return rows
+    return rows
 
 
 def state_changes_lines(text: str, *, limit: int = 8) -> list[dict]:

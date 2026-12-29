@@ -159,10 +159,6 @@ def _analysis(item: Mapping) -> dict:
     return {}
 
 
-def _short_name(label: str) -> str:
-    return label.rsplit(".", 1)[-1]
-
-
 def _call_label(row: Mapping) -> str:
     """Callee in code style plus its argument text when the source call carries arguments."""
     call = _clean(row.get("call"))
@@ -177,9 +173,16 @@ def _call_label(row: Mapping) -> str:
 
 
 def _mechanism_rows(evidence: Mapping) -> list[tuple[str, dict]]:
+    """Mechanism rows for the fact table: dossiers first, then core mechanisms.
+
+    A core mechanism repeats a dossier row only when it is the same declaration
+    (same anchor) or the same fully qualified symbol. Matching on the bare method
+    name dropped distinct methods such as `Main.Run` when one dossier was labelled
+    `Run`, removing their branch rows while their cost lines stayed in prose.
+    """
     rows: list[tuple[str, dict]] = []
     anchors: set[str] = set()
-    names: set[str] = set()
+    labels: set[str] = set()
     for item in evidence.get("mechanisms") or []:
         if isinstance(item, Mapping):
             label = str(item.get("entry") or "")
@@ -188,17 +191,17 @@ def _mechanism_rows(evidence: Mapping) -> list[tuple[str, dict]]:
             if anchor:
                 anchors.add(anchor)
             if label:
-                names.add(_short_name(label))
+                labels.add(label)
     for item in evidence.get("core_mechanisms") or []:
         if isinstance(item, Mapping):
             label = str(item.get("symbol") or item.get("method") or "")
             anchor = _clean(item.get("anchor") or item.get("entry_anchor"))
             if not label:
                 continue
-            if (anchor and anchor in anchors) or _short_name(label) in names:
+            if label in labels or (anchor and anchor in anchors):
                 continue
             rows.append((label, dict(item)))
-            names.add(_short_name(label))
+            labels.add(label)
             if anchor:
                 anchors.add(anchor)
     return rows

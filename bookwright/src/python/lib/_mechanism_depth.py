@@ -25,7 +25,15 @@ def is_core_mechanism(symbol: str) -> bool:
     return bool(mechanism_name_parts(symbol) & CORE_MECHANISM_VERBS)
 
 
-def _scan_path_demand(packages, unit_names, method_owner_candidates, file_units, file_spans, owner_entries, unit_methods) -> None:
+def _scan_path_demand(
+    packages,
+    unit_names,
+    method_owner_candidates,
+    file_units,
+    file_spans,
+    owner_entries,
+    unit_methods,
+) -> None:
     for pkg, info in packages.items():
         if not isinstance(info, dict):
             continue
@@ -129,7 +137,6 @@ def _select_required_methods(unit_meta, owner_entries, unit_methods) -> list[str
     return required[:10]
 
 
-
 def core_method_demand(packages: dict) -> list[str]:
     """Core mechanism methods a chapter is expected to explain, one+ per core type."""
     unit_methods: dict[tuple[str, str], dict[str, int]] = {}
@@ -181,7 +188,15 @@ def core_method_demand(packages: dict) -> list[str]:
                 method_owner_candidates.setdefault((pkg, short), set()).add(name)
                 if is_core_mechanism(short):
                     bucket[short] = bucket.get(short, 0) + 1
-    _scan_path_demand(packages, unit_names, method_owner_candidates, file_units, file_spans, owner_entries, unit_methods)
+    _scan_path_demand(
+        packages,
+        unit_names,
+        method_owner_candidates,
+        file_units,
+        file_spans,
+        owner_entries,
+        unit_methods,
+    )
     return _select_required_methods(unit_meta, owner_entries, unit_methods)
 
 
@@ -192,9 +207,7 @@ CONCRETE_STATE_RE = re.compile(
 CONCRETE_BRANCH_RE = re.compile(
     r"条件\s*`[^`]+`|成立时(?:调用|执行)|失败返回|失败分支|panic\s*\(|err\s*!=\s*nil"
 )
-CONCRETE_STEP_RE = re.compile(
-    r"步骤\s*\d+|第\s*\d+\s*步|主干上|依次|随后|然后|再写|→"
-)
+CONCRETE_STEP_RE = re.compile(r"步骤\s*\d+|第\s*\d+\s*步|主干上|依次|随后|然后|再写|→")
 NO_MAIN_RE = re.compile(r"无主干调用|无主干|不发起主干调用")
 
 
@@ -261,8 +274,11 @@ def mechanism_depth_details(text: str, required: list[str]) -> dict:
             branch_methods.append(method)
         if dims["step"]:
             step_methods.append(method)
+        # A method with a top-level main call needs two concrete dimensions; one that
+        # has no main call (accessors, pure state helpers, loop-only walkers) is
+        # explained by any one concrete dimension.
         explained = sum(1 for value in dims.values() if value) >= 2 or (
-            dims["state"] and no_main
+            no_main and any(dims.values())
         )
         (covered if explained else missing).append(method)
     return {

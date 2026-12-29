@@ -259,7 +259,7 @@ def repair(path: str) -> tuple[int, int]:
                 previous = position
             rebuilt.append(row)
         indent = head.group("indent")
-        new_head = f"{indent}// {os.path.basename(name)}:{positions[0] + 1}-{positions[-1] + 1}"
+        new_head = f"{indent}// {name}:{positions[0] + 1}-{positions[-1] + 1}"
         lines[index : last + 1] = [new_head, *rebuilt]
         changed += 1
     if changed:
