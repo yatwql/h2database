@@ -210,6 +210,43 @@ def _field_type_refs(package: str, units: list[dict]) -> dict[str, dict]:
     return refs
 
 
+def _declared_type_anchors() -> dict[str, dict[str, str]]:
+    """Type name -> package -> declaration anchor from the book's source inventory."""
+    try:
+        from lib import _prereq  # noqa: PLC0415
+
+        inventory = _prereq.inventory()
+    except Exception:
+        return {}
+    anchors: dict[str, dict[str, str]] = {}
+    packages = inventory.get("packages") if isinstance(inventory, Mapping) else None
+    for package, info in (packages or {}).items():
+        if not isinstance(info, Mapping):
+            continue
+        rows = info.get("classes") or info.get("key_classes") or []
+        for unit in rows:
+            if not isinstance(unit, Mapping):
+                continue
+            name = str(unit.get("name") or "")
+            anchor = _unit_anchor(unit)
+            if name and anchor:
+                anchors.setdefault(name, {}).setdefault(str(package), anchor)
+    return anchors
+
+
+def _collaborator_anchor(
+    anchors: Mapping[str, Mapping[str, str]], name: str, package: str, fallback: str
+) -> str:
+    """Coordinate where the collaborator type name is declared, when the inventory names it."""
+    by_package = anchors.get(name) or {}
+    if package in by_package:
+        return by_package[package]
+    unique = sorted(set(by_package.values()))
+    if len(unique) == 1:
+        return unique[0]
+    return fallback
+
+
 def _field_index(units: list[dict], known: set[str]) -> dict[tuple[str, str], tuple[str, str]]:
     """(owner, field name) -> (field type token, anchor) for every declared field."""
     index: dict[tuple[str, str], tuple[str, str]] = {}
@@ -434,6 +471,7 @@ def _structure_diagram(
     packages: Mapping[str, Mapping], paths: list[dict] | None = None
 ) -> dict | None:
     extra = [_normalise_path(row) for row in (paths or []) if isinstance(row, Mapping)]
+    declared = _declared_type_anchors()
     units_by_package: dict[str, list[dict]] = {}
     edges_all: list[dict] = []
     related_by_package: dict[str, dict[str, dict]] = {}
@@ -456,6 +494,12 @@ def _structure_diagram(
                 name = str(node_id).rsplit(":", 1)[-1]
                 if name and name not in known:
                     known.add(name)
+                    fallback = str(edge.get("anchor") or "")
+                    anchor = (
+                        _collaborator_anchor(declared, name, str(package), fallback)
+                        if str(edge.get("kind") or "") == "calls"
+                        else fallback
+                    )
                     related.setdefault(
                         name,
                         {
@@ -463,7 +507,7 @@ def _structure_diagram(
                             "field": "" if str(edge.get("kind") or "") == "calls" else name,
                             "kind": str(edge.get("kind") or "field"),
                             "owner": "",
-                            "anchor": str(edge.get("anchor") or ""),
+                            "anchor": anchor,
                         },
                     )
         related_by_package[str(package)] = related

@@ -253,21 +253,91 @@ def _display_width(text: str) -> int:
     return sum(2 if ord(char) > 0x2E7F else 1 for char in str(text))
 
 
+def _anchor_split(entry: str) -> tuple[str, str]:
+    """Split a trailing `（anchor）` from an entry so it can move to its own row."""
+    if not entry.endswith("）"):
+        return entry, ""
+    start = entry.rfind("（")
+    if start <= 0:
+        return entry, ""
+    return entry[:start], entry[start:]
+
+
+def _indented(text: str, indent: str, limit: int) -> list[str]:
+    """Wrap one entry under an indent, keeping every row inside the column budget."""
+    budget = max(8, limit - _display_width(indent))
+    return [f"{indent}{part}" for part in (_wrap(text, budget) or [text])]
+
+
+def _head_rows(head: str, limit: int) -> list[str]:
+    """Rows for an overlong entry head, breaking first at the `name: type` colon."""
+    if _display_width(f"  {head}") <= limit:
+        return [f"  {head}"]
+    name, separator, rest = head.partition(": ")
+    if separator:
+        rows = [f"  {name}:"]
+        if rest:
+            rows.extend(_indented(rest, "  ", limit))
+        return rows
+    return _indented(head, "  ", limit)
+
+
+def _entry_rows(prefix: str, entry: str, limit: int) -> list[str]:
+    """Rows for one entry; a long entry keeps its type and `（anchor）` on separate rows."""
+    fresh = f"{prefix}{entry}"
+    if _display_width(fresh) <= limit:
+        return [fresh]
+    head, tail = _anchor_split(entry)
+    if not tail:
+        if prefix == "  ":
+            return _head_rows(head, limit)
+        return [prefix.rstrip(), *_head_rows(head, limit)]
+    if _display_width(f"{prefix}{head}") <= limit:
+        rows = [f"{prefix}{head}"]
+    else:
+        rows = _head_rows(head, limit)
+        if prefix != "  ":
+            rows.insert(0, prefix.rstrip())
+    tail_row = f"  {tail}"
+    if _display_width(tail_row) <= limit:
+        rows.append(tail_row)
+    else:
+        rows.extend(_indented(tail, "  ", limit))
+    return rows
+
+
 def _wrapped_entries(lines: list[str], title: str, entries: list[str], width: int) -> None:
-    """Pack entries at their own boundary so an identifier is never split mid-token."""
+    """Pack entries at their own boundary so an identifier is never split mid-token.
+
+    An entry wider than the row budget moves to its own rows: a trailing
+    `（anchor）` rides on the next row so the source coordinate stays whole and
+    the drawing stays inside `ascii_max_cols`.
+    """
     if not entries:
         return
-    logical: list[str] = []
-    line = f"{title}：{entries[0]}"
     limit = max(18, int(width) - 2)
-    for entry in entries[1:]:
-        candidate = f"{line}、{entry}"
+    logical: list[str] = []
+    line = ""
+    for index, entry in enumerate(entries):
+        if index == 0:
+            prefix = f"{title}："
+            candidate = f"{prefix}{entry}"
+        elif line:
+            prefix = ""
+            candidate = f"{line}、{entry}"
+        else:
+            prefix = "  "
+            candidate = f"{prefix}{entry}"
         if _display_width(candidate) <= limit:
             line = candidate
-        else:
+            continue
+        if line:
             logical.append(line)
-            line = f"  {entry}"
-    logical.append(line)
+            line = ""
+        fresh_prefix = f"{title}：" if index == 0 and not logical else "  "
+        logical.extend(_entry_rows(fresh_prefix, entry, limit))
+    if line:
+        logical.append(line)
     lines.extend(logical)
 
 
