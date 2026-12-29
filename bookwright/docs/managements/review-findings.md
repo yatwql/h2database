@@ -3,7 +3,7 @@
 > 软件：bookwright — 源码分析成书工具 v0.10-dev
 > 版本：v0.10-dev
 > 定位：**问题台账**——当前在办缺陷与已修复记录；不记设计决策（看 `technical.md`），不复述变更清单（看 `changelog.md`）。
-> **编号源**：`rf-next = 523`（新增问题提出后取此编号，写入后更新为 +1；已用最大 rf-522，递增保证唯一，归档不回收。编号与 `plan.md` 的 `plan-N` 是两套，互不占用）
+> **编号源**：`rf-next = 524`（新增问题提出后取此编号，写入后更新为 +1；已用最大 rf-523，递增保证唯一，归档不回收。编号与 `plan.md` 的 `plan-N` 是两套，互不占用）
 
 **状态词只有四个**：`待处理`（未开工；含 H1/H2/H3 分档与文件膨胀登记）、`进行中`（已有一部分落地，余下仍开放）、`已修复`（当前版本）、`归档`（`docs/archive/` 下的历史台账）。`已修复` 表按修复先后追加到表尾，不重排、不插行。
 
@@ -45,6 +45,7 @@
 
 | # | 问题 | 修复方向 | 依据 | 状态 |
 | --- | --- | --- | --- | --- |
+| rf-523 | TUI 按 1/2 时先按上次保存的库存对显示“源码清单与上次一致”，`git pull` 后源码已变仍报旧身份，误导运行判断 | 预览改为计算当前源码树内容身份（与 digest 同 discover/tree_digest）再与已存 `source_digest` 比较；`preview_line` 区分一致/已变化，无法取身份才回退旧比较 | `src/python/ingest/digest.py`、`src/python/lib/_source_state.py`、`src/python/core/actions.py`、`src/test/test_lib_source_state.py` | 已修复 |
 
 ## 归档
 - [`archived_review-findings.0.1.md`](../archive/v0.1/archived_review-findings.0.1.md) — 0.1
