@@ -453,13 +453,13 @@ bookwright/docs/managements/        # 管理文档；总索引在 bookwright/REA
 
 夹具与工具以 `_` 开头，其余是测试模块；目的取模块 docstring 首行。
 
-共 363 个测试模块、8 个夹具/工具模块。
+共 363 个测试模块、8 个夹具/工具模块。每个测试模块的 `TAGS` 声明两维分类：`layer:<lib|core|ingest|manuscript|audit|render|app|pipeline|infra>` 与 `tier:<fast|slow>`（取值见 `_tags.py`，声明合法与命名规则由 `test_meta_taxonomy.py` 判）；按层/按档的套件分布写进 `test-coverage.md`，`tier:fast` 不拉起浏览器、pandoc 或网络。
 
 ### 夹具与工具
 
 | 文件 | 作用 |
 | --- | --- |
-| `_bootstrap.py` | Test bootstrap: make bookwright/tools importable from the test modules. |
+| `_bootstrap.py` | Test bootstrap: make bookwright/src/python importable from the test modules. |
 | `_cases.py` | Shared test bases: a fixture book, and a runner for scripts in-process. |
 | `_fixture.py` | Build a miniature but structurally complete book for integration tests. |
 | `_isolation.py` | What the suite may not change: a snapshot of the production directories. |
@@ -602,7 +602,7 @@ bookwright/docs/managements/        # 管理文档；总索引在 bookwright/REA
 | `test_check_runner_branches.py` | Branch coverage for the check runner: step selection, scoping and reporting. |
 | `test_check_runner_flow.py` | Tier runner: step commands, failure reporting and main's flags. |
 | `test_check_runner_units.py` | Tier runner: step selection, timeouts, machine info and report files. |
-| `test_config.py` | Tests for the book's single source of truth (bookwright/book.toml + _config). |
+| `test_config.py` | Tests for the book's single source of truth (books/<书标识>/meta/book.toml + _config). |
 | `test_content_depth.py` | Tests for the content-depth checks (prereq / glossary / excerpt / exercise). |
 | `test_core_actions_dispatch.py` | Core actions: dispatch, unknown actions, settings, the LLM bridge and the LLM-mode longform post-pass (toggle/rounds, non-fatal failures, standalone action). |
 | `test_core_content_report_action.py` | `content-report` 动作与 CLI `--json` 接线、分发和失败码透传。 |
@@ -634,7 +634,7 @@ bookwright/docs/managements/        # 管理文档；总索引在 bookwright/REA
 | `test_edge_cases.py` | Edge inputs: empty, zero-byte, BOM, CRLF, long lines, awkward paths. |
 | `test_failure_matrix.py` | The failure matrix: every entry refuses the same way, with a reason. |
 | `test_source_suffix_registry.py` | The `[sources].suffixes` tables follow the adapter registry: registering an analyzer makes a missing suffix red. |
-| `test_fsutil.py` | Tests for bookwright/tools/_fsutil.py (filesystem helpers with clean exits). |
+| `test_fsutil.py` | Tests for src/python/lib/_fsutil.py (filesystem helpers with clean exits). |
 | `test_gate_entrypoints.py` | Exercise every gate's command-line surface (argparse, output, exit codes). |
 | `test_gate_error_branches.py` | Error and edge branches of the volume, settings and version gates. |
 | `test_gate_structural_branches.py` | Branches of the structure and source-reference gates that a healthy book skips. |

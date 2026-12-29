@@ -639,6 +639,7 @@ gs 的临时文件是同目录的隐藏名（`.＜pdf＞.gs.tmp`），中断不�
 | 评分 | `audit/book_score.py` | 只读：汇总覆盖矩阵、跨章引用、空壳图、测试污染与章节深度为确定性 0–100 分，输出 JSON/文本；无清单/无手稿时降级，不改退出码 |
 | 合并 | `core/review_merge.py` | 只读：把评审 findings 与按行定位的判据（`claims.py`、`content_depth.py`）并排，两边都点名的节是交集（必修），只有一边的是差集（只作建议）；判据以子进程 `--json` 接入，`core` 不 import `audit` |
 | 复核 | `review_packet.py`、`scorecard.py`、`prose_quality.py`、`failure_extract.py` | 只输出失败集合与上下文；`--chapter` 输出白名单输入的自包含单章评审包（目标章/术语表/被引用章节/书级目录/坐标源码）；六维评分与文风度量作为整改视图；失败日志收敛 |
+| 评估 | `core/book_benchmark.py`、`core/book_eval.py` | `book_benchmark` 按指定书或脚手架生成书串联门禁、评分、覆盖与 LLM 用量报告；`book_eval` 读固定语料清单，对每个条目同配置运行两次并对规范化投影严格比对，校验语言黄金夹具与 LLM 用量零变化，报告与 diff 落 `data/tmp/eval/`；两者只读报告、不进 `make.py check` |
 
 `audit/style.py` 保持单文件：13 个检测器共用一份 `chapter_stats` 与 `warn()`；拆开要把状态对象
 穿透每个调用点，风险大于收益。它不返回判据，所以 `audit/structure.py` 的 Style Check 只判一件事：

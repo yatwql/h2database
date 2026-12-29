@@ -136,6 +136,13 @@ Linux 全绿只说明平台分支没碰坏 POSIX，不得当成上表任何一�
 顺序依赖探测（`order`）的两遍都不分派——它量的是同一个进程里前面的模块留下什么，
 切成 N 个进程之后，反序那一遍比的已经不是同一件事了。
 
+测试模块用 `src/test/_tags.py` 的两维标签分类：每个模块的 `TAGS` 必须声明恰好一个
+`layer:<lib|core|ingest|manuscript|audit|render|app|pipeline|infra>` 与一个 `tier:<fast|slow>`，
+`tier:fast` 不拉起浏览器、pandoc 或网络，`tier:slow` 需要这些工具或启动整条流水线。
+`test_meta_taxonomy.py` 判声明合法与命名规则（优先 `test_<层>_<对象>.py`，legacy 文件名以 `TAGS` 为准）；
+`conftest.py` 把标签映射成 pytest marker，`coverage_report.py` 把按层/按档的套件分布写进 `test-coverage.md`，
+`test_report.py collect` 按同一份 `TAGS` 统计 fast/slow 用例。
+
 度量类走 `make.py report`（六维评分）与 `make.py cover`（覆盖率棘轮），不再为度量
 另设 `eval-` 包装。分档只决定"跑到哪一步"，判据本身不分档。
 
@@ -351,6 +358,10 @@ compare`（两个状态的手稿与产物全维度比对，报告写到 `[report
 跨章引用、空壳图、测试污染与章节深度汇总确定性 0–100 分，支持 `--json`，无清单/无手稿时优雅降级），
 以及陌生仓库成书质量基准报告（`core/book_benchmark.py`：可选脚手架/重建/模板同步/确定性或 LLM 分析后串联上述门禁与评分/覆盖/LLM 用量/长文报告，输出 `data/tmp/benchmarks/<slug>-<timestamp>.json`）。基准的盲测协议、人工评分维度、通过阈值、语料放置口径与实验记录模板一律以 `benchmark-rubric.md` 为准，本表不重复；基准报告另采集 `metrics.quality`（`audit/book_quality` 的 `totals`/`readings`：可读性平均句长、重复句比、超长行、术语/练习/章长/坐标逐章读数与 `problems`；`problems` 同时写入报告 `gaps`，不作门禁）。工具链侧与基准相关但不属于基准协议的实现口径：共享源码发现按隐藏目录与 `venv/node_modules/vendor/build/dist/target/generated/out/__pycache__/site-packages/egg-info` 修剪产物目录，Python 适配器按全局项目包映射解析相对/绝对导入并只把 PascalCase 接收者计作类型调用；覆盖矩阵与章节规划按包名和声明路径段（tests/test/examples/docs_src/docs/benchmarks/spec/fixtures/demo/samples/scripts 等）排除测试/示例/脚手架包，章节预算按包数与实质单元数有界缩放并让多包章标题与主导包单元一致；`outline` 的 `unit_surface` 与章节 §3.3.1 索引覆盖全部公开实质单元，覆盖矩阵包含函数自 API 与 Java 接口隐式公开方法；证据匹配使用坐标/Token 缓存索引，大仓门禁需在超时预算内完成；LLM 契约按单条符号/坐标核对并在截断时保留引用，长文审稿后置检查在 `book.toml` 重写后先刷新配置，Anthropic thinking 开关/预算透传且失败响应计入用量账本；渠道层经 `core/llm_session.py` 访问会话用量以守住 `llm_policy` 分层边界。
 
+固定语料统一离线评估入口（`core/book_eval.py`）不是门禁、不进 `make.py check`：读固定语料清单，
+对每个条目以同配置连续运行两次 `core/book_benchmark.py`，严格比对 metrics/gates/failures/gaps/outcome/scope/ledger
+的规范化投影，校验语言库存黄金夹具与 LLM 用量零变化，报告与 diff 落 `data/tmp/eval/`；不写书、不调用模型、不改判定步骤。
+
 受控单章运行批次（`core/controlled_run.py`）不是门禁、不进 `make.py check`：先经 `audit/paid_gate.py --chapter` 检查离线门禁、章作用域与预算/失败前置（配置 `llm_settings.json [budget]` 或 `--budget`，缺省不限、显式 `0` 拒绝任何调用；树级 `llm_settings.json` 默认不设 `[budget]`，避免整书付费复跑被默认上限截断；拒绝时零模型调用），再以 `core/book_benchmark.py --chapter --generate llm` 做只改目标章的受控运行，核对 12/12 基准门禁、生成 `audit/review_packet.py --chapter` 自包含评审包，并把作用域、章、token、金额、耗时、拒收草稿与门禁结果写入 `data/tmp/controlled-runs/` 的报告与账目；长时间运行经 `scripts/run-long.sh start` 后台启动、一次 `status` 收结论，不 sleep 轮询。单次模型失败不自动重试，失败与拒记账目可供 `paid_gate --ledger` 在后续运行前置拒绝。批次还记录 `acceptance`（零未解决拒收、12/12 门禁、零作用域泄漏、评审包完整、零拒绝）与同配置成本拆解（`audit.cost_audit`），任一项不满足即退出 1。
 
 生成章节缺陷契约（`lib.chapter_defects`）由生成前写盘校验与 `book_quality` 报告门禁共用：分层图缺边、表头计数不符、小节编号断号、术语占位句、跨节重复模板句、类型注释重复、字段/分支计数不符等硬零项，新模板或新生成句必须先通过同一份契约（`audit.quality_defects` 为审计侧入口）。
@@ -390,6 +401,7 @@ compare`（两个状态的手稿与产物全维度比对，报告写到 `[report
 | FR-24 | 文风读数按章棘轮收敛：逐章长句比只许降（允许在约定容差内抖动）；合并稿重复句比受同一上限约束，超限记入问题并点名 | `prose_quality.py`（步骤 `prose_ratchet`）；合并稿读数在报告类记分板上（`src/python/audit/book_quality.py`，不进 `make.py check`），人工复核 |
 | FR-25 | 生成块按章可配置：声明白名单即只插其中的块，空列表＝不插，未声明＝全量，写错块名即退 2 | 人工复核（改书的白名单后跑标记预览，逐章对块数） |
 | FR-26 | 产物与手稿全维度分析报告可从 CLI/Web/TUI 触发、Agent 用 `--json` 读；读数与快照比对共用 `src/python/lib/metrics.py`；三端格式一致，TUI 可滚动查看完整报告 | `src/python/audit/content_report.py`、`src/python/lib/metrics.py`、`src/test/test_audit_content_report.py`、`src/test/test_core_content_report_action.py`、`src/test/test_app_web_content_report.py`、`src/test/test_app_tui_content_report.py` |
+| FR-27 | 固定语料按清单两次确定性运行，规范化投影逐项一致，语言黄金夹具通过且 LLM 用量零变化，报告与 diff 落盘而不改书 | `src/python/core/book_eval.py`、`src/test/test_core_book_eval.py` |
 | IR-01 | 单一入口跑完一次完整检查 | `make.py` |
 | IR-02 | 按改动域分档，编辑期窄档单次等待上限 300 秒，耗时读 `perf_baseline.py` | `src/python/check_runner.py`、`perf_baseline.py` |
 | IR-10 | 换一本书只换书根：路径、派生状态、基线、产物随之改变，互不覆盖 | `src/test/test_lib_config_books.py` |

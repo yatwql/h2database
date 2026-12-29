@@ -32,7 +32,8 @@
    读哪棵树（`src_main`、`roots`、`repo`、`version`）与分析口径（`languages`、`package_prefix`）
    都是这本书的事实，放书籍配置；`suffixes`（哪种后缀算哪种语言）是工具链知识，留基础配置。
 2. 阈值：风格阈值读 `style.json`，工具链阈值读 `base.json [toolchain]`；同一键两边都写时
-   `style.json` 覆盖。**`book.toml` 里不写阈值**——写了不会被读取。
+   `style.json` 覆盖。`book.toml` 只承载书级区间类声明（如 `[quality] chapter_lines`，见 §1.14），
+   其余阈值不写在这里——写了会被 `config_schema` 判为未登记。
 3. 禁用词表：`book.toml [toolchain] book_vocabulary` 整份覆盖 `base.json [toolchain]` 的同名列表，
    列表不合并；书里没写才用树级缺省。
 
@@ -92,6 +93,7 @@ merged_name = "code-analysis"
 | `docs` | `docs` | 文档目录 |
 | `tmp` | `books/<书标识>/tmp` | 一次性脚本、`--force` 备份（随时可清空） |
 | `cache` | `books/<书标识>/cache` | 字体索引、HTML 分片（可重建但有成本） |
+| `srcref` | `books/<书标识>/srcref` | 被分析源码的 git 克隆目录（`[sources].repo` 时由 `fetch_source.py` 写入） |
 | `state` | `books/<书标识>/state` | 派生状态，ingest 每次重建（不入库） |
 | `templates` | `data/templates` | 叙述模板 |
 | `diagrams` | `assets/diagrams` | 图片型图源的资产目录（相对手稿树）。引用写相对路径；`links.py` 缺文件即判红，`to_html` 找不到就在页面上写明「缺图：…」而不是渲染成坏图 |
@@ -141,6 +143,7 @@ ref = "main"                                # 可选：分支/标签/提交
 | `packages` | 单主责：每个源码包只归一章 | **必须唯一**；否则 `gate_trace`、`check_architecture` 报「包归属冲突」 |
 | `blurbs` | 前言「内容概要」表的一行一章：键是章号 `"1"` 或附录字母 `"A"` | 表在 `<!-- generated:contents -->` 之间，由 `render/merge.py` 合并时经 `lib/_facts.py` 生成/替换，`version_consistency` 判 |
 | `generated_blocks` | 按章声明要插入哪些生成块：一张「章文件 → 块名列表」的表（块名为骨架给的名字，如 `packages`、`api`）。空列表＝该章不插任何生成块；未声明的章沿用骨架全量（与现行行为一致） | `ingest/factblocks.py`：列出的章只插点名的块（`--block` 只能收窄、不能放宽），声明了骨架没有的块即以 2 拒绝 |
+| `ladder` | 本书四层阅读阶梯的层名列表；`audit/book_quality.py` 逐章数每个 `## N.X <层名>` 是否齐全，空列表表示该判据不适用 | 空列表时报告记 `n/a`，不把缺层算成 `0/4` |
 
 ```toml
 [chapters]
@@ -291,7 +294,7 @@ python bookwright/src/python/audit/editorial.py --update-baseline  # 审过之�
 
 ```toml
 [toolchain]
-template_version = 6
+template_version = 12
 book_vocabulary = ["<类型名>", "<组件名>", "<书名>"]
 ```
 
@@ -307,6 +310,14 @@ book_vocabulary = ["<类型名>", "<组件名>", "<书名>"]
 需要彻底按打包默认重建当前书时用 `bookctl rebuild-book --force`（TUI 书籍管理屏 `5`，Web 同名按钮）：
 只保留书名、目录名、`[sources]` 的 `repo`/`src_main`/`languages` 与 `srcref/` 克隆，其余配置、模板、语言包、
 基线、状态、缓存、产物与占位手稿重新生成，版本回到 0.1，随后按 TUI `1-1` 用 LLM 生成新书。
+
+### 1.14 `[quality]` 与 `[figures]` 书级判据声明
+
+| 键 | 决定什么 | 缺省 / 读法 |
+| --- | --- | --- |
+| `[quality].chapter_lines` | 正文每个文件（按文件非空行计，不按章）的章长区间 `[下限, 上限]` | 未声明时回落 `style.json [quality] min_chapter_lines/max_chapter_lines`，`audit/book_quality.py` 在报文里写明「默认值：书未声明」 |
+| `[figures].provenance_required` | 要求图带出处标记的章文件列表 | 空列表表示不额外要求；已有出处的图仍逐张核对；清单列了不存在的章判红 |
+| `[figures].template_phrases` | 本书图体空壳判定的模板句列表 | `audit/placeholders.py` 先用它判图体是否只有模板框；未命中再走结构判据 |
 
 ## 2. 基础配置（`data/config/base.json`）
 
