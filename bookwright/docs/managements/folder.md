@@ -197,7 +197,7 @@ bookwright/docs/managements/        # 管理文档；总索引在 bookwright/REA
 | `proxy_report.py` | 运行离线七维代理分并把报告写到声明路径（`book_proxy.build_report` 只算不写）。 |
 | `longform_apply.py` | Safe `--apply` for accepted longform drafts: re-validates contract/citations, locates the marked or headed section, backs up originals deterministically, runs citation/crossref gates and rolls back on failure. |
 | `book_benchmark.py` | 陌生仓库成书质量基准：可选脚手架/重建/模板同步/确定性或 LLM 分析，串联现有门禁并采集手稿结构、覆盖、评分、`book_quality` 分项读数与 problems、LLM 用量、长文报告与耗时，输出 `data/tmp/benchmarks/` JSON 报告；`--chapter` 记录作用域与受影响文件，LLM 章运行只改目标章。 |
-| `book_eval.py` | 固定语料统一离线评估入口：校验 manifest 路径/去重并记录 sha256，同配置两次运行 `book_benchmark` 后规范化投影严格比对指标/门禁/失败/差距/作用域/账目，校验语言黄金夹具与 LLM 用量零变化，输出 diffs、哈希与全量报告到 `data/tmp/eval/`。 |
+| `book_eval.py` | 固定语料统一离线评估入口：校验 manifest 路径/去重并记录 sha256，同配置两次运行 `book_benchmark` 后规范化投影严格比对指标/门禁/失败/差距/作用域/账目，校验语言黄金夹具与 LLM 用量零变化，记录每轮预算/调用/费用与回滚条件，输出 diffs、哈希与全量报告到 `data/tmp/eval/`。 |
 | `controlled_run.py` | 受控单章批次：离线付费闸门→单章 LLM 基准→12/12 门禁检查→自包含评审包→报告与账目落盘（`data/tmp/controlled-runs/`），拒绝前置零调用，支持 `run-long` 后台一次取结论。 |
 | `ingest_report.py` | Post-ingest report lines: volume verdict and the bounded longform review pass appended after LLM generation (refreshes config after chapter_plan rewrites book.toml, config toggle/rounds, non-fatal failures, standalone `longform-review` action). |
 | `llm_session.py` | Channel-facing facade over `lib._llm` session usage helpers (`session_start/track`, `log_session_usage`, `session_compact/summary/totals`) so `app/` keeps the `app -> core -> lib` edge. |
@@ -331,6 +331,7 @@ bookwright/docs/managements/        # 管理文档；总索引在 bookwright/REA
 | `_asciilayout.py` | Width-bounded ASCII text layout for generated figures: wrap, boxes, cards. |
 | `_benchcoverage.py` | Normalise a source-coverage payload into the benchmark's coverage metric. |
 | `_benchmetrics.py` | 基准从书状态文件读取的用量与长文读数：聚合 `llm-usage.jsonl`、`llm-ledger.jsonl` 与 `longform-report.json`，拆出以守住 `file_length`。 |
+| `_evalpolicy.py` | 离线评估报告的每轮预算/调用/费用核算与回滚条件判定：读取两次运行的账目用量、聚合每轮 calls/tokens/cost、按预算上限报问题并计算回滚触发项，拆出以守住 `file_length`。 |
 | `_clip.py` | Clip text to a complete clause/sentence boundary without unclosed brackets. |
 | `_deps.py` | Generic dependency-target resolution shared by ingest and audit layers. |
 | `_docfiles.py` | The document set the document gates judge, read from the book in force at call time. |
