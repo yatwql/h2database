@@ -172,6 +172,27 @@ class ProseFormatTest(unittest.TestCase):
         self.assertNotIn("得到 p。", out)
         self.assertIn("再沿 c.stack", out)
 
+    def test_a_label_prefixed_condition_keeps_its_main_clause(self):
+        text = "失效后果：若把回调放在 `tx.close` 之前，锁尚未释放，回调重入同一存储会被阻塞或死锁。"
+        out = _prose_format.split_sentences(text, limit=24)
+        self.assertNotIn("之前。", out)
+        self.assertIn("之前，锁尚未释放", out)
+
+    def test_a_subjectless_consequence_clause_is_not_cut_into_its_own_sentence(self):
+        text = (
+            "失效后果：若 meta 页先落盘或中途崩溃，恢复时会按 meta 页读到尚未写出的数据页，"
+            "留下指向未写完数据的悬空引用。"
+        )
+        out = _prose_format.split_sentences(text, limit=30)
+        self.assertNotIn("数据页。", out)
+        self.assertIn("数据页，留下指向", out)
+
+    def test_a_label_prefixed_argument_condition_is_not_a_dangling_sentence(self):
+        text = "方法本身不校验：若接收者某字段小于 other 对应字段，diff 中该字段会得到负值，方法会继续计算。"
+        out = _prose_format.split_sentences(text, limit=24)
+        self.assertNotIn("字段。", out)
+        self.assertIn("字段，diff", out)
+
     def test_prose_sentences_treat_each_list_item_as_its_own_unit(self):
         text = "\n".join(
             [
