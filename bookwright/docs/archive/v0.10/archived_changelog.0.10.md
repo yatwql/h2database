@@ -271,3 +271,4 @@
 - **rf-514/rf-518 配置同步与模板对齐**：H2/BoltDB 模板版本对齐并同步模板默认文案，补齐两书 `style.json` 缺失默认键，树级 `data/config/style.json` 与 H2 本地配置对齐。
 - **rf-502/rf-503/rf-504 H2 重建与快照**：H2 重新生成并校验全部产物（MD/HTML/EPUB/PDF/印刷 PDF），刷新成对快照与逐章薄节/长句比基线；BoltDB 同步模板缺失配置。
 - **plan-102 文档口径与结构对齐**：testplan、requirements、technical、benchmark-rubric、folder、DESIGN-TUI、archive/README 与各手册按代码实际行为校正；拆分超长模块并同步文件夹地图与基线。
+- **plan-121 工具链自身语料自审收口**：Python owner 归属、公开入口计数符号边界、折行符号校验、单包分层图与附录小节编号单一来源修复；两次自书确定性基准一致、11/11 门禁、`book_consistency` 0 违反。

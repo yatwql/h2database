@@ -11,7 +11,7 @@
 
 ## 概述
 
-在办 16 项：P1 9 项（**plan-154**、**plan-153**、**plan-152**、**plan-128**、**plan-135**、**plan-118**、**plan-12**、**plan-121**、**plan-124**）、P2 1 项（**plan-120**）、P3 1 项（**plan-93**）、P4 5 项（**plan-4**、**plan-6**、**plan-88** Kotlin、**plan-43**、**plan-50** 先决门槛为 `diagram_form` 保持 `ascii`，两项不排期）
+在办 15 项：P1 8 项（**plan-154**、**plan-153**、**plan-152**、**plan-128**、**plan-135**、**plan-118**、**plan-12**、**plan-124**）、P2 1 项（**plan-120**）、P3 1 项（**plan-93**）、P4 5 项（**plan-4**、**plan-6**、**plan-88** Kotlin、**plan-43**、**plan-50** 先决门槛为 `diagram_form` 保持 `ascii`，两项不排期）
 单项的范围、验收与事实位只在本文维护；系统怎么搭见 `technical.md`，怎么验证见
 `testplan.md`。
 
@@ -114,20 +114,6 @@
 **前置**：本地 C 验证树 `data/tmp/c`（不入库）；C 语言包已具备。
 
 **事实位**：`docs/plan/c-language/`；分析器契约 `ingest/languages/_base.py`，注册与探测 `ingest/languages/__init__.py`，后缀表 `data/config/base.json [sources]`，坐标核验 `audit/source_refs.py`。
-
-
-#### `plan-121` 工具链自身语料自审缺陷整改
-**状态**：进行中
-
-**现状**：自书语料（bookwright `src/python`）的连通拆分、`source_names` 自引用/`src` 前缀豁免、测试过滤、Unit API 截断、`__future__`/root 依赖、Python 类/成员引用索引、`excerpt` 换行、`content_depth.owner_map` 与 `_prereq.owners_from` 同源、摘要括号截断均已具备，`book_consistency` violations=0。当前缺口：两次自书确定性基准复核与全量离线门禁收口。
-
-**动作**：补两次自书确定性基准复核并记录覆盖/得分/质量缺口，收口全量离线门禁；相关单测与门禁保持绿。
-
-**验收**：工具链自身语料两次确定性基准 metrics 一致、≥2 章且 crossrefs 通过；`book_consistency` 检查通过；覆盖/得分/质量缺口完整记录；`check_architecture` 在自书下不误报；相关单测与门禁绿。
-
-**前置**：无
-
-**事实位**：`docs/plan/self-corpus-fixes/`。
 
 
 #### `plan-124` 多语言适配器边界补齐

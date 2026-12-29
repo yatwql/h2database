@@ -61,3 +61,4 @@
 | plan-149 | 单章成本与规模达标（`docs/plan/cost-scale/`） | 单章 0.734857 CNY 对整书单次 3.529318 CNY 占比 20.82%（≤1/4），对全量账目占比 1.46%；预算/调用/回滚字段写入评估报告 |
 | plan-92 | 通用文档块与事实语义契约（`docs/plan/fact-contract/`） | `failure_row`/`invariant_row` 统一事实行 schema 与截断，六个语言适配器复用共享文档摘要形状；`doc-present`/`doc-missing` 黄金夹具、共享底座单测与多语言事实契约矩阵断言全绿（230 passed / 301 subtests） |
 | plan-100 | Java 解析保障与共享词法基座（`docs/plan/java-foundation/`） | Java 文档块/失败原因抽取沉淀为可配置共享底座；六语言适配器共用词法/契约；真实树与黄金锁 35 项 / 271 子测试稳定通过，无语言硬编码 |
+| plan-121 | 工具链自身语料自审缺陷整改（`docs/plan/self-corpus-fixes/`） | 自书 `src/python` 两次确定性基准 metrics/gaps 逐键一致；9 章/crossrefs/覆盖 100%/得分 92.5、11/11 门禁；`book_consistency` 0 违反、`source_refs` 0 失败、`check_architecture` 0 发现；质量缺口已记录 |
