@@ -3,32 +3,32 @@
   "gate": "stability",
   "kind": "records",
   "keyed_by": "artifact-kind",
-  "updated": "2026-12-28",
+  "updated": "2026-12-29",
   "note": "Artifact shapes (pages/bytes/chars/cjk) of the last accepted build. `chars` and `cjk` count the rendered text character by character with fenced blocks (figures and code) included, so a batch of figures moves them and the volume genuinely grows; to judge whether the prose itself grew, read the prose-only `prose_chars` of the `.md` measurement instead. A metric that leaves its band is reported; `--update-baseline --reason ...` accepts a new shape and records why.",
   "artifacts": {
     "html": {
       "pages": 0.0,
-      "bytes": 679017.0,
-      "chars": 253890.0,
-      "cjk": 45885.0,
+      "bytes": 693282.0,
+      "chars": 258331.0,
+      "cjk": 47483.0,
       "lines": 0.0,
       "prose_pt": 0.0,
       "pitch": 0.0
     },
     "md": {
       "pages": 0.0,
-      "bytes": 443768.0,
+      "bytes": 454095.0,
       "chars": 0.0,
-      "cjk": 43159.0,
-      "lines": 6162.0,
+      "cjk": 44781.0,
+      "lines": 6276.0,
       "prose_pt": 0.0,
       "pitch": 0.0
     }
   },
   "reviewed": {
     "by": "评审人",
-    "at": "2026-12-28T09:30:25Z",
-    "commit": "4ad763680a",
-    "reason": "恢复第3章最佳基线快照（76.5）"
+    "at": "2026-12-29T01:44:13Z",
+    "commit": "40993272e1",
+    "reason": "recheck80 第3章候选稿重生成后的产物形态基线刷新"
   }
 }
