@@ -271,6 +271,7 @@ bookwright/docs/managements/        # 管理文档；总索引在 bookwright/REA
 | 文件 | 作用 |
 | --- | --- |
 | `_java_lex.py` | Java 源码词法扫描、注释/javadoc 与断言提取助手。 |
+| `_rust_calls.py` | Rust 调用边与声明提取助手：路径/实例方法/裸函数调用、接收者推断。 |
 | `__init__.py` | Language analyzers: one module per supported source language. |
 | `_base.py` | Language-agnostic contract for source digests. |
 | `_syntax.py` | Shared lexical building blocks for the language analyzers. |
@@ -454,7 +455,7 @@ bookwright/docs/managements/        # 管理文档；总索引在 bookwright/REA
 
 夹具与工具以 `_` 开头，其余是测试模块；目的取模块 docstring 首行。
 
-共 369 个测试模块、8 个夹具/工具模块。每个测试模块的 `TAGS` 声明两维分类：`layer:<lib|core|ingest|manuscript|audit|render|app|pipeline|infra>` 与 `tier:<fast|slow>`（取值见 `_tags.py`，声明合法与命名规则由 `test_meta_taxonomy.py` 判）；按层/按档的套件分布写进 `test-coverage.md`，`tier:fast` 不拉起浏览器、pandoc 或网络。
+共 370 个测试模块、8 个夹具/工具模块。每个测试模块的 `TAGS` 声明两维分类：`layer:<lib|core|ingest|manuscript|audit|render|app|pipeline|infra>` 与 `tier:<fast|slow>`（取值见 `_tags.py`，声明合法与命名规则由 `test_meta_taxonomy.py` 判）；按层/按档的套件分布写进 `test-coverage.md`，`tier:fast` 不拉起浏览器、pandoc 或网络。
 
 ### 夹具与工具
 
@@ -690,6 +691,7 @@ bookwright/docs/managements/        # 管理文档；总索引在 bookwright/REA
 | `test_language_syntax.py` | Shared lexical scanner and rule-comment helpers used by the analyzers. |
 | `test_languages_branches.py` | Multi-language adapter branch coverage: Java/Rust/Go/Python/C edge paths. |
 | `test_languages.py` | Tests for the language analyzers and multi-language digest. |
+| `test_language_call_boundaries.py` | Language adapter call-boundary regressions for Python/Rust/Java/C. |
 | `test_lib_artifacts.py` | 产物种类只有一个答案：两个 lib 读者、对比报告与稳定性门禁对同一批名字给出同一结论，含「名字里带 print 但不是印刷版」。 |
 | `test_lib_baseline.py` | Baseline plumbing: path resolution, tolerant loading, save and split. |
 | `test_lib_write_checks.py` | Write-time checks: the shape registry and a write that must not land. |
@@ -888,7 +890,7 @@ bookwright/docs/managements/        # 管理文档；总索引在 bookwright/REA
 | 文件 | 说明 |
 | --- | --- |
 | `adapter-boundaries/plan.md` | 多语言适配器边界补齐（进行中） |
-| `adapter-matrix/plan.md` | 多语言适配器能力矩阵与注册表治理（待办） |
+| `adapter-matrix/plan.md` | 多语言适配器能力矩阵与注册表治理（已完成） |
 | `blind-review-remediation/plan.md` | 盲评缺口整改：机制深度、图示与自洽性（进行中） |
 | `c-language/plan.md` | C 语言分析器与真实树验收（阶段 5 已验证，剩余缺口见计划） |
 | `cost-scale/plan.md` | 单章成本与规模达标（进行中） |
