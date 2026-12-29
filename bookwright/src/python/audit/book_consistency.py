@@ -647,6 +647,16 @@ def _check_generated_fragments(text: str, chapter: str, violations: list[dict]) 
             )
             break
     _check_empty_headings(text, chapter, violations)
+    _check_empty_sections(text, chapter, violations)
+    _check_duplicate_tables(text, chapter, violations)
+    token = re.search(r"\{\{[a-z_]+\}\}", text)
+    if token:
+        _add(
+            violations,
+            "unreplaced-placeholder",
+            chapter,
+            f"unreplaced template placeholder {token.group(0)}",
+        )
     if "：—" in body or ": —" in body:
         _add(violations, "placeholder-dash", chapter, "placeholder `：—` left in prose")
     cleanup = UNIVERSAL_CLEANUP_RE.search(body)
@@ -729,6 +739,61 @@ def _check_empty_headings(text: str, chapter: str, violations: list[dict]) -> No
                 chapter,
                 f"label has no content: {stripped[:60]}",
             )
+
+
+def _check_empty_sections(text: str, chapter: str, violations: list[dict]) -> None:
+    """A `##` heading must carry body content before the next heading/end."""
+    lines = text.splitlines()
+    for index, line in enumerate(lines):
+        stripped = line.strip()
+        if not re.match(r"^##\s+\S", stripped):
+            continue
+        cursor = index + 1
+        empty = True
+        while cursor < len(lines):
+            nxt = lines[cursor].strip()
+            if not nxt or nxt.startswith("<!--"):
+                cursor += 1
+                continue
+            match = re.match(r"^(#{1,6})\s+\S", nxt)
+            if match:
+                if len(match.group(1)) > 2:
+                    empty = False
+                break
+            empty = False
+            break
+        if empty:
+            _add(violations, "empty-section", chapter, f"section has no body: {stripped[:60]}")
+
+
+def _check_duplicate_tables(text: str, chapter: str, violations: list[dict]) -> None:
+    """The same rendered table body must not be printed twice in one chapter."""
+    blocks: list[list[str]] = []
+    current: list[str] = []
+    for raw in text.splitlines():
+        stripped = raw.strip()
+        if stripped.startswith("|") and stripped.endswith("|"):
+            current.append(stripped)
+        elif current:
+            blocks.append(current)
+            current = []
+    if current:
+        blocks.append(current)
+    seen: dict[str, int] = {}
+    for block in blocks:
+        body = [row for row in block if not _mdutil.TABLE_SEP_RE.match(row)]
+        if len(body) < 2:
+            continue
+        key = "\n".join(body)
+        if key in seen:
+            _add(
+                violations,
+                "duplicate-table",
+                chapter,
+                f"same table body printed twice (first at table #{seen[key] + 1})",
+            )
+            continue
+        seen[key] = len(seen)
 
 
 def _check_cross_index(text: str, chapter: str, number: int, violations: list[dict]) -> None:
