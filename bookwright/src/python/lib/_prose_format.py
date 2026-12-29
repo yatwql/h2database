@@ -38,7 +38,14 @@ CJK_SPLIT_MARKS = "，；"
 LATIN_SPLIT_MARKS = ",;"
 # Clause openers that cannot start a new sentence after a cut: a split before them
 # leaves a dangling fragment (`再按…下钻。`), so the mark before them is not a cut.
-CONTINUATION_STARTS = "再并且而故则即或与及是若如果当虽但因所但"
+CONTINUATION_STARTS = "再并且而故则即或与及是若如果当虽但因所但留锁"
+
+# A continuation phrase that inherits the previous clause's subject; cutting before it
+# would produce a subjectless sentence (`留下指向…`).
+CONTINUATION_PREFIX_RE = re.compile(
+    r"^(?:留下|导致|造成|避免|防止|保持|确保|保证|提供|带来|形成|包含|覆盖|"
+    r"说明|表示|意味着|对应|用于|便于|使得)"
+)
 # A call chain whose closing `()` was followed by a spaced dot (`db.meta(). freelist`) is
 # one expression, not a sentence end followed by an English word.
 CALL_DOT_GAP_RE = re.compile(r"(?<=\(\))\.\s+(?=[a-z_])")
@@ -113,12 +120,14 @@ def _dangling_dependent(left: str) -> bool:
 
     `当 X 成立时` / `如果 err != nil` are gates awaiting the clause after the comma; a
     full stop before the main clause (the model then started the next sentence with
-    `时。它…`) leaves a subjectless fragment.
+    `时。它…`) leaves a subjectless fragment. A consequence label such as
+    `失效后果：若…之前` is still a dependent clause after its label prefix.
     """
     text = left.strip()
     if _DEPENDENT_TAIL_RE.match(text):
         return True
-    return bool(_DEPENDENT_LEAD_RE.match(text)) and not re.search(r"[，,]", text)
+    segment = re.split(r"[：:]", text)[-1].strip()
+    return bool(_DEPENDENT_LEAD_RE.match(segment)) and not re.search(r"[，,]", segment)
 
 
 def _split_one_sentence(sentence: str, limit: int) -> list[str]:
@@ -144,7 +153,7 @@ def _split_one_sentence(sentence: str, limit: int) -> list[str]:
         remaining = sentence[index + 1 :].strip()
         if len(remaining) < MIN_SEGMENT:
             continue
-        if remaining[0] in CONTINUATION_STARTS:
+        if remaining[0] in CONTINUATION_STARTS or CONTINUATION_PREFIX_RE.match(remaining):
             continue
         if _dangling_dependent(sentence[start:index]):
             continue
