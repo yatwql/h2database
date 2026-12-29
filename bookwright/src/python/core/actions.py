@@ -23,7 +23,7 @@ import subprocess
 import threading
 import time
 
-from lib import _config, _errors, _fsutil, _llm, _log
+from lib import _config, _errors, _fsutil, _llm, _log, _source_state
 
 from core import (
     actions_dispatch,
@@ -278,6 +278,12 @@ def _page_count(path: str) -> int:
         return len(PdfReader(path).pages)
     except Exception:  # pragma: no cover - a half-written file is not an error here
         return 0
+
+
+def source_preview() -> str:
+    code, text = _run("ingest/digest.py", "--identity")
+    identity = text.strip().splitlines()[-1].strip() if code == 0 and text.strip() else ""
+    return _source_state.preview_line(identity, *_source_state.state_paths())[0]
 
 
 def status() -> tuple[int, str]:

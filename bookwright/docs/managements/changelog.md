@@ -9,6 +9,7 @@
 
 ## [0.10-dev]
 
+- **TUI 源码变化预览改为实时内容身份**：`ingest/digest.py --identity` 用与 digest 相同的文件发现与 hash 计算当前源码树身份，`source_preview` 与已存 `source_digest` 比较，`git pull` 后未重跑 digest 也能在按 1/2 时提示“源码已变化”。
 - **plan-154 A1 章节单元事实同源**：新增 `ingest/chapter_facts.py` 作为每章单元/类型/函数/常量名册唯一来源；outline 保留完整 `chapter_units`，序言、类型表、分类计数、导读、数据模型、索引与术语表统一从名册取数与取序；类型表在显示上限外列出剩余单元，消除“某节列 6 个、另一节数 8 个”的静默截断。
 - **源码更新日期按源码根路径取 git 记录**：`source_updated()` 的 `git log` 限定到配置的源码目录 `.`，避免把包含工具链的父仓库 HEAD 日期误显示为源码树更新日期。
 - **plan-93 多语言适配器能力矩阵与注册表治理**：六个语言适配器在 `Capabilities` 声明包/可见性/依赖/失败/不变量/调用/文档七维能力，`languages.capability_matrix()` 从注册表汇总并在测试按黄金夹具实测核对；共享语言测试改为注册表/配置/黄金驱动，`digest` 与架构门禁去掉语言特判与硬编码；能力矩阵结果纳入 `plan-153` M5 多语言矩阵。

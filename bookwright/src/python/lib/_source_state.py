@@ -116,6 +116,27 @@ def state_paths() -> tuple[str, str]:
     return inventory_path(), inventory_path(previous=True)
 
 
+def preview_line(identity: str, current: str, previous: str) -> tuple[str, bool]:
+    """('源码清单：…', changed) comparing the live source identity with stored state.
+
+    The TUI runs this before an analysis action; without a live identity it falls
+    back to the last digest pair. A live identity equal to the stored current
+    inventory means the tree has not moved since that digest; a different one means
+    it has, even if the stored pair still agrees with itself.
+    """
+    if not identity:
+        return change_line(current, previous)
+    if not os.path.isfile(current):
+        return "源码清单：首次 ingest（无上次记录可比）", True
+    current_payload = load(current)
+    before = content_identity(current_payload)
+    if not before:
+        return change_line(current, previous)
+    if before == identity:
+        return f"源码清单：与上次一致（内容身份 {identity} 未变，事实块不应变）", False
+    return f"源码清单：源码已变化（内容身份 {before} → {identity}，本次将重新 digest）", True
+
+
 def change_line(current: str, previous: str) -> tuple[str, bool]:
     """('源码清单：…', changed) comparing the current inventory with the kept one.
 

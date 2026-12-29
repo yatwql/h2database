@@ -152,6 +152,21 @@ def _words(lists: list[list[str]]) -> list[str]:
     return seen
 
 
+def source_identity(root: str | None = None, langs: list[str] | None = None) -> str:
+    """Content identity of the current source tree without running a full digest.
+
+    Reads the same file set as :func:`digest` (every configured language's
+    ``discover``) and hashes it with the same implementation, so a preview can
+    tell whether the stored inventory is stale before re-analysis starts.
+    """
+    base: str = str(root or _config.source_tree("src_main"))
+    selected = langs or _config.source_languages()
+    read: set[str] = set()
+    for lang in selected:
+        read.update(languages.get(lang).discover(base))
+    return _source_digest.tree_digest(base, read)
+
+
 def digest(root: str, selected: list[str] | None = None) -> dict:
     """Analyze ``root`` for every configured language and merge the result."""
     langs = selected or _config.source_languages()
@@ -236,7 +251,21 @@ def merge_roots(per_root: list[tuple[str, dict]]) -> dict:
     return merged
 
 
-def main(argv: list[str] | None = None) -> int:
+def _identity_output(args) -> int:
+    roots = _config.current().source_roots()
+    if args.root or len(roots) == 1:
+        print(source_identity(args.root or _config.source_tree("src_main"), args.language))
+    else:
+        print(
+            ",".join(
+                f"{entry['label']}:{source_identity(_config.source_tree(entry['label']), args.language)}"
+                for entry in roots
+            )
+        )
+    return 0
+
+
+def _parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
     )
@@ -249,7 +278,14 @@ def main(argv: list[str] | None = None) -> int:
         help="restrict to one language (repeatable)",
     )
     parser.add_argument("--json", action="store_true", help="print a summary only")
-    args = parser.parse_args(argv)
+    parser.add_argument("--identity", action="store_true", help="print source identity only")
+    return parser
+
+
+def main(argv: list[str] | None = None) -> int:
+    args = _parser().parse_args(argv)
+    if args.identity:
+        return _identity_output(args)
 
     roots = _config.current().source_roots()
     out = args.out or _config.state_path("source-inventory.json")

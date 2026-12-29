@@ -41,7 +41,7 @@ from core.progress import (
 from core.progress import (
     _stage_text as _stage_text,
 )
-from lib import _config, _errors, _fsutil, _source_state, status
+from lib import _config, _errors, _fsutil, status
 
 from app import keys, tui_archives, tui_snapshots
 
@@ -395,9 +395,7 @@ def run_entry(action: str, label: str, force: bool = False) -> str:
     short = menu.short_artifacts(action)
     if action in ("analyze", "analyze-llm", "analyze-refresh"):
         # what moved since the last ingest decides whether this run is worth it
-        sys.stdout.write(
-            _c(f"  {_source_state.change_line(*_source_state.state_paths())[0]}\n", PALETTE["hint"])
-        )
+        sys.stdout.write(_c(f"  {actions.source_preview()}\n", PALETTE["hint"]))
         sys.stdout.flush()
     ordered = menu.plan(action)
     if ordered:
