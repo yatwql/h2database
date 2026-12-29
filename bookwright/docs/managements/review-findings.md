@@ -48,7 +48,7 @@
 | rf-523 | TUI 按 1/2 时先按上次保存的库存对显示“源码清单与上次一致”，`git pull` 后源码已变仍报旧身份，误导运行判断 | 预览改为计算当前源码树内容身份（与 digest 同 discover/tree_digest）再与已存 `source_digest` 比较；`preview_line` 区分一致/已变化，无法取身份才回退旧比较 | `src/python/ingest/digest.py`、`src/python/lib/_source_state.py`、`src/python/core/actions.py`、`src/test/test_lib_source_state.py` | 已修复 |
 | rf-524 | 印刷版前置 31 页被缩到 82.8% 时 `pdf_split` 打 WARNING，`content-report` 将这条非章节主体（门禁明确不判）的版式提示计为唯一 finding | `pdf_split` 对前置页缩放降为 INFO，仅章节分部保持 WARNING；补日志级别回归，content-report 不再把非行动告警计成 finding | `src/python/render/pdf_split.py`、`src/test/test_render_part_scale.py` | 已修复 |
 | rf-525 | `manuscript/excerpt.py --repair` 将 `_fsutil.read_lines` 带换行的行用 `"\n".join` 写回，重定位摘录时把整篇手稿插成双空行且吞掉围栏结束行 | 读入后去掉行尾换行再统一写入；替换头部与正文时保留结束围栏；补回归测试确认换行与围栏不被破坏 | `src/python/manuscript/excerpt.py`、`src/test/test_manuscript_excerpt.py` | 已修复 |
-| rf-526 | `book_updated`/`tool_updated` 只看 `git log` 提交日期，工作区未提交的手稿/工具链改动在生成产物时仍显示旧日期 | `_last_change` 发现路径有未提交/未跟踪改动时取本地最新 mtime（干净时才用提交日期），H2 手稿本地更新后封面显示当天；补干净/脏工作区回归 | `src/python/lib/_book_versions.py`、`src/test/test_lib_config_edges.py` | 已修复 |
+| rf-526 | `book_updated` 只看 `git log` 提交日期，工作区未提交的手稿修改或新产物在封面仍显示旧日期 | `book_updated` 改为取手稿目录与产物目录的最新本地 mtime（与 git 提交无关）；`_last_change` 对工具链等路径在 dirty 时也取本地 mtime；补回归 | `src/python/lib/_book_versions.py`、`src/test/test_lib_config_edges.py` | 已修复 |
 
 ## 归档
 - [`archived_review-findings.0.1.md`](../archive/v0.1/archived_review-findings.0.1.md) — 0.1
