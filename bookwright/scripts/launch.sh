@@ -5,8 +5,8 @@
 #   bookwright/scripts/launch.sh cli status      # CLI passthrough
 #   bookwright/scripts/launch.sh web --port 8080 # Web console
 #
-# Requires python3 on PATH. No business logic here: it only locates the
-# interpreter and forwards to bookwright/src/python/app/*.py.
+# No business logic here: it resolves the interpreter through `scripts/_python.sh`
+# and forwards to bookwright/src/python/app/*.py.
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"

@@ -192,8 +192,14 @@ def path_scopes() -> tuple[tuple[str, str, str], ...]:
             "audit_exercises,content_depth,style_rules",
         ),
         (rel(_config.CONFIG_DIR), "config", "style_schema,style_rules,content_volume"),
-        *((rel(os.path.join(os.path.dirname(_config.CONFIG_DIR), n)), "config", "config_schema,style_schema")
-          for n in ("language", "templates")),
+        *(
+            (
+                rel(os.path.join(os.path.dirname(_config.CONFIG_DIR), n)),
+                "config",
+                "config_schema,style_schema",
+            )
+            for n in ("language", "templates")
+        ),
         (rel(os.path.join(book_root(), "data")), "docs", "structure,versions"),
         (
             rel(_config.DOCS_DIR),
@@ -305,6 +311,7 @@ DELIVERY_GATES = "versions,stability,content_volume"
 # which is why `deliver` still runs — and with it the gates that read what it wrote — so
 # no release may rest on the p1 record).
 SUBSUMES = {"p2": ("lint", "gates", "tests")}
+
 
 # The phases of a tier: each phase is a group of lanes run at the same time, and the
 # phases run in order. A lane is a group of steps that keep their order (`tests` writes
@@ -758,13 +765,18 @@ def run(
     # seconds, not minutes; and never from inside a coverage run, or the suite nests
     asked = (coverage or coverage_push_enabled()) and not staged
     covered = (
-        asked and not (os.environ.get("COVERAGE_RUN") or os.environ.get("BOOK_TEST_MODE"))
-        and not (only or skip) and covers_source()
+        asked
+        and not (os.environ.get("COVERAGE_RUN") or os.environ.get("BOOK_TEST_MODE"))
+        and not (only or skip)
+        and covers_source()
     )
     selection = {"only": only, "skip": skip, "marker": marker}
     tracked = _record.tracked_files(repo_root())
     previous = _repeated_run(
-        key, force, selection, (COVERAGE_STEP,) if covered else (),
+        key,
+        force,
+        selection,
+        (COVERAGE_STEP,) if covered else (),
         _fingerprint(key, "", [], tracked, domains),
     )
     if previous:
@@ -774,9 +786,11 @@ def run(
     steps = select_steps(all_steps, only, skip)
     covered = covered and "cover" not in steps
     steps = scoped_steps(steps, covered)
-    measured = covered and "tests" in steps and _coverage.measured_tests_command(
-        marker or plan_marker, tests_junit_path()
-    ) is not None
+    measured = (
+        covered
+        and "tests" in steps
+        and _coverage.measured_tests_command(marker or plan_marker, tests_junit_path()) is not None
+    )
     active_marker = marker or plan_marker
     fingerprints = {
         step: _fingerprint(
@@ -900,7 +914,13 @@ def _gate_log_dir() -> str:
     Logs belong to the tree, not to the book: a run that fails because the book will
     not load still has to write its log somewhere.
     """
-    return os.path.join(_config.TOOLCHAIN_ROOT, "logs", "gate")
+    try:
+        tree = _config.TOOLCHAIN_ROOT
+    except _config.ConfigError:
+        # `--churn`/`--estimate` and the selection error itself need no book;
+        # the checkout still owns the gate log directory.
+        tree = _config.checkout_root()
+    return os.path.join(tree, "logs", "gate")
 
 
 def main(argv: list[str] | None = None) -> int:

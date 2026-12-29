@@ -19,6 +19,12 @@ def choose_book(tree: str | None = None) -> int:
     if not entries:
         print("error: 书库中没有书", file=sys.stderr)
         return 2
+    if len(entries) == 1:
+        chosen = entries[0]["root"]
+        os.environ["BOOK_ROOT"] = chosen
+        book_choice.remember(chosen, tree)
+        _config.reset(_config.Config(chosen))
+        return 0
     remembered = book_choice.active(tree)
     cursor = next((index for index, entry in enumerate(entries) if entry["root"] == remembered), 0)
     while True:

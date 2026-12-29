@@ -63,6 +63,14 @@ PY = sys.executable
 LOG = _log.get_logger("make")
 
 
+def _toolchain_root() -> str:
+    """The tree holding the toolchain, usable even when no book is selected."""
+    try:
+        return _config.TOOLCHAIN_ROOT
+    except _config.ConfigError:
+        return _config.checkout_root()
+
+
 def venv_python() -> str | None:
     """Path to the project interpreter (bookwright/.venv), None when absent.
 
@@ -70,8 +78,9 @@ def venv_python() -> str | None:
     being built, so resolving `.venv` against it looked under `books/<id>/` and never
     found the interpreter that is actually running.
     """
+    root = _toolchain_root()
     for rel in ((".venv", "bin", "python"), (".venv", "Scripts", "python.exe")):
-        candidate = os.path.normpath(os.path.join(_config.TOOLCHAIN_ROOT, *rel))
+        candidate = os.path.normpath(os.path.join(root, *rel))
         if os.path.exists(candidate):
             return candidate
     return None
@@ -114,7 +123,7 @@ def pinned_versions() -> dict[str, str]:
     """name -> version from requirements.txt (the dependency single source)."""
     pins: dict[str, str] = {}
     # The requirements belong to the toolchain tree, not to the book it serves.
-    path = os.path.join(_config.TOOLCHAIN_ROOT, "requirements.txt")
+    path = os.path.join(_toolchain_root(), "requirements.txt")
     try:
         with open(path, encoding="utf-8") as handle:
             lines = handle.read().splitlines()
@@ -573,22 +582,6 @@ def _missing_book_toml() -> str:
     return "" if _config.config_file_of(root) else root
 
 
-def _edition_error() -> str:
-    """The message when ``--edition`` names a version the book does not declare.
-
-    Same contract as a missing book.toml: one message and status 2 before any step
-    runs, rather than the same complaint repeated by every child process.
-    """
-    edition = os.environ.get("BOOK_EDITION")
-    if not edition:
-        return ""
-    try:
-        _config.Config(os.environ.get("BOOK_ROOT") or None, edition)
-    except _config.ConfigError as exc:
-        return str(exc)
-    return ""
-
-
 def snapshot_pair(label: str = "", date: str = "") -> int:
     """Freeze this book's manuscript and its artifacts as one linked pair.
 
@@ -717,21 +710,28 @@ def _apply_selection(args) -> None:
 
 
 def _selection_errors(args) -> int:
-    """Validate an explicit selection; 0 when it is fine, else the exit status."""
+    """Validate the book/edition selection; 0 when it is fine, else status 2.
+
+    Same contract as a missing book.toml: one message and status 2 before any
+    step runs (or doctor reads config), rather than a traceback from deep inside
+    the config or the same complaint repeated by every child process.
+    """
     missing = _missing_book_toml()
     if missing:
         print(f"error: 没找到 book.toml，试过 {missing}", file=sys.stderr)
         return 2
-    edition_error = _edition_error()
-    if edition_error:
-        print(f"error: {edition_error}", file=sys.stderr)
+    try:
+        selected = _config.Config(
+            os.environ.get("BOOK_ROOT") or None,
+            os.environ.get("BOOK_EDITION") or None,
+        )
+    except _config.ConfigError as exc:
+        print(f"error: {exc}", file=sys.stderr)
         return 2
     if args.book:
         # this module bound a book at import; an explicit --book rebinds it so the
         # parent reads the same book its child steps do
-        _config.reset(
-            _config.Config(os.environ["BOOK_ROOT"], os.environ.get("BOOK_EDITION") or None)
-        )
+        _config.reset(selected)
     return 0
 
 
@@ -908,11 +908,11 @@ def main(argv: list[str] | None = None) -> int:
         args = parser.parse_args(argv)
 
     _apply_selection(args)
-    if args.command == "doctor":
-        return doctor()
     invalid = _selection_errors(args)
     if invalid:
         return invalid
+    if args.command == "doctor":
+        return doctor()
 
     if args.command == "cover":
         # The bound is the caller's (`coverage_timeout`); `--only` names source paths here.

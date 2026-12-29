@@ -13,6 +13,8 @@ from __future__ import annotations
 import sys
 from collections.abc import Callable, Sequence
 
+from lib._paths import PathError
+
 
 class ToolError(SystemExit):
     """A failure reported as one message and one exit code.
@@ -39,6 +41,11 @@ def run(main: Callable[..., int], argv: Sequence[str] | None = None) -> int:
     except ToolError as exc:
         print(exc.message, file=sys.stderr)
         return exc.exit_code
+    except PathError as exc:
+        # A book/config selection failure is a user-facing message and status 2,
+        # not a traceback from deep inside the config (multi-book containers).
+        print(f"error: {exc}", file=sys.stderr)
+        return 2
     except KeyboardInterrupt:
         # Ctrl+C is a request to stop, not a crash: no traceback, and the shell's
         # conventional status for an interrupted run.

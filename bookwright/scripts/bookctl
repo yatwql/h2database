@@ -15,7 +15,7 @@
 #   bookwright/scripts/bookctl make <args...>    # raw make.py passthrough
 #   bookwright/scripts/bookctl doctor            # dependency / environment report
 #
-# Interpreter resolution: bookwright/.venv -> $PYTHON -> python3.
+# Interpreter resolution: shared `scripts/_python.sh` (same rule as every wrapper).
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -24,13 +24,7 @@ APP="$BOOK_DIR/src/python/app/cli.py"
 SCAFFOLD="$BOOK_DIR/src/python/core/scaffold.py"
 MAKE="$BOOK_DIR/src/python/make.py"
 
-if [ -z "${PYTHON:-}" ] && [ -x "$BOOK_DIR/.venv/bin/python" ]; then
-  PYTHON="$BOOK_DIR/.venv/bin/python"
-fi
-PYTHON="${PYTHON:-python3}"
-
-if ! command -v "$PYTHON" >/dev/null 2>&1 && [ ! -x "$PYTHON" ]; then
-  echo "error: python not found (run bookwright/scripts/bootstrap.sh)" >&2
+if ! . "$SCRIPT_DIR/_python.sh"; then
   exit 2
 fi
 

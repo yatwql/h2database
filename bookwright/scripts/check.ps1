@@ -6,3 +6,4 @@ param(
 $BookDir = Split-Path -Parent $PSScriptRoot
 . (Join-Path $PSScriptRoot "_python.ps1")
 & $Python (Join-Path $BookDir 'src\python\check_runner.py') --mode $Tier @Extra
+exit $LASTEXITCODE

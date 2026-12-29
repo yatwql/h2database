@@ -116,6 +116,14 @@ jobs:
       - name: the dispatcher finds an interpreter
         shell: pwsh
         run: bookwright/scripts/bookctl.ps1 help
+      - name: the launcher starts one book without a book flag
+        # The Windows twin of the single-book launch smoke: BOOK_ALLOW_SYSTEM_PYTHON
+        # is set at job level, so this also exercises the `_python.ps1` fallback path.
+        shell: pwsh
+        env:
+          BOOK_ROOT: bookwright/books/boltdb-source-code-analysis
+        run: bookwright/scripts/launch.ps1 tui --once status
+
       - name: the gate wrapper runs the same tier as the shell one
         # The .ps1 wrappers are otherwise only ever read, never executed: this is the
         # evidence that Windows resolves the interpreter and runs gates at all.
@@ -125,6 +133,8 @@ jobs:
         # afford — 30 minutes of serial pytest. The platform-sensitive half runs in the
         # next two steps instead, where each costs seconds.
         shell: pwsh
+        env:
+          BOOK_ROOT: bookwright/books/boltdb-source-code-analysis
         run: bookwright/scripts/check.ps1 p0 --only "lint,fast-gates"
 
       - name: the suite is not handed to xdist on this runner

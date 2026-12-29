@@ -6,7 +6,7 @@
 #   .\bookwright\scripts\bookctl.ps1 make <args...>
 #   .\bookwright\scripts\bookctl.ps1 doctor
 #
-# Interpreter resolution: $env:PYTHON -> bookwright\.venv -> python.
+# Interpreter resolution: shared `_python.ps1` (same rule as every wrapper).
 [CmdletBinding()]
 param(
     [Parameter(Position = 0)][string]$Action = 'help',

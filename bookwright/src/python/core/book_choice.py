@@ -17,11 +17,33 @@ import tomllib
 from lib import _books
 
 
-def tree_root() -> str:
-    """The toolchain tree directory that owns its container of books."""
+def _checkout_tree() -> str:
     return os.path.abspath(
         os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "..")
     )
+
+
+def tree_root() -> str:
+    """The tree whose container holds this process's books.
+
+    Follows the same discovery as `lib._config_load.discover_root`: a bound
+    `BOOK_ROOT` first, else the nearest ancestor that is a book or a container,
+    else the checkout this toolchain lives in. The tree (not the book) is what
+    the container listing and `.active` marker hang off.
+    """
+    override = os.environ.get("BOOK_ROOT")
+    if override and _books.config_file_of(override):
+        return _books.tree_root_of(os.path.abspath(override))
+    probe = os.path.abspath(os.getcwd())
+    while True:
+        if _books.config_file_of(probe):
+            return _books.tree_root_of(probe)
+        if _books.container_books(probe):
+            return probe
+        parent = os.path.dirname(probe)
+        if parent == probe:
+            return _checkout_tree()
+        probe = parent
 
 
 def entries(tree: str | None = None) -> list[dict[str, str]]:

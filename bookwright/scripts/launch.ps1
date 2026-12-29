@@ -4,8 +4,8 @@
 #   .\bookwright\scripts\launch.ps1 cli status       # CLI passthrough
 #   .\bookwright\scripts\launch.ps1 web --port 8080  # Web console
 #
-# Requires python on PATH. No business logic here: it only locates the
-# interpreter and forwards to bookwright\src\python\app\*.py.
+# No business logic here: it resolves the interpreter through `_python.ps1` and
+# forwards to bookwright\src\python\app\*.py.
 [CmdletBinding()]
 param(
     [Parameter(Position = 0)][ValidateSet('cli', 'tui', 'web')][string]$Channel = 'tui',

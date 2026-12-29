@@ -28,7 +28,7 @@ if [ -z "${PYTHON:-}" ]; then
         PYTHON="$BOOK_DIR/.venv/bin/python"
       fi
     fi
-    if [ -z "$PYTHON" ]; then
+    if [ -z "${PYTHON:-}" ]; then
       if [ -n "$SYS_PYTHON" ]; then
         PYTHON="$SYS_PYTHON"
         echo "info: 使用系统 python3 $PYTHON（.venv 不可用）" >&2
