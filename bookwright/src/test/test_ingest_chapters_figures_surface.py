@@ -824,6 +824,21 @@ class EntryBehaviorCountTest(unittest.TestCase):
         self.assertIn("核心入口 `Tx.Commit`", lead)
         self.assertEqual(module._behavior_lead("", "", 3), "公开入口行为 3 个：")
 
+    def test_tradeoff_failure_bullets_are_labelled_as_failure_entries(self):
+        bullets = importlib.import_module("ingest.design_bullets")
+        lines = bullets._tradeoff_bullets(
+            {
+                "chapter": 3,
+                "packages": [],
+                "units": [],
+                "dependencies": [],
+                "failures": [{"anchor": "tx.go:145"}],
+            }
+        )
+        text = "\n".join(lines)
+        self.assertIn("- **失败入口**：共 1 条", text)
+        self.assertNotIn("- **失效后果**：", text)
+
 
 if __name__ == "__main__":
     unittest.main()
