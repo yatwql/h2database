@@ -27,7 +27,7 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from ingest import source_model
-from lib import _config, _errors, _fsutil
+from lib import _config, _errors, _fsutil, _path_counts
 
 
 def inventory_path() -> str:
@@ -399,28 +399,15 @@ def _selected_path_files(info: dict) -> set[str] | None:
 
 
 def chapter_path_total(packages: object) -> int:
-    """The path total a chapter entry records, matching the consistency gate's count.
+    """Recorded path rows in a chapter slice, from the shared path-count helper.
 
     A combined chapter file splits its packages over several chapter numbers, but the
-    outline entry's path rows still cover the whole file. Both the rendered prose total
-    and the gate must count the same non-broken rows within each package's selection.
+    outline entry's path rows still cover the whole file; the rendered prose and the
+    consistency gate read the same recorded count from `lib._path_counts`.
     """
     if not isinstance(packages, dict):
         return 0
-    total = 0
-    for info in packages.values():
-        if not isinstance(info, dict):
-            continue
-        files = _selected_path_files(info)
-        for row in info.get("paths") or []:
-            if not isinstance(row, dict) or str(row.get("broken_at") or "").strip():
-                continue
-            if files is not None:
-                entry_rel = str(row.get("entry_rel") or "")
-                if entry_rel not in files and os.path.basename(entry_rel) not in files:
-                    continue
-            total += 1
-    return total
+    return int(_path_counts.chapter_path_stats(packages)["recorded"])
 
 
 def _overview_paths(entries: dict[str, dict]) -> tuple[list[dict], int]:

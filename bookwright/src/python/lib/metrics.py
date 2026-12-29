@@ -139,18 +139,7 @@ def manuscript(path: str) -> dict:
     sentences = [part for part in _mdutil.sentence_re().split(prose_text) if len(part.strip()) > 1]
     out["sentences"] = len(sentences)
 
-    paragraphs: list[str] = []
-    buffer: list[str] = []
-    for index, raw in enumerate(lines):
-        stripped = raw.strip()
-        if mask[index] or not stripped or stripped.startswith(("#", "|", "---")):
-            if buffer:
-                paragraphs.append("".join(buffer))
-                buffer = []
-            continue
-        buffer.append(stripped)
-    if buffer:
-        paragraphs.append("".join(buffer))
+    paragraphs = _paragraph_units(lines, mask)
     out["paragraphs"] = len(paragraphs)
     out["long_paragraphs"] = sum(1 for p in paragraphs if len(p) > 400)
 
@@ -565,10 +554,8 @@ def html(path: str) -> dict:
     }
 
 
-def _prose_shape(lines: list[str], mask: list[bool], prose_index: list[int]) -> dict:
-    """Paragraphs and sentences, the two units a reader's eye measures."""
-    prose_text = "\n".join(lines[i] for i in prose_index)
-    sentences = [part for part in _sentences.sentence_split_re().split(prose_text) if part.strip()]
+def _paragraph_units(lines: list[str], mask: list[bool]) -> list[str]:
+    """Prose paragraphs: each list item and quote line is its own unit, not joined."""
     paragraphs: list[str] = []
     buffer: list[str] = []
     for index, raw in enumerate(lines):
@@ -578,9 +565,23 @@ def _prose_shape(lines: list[str], mask: list[bool], prose_index: list[int]) -> 
                 paragraphs.append("".join(buffer))
                 buffer = []
             continue
+        if LIST_RE.match(raw) or stripped.startswith(">"):
+            if buffer:
+                paragraphs.append("".join(buffer))
+                buffer = []
+            paragraphs.append(stripped)
+            continue
         buffer.append(stripped)
     if buffer:
         paragraphs.append("".join(buffer))
+    return paragraphs
+
+
+def _prose_shape(lines: list[str], mask: list[bool], prose_index: list[int]) -> dict:
+    """Paragraphs and sentences, the two units a reader's eye measures."""
+    prose_text = "\n".join(lines[i] for i in prose_index)
+    sentences = [part for part in _sentences.sentence_split_re().split(prose_text) if part.strip()]
+    paragraphs = _paragraph_units(lines, mask)
     keys = {
         _mdutil.TERM_KEY_RE.sub("", sentence)[:40]
         for sentence in sentences

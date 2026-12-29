@@ -13,6 +13,7 @@ import datetime
 import json
 import os
 import subprocess
+from collections.abc import Mapping
 
 GIT_TIMEOUT = 20
 
@@ -78,19 +79,46 @@ class BookVersions:
         """Date the manuscript last changed."""
         return self._last_change(os.path.relpath(self.manuscript_dir, self.root))
 
-    def source_updated(self) -> str:
-        """Date the configured source tree last changed (git path log, then mtime)."""
-        # The source tree can live inside a larger repository (a monorepo also holding
-        # the toolchain); `git log -1` without a path would report that repository's
-        # HEAD instead of the last change under the configured source root.
+    def _root_path(self, entry: Mapping | None = None) -> str:
+        """Absolute source root for one configured root (or the main root)."""
+        tree_root = getattr(self, "tree_root", self.root)
+        if isinstance(entry, Mapping):
+            label = str(entry.get("label") or "")
+            source_tree = getattr(self, "source_tree", None)
+            try:
+                path = source_tree(label) if source_tree else ""
+            except Exception:
+                path = ""
+            if path and os.path.isdir(path):
+                return os.path.normpath(path)
+            raw = str(entry.get("path") or "")
+            if not raw:
+                return ""
+            return os.path.normpath(raw if os.path.isabs(raw) else os.path.join(tree_root, raw))
+        try:
+            roots = self.source_roots()
+        except Exception:
+            roots = []
+        if roots:
+            return self._root_path(roots[0])
         source_tree = getattr(self, "source_tree", None)
         try:
-            base = source_tree("src_main") if source_tree else ""
+            path = source_tree("src_main") if source_tree else ""
         except Exception:
-            base = ""
+            path = ""
+        if path:
+            return os.path.normpath(path)
+        raw = str(self.sources.get("src_main") or "")
+        return os.path.normpath(raw if os.path.isabs(raw) else os.path.join(tree_root, raw))
+
+    def _source_date(self, base: str) -> str:
+        """Last-change date of one source root: git path commit date, else mtime."""
         if not base or not os.path.isdir(base):
             return ""
         try:
+            # The source tree can live inside a larger repository (for example a
+            # vendored upstream tree); scoping git history to this path keeps the
+            # parent repository's own commits out of the date.
             result = subprocess.run(
                 ["git", "-C", base, "log", "-1", "--format=%cs", "--", "."],
                 capture_output=True,
@@ -112,6 +140,20 @@ class BookVersions:
                     continue
         return datetime.date.fromtimestamp(newest).isoformat() if newest else ""
 
+    def source_updated(self) -> str:
+        """Latest change date across the configured source roots.
+
+        A git-backed root uses its latest path-scoped commit date; a plain local
+        directory falls back to the newest file mtime under that root.
+        """
+        try:
+            roots = self.source_roots()
+        except Exception:
+            roots = []
+        bases = [self._root_path(entry) for entry in roots] or [self._root_path()]
+        stamps = [self._source_date(base) for base in bases if base]
+        return max((stamp for stamp in stamps if stamp), default="")
+
     def tool_version(self) -> str:
         """The toolchain's own version (independent of book and source)."""
         from lib._version import TOOL_VERSION
@@ -123,10 +165,10 @@ class BookVersions:
         return self.version
 
     def source_versions(self) -> dict[str, str]:
-        """Per-root source versions, keyed by label."""
+        """Per-root source versions, keyed by label, resolved against each root."""
         out: dict[str, str] = {}
         for entry in self.source_roots():
-            out[entry["label"]] = entry["version"] or self.source_version()
+            out[entry["label"]] = entry["version"] or self.source_version(self._root_path(entry))
         return out
 
     def source_version(self, root: str | None = None) -> str:
@@ -143,18 +185,17 @@ class BookVersions:
         if root:
             base = root if os.path.isabs(root) else os.path.join(tree_root, root)
         else:
-            source_tree = getattr(self, "source_tree", None)
-            try:
-                base = source_tree("src_main") if source_tree else os.path.join(
-                    tree_root, self.sources.get("src_main", "")
-                )
-            except Exception:
-                base = os.path.join(tree_root, self.sources.get("src_main", ""))
+            base = self._root_path()
         base = os.path.normpath(base)
         # manifests may sit next to the source root (maven) or inside it (rust/python)
         candidates: list[str] = []
+        try:
+            roots = self.source_roots()
+        except Exception:
+            roots = []
+        is_main = not root or (bool(roots) and base == self._root_path(roots[0]))
         pom_root = self.sources.get("pom_root")
-        if pom_root:
+        if pom_root and is_main:
             candidates.append(os.path.normpath(os.path.join(tree_root, pom_root)))
         for folder in (base, os.path.dirname(base)):
             for name in ("pom.xml", "pyproject.toml", "Cargo.toml"):
@@ -169,26 +210,31 @@ class BookVersions:
         return version or "unknown"
 
     def _git_version(self, base: str) -> str:
-        """Tag or short commit of the checked-out source tree, when it is a git repo."""
+        """Tag or short commit of a git-backed source root with path history."""
         directory = os.path.abspath(base)
-        while True:
-            if os.path.isdir(os.path.join(directory, ".git")):
-                try:
-                    result = subprocess.run(
-                        ["git", "-C", directory, "describe", "--tags", "--always"],
-                        capture_output=True,
-                        text=True,
-                        timeout=GIT_TIMEOUT,
-                        check=False,
-                    )
-                except (OSError, subprocess.SubprocessError):
-                    return ""
-                detail = result.stdout.strip()
-                return detail if result.returncode == 0 and detail else ""
-            parent = os.path.dirname(directory)
-            if parent == directory:
+        if not os.path.isdir(directory):
+            return ""
+        try:
+            history = subprocess.run(
+                ["git", "-C", directory, "log", "-1", "--format=%H", "--", "."],
+                capture_output=True,
+                text=True,
+                timeout=GIT_TIMEOUT,
+                check=False,
+            )
+            if history.returncode != 0 or not history.stdout.strip():
                 return ""
-            directory = parent
+            result = subprocess.run(
+                ["git", "-C", directory, "describe", "--tags", "--always"],
+                capture_output=True,
+                text=True,
+                timeout=GIT_TIMEOUT,
+                check=False,
+            )
+        except (OSError, subprocess.SubprocessError):
+            return ""
+        detail = result.stdout.strip()
+        return detail if result.returncode == 0 and detail else ""
 
     def source_digest(self) -> str:
         """The content identity of the digested tree, as the inventory recorded it.

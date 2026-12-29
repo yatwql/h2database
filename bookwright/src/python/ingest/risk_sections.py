@@ -20,7 +20,7 @@ from __future__ import annotations
 from collections.abc import Callable, Mapping
 
 from api_sections import counted_packages
-from lib import _mdutil
+from lib import _mdutil, _path_counts
 
 UNKNOWN_CELL = _mdutil.UNKNOWN_CELL
 # Sinks that are pure plumbing: a path through them says nothing about flow.
@@ -319,21 +319,21 @@ def _path_block(
     if not paths:
         return [], number
     shown = paths[:cap]
-    if isinstance(evidence, dict):
-        counts = evidence.get("counts") or {}
-        total = int(counts.get("paths") or evidence.get("path_count") or len(paths))
-    else:
-        total = sum(len(info.get("paths") or []) for _pkg, info in ctx["pkgs_sorted"])
+    stats = _path_counts.chapter_path_stats([info for _pkg, info in ctx["pkgs_sorted"]])
+    recorded = int(ctx.get("outline_path_count") or stats["recorded"])
+    parsed = int(ctx.get("outline_path_parsed") or stats["parsed"])
     dedup = len(paths)
     if dedup > cap:
         scope_sentence = f"第{cn}章按跳数降序下表最多列出 {cap} 行，其余 {dedup - cap} 条不在表内。"
     else:
         scope_sentence = f"第{cn}章下表全部列出 {dedup} 行。"
-    dropped = max(0, total - dedup)
+    dropped = max(0, recorded - dedup)
     unlisted = max(0, dedup - len(shown))
     intro = (
-        f"本章源码清单共记录 {total} 条可解析路径：按入口→落点去重并剔除异常工厂与纯工具类终点后保留 {dedup} 条"
-        f"（剔除 {dropped} 条，含重复组合）；下表按跳数降序列出 {len(shown)} 条，另有 {unlisted} 条未列。\n"
+        f"本章源码清单共记录 {recorded} 条调用路径（其中可解析 {parsed} 条）："
+        f"按入口→落点去重并剔除异常工厂与纯工具类终点后保留 {dedup} 条"
+        f"（剔除 {dropped} 条，含重复组合与静态解析中断）；"
+        f"下表按跳数降序列出 {len(shown)} 条，另有 {unlisted} 条未列。\n"
         f"{scope_sentence}每一跳都在源码里，断链处标为静态解析中断，不猜目标。"
     )
     lines = [

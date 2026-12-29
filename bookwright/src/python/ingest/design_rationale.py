@@ -13,7 +13,11 @@ import re
 from collections.abc import Mapping, Sequence
 
 from ingest import mechanism_dossier
-from ingest.design_choice import _design_choice_paragraph, lock_release_motivation
+from ingest.design_choice import (
+    _design_choice_paragraph,
+    _early_branch_details,
+    lock_release_motivation,
+)
 from ingest.design_lifecycle import close_lifecycle_notes, lifecycle_and_read_path_notes
 from ingest.languages import _syntax
 from lib import _mdutil
@@ -47,12 +51,20 @@ def _analysis(item: Mapping) -> dict:
     )
 
 
+def _returns_error_value(row: Mapping) -> bool:
+    """A branch only earns the cleanup sentence when it returns an actual value."""
+    text = str(row.get("text") or "")
+    return any(
+        match.group(1).strip(" };") for match in re.finditer(r"\breturn\b\s*([^;}\n]*)", text)
+    )
+
+
 def failure_motivation(item: Mapping) -> str:
     """Why a failure branch cleans up before returning, from its recovery calls."""
     rows = [
         row
         for row in (_analysis(item).get("errors") or [])
-        if isinstance(row, Mapping) and row.get("recovery")
+        if isinstance(row, Mapping) and row.get("recovery") and _returns_error_value(row)
     ]
     if not rows:
         return ""
@@ -240,15 +252,19 @@ def lifecycle_motivation(
                 if assert_text:
                     bits.append(f"先以断言 {assert_text} 拒绝不合法调用")
             if early:
-                conds = list(
-                    dict.fromkeys(
-                        " ".join(str(row.get("condition") or "").split()) for row in early
+                details = _early_branch_details(analysis, early)
+                if details:
+                    bits.append("再检查 " + "；".join(details[:2]))
+                else:
+                    conds = list(
+                        dict.fromkeys(
+                            " ".join(str(row.get("condition") or "").split()) for row in early
+                        )
                     )
-                )
-                cond_text = "、".join(f"`{cond}`" for cond in conds[:2])
-                where = _anchors(early, key="condition")
-                bits.append(f"再检查 {cond_text}（{where or '入口坐标'}），不满足即返回")
-            sentences.append(f"{head}" + "，".join(bits) + "，把校验放在主干之前。")
+                    cond_text = "、".join(f"`{cond}`" for cond in conds[:2])
+                    where = _anchors(early, key="condition")
+                    bits.append(f"再检查 {cond_text}（{where or '入口坐标'}）")
+            sentences.append(f"{head}" + "，".join(bits) + "，入口判断在主干之前。")
             head = "它随后"
         else:
             head = f"{head}的"

@@ -804,7 +804,7 @@ def _flow_paths_paragraph(evidence: dict, paths: list[dict], units: list[dict]) 
     flows_ref = f"{reference_brief.section_ref('flows', cn)}.2" if cn else "调用链与依赖证据"
     api_ref = f"{reference_brief.section_ref('api_coords', cn)}.5" if cn else "调用路径表"
     target_unit = str(units[0].get("name") or "") if units else ""
-    tail = f"；清单共记录 {total} 条可解析路径，入口与落点见 {api_ref}"
+    tail = f"；清单共记录 {total} 条调用路径，入口与落点见 {api_ref}"
     if target_unit:
         tail += f"，调用方从这些入口进入 `{target_unit}` 所在实现单元"
     return f"本章选取 {len(shown)} 条代表性生产调用路径，中间跳与调用点见 {flows_ref}{tail}。"

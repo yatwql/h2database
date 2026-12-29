@@ -231,7 +231,7 @@ def repair(path: str) -> tuple[int, int]:
     new lines the excerpt shows. A run that leaves one of those behind cannot report itself
     as done, so the count reaches the caller and the exit code.
     """
-    lines = _fsutil.read_lines(path)
+    lines = [line.rstrip("\r\n") for line in _fsutil.read_lines(path)]
     changed = 0
     stuck = 0
     for index, line in enumerate(lines):
@@ -264,7 +264,7 @@ def repair(path: str) -> tuple[int, int]:
             rebuilt.append(row)
         indent = head.group("indent")
         new_head = f"{indent}// {name}:{positions[0] + 1}-{positions[-1] + 1}"
-        lines[index : last + 1] = [new_head, *rebuilt]
+        lines[index:last] = [new_head, *rebuilt]
         changed += 1
     if changed:
         _fsutil.write_text(path, "\n".join(lines) + "\n")

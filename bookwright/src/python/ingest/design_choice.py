@@ -6,6 +6,8 @@ from __future__ import annotations
 import re
 from collections.abc import Mapping, Sequence
 
+from ingest import mechanism_dossier
+
 
 def _format_coords(values: Sequence[object], *, limit: int = 4) -> str:
     coords: list[str] = []
@@ -16,6 +18,52 @@ def _format_coords(values: Sequence[object], *, limit: int = 4) -> str:
         coords.append(text)
     return "、".join(f"`{item}`" for item in coords[:limit]) or "无源码坐标"
 
+
+def _early_branch_details(analysis: Mapping, early: Sequence[Mapping]) -> list[str]:
+    """What each early condition actually does on its true branch, from recorded sites."""
+    try:
+        sites, _nested = mechanism_dossier.branch_sites(analysis)
+    except Exception:
+        sites = []
+    by_condition: dict[str, list[Mapping]] = {}
+    for site in sites:
+        condition = " ".join(str(site.get("condition") or "").split())
+        if condition:
+            by_condition.setdefault(condition, []).append(site)
+    details: list[str] = []
+    seen: set[str] = set()
+    for row in early:
+        condition = " ".join(str(row.get("condition") or "").split())
+        if not condition or condition in seen:
+            continue
+        seen.add(condition)
+        line = int(row.get("line") or -1)
+        candidates = by_condition.get(condition) or []
+        site = (
+            min(
+                candidates,
+                key=lambda candidate: abs(int(candidate.get("line") or -1) - line),
+            )
+            if candidates
+            else {}
+        )
+        anchor = str(row.get("anchor") or row.get("condition_anchor") or "")
+        where = f"`{anchor}`" if anchor else "入口坐标"
+        parts: list[str] = []
+        effect = " ".join(str(site.get("returns") or "").split()).rstrip(";")
+        calls = [
+            str(call.get("call") or "")
+            for call in site.get("calls") or []
+            if isinstance(call, Mapping) and str(call.get("call") or "")
+        ]
+        if effect:
+            parts.append(f"成立时 `{effect}`")
+        if calls:
+            parts.append("成立时调用 " + "、".join(f"`{name}`" for name in calls[:2]))
+        if not parts:
+            parts.append("源码未记录成立时的显式返回或调用")
+        details.append(f"条件 `{condition}`（{where}）{'，'.join(parts)}")
+    return details
 
 
 def _design_choice_paragraph(
@@ -32,7 +80,6 @@ def _design_choice_paragraph(
         f"{lead}问题：{problem}；选择：{choice}；不变量：{invariant}；"
         f"失效后果：{consequence}；坐标：{_format_coords(coordinates)}。"
     )
-
 
 
 def _lock_quotes(_r, evidence: Mapping) -> list[tuple[str, str]]:
@@ -118,5 +165,3 @@ def lock_release_motivation(evidence: Mapping) -> str:
         consequence=("漏掉收束会让后续写事务或 mmap 重映射被阻塞，写操作与数据库扩容无法推进"),
         coordinates=coordinates,
     )
-
-

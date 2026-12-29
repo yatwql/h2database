@@ -704,8 +704,13 @@ def render(page, pdf_path: str, pdf_kwargs: dict, headings: list[dict]) -> int:
         count = merge(parts, pdf_path, entries, tables)
         shrunk = part_scales(spans, page_scales(pdf_path))
         _stages.record_part_scales(pdf_path, shrunk)
+        logger = _log.get_logger("render.pdf_split")
         for row in shrunk:
-            _log.get_logger("render.pdf_split").warning("%s", _stages.scale_line(row))
+            # The front matter carries no chapter body: the scale gate explicitly does
+            # not judge it, so report its layout adaptation at INFO, not as a warning
+            # that the content report would count as an open finding.
+            level = logger.info if row.get("name") == FRONT_PART else logger.warning
+            level("%s", _stages.scale_line(row))
         gap = page_count_gap(spans, count)
         if gap:
             _log.get_logger("render.pdf_split").warning(

@@ -43,7 +43,6 @@ from ingest import (
     design_sections,
     lead_sections,
     narrative_figures,
-    outline,
     overview_sections,
     reference_brief,
     source_model,
@@ -51,7 +50,7 @@ from ingest import (
 from ingest import (
     chapter_body_tail as _body_tail,
 )
-from lib import _mdutil, _runscope
+from lib import _mdutil, _path_counts, _runscope
 from lib._lazy import config as _config
 from risk_sections import risk_sections
 
@@ -306,6 +305,7 @@ def _sections(
     overview: dict | None = None,
     seen: set[str] | None = None,
     outline_path_count: int | None = None,
+    outline_path_parsed: int | None = None,
 ) -> list[str]:
     """Render the body sections in mechanism-first order.
 
@@ -319,6 +319,8 @@ def _sections(
     ctx = _chapter_context(cn, packages, pkgs_sorted, total_lines, invariant_words, source_name)
     if outline_path_count is not None:
         ctx["outline_path_count"] = outline_path_count
+    if outline_path_parsed is not None:
+        ctx["outline_path_parsed"] = outline_path_parsed
     ctx["cross"] = cross
     ctx["chapter_title"] = title
     ctx["chapter_file"] = source_name
@@ -751,7 +753,9 @@ def render_chapter(
     chapters = _ordered_chapters(full_table)
     packages = ch["packages"]
     items = _ranked_packages(packages)
-    outline_path_count = outline.chapter_path_total(packages)
+    path_stats = _path_counts.chapter_path_stats(packages)
+    outline_path_count = int(path_stats["recorded"])
+    outline_path_parsed = int(path_stats["parsed"])
     out: list[str] = []
     for idx, (num, title) in enumerate(spec):
         title = _space(title)
@@ -802,6 +806,7 @@ def render_chapter(
             overview=overview,
             seen=seen,
             outline_path_count=outline_path_count,
+            outline_path_parsed=outline_path_parsed,
         )
     from lib import _prose_dedupe  # noqa: PLC0415 - keeps the module import graph one-way
 

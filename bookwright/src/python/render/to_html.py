@@ -717,12 +717,12 @@ HTML = f"""<!DOCTYPE html>
   <div class="desc">{md_to_html(cover_desc)}</div>
   {cover_info_table}
   {cover_tag_html}
-  <div class="scroll-hint" onclick="document.getElementById('page-wrap').scrollIntoView({{behavior:'smooth'}})">▼ 向下浏览</div>
+  <div class="scroll-hint" role="button" tabindex="0">▼ 向下浏览</div>
 </section>
 {toc_page_html}
 <div style="position:absolute;left:0;top:0;width:1px;height:1px;overflow:hidden;" aria-hidden="true">__CONTENT_START__</div>
 <div id="page-wrap" class="page-wrap">
-  <button id="toggle-sidebar" onclick="document.getElementById('sidebar').classList.toggle('open')">TOC</button>
+  <button id="toggle-sidebar" type="button">TOC</button>
   <button id="sidebar-expand" type="button" aria-label="展开目录侧栏" title="展开目录侧栏（快捷键 [）">›</button>
   <nav id="sidebar">
   {toc_html}
@@ -755,6 +755,8 @@ HTML = f"""<!DOCTYPE html>
     document.addEventListener('click', (e) => {{
         const t = e.target;
         if (!t || !t.closest) return;
+        if (t.closest('.scroll-hint')) {{ e.preventDefault(); const wrap = document.getElementById('page-wrap'); if (wrap) wrap.scrollIntoView({{behavior:'smooth'}}); return; }}
+        if (t.closest('#toggle-sidebar')) {{ e.preventDefault(); const sb = document.getElementById('sidebar'); if (sb) sb.classList.toggle('open'); return; }}
         if (t.closest('#sidebar-toggle')) {{ e.preventDefault(); setCollapsed(true); return; }}
         if (t.closest('#sidebar-expand')) {{ e.preventDefault(); setCollapsed(false); return; }}
     }});

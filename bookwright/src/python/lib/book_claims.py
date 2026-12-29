@@ -25,7 +25,15 @@ import os
 import re
 from collections import Counter
 
-from lib import _config, _fsutil, _prose_dedupe, _prose_format, _prose_rules, figurequality
+from lib import (
+    _config,
+    _fsutil,
+    _path_counts,
+    _prose_dedupe,
+    _prose_format,
+    _prose_rules,
+    figurequality,
+)
 from lib._llm_contract import BOILERPLATE_PATTERNS
 
 READER_MARKER_RE = re.compile(r"<!--\s*generated:|<!--\s*/generated|<!--\s*围栏|<!--\s*/?longform:")
@@ -354,28 +362,12 @@ def _outline_chapter_path_counts(outline: object) -> dict[str, int]:
         chapter = os.path.basename(str(entry.get("file") or ""))
         if not chapter:
             continue
-        total = 0
         packages = entry.get("packages")
-        if isinstance(packages, dict):
-            for info in packages.values():
-                if not isinstance(info, dict):
-                    continue
-                selected = info.get("selected_files")
-                files = (
-                    {str(name) for name in selected}
-                    | {os.path.basename(str(name)) for name in selected}
-                    if isinstance(selected, list)
-                    else None
-                )
-                for row in info.get("paths") or []:
-                    if not isinstance(row, dict) or str(row.get("broken_at") or "").strip():
-                        continue
-                    if files is not None:
-                        entry_rel = str(row.get("entry_rel") or "")
-                        if entry_rel not in files and os.path.basename(entry_rel) not in files:
-                            continue
-                    total += 1
-        out[chapter] = total
+        out[chapter] = (
+            int(_path_counts.chapter_path_stats(packages)["recorded"])
+            if isinstance(packages, dict)
+            else 0
+        )
     return out
 
 
