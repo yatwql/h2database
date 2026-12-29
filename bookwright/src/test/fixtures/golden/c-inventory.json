@@ -43,6 +43,19 @@
   "src": {
    "classes": [
     {
+     "api": [],
+     "api_lines": {},
+     "file": "widget.c",
+     "kind": "function",
+     "line": 8,
+     "lines": 4,
+     "name": "widget_note",
+     "public": false,
+     "public_methods": 0,
+     "rel": "src/widget.c",
+     "summary": "Widget implementation: the storage lives here, the API in the header."
+    },
+    {
      "api": [
       "widget_render"
      ],
@@ -77,19 +90,6 @@
      "summary": "Widget: the sample type this fixture exposes."
     },
     {
-     "api": [],
-     "api_lines": {},
-     "file": "widget.c",
-     "kind": "function",
-     "line": 8,
-     "lines": 3,
-     "name": "widget_note",
-     "public": false,
-     "public_methods": 0,
-     "rel": "src/widget.c",
-     "summary": "Widget implementation: the storage lives here, the API in the header."
-    },
-    {
      "api": [
       "widget_render"
      ],
@@ -112,7 +112,7 @@
    },
    "failures": [
     {
-     "line": 16,
+     "line": 17,
      "mode": "error",
      "reason": "",
      "rel": "src/widget.c",
@@ -120,31 +120,31 @@
     }
    ],
    "file_lines": {
-    "src/widget.c": 20,
+    "src/widget.c": 23,
     "src/widget.h": 22
    },
    "files": 2,
    "invariants": [
     {
      "kind": "comment",
-     "line": 12,
+     "line": 13,
      "rel": "src/widget.c",
      "text": "Widget must never render without an output buffer."
     },
     {
      "kind": "assert",
-     "line": 14,
+     "line": 15,
      "rel": "src/widget.c",
      "text": "out != 0"
     }
    ],
-   "lines": 42,
+   "lines": 45,
    "path": "src",
    "paths": [
     {
      "broken_at": "",
      "entry": "widget_render",
-     "entry_line": 13,
+     "entry_line": 14,
      "entry_rel": "src/widget.c",
      "hops": 1,
      "sink": "widget_note",
@@ -155,7 +155,7 @@
        "call": "widget_note",
        "decl_line": 8,
        "decl_rel": "src/widget.c",
-       "line": 18,
+       "line": 19,
        "rel": "src/widget.c"
       }
      ]
@@ -232,7 +232,7 @@
  },
  "totals": {
   "files": 4,
-  "lines": 57,
+  "lines": 60,
   "packages": 3
  }
 }

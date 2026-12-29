@@ -2,6 +2,7 @@
 """Tests for the language analyzers and multi-language digest."""
 
 import importlib
+import json
 import os
 import sys
 import tempfile
@@ -28,24 +29,20 @@ class TestRegistry(unittest.TestCase):
         self.root = _fixture.build_book(self.tmp.name)
 
     def test_known_languages(self):
-        self.assertEqual(
-            sorted(languages.ANALYZERS), ["c", "go", "java", "kotlin", "python", "rust"]
-        )
+        config = os.path.join(TOOLS_DIR, "..", "..", "data", "config", "base.json")
+        with open(config, encoding="utf-8") as handle:
+            declared = json.load(handle)["sources"]["suffixes"]
+        self.assertEqual(sorted(languages.ANALYZERS), sorted(declared))
 
     def test_unknown_language_is_reported(self):
         with self.assertRaises(SystemExit):
             languages.get("cobol")
 
     def test_detect_per_fixture(self):
-        for name, expected in (
-            ("mini-java", "java"),
-            ("mini-python", "python"),
-            ("mini-rust", "rust"),
-            ("mini-kotlin", "kotlin"),
-            ("mini-go", "go"),
-            ("mini-c", "c"),
-        ):
-            self.assertEqual(languages.detect(os.path.join(FIXTURES, name)), expected)
+        for language in sorted(languages.ANALYZERS):
+            with self.subTest(language=language):
+                fixture = os.path.join(FIXTURES, f"mini-{language}")
+                self.assertEqual(languages.detect(fixture), language)
 
     def test_a_tree_without_known_suffixes_is_reported(self):
         only = os.path.join(self.tmp.name, "sources")
@@ -215,14 +212,11 @@ class TestAnalyzers(unittest.TestCase):
         self.assertIn("Widget", [u["name"] for u in package["classes"]])
 
     def test_analyzers_report_totals(self):
-        for language, fixture in (
-            ("java", "mini-java"),
-            ("python", "mini-python"),
-            ("rust", "mini-rust"),
-        ):
-            inventory = self.analyze(language, fixture)
-            self.assertGreater(inventory["totals"]["files"], 0, language)
-            self.assertGreater(inventory["totals"]["lines"], 0, language)
+        for language in sorted(languages.ANALYZERS):
+            with self.subTest(language=language):
+                inventory = self.analyze(language, f"mini-{language}")
+                self.assertGreater(inventory["totals"]["files"], 0, language)
+                self.assertGreater(inventory["totals"]["lines"], 0, language)
 
     def test_go_functions_and_receiver_methods_are_separate_units(self):
         package = next(iter(self.analyze("go", "mini-go")["packages"].values()))

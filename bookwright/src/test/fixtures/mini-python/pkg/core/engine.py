@@ -14,6 +14,10 @@ class Engine:
 def count() -> int:
     """Number of engines available."""
     assert True
+    return _engine_mode()
+
+
+def _engine_mode() -> int:
     return 1
 
 

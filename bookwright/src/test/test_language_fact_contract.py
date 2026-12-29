@@ -3,10 +3,14 @@
 
 from __future__ import annotations
 
+import ast
 import importlib
+import json
 import os
 import re
+import shutil
 import sys
+import tempfile
 import unittest
 from unittest import mock
 
@@ -23,21 +27,18 @@ _base = importlib.import_module("ingest.languages._base")
 _config = importlib.import_module("lib._config")
 
 FIXTURES = os.path.join(os.path.dirname(os.path.abspath(__file__)), "fixtures")
+GOLDEN = os.path.join(FIXTURES, "golden")
 
-# Per-case fact capabilities the fixtures actually exercise. Every fixture case must
-# appear here so a new language or golden cannot skip the shared contract.
-FACT_CONTRACT_MATRIX = {
-    "c": ({"error"}, {"assert", "comment"}),
-    "doc-missing": (set(), set()),
-    "doc-present": (set(), set()),
-    "go": ({"panic"}, {"comment"}),
-    "java": (set(), set()),
-    "java-edge": ({"throws", "throw"}, {"assert", "comment"}),
-    "java-rules": ({"throw"}, {"assert", "comment"}),
-    "kotlin": ({"throw"}, {"assert", "comment"}),
-    "python": ({"raise"}, {"assert", "comment"}),
-    "rust": ({"panic"}, {"assert", "comment"}),
-}
+
+def _golden_cases() -> dict[str, dict]:
+    """Golden case name -> its stored inventory, the metadata source for language."""
+    cases: dict[str, dict] = {}
+    for filename in sorted(os.listdir(GOLDEN)):
+        if not filename.endswith("-inventory.json"):
+            continue
+        with open(os.path.join(GOLDEN, filename), encoding="utf-8") as handle:
+            cases[filename[: -len("-inventory.json")]] = json.load(handle)
+    return cases
 
 
 def _fixture_dir(name: str) -> str:
@@ -47,7 +48,7 @@ def _fixture_dir(name: str) -> str:
 
 def _analyze_case(name: str) -> dict:
     directory = _fixture_dir(name)
-    language = name if name in languages.ANALYZERS else "java"
+    language = _golden_cases().get(name, {}).get("language", name)
     with mock.patch.dict(_config.SOURCES, {"package_prefix": "org.example"}):
         inventory = languages.get(language).analyze(directory)
     inventory.pop("root", None)
@@ -135,6 +136,112 @@ class SharedDocSummaryTest(unittest.TestCase):
         self.assertEqual(_syntax.leading_doc_summary("int x;\n", []), "")
 
 
+class CapabilityMatrixTest(unittest.TestCase):
+    """The declared adapter capability matrix is the single fact spec for every language."""
+
+    def test_every_registered_analyzer_declares_a_matrix_row(self):
+        for language, analyzer in sorted(languages.ANALYZERS.items()):
+            with self.subTest(language=language):
+                self.assertIsInstance(analyzer.capabilities, _base.Capabilities)
+        self.assertEqual(sorted(languages.capability_matrix()), sorted(languages.ANALYZERS))
+
+    def test_registering_a_language_without_capabilities_is_reported(self):
+        class BareAnalyzer(_base.Analyzer):
+            name = "bare"
+            suffixes = (".bare",)
+
+        with mock.patch.dict(languages.ANALYZERS, {"bare": BareAnalyzer}, clear=True):
+            with self.assertRaises(SystemExit):
+                languages.capability_matrix()
+
+    def test_a_new_registered_analyzer_enters_the_matrix_without_test_edits(self):
+        class ProbeAnalyzer(_base.Analyzer):
+            name = "probe"
+            suffixes = (".probe",)
+            capabilities = _base.Capabilities(
+                package="directory",
+                visibility="naming",
+                dependencies="imports",
+                failures=("raise",),
+                invariants=("comment",),
+                calls=True,
+                docs=("module", "unit"),
+            )
+
+        with mock.patch.dict(languages.ANALYZERS, {"probe": ProbeAnalyzer}, clear=True):
+            matrix = languages.capability_matrix()
+        self.assertEqual(matrix["probe"]["failures"], ["raise"])
+
+    def test_pipeline_and_architecture_gate_have_no_language_literals(self):
+        names = set(languages.ANALYZERS)
+        suffixes = {
+            suffix for analyzer in languages.ANALYZERS.values() for suffix in analyzer.suffixes
+        }
+        targets = [
+            os.path.join(TOOLS_DIR, "ingest", "digest.py"),
+            os.path.join(TOOLS_DIR, "audit", "check_architecture.py"),
+        ]
+        for path in targets:
+            with open(path, encoding="utf-8") as handle:
+                tree = ast.parse(handle.read())
+            for node in ast.walk(tree):
+                if isinstance(node, ast.Constant) and isinstance(node.value, str):
+                    with self.subTest(path=path, literal=node.value):
+                        self.assertNotIn(node.value, names | suffixes)
+
+    def test_capabilities_reject_unknown_vocabulary(self):
+        with self.assertRaises(ValueError):
+            _base.Capabilities("module", "naming", "imports")
+        with self.assertRaises(ValueError):
+            _base.Capabilities("directory", "guess", "imports")
+        with self.assertRaises(ValueError):
+            _base.Capabilities("directory", "naming", "includes", failures=("explode",))
+        with self.assertRaises(ValueError):
+            _base.Capabilities("directory", "naming", "imports", invariants=("guess",))
+        with self.assertRaises(ValueError):
+            _base.Capabilities("directory", "naming", "imports", docs=("class",))
+
+    def _package_strategy(self, language: str) -> str:
+        """Probe how package keys respond to the file's directory."""
+        fixture = _fixture_dir(language)
+        source = languages.get(language).discover(fixture)[0]
+        with tempfile.TemporaryDirectory() as tmp:
+            packages = []
+            for folder in ("probe/left", "probe/right"):
+                target = os.path.join(tmp, folder, os.path.basename(source))
+                os.makedirs(os.path.dirname(target))
+                shutil.copyfile(source, target)
+                packages.append(languages.get(language).package_of(tmp, target))
+        return "declared" if packages[0] == packages[1] else "directory"
+
+    def test_the_declared_matrix_matches_what_the_adapters_extract(self):
+        goldens = _golden_cases()
+        for language in sorted(languages.ANALYZERS):
+            caps = languages.ANALYZERS[language].capabilities
+            cases = [name for name, data in goldens.items() if data["language"] == language]
+            with self.subTest(language=language):
+                self.assertTrue(cases, f"{language}: 没有可核验的黄金夹具")
+                inventories = [_analyze_case(name) for name in cases]
+                packages = [p for inv in inventories for p in inv["packages"].values()]
+                failures = {r["mode"] for p in packages for r in p["failures"]}
+                invariants = {r["kind"] for p in packages for r in p["invariants"]}
+                public_flags = {u["public"] for p in packages for u in p["classes"]}
+                deps = any(p["depends_on"] for p in packages)
+                calls = any(p["paths"] for p in packages)
+                doc_scopes = set()
+                if any(p["summary"] for p in packages):
+                    doc_scopes.add("module")
+                if any(u["summary"] for p in packages for u in p["classes"]):
+                    doc_scopes.add("unit")
+                self.assertEqual(self._package_strategy(language), caps.package)
+                self.assertEqual(public_flags, {True, False})
+                self.assertEqual(deps, bool(caps.dependencies))
+                self.assertEqual(failures, set(caps.failures))
+                self.assertEqual(invariants, set(caps.invariants))
+                self.assertEqual(calls, caps.calls)
+                self.assertEqual(doc_scopes, set(caps.docs))
+
+
 class LanguageFactContractMatrixTest(unittest.TestCase):
     def _inventories(self) -> dict[str, dict]:
         cases = {
@@ -142,13 +249,10 @@ class LanguageFactContractMatrixTest(unittest.TestCase):
         }
         return {name: _analyze_case(name) for name in sorted(cases)}
 
-    def test_every_golden_case_is_covered_by_the_matrix(self):
-        goldens = {
-            name[: -len("-inventory.json")]
-            for name in os.listdir(os.path.join(FIXTURES, "golden"))
-            if name.endswith("-inventory.json")
-        }
-        self.assertEqual(set(FACT_CONTRACT_MATRIX), goldens)
+    def test_every_golden_case_names_a_registered_language(self):
+        for name, golden in _golden_cases().items():
+            with self.subTest(case=name):
+                self.assertIn(golden["language"], languages.ANALYZERS)
 
     def test_every_language_fact_row_matches_the_shared_contract(self):
         for name, inventory in self._inventories().items():
@@ -165,9 +269,10 @@ class LanguageFactContractMatrixTest(unittest.TestCase):
                         self.assertEqual(row["text"], row["text"].strip())
                         self.assertLessEqual(len(row["text"]), _syntax.INVARIANT_LIMIT)
 
-    def test_the_matrix_records_the_modes_and_kinds_each_case_extracts(self):
+    def test_each_case_stays_within_its_language_capabilities(self):
+        goldens = _golden_cases()
         for name, inventory in self._inventories().items():
-            expected_modes, expected_kinds = FACT_CONTRACT_MATRIX[name]
+            caps = languages.ANALYZERS[goldens[name]["language"]].capabilities
             modes = {
                 row["mode"]
                 for package in inventory["packages"].values()
@@ -179,8 +284,8 @@ class LanguageFactContractMatrixTest(unittest.TestCase):
                 for row in package["invariants"]
             }
             with self.subTest(case=name):
-                self.assertEqual(modes, expected_modes)
-                self.assertEqual(kinds, expected_kinds)
+                self.assertLessEqual(modes, set(caps.failures))
+                self.assertLessEqual(kinds, set(caps.invariants))
 
     def test_doc_summary_goldens_cover_present_and_missing_summaries(self):
         present = _analyze_case("doc-present")["packages"]["org.example"]

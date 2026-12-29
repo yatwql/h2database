@@ -17,6 +17,7 @@
       "fail",
       "helper",
       "helperCall",
+      "label",
       "lookup",
       "render"
      ],
@@ -24,17 +25,18 @@
       "check": 14,
       "fail": 12,
       "helper": 19,
-      "helperCall": 25,
+      "helperCall": 29,
+      "label": 26,
       "lookup": 22,
       "render": 9
      },
      "file": "Widget.kt",
      "kind": "type",
      "line": 8,
-     "lines": 25,
+     "lines": 29,
      "name": "Widget",
      "public": true,
-     "public_methods": 6,
+     "public_methods": 7,
      "rel": "src/main/kotlin/com/example/Widget.kt",
      "summary": "A widget that renders one row of the table."
     },
@@ -44,6 +46,7 @@
       "fail",
       "helper",
       "helperCall",
+      "label",
       "lookup",
       "render"
      ],
@@ -51,17 +54,47 @@
       "check": 14,
       "fail": 12,
       "helper": 19,
-      "helperCall": 25,
+      "helperCall": 29,
+      "label": 26,
       "lookup": 22,
       "render": 9
      },
      "file": "Widget.kt",
      "kind": "type",
      "line": 21,
-     "lines": 25,
+     "lines": 29,
      "name": "Registry",
      "public": true,
-     "public_methods": 6,
+     "public_methods": 7,
+     "rel": "src/main/kotlin/com/example/Widget.kt",
+     "summary": "A widget that renders one row of the table."
+    },
+    {
+     "api": [
+      "check",
+      "fail",
+      "helper",
+      "helperCall",
+      "label",
+      "lookup",
+      "render"
+     ],
+     "api_lines": {
+      "check": 14,
+      "fail": 12,
+      "helper": 19,
+      "helperCall": 29,
+      "label": 26,
+      "lookup": 22,
+      "render": 9
+     },
+     "file": "Widget.kt",
+     "kind": "type",
+     "line": 25,
+     "lines": 29,
+     "name": "Internal",
+     "public": false,
+     "public_methods": 7,
      "rel": "src/main/kotlin/com/example/Widget.kt",
      "summary": "A widget that renders one row of the table."
     }
@@ -79,7 +112,7 @@
     }
    ],
    "file_lines": {
-    "src/main/kotlin/com/example/Widget.kt": 25
+    "src/main/kotlin/com/example/Widget.kt": 29
    },
    "files": 1,
    "invariants": [
@@ -96,13 +129,13 @@
      "text": "name.isNotEmpty()"
     }
    ],
-   "lines": 25,
+   "lines": 29,
    "path": "src/main/kotlin/com/example",
    "paths": [
     {
      "broken_at": "",
      "entry": "helperCall",
-     "entry_line": 25,
+     "entry_line": 29,
      "entry_rel": "src/main/kotlin/com/example/Widget.kt",
      "hops": 1,
      "sink": "Registry.lookup",
@@ -113,7 +146,7 @@
        "call": "Registry.lookup",
        "decl_line": 22,
        "decl_rel": "src/main/kotlin/com/example/Widget.kt",
-       "line": 25,
+       "line": 29,
        "rel": "src/main/kotlin/com/example/Widget.kt"
       }
      ]
@@ -132,7 +165,7 @@
  },
  "totals": {
   "files": 1,
-  "lines": 25,
+  "lines": 29,
   "packages": 1
  }
 }

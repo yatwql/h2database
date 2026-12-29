@@ -5,8 +5,9 @@
 
 static int widget_secret_counter = 0;
 
-static void widget_note(void) {
+static int widget_note(void) {
     widget_secret_counter += 1;
+    return widget_secret_counter;
 }
 
 /* Widget must never render without an output buffer. */
@@ -15,6 +16,8 @@ int widget_render(const struct Widget *widget, char *out, ship_size_t size) {
     if (out == 0) {
         abort();
     }
-    widget_note();
+    if (size>widget_note()) {
+        return 0;
+    }
     return snprintf(out, size, "%d:%s", widget->id, widget->name);
 }

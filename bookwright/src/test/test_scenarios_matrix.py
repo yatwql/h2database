@@ -19,6 +19,8 @@ TAGS = ("scenario:matrix", "layer:infra", "tier:fast")
 
 _fixture.ensure_tools_path()
 
+from ingest import languages  # noqa: E402
+
 FIXTURES = os.path.join(os.path.dirname(os.path.abspath(__file__)), "fixtures")
 
 
@@ -107,15 +109,20 @@ class LanguageMatrixTest(unittest.TestCase):
         with open(path, "w", encoding="utf-8") as fh:
             json.dump(base, fh, ensure_ascii=False, indent=2)
 
+    def _registered_cases(self):
+        """(language, fixture dir name, a package key from its golden) from the registry."""
+        cases = []
+        for language in sorted(languages.ANALYZERS):
+            fixture = f"mini-{language}"
+            golden = os.path.join(FIXTURES, "golden", f"{language}-inventory.json")
+            with open(golden, encoding="utf-8") as fh:
+                packages = json.load(fh)["packages"]
+            package = max(packages, key=lambda key: (len(packages[key]["classes"]), key))
+            cases.append((language, fixture, package))
+        return cases
+
     def test_each_language_fixture_digests(self):
-        for language, fixture, package in (
-            ("java", "mini-java", "org.example"),
-            ("python", "mini-python", "pkg"),
-            ("rust", "mini-rust", "src"),
-            ("kotlin", "mini-kotlin", "com.example"),
-            ("go", "mini-go", "pkg/widget"),
-            ("c", "mini-c", "src"),
-        ):
+        for language, fixture, package in self._registered_cases():
             with self.subTest(language=language):
                 tmp = tempfile.TemporaryDirectory()
                 self.addCleanup(tmp.cleanup)

@@ -21,7 +21,7 @@
      "file": "widget.py",
      "kind": "class",
      "line": 11,
-     "lines": 9,
+     "lines": 12,
      "name": "Widget",
      "public": true,
      "public_methods": 1,
@@ -30,14 +30,31 @@
     },
     {
      "api": [
+      "label"
+     ],
+     "api_lines": {
+      "label": 28
+     },
+     "file": "widget.py",
+     "kind": "class",
+     "line": 25,
+     "lines": 5,
+     "name": "_Internal",
+     "public": false,
+     "public_methods": 1,
+     "rel": "pkg/widget.py",
+     "summary": "Private helper kept out of the public API."
+    },
+    {
+     "api": [
       "build"
      ],
      "api_lines": {
-      "build": 22
+      "build": 32
      },
      "file": "widget.py",
      "kind": "function",
-     "line": 22,
+     "line": 32,
      "lines": 5,
      "name": "build",
      "public": true,
@@ -52,13 +69,66 @@
    "failures": [],
    "file_lines": {
     "pkg/__init__.py": 1,
-    "pkg/widget.py": 26
+    "pkg/widget.py": 36
    },
    "files": 2,
    "invariants": [],
-   "lines": 27,
+   "lines": 37,
    "path": "pkg",
-   "paths": [],
+   "paths": [
+    {
+     "broken_at": "",
+     "entry": "build",
+     "entry_line": 32,
+     "entry_rel": "pkg/widget.py",
+     "hops": 3,
+     "sink": "Widget._prefix",
+     "sink_line": 21,
+     "sink_rel": "pkg/widget.py",
+     "steps": [
+      {
+       "call": "Engine.run",
+       "decl_line": 9,
+       "decl_rel": "pkg/core/engine.py",
+       "line": 35,
+       "rel": "pkg/widget.py"
+      },
+      {
+       "call": "Widget.describe",
+       "decl_line": 17,
+       "decl_rel": "pkg/widget.py",
+       "line": 11,
+       "rel": "pkg/core/engine.py"
+      },
+      {
+       "call": "Widget._prefix",
+       "decl_line": 21,
+       "decl_rel": "pkg/widget.py",
+       "line": 19,
+       "rel": "pkg/widget.py"
+      }
+     ]
+    },
+    {
+     "broken_at": "",
+     "entry": "describe",
+     "entry_line": 17,
+     "entry_rel": "pkg/widget.py",
+     "hops": 1,
+     "sink": "Widget._prefix",
+     "sink_line": 21,
+     "sink_rel": "pkg/widget.py",
+     "steps": [
+      {
+       "call": "Widget._prefix",
+       "decl_line": 21,
+       "decl_rel": "pkg/widget.py",
+       "line": 19,
+       "rel": "pkg/widget.py"
+      }
+     ]
+    }
+   ],
    "public_classes": [
     "Widget",
     "build"
@@ -106,11 +176,11 @@
       "fail"
      ],
      "api_lines": {
-      "fail": 25
+      "fail": 29
      },
      "file": "engine.py",
      "kind": "function",
-     "line": 25,
+     "line": 29,
      "lines": 3,
      "name": "fail",
      "public": true,
@@ -123,11 +193,11 @@
       "direct"
      ],
      "api_lines": {
-      "direct": 21
+      "direct": 25
      },
      "file": "engine.py",
      "kind": "function",
-     "line": 21,
+     "line": 25,
      "lines": 2,
      "name": "direct",
      "public": true,
@@ -141,7 +211,7 @@
    },
    "failures": [
     {
-     "line": 27,
+     "line": 31,
      "mode": "raise",
      "reason": "engine failed",
      "rel": "pkg/core/engine.py",
@@ -150,7 +220,7 @@
    ],
    "file_lines": {
     "pkg/core/__init__.py": 1,
-    "pkg/core/engine.py": 27
+    "pkg/core/engine.py": 31
    },
    "files": 2,
    "invariants": [
@@ -162,29 +232,81 @@
     },
     {
      "kind": "comment",
-     "line": 20,
+     "line": 24,
      "rel": "pkg/core/engine.py",
      "text": "Engine must never run twice."
     }
    ],
-   "lines": 28,
+   "lines": 32,
    "path": "pkg/core",
    "paths": [
     {
      "broken_at": "",
      "entry": "direct",
-     "entry_line": 21,
+     "entry_line": 25,
      "entry_rel": "pkg/core/engine.py",
-     "hops": 1,
-     "sink": "Widget.describe",
-     "sink_line": 17,
+     "hops": 2,
+     "sink": "Widget._prefix",
+     "sink_line": 21,
      "sink_rel": "pkg/widget.py",
      "steps": [
       {
        "call": "Widget.describe",
        "decl_line": 17,
        "decl_rel": "pkg/widget.py",
-       "line": 22,
+       "line": 26,
+       "rel": "pkg/core/engine.py"
+      },
+      {
+       "call": "Widget._prefix",
+       "decl_line": 21,
+       "decl_rel": "pkg/widget.py",
+       "line": 19,
+       "rel": "pkg/widget.py"
+      }
+     ]
+    },
+    {
+     "broken_at": "",
+     "entry": "run",
+     "entry_line": 9,
+     "entry_rel": "pkg/core/engine.py",
+     "hops": 2,
+     "sink": "Widget._prefix",
+     "sink_line": 21,
+     "sink_rel": "pkg/widget.py",
+     "steps": [
+      {
+       "call": "Widget.describe",
+       "decl_line": 17,
+       "decl_rel": "pkg/widget.py",
+       "line": 11,
+       "rel": "pkg/core/engine.py"
+      },
+      {
+       "call": "Widget._prefix",
+       "decl_line": 21,
+       "decl_rel": "pkg/widget.py",
+       "line": 19,
+       "rel": "pkg/widget.py"
+      }
+     ]
+    },
+    {
+     "broken_at": "",
+     "entry": "count",
+     "entry_line": 14,
+     "entry_rel": "pkg/core/engine.py",
+     "hops": 1,
+     "sink": "_engine_mode",
+     "sink_line": 20,
+     "sink_rel": "pkg/core/engine.py",
+     "steps": [
+      {
+       "call": "_engine_mode",
+       "decl_line": 20,
+       "decl_rel": "pkg/core/engine.py",
+       "line": 17,
        "rel": "pkg/core/engine.py"
       }
      ]
@@ -205,7 +327,7 @@
  },
  "totals": {
   "files": 4,
-  "lines": 55,
+  "lines": 69,
   "packages": 2
  }
 }

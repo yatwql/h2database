@@ -9,8 +9,16 @@ impl Engine {
     /// Boot the engine.
     pub fn boot(&self) {
         crate::core::check();
+        self.audit();
+    }
+
+    /// Audit one engine.
+    pub fn audit(&self) {
+        helper_audit();
     }
 }
+
+fn helper_audit() {}
 
 /// Run one widget.
 pub fn run(widget: &Widget) {
@@ -30,4 +38,8 @@ pub fn check() {
 /// The engine status.
 pub enum Status {
     Ready,
+}
+
+struct Internal {
+    label: u8,
 }

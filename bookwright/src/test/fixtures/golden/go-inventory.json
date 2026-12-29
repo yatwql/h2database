@@ -13,10 +13,12 @@
    "classes": [
     {
      "api": [
-      "Render"
+      "Render",
+      "Show"
      ],
      "api_lines": {
-      "Render": 15
+      "Render": 19,
+      "Show": 20
      },
      "fields": [
       {
@@ -29,13 +31,14 @@
      "file": "widget.go",
      "kind": "type",
      "line": 9,
-     "lines": 4,
+     "lines": 5,
      "method_lines": {
-      "Render": 15
+      "Render": 19,
+      "Show": 20
      },
      "name": "Widget",
      "public": true,
-     "public_methods": 1,
+     "public_methods": 2,
      "rel": "pkg/widget/widget.go",
      "summary": "Package widget renders table rows."
     },
@@ -44,20 +47,40 @@
       "Fail"
      ],
      "api_lines": {
-      "Fail": 19
+      "Fail": 24
      },
      "api_summaries": {
       "Fail": "Widget must never be nil."
      },
      "file": "widget.go",
      "kind": "function",
-     "line": 19,
+     "line": 24,
      "lines": 3,
      "name": "Fail",
      "public": true,
      "public_methods": 1,
      "rel": "pkg/widget/widget.go",
      "summary": "Widget must never be nil."
+    },
+    {
+     "api": [
+      "Draw"
+     ],
+     "api_lines": {
+      "Draw": 17
+     },
+     "file": "widget.go",
+     "kind": "type",
+     "line": 15,
+     "lines": 2,
+     "method_lines": {
+      "Draw": 17
+     },
+     "name": "Renderer",
+     "public": true,
+     "public_methods": 1,
+     "rel": "pkg/widget/widget.go",
+     "summary": "Package widget renders table rows."
     },
     {
      "api": [],
@@ -79,7 +102,7 @@
    },
    "failures": [
     {
-     "line": 20,
+     "line": 25,
      "mode": "panic",
      "reason": "boom",
      "rel": "pkg/widget/widget.go",
@@ -87,23 +110,44 @@
     }
    ],
    "file_lines": {
-    "pkg/widget/widget.go": 21
+    "pkg/widget/widget.go": 26
    },
    "files": 1,
    "invariants": [
     {
      "kind": "comment",
-     "line": 18,
+     "line": 23,
      "rel": "pkg/widget/widget.go",
      "text": "Widget must never be nil."
     }
    ],
-   "lines": 21,
+   "lines": 26,
    "path": "pkg/widget",
-   "paths": [],
+   "paths": [
+    {
+     "broken_at": "",
+     "entry": "Show",
+     "entry_line": 20,
+     "entry_rel": "pkg/widget/widget.go",
+     "hops": 1,
+     "sink": "Renderer.Draw",
+     "sink_line": 17,
+     "sink_rel": "pkg/widget/widget.go",
+     "steps": [
+      {
+       "call": "Renderer.Draw",
+       "decl_line": 17,
+       "decl_rel": "pkg/widget/widget.go",
+       "line": 20,
+       "rel": "pkg/widget/widget.go"
+      }
+     ]
+    }
+   ],
    "public_classes": [
     "Widget",
-    "Fail"
+    "Fail",
+    "Renderer"
    ],
    "summary": "Package widget renders table rows."
   }
@@ -114,7 +158,7 @@
  },
  "totals": {
   "files": 1,
-  "lines": 21,
+  "lines": 26,
   "packages": 1
  }
 }

@@ -16,7 +16,17 @@ class Widget:
 
     def describe(self) -> str:
         """Return a human readable description."""
-        return f"widget:{self.name}"
+        return self._prefix() + self.name
+
+    def _prefix(self) -> str:
+        return "widget"
+
+
+class _Internal:
+    """Private helper kept out of the public API."""
+
+    def label(self) -> str:
+        return "internal"
 
 
 def build(name: str) -> Widget:

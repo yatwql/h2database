@@ -33,11 +33,11 @@
       "run"
      ],
      "api_lines": {
-      "run": 16
+      "run": 24
      },
      "file": "core.rs",
      "kind": "function",
-     "line": 16,
+     "line": 24,
      "lines": 4,
      "name": "run",
      "public": true,
@@ -50,11 +50,11 @@
       "crash"
      ],
      "api_lines": {
-      "crash": 22
+      "crash": 30
      },
      "file": "core.rs",
      "kind": "function",
-     "line": 22,
+     "line": 30,
      "lines": 3,
      "name": "crash",
      "public": true,
@@ -67,11 +67,11 @@
       "check"
      ],
      "api_lines": {
-      "check": 26
+      "check": 34
      },
      "file": "core.rs",
      "kind": "function",
-     "line": 26,
+     "line": 34,
      "lines": 3,
      "name": "check",
      "public": true,
@@ -84,13 +84,26 @@
      "api_lines": {},
      "file": "core.rs",
      "kind": "enum",
-     "line": 31,
+     "line": 39,
      "lines": 3,
      "name": "Status",
      "public": true,
      "public_methods": 0,
      "rel": "src/core.rs",
      "summary": "The engine status."
+    },
+    {
+     "api": [],
+     "api_lines": {},
+     "file": "core.rs",
+     "kind": "struct",
+     "line": 43,
+     "lines": 3,
+     "name": "Internal",
+     "public": false,
+     "public_methods": 0,
+     "rel": "src/core.rs",
+     "summary": "Core engine."
     },
     {
      "api": [],
@@ -107,9 +120,11 @@
     },
     {
      "api": [
+      "audit",
       "boot"
      ],
      "api_lines": {
+      "audit": 16,
       "boot": 10
      },
      "file": "core.rs",
@@ -118,9 +133,22 @@
      "lines": 1,
      "name": "Engine",
      "public": true,
-     "public_methods": 1,
+     "public_methods": 2,
      "rel": "src/core.rs",
      "summary": "Drives widgets through a pipeline."
+    },
+    {
+     "api": [],
+     "api_lines": {},
+     "file": "core.rs",
+     "kind": "function",
+     "line": 21,
+     "lines": 1,
+     "name": "helper_audit",
+     "public": false,
+     "public_methods": 0,
+     "rel": "src/core.rs",
+     "summary": "Core engine."
     }
    ],
    "depends_on": {
@@ -128,7 +156,7 @@
    },
    "failures": [
     {
-     "line": 23,
+     "line": 31,
      "mode": "panic",
      "reason": "boom",
      "rel": "src/core.rs",
@@ -136,33 +164,59 @@
     }
    ],
    "file_lines": {
-    "src/core.rs": 33,
+    "src/core.rs": 45,
     "src/lib.rs": 18
    },
    "files": 2,
    "invariants": [
     {
      "kind": "assert",
-     "line": 18,
+     "line": 26,
      "rel": "src/core.rs",
      "text": "true"
     },
     {
      "kind": "comment",
-     "line": 21,
+     "line": 29,
      "rel": "src/core.rs",
      "text": "Engine must never start twice."
     },
     {
      "kind": "assert",
-     "line": 27,
+     "line": 35,
      "rel": "src/core.rs",
      "text": "true"
     }
    ],
-   "lines": 51,
+   "lines": 63,
    "path": "src",
    "paths": [
+    {
+     "broken_at": "",
+     "entry": "boot",
+     "entry_line": 10,
+     "entry_rel": "src/core.rs",
+     "hops": 2,
+     "sink": "helper_audit",
+     "sink_line": 21,
+     "sink_rel": "src/core.rs",
+     "steps": [
+      {
+       "call": "Engine.audit",
+       "decl_line": 16,
+       "decl_rel": "src/core.rs",
+       "line": 12,
+       "rel": "src/core.rs"
+      },
+      {
+       "call": "helper_audit",
+       "decl_line": 21,
+       "decl_rel": "src/core.rs",
+       "line": 17,
+       "rel": "src/core.rs"
+      }
+     ]
+    },
     {
      "broken_at": "",
      "entry": "build",
@@ -170,7 +224,7 @@
      "entry_rel": "src/lib.rs",
      "hops": 2,
      "sink": "check",
-     "sink_line": 26,
+     "sink_line": 34,
      "sink_rel": "src/core.rs",
      "steps": [
       {
@@ -182,9 +236,28 @@
       },
       {
        "call": "check",
-       "decl_line": 26,
+       "decl_line": 34,
        "decl_rel": "src/core.rs",
        "line": 11,
+       "rel": "src/core.rs"
+      }
+     ]
+    },
+    {
+     "broken_at": "",
+     "entry": "audit",
+     "entry_line": 16,
+     "entry_rel": "src/core.rs",
+     "hops": 1,
+     "sink": "helper_audit",
+     "sink_line": 21,
+     "sink_rel": "src/core.rs",
+     "steps": [
+      {
+       "call": "helper_audit",
+       "decl_line": 21,
+       "decl_rel": "src/core.rs",
+       "line": 17,
        "rel": "src/core.rs"
       }
      ]
@@ -196,12 +269,12 @@
      "entry_rel": "src/core.rs",
      "hops": 1,
      "sink": "check",
-     "sink_line": 26,
+     "sink_line": 34,
      "sink_rel": "src/core.rs",
      "steps": [
       {
        "call": "check",
-       "decl_line": 26,
+       "decl_line": 34,
        "decl_rel": "src/core.rs",
        "line": 11,
        "rel": "src/core.rs"
@@ -215,12 +288,12 @@
      "entry_rel": "src/lib.rs",
      "hops": 1,
      "sink": "run",
-     "sink_line": 16,
+     "sink_line": 24,
      "sink_rel": "src/core.rs",
      "steps": [
       {
        "call": "run",
-       "decl_line": 16,
+       "decl_line": 24,
        "decl_rel": "src/core.rs",
        "line": 16,
        "rel": "src/lib.rs"
@@ -263,7 +336,7 @@
  },
  "totals": {
   "files": 3,
-  "lines": 54,
+  "lines": 66,
   "packages": 2
  }
 }

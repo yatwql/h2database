@@ -37,6 +37,17 @@ public class Edge {
         return builder;
     }
 
+    /** Builds a builder through a static factory. */
+    public static Builder chain() {
+        return new Builder();
+    }
+
+    /** Uses a constructor receiver and a factory chain. */
+    public void chained() {
+        new Builder().append();
+        Edge.chain().append();
+    }
+
     /** A nested type keeps its methods out of the outer API. */
     public static class Builder {
         /** Not an Edge method. */

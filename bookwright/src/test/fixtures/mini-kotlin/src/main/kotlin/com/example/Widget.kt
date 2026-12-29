@@ -22,4 +22,8 @@ object Registry {
     fun lookup(): String = "x"
 }
 
+private class Internal {
+    fun label(): String = "internal"
+}
+
 fun helperCall(): String = Registry.lookup()

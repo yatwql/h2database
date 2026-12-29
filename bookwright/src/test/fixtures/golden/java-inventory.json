@@ -48,18 +48,32 @@
      "public_methods": 2,
      "rel": "org/example/Policy.java",
      "summary": "Policy for accepting widgets."
+    },
+    {
+     "api": [],
+     "api_lines": {},
+     "file": "Internal.java",
+     "kind": "type",
+     "line": 6,
+     "lines": 10,
+     "name": "Internal",
+     "public": false,
+     "public_methods": 0,
+     "rel": "org/example/Internal.java",
+     "summary": "Package-private helper that stays out of the public API."
     }
    ],
    "depends_on": {},
    "failures": [],
    "file_lines": {
+    "org/example/Internal.java": 10,
     "org/example/Policy.java": 19,
     "org/example/Widget.java": 20,
     "org/example/package-info.java": 4
    },
-   "files": 3,
+   "files": 4,
    "invariants": [],
-   "lines": 43,
+   "lines": 53,
    "path": "org/example",
    "paths": [
     {
@@ -146,8 +160,8 @@
   "lines": 0
  },
  "totals": {
-  "files": 5,
-  "lines": 63,
+  "files": 6,
+  "lines": 73,
   "packages": 2
  }
 }

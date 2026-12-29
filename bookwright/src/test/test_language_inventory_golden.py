@@ -72,14 +72,18 @@ def _canonical(inventory: dict) -> str:
 
 
 def _cases() -> list[tuple[str, str, str, str]]:
-    """(golden name, language, fixture dir, relative fixture dir)."""
+    """(golden name, language, fixture dir, relative fixture dir), from golden metadata."""
     out = []
-    for name in sorted(languages.ANALYZERS):
-        out.append((name, name, f"mini-{name}", os.path.join(FIXTURES, f"mini-{name}")))
-    out.append(("java-rules", "java", "java-rules", os.path.join(FIXTURES, "java-rules")))
-    out.append(("java-edge", "java", "java-edge", os.path.join(FIXTURES, "java-edge")))
-    out.append(("doc-present", "java", "doc-present", os.path.join(FIXTURES, "doc-present")))
-    out.append(("doc-missing", "java", "doc-missing", os.path.join(FIXTURES, "doc-missing")))
+    for filename in sorted(os.listdir(GOLDEN)):
+        if not filename.endswith("-inventory.json"):
+            continue
+        name = filename[: -len("-inventory.json")]
+        with open(os.path.join(GOLDEN, filename), encoding="utf-8") as handle:
+            language = json.load(handle)["language"]
+        fixture_dir = (
+            f"mini-{name}" if os.path.isdir(os.path.join(FIXTURES, f"mini-{name}")) else name
+        )
+        out.append((name, language, fixture_dir, os.path.join(FIXTURES, fixture_dir)))
     return out
 
 
@@ -99,15 +103,14 @@ class LanguageInventoryGoldenTest(unittest.TestCase):
             return json.load(fh)
 
     def test_every_registered_language_has_a_golden(self):
-        stored = sorted(
-            name[: -len("-inventory.json")]
-            for name in os.listdir(GOLDEN)
-            if name.endswith("-inventory.json")
-        )
-        expected = sorted(
-            [*languages.ANALYZERS, "java-rules", "java-edge", "doc-present", "doc-missing"]
-        )
-        self.assertEqual(stored, expected)
+        cases = _cases()
+        stored = {name for name, _language, _label, _directory in cases}
+        for language in sorted(languages.ANALYZERS):
+            with self.subTest(language=language):
+                self.assertIn(language, stored, f"{language} 没有黄金锁")
+        for name, language, _label, _directory in cases:
+            with self.subTest(golden=name):
+                self.assertIn(language, languages.ANALYZERS)
 
     def test_golden_directory_has_only_inventory_files(self):
         self.assertTrue(all(name.endswith(".json") for name in os.listdir(GOLDEN)))
@@ -401,30 +404,21 @@ class LanguageInventoryGoldenTest(unittest.TestCase):
                         f"{name}: paths 排序不稳定",
                     )
 
-    def test_each_language_records_its_own_fact_kinds(self):
-        expected_failures = {
-            "c": "error",
-            "go": "panic",
-            "java-rules": "throw",
-            "java-edge": "throw",
-            "kotlin": "throw",
-            "python": "raise",
-            "rust": "panic",
-        }
-        expected_paths = {"c", "java-edge", "java-rules", "kotlin", "python", "rust"}
-        for case in sorted({case[0] for case in _cases()}):
-            if case not in expected_failures:
-                continue
-            with self.subTest(case=case):
-                golden = self.load_golden(case)
-                failures = [r for p in golden["packages"].values() for r in p["failures"]]
-                invariants = [r for p in golden["packages"].values() for r in p["invariants"]]
+    def test_each_golden_stays_within_its_language_capability_matrix(self):
+        for name, language, _label, _directory in _cases():
+            caps = languages.ANALYZERS[language].capabilities
+            with self.subTest(golden=name):
+                self.assertIsNotNone(caps, f"{language} 未登记能力矩阵")
+                golden = self.load_golden(name)
+                modes = {r["mode"] for p in golden["packages"].values() for r in p["failures"]}
+                kinds = {r["kind"] for p in golden["packages"].values() for r in p["invariants"]}
                 paths = [r for p in golden["packages"].values() for r in p["paths"]]
-                self.assertTrue(failures, f"{case}: 应有失败事实")
-                self.assertIn(expected_failures[case], {row["mode"] for row in failures})
-                self.assertTrue(invariants, f"{case}: 应有不变量事实")
-                self.assertIn("comment", {row["kind"] for row in invariants})
-                self.assertEqual(bool(paths), case in expected_paths, f"{case}: paths 有无不符")
+                self.assertLessEqual(modes, set(caps.failures), f"{name}: 出现矩阵外 failure mode")
+                self.assertLessEqual(
+                    kinds, set(caps.invariants), f"{name}: 出现矩阵外 invariant kind"
+                )
+                if paths:
+                    self.assertTrue(caps.calls, f"{name}: 矩阵声明不提取调用却出现 paths")
 
     def test_all_analyzers_expose_the_same_top_level_keys(self):
         key_sets = {}

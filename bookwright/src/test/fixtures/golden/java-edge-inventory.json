@@ -14,12 +14,16 @@
     {
      "api": [
       "builderStyle",
+      "chain",
+      "chained",
       "check",
       "hint",
       "read"
      ],
      "api_lines": {
       "builderStyle": 34,
+      "chain": 41,
+      "chained": 46,
       "check": 17,
       "hint": 26,
       "read": 11
@@ -27,10 +31,10 @@
      "file": "Edge.java",
      "kind": "type",
      "line": 6,
-     "lines": 48,
+     "lines": 59,
      "name": "Edge",
      "public": true,
-     "public_methods": 4,
+     "public_methods": 6,
      "rel": "org/example/Edge.java",
      "summary": "Edge cases for the Java analyzer: nested types and rule statements."
     }
@@ -53,7 +57,7 @@
     }
    ],
    "file_lines": {
-    "org/example/Edge.java": 48,
+    "org/example/Edge.java": 59,
     "org/example/package-info.java": 4
    },
    "files": 2,
@@ -83,7 +87,7 @@
      "text": "Edge package docs that must speak for the package."
     }
    ],
-   "lines": 52,
+   "lines": 63,
    "path": "org/example",
    "paths": [
     {
@@ -93,14 +97,71 @@
      "entry_rel": "org/example/Edge.java",
      "hops": 1,
      "sink": "Builder.append",
-     "sink_line": 43,
+     "sink_line": 54,
      "sink_rel": "org/example/Edge.java",
      "steps": [
       {
        "call": "Builder.append",
-       "decl_line": 43,
+       "decl_line": 54,
        "decl_rel": "org/example/Edge.java",
        "line": 36,
+       "rel": "org/example/Edge.java"
+      }
+     ]
+    },
+    {
+     "broken_at": "",
+     "entry": "chained",
+     "entry_line": 46,
+     "entry_rel": "org/example/Edge.java",
+     "hops": 1,
+     "sink": "Edge.chain",
+     "sink_line": 41,
+     "sink_rel": "org/example/Edge.java",
+     "steps": [
+      {
+       "call": "Edge.chain",
+       "decl_line": 41,
+       "decl_rel": "org/example/Edge.java",
+       "line": 48,
+       "rel": "org/example/Edge.java"
+      }
+     ]
+    },
+    {
+     "broken_at": "",
+     "entry": "chained",
+     "entry_line": 46,
+     "entry_rel": "org/example/Edge.java",
+     "hops": 1,
+     "sink": "Builder.append",
+     "sink_line": 54,
+     "sink_rel": "org/example/Edge.java",
+     "steps": [
+      {
+       "call": "Builder.append",
+       "decl_line": 54,
+       "decl_rel": "org/example/Edge.java",
+       "line": 47,
+       "rel": "org/example/Edge.java"
+      }
+     ]
+    },
+    {
+     "broken_at": "",
+     "entry": "chained",
+     "entry_line": 46,
+     "entry_rel": "org/example/Edge.java",
+     "hops": 1,
+     "sink": "Builder.append",
+     "sink_line": 54,
+     "sink_rel": "org/example/Edge.java",
+     "steps": [
+      {
+       "call": "Builder.append",
+       "decl_line": 54,
+       "decl_rel": "org/example/Edge.java",
+       "line": 48,
        "rel": "org/example/Edge.java"
       }
      ]
@@ -118,7 +179,7 @@
  },
  "totals": {
   "files": 2,
-  "lines": 52,
+  "lines": 63,
   "packages": 1
  }
 }
