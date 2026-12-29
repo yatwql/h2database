@@ -81,6 +81,15 @@ class CompleteExcerptTest(unittest.TestCase):
         self.assertIsNone(_excerpt.complete_span("absent.go", 1, root=self.root))
         self.assertIsNone(_excerpt.complete_span("sample.go", 99, root=self.root))
 
+    def test_a_duplicate_basename_head_keeps_its_tree_relative_path(self):
+        nested_dir = os.path.join(self.root, "modules", "foo")
+        os.makedirs(nested_dir, exist_ok=True)
+        with open(os.path.join(nested_dir, "sample.go"), "w", encoding="utf-8") as fh:
+            fh.write("package p\n\nfunc Baz() int {\n\treturn 1\n}\n")
+        block = _excerpt.complete_block("modules/foo/sample.go", 3, root=self.root)
+        self.assertIn("// modules/foo/sample.go:3-5", block)
+        self.assertNotIn("// sample.go:3-5", block)
+
 
 if __name__ == "__main__":
     unittest.main()

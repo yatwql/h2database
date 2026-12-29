@@ -54,7 +54,7 @@ class ExcerptToolTest(FixtureCase):
         with redirect_stdout(out):
             self.assertEqual(self.tool.main(["--file", "org/demo/Thing.java", "--lines", "7-9"]), 0)
         block = out.getvalue()
-        self.assertIn("// Thing.java:7-9", block)
+        self.assertIn("// org/demo/Thing.java:7-9", block)
         self.assertIn("```java", block)
         self.assertIn("        size++;", block)
 
@@ -99,6 +99,17 @@ class ExcerptToolTest(FixtureCase):
             text = fh.read()
         self.assertIn("// Thing.java:3-9", text)
         self.assertIn("// ...", text)
+
+    def test_repair_keeps_a_tree_relative_head_path(self):
+        path = self.manuscript(
+            "```java\n// org/demo/Thing.java:1-7\nclass Thing {\n"
+            "    void run() {\n        size++;\n    }\n```\n"
+        )
+        self.assertEqual(self.tool.repair(path), (1, 0))
+        with open(path, encoding="utf-8") as fh:
+            text = fh.read()
+        self.assertIn("// org/demo/Thing.java:3-9", text)
+        self.assertEqual(self.tool.check(path), [])
 
     def test_a_shown_line_that_is_not_in_the_file_is_not_retargeted(self):
         path = self.manuscript("```java\n// Thing.java:7-9\nvoid stop() {}\n```\n")
@@ -151,7 +162,7 @@ class ExcerptEdgeTest(FixtureCase):
 
     def test_a_single_line_quote_has_no_range_in_the_head(self):
         block = self.tool.block("Thing.java", 4)
-        self.assertIn("// Thing.java:4-4", block)
+        self.assertIn("// a/b/Thing.java:4-4", block)
         self.assertIn("int size;", block)
 
     def test_the_body_reader_skips_an_opening_fence(self):

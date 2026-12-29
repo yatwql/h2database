@@ -917,6 +917,8 @@ class MechanismStepNarrativeTest(unittest.TestCase):
             [{"target": "tx.pending", "operator": "="}],
         )
 
+
+
     def test_call_plan_classifies_python_if_else(self):
         body = (
             "def commit(self):\n"

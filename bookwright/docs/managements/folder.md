@@ -454,7 +454,7 @@ bookwright/docs/managements/        # 管理文档；总索引在 bookwright/REA
 
 夹具与工具以 `_` 开头，其余是测试模块；目的取模块 docstring 首行。
 
-共 368 个测试模块、8 个夹具/工具模块。每个测试模块的 `TAGS` 声明两维分类：`layer:<lib|core|ingest|manuscript|audit|render|app|pipeline|infra>` 与 `tier:<fast|slow>`（取值见 `_tags.py`，声明合法与命名规则由 `test_meta_taxonomy.py` 判）；按层/按档的套件分布写进 `test-coverage.md`，`tier:fast` 不拉起浏览器、pandoc 或网络。
+共 369 个测试模块、8 个夹具/工具模块。每个测试模块的 `TAGS` 声明两维分类：`layer:<lib|core|ingest|manuscript|audit|render|app|pipeline|infra>` 与 `tier:<fast|slow>`（取值见 `_tags.py`，声明合法与命名规则由 `test_meta_taxonomy.py` 判）；按层/按档的套件分布写进 `test-coverage.md`，`tier:fast` 不拉起浏览器、pandoc 或网络。
 
 ### 夹具与工具
 
@@ -671,6 +671,7 @@ bookwright/docs/managements/        # 管理文档；总索引在 bookwright/REA
 | `test_ingest_chapter_plan_scale.py` | Scale-aware chapter planning: heavy dependency components split for balanced chapters, thin buckets merged in multi-chapter books, connected books split into readable chapters. |
 | `test_ingest_outline.py` | Outline: inventory -> chapter plan, conflicts, missing packages, whole-book overview projection and CLI. |
 | `test_ingest_mechanism_claims.py` | 机制事实与叙述主张回归：失败/恢复、计数、路径与取舍叙述。 |
+| `test_ingest_mechanism_regressions.py` | Mechanism fact dedupe and depth regression tests split from the large ingest suites. |
 | `test_ingest_mechanism_integrity.py` | Multi-hop mechanism paths, domain chapter grouping and generated-text integrity. |
 | `test_ingest_mechanism_facts_edges.py` | Mechanism fact edge cases: parsing, deduplication and summary prompt facts. |
 | `test_ingest_mechanism_source_facts.py` | Mechanism source facts: call expressions, signatures, type distribution and coordinate provenance. |

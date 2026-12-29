@@ -296,6 +296,15 @@ class CoreMethodDemandTest(unittest.TestCase):
         table_only = write_checks.mechanism_entry_coverage("| 表格 | Commit |\n", ["Commit"])
         self.assertEqual(table_only, (0, 1))
 
+    def test_no_main_method_needs_one_concrete_dimension_not_cue_words(self):
+        required = ["Len"]
+        covered, total, _missing = write_checks.mechanism_depth(
+            "`nodes.Len` 无主干调用；步骤 1 返回 `len(s)`。", required
+        )
+        self.assertEqual((covered, total), (1, 1))
+        vague, _total, _methods = write_checks.mechanism_depth("`nodes.Len` 无主干调用。", required)
+        self.assertEqual(vague, 0)
+
 
 if __name__ == "__main__":
     unittest.main()

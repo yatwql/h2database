@@ -185,6 +185,7 @@ class MechanismFactEdgeTest(unittest.TestCase):
         labels = [label for label, _row in facts._mechanism_rows(evidence)]
         self.assertEqual(labels, ["Commit", "tx.write"])
 
+
     def test_failure_branches_keep_every_rollback_and_cleanup_anchor(self):
         dossier = importlib.import_module("ingest.mechanism_dossier")
         facts = importlib.import_module("ingest.mechanism_facts")
@@ -1131,7 +1132,7 @@ class NestedLoopBranchTest(unittest.TestCase):
             "func (tx *Tx) check(ch chan error) {\n"
             "  for _, id := range all {\n"
             "    if freed[id] {\n"
-            "      ch <- fmt.Errorf(\"page %d: already freed\", id)\n"
+            '      ch <- fmt.Errorf("page %d: already freed", id)\n'
             "    }\n"
             "    freed[id] = true\n"
             "  }\n"

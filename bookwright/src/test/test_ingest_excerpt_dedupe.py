@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+import os
 import tempfile
 import unittest
 from unittest import mock
@@ -32,6 +33,36 @@ class ExcerptDedupeTest(unittest.TestCase):
             second = design._excerpt_lines(1, 3, 1, [unit], ctx=ctx)
         self.assertEqual(first.count("```go"), 1)
         self.assertEqual(second, [])
+
+    def test_generated_excerpt_label_names_the_nested_file_for_a_duplicate_basename(self):
+        source = os.path.join(self.root, "h2", "src", "main")
+        root_file = os.path.join(source, "filesystem.go")
+        nested = os.path.join(source, "modules", "caddyfs", "filesystem.go")
+        os.makedirs(os.path.dirname(nested), exist_ok=True)
+        with open(root_file, "w", encoding="utf-8") as fh:
+            fh.write("package caddy\n")
+        with open(nested, "w", encoding="utf-8") as fh:
+            fh.write("package caddyfs\n\ntype Filesystems struct {\n\tFilesystems []string\n}\n")
+        unit = {
+            "rel": "modules/caddyfs/filesystem.go",
+            "name": "Filesystems",
+            "declaration_anchor": "modules/caddyfs/filesystem.go:3",
+            "line": 3,
+        }
+        ctx = {"_excerpt_lead_seen": True}
+        excerpts = self.chapters.chapter_body.design_sections.design_excerpts
+        with mock.patch.object(excerpts._excerpt._config, "source_tree", return_value=source):
+            lines = excerpts.excerpt_lines(
+                1,
+                1,
+                3,
+                [unit],
+                subheading_fn=lambda *_args: "### 1.1.3 源码摘录",
+                ctx=ctx,
+            )
+        text = "\n".join(lines)
+        self.assertIn("**`modules/caddyfs/filesystem.go:3-5`**", text)
+        self.assertIn("// modules/caddyfs/filesystem.go:3-5", text)
 
     def test_one_symbol_seen_through_a_capped_and_a_full_span_is_fenced_once(self):
         ctx: dict = {}
@@ -64,5 +95,3 @@ class ExcerptDedupeTest(unittest.TestCase):
             )
         self.assertEqual(first.count("```go"), 1)
         self.assertEqual(second, [])
-
-
