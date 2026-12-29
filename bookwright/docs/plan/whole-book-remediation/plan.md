@@ -9,13 +9,21 @@
 
 - 离线整改已完成：A 单一事实源（A1 单元/类型/常量名册、A2 路径记录/可解析/保留同源）、B 语义契约（B1 分支动作、B2 error 清理句过滤、B3 字段职责与注释对比）、C 结构呈现（封面/前置页、依赖方向、图表/索引）与 D 门禁（D1 `book_consistency` 占位符/空壳节/重复表判据、D2 `review_packet` sha256 清单）均已落地并带回归。
 - BoltDB 离线回放：隔离副本 `data/tmp/plan154-replay/` 刷新 6 章事实块后 `book_consistency` 全绿；清理刷新块外旧手稿残留后 `book_quality` 全部达标。正式 BoltDB 手稿已同步离线通过的事实层。
-- 整书付费重跑已完成：`book_benchmark --generate llm` 结果 `outcome=ok`、自动门禁 12/12、`book_score=100`、覆盖 100%；账本 74 calls / 3.41 CNY（预算 10 CNY / 200 calls），回滚基线 `data/tmp/plan154-paid/before-manuscript`。
+- 首轮整书付费重跑已完成：`book_benchmark --generate llm` 结果 `outcome=ok`、自动门禁 12/12、`book_score=100`、覆盖 100%；账本 74 calls / 3.41 CNY（预算 10 CNY / 200 calls），回滚基线 `data/tmp/plan154-paid/before-manuscript`，失败候选稿留档 `data/tmp/plan154-paid/failed-candidate-manuscript`。
+- 2+1 盲评结果：47.4 / 72.6 / 67.4，中位 67.4 < 80，无维度 <2，未达验收；已按回滚策略恢复付费前基线。
+
+## 盲评回写（下一轮离线待办）
+
+- A（计数/单一事实源）：统一核心单元、实质单元、公开单元、公开入口口径并给出换算；修复图 1-1/5-1/6-1 的硬编码单元与入口数字；清理第 1/5/6 章跨节计数冲突。
+- B（语义契约/模板）：清理模板误套（第 1 章 freelist 脏页缓存、第 2/4/5 章受管标记、第 5 章 rebalance/第 6 章 usage 清理句）；修复第 6 章标题/骨架/主单元错位（PageCommand/BenchCommand/CompactCommand.Run）；消除字段断言重复与同断言双计。
+- C（结构/呈现）：修复第 5 章 §5.8 表格列数与导语、术语表 `page.Type` 跨包错挂、§3.10/§4.10/§5.10 空节、§6.8.5 缺总条数/§6.8.6 适配器矛盾解释；统一图与正文数字。
+- D（门禁）：把上述计数跨节冲突、图示数字矛盾、模板误套与空节加入一致性/质量负面回归。
 
 ## 下一步与验收
 
-1. 使用 `data/tmp/plan154-paid/review/*.packet.md` 与 `review-manifest.json` 执行 2+1 盲评；确认自动门禁 12/12、`book_score=100`、覆盖 100%、`book_quality problems=[]`、`book_consistency violations=0`。
-2. 按 2 名独立评审 + 分歧/临界第三人复核盲评；输入含全部手稿、术语表、索引、源码与量表的 sha256 manifest；验收均值/中位 ≥80、各维 ≥3、无维度 <2，成本/耗时在预算内。
-3. 通过后更新 `plan-153` M3 与 `plan-128` 验收状态；未通过则把缺陷按 A/B/C/D 回写本计划继续离线迭代。
+1. 完成上述离线修复并在 BoltDB 隔离副本回放，确认自动门禁 12/12、`book_score=100`、覆盖 100%、`book_quality problems=[]`、`book_consistency violations=0`。
+2. 按预算闸门申请下一轮整书付费重跑与 2+1 盲评（输入含 sha256 manifest）；验收均值/中位 ≥80、各维 ≥3、无维度 <2，成本/耗时在预算内。
+3. 通过后更新 `plan-153` M3 与 `plan-128` 验收状态；未通过继续按 A/B/C/D 回写。
 
 ## 关联任务
 
