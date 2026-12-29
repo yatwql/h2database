@@ -1134,8 +1134,7 @@
 
 <!-- generated:paths -->
 
-本章源码清单共记录 595 条可解析路径：按入口→落点去重并剔除异常工厂与纯工具类终点后保留 94 条（剔除 501 条，含重复组合）；下表按跳数降序列出 20 条，另有 74 条未列。第12章按跳数降序下表最多列出 20 行，
-其余 74 条不在表内。
+下表按跳数降序列出 20 条，另有 78 条未列。第12章按跳数降序下表最多列出 20 行，其余 78 条不在表内。
 
 | 入口 | 关键一跳/终点 | 跳数 | 终点坐标 | 中间跳调用点 |
 | --- | --- | --- | --- | --- |
@@ -1143,12 +1142,14 @@
 | `defaultNullOrdering` · `org/h2/jdbc/meta/DatabaseMetaRemote.java:111` | `DefaultNullOrdering.valueOf` · `org/h2/mode/DefaultNullOrdering.java:49` | 1 | `org/h2/mode/DefaultNullOrdering.java:49` | — |
 | `defaultNullOrdering` · `org/h2/jdbc/meta/DatabaseMetaRemote.java:111` | `ResultInterface.next` · `org/h2/result/ResultInterface.java:36` | 1 | `org/h2/result/ResultInterface.java:36` | — |
 | `defaultNullOrdering` · `org/h2/jdbc/meta/DatabaseMetaRemote.java:111` | `ResultInterface.currentRow` · `org/h2/result/ResultInterface.java:29` | 1 | `org/h2/result/ResultInterface.java:29` | — |
+| `defaultNullOrdering` · `org/h2/jdbc/meta/DatabaseMetaLocal.java:133` | `Database.getDefaultNullOrdering` · `org/h2/engine/Database.java:2188` | 1 | `org/h2/engine/Database.java:2188` | — |
 | `getBestRowIdentifier` · `org/h2/jdbc/meta/DatabaseMetaRemote.java:220` | `ValueInteger.get` · `org/h2/value/ValueInteger.java:62` | 1 | `org/h2/value/ValueInteger.java:62` | — |
 | `getBestRowIdentifier` · `org/h2/jdbc/meta/DatabaseMetaRemote.java:220` | `ValueBoolean.get` · `org/h2/value/ValueBoolean.java:137` | 1 | `org/h2/value/ValueBoolean.java:137` | — |
 | `getBestRowIdentifier` · `org/h2/jdbc/meta/DatabaseMetaLocal.java:801` | `Column.getType` · `org/h2/table/Column.java:338` | 1 | `org/h2/table/Column.java:338` | — |
 | `getBestRowIdentifier` · `org/h2/jdbc/meta/DatabaseMetaLocal.java:801` | `Column.getName` · `org/h2/table/Column.java:333` | 1 | `org/h2/table/Column.java:333` | — |
 | `getBestRowIdentifier` · `org/h2/jdbc/meta/DatabaseMetaLocal.java:801` | `TypeInfo.getPrecision` · `org/h2/value/TypeInfo.java:1007` | 1 | `org/h2/value/TypeInfo.java:1007` | — |
 | `getBestRowIdentifier` · `org/h2/jdbc/meta/DatabaseMetaLocal.java:801` | `TypeInfo.getScale` · `org/h2/value/TypeInfo.java:1104` | 1 | `org/h2/value/TypeInfo.java:1104` | — |
+| `getCatalogs` · `org/h2/jdbc/meta/DatabaseMetaLocal.java:500` | `Database.getShortName` · `org/h2/engine/Database.java:1484` | 1 | `org/h2/engine/Database.java:1484` | — |
 | `getColumnPrivileges` · `org/h2/jdbc/meta/DatabaseMetaLocal.java:641` | `Database.getShortName` · `org/h2/engine/Database.java:1484` | 1 | `org/h2/engine/Database.java:1484` | — |
 | `getColumnPrivileges` · `org/h2/jdbc/meta/DatabaseMetaLocal.java:641` | `Table.getColumns` · `org/h2/table/Table.java:719` | 1 | `org/h2/table/Table.java:719` | — |
 | `getColumns` · `org/h2/jdbc/meta/DatabaseMetaLocal.java:522` | `Database.getShortName` · `org/h2/engine/Database.java:1484` | 1 | `org/h2/engine/Database.java:1484` | — |
@@ -1157,8 +1158,6 @@
 | `getCrossReference` · `org/h2/jdbc/meta/DatabaseMetaLocal.java:986` | `ConstraintReferential.getRefTable` · `org/h2/constraint/ConstraintReferential.java:552` | 1 | `org/h2/constraint/ConstraintReferential.java:552` | — |
 | `getDatabaseMajorVersion` · `org/h2/jdbc/meta/DatabaseMetaRemote.java:291` | `ResultInterface.next` · `org/h2/result/ResultInterface.java:36` | 1 | `org/h2/result/ResultInterface.java:36` | — |
 | `getDatabaseMajorVersion` · `org/h2/jdbc/meta/DatabaseMetaRemote.java:291` | `ResultInterface.currentRow` · `org/h2/result/ResultInterface.java:29` | 1 | `org/h2/result/ResultInterface.java:29` | — |
-| `getDatabaseMinorVersion` · `org/h2/jdbc/meta/DatabaseMetaRemote.java:298` | `ResultInterface.next` · `org/h2/result/ResultInterface.java:36` | 1 | `org/h2/result/ResultInterface.java:36` | — |
-| `getDatabaseMinorVersion` · `org/h2/jdbc/meta/DatabaseMetaRemote.java:298` | `ResultInterface.currentRow` · `org/h2/result/ResultInterface.java:29` | 1 | `org/h2/result/ResultInterface.java:29` | — |
 <!-- /generated -->
 
 <!-- generated:failure -->

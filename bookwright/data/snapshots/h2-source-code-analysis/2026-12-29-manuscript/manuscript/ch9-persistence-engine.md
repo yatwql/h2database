@@ -886,7 +886,7 @@ MVStore 没有传统数据库中的 Buffer Pool 页面置换机制（如 LRU）�
 
 <!-- generated:api -->
 
-本章范围内共 229 个公开入口，分布在 20 个类型或函数中（全章 30 个单元，其中 10 个无公开入口）；下面先列 6 项作为阅读起点，完整入口与源码坐标见 §9.8.3。
+本章范围内共 229 个公开入口，分布在 20 个类型或函数中（全章 31 个单元，其中 11 个无公开入口）；下面先列 6 项作为阅读起点，完整入口与源码坐标见 §9.8.3。
 
 - `FileUtils.canWrite()` — `org/h2/store/fs/FileUtils.java:317`
 - `FileUtils.createDirectories()` — `org/h2/store/fs/FileUtils.java:372`
@@ -908,7 +908,7 @@ Chunk 是 MVStore 中一次性持久化写入的数据单元。每次 `store()` 
 
 | 包 | 类型 | 函数 | 常量 | 公开入口 |
 | --- | --- | --- | --- | --- |
-| `org.h2.store.fs` | 6 | 0 | 0 | 104 |
+| `org.h2.store.fs` | 7 | 0 | 0 | 104 |
 | `org.h2.store.fs.mem` | 4 | 0 | 0 | 20 |
 | `org.h2.store.fs.niomem` | 4 | 0 | 0 | 20 |
 | `org.h2.store.fs.encrypt` | 3 | 0 | 0 | 14 |
@@ -996,8 +996,8 @@ int collectPriority;           // 垃圾回收优先级 (0=需要回收, 值越�
 
 <!-- generated:paths -->
 
-本章源码清单共记录 64 条可解析路径：按入口→落点去重并剔除异常工厂与纯工具类终点后保留 166 条（剔除 0 条，含重复组合）；下表按跳数降序列出 20 条，另有 146 条未列。第9章按跳数降序下表最多列出 20 行，
-其余 146 条不在表内。
+本章源码清单共记录 214 条调用路径（其中可解析 93 条）：按入口→落点去重并剔除异常工厂与纯工具类终点后保留 161 条（剔除 53 条，含重复组合与静态解析中断）；下表按跳数降序列出 20 条，另有 141 条未列。
+第9章按跳数降序下表最多列出 20 行，其余 141 条不在表内。
 
 | 入口 | 关键一跳/终点 | 跳数 | 终点坐标 | 中间跳调用点 |
 | --- | --- | --- | --- | --- |
@@ -1006,21 +1006,21 @@ int collectPriority;           // 垃圾回收优先级 (0=需要回收, 值越�
 | `register` · `org/h2/store/fs/rec/FilePathRec.java:29` | `FilePath.getScheme` · `org/h2/store/fs/FilePath.java:343` | 2 | `org/h2/store/fs/FilePath.java:343` | `FilePath.register`（`org/h2/store/fs/rec/FilePathRec.java:30`） |
 | `createTempFile` · `org/h2/store/fs/FilePath.java:298` | `FilePath.exists` · `org/h2/store/fs/FilePath.java:139` | 1 | `org/h2/store/fs/FilePath.java:139` | — |
 | `canWrite` · `org/h2/store/fs/FilePathWrapper.java:72` | `FilePath.canWrite` · `org/h2/store/fs/FilePath.java:201` | 1 | `org/h2/store/fs/FilePath.java:201` | — |
-| `canWrite` · `org/h2/store/fs/FileUtils.java:317` | 静态解析中断于 `String.replace` | 1 | — | — |
 | `createDirectory` · `org/h2/store/fs/FilePathWrapper.java:77` | `FilePath.createDirectory` · `org/h2/store/fs/FilePath.java:206` | 1 | `org/h2/store/fs/FilePath.java:206` | — |
-| `createDirectory` · `org/h2/store/fs/FileUtils.java:84` | 静态解析中断于 `String.replace` | 1 | — | — |
 | `createFile` · `org/h2/store/fs/FilePathWrapper.java:82` | `FilePath.createFile` · `org/h2/store/fs/FilePath.java:132` | 1 | `org/h2/store/fs/FilePath.java:132` | — |
-| `createFile` · `org/h2/store/fs/FileUtils.java:96` | 静态解析中断于 `String.replace` | 1 | — | — |
 | `createTempFile` · `org/h2/store/fs/FilePath.java:298` | `FilePath.createFile` · `org/h2/store/fs/FilePath.java:132` | 1 | `org/h2/store/fs/FilePath.java:132` | — |
 | `createTempFile` · `org/h2/store/fs/FilePath.java:298` | `FilePath.open` · `org/h2/store/fs/FilePath.java:270` | 1 | `org/h2/store/fs/FilePath.java:270` | — |
-| `createTempFile` · `org/h2/store/fs/FileUtils.java:412` | 静态解析中断于 `String.replace` | 1 | — | — |
+| `createTempFile` · `org/h2/store/fs/FileUtils.java:412` | `FilePath.toString` · `org/h2/store/fs/FilePath.java:332` | 1 | `org/h2/store/fs/FilePath.java:332` | — |
 | `delete` · `org/h2/store/fs/FilePathWrapper.java:87` | `FilePath.delete` · `org/h2/store/fs/FilePath.java:145` | 1 | `org/h2/store/fs/FilePath.java:145` | — |
-| `delete` · `org/h2/store/fs/FileUtils.java:108` | 静态解析中断于 `String.replace` | 1 | — | — |
-| `exists` · `org/h2/store/fs/FileUtils.java:73` | 静态解析中断于 `String.replace` | 1 | — | — |
-| `exists` · `org/h2/store/fs/FilePathWrapper.java:92` | `FilePath.exists` · `org/h2/store/fs/FilePath.java:139` | 1 | `org/h2/store/fs/FilePath.java:139` | — |
+| `exists` · `org/h2/store/fs/FileUtils.java:73` | `FilePath.exists` · `org/h2/store/fs/FilePath.java:139` | 1 | `org/h2/store/fs/FilePath.java:139` | — |
 | `get` · `org/h2/store/fs/FilePath.java:76` | `FilePath.getPath` · `org/h2/store/fs/FilePath.java:354` | 1 | `org/h2/store/fs/FilePath.java:354` | — |
 | `getName` · `org/h2/store/fs/FileUtils.java:182` | 静态解析中断于 `String.replace` | 1 | — | — |
+| `getName` · `org/h2/store/fs/FileUtils.java:182` | 静态解析中断于 `Math.max` | 1 | — | — |
 | `getParent` · `org/h2/store/fs/FilePathWrapper.java:97` | `FilePath.getParent` · `org/h2/store/fs/FilePath.java:166` | 1 | `org/h2/store/fs/FilePath.java:166` | — |
+| `getParent` · `org/h2/store/fs/FileUtils.java:131` | `FilePath.toString` · `org/h2/store/fs/FilePath.java:332` | 1 | `org/h2/store/fs/FilePath.java:332` | — |
+| `isAbsolute` · `org/h2/store/fs/FilePathWrapper.java:102` | `FilePath.isAbsolute` · `org/h2/store/fs/FilePath.java:187` | 1 | `org/h2/store/fs/FilePath.java:187` | — |
+| `isDirectory` · `org/h2/store/fs/FilePathWrapper.java:107` | `FilePath.isDirectory` · `org/h2/store/fs/FilePath.java:173` | 1 | `org/h2/store/fs/FilePath.java:173` | — |
+| `isRegularFile` · `org/h2/store/fs/FilePathWrapper.java:112` | `FilePath.isRegularFile` · `org/h2/store/fs/FilePath.java:180` | 1 | `org/h2/store/fs/FilePath.java:180` | — |
 <!-- /generated -->
 
 ### 9.3.2 文件布局

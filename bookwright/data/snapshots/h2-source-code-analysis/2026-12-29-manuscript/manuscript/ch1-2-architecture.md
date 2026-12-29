@@ -2117,7 +2117,7 @@ JDBC  ──→ Engine ──→ Command ──→ Expression
 
 <!-- generated:api -->
 
-本章范围内共 224 个公开入口，分布在 38 个类型或函数中；下面先列 6 项作为阅读起点，完整入口与源码坐标见 §2.8.3。
+本章范围内共 224 个公开入口，分布在 38 个类型或函数中（全章 44 个单元，其中 6 个无公开入口）；下面先列 6 项作为阅读起点，完整入口与源码坐标见 §2.8.3。
 
 - `CompressLZF.compress()` — `org/h2/compress/CompressLZF.java:158`
 - `CompressLZF.expand()` — `org/h2/compress/CompressLZF.java:370`
@@ -2605,10 +2605,10 @@ MVStore 的引入不仅仅是性能的提升。更重要的是，
 | 包 | 类型 | 函数 | 常量 | 公开入口 |
 | --- | --- | --- | --- | --- |
 | `org.h2.compress` | 6 | 0 | 0 | 21 |
-| `org.h2.jdbcx` | 6 | 0 | 0 | 61 |
+| `org.h2.jdbcx` | 7 | 0 | 0 | 61 |
 | `org.h2` | 1 | 0 | 0 | 11 |
 | `org.h2.server` | 4 | 0 | 0 | 30 |
-| `org.h2.mode` | 6 | 0 | 0 | 44 |
+| `org.h2.mode` | 16 | 0 | 0 | 44 |
 | `org.h2.server.pg` | 2 | 0 | 0 | 15 |
 | `org.h2.jmx` | 3 | 0 | 0 | 31 |
 | `org.h2.security.auth.impl` | 5 | 0 | 0 | 11 |
@@ -2889,12 +2889,14 @@ MVStore 的引入不仅仅是性能的提升。更重要的是，
 
 <!-- generated:paths -->
 
-本章源码清单共记录 575 条可解析路径：按入口→落点去重并剔除异常工厂与纯工具类终点后保留 122 条（剔除 453 条，含重复组合）；下表按跳数降序列出 20 条，另有 102 条未列。第2章按跳数降序下表最多列出 20 行，
-其余 102 条不在表内。
+下表按跳数降序列出 20 条，另有 123 条未列。第2章按跳数降序下表最多列出 20 行，其余 123 条不在表内。
 
 | 入口 | 关键一跳/终点 | 跳数 | 终点坐标 | 中间跳调用点 |
 | --- | --- | --- | --- | --- |
 | `getUnenclosedSQL` · `org/h2/mode/OnDuplicateKeyValues.java:41` | 静态解析中断于 `String.length` | 3 | — | `Column.getSQL`（`org/h2/mode/OnDuplicateKeyValues.java:42`） → `ParserBase.quoteIdentifier`（`org/h2/table/Column.java:314`） |
+| `optimize` · `org/h2/mode/FunctionsMSSQLServer.java:127` | `TypeInfo.getValueType` · `org/h2/value/TypeInfo.java:998` | 3 | `org/h2/value/TypeInfo.java:998` | `CoalesceFunction.optimize`（`org/h2/mode/FunctionsMSSQLServer.java:134`） → `TypeInfo.getHigherType`（`org/h2/expression/function/CoalesceFunction.java:130`） |
+| `getCacheSize` · `org/h2/jmx/DatabaseInfo.java:163` | `CacheLongKeyLIRS.getUsedMemory` · `org/h2/mvstore/cache/CacheLongKeyLIRS.java:282` | 3 | `org/h2/mvstore/cache/CacheLongKeyLIRS.java:282` | `MVStore.getCacheSizeUsed`（`org/h2/jmx/DatabaseInfo.java:165`） → `FileStore.getCacheSizeUsed`（`org/h2/mvstore/MVStore.java:1246`） |
+| `getCacheSizeMax` · `org/h2/jmx/DatabaseInfo.java:148` | `CacheLongKeyLIRS.getMaxMemory` · `org/h2/mvstore/cache/CacheLongKeyLIRS.java:315` | 3 | `org/h2/mvstore/cache/CacheLongKeyLIRS.java:315` | `MVStore.getCacheSize`（`org/h2/jmx/DatabaseInfo.java:150`） → `FileStore.getCacheSize`（`org/h2/mvstore/MVStore.java:1235`） |
 | `close` · `org/h2/jdbcx/JdbcXAConnection.java:71` | 静态解析中断于 `refs.remove` | 2 | — | `JdbcConnection.close`（`org/h2/jdbcx/JdbcXAConnection.java:80`） |
 | `start` · `org/h2/jdbcx/JdbcXAConnection.java:307` | 静态解析中断于 `ReentrantLock.lock` | 2 | — | `JdbcConnection.setAutoCommit`（`org/h2/jdbcx/JdbcXAConnection.java:322`） |
 | `generateRows` · `org/h2/mode/PgCatalogTable.java:336` | `TypeInfo.getValueType` · `org/h2/value/TypeInfo.java:998` | 2 | `org/h2/value/TypeInfo.java:998` | `PgServer.convertType`（`org/h2/mode/PgCatalogTable.java:479`） |
@@ -2911,9 +2913,6 @@ MVStore 的引入不仅仅是性能的提升。更重要的是，
 | `prepare` · `org/h2/jdbcx/JdbcXAConnection.java:220` | `JdbcConnection.createStatement` · `org/h2/jdbc/JdbcConnection.java:229` | 1 | `org/h2/jdbc/JdbcConnection.java:229` | — |
 | `recover` · `org/h2/jdbcx/JdbcXAConnection.java:188` | `JdbcConnection.createStatement` · `org/h2/jdbc/JdbcConnection.java:229` | 1 | `org/h2/jdbc/JdbcConnection.java:229` | — |
 | `rollback` · `org/h2/jdbcx/JdbcXAConnection.java:258` | `JdbcConnection.createStatement` · `org/h2/jdbc/JdbcConnection.java:229` | 1 | `org/h2/jdbc/JdbcConnection.java:229` | — |
-| `setURL` · `org/h2/jdbcx/JdbcDataSource.java:191` | 静态解析中断于 `String.indexOf` | 1 | — | — |
-| `setUrl` · `org/h2/jdbcx/JdbcDataSource.java:215` | 静态解析中断于 `String.indexOf` | 1 | — | — |
-| `toString` · `org/h2/jdbcx/JdbcDataSource.java:415` | 静态解析中断于 `String.indexOf` | 1 | — | — |
 <!-- /generated -->
 
 <!-- generated:invariants -->

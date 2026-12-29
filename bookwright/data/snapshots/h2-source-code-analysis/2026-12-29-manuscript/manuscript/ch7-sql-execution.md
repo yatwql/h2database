@@ -23,8 +23,8 @@ JDBC 层是整条执行链的入口：这一节把入口到存储的每一跳都
 
 <!-- generated:paths -->
 
-本章源码清单共记录 1492 条可解析路径：按入口→落点去重并剔除异常工厂与纯工具类终点后保留 611 条（剔除 881 条，含重复组合）；下表按跳数降序列出 20 条，另有 591 条未列。第7章按跳数降序下表最多列出 20 行，
-其余 591 条不在表内。
+本章源码清单共记录 1617 条调用路径（其中可解析 1596 条）：按入口→落点去重并剔除异常工厂与纯工具类终点后保留 641 条（剔除 976 条，含重复组合与静态解析中断）；下表按跳数降序列出 20 条，另有 621 条未列。
+第7章按跳数降序下表最多列出 20 行，其余 621 条不在表内。
 
 | 入口 | 关键一跳/终点 | 跳数 | 终点坐标 | 中间跳调用点 |
 | --- | --- | --- | --- | --- |
@@ -100,7 +100,7 @@ JDBC 层是整条执行链的入口：这一节把入口到存储的每一跳都
 | `org.h2.command.ddl` | 64 | 7,361 | Contains DDL (data definition language) and related SQL statements. |
 | `org.h2.expression.aggregate` | 21 | 3,775 | Aggregate functions. |
 | `org.h2.expression.condition` | 21 | 4,507 | Condition expressions. |
-| `org.h2.command.dml` | 25 | 5,734 | Contains DML (data manipulation language) and related SQL statements. |
+| `org.h2.command.dml` | 25 | 5,826 | Contains DML (data manipulation language) and related SQL statements. |
 | `org.h2.expression.function.table` | 6 | 603 | Table value functions. |
 <!-- /generated -->
 
@@ -1465,7 +1465,7 @@ SQL 到执行计划的对象变换链
 
 
 ```java
-// SessionLocal.java:672-688
+// SessionLocal.java:673-689
         if (queryCacheSize > 0) {
             if (queryCache == null) {
                 queryCache = SmallLRUCache.newInstance(queryCacheSize);

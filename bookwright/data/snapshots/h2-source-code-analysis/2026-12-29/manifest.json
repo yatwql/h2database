@@ -22,35 +22,35 @@
     },
     "tool": {
       "version": "0.10-dev",
-      "config": "545a42429fa7"
+      "config": "1ac5098b9422"
     },
     "language": "zh"
   },
   "files": {
     "h2-source-code-analysis-print.pdf": {
-      "sha256": "4ab5fc61a3b5bbe4ed66d0261d1fcd95b322d508d423bf691c9111465194ae6b",
-      "bytes": 7299675
+      "sha256": "d8b578007b2e8609adf68c19c3cafaf1e8a1f047242cdd37cea44ddb724d7107",
+      "bytes": 7308954
     },
     "h2-source-code-analysis.epub": {
-      "sha256": "c320de474e4842c396a3eafa7afddb1762e3a5bed219947377d3614714c69e46",
-      "bytes": 806120
+      "sha256": "8aeddb581f599477abe3cdb17d96f99e43ead3d8d8ca1dc086d31f43535b16e8",
+      "bytes": 806298
     },
     "h2-source-code-analysis.html": {
-      "sha256": "d74b8d457eef2672d30230ad21c71ff9881f26eee68653381e6bd7db0a00b002",
-      "bytes": 3362750
+      "sha256": "987d853b2a71e13edadf1eca23079b6a0f3c7f98281b011f2d27a7a32bdee0a4",
+      "bytes": 3364225
     },
     "h2-source-code-analysis.md": {
-      "sha256": "b1d8478d0b4d9c21b595b5460dee9250b089114cb6664cdb8eccc2a3caa6dc89",
-      "bytes": 2883873
+      "sha256": "d603203875d9044f8c8c7243df05b7b92e53fca4873cedb7892c0772f73f399b",
+      "bytes": 2884750
     },
     "h2-source-code-analysis.pdf": {
-      "sha256": "336e50a56965326dbe980b0230ca908a64d922bff3d17d4c5156d13f67b64e54",
-      "bytes": 7799065
+      "sha256": "dbdedb8eca19e8b1f416beaefa7ac1b9efda9869c40af1c7c552013679685069",
+      "bytes": 7820867
     }
   },
   "totals": {
     "files": 5,
-    "bytes": 22151483,
+    "bytes": 22185094,
     "lines": 0
   },
   "kind": "artifacts",
@@ -58,8 +58,8 @@
     "2026-12-29-manuscript"
   ],
   "batch": {
-    "id": "94b068e36aa7",
-    "manuscript_sha256": "d4cff9b3cca2f6b3df2b5f4f2d93da12de0f407580fb2c462d0ad9b37345dcb0",
-    "merged_sha256": "b1d8478d0b4d9c21b595b5460dee9250b089114cb6664cdb8eccc2a3caa6dc89"
+    "id": "334c0f4fa31d",
+    "manuscript_sha256": "cec19d3a55c54deaa551f3d3267fa76e215a2766bb9ce9cb4399f5d265fb15ef",
+    "merged_sha256": "d603203875d9044f8c8c7243df05b7b92e53fca4873cedb7892c0772f73f399b"
   }
 }

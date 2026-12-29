@@ -307,7 +307,7 @@ H2 项目自 2004 年由 Thomas Mueller 创立以来，始终保持小而精的�
 
 ## H2 数据库引擎源码剖析
 
-版本 v6.6 · 2026-12-28 · 47,043 行 · 12 章 + 5 附录
+版本 v6.6 · 2026-12-28 · 47,041 行 · 12 章 + 5 附录
 
 **作者：其·龙（Stallman Wang）**
 **联系邮箱：[stallman.wang@foxmail.com](mailto:stallman.wang@foxmail.com)**
@@ -322,13 +322,13 @@ H2 项目自 2004 年由 Thomas Mueller 创立以来，始终保持小而精的�
 | 编程语言 | 纯 Java（编译目标 Java 11） |
 | Maven 构建 | pom.xml 多模块 |
 | 源文件数 | 842 个 Java 文件 |
-| 源码行数 | 232,743 行 |
+| 源码行数 | 232,876 行 |
 | 测试文件数 | 351 个 Java 测试文件 |
-| 测试行数 | 104,869 行 |
-| 代码总规模 | 1,193 个文件 · 337,612 行 |
-| 源码变更 | 2026-12-23 |
+| 测试行数 | 105,281 行 |
+| 代码总规模 | 1,193 个文件 · 338,157 行 |
+| 源码变更 | 2026-12-27 |
 
-共 10 个经典算法 · 595 幅 ASCII 示意图 · 3941 处源码引用
+共 10 个经典算法 · 595 幅 ASCII 示意图 · 3964 处源码引用
 
 ---
 # 第1章 总体架构
@@ -2332,7 +2332,7 @@ JDBC  ──→ Engine ──→ Command ──→ Expression
 ---
 
 
-本章范围内共 224 个公开入口，分布在 38 个类型或函数中；下面先列 6 项作为阅读起点，完整入口与源码坐标见 §2.8.3。
+本章范围内共 224 个公开入口，分布在 38 个类型或函数中（全章 44 个单元，其中 6 个无公开入口）；下面先列 6 项作为阅读起点，完整入口与源码坐标见 §2.8.3。
 
 - `CompressLZF.compress()` — `org/h2/compress/CompressLZF.java:158`
 - `CompressLZF.expand()` — `org/h2/compress/CompressLZF.java:370`
@@ -2796,10 +2796,10 @@ MVStore 的引入不仅仅是性能的提升。更重要的是，
 | 包 | 类型 | 函数 | 常量 | 公开入口 |
 | --- | --- | --- | --- | --- |
 | `org.h2.compress` | 6 | 0 | 0 | 21 |
-| `org.h2.jdbcx` | 6 | 0 | 0 | 61 |
+| `org.h2.jdbcx` | 7 | 0 | 0 | 61 |
 | `org.h2` | 1 | 0 | 0 | 11 |
 | `org.h2.server` | 4 | 0 | 0 | 30 |
-| `org.h2.mode` | 6 | 0 | 0 | 44 |
+| `org.h2.mode` | 16 | 0 | 0 | 44 |
 | `org.h2.server.pg` | 2 | 0 | 0 | 15 |
 | `org.h2.jmx` | 3 | 0 | 0 | 31 |
 | `org.h2.security.auth.impl` | 5 | 0 | 0 | 11 |
@@ -3073,12 +3073,14 @@ MVStore 的引入不仅仅是性能的提升。更重要的是，
 | `SQLException` | 声明 `throws` | — | `org/h2/server/TcpServer.java:87` |
 
 
-本章源码清单共记录 575 条可解析路径：按入口→落点去重并剔除异常工厂与纯工具类终点后保留 122 条（剔除 453 条，含重复组合）；下表按跳数降序列出 20 条，另有 102 条未列。第2章按跳数降序下表最多列出 20 行，
-其余 102 条不在表内。
+下表按跳数降序列出 20 条，另有 123 条未列。第2章按跳数降序下表最多列出 20 行，其余 123 条不在表内。
 
 | 入口 | 关键一跳/终点 | 跳数 | 终点坐标 | 中间跳调用点 |
 | --- | --- | --- | --- | --- |
 | `getUnenclosedSQL` · `org/h2/mode/OnDuplicateKeyValues.java:41` | 静态解析中断于 `String.length` | 3 | — | `Column.getSQL`（`org/h2/mode/OnDuplicateKeyValues.java:42`） → `ParserBase.quoteIdentifier`（`org/h2/table/Column.java:314`） |
+| `optimize` · `org/h2/mode/FunctionsMSSQLServer.java:127` | `TypeInfo.getValueType` · `org/h2/value/TypeInfo.java:998` | 3 | `org/h2/value/TypeInfo.java:998` | `CoalesceFunction.optimize`（`org/h2/mode/FunctionsMSSQLServer.java:134`） → `TypeInfo.getHigherType`（`org/h2/expression/function/CoalesceFunction.java:130`） |
+| `getCacheSize` · `org/h2/jmx/DatabaseInfo.java:163` | `CacheLongKeyLIRS.getUsedMemory` · `org/h2/mvstore/cache/CacheLongKeyLIRS.java:282` | 3 | `org/h2/mvstore/cache/CacheLongKeyLIRS.java:282` | `MVStore.getCacheSizeUsed`（`org/h2/jmx/DatabaseInfo.java:165`） → `FileStore.getCacheSizeUsed`（`org/h2/mvstore/MVStore.java:1246`） |
+| `getCacheSizeMax` · `org/h2/jmx/DatabaseInfo.java:148` | `CacheLongKeyLIRS.getMaxMemory` · `org/h2/mvstore/cache/CacheLongKeyLIRS.java:315` | 3 | `org/h2/mvstore/cache/CacheLongKeyLIRS.java:315` | `MVStore.getCacheSize`（`org/h2/jmx/DatabaseInfo.java:150`） → `FileStore.getCacheSize`（`org/h2/mvstore/MVStore.java:1235`） |
 | `close` · `org/h2/jdbcx/JdbcXAConnection.java:71` | 静态解析中断于 `refs.remove` | 2 | — | `JdbcConnection.close`（`org/h2/jdbcx/JdbcXAConnection.java:80`） |
 | `start` · `org/h2/jdbcx/JdbcXAConnection.java:307` | 静态解析中断于 `ReentrantLock.lock` | 2 | — | `JdbcConnection.setAutoCommit`（`org/h2/jdbcx/JdbcXAConnection.java:322`） |
 | `generateRows` · `org/h2/mode/PgCatalogTable.java:336` | `TypeInfo.getValueType` · `org/h2/value/TypeInfo.java:998` | 2 | `org/h2/value/TypeInfo.java:998` | `PgServer.convertType`（`org/h2/mode/PgCatalogTable.java:479`） |
@@ -3095,9 +3097,6 @@ MVStore 的引入不仅仅是性能的提升。更重要的是，
 | `prepare` · `org/h2/jdbcx/JdbcXAConnection.java:220` | `JdbcConnection.createStatement` · `org/h2/jdbc/JdbcConnection.java:229` | 1 | `org/h2/jdbc/JdbcConnection.java:229` | — |
 | `recover` · `org/h2/jdbcx/JdbcXAConnection.java:188` | `JdbcConnection.createStatement` · `org/h2/jdbc/JdbcConnection.java:229` | 1 | `org/h2/jdbc/JdbcConnection.java:229` | — |
 | `rollback` · `org/h2/jdbcx/JdbcXAConnection.java:258` | `JdbcConnection.createStatement` · `org/h2/jdbc/JdbcConnection.java:229` | 1 | `org/h2/jdbc/JdbcConnection.java:229` | — |
-| `setURL` · `org/h2/jdbcx/JdbcDataSource.java:191` | 静态解析中断于 `String.indexOf` | 1 | — | — |
-| `setUrl` · `org/h2/jdbcx/JdbcDataSource.java:215` | 静态解析中断于 `String.indexOf` | 1 | — | — |
-| `toString` · `org/h2/jdbcx/JdbcDataSource.java:415` | 静态解析中断于 `String.indexOf` | 1 | — | — |
 
 
 注释一项由 never / always / must / 必须 / 绝不 / 只会 这组词匹配而来（`org/h2/compress/CompressLZF.java:27` 是命中的一例）：第2章下表只列检测到的条目，
@@ -3587,7 +3586,7 @@ SessionLocal 同时负责锁管理，但锁有两级。表级锁归 `MVTable`：
 编译入口把整段准备过程包在会话锁里。锁的粒度是会话而不是表：
 
 ```java
-// SessionLocal.java:603-611
+// SessionLocal.java:604-612
     @Override
     public CommandInterface prepareCommand(String sql) {
         lock();
@@ -22623,8 +22622,8 @@ JDBC 层是整条执行链的入口：这一节把入口到存储的每一跳都
 下面这些链是从本章四个包的公开方法出发、能在本仓源码里逐跳走通的路径：每一行的入口与终点都给了坐标。读代码时可以直接照着跳。
 
 
-本章源码清单共记录 1492 条可解析路径：按入口→落点去重并剔除异常工厂与纯工具类终点后保留 611 条（剔除 881 条，含重复组合）；下表按跳数降序列出 20 条，另有 591 条未列。第7章按跳数降序下表最多列出 20 行，
-其余 591 条不在表内。
+本章源码清单共记录 1617 条调用路径（其中可解析 1596 条）：按入口→落点去重并剔除异常工厂与纯工具类终点后保留 641 条（剔除 976 条，含重复组合与静态解析中断）；下表按跳数降序列出 20 条，另有 621 条未列。
+第7章按跳数降序下表最多列出 20 行，其余 621 条不在表内。
 
 | 入口 | 关键一跳/终点 | 跳数 | 终点坐标 | 中间跳调用点 |
 | --- | --- | --- | --- | --- |
@@ -22696,7 +22695,7 @@ JDBC 层是整条执行链的入口：这一节把入口到存储的每一跳都
 | `org.h2.command.ddl` | 64 | 7,361 | Contains DDL (data definition language) and related SQL statements. |
 | `org.h2.expression.aggregate` | 21 | 3,775 | Aggregate functions. |
 | `org.h2.expression.condition` | 21 | 4,507 | Condition expressions. |
-| `org.h2.command.dml` | 25 | 5,734 | Contains DML (data manipulation language) and related SQL statements. |
+| `org.h2.command.dml` | 25 | 5,826 | Contains DML (data manipulation language) and related SQL statements. |
 | `org.h2.expression.function.table` | 6 | 603 | Table value functions. |
 
 四个包里，`command.ddl` 与 `command.dml` 的语句实现在 §7.4 展开。`expression` 与 `expression.function` 的求值机制在 §7.6 展开。
@@ -23975,7 +23974,7 @@ SQL 到执行计划的对象变换链
 
 
 ```java
-// SessionLocal.java:672-688
+// SessionLocal.java:673-689
         if (queryCacheSize > 0) {
             if (queryCache == null) {
                 queryCache = SmallLRUCache.newInstance(queryCacheSize);
@@ -26501,7 +26500,7 @@ DATE 提升为 TIMESTAMP。这些转换规则确保了跨类型比较的正确�
 
 | 包 | 文件数 | 行数 | 职责 |
 | --- | --- | --- | --- |
-| `org.h2.table` | 32 | 13,487 | Classes related to a table and table meta data. |
+| `org.h2.table` | 32 | 13,493 | Classes related to a table and table meta data. |
 | `org.h2.expression.analysis` | 11 | 2,871 | Base classes for data analysis operations and implementations of window functions. |
 
 `org.h2.table` 的 `TableFilter` 与 `Table` 是 §8.3 代价模型和 §8.5 条件求值的输入。`org.h2.expression.analysis` 则给出窗口函数的基类。
@@ -32140,7 +32139,7 @@ MVStore 的内存管理比较复杂。原因是页面既在内存中存在（用
 MVStore 没有传统数据库中的 Buffer Pool 页面置换机制（如 LRU）。相反，它依赖于 Java GC 和不可变对象的特性。当一个页面的更新版本替代旧版本后，旧版本如果没有被任何事务的快照引用，GC 会自动回收。这种设计简化了代码，但依赖于 JVM 的内存管理和 GC 性能。（如图 9-14 所示）
 
 
-本章范围内共 229 个公开入口，分布在 20 个类型或函数中（全章 30 个单元，其中 10 个无公开入口）；下面先列 6 项作为阅读起点，完整入口与源码坐标见 §9.8.3。
+本章范围内共 229 个公开入口，分布在 20 个类型或函数中（全章 31 个单元，其中 11 个无公开入口）；下面先列 6 项作为阅读起点，完整入口与源码坐标见 §9.8.3。
 
 - `FileUtils.canWrite()` — `org/h2/store/fs/FileUtils.java:317`
 - `FileUtils.createDirectories()` — `org/h2/store/fs/FileUtils.java:372`
@@ -32160,7 +32159,7 @@ Chunk 是 MVStore 中一次性持久化写入的数据单元。每次 `store()` 
 
 | 包 | 类型 | 函数 | 常量 | 公开入口 |
 | --- | --- | --- | --- | --- |
-| `org.h2.store.fs` | 6 | 0 | 0 | 104 |
+| `org.h2.store.fs` | 7 | 0 | 0 | 104 |
 | `org.h2.store.fs.mem` | 4 | 0 | 0 | 20 |
 | `org.h2.store.fs.niomem` | 4 | 0 | 0 | 20 |
 | `org.h2.store.fs.encrypt` | 3 | 0 | 0 | 14 |
@@ -32245,8 +32244,8 @@ int collectPriority;           // 垃圾回收优先级 (0=需要回收, 值越�
 ```
 
 
-本章源码清单共记录 64 条可解析路径：按入口→落点去重并剔除异常工厂与纯工具类终点后保留 166 条（剔除 0 条，含重复组合）；下表按跳数降序列出 20 条，另有 146 条未列。第9章按跳数降序下表最多列出 20 行，
-其余 146 条不在表内。
+本章源码清单共记录 214 条调用路径（其中可解析 93 条）：按入口→落点去重并剔除异常工厂与纯工具类终点后保留 161 条（剔除 53 条，含重复组合与静态解析中断）；下表按跳数降序列出 20 条，另有 141 条未列。
+第9章按跳数降序下表最多列出 20 行，其余 141 条不在表内。
 
 | 入口 | 关键一跳/终点 | 跳数 | 终点坐标 | 中间跳调用点 |
 | --- | --- | --- | --- | --- |
@@ -32255,21 +32254,21 @@ int collectPriority;           // 垃圾回收优先级 (0=需要回收, 值越�
 | `register` · `org/h2/store/fs/rec/FilePathRec.java:29` | `FilePath.getScheme` · `org/h2/store/fs/FilePath.java:343` | 2 | `org/h2/store/fs/FilePath.java:343` | `FilePath.register`（`org/h2/store/fs/rec/FilePathRec.java:30`） |
 | `createTempFile` · `org/h2/store/fs/FilePath.java:298` | `FilePath.exists` · `org/h2/store/fs/FilePath.java:139` | 1 | `org/h2/store/fs/FilePath.java:139` | — |
 | `canWrite` · `org/h2/store/fs/FilePathWrapper.java:72` | `FilePath.canWrite` · `org/h2/store/fs/FilePath.java:201` | 1 | `org/h2/store/fs/FilePath.java:201` | — |
-| `canWrite` · `org/h2/store/fs/FileUtils.java:317` | 静态解析中断于 `String.replace` | 1 | — | — |
 | `createDirectory` · `org/h2/store/fs/FilePathWrapper.java:77` | `FilePath.createDirectory` · `org/h2/store/fs/FilePath.java:206` | 1 | `org/h2/store/fs/FilePath.java:206` | — |
-| `createDirectory` · `org/h2/store/fs/FileUtils.java:84` | 静态解析中断于 `String.replace` | 1 | — | — |
 | `createFile` · `org/h2/store/fs/FilePathWrapper.java:82` | `FilePath.createFile` · `org/h2/store/fs/FilePath.java:132` | 1 | `org/h2/store/fs/FilePath.java:132` | — |
-| `createFile` · `org/h2/store/fs/FileUtils.java:96` | 静态解析中断于 `String.replace` | 1 | — | — |
 | `createTempFile` · `org/h2/store/fs/FilePath.java:298` | `FilePath.createFile` · `org/h2/store/fs/FilePath.java:132` | 1 | `org/h2/store/fs/FilePath.java:132` | — |
 | `createTempFile` · `org/h2/store/fs/FilePath.java:298` | `FilePath.open` · `org/h2/store/fs/FilePath.java:270` | 1 | `org/h2/store/fs/FilePath.java:270` | — |
-| `createTempFile` · `org/h2/store/fs/FileUtils.java:412` | 静态解析中断于 `String.replace` | 1 | — | — |
+| `createTempFile` · `org/h2/store/fs/FileUtils.java:412` | `FilePath.toString` · `org/h2/store/fs/FilePath.java:332` | 1 | `org/h2/store/fs/FilePath.java:332` | — |
 | `delete` · `org/h2/store/fs/FilePathWrapper.java:87` | `FilePath.delete` · `org/h2/store/fs/FilePath.java:145` | 1 | `org/h2/store/fs/FilePath.java:145` | — |
-| `delete` · `org/h2/store/fs/FileUtils.java:108` | 静态解析中断于 `String.replace` | 1 | — | — |
-| `exists` · `org/h2/store/fs/FileUtils.java:73` | 静态解析中断于 `String.replace` | 1 | — | — |
-| `exists` · `org/h2/store/fs/FilePathWrapper.java:92` | `FilePath.exists` · `org/h2/store/fs/FilePath.java:139` | 1 | `org/h2/store/fs/FilePath.java:139` | — |
+| `exists` · `org/h2/store/fs/FileUtils.java:73` | `FilePath.exists` · `org/h2/store/fs/FilePath.java:139` | 1 | `org/h2/store/fs/FilePath.java:139` | — |
 | `get` · `org/h2/store/fs/FilePath.java:76` | `FilePath.getPath` · `org/h2/store/fs/FilePath.java:354` | 1 | `org/h2/store/fs/FilePath.java:354` | — |
 | `getName` · `org/h2/store/fs/FileUtils.java:182` | 静态解析中断于 `String.replace` | 1 | — | — |
+| `getName` · `org/h2/store/fs/FileUtils.java:182` | 静态解析中断于 `Math.max` | 1 | — | — |
 | `getParent` · `org/h2/store/fs/FilePathWrapper.java:97` | `FilePath.getParent` · `org/h2/store/fs/FilePath.java:166` | 1 | `org/h2/store/fs/FilePath.java:166` | — |
+| `getParent` · `org/h2/store/fs/FileUtils.java:131` | `FilePath.toString` · `org/h2/store/fs/FilePath.java:332` | 1 | `org/h2/store/fs/FilePath.java:332` | — |
+| `isAbsolute` · `org/h2/store/fs/FilePathWrapper.java:102` | `FilePath.isAbsolute` · `org/h2/store/fs/FilePath.java:187` | 1 | `org/h2/store/fs/FilePath.java:187` | — |
+| `isDirectory` · `org/h2/store/fs/FilePathWrapper.java:107` | `FilePath.isDirectory` · `org/h2/store/fs/FilePath.java:173` | 1 | `org/h2/store/fs/FilePath.java:173` | — |
+| `isRegularFile` · `org/h2/store/fs/FilePathWrapper.java:112` | `FilePath.isRegularFile` · `org/h2/store/fs/FilePath.java:180` | 1 | `org/h2/store/fs/FilePath.java:180` | — |
 
 ### 9.3.2 文件布局
 **图 9-15: 标注数据文件里 block 与 Chunk 的排布**
@@ -34771,8 +34770,8 @@ unlock() 先还清自己那一份，再问「还有人在等吗」
 解锁时如果还有等待者，调用 `notifyAll()` 唤醒所有等待线程，而不是 `notify()`，因为可能同时有读锁和写锁等待者需要竞争。
 
 
-本章源码清单共记录 248 条可解析路径：按入口→落点去重并剔除异常工厂与纯工具类终点后保留 140 条（剔除 108 条，含重复组合）；下表按跳数降序列出 20 条，另有 120 条未列。第10章按跳数降序下表最多列出 20 行，
-其余 120 条不在表内。
+本章源码清单共记录 310 条调用路径（其中可解析 257 条）：按入口→落点去重并剔除异常工厂与纯工具类终点后保留 147 条（剔除 163 条，含重复组合与静态解析中断）；下表按跳数降序列出 20 条，另有 127 条未列。
+第10章按跳数降序下表最多列出 20 行，其余 127 条不在表内。
 
 | 入口 | 关键一跳/终点 | 跳数 | 终点坐标 | 中间跳调用点 |
 | --- | --- | --- | --- | --- |
@@ -34786,6 +34785,7 @@ unlock() 先还清自己那一份，再问「还有人在等吗」
 | `log` · `org/h2/store/RecoverTester.java:58` | 静态解析中断于 `String.replace` | 2 | — | `FileUtils.size`（`org/h2/store/RecoverTester.java:69`） |
 | `openFile` · `org/h2/store/FileStore.java:470` | 静态解析中断于 `String.replace` | 2 | — | `FileUtils.open`（`org/h2/store/FileStore.java:472`） |
 | `run` · `org/h2/store/FileLock.java:477` | 静态解析中断于 `String.replace` | 2 | — | `FileUtils.exists`（`org/h2/store/FileLock.java:482`） |
+| `stopAutoDelete` · `org/h2/store/FileStore.java:438` | `IOUtils.trace` · `org/h2/util/IOUtils.java:418` | 2 | `org/h2/util/IOUtils.java:418` | `TempFileDeleter.stopAutoDelete`（`org/h2/store/FileStore.java:439`） |
 | `jsonObjectAppend` · `org/h2/util/json/JsonConstructorUtils.java:44` | 静态解析中断于 `Integer.toString` | 2 | — | `Value.convertToJson`（`org/h2/util/json/JsonConstructorUtils.java:49`） |
 | `addFile` · `org/h2/util/TempFileDeleter.java:42` | `IOUtils.trace` · `org/h2/util/IOUtils.java:418` | 1 | `org/h2/util/IOUtils.java:418` | — |
 | `clear` · `org/h2/util/CacheSecondLevel.java:26` | `Cache.clear` · `org/h2/util/Cache.java:25` | 1 | `org/h2/util/Cache.java:25` | — |
@@ -34795,7 +34795,6 @@ unlock() 先还清自己那一份，再问「还有人在等吗」
 | `dateAndTimeFromValue` · `org/h2/util/DateTimeUtils.java:479` | `ValueTimestamp.getTimeNanos` · `org/h2/value/ValueTimestamp.java:107` | 1 | `org/h2/value/ValueTimestamp.java:107` | — |
 | `dateTimeToValue` · `org/h2/util/DateTimeUtils.java:517` | `Value.getValueType` · `org/h2/value/Value.java:445` | 1 | `org/h2/value/Value.java:445` | — |
 | `dateValueFromLocalMillis` · `org/h2/util/LegacyDateTimeUtils.java:127` | `DateTimeUtils.dateValueFromAbsoluteDay` · `org/h2/util/DateTimeUtils.java:902` | 1 | `org/h2/util/DateTimeUtils.java:902` | — |
-| `deleteFile` · `org/h2/util/TempFileDeleter.java:61` | `IOUtils.trace` · `org/h2/util/IOUtils.java:418` | 1 | `org/h2/util/IOUtils.java:418` | — |
 
 ### 10.1.6 调试支持
 
@@ -35175,10 +35174,10 @@ MVTable 支持锁升级。同一个 session 可以从共享锁升级为排他锁
 | --- | --- | --- | --- |
 | `StringUtils` | 1,414 | 44 | A few String-related utility functions. |
 | `DateTimeUtils` | 1,170 | 41 | This utility class contains time conversion functions. |
+| `DateTimeTemplate` | 858 | 3 | Date-time template. |
 | `IntervalUtils` | 856 | 12 | This utility class contains interval conversion functions. |
 | `Utils` | 831 | 31 | This utility class contains miscellaneous functions. |
 | `JdbcUtils` | 784 | 14 | This is a utility class with JDBC helper functions. |
-| `TimeZoneProvider` | 441 | 9 | Provides access to time zone API. |
 
 ### 10.2.1 VersionedValue 结构
 
@@ -35604,7 +35603,7 @@ private V set(Object key, TxDecisionMaker<K,V> decisionMaker, int timeoutMillis)
 ```
 
 
-本章范围内共 607 个公开入口，分布在 86 个类型或函数中；下面先列 6 项作为阅读起点，完整入口与源码坐标见 §10.8.3。
+本章范围内共 607 个公开入口，分布在 86 个类型或函数中（全章 89 个单元，其中 3 个无公开入口）；下面先列 6 项作为阅读起点，完整入口与源码坐标见 §10.8.3。
 
 - `StringUtils.addAsterisk()` — `org/h2/util/StringUtils.java:283`
 - `StringUtils.appendHex()` — `org/h2/util/StringUtils.java:1277`
@@ -35624,10 +35623,10 @@ MVTable 使用 DFS（深度优先搜索）检测表级锁死锁。死锁检测�
 
 | 包 | 类型 | 函数 | 常量 | 公开入口 |
 | --- | --- | --- | --- | --- |
-| `org.h2.util` | 6 | 0 | 0 | 375 |
+| `org.h2.util` | 48 | 0 | 0 | 375 |
 | `org.h2.util.geometry` | 5 | 0 | 0 | 21 |
-| `org.h2.store` | 6 | 0 | 0 | 104 |
-| `org.h2.util.json` | 6 | 0 | 0 | 107 |
+| `org.h2.store` | 17 | 0 | 0 | 104 |
+| `org.h2.util.json` | 19 | 0 | 0 | 107 |
 
 ### 10.3.1 算法原理
 
@@ -39651,8 +39650,7 @@ H2 官方文档在《Advanced》一章中专门讨论了 ACID 的支持范围（
 ```
 
 
-本章源码清单共记录 595 条可解析路径：按入口→落点去重并剔除异常工厂与纯工具类终点后保留 94 条（剔除 501 条，含重复组合）；下表按跳数降序列出 20 条，另有 74 条未列。第12章按跳数降序下表最多列出 20 行，
-其余 74 条不在表内。
+下表按跳数降序列出 20 条，另有 78 条未列。第12章按跳数降序下表最多列出 20 行，其余 78 条不在表内。
 
 | 入口 | 关键一跳/终点 | 跳数 | 终点坐标 | 中间跳调用点 |
 | --- | --- | --- | --- | --- |
@@ -39660,12 +39658,14 @@ H2 官方文档在《Advanced》一章中专门讨论了 ACID 的支持范围（
 | `defaultNullOrdering` · `org/h2/jdbc/meta/DatabaseMetaRemote.java:111` | `DefaultNullOrdering.valueOf` · `org/h2/mode/DefaultNullOrdering.java:49` | 1 | `org/h2/mode/DefaultNullOrdering.java:49` | — |
 | `defaultNullOrdering` · `org/h2/jdbc/meta/DatabaseMetaRemote.java:111` | `ResultInterface.next` · `org/h2/result/ResultInterface.java:36` | 1 | `org/h2/result/ResultInterface.java:36` | — |
 | `defaultNullOrdering` · `org/h2/jdbc/meta/DatabaseMetaRemote.java:111` | `ResultInterface.currentRow` · `org/h2/result/ResultInterface.java:29` | 1 | `org/h2/result/ResultInterface.java:29` | — |
+| `defaultNullOrdering` · `org/h2/jdbc/meta/DatabaseMetaLocal.java:133` | `Database.getDefaultNullOrdering` · `org/h2/engine/Database.java:2188` | 1 | `org/h2/engine/Database.java:2188` | — |
 | `getBestRowIdentifier` · `org/h2/jdbc/meta/DatabaseMetaRemote.java:220` | `ValueInteger.get` · `org/h2/value/ValueInteger.java:62` | 1 | `org/h2/value/ValueInteger.java:62` | — |
 | `getBestRowIdentifier` · `org/h2/jdbc/meta/DatabaseMetaRemote.java:220` | `ValueBoolean.get` · `org/h2/value/ValueBoolean.java:137` | 1 | `org/h2/value/ValueBoolean.java:137` | — |
 | `getBestRowIdentifier` · `org/h2/jdbc/meta/DatabaseMetaLocal.java:801` | `Column.getType` · `org/h2/table/Column.java:338` | 1 | `org/h2/table/Column.java:338` | — |
 | `getBestRowIdentifier` · `org/h2/jdbc/meta/DatabaseMetaLocal.java:801` | `Column.getName` · `org/h2/table/Column.java:333` | 1 | `org/h2/table/Column.java:333` | — |
 | `getBestRowIdentifier` · `org/h2/jdbc/meta/DatabaseMetaLocal.java:801` | `TypeInfo.getPrecision` · `org/h2/value/TypeInfo.java:1007` | 1 | `org/h2/value/TypeInfo.java:1007` | — |
 | `getBestRowIdentifier` · `org/h2/jdbc/meta/DatabaseMetaLocal.java:801` | `TypeInfo.getScale` · `org/h2/value/TypeInfo.java:1104` | 1 | `org/h2/value/TypeInfo.java:1104` | — |
+| `getCatalogs` · `org/h2/jdbc/meta/DatabaseMetaLocal.java:500` | `Database.getShortName` · `org/h2/engine/Database.java:1484` | 1 | `org/h2/engine/Database.java:1484` | — |
 | `getColumnPrivileges` · `org/h2/jdbc/meta/DatabaseMetaLocal.java:641` | `Database.getShortName` · `org/h2/engine/Database.java:1484` | 1 | `org/h2/engine/Database.java:1484` | — |
 | `getColumnPrivileges` · `org/h2/jdbc/meta/DatabaseMetaLocal.java:641` | `Table.getColumns` · `org/h2/table/Table.java:719` | 1 | `org/h2/table/Table.java:719` | — |
 | `getColumns` · `org/h2/jdbc/meta/DatabaseMetaLocal.java:522` | `Database.getShortName` · `org/h2/engine/Database.java:1484` | 1 | `org/h2/engine/Database.java:1484` | — |
@@ -39674,8 +39674,6 @@ H2 官方文档在《Advanced》一章中专门讨论了 ACID 的支持范围（
 | `getCrossReference` · `org/h2/jdbc/meta/DatabaseMetaLocal.java:986` | `ConstraintReferential.getRefTable` · `org/h2/constraint/ConstraintReferential.java:552` | 1 | `org/h2/constraint/ConstraintReferential.java:552` | — |
 | `getDatabaseMajorVersion` · `org/h2/jdbc/meta/DatabaseMetaRemote.java:291` | `ResultInterface.next` · `org/h2/result/ResultInterface.java:36` | 1 | `org/h2/result/ResultInterface.java:36` | — |
 | `getDatabaseMajorVersion` · `org/h2/jdbc/meta/DatabaseMetaRemote.java:291` | `ResultInterface.currentRow` · `org/h2/result/ResultInterface.java:29` | 1 | `org/h2/result/ResultInterface.java:29` | — |
-| `getDatabaseMinorVersion` · `org/h2/jdbc/meta/DatabaseMetaRemote.java:298` | `ResultInterface.next` · `org/h2/result/ResultInterface.java:36` | 1 | `org/h2/result/ResultInterface.java:36` | — |
-| `getDatabaseMinorVersion` · `org/h2/jdbc/meta/DatabaseMetaRemote.java:298` | `ResultInterface.currentRow` · `org/h2/result/ResultInterface.java:29` | 1 | `org/h2/result/ResultInterface.java:29` | — |
 
 
 本章源码切片来自 `org.h2.jdbc.meta` 1 个包共 14 条失败入口（`throw` 14 条）。可恢复的错误返回见机制事实表。下表全部列出。

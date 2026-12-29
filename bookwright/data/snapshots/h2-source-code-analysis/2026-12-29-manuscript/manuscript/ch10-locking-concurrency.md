@@ -318,8 +318,8 @@ unlock() 先还清自己那一份，再问「还有人在等吗」
 
 <!-- generated:paths -->
 
-本章源码清单共记录 248 条可解析路径：按入口→落点去重并剔除异常工厂与纯工具类终点后保留 140 条（剔除 108 条，含重复组合）；下表按跳数降序列出 20 条，另有 120 条未列。第10章按跳数降序下表最多列出 20 行，
-其余 120 条不在表内。
+本章源码清单共记录 310 条调用路径（其中可解析 257 条）：按入口→落点去重并剔除异常工厂与纯工具类终点后保留 147 条（剔除 163 条，含重复组合与静态解析中断）；下表按跳数降序列出 20 条，另有 127 条未列。
+第10章按跳数降序下表最多列出 20 行，其余 127 条不在表内。
 
 | 入口 | 关键一跳/终点 | 跳数 | 终点坐标 | 中间跳调用点 |
 | --- | --- | --- | --- | --- |
@@ -333,6 +333,7 @@ unlock() 先还清自己那一份，再问「还有人在等吗」
 | `log` · `org/h2/store/RecoverTester.java:58` | 静态解析中断于 `String.replace` | 2 | — | `FileUtils.size`（`org/h2/store/RecoverTester.java:69`） |
 | `openFile` · `org/h2/store/FileStore.java:470` | 静态解析中断于 `String.replace` | 2 | — | `FileUtils.open`（`org/h2/store/FileStore.java:472`） |
 | `run` · `org/h2/store/FileLock.java:477` | 静态解析中断于 `String.replace` | 2 | — | `FileUtils.exists`（`org/h2/store/FileLock.java:482`） |
+| `stopAutoDelete` · `org/h2/store/FileStore.java:438` | `IOUtils.trace` · `org/h2/util/IOUtils.java:418` | 2 | `org/h2/util/IOUtils.java:418` | `TempFileDeleter.stopAutoDelete`（`org/h2/store/FileStore.java:439`） |
 | `jsonObjectAppend` · `org/h2/util/json/JsonConstructorUtils.java:44` | 静态解析中断于 `Integer.toString` | 2 | — | `Value.convertToJson`（`org/h2/util/json/JsonConstructorUtils.java:49`） |
 | `addFile` · `org/h2/util/TempFileDeleter.java:42` | `IOUtils.trace` · `org/h2/util/IOUtils.java:418` | 1 | `org/h2/util/IOUtils.java:418` | — |
 | `clear` · `org/h2/util/CacheSecondLevel.java:26` | `Cache.clear` · `org/h2/util/Cache.java:25` | 1 | `org/h2/util/Cache.java:25` | — |
@@ -342,7 +343,6 @@ unlock() 先还清自己那一份，再问「还有人在等吗」
 | `dateAndTimeFromValue` · `org/h2/util/DateTimeUtils.java:479` | `ValueTimestamp.getTimeNanos` · `org/h2/value/ValueTimestamp.java:107` | 1 | `org/h2/value/ValueTimestamp.java:107` | — |
 | `dateTimeToValue` · `org/h2/util/DateTimeUtils.java:517` | `Value.getValueType` · `org/h2/value/Value.java:445` | 1 | `org/h2/value/Value.java:445` | — |
 | `dateValueFromLocalMillis` · `org/h2/util/LegacyDateTimeUtils.java:127` | `DateTimeUtils.dateValueFromAbsoluteDay` · `org/h2/util/DateTimeUtils.java:902` | 1 | `org/h2/util/DateTimeUtils.java:902` | — |
-| `deleteFile` · `org/h2/util/TempFileDeleter.java:61` | `IOUtils.trace` · `org/h2/util/IOUtils.java:418` | 1 | `org/h2/util/IOUtils.java:418` | — |
 <!-- /generated -->
 
 ### 10.1.6 调试支持
@@ -735,10 +735,10 @@ MVTable 支持锁升级。同一个 session 可以从共享锁升级为排他锁
 | --- | --- | --- | --- |
 | `StringUtils` | 1,414 | 44 | A few String-related utility functions. |
 | `DateTimeUtils` | 1,170 | 41 | This utility class contains time conversion functions. |
+| `DateTimeTemplate` | 858 | 3 | Date-time template. |
 | `IntervalUtils` | 856 | 12 | This utility class contains interval conversion functions. |
 | `Utils` | 831 | 31 | This utility class contains miscellaneous functions. |
 | `JdbcUtils` | 784 | 14 | This is a utility class with JDBC helper functions. |
-| `TimeZoneProvider` | 441 | 9 | Provides access to time zone API. |
 <!-- /generated -->
 
 ### 10.2.1 VersionedValue 结构
@@ -1182,7 +1182,7 @@ private V set(Object key, TxDecisionMaker<K,V> decisionMaker, int timeoutMillis)
 
 <!-- generated:api -->
 
-本章范围内共 607 个公开入口，分布在 86 个类型或函数中；下面先列 6 项作为阅读起点，完整入口与源码坐标见 §10.8.3。
+本章范围内共 607 个公开入口，分布在 86 个类型或函数中（全章 89 个单元，其中 3 个无公开入口）；下面先列 6 项作为阅读起点，完整入口与源码坐标见 §10.8.3。
 
 - `StringUtils.addAsterisk()` — `org/h2/util/StringUtils.java:283`
 - `StringUtils.appendHex()` — `org/h2/util/StringUtils.java:1277`
@@ -1204,10 +1204,10 @@ MVTable 使用 DFS（深度优先搜索）检测表级锁死锁。死锁检测�
 
 | 包 | 类型 | 函数 | 常量 | 公开入口 |
 | --- | --- | --- | --- | --- |
-| `org.h2.util` | 6 | 0 | 0 | 375 |
+| `org.h2.util` | 48 | 0 | 0 | 375 |
 | `org.h2.util.geometry` | 5 | 0 | 0 | 21 |
-| `org.h2.store` | 6 | 0 | 0 | 104 |
-| `org.h2.util.json` | 6 | 0 | 0 | 107 |
+| `org.h2.store` | 17 | 0 | 0 | 104 |
+| `org.h2.util.json` | 19 | 0 | 0 | 107 |
 <!-- /generated -->
 
 ### 10.3.1 算法原理

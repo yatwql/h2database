@@ -440,7 +440,7 @@ SessionLocal 同时负责锁管理，但锁有两级。表级锁归 `MVTable`：
 编译入口把整段准备过程包在会话锁里。锁的粒度是会话而不是表：
 
 ```java
-// SessionLocal.java:603-611
+// SessionLocal.java:604-612
     @Override
     public CommandInterface prepareCommand(String sql) {
         lock();
