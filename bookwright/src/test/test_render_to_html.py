@@ -252,6 +252,12 @@ class WrappedParagraphTest(FixtureCase):
         html = self.render("## 1.1 小节\n紧接在小节标题下面的正文。\n")
         self.assertIn("<p>紧接在小节标题下面的正文。</p>", html)
 
+    def test_page_chrome_uses_delegated_handlers_not_inline_events(self):
+        html = self.render("正文。\n")
+        self.assertNotRegex(html, r"\son[a-z]+=\"")
+        self.assertIn("t.closest('.scroll-hint')", html)
+        self.assertIn("t.closest('#toggle-sidebar')", html)
+
 
 if __name__ == "__main__":
     unittest.main()

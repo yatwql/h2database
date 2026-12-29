@@ -70,6 +70,12 @@ class ManuscriptMetricsTest(unittest.TestCase):
         self.assertGreaterEqual(row["symbols"], 1)
         self.assertEqual(row["cjk"] > 0, True)
 
+    def test_list_items_are_separate_paragraphs_not_one_long_block(self):
+        items = "".join(f"- 第 {index} 条说明，包含足够的文字。\n" for index in range(30))
+        row = self.metrics.manuscript(self.write("ch1.md", "# 第1章\n\n" + items))
+        self.assertEqual(row["paragraphs"], 30)
+        self.assertEqual(row["long_paragraphs"], 0)
+
     def test_chapters_are_measured_from_the_h1s(self):
         self.write("ch.md", SAMPLE.replace("# 第1章", "# 第7章"))
         tree = self.metrics.manuscript_tree(self.tmp.name)

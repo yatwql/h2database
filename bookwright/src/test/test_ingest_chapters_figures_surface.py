@@ -673,9 +673,9 @@ class CombinedPathTotalTest(SectionsCase):
                 for index in range(count)
             ]
         text = self.chapters.render_chapter(self.chapter(packages))
-        totals = re.findall(r"共记录\s*(\d+)\s*条可解析路径", text)
+        totals = re.findall(r"共记录\s*(\d+)\s*条调用路径（其中可解析\s*(\d+)\s*条）", text)
         self.assertTrue(totals)
-        self.assertEqual(set(totals), {"5"})
+        self.assertEqual(set(totals), {("5", "5")})
         blocks = [
             part.split("<!-- /generated -->", 1)[0]
             for part in text.split("<!-- generated:paths -->")[1:]

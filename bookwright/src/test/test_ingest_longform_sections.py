@@ -671,6 +671,27 @@ class CausalNarrativeTest(unittest.TestCase):
         self.assertIn("避免半完成状态残留", paragraph)
         self.assertNotIn("步骤 1 调用", paragraph)
 
+    def test_cleanup_sentence_skips_help_or_void_branches(self):
+        item = {
+            "entry": "Run",
+            "entry_anchor": "help.go:1",
+            "body_analysis": {
+                "errors": [
+                    {
+                        "condition": "help",
+                        "text": "s.showHelp(); return",
+                        "recovery": [{"call": "s.showHelp", "anchor": "help.go:3"}],
+                    }
+                ]
+            },
+        }
+        self.assertEqual(self.rationale.failure_motivation(item), "")
+        item["body_analysis"]["errors"][0]["text"] = "s.rollback(); return err"
+        item["body_analysis"]["errors"][0]["recovery"][0]["call"] = "s.rollback"
+        reason = self.rationale.failure_motivation(item)
+        self.assertIn("s.rollback", reason)
+        self.assertIn("返回错误", reason)
+
     def test_flow_fallback_does_not_repeat_the_overview_step_wall(self):
         item = self._item()
         evidence = {
@@ -911,6 +932,32 @@ class CausalNarrativeTest(unittest.TestCase):
         self.assertNotIn("实现摘录见", narrative)
         self.assertNotIn("完整方法体", narrative)
         self.assertNotIn("实现示例", narrative)
+
+    def test_early_conditions_state_the_action_the_source_actually_takes(self):
+        item = {
+            "entry": "Run",
+            "entry_anchor": "store.go:10",
+            "path_count": 1,
+            "entry_body": (
+                "func (s *Store) Run() error {\n"
+                "  if s.skip { s.log() }\n"
+                "  if s.closed { return ErrClosed }\n"
+                "  s.open()\n"
+                "  s.flush()\n"
+                "  return nil\n"
+                "}\n"
+            ),
+            "flow": [],
+            "entries": [],
+            "sinks": [],
+            "invariants": [],
+            "failures": [],
+        }
+        lifecycle = self.rationale.lifecycle_motivation(item)
+        self.assertNotIn("不满足即返回", lifecycle)
+        self.assertIn("成立时调用 `s.log`", lifecycle)
+        self.assertIn("成立时 `return ErrClosed`", lifecycle)
+        self.assertIn("入口判断在主干之前", lifecycle)
 
     def test_tradeoff_fallback_turns_source_rationales_into_constraint_choice_cost(self):
         evidence = {

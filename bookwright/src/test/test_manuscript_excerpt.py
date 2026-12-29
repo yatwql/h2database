@@ -100,6 +100,17 @@ class ExcerptToolTest(FixtureCase):
         self.assertIn("// Thing.java:3-9", text)
         self.assertIn("// ...", text)
 
+    def test_repair_preserves_the_files_line_breaks(self):
+        path = self.manuscript(
+            "```java\n// Thing.java:1-7\nclass Thing {\n"
+            "    void run() {\n        size++;\n    }\n```\n"
+        )
+        self.assertEqual(self.tool.repair(path), (1, 0))
+        with open(path, encoding="utf-8") as fh:
+            text = fh.read()
+        self.assertIn("class Thing {\n// ...\n    void run() {", text)
+        self.assertNotIn("\n\n", text)
+
     def test_repair_keeps_a_tree_relative_head_path(self):
         path = self.manuscript(
             "```java\n// org/demo/Thing.java:1-7\nclass Thing {\n"

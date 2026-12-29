@@ -76,12 +76,33 @@ class RenderWarningTest(unittest.TestCase):
             mock.patch.object(self.split._log, "get_logger", return_value=log),
             redirect_stdout(io.StringIO()),
         ):
-            self.assertEqual(
-                self.split.render(None, os.path.join(temp.name, "out.pdf"), {}, []), 5
-            )
+            self.assertEqual(self.split.render(None, os.path.join(temp.name, "out.pdf"), {}, []), 5)
         args = [call.args for call in log.warning.call_args_list]
         self.assertTrue(any("缩放行" in str(item) for item in args))
         self.assertTrue(any("分卷页数" in str(item) for item in args))
+
+    def test_front_matter_scale_is_info_not_a_warning(self):
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        work = os.path.join(temp.name, "work")
+        os.makedirs(work)
+        log = mock.MagicMock()
+        front = [{"name": self.split.FRONT_PART, "scale": 0.828}]
+        with (
+            mock.patch.object(self.split.tempfile, "mkdtemp", return_value=work),
+            mock.patch.object(self.split, "render_parts", return_value=([], [], [], [])),
+            mock.patch.object(self.split, "merge", return_value=5),
+            mock.patch.object(self.split, "page_scales", return_value=[]),
+            mock.patch.object(self.split, "part_scales", return_value=front),
+            mock.patch.object(self.split._stages, "record_part_scales"),
+            mock.patch.object(self.split._stages, "scale_line", return_value="缩放行"),
+            mock.patch.object(self.split, "page_count_gap", return_value=0),
+            mock.patch.object(self.split._log, "get_logger", return_value=log),
+            redirect_stdout(io.StringIO()),
+        ):
+            self.split.render(None, os.path.join(temp.name, "out.pdf"), {}, [])
+        log.info.assert_called_once_with("%s", "缩放行")
+        log.warning.assert_not_called()
 
 
 class MeasuredPageScaleTest(unittest.TestCase):
