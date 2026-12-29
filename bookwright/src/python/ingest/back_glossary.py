@@ -27,7 +27,7 @@ from collections.abc import Iterable
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from ingest import reference_brief, source_model
+from ingest import chapter_facts, reference_brief, source_model
 from lib import _config, _errors, _fsutil, _mdutil
 
 START_MARK = "<!-- auto-glossary:start -->"
@@ -168,16 +168,9 @@ def _unit_definition(unit: dict, number: int) -> str:
 def _package_definition(pkg: str, info: dict, number: int, numbers: list[int] | None = None) -> str:
     files = int(info.get("files") or 0)
     lines = int(info.get("lines") or 0)
-    units = info.get("unit_surface") or info.get("key_classes") or []
-    public_units = [
-        unit
-        for unit in units
-        if isinstance(unit, dict)
-        and source_model.is_substantive_unit(unit)
-        and unit.get("public") is not False
-    ]
-    unit_count = len(public_units)
-    api_count = source_model.package_public_entries(info)
+    facts = chapter_facts.package_facts(info)
+    unit_count = facts["counts"]["public_units"]
+    api_count = facts["counts"]["public_entries"]
     chapters = numbers or [number]
     scope = (
         f"第{'、'.join(str(item) for item in chapters)}章主责源码包"
@@ -243,7 +236,7 @@ def _candidates(chapter: dict, text: str) -> list[tuple[str, str]]:
             ranked.append(
                 (float(info.get("lines") or 0) * 0.5, pkg, _package_definition(pkg, info, number))
             )
-        units: list[dict] = []
+        units: list[dict] = list(chapter_facts.display_rows(info))
         for key in ("key_classes", "classes", "unit_surface"):
             rows = info.get(key)
             if isinstance(rows, list):
@@ -371,6 +364,7 @@ def _apply_package_definitions(selected: dict[str, dict], chapters: list[tuple[d
                     "lines": info.get("lines") or 0,
                     "summary": info.get("summary") or "",
                     "key_classes": [],
+                    "chapter_units": [],
                     "unit_surface": [],
                     "api_surface": [],
                 },
@@ -378,7 +372,7 @@ def _apply_package_definitions(selected: dict[str, dict], chapters: list[tuple[d
             view["files"] = max(int(view.get("files") or 0), int(info.get("files") or 0))
             view["lines"] = max(int(view.get("lines") or 0), int(info.get("lines") or 0))
             view["summary"] = view.get("summary") or info.get("summary") or ""
-            for key in ("key_classes", "unit_surface", "api_surface"):
+            for key in ("key_classes", "chapter_units", "unit_surface", "api_surface"):
                 rows = info.get(key)
                 if not isinstance(rows, list):
                     continue

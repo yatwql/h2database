@@ -9,7 +9,7 @@ already built and never touch prose generation; the prose helpers (`tpl`, `_tabl
 
 from __future__ import annotations
 
-from ingest import lead_sections, map_tables, source_model
+from ingest import chapter_facts, lead_sections, map_tables, source_model
 from lib import _mdutil
 
 UNKNOWN_CELL = _mdutil.UNKNOWN_CELL  # a missing summary is a dash, not a claim
@@ -77,11 +77,20 @@ def _package_table(pkgs_sorted: list, mod) -> list[str]:
 def _type_blocks(cn: int, types_no: int, selections: list, mod) -> list[str]:
     """One `###` block per package: types, functions and constants as separate tables."""
     L: list[str] = []
-    for idx, (pkg, _info, classes, types, functions, constants) in enumerate(selections, start=1):
+    for idx, (
+        pkg,
+        info,
+        classes,
+        types,
+        functions,
+        constants,
+        remainder,
+        counts,
+    ) in enumerate(selections, start=1):
         L += [
             f"### {cn}.{types_no}.{idx} `{pkg}`",
             "",
-            lead_sections.type_narrative(pkg, classes),
+            lead_sections.type_narrative(pkg, classes or chapter_facts.display_rows(info)),
             "",
         ]
         tables = (
@@ -100,6 +109,23 @@ def _type_blocks(cn: int, types_no: int, selections: list, mod) -> list[str]:
                 for c in rows
             ]
             L += mod._gen(f"{key}-{idx}", mod._table(headers, body))
+        if remainder:
+            labels: list[str] = []
+            for row in remainder:
+                label = f"`{row['name']}`"
+                if labels and sum(map(len, labels)) + 2 * len(labels) + len(label) + 2 > 140:
+                    break
+                labels.append(label)
+            extra = f" 等 {len(remainder)} 个" if len(remainder) > len(labels) else ""
+            L += [
+                (
+                    f"本章 `{pkg}` 共记录 {counts['all']} 个单元"
+                    f"（类型 {counts['types']}、函数 {counts['functions']}、常量 {counts['constants']}）；"
+                    f"表内列出前 {len(classes)} 个，其余 {len(remainder)} 个为 "
+                    f"{'、'.join(labels)}{extra}。"
+                ),
+                "",
+            ]
     return L
 
 

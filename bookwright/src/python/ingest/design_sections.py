@@ -15,6 +15,7 @@ import re
 from collections.abc import Callable, Mapping
 
 from ingest import (
+    chapter_facts,
     design_bullets,
     design_excerpts,
     design_fallbacks,
@@ -305,7 +306,7 @@ def evidence_context(
     preferred = {
         str(api)
         for _pkg, info in pkgs_sorted
-        for cls in (info.get("key_classes") or [])
+        for cls in chapter_facts.unit_rows(info)
         for api in (cls.get("api") or [])
         if str(api)
     }

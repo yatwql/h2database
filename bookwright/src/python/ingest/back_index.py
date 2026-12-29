@@ -25,7 +25,7 @@ from collections.abc import Iterable
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from ingest import reference_brief, source_model
+from ingest import chapter_facts, reference_brief, source_model
 from lib import _config, _errors, _fsutil
 
 START_MARK = "<!-- auto-index:start -->"
@@ -177,16 +177,9 @@ def collect_entries(outline: dict) -> list[dict]:
             )
             _add_entry(entries, pkg, pkg_ref, number, weight=float(info.get("lines") or 0))
             package_terms.setdefault(pkg, info)
-            units = list(info.get("key_classes") or []) + list(info.get("unit_surface") or [])
-            seen_units: set[str] = set()
-            for unit in units:
-                if not isinstance(unit, dict):
-                    continue
-                unit_name = str(unit.get("name") or unit.get("unit") or "")
-                if not unit_name or unit_name in seen_units:
-                    continue
-                seen_units.add(unit_name)
-                if source_model.is_test_unit(unit) or source_model.unit_kind(unit) == "const":
+            for unit in chapter_facts.display_rows(info):
+                unit_name = str(unit.get("name") or "")
+                if source_model.unit_kind(unit) == "const":
                     continue
                 _add_entry(
                     entries,

@@ -16,7 +16,7 @@ from __future__ import annotations
 import re
 from collections.abc import Callable
 
-from ingest import design_excerpts, lead_terms, source_model
+from ingest import chapter_facts, design_excerpts, lead_terms, source_model
 from lib import _config, _errors, _excerpt, _fsutil, _glossary, _mdutil
 
 
@@ -64,7 +64,7 @@ def goals_block(
             break
     if len(goals) < 3:
         for pkg, info in sorted(packages.items(), key=lambda kv: -kv[1]["lines"]):
-            for cls in (info.get("key_classes") or [])[:2]:
+            for cls in chapter_facts.substantive_rows(info)[:2]:
                 goals.append(
                     render(
                         "goals_type",
@@ -273,7 +273,7 @@ def glossary_hits(packages: dict) -> list[str]:
 
 def map_narrative(top_pkg: str, top_info: dict, cn: int = 0) -> str:
     """One evidence-grounded paragraph naming the chapter's reading axis."""
-    units = source_model.substantive_units(top_info, units_key="key_classes")[:3]
+    units = chapter_facts.substantive_rows(top_info)[:3]
     unit_names = "、".join(f"`{unit['name']}`" for unit in units) or "暂无类型"
     internal_map, external_map = source_model.dependency_split(top_pkg, top_info)
     internal_names = list(internal_map)[:3]

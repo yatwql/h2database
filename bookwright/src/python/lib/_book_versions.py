@@ -79,7 +79,10 @@ class BookVersions:
         return self._last_change(os.path.relpath(self.manuscript_dir, self.root))
 
     def source_updated(self) -> str:
-        """Date the configured source tree last changed (git, then mtime)."""
+        """Date the configured source tree last changed (git path log, then mtime)."""
+        # The source tree can live inside a larger repository (a monorepo also holding
+        # the toolchain); `git log -1` without a path would report that repository's
+        # HEAD instead of the last change under the configured source root.
         source_tree = getattr(self, "source_tree", None)
         try:
             base = source_tree("src_main") if source_tree else ""
@@ -89,7 +92,7 @@ class BookVersions:
             return ""
         try:
             result = subprocess.run(
-                ["git", "-C", base, "log", "-1", "--format=%cs"],
+                ["git", "-C", base, "log", "-1", "--format=%cs", "--", "."],
                 capture_output=True,
                 text=True,
                 timeout=GIT_TIMEOUT,

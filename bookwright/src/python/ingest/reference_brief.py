@@ -19,7 +19,7 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 
-from ingest import design_rationale, mechanism_dossier, source_model
+from ingest import chapter_facts, design_rationale, mechanism_dossier, source_model
 from lib import _mdutil, _prose_format
 
 # One language-neutral chapter skeleton: the roles, labels and purposes a
@@ -446,7 +446,7 @@ def _data_structures(pkgs_sorted: list, evidence: Mapping | None) -> list[dict]:
     if rows:
         return [row for row in rows if row["name"]]
     for pkg, info in pkgs_sorted:
-        for unit in source_model.substantive_units(info, units_key="key_classes"):
+        for unit in chapter_facts.substantive_rows(info):
             kind = source_model.unit_kind(unit)
             if kind == "const":
                 continue

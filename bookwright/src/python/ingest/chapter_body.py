@@ -37,6 +37,7 @@ from chapter_sections import (
 from factblocks import mark_block as _gen
 from ingest import (
     architecture,
+    chapter_facts,
     chapter_map,
     chapter_reading,
     design_sections,
@@ -497,7 +498,7 @@ def _chapter_context(
         else ("—", {"lines": 0, "files": 0, "key_classes": [], "depends_on": {}})
     )
     second_pkg, second_info = pkgs_sorted[1] if len(pkgs_sorted) > 1 else (top_pkg, top_info)
-    big_units = source_model.substantive_units(top_info, units_key="key_classes")
+    big_units = chapter_facts.substantive_rows(top_info)
     big = big_units[0] if big_units else {"name": "", "lines": 0, "public_methods": 0, "api": []}
     internal_deps = internal_dependencies(top_info)
     dep_head = next(iter(internal_deps), "—")

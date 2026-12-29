@@ -10,7 +10,7 @@ from __future__ import annotations
 
 from collections.abc import Callable, Mapping
 
-from ingest import source_model
+from ingest import chapter_facts, source_model
 from lib import _config, _mdutil
 from lib._clip import clip_complete
 
@@ -169,36 +169,20 @@ def _index_listing(rows: list[str], chapter: str = "") -> list[str]:
 def _classification_rows(pkgs_sorted: list, limit: int = 0) -> list[list[str]]:
     """One coherent type/function/constant count table per package (no row duplication).
 
-    Counts match the §2 unit tables (same candidate list and per-package display cap);
+    Counts come from the chapter's full unit roster (`chapter_facts`), so they agree
+    with the remainder line the §2 tables print when their display cap hides rows;
     public entry counts match the §3.3 surface list when the outline carries one.
     """
     rows = []
     for pkg, info in pkgs_sorted:
-        units = list(info.get("key_classes") or [])
-        if limit > 0:
-            units = units[:limit]
-        types = sum(1 for unit in units if source_model.unit_kind(unit) in ("type", "unknown"))
-        functions = sum(1 for unit in units if source_model.unit_kind(unit) == "function")
-        constants = sum(1 for unit in units if source_model.unit_kind(unit) == "const")
-        public_entries = source_model.package_public_entries(info)
-        if limit > 0:
-            surface = _surface_rows([(pkg, info)])
-            coords = _coord_rows([(pkg, info)])
-            if surface:
-                public_entries = len(surface)
-            elif coords:
-                public_entries = len(coords)
-            else:
-                public_entries = sum(
-                    _unit_entry_count(unit) for unit in units if unit.get("public") is not False
-                )
+        counts = chapter_facts.package_facts(info)["counts"]
         rows.append(
             [
                 f"`{pkg}`",
-                str(types),
-                str(functions),
-                str(constants),
-                str(public_entries),
+                str(counts["types"]),
+                str(counts["functions"]),
+                str(counts["constants"]),
+                str(counts["public_entries"]),
             ]
         )
     return rows
@@ -216,10 +200,7 @@ def _guide_entries(pkgs_sorted: list) -> list[tuple[str, dict]]:
     take = 8 if len(pkgs_sorted) <= 2 else 4
     out: list[tuple[str, dict]] = []
     for pkg, info in pkgs_sorted:
-        classes = sorted(
-            (info.get("key_classes") or []),
-            key=lambda cls: (-int(cls.get("lines") or 0), str(cls.get("name") or "")),
-        )
+        classes = chapter_facts.display_rows(info)
         out.extend((pkg, cls) for cls in classes[:take])
     return out
 

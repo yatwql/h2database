@@ -17,6 +17,7 @@ import math
 import os
 from collections.abc import Mapping
 
+from ingest import chapter_facts
 from ingest.source_activity import _activity_date, activity_score
 from ingest.source_units import (  # noqa: F401
     DATA_KINDS,
@@ -77,8 +78,7 @@ def chapter_scope(packages: Mapping[str, object] | None) -> dict:
                 selected_files.add(text)
     units = 0
     for info in infos:
-        members = substantive_units(dict(info), units_key="key_classes")
-        units += len(members)
+        units += len(chapter_facts.substantive_rows(info))
     scoped = selected_lines > 0 or bool(selected_files)
     lines = selected_lines if selected_lines > 0 else package_lines
     files = len(selected_files) if scoped and selected_files else package_files
@@ -651,7 +651,7 @@ def evidence_data_models(
     for package, info in pkgs_sorted:
         if not isinstance(info, Mapping):
             continue
-        for unit in substantive_units(dict(info), units_key="key_classes"):
+        for unit in chapter_facts.substantive_rows(info):
             rel = str(unit.get("rel") or unit.get("file") or "").replace("\\", "/")
             if wanted is not None and not (
                 rel and (rel in wanted or os.path.basename(rel) in wanted)

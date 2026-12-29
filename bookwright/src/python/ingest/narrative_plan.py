@@ -12,7 +12,7 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 
-from ingest import mechanism_dossier, outline, source_model
+from ingest import chapter_facts, mechanism_dossier, outline, source_model
 from ingest.narrative_layers import (
     _anchor,
     _in_scope,
@@ -443,7 +443,7 @@ def _data_models(packages: Mapping[str, Mapping]) -> list[dict]:
     for package, info in sorted(packages.items()):
         if not isinstance(info, Mapping):
             continue
-        for unit in source_model.substantive_units(dict(info), units_key="key_classes"):
+        for unit in chapter_facts.substantive_rows(info):
             evidence = source_model.evidence_for_unit(unit, package=str(package))
             fields = [dict(row) for row in (evidence.get("fields") or []) if row.get("name")]
             if not fields:
@@ -480,7 +480,7 @@ def build_narrative_plan(
     preferred = {
         str(api)
         for info in clean.values()
-        for cls in (info.get("key_classes") or [])
+        for cls in chapter_facts.unit_rows(info)
         for api in (cls.get("api") or [])
         if str(api)
     }

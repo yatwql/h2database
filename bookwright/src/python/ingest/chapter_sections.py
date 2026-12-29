@@ -12,7 +12,7 @@ from __future__ import annotations
 import os
 from typing import NamedTuple, cast
 
-from ingest import reference_brief, source_model
+from ingest import chapter_facts, reference_brief, source_model
 from ingest.chapter_index import cross_index_block
 from ingest.chapter_path_refs import (
     _clip,
@@ -343,7 +343,7 @@ def _aspect_sections(cn: int, ctx: dict, cn_summary: int) -> list[str]:
     pkgs_sorted = ctx["pkgs_sorted"]
     internal = internal_dependencies(top_info)
     external = external_dependencies(top_info)
-    units = top_info.get("key_classes") or []
+    units = chapter_facts.unit_rows(top_info)
     paths = [row for row in (top_info.get("paths") or []) if isinstance(row, dict)]
     failures = top_info.get("failures") or []
     invariants = top_info.get("invariants") or []
@@ -584,7 +584,11 @@ def _checklist_entries(cn: int, ctx: dict, internal: dict, external: dict) -> li
 
 def _append_checklist_entries(
     entries: list[_ChecklistItem],
-    ctx: dict, failures: list, invariants: list, api_ref: str, types_ref: str,
+    ctx: dict,
+    failures: list,
+    invariants: list,
+    api_ref: str,
+    types_ref: str,
 ) -> list[_ChecklistItem]:
     for unit in _unit_rows(ctx["top_info"]):
         name = str(unit.get("name") or "")
@@ -994,5 +998,3 @@ def exercise_block(cn: int, pkgs_sorted: list[tuple[str, dict]]) -> list[str]:
             "",
         ]
     return items
-
-

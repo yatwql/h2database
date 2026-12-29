@@ -8,25 +8,34 @@ selection here gives the appendix one place to compute both.
 
 from __future__ import annotations
 
-from ingest import source_model
+from ingest import chapter_facts
 
 
 def select_packages(pkgs_sorted: list, *, max_classes: int, max_rows: int) -> list[tuple]:
-    """(package, info, classes, types, functions, constants) rows in table order."""
+    """(package, info, classes, types, functions, constants, remainder, counts) in table order.
+
+    The unit roster is `chapter_facts` so the shown tables, the remainder line and the
+    §8 classification counts all speak about the same set of selected units.
+    """
     cap = max(0, int(max_classes))
     selections: list[tuple] = []
     for pkg, info in pkgs_sorted:
-        rows = info.get("key_classes") or []
-        if not rows:
+        facts = chapter_facts.package_facts(info, limit=cap)
+        if not facts["units"]:
             continue
-        classes = sorted(
-            rows[:cap],
-            key=lambda c: (-int(c.get("lines") or 0), str(c.get("name") or "")),
+        shown = facts["shown_groups"]
+        selections.append(
+            (
+                pkg,
+                info,
+                facts["shown"],
+                shown["types"],
+                shown["functions"],
+                shown["constants"],
+                facts["remainder"],
+                facts["counts"],
+            )
         )
-        types = [c for c in classes if source_model.unit_kind(c) in ("type", "unknown")]
-        functions = [c for c in classes if source_model.unit_kind(c) == "function"]
-        constants = [c for c in classes if source_model.unit_kind(c) == "const"]
-        selections.append((pkg, info, classes, types, functions, constants))
     return selections
 
 

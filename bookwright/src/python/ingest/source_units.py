@@ -105,7 +105,11 @@ def package_public_entries(info: dict) -> int:
             if isinstance(row, dict) and row.get("api")
         }
         return len(keys)
-    units = _units_of(info or {}, "unit_surface") or _units_of(info or {})
+    units = (
+        _units_of(info or {}, "chapter_units")
+        or _units_of(info or {}, "unit_surface")
+        or _units_of(info or {})
+    )
     return sum(public_api_count(unit) for unit in units if not is_test_unit(unit))
 
 

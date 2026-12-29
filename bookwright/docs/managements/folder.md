@@ -212,6 +212,7 @@ bookwright/docs/managements/        # 管理文档；总索引在 bookwright/REA
 
 | 文件 | 作用 |
 | --- | --- |
+| `chapter_facts.py` | 每章单元事实名录：统一读取 `chapter_units`/`key_classes`，按类型/函数/常量分组并供序言、类型表、分类计数、导读、数据模型、索引与术语表共用。 |
 | `chapter_body_tail.py` | `chapter_body` 拆出的深读与本章小结/Tail 小节构造器。 |
 | `chapter_map.py` | `chapter_body` 拆出的模块版图与核心类型两个表格式附录：包表（行数封顶与尾部一行）、按包类型/函数/常量分表与规模排序。 |
 | `chapter_reading.py` | `chapter_body` 拆出的阅读路径与依赖方向附录：阅读步骤、跨章指引、共享依赖提示与项目内/外部依赖表。 |
@@ -455,7 +456,7 @@ bookwright/docs/managements/        # 管理文档；总索引在 bookwright/REA
 
 夹具与工具以 `_` 开头，其余是测试模块；目的取模块 docstring 首行。
 
-共 370 个测试模块、8 个夹具/工具模块。每个测试模块的 `TAGS` 声明两维分类：`layer:<lib|core|ingest|manuscript|audit|render|app|pipeline|infra>` 与 `tier:<fast|slow>`（取值见 `_tags.py`，声明合法与命名规则由 `test_meta_taxonomy.py` 判）；按层/按档的套件分布写进 `test-coverage.md`，`tier:fast` 不拉起浏览器、pandoc 或网络。
+共 371 个测试模块、8 个夹具/工具模块。每个测试模块的 `TAGS` 声明两维分类：`layer:<lib|core|ingest|manuscript|audit|render|app|pipeline|infra>` 与 `tier:<fast|slow>`（取值见 `_tags.py`，声明合法与命名规则由 `test_meta_taxonomy.py` 判）；按层/按档的套件分布写进 `test-coverage.md`，`tier:fast` 不拉起浏览器、pandoc 或网络。
 
 ### 夹具与工具
 
@@ -647,6 +648,7 @@ bookwright/docs/managements/        # 管理文档；总索引在 bookwright/REA
 | `test_ingest_chapters_helpers.py` | Chapter-rendering helpers: the small rules that decide what a rendered page says. |
 | `test_ingest_chapters_prose.py` | Chapter prose: deterministic by default, LLM-drafted only on request; flows/tradeoffs task scenarios and prompt citations. |
 | `test_ingest_chapters_refresh.py` | Fact-block refresh: only the marked blocks move, prose stays byte-identical. |
+| `test_ingest_chapter_facts.py` | 章节单元名册同源：完整 `chapter_units`、类型表封顶余项、分类计数、API 行与索引/术语表集合一致。 |
 | `test_ingest_chapter_consistency.py` | Chapter consistency: separate type/function/constant tables, no placeholder wording, chapter-specific misreading text, global dependency roles/reverse deps in evidence and generated chapters. |
 | `test_ingest_chapter_path_refs.py` | Re-export contract for the source-unit and call-path reference helpers. |
 | `test_ingest_go_scale.py` | Go inventory scale: `*_test.go` exclusion into `test_totals`, real `file_lines` in figures, method vs declaration anchors, and global dependency roles/reverse edges. |

@@ -253,6 +253,7 @@ def _init_merged_entry(target: dict, source: dict) -> None:
             "rationales": [],
             "paths": [],
             "key_classes": [],
+            "chapter_units": [],
             "unit_surface": [],
             "api_surface": [],
             "selected_files": [],
@@ -316,9 +317,9 @@ def _class_rows(classes: list[dict], paths: list[dict] | None = None) -> list[di
             "kind": c.get("kind", ""),
             "public": bool(c.get("public", False)),
             "line": _int(c.get("line")),
-            "lines": c["lines"],
-            "summary": c["summary"],
-            "public_methods": c["public_methods"],
+            "lines": c.get("lines", 0),
+            "summary": c.get("summary", ""),
+            "public_methods": c.get("public_methods", 0),
             "rel": c.get("rel", ""),
             "api": c.get("api", []),
             "api_lines": c.get("api_lines", {}),
@@ -336,7 +337,7 @@ def _class_rows(classes: list[dict], paths: list[dict] | None = None) -> list[di
                 else {}
             ),
         }
-        for c in ranked[:8]
+        for c in ranked
     ]
 
 
@@ -675,13 +676,15 @@ def _resolve_chapter(wanted: list[str], packages: dict) -> tuple[dict, list[str]
         resolved[package] = {}
         _merged_entry(resolved[package], entry, None)
     for slot in resolved.values():
-        slot["key_classes"] = source_model.ranked_units(
+        ranked = source_model.ranked_units(
             {"classes": slot.get("key_classes") or [], "paths": slot.get("paths") or []}
-        )[:8]
-        for row in slot["key_classes"]:
+        )
+        for row in ranked:
             row.pop("importance", None)
             row.pop("call_degree", None)
             row.pop("test", None)
+        slot["chapter_units"] = [dict(row) for row in ranked]
+        slot["key_classes"] = [dict(row) for row in ranked[:8]]
     return resolved, missing
 
 

@@ -5,7 +5,7 @@ from __future__ import annotations
 import re
 from collections.abc import Callable, Mapping
 
-from ingest import mechanism_dossier, mechanism_facts, source_model
+from ingest import chapter_facts, mechanism_dossier, mechanism_facts, source_model
 from ingest.design_behavior import (
     entry_behavior_paragraph,
 )
@@ -980,9 +980,7 @@ def deterministic_walkthroughs(
 
 def _ranked_walkthrough_units(pkgs_sorted: list) -> list[tuple[str, dict]]:
     pairs = [
-        (pkg, unit)
-        for pkg, info in pkgs_sorted
-        for unit in source_model.substantive_units(info, units_key="key_classes")
+        (pkg, unit) for pkg, info in pkgs_sorted for unit in chapter_facts.substantive_rows(info)
     ]
     pairs.sort(
         key=lambda item: (

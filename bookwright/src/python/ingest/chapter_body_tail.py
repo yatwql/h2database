@@ -5,6 +5,7 @@ from __future__ import annotations
 import contextlib
 
 from ingest import (
+    chapter_facts,
     chapter_sections,
     design_fallbacks,
     design_sections,
@@ -57,13 +58,7 @@ def _deep_dive_lines(
         ]
     prefix = mod._pkg_prefix()
     scope = f" `{prefix}` " if prefix != "unknown" else "外部依赖"
-    units = sum(
-        1
-        for u in (top_info.get("key_classes") or [])
-        if isinstance(u, dict)
-        and source_model.is_substantive_unit(u)
-        and u.get("public") is not False
-    )
+    units = len(chapter_facts.public_substantive_rows(top_info))
     deep = {
         "num": facts["num"],
         "top": facts["top"],

@@ -46,10 +46,12 @@ def _path_owner(
     file_owners = file_units.get((pkg, base)) or set()
     if len(file_owners) == 1:
         return next(iter(file_owners))
-    try:
-        lineno = int(line or 0)
-    except (TypeError, ValueError):
-        lineno = 0
+    lineno = 0
+    if isinstance(line, (int, str)):
+        try:
+            lineno = int(line or 0)
+        except ValueError:
+            lineno = 0
     matched = [
         name
         for name, first, span in (file_spans.get((pkg, base)) or [])
