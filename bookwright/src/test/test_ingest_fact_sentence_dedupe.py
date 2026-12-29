@@ -97,3 +97,57 @@ class FactSentenceCoordinateTest(unittest.TestCase):
         self.assertIn("`s.go:2-7`", summary)
         self.assertEqual(combined.count("模式为"), 1)
         self.assertEqual(content_defects.repeated_fact_sentences(combined), 0)
+
+
+class FactListSentenceSplitTest(unittest.TestCase):
+    def test_field_model_lists_each_field_as_its_own_counted_sentence(self) -> None:
+        fields = [
+            {"name": f"Field{i}", "type": "int", "anchor": f"db.go:{50 + i}", "comment": ""}
+            for i in range(7)
+        ]
+        evidence = {
+            "chapter": 1,
+            "packages": [
+                {
+                    "name": "demo",
+                    "role_label": "基础层",
+                    "internal_dependencies": 0,
+                    "external_dependencies": 0,
+                }
+            ],
+            "units": [
+                {
+                    "name": "DB",
+                    "declaration_anchor": "db.go:45",
+                    "anchor": "db.go:45",
+                    "lines": 10,
+                    "public_api": 2,
+                    "kind": "type",
+                    "fields": fields,
+                }
+            ],
+            "paths": [],
+            "invariants": [],
+            "failures": [],
+        }
+        text = design_fallbacks.synthesis_fallback(evidence)
+        sentences = prose_format.split_sentence_list(text)
+        self.assertTrue(any("`Field0`: int（`db.go:50`）；" in piece for piece in sentences))
+        self.assertIn("`Field5`: int（`db.go:55`）；", sentences)
+        self.assertNotIn("`Field0`: int（`db.go:50`）、`Field1", text)
+
+    def test_entry_facts_are_separate_sentences_with_signature_pair_intact(self) -> None:
+        record = {
+            "name": "DB.Batch",
+            "coord": "db.go:660",
+            "summary": "Batch calls fn as part of a batch.",
+            "inputs": ["fn"],
+            "outcome": "状态写入 3 处（`db.batch`），返回 `error`",
+            "failures": "失败/边界：条件 `err != nil` 时返回 `err`（`db.go:682`）",
+        }
+        text = design_behavior._behavior_entry_text(record)
+        sentences = prose_format.split_sentence_list(text)
+        self.assertIn("参数 `fn`，状态写入 3 处（`db.batch`），返回 `error`；", sentences)
+        self.assertIn("失败/边界：条件 `err != nil` 时返回 `err`（`db.go:682`）", sentences)
+        self.assertIn("核心入口 `Tx.Commit`", design_behavior._behavior_lead("Tx", "Commit", 18))
+        self.assertNotIn("）：", design_behavior._behavior_lead("Tx", "Commit", 18))

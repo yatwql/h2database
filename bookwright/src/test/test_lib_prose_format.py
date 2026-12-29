@@ -233,6 +233,26 @@ class ProseFormatTest(unittest.TestCase):
         self.assertIn("- `B` 负责写入结果。", sentences)
         self.assertIn("- `C` 负责清理临时文件。", sentences)
 
+    def test_sentence_join_groups_fact_lists_and_keeps_every_coordinate(self):
+        fields = [f"`Field{i}`: int（`src/a.go:{i}`）" for i in range(1, 7)]
+        joined = _prose_format.sentence_join(fields)
+        self.assertIn("`Field1`: int（`src/a.go:1`）", joined)
+        self.assertIn("`Field6`: int（`src/a.go:6`）", joined)
+        self.assertGreaterEqual(joined.count("。"), 1)
+        self.assertTrue(
+            all(
+                len(piece) <= _prose_format.MANUSCRIPT_SENTENCE_LIMIT
+                for piece in joined.split("。")
+                if piece
+            )
+        )
+        listed = _prose_format.sentence_join(fields, end="；")
+        self.assertNotIn("。", listed)
+        self.assertEqual(len(_sentences.prose_sentences(listed + "。", min_chars=3)), len(fields))
+        grouped = _prose_format.sentence_join(f"type{i} 1 项" for i in range(8))
+        self.assertIn("、", grouped)
+        self.assertIn("。", grouped)
+
     def test_clean_reply_splits_long_sentence_and_keeps_anchor(self):
         facts = {"symbols": ["Engine.Start"], "anchors": ["src/a.go:3"], "lines": "10"}
         raw = (

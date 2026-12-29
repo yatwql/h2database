@@ -166,5 +166,18 @@ class NarrativeAnchorTest(unittest.TestCase):
         self.assertEqual(ref_nodes["page"]["anchor"], "page.go:30")
 
 
+    def test_flow_figure_data_flag_is_zero_without_main_or_branches(self) -> None:
+        item = {
+            "entry": "render",
+            "entry_anchor": "render.c:10",
+            "path_count": 1,
+            "chains": [],
+            "entry_body": "int render(int x) {\n  helper(x);\n}\n",
+        }
+        diagram = narrative_plan._flow_diagram(item)
+        assert diagram is not None
+        fig = narrative_figures._render_flow(diagram, 90)
+        self.assertEqual(fig.stats.get("data"), 0)
+
 if __name__ == "__main__":
     unittest.main()

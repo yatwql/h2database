@@ -386,6 +386,22 @@ class BookConsistencyTest(Base):
         self.assertIn("diagram-no-edges", codes)
         self.assertIn("diagram-anchor-declaration", codes)
 
+    def test_flow_path_sample_count_matches_its_stated_total(self) -> None:
+        self.setup_clean()
+        self._source_book({"demo.go": "func Commit() {\n  foo()\n  bar()\n}\n"})
+        flow = self._diagram(
+            "如图 1-7 所示，2 条关键调用路径按起止顺序列出。",
+            "梳理 Commit 主路径与条件分支",
+            "Commit 主路径与条件分支：\n"
+            "入口：Commit（demo.go:1）\n"
+            "路径样本（入口 → 落点）：\n"
+            "  ▼ [第 1 条路径 · 1 跳] foo（demo.go:2）\n"
+            "  ▼ [第 2 条路径 · 1 跳] bar（demo.go:3）",
+        )
+        self.put("data/manuscript/ch1-test.md", _chapter_1() + flow)
+        code, report = self.report()
+        self.assertEqual(code, 0, report["violations"])
+
     def test_duplicate_diagram_blocks_fail(self) -> None:
         self.setup_clean()
         block = self._diagram(

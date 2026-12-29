@@ -722,7 +722,6 @@ class NarrativeFiguresTest(unittest.TestCase):
         self.assertNotIn("freelist", field_section)
         self.assertIn("freelist", method_section)
 
-
     def test_layers_show_file_and_unit_layering_beyond_the_package_box(self):
         packages = {"core": _packages()["core"]}
         layers = narrative_figures.architecture_figure(packages, width=90)
@@ -826,18 +825,6 @@ class NarrativeFiguresTest(unittest.TestCase):
         main = next(node for node in diagram["nodes"] if node["kind"] == "main")
         self.assertEqual(main["anchor"], "tx.go:146")
 
-    def test_flow_figure_data_flag_is_zero_without_main_or_branches(self) -> None:
-        item = {
-            "entry": "render",
-            "entry_anchor": "render.c:10",
-            "path_count": 1,
-            "chains": [],
-            "entry_body": "int render(int x) {\n  helper(x);\n}\n",
-        }
-        diagram = narrative_plan._flow_diagram(item)
-        assert diagram is not None
-        fig = narrative_figures._render_flow(diagram, 90)
-        self.assertEqual(fig.stats.get("data"), 0)
 
     def test_flow_with_recorded_paths_renders_path_samples_not_main_steps(self):
         item = {
@@ -952,6 +939,76 @@ class NarrativeFiguresTest(unittest.TestCase):
         self.assertIn("tx.write", main_part)
         self.assertNotIn("tx.rollback", main_part)
         self.assertIn("tx.rollback", branch_part)
+
+    def test_flow_path_sample_anchor_is_the_sink_call_site_not_declaration(self):
+        item = {
+            "entry": "Commit",
+            "entry_anchor": "tx.go:144",
+            "path_count": 1,
+            "chains": [],
+            "paths": [
+                {
+                    "entry": "Commit",
+                    "entry_rel": "tx.go",
+                    "entry_line": 144,
+                    "sink": "DB.page",
+                    "sink_rel": "db.go",
+                    "sink_line": 792,
+                    "hops": 2,
+                    "steps": [
+                        {"call": "Tx.write", "rel": "tx.go", "line": 146},
+                        {
+                            "call": "DB.page",
+                            "rel": "tx.go",
+                            "line": 148,
+                            "decl_rel": "db.go",
+                            "decl_line": 792,
+                        },
+                    ],
+                }
+            ],
+            "entry_body": "",
+        }
+        diagram = narrative_plan._flow_diagram(item)
+        assert diagram is not None
+        path_node = next(node for node in diagram["nodes"] if node["kind"] == "path")
+        self.assertEqual(path_node["anchor"], "tx.go:148")
+        path_edge = next(edge for edge in diagram["edges"] if edge["kind"] == "path")
+        self.assertEqual(path_edge["anchor"], "tx.go:148")
+        fig = narrative_figures._render_flow(diagram, 90)
+        text = "\n".join(fig.ascii)
+        self.assertIn("tx.go:148", text)
+        self.assertNotIn("db.go:792", text)
+
+    def test_flow_render_keeps_every_path_sample_the_caption_counts(self):
+        paths = [
+            {
+                "entry": "Commit",
+                "entry_rel": "tx.go",
+                "entry_line": 144,
+                "sink": f"Sink{index}",
+                "sink_rel": f"sink{index}.go",
+                "sink_line": 10 + index,
+                "hops": 1,
+                "steps": [{"call": f"Sink{index}", "rel": "tx.go", "line": 200 + index}],
+            }
+            for index in range(10)
+        ]
+        item = {
+            "entry": "Commit",
+            "entry_anchor": "tx.go:144",
+            "path_count": len(paths),
+            "chains": [],
+            "paths": paths,
+            "entry_body": "",
+        }
+        diagram = narrative_plan._flow_diagram(item)
+        assert diagram is not None
+        fig = narrative_figures._render_flow(diagram, 90)
+        text = "\n".join(fig.ascii)
+        samples = [line for line in text.splitlines() if "条路径" in line]
+        self.assertEqual(len(samples), 10)
+        self.assertEqual(fig.stats["paths"], 10)
 
 
 class NarrativeSelectorIsolationTest(unittest.TestCase):
@@ -1104,7 +1161,6 @@ class NarrativeOwnershipRegressionTest(unittest.TestCase):
         ref_nodes = {node["label"]: node for node in structure["nodes"] if node.get("reference")}
         self.assertEqual(set(ref_nodes), {"DB", "Bucket"})
         self.assertEqual(ref_nodes["DB"]["anchor"], "tx.go:12")
-
 
     def test_condition_only_guard_is_a_branch_node_and_counts_once(self):
         item = {
