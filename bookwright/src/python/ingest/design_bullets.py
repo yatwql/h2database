@@ -128,7 +128,7 @@ def _tradeoff_bullets(evidence: dict) -> list[str]:
         anchors = [f"`{row.get('anchor')}`" for row in failures[:3] if row.get("anchor")]
         if anchors:
             lines.append(
-                f"- **失效后果**：共 {len(failures)} 条，坐标 " + "、".join(anchors) + "。"
+                f"- **失败入口**：共 {len(failures)} 条，坐标 " + "、".join(anchors) + "。"
             )
     return lines
 
