@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import importlib
+import os
 import re
 import tempfile
 import unittest
@@ -557,6 +558,70 @@ class LongformSectionsTest(unittest.TestCase):
         text = "\n".join(first + second)
         self.assertEqual(text.count("以下摘录对应"), 1)
         self.assertIn("**`src/beta.go:2`**", text)
+
+
+class ExcerptCapTest(unittest.TestCase):
+    """Source excerpts stay bounded by the configured cap on every emission path."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.root = _fixture.build_book(self.tmp.name)
+        self.chapters = _fixture.load_module(self.root, "chapters")
+        self.body = self.chapters.chapter_body
+        self.design_excerpts = self.body.design_sections.design_excerpts
+
+    def _source(self, name: str, lines: list[str]) -> str:
+        path = os.path.join(self.root, "src", "main", name)
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path, "w", encoding="utf-8") as fh:
+            fh.write("\n".join(lines) + "\n")
+        return path
+
+    def test_capped_block_stays_within_the_cap_and_names_what_it_left_out(self):
+        source = ["func Big() {"]
+        source += [f"\tstep{index}()" for index in range(2, 12)]  # lines 2-11
+        source += ["\tif ready {"] + [f"\t\tinner{index}()" for index in range(13, 22)]
+        source += ["\t}"] + [f"\tstep{index}()" for index in range(22, 41)] + ["}"]
+        source_path = self._source("widget.go", source)
+        with mock.patch.object(self.design_excerpts._excerpt, "locate", return_value=source_path):
+            block = self.design_excerpts.capped_block("widget.go", 1)
+        self.assertIn("省略：其余", block)
+        self.assertIn("完整块 widget.go:1-42", block)
+        self.assertIn("step11()", block)
+        self.assertNotIn("inner13()", block)
+        self.assertNotIn("step40()", block)
+        self.assertLess(len(block.splitlines()), 24)
+
+    def test_mechanism_entry_excerpt_uses_the_capped_block(self):
+        evidence = {
+            "mechanisms": [
+                {
+                    "entry": "Big.run",
+                    "entry_anchor": "widget.go:1",
+                    "entry_body": "func Big() {}",
+                    "excerpts": [{"call": "Big.run", "anchor": "widget.go:1"}],
+                }
+            ]
+        }
+        block = (
+            "```go\n// widget.go:1-16\nfunc Big() {\n"
+            "// ... 省略：其余 26 行未展示（完整块 widget.go:1-42）\n```"
+        )
+        with mock.patch.object(self.design_excerpts, "capped_block", return_value=block) as capped:
+            text = "\n".join(
+                self.design_excerpts.mechanism_excerpt_lines(
+                    1,
+                    3,
+                    3,
+                    evidence,
+                    subheading_fn=lambda *_args: "### 1.3.3 源码摘录",
+                    ctx={},
+                )
+            )
+        capped.assert_called_once_with("widget.go", 1)
+        self.assertIn("省略：其余", text)
+        self.assertIn("Big.run（widget.go:1-16）", text)
 
 
 class CausalNarrativeTest(unittest.TestCase):

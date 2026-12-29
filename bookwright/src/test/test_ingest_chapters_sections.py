@@ -292,7 +292,6 @@ class CombinedChapterFileTest(SectionsCase):
         )
 
 
-
 class CrossChapterReferenceTest(SectionsCase):
     """Generated `详见第N章《…》` pointers follow the whole book, not one file."""
 
@@ -370,19 +369,6 @@ class SummaryAndExerciseTest(SectionsCase):
             ]
         }
         self.assertEqual([u["name"] for u in sections._zero_entry_units(info)], ["Substantive"])
-
-
-class ExcerptDedupeTest(SectionsCase):
-    def test_same_source_excerpt_is_fenced_once_per_chapter(self):
-        ctx: dict = {}
-        unit = {"anchor": "db.go:660", "name": "Batch", "rel": "db.go"}
-        block = ["```go", "// db.go:660-663", "func Batch() {}", "```"]
-        design = self.body.design_sections
-        with mock.patch("ingest.design_excerpts.excerpt_block", return_value=block):
-            first = design._excerpt_lines(1, 2, 1, [unit], ctx=ctx)
-            second = design._excerpt_lines(1, 3, 1, [unit], ctx=ctx)
-        self.assertEqual(first.count("```go"), 1)
-        self.assertEqual(second, [])
 
 
 class ApiSectionTest(SectionsCase):
@@ -931,8 +917,8 @@ class LeadSectionEdgesTest(unittest.TestCase):
         second_block = "```java\n// Widget.java:12\nvoid stop() {}\n```"
         seen: set[str] = set()
         with mock.patch.object(
-            self.lead._excerpt,
-            "complete_block",
+            self.lead.design_excerpts,
+            "capped_block",
             side_effect=[first_block, first_block, second_block],
         ):
             first = self.lead.source_fence({"org.example": pkg}, seen=seen)
