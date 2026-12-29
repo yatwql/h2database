@@ -18,4 +18,4 @@
 
 ## 事实位
 
-`docs/plan/semantic-longform/`；`ingest/chapter_plan.py`、`ingest/source_model.py`、`lib/_llm_prompts.py`。
+`docs/archive/v0.10/semantic-longform/`；`ingest/chapter_plan.py`、`ingest/source_model.py`、`lib/_llm_prompts.py`。

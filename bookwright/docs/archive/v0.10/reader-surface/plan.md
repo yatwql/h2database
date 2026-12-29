@@ -22,4 +22,4 @@
 
 ## 事实位
 
-`docs/plan/reader-surface/`；实现 `src/python/ingest/{chapter_sections,chapter_body,api_sections}.py`、`src/python/lib/{_prose_format,_sentences}.py`、`src/python/render/merge.py`、`src/python/manuscript/{glossary,index}.py`、`src/python/audit/{book_consistency,book_quality}.py`。
+`docs/archive/v0.10/reader-surface/`；实现 `src/python/ingest/{chapter_sections,chapter_body,api_sections}.py`、`src/python/lib/{_prose_format,_sentences}.py`、`src/python/render/merge.py`、`src/python/manuscript/{glossary,index}.py`、`src/python/audit/{book_consistency,book_quality}.py`。

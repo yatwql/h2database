@@ -25,9 +25,9 @@
 - **夹具与单测**：`src/test/fixtures/<mini-c>/`（`include/common.h`、`widget.h`、`widget.c`、`run.c` 分属 `include/`、`src/`、`tools/`，含块注释、无注释文件、`static` 函数、引号/尖括号 include 各一）；`src/test/test_languages.py` 覆盖包归属、include→依赖、public/私有、无注释文件摘要为空串、`.h`/`.c` 同包、声明跨度、导出/static、头文件原型独占、首部注释与注释忽略；`src/test/test_ingest_chapters_sections.py` 覆盖私有单元不得回退进公开索引。
 - **坐标字面量去 Java 化**：`manuscript/cover.py`、`audit/balance.py`、`audit/book_quality.py`、`audit/prose_quality.py`（`COORD_RE`）、`audit/smart.py`、`manuscript/terms.py` 均按 `sources.suffixes` 取值。
 
-## 3. 真实 C 树读数（`data/tmp/c`）
+## 3. 真实 C 树读数（本地验证树，不入库）
 
-验证树：`data/tmp/c`（git 仓库，提交 `b128c0faaf1a657d09238b7cda1c2a80ad599909`，工作区脏；3 个 `.c`、0 个 `.h`，`wc -l` 3,148 行，3 个包；未入库）。解析读数：`source` 包 106 个单元（15 类型 + 90 公开函数 + 1 `static` 私有函数），`source.network` 11 个单元（1 类型 + 8 公开函数 + 2 `static` 私有函数），`source.mysqlHelper` 0 单元（0 字节文件）；两处 `exit` 失败入口、两条 `assert` 不变量。
+验证树：本地 C 验证树（git 仓库，提交 `b128c0faaf1a657d09238b7cda1c2a80ad599909`，工作区脏；3 个 `.c`、0 个 `.h`，`wc -l` 3,148 行，3 个包；未入库）。解析读数：`source` 包 106 个单元（15 类型 + 90 公开函数 + 1 `static` 私有函数），`source.network` 11 个单元（1 类型 + 8 公开函数 + 2 `static` 私有函数），`source.mysqlHelper` 0 单元（0 字节文件）；两处 `exit` 失败入口、两条 `assert` 不变量。
 
 确定性基准（临时书跑完即删）：2/2 章、745 非空行（叙述 525 / 代码 145）、45 小节、6 图、7 表（36 表行）、277 坐标（`source_refs` 273/273 有效，满足 ≥20 处 `.c:` 坐标）、覆盖 100.0%（3 包 / 98 单元 / 98 API）、`book_score` 100.0、门禁 10/10（含 `source_refs`）；平均句长 107.2、练习 4/章、章长 253–492、术语 0（生成书 `glossary.md` 为空骨架，作为质量缺口记录）。0 字节文件生成的空包并入相关 `source` 章（`_fold_empty_packages`，未破坏两章及跨章引用）。
 
@@ -47,7 +47,7 @@ bookwright/.venv/bin/python bookwright/src/python/make.py cover
 bookwright/.venv/bin/python bookwright/src/python/ingest/digest.py      # 真实树：抽 inventory
 bookwright/.venv/bin/python bookwright/src/python/ingest/outline.py     # 真实树：包 → 章
 bookwright/.venv/bin/python bookwright/src/python/core/book_benchmark.py \
-  --scaffold --source data/tmp/c --slug c-det --language c --generate deterministic
+  --scaffold --source <c-source-tree> --slug c-det --language c --generate deterministic
 ```
 
 ## 6. 事实位

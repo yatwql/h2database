@@ -16,4 +16,4 @@
 有调用边或同文件的单元进入同一章；单元测试覆盖聚类。
 
 ## 事实位
-`docs/plan/chapter-plan-clustering/`。
+`docs/archive/v0.10/chapter-plan-clustering/`。

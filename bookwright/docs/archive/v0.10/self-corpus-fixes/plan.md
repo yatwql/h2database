@@ -22,4 +22,4 @@
 
 ## 事实位
 
-`docs/plan/self-corpus-fixes/`。
+`docs/archive/v0.10/self-corpus-fixes/`。

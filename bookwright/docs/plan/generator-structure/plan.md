@@ -18,4 +18,4 @@
 
 ## 事实位
 
-`docs/plan/whole-book-remediation/`、`data/tmp/plan153-m3-review/`、`src/python/ingest/`、`src/python/lib/`、`src/python/audit/content_checks.py`。
+`docs/plan/whole-book-remediation/`、`src/python/ingest/`、`src/python/lib/`、`src/python/audit/content_checks.py`。

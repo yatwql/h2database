@@ -4,7 +4,7 @@
 
 ## 冻结样本
 
-- 运行目录：`data/tmp/plan144-controlled-ch3-r3/`（`ledger.jsonl`、`report.json`、`benchmark.json`）。
+- 运行目录：本地临时验证记录（`ledger.jsonl`、`report.json`、`benchmark.json`）。
 - 响应原文：`books/boltdb-source-code-analysis/state/llm-rejected/`；用量：`state/llm-usage.jsonl`。
 - 分类工具：`src/python/audit/failure_taxonomy.py`；脱敏夹具与回归：`src/test/test_audit_failure_taxonomy.py`（内嵌脱敏夹具）、`src/test/test_audit_failure_taxonomy.py`。
 
@@ -27,7 +27,7 @@
 
 ```bash
 .venv/bin/python src/python/audit/failure_taxonomy.py \
-  --run-dir data/tmp/plan144-controlled-ch3-r3 \
+  --run-dir 本地临时验证记录 \
   --state-dir books/boltdb-source-code-analysis/state --json
 ```
 

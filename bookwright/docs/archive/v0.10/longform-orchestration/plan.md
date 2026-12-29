@@ -18,4 +18,4 @@
 
 ## 事实位
 
-`docs/plan/longform-orchestration/`；`ingest/chapter_plan.py`、`ingest/longform_evidence.py`、`core/longform_rounds.py`、`core/longform_apply.py`。
+`docs/archive/v0.10/longform-orchestration/`；`ingest/chapter_plan.py`、`ingest/longform_evidence.py`、`core/longform_rounds.py`、`core/longform_apply.py`。

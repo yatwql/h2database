@@ -14,7 +14,7 @@
 
 - 自动读数：当前确定性基线 `book_score` 100、覆盖 100%、判定门禁 11/11、`book_quality` problems 0。
 - 人工盲评：待 plan-128 机制优先方法下的最终书稿按上述协议复评；plan-129 剩余 LLM/盲评验收已并入 plan-128。
-- 盲评材料与报告路径以当前运行生成的 `data/tmp/benchmarks/`、`data/tmp/*-blind/` 为准。
+- 盲评材料与报告路径以当前运行生成的 本地临时验证记录、本地临时验证记录 为准。
 
 ## 动作
 
@@ -27,4 +27,4 @@
 
 ## 事实位
 
-`docs/plan/quality-validation/`；评分协议 `docs/managements/benchmark-rubric.md`；基准报告 `data/tmp/benchmarks/`；盲评材料在 `data/tmp/`。
+`docs/archive/v0.10/quality-validation/`；评分协议 `docs/managements/benchmark-rubric.md`；基准报告 本地临时验证记录；盲评材料在 本地临时验证记录。

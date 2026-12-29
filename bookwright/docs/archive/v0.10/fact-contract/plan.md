@@ -26,4 +26,4 @@
 - 文档摘要形状集中在共享底座：`DocSummarySpec`、`doc_summary`、`doc_summary_before`、`leading_doc_summary`（Java 的 Javadoc `DocSpec`/`file_doc` 与块解析保持共享）；各语言只留下本语言语法（Javadoc 标签、Go 生成文件样板、Rust 注释标记与属性、Python AST docstring、C 首部注释、Kotlin 包与类型文档）。
 - 黄金夹具：`src/test/fixtures/doc-present/` 与 `doc-missing/` 及其 `golden/*-inventory.json`，覆盖包摘要与单元摘要的存在/缺失。
 - 共享底座独立单测与多语言事实契约矩阵在 `src/test/test_language_fact_contract.py`；黄金锁测试改读共享契约常量并纳入两套文档夹具。
-- 证据落 `data/tmp/plan92/`（`README.md`、`fact-matrix.json`、`pytest-language.txt`、`pytest-final.txt`、`ruff.txt`）。
+- 证据落 本地临时验证记录（`README.md`、`fact-matrix.json`、`pytest-language.txt`、`pytest-final.txt`、`ruff.txt`）。

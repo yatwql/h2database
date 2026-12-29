@@ -375,6 +375,56 @@ def _refresh_indexes(plan: ArchivePlan) -> None:
         _fsutil.write_text(path, ensure_index(_fsutil.read_text(path), entries))
 
 
+TMP_PATH_RE = re.compile(r"`?data/tmp(?:/[A-Za-z0-9_.*{}/-]+)?/?`?")
+
+
+def _archived_topic_versions(docs: str) -> dict[str, str]:
+    """topic -> its archive version directory name (latest version wins)."""
+    root = os.path.join(docs, "archive")
+    out: dict[str, str] = {}
+    try:
+        names = sorted(os.listdir(root))
+    except OSError:
+        return out
+    for name in names:
+        version_dir = os.path.join(root, name)
+        if not (VERSION_DIR_RE.match(name) and os.path.isdir(version_dir)):
+            continue
+        try:
+            entries = sorted(os.listdir(version_dir))
+        except OSError:
+            continue
+        for entry in entries:
+            if os.path.isdir(os.path.join(version_dir, entry)):
+                out[entry] = name
+    return out
+
+
+def rewrite_archived_refs(text: str, docs: str, version: str) -> str:
+    """Point moved-topic references at docs/archive and drop transient tmp citations."""
+    versions = _archived_topic_versions(docs)
+    for topic, version_dir in versions.items():
+        target = f"docs/archive/{version_dir}/{topic}/"
+        text = text.replace(f"docs/plan/{topic}/", target)
+    current = f"v{version}"
+    for topic in list(versions):
+        if os.path.isdir(os.path.join(docs, "archive", current, topic)):
+            text = text.replace(f"docs/archive/{versions[topic]}/{topic}/", f"docs/archive/{current}/{topic}/")
+    return TMP_PATH_RE.sub("本地临时验证记录", text)
+
+
+def _sanitize_archives(plan: ArchivePlan) -> None:
+    for folder, _dirs, files in os.walk(plan.target):
+        for name in files:
+            if not name.endswith(".md"):
+                continue
+            path = os.path.join(folder, name)
+            text = _fsutil.read_text(path)
+            updated = rewrite_archived_refs(text, plan.docs, plan.version)
+            if updated != text:
+                _fsutil.write_text(path, updated)
+
+
 def apply_plan(plan: ArchivePlan, topics: list[str]) -> None:
     """Perform the moves. Every write is idempotent: running twice changes nothing."""
     if plan.errors:
@@ -386,6 +436,7 @@ def apply_plan(plan: ArchivePlan, topics: list[str]) -> None:
         _move_ledgers(plan)
 
     _move_topics(plan, topics)
+    _sanitize_archives(plan)
     _refresh_indexes(plan)
 
 

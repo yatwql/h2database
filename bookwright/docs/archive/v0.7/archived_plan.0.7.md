@@ -58,14 +58,14 @@
 | 重复片段复用：同一字形运行/同一 ASCII 列片段 → `<defs>` + `<use>` | 与重复度成正比（`│` 列、表格边框） | 无 |
 | `[render] html_assets = "external"`（可选开关，默认 inline） | HTML 接近无图 | 失去「单文件可离线」特性，只作选项 |
 
-**进度**（详表与读数在 `docs/plan/html-size/design.md` §2.6–2.10）：A 档内联 `<svg>` **否决**（PDF +39%，焊接放弃）；B 档坐标降精度**已采用**（资产 424→420 KB、HTML −1.0%、PDF −4.7%）；C 档共享属性**无收益**（属性自始在根 `<g>` 上）；D 档按行合并**不成立**（空格 0.6021 em vs CJK 1.0 em，合并即错位）；**重画是三张实测**：25.0→2.95 KB、8.9→2.49 KB、9.5→2.85 KB（HTML −1.9%、标准版 −2 页），并已工具化——`svgfigures.classify_shape()` 分 `tree/layered/flow/free`、`structural_from_text()` 直接画前三类、`diagram_assets.py --plan` 按 `B = V − (K + k·E)` 排序，现书 **31 张可重画、合计可省 197,253 B**。**因此 −40% 的原始目标在“逐字矢量化 + 内联”框架内不可达，改由重画达成（每张 1/3–1/8 体积）；剩余工作是把 `--plan` 的候选做成批次并复测三项读数。**
+**进度**（详表与读数在 `docs/archive/v0.8/html-size/design.md` §2.6–2.10）：A 档内联 `<svg>` **否决**（PDF +39%，焊接放弃）；B 档坐标降精度**已采用**（资产 424→420 KB、HTML −1.0%、PDF −4.7%）；C 档共享属性**无收益**（属性自始在根 `<g>` 上）；D 档按行合并**不成立**（空格 0.6021 em vs CJK 1.0 em，合并即错位）；**重画是三张实测**：25.0→2.95 KB、8.9→2.49 KB、9.5→2.85 KB（HTML −1.9%、标准版 −2 页），并已工具化——`svgfigures.classify_shape()` 分 `tree/layered/flow/free`、`structural_from_text()` 直接画前三类、`diagram_assets.py --plan` 按 `B = V − (K + k·E)` 排序，现书 **31 张可重画、合计可省 197,253 B**。**因此 −40% 的原始目标在“逐字矢量化 + 内联”框架内不可达，改由重画达成（每张 1/3–1/8 体积）；剩余工作是把 `--plan` 的候选做成批次并复测三项读数。**
 **验收**（已按实测改写，原定「HTML −40%」作废）：①HTML 不再随图增长——当前 3.66 MB、350 张图，较铺开前的 3.23 MB 只涨 13%，而全量 529 张时是 3.92 MB；②结构生成成为默认（`expected_body` 先试 `structural_from_text`，只有 `free` 回落逐字矢量化），单张资产 2–4 KB（逐字矢量化 6–25 KB）；③版面闸门生效——围栏 <20 行不配图，交付读数稳定在标准版 975 页 / 印刷版 949 页，三个出口校验全绿；④每张图注处于 `figure-manifest.json` 的已知状态，`--audit` 判红未知状态。**原定「HTML −40%」作废**：实测证明在「内联 + 逐字矢量化」框架内不可达（85% 资产字节是 `<text>` 标记，按行合并会因 0.6021 em vs 1.0 em 的步进差而错位），只能靠重画，而重画受版面与人力约束，不作为全体铺开的前提。
 **原始验收原文**（存档，已被上面取代）：同一批图在三项读数上：HTML 字节降 ≥40%（3.23 MB → ≤1.94 MB）、
 标准版与印刷版 PDF 页数与字节不变（±0.5%）、EPUB 字节不变；`verify_pdf` 的 `TEXT_LAYER`/`CJK_SPACING` 与
 `verify_epub` 的 `IMAGES` 全绿；HTML 与 PDF 的渲染对照用同一页截图比对（`pdftoppm` 或 Playwright 截图，
 逐像素差为 0）。每档单独提交，任一档让显示发生变化即回退该档。
 
-**事实位**：设计与测量方案在 `docs/plan/html-size/design.md`；渲染入口 `render/to_html.py`，
+**事实位**：设计与测量方案在 `docs/archive/v0.8/html-size/design.md`；渲染入口 `render/to_html.py`，
 资产生成 `lib/svgfigures.py` 与 `manuscript/diagram_assets.py`。
 
 #### `plan-42` 图片资产批量重生成：改一次生成器，全量重写
@@ -76,7 +76,7 @@
 
 **验收**：`svgfigures` 任一常量改动后一条命令重写全部资产，`--check` 与 `--contrast` 全绿，批量 < 10 秒，跳过项带原因。
 
-**事实位**：设计与计划在 `docs/plan/asset-pipeline/`。
+**事实位**：设计与计划在 `docs/archive/v0.8/asset-pipeline/`。
 
 #### `plan-44` 图注动词化：把名词短语改成一句话
 
@@ -86,7 +86,7 @@
 
 **验收**：各章 `NO_VERB`/`TOO_LONG` 归零；`editorial` 同形句不增；`comprehension` 图示引用率不降；每批单独提交、可单独回退。
 
-**事实位**：规范与批次计划在 `docs/plan/caption-style/`。
+**事实位**：规范与批次计划在 `docs/archive/v0.8/caption-style/`。
 
 ### P3 — 预期实施，有空时安排
 
@@ -108,7 +108,7 @@
 
 **验收**：表格总数与表行数各 ≤ 90 张 / ≤ 700 行，或逐章写明不减的理由；`max_table_rows` 超限表归零；标准版 ≤ 855 页、印刷版 ≤ 800 页；`structure`／`smart`／`readability` 绿。
 
-**事实位**：设计与逐章清单在 `docs/plan/table-volume/design.md` 与 `docs/plan/table-volume/plan.md`；读数来自 `make.py compare --artifacts <快照>`，表格判据在 `audit/structure.py`、`audit/smart.py`，列宽策略见 `lib/_mdtable.py`（默认关）。
+**事实位**：设计与逐章清单在 `docs/archive/v0.8/table-volume/design.md` 与 `docs/archive/v0.8/table-volume/plan.md`；读数来自 `make.py compare --artifacts <快照>`，表格判据在 `audit/structure.py`、`audit/smart.py`，列宽策略见 `lib/_mdtable.py`（默认关）。
 
 ### P4 — 先决门槛未过，暂缓
 

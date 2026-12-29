@@ -110,9 +110,9 @@
 
 | # | 项 | 验收 |
 | --- | --- | --- |
-| plan-59 | 印刷版自适应：缩放读数点名触发块，块级适配先让步 | 已完成 · 整章缩放清零（只剩非章节的「前置」0.828）；总页数 976（评审接受 +14.2%）；`state/pdf-part-scale.json` 清空即删，`EMPTY_OR_ABSENT` 认这种缺席；超宽块实测 0（印刷列 640px、下限 6px），不需要硬折行或重画。`verify_pdf --print` 与 p1 绿。主题文档：`docs/plan/print-density/` |
-| plan-60 | 拆开 ch9-10：持久化引擎与锁实现各成一章 | 已完成 · `ch9-persistence-engine.md` 与 `ch10-locking-concurrency.md` 各成一章，图号 9-x／10-x 不需重排，围栏 id 前缀换成 `ch9`／`ch10`；`book.toml` 的 files／titles／numbering／coverage／packages／provenance_required 同步改名；七份基线按新文件名重记，`evidence` 的符号下限按拆后最弱的 ch9 记为 0.55。主题文档：`docs/plan/chapter-split/` |
-| plan-61 | 补 ch9 的证据洼地并恢复符号下限 | 已完成 · 9.2／9.4／9.5／9.6／9.7 各补一段带坐标的讲解：页头 `type` 位域与 `check` 的三项异或、`getPagePosition()` 的回填与 64 位页指针拼装、undo log 就是 MVStore 的 map（状态位与负 `mapId` 的提交标记）、两条保存阈值与后台线程入口、紧缩预算的忙闲两档、两份 header 的属性表与变长整数、恢复的快慢两条路。主题文档：`docs/plan/ch9-evidence/` |
+| plan-59 | 印刷版自适应：缩放读数点名触发块，块级适配先让步 | 已完成 · 整章缩放清零（只剩非章节的「前置」0.828）；总页数 976（评审接受 +14.2%）；`state/pdf-part-scale.json` 清空即删，`EMPTY_OR_ABSENT` 认这种缺席；超宽块实测 0（印刷列 640px、下限 6px），不需要硬折行或重画。`verify_pdf --print` 与 p1 绿。主题文档：`docs/archive/v0.9/print-density/` |
+| plan-60 | 拆开 ch9-10：持久化引擎与锁实现各成一章 | 已完成 · `ch9-persistence-engine.md` 与 `ch10-locking-concurrency.md` 各成一章，图号 9-x／10-x 不需重排，围栏 id 前缀换成 `ch9`／`ch10`；`book.toml` 的 files／titles／numbering／coverage／packages／provenance_required 同步改名；七份基线按新文件名重记，`evidence` 的符号下限按拆后最弱的 ch9 记为 0.55。主题文档：`docs/archive/v0.9/chapter-split/` |
+| plan-61 | 补 ch9 的证据洼地并恢复符号下限 | 已完成 · 9.2／9.4／9.5／9.6／9.7 各补一段带坐标的讲解：页头 `type` 位域与 `check` 的三项异或、`getPagePosition()` 的回填与 64 位页指针拼装、undo log 就是 MVStore 的 map（状态位与负 `mapId` 的提交标记）、两条保存阈值与后台线程入口、紧缩预算的忙闲两档、两份 header 的属性表与变长整数、恢复的快慢两条路。主题文档：`docs/archive/v0.9/ch9-evidence/` |
 | plan-62 | 内容整改的流程与判据读物表 | 已完成 · 判正文的八条门禁在模块顶部声明 `READS`，`audit/judgement_map.py` 汇成 `technical.md` §4.5 的表并进 `make.py check`；`rewrite.py`／`wrap_lines.py`／`split_long.py` 写完打印「先跑 `scripts/check-content-edit.sh`」；`how-to-write §6.0` 与 `testplan §1.3` 写明先四问再全集。用例 `test_audit_judgement_map.py` 六条。 |
 | plan-63 | 验证顺序纪律：便宜的先跑，昂贵的只跑一次 | 已完成 · `testplan.md` §1.3 的纪律 4、5：单章／单用例 → 四问 → 内容门禁全集，`make.py deliver`／`make.py print` 只在前面全绿后跑一次；改步骤表先跑 `--only architecture,script_contract` 与 `test_toolchain_contract`；台账改完跑 `plan_coverage` 校验行形状。`CLAUDE.md` 指向这一节。 |
 | plan-64 | 覆盖率欠账：新增模块与四个只有 CLI 的工具 | 已完成 · 18 个低于门槛的文件全部到线：判定逻辑提成纯函数、`main()` 只留参数与打印，未登记文件过 90% 下限、已登记文件各自棘轮。事实位：`docs/archive/v0.9/coverage-debt/` |
@@ -151,7 +151,7 @@
 | # | 项 | 验收 |
 | --- | --- | --- |
 | plan-79 | 覆盖率量测与测试步骤合并 | 已完成 · 覆盖率量测改由 `pytest-cov` 分派到 xdist worker（`-n --dist loadfile`，worker 数取 `test_workers`），会话结束合并各 worker 数据；完整快档逐文件读数与串行一致（227 个文件 0 差异），无 `pytest-cov` 时退回串行 `coverage run`；`tests` 的 junit 与只判变更文件的棘轮口径不变 |
-| plan-85 | 全维度分析报告与快照比对共用维度层 | 已完成 · 内容报告读数全部来自 `lib/metrics.py`（与快照比对同一批键）：产物读页数/字体/版式/文本层/图片/链接/表格，手稿读结构/句长/图注长度带与前置动词/图片形态/坐标/密度；`metrics` 补上图注与图片形态维度，快照比对同步得到；字体字典读取下沉 `lib/pdf_fonts.py`；CLI/Web/TUI 与 Agent 的 `--json` 读同一份结构；设计与动作见 `docs/plan/report-dimensions/` |
+| plan-85 | 全维度分析报告与快照比对共用维度层 | 已完成 · 内容报告读数全部来自 `lib/metrics.py`（与快照比对同一批键）：产物读页数/字体/版式/文本层/图片/链接/表格，手稿读结构/句长/图注长度带与前置动词/图片形态/坐标/密度；`metrics` 补上图注与图片形态维度，快照比对同步得到；字体字典读取下沉 `lib/pdf_fonts.py`；CLI/Web/TUI 与 Agent 的 `--json` 读同一份结构；设计与动作见 `docs/archive/v0.9/report-dimensions/` |
 | plan-86 | 台账已完成行按完成先后追加到表尾 | 已完成 · `audit/plan_coverage.py` 新增 `completed_ids`／`append_only_problems`／`committed_text`／`ledger_order_problems`，以 `HEAD` 为基准比对「已完成」/「已修复」表行序：旧行只许移除或保持相对顺序、新行只许尾部追加，重排与中插判红；夹具环境或 git 不可用跳过；`plan.md`、`review-findings.md`、`CLAUDE.md` 写明追加规则，`testplan.md`、`technical.md`、`scripts-and-reference.md` 同步判据；`test_audit_plan_coverage.py` 新增 `LedgerOrderTest` 九条。 |
 
 ### 本版本已完成（0.9）

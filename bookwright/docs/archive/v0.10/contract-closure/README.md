@@ -4,7 +4,7 @@
 
 ## 真实拒收样本结论
 
-来源：`data/tmp/plan144-controlled-ch3-r3/` 的拒收样本与真实响应，分类见 `docs/plan/failure-characterization/README.md`。
+来源：本地临时验证记录 的拒收样本与真实响应，分类见 `docs/archive/v0.10/failure-characterization/README.md`。
 
 | 样本 | 问题 | 归类 | 处理 |
 | --- | --- | --- | --- |

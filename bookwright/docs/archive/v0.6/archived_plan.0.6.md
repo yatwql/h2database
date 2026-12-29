@@ -51,7 +51,7 @@
 
 **验收**：表格总数与表行数各 ≤ 90 张 / ≤ 700 行，或逐章写明不减的理由；`max_table_rows` 超限表归零；标准版 ≤ 855 页、印刷版 ≤ 800 页；`structure`／`smart`／`readability` 绿。
 
-**事实位**：设计与逐章清单在 `docs/plan/table-volume/design.md` 与 `docs/plan/table-volume/plan.md`；读数来自 `make.py compare --artifacts <快照>`，表格判据在 `audit/structure.py`、`audit/smart.py`，列宽策略见 `lib/_mdtable.py`（默认关）。
+**事实位**：设计与逐章清单在 `docs/archive/v0.8/table-volume/design.md` 与 `docs/archive/v0.8/table-volume/plan.md`；读数来自 `make.py compare --artifacts <快照>`，表格判据在 `audit/structure.py`、`audit/smart.py`，列宽策略见 `lib/_mdtable.py`（默认关）。
 
 #### `plan-36` 印刷版页数与正文密度的取舍
 
@@ -61,7 +61,7 @@
 
 **验收**：版式表里出现该档的四个数字与选择理由；`stability` 的印刷版五项与所选档一致；`verify_pdf --print --require-toc-links` 绿。
 
-**事实位**：设计与分档计划在 `docs/plan/print-density/design.md` 与 `docs/plan/print-density/plan.md`；实现是 `render/print_profile.py`、`lib/_defaults/layout.json`、`data/config/base.json [toolchain]` 的 `layout_print_*`；读数 `lib/pdf_layout.py`。
+**事实位**：设计与分档计划在 `docs/archive/v0.9/print-density/design.md` 与 `docs/archive/v0.9/print-density/plan.md`；实现是 `render/print_profile.py`、`lib/_defaults/layout.json`、`data/config/base.json [toolchain]` 的 `layout_print_*`；读数 `lib/pdf_layout.py`。
 
 #### `plan-38` 整段通稿进模板
 
@@ -75,7 +75,7 @@
 
 **验收**：手稿不再出现工具名；连续两次 `build` 后 `data/manuscript/` 无改动；模板缺项时合并稿残留令牌并判红。
 
-**事实位**：设计与候选清单在 `docs/plan/template-tokens/design.md` 与 `plan.md`；解析在 `lib/_facts.py`，
+**事实位**：设计与候选清单在 `docs/archive/v0.6/template-tokens/design.md` 与 `plan.md`；解析在 `lib/_facts.py`，
 模板在 `data/templates/templates.toml`，令牌判据在 `audit/version_consistency.py`。
 
 ### P4 — 先决门槛未过，暂缓
@@ -118,9 +118,9 @@ chapters.py`，填好 `book.toml [chapters.packages]` 后跑 `make.py check`。
 #### `plan-39` 书籍相关目录按书分子目录（多书共处一个树）
 
 **现状**：一本书的身份就是「哪个目录里有 `data/book/book.toml`」（`lib/_config.config_file_of`），`[paths]` 的每个取值一律以**书根**为原点。因此现在一个工作树＝一本书，多本书的并存方式是并列的兄弟书根，由 `[paths] library`（缺省＝书根的父级）发现，`candidate_books()`／`books_in()`／`bookctl new`／`snapshot adopt` 全按这条契约走；`data/snapshots/<书 slug>/<日期>-<标签>/` 之所以带书的子目录，是因为它是**多本书共用的冻结仓库**，而在办的手稿与配置是恰好一本书的工作副本。用户在讨论图示资产根时提出：`data/book`、`data/manuscript`、`data/state`、`data/srcref` 都是「书相关」的配置、手稿、状态与数据，是否也应像 `data/snapshots/` 一样按书分子目录，让一个树里能并放在办的多本书。
-**动作**：先定布局契约，再动代码——三条候选（现状 + `library`／`books/<书标识>/` 容器／`data/<书标识>/…` 与快照同构）的代价、判据与弃取理由见 `docs/plan/book-layout/design.md` §3–§4，分阶段步骤与每阶段的通过条件见同目录 `plan.md`。本项只记决策门槛：选定之前不提交实现改动。
-**验收**：选定方案后按 `docs/plan/book-layout/plan.md` §3 的四条判据验收——`make.py check` 与 `deliver` 全绿、书的增删改名不改任何脚本、每条新判据都有能红的用例、写者边界不变。
-**事实位**：书身份与发现 `lib/_config.py`（`config_file_of`、`candidate_books`、`books_in`、`Config.__init__`），布局条款 `technical.md` §2.5，路径与阈值的归属 §3.2，`[paths]` 清单 `data/book/book.toml` 与 `lib/_defaults/*`，快照子目录先例 `lib/_snapshot.py`、`manuscript/snapshot.py`；相关前置：图示资产根是否也走同一个 slug 命名空间（`plan-6`）；设计与分阶段步骤在 `docs/plan/book-layout/design.md` 与 `docs/plan/book-layout/plan.md`。
+**动作**：先定布局契约，再动代码——三条候选（现状 + `library`／`books/<书标识>/` 容器／`data/<书标识>/…` 与快照同构）的代价、判据与弃取理由见 `docs/archive/v0.6/book-layout/design.md` §3–§4，分阶段步骤与每阶段的通过条件见同目录 `plan.md`。本项只记决策门槛：选定之前不提交实现改动。
+**验收**：选定方案后按 `docs/archive/v0.6/book-layout/plan.md` §3 的四条判据验收——`make.py check` 与 `deliver` 全绿、书的增删改名不改任何脚本、每条新判据都有能红的用例、写者边界不变。
+**事实位**：书身份与发现 `lib/_config.py`（`config_file_of`、`candidate_books`、`books_in`、`Config.__init__`），布局条款 `technical.md` §2.5，路径与阈值的归属 §3.2，`[paths]` 清单 `data/book/book.toml` 与 `lib/_defaults/*`，快照子目录先例 `lib/_snapshot.py`、`manuscript/snapshot.py`；相关前置：图示资产根是否也走同一个 slug 命名空间（`plan-6`）；设计与分阶段步骤在 `docs/archive/v0.6/book-layout/design.md` 与 `docs/archive/v0.6/book-layout/plan.md`。
 
 ## 已完成
 

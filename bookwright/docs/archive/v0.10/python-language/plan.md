@@ -1,6 +1,6 @@
 # Python 语言实施计划：真实源码树验收
 
-> **状态：已完成**——Python 分析器、共享产物的目录修剪、相对/绝对导入解析与调用接收者修复已在真实 Python 工程 `data/tmp/python`（retype）上完成 `digest → outline → chapters → check` 与确定性基准验证（2 章、1,155 非空行、563 坐标、覆盖 100%、`book_score` 96.2、门禁 10/10）；与 `plan-88`（Kotlin 真实源码树验收）无关。
+> **状态：已完成**——Python 分析器、共享产物的目录修剪、相对/绝对导入解析与调用接收者修复已在真实 Python 工程 本地临时验证记录（retype）上完成 `digest → outline → chapters → check` 与确定性基准验证（2 章、1,155 非空行、563 坐标、覆盖 100%、`book_score` 96.2、门禁 10/10）；与 `plan-88`（Kotlin 真实源码树验收）无关。
 >
 > 软件：bookwright — 源码分析成书工具 v0.10-dev
 > 版本：v0.10-dev
@@ -12,7 +12,7 @@
 
 - 分析器：`src/python/ingest/languages/python.py`（后缀 `.py`，AST 提取类/函数/常量、raise failures、assert/注释 invariants 与跨类 calls），已登记在 `ANALYZERS`。
 - 夹具与单测：`src/test/fixtures/mini-python` 与 `test_ingest_language_python.py`、`test_language_inventory_golden.py`（黄金锁 `python-inventory.json`）。
-- 真实验证树：`data/tmp/python`（本地只读快照，**未入库**；来源 `git@github.com:yatwql/ImageProcessing.git`，提交 `1dee748b575f1955af6cf3c0db44001794b1237e` 2026-11-20，工作区脏 7 项；MIT；`src/` 下 139 个 `.py` 文件——60 个生产文件 9,772 行、78 个测试文件 10,097 行，测试占比 50.8%；`wc -l` 共 19,870 行；本地含 `.venv`、`build/lib` 副本与 `*.egg-info`）。来源、提交与文件数记入 `docs/managements/benchmark-rubric.md` §1.1 与 `docs/plan/quality-benchmark/plan.md`。
+- 真实验证树：本地临时验证记录（本地只读快照，**未入库**；来源 `git@github.com:yatwql/ImageProcessing.git`，提交 `1dee748b575f1955af6cf3c0db44001794b1237e` 2026-11-20，工作区脏 7 项；MIT；`src/` 下 139 个 `.py` 文件——60 个生产文件 9,772 行、78 个测试文件 10,097 行，测试占比 50.8%；`wc -l` 共 19,870 行；本地含 `.venv`、`build/lib` 副本与 `*.egg-info`）。来源、提交与文件数记入 `docs/managements/benchmark-rubric.md` §1.1 与 `docs/plan/quality-benchmark/plan.md`。
 
 已实现：`lib/_sourceclass.is_artifact_dir` 统一隐藏目录与 `venv/node_modules/vendor/build/dist/target/__pycache__/site-packages/egg-info` 等产物判定，接入 `Analyzer.discover`、`languages.detect`、`core/book_benchmark.detect_languages` 与 `audit/source_refs.build_class_index`，清单修剪为 20 包 / 139 文件 / 20,009 行（`wc -l` 19,870 + 每文件换行计数），无 `unparsed` 包；`PythonAnalyzer.tree_context` 生成全局项目包映射，`adapt` 将相对导入与绝对导入解析到最长项目包键并去掉包内自依赖，外部依赖保留首段名；调用接收者只把 PascalCase（首字母大写、含小写、无下划线）视为类型调用，忽略 `CONF_DIR`/`KEYMAP` 等常量；20 包共 753 单元（752 公开）、1,183 个 API 名；61 条 failures（`CoreError` 17、`AssertionError` 16、`SystemExit` 8、`ValueError` 6 等）、41 条 invariants（assert 31、comment 10）；声明行锚点 `line` 与全部黄金锁一致。
 
@@ -34,9 +34,9 @@
 bookwright/.venv/bin/python bookwright/src/python/make.py test
 bookwright/.venv/bin/python bookwright/src/python/audit/source_refs.py --json
 bookwright/.venv/bin/python bookwright/src/python/core/book_benchmark.py \
-  --scaffold --source data/tmp/python --slug python-retype --language python --generate deterministic
+  --scaffold --source 本地临时验证记录 --slug python-retype --language python --generate deterministic
 ```
 
 ## 5. 事实位
 
-`docs/plan/python-language/`；分析器 `ingest/languages/python.py`；黄金锁 `src/test/fixtures/golden/python-inventory.json`；语料口径 `docs/managements/benchmark-rubric.md` §1.1。
+`docs/archive/v0.10/python-language/`；分析器 `ingest/languages/python.py`；黄金锁 `src/test/fixtures/golden/python-inventory.json`；语料口径 `docs/managements/benchmark-rubric.md` §1.1。

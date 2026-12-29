@@ -24,4 +24,4 @@
 
 ## 事实位
 
-`docs/plan/mechanism-narrative-depth/`；`docs/plan/reference-method/plan.md`（评审验收）；实现 `ingest/mechanism_dossier.py`、`ingest/reference_brief.py`、`audit/book_quality.py`。
+`docs/archive/v0.10/mechanism-narrative-depth/`；`docs/plan/reference-method/plan.md`（评审验收）；实现 `ingest/mechanism_dossier.py`、`ingest/reference_brief.py`、`audit/book_quality.py`。

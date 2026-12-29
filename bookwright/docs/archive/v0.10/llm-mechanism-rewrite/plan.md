@@ -26,7 +26,7 @@
 
 ## 单章诊断口径
 
-- 单章生成后的盲评使用自包含单章评审包（`audit/review_packet.py --chapter <文件>`，含术语表、被引用章节快照、书级目录与源码快照），只作诊断，不替代整书盲评；基线 64.2/100 与复核见 `docs/plan/single-chapter-pilot-protocol/README.md` 与 `docs/managements/benchmark-rubric.md` §5。
+- 单章生成后的盲评使用自包含单章评审包（`audit/review_packet.py --chapter <文件>`，含术语表、被引用章节快照、书级目录与源码快照），只作诊断，不替代整书盲评；基线 64.2/100 与复核见 `docs/archive/v0.10/single-chapter-pilot-protocol/README.md` 与 `docs/managements/benchmark-rubric.md` §5。
 
 ## 前置
 
@@ -34,4 +34,4 @@
 
 ## 事实位
 
-`docs/plan/llm-mechanism-rewrite/`；实现 `src/python/ingest/{design_sections,design_fallbacks,chapter_body,chapter_body_tail,narrative_plan,mechanism_dossier}.py`、`src/python/lib/{_llm_prompts,_llm_contract,_prose_rules}.py`、`src/python/core/book_benchmark.py`；测试 `src/test/test_ingest_{chapters_sections,narrative_plan,mechanism_integrity}.py`、`src/test/test_lib_llm_contract.py`。
+`docs/archive/v0.10/llm-mechanism-rewrite/`；实现 `src/python/ingest/{design_sections,design_fallbacks,chapter_body,chapter_body_tail,narrative_plan,mechanism_dossier}.py`、`src/python/lib/{_llm_prompts,_llm_contract,_prose_rules}.py`、`src/python/core/book_benchmark.py`；测试 `src/test/test_ingest_{chapters_sections,narrative_plan,mechanism_integrity}.py`、`src/test/test_lib_llm_contract.py`。

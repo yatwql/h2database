@@ -16,4 +16,4 @@ LLM 调用只在 `analyze`/`replan-chapters`/`llm-ask` 的部分路径输出用�
 `plan-chapters` 等 LLM 动作输出以 token 与费用汇总行结尾且不重复；TUI 头部与 Web 页/接口显示 `本次启动` 累计；TUI/Web/CLI 退出后日志末行含 `LLM 本次应用启动到结束：…`（0 次调用也含 0 token 与费用）；相关测试、`ruff`、架构/计划覆盖/文档门禁通过。
 
 ## 事实位
-`docs/plan/llm-usage-reporting/`；实现见 `src/python/lib/_llm.py`、`src/python/core/actions.py`、`src/python/core/settings.py`、`src/python/app/tui.py`、`src/python/app/web.py`、`src/python/app/cli.py`。
+`docs/archive/v0.10/llm-usage-reporting/`；实现见 `src/python/lib/_llm.py`、`src/python/core/actions.py`、`src/python/core/settings.py`、`src/python/app/tui.py`、`src/python/app/web.py`、`src/python/app/cli.py`。

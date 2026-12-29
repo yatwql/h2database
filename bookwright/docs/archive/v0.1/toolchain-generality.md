@@ -30,7 +30,7 @@
 ## 2. 目标模型（第3组已落地前三层）
 
 ```text
-data/tmpl/book.toml        数据组织：书籍元信息、路径、章节、标题、编号、包映射
+本地临时验证记录l/book.toml        数据组织：书籍元信息、路径、章节、标题、编号、包映射
 data/config/base.json      基础配置：源码树、文件后缀、包前缀、语言、状态/基线、工具链预算
 data/config/style.json     书籍风格：展示文案、章节骨架、图注词表、写作阈值、生成模板
 language/<code>.json       语言包（待建）：中文写作规则与提示语
@@ -45,7 +45,7 @@ project/<name>.toml        项目档案（待建）：把上述 base/style 组�
 2. `[sources]` 语言/扩展名：`.java`、包前缀、类后缀（`sources/source_freshness_check.py`）。
 3. ~~`language/zh.json`：把中文写作规则从 `audit/*` 抽出~~（已完成：`data/language/zh.json`
    驱动 `_audit_exercises` 的章节名/提示语与 `_annotate_terms` 的术语提示行）。
-4. ~~`build_case_study_outline.py` 的场景表改成 `data/tmpl/case-studies.toml`~~（已完成）。
+4. ~~`build_case_study_outline.py` 的场景表改成 本地临时验证记录l/case-studies.toml`~~（已完成）。
 5. ~~增加"无源码书目"回归：`src/test/` 用第二份极简源码树跑通 stage 1~~（已完成：
    `test_generic_source.py` + `fixtures/mini-java`）。
 

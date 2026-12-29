@@ -9,6 +9,8 @@
 
 ## [0.10-dev]
 
+- **plan-93 多语言适配器能力矩阵与注册表治理**：六个语言适配器在 `Capabilities` 声明包/可见性/依赖/失败/不变量/调用/文档七维能力，`languages.capability_matrix()` 从注册表汇总并在测试按黄金夹具实测核对；共享语言测试改为注册表/配置/黄金驱动，`digest` 与架构门禁去掉语言特判与硬编码；能力矩阵结果纳入 `plan-153` M5 多语言矩阵。
+
 ## 归档
 - [`archived_changelog.0.1.md`](../archive/v0.1/archived_changelog.0.1.md) — 0.1
 - [`archived_changelog.0.2.md`](../archive/v0.2/archived_changelog.0.2.md) — 0.2

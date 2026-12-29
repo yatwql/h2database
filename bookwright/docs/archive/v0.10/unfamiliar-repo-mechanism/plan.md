@@ -14,4 +14,4 @@
 
 **前置**：无（复用 plan-128/129/130 已落地的生成与验证基线）。
 
-**事实位**：`docs/plan/unfamiliar-repo-mechanism/`。
+**事实位**：`docs/archive/v0.10/unfamiliar-repo-mechanism/`。

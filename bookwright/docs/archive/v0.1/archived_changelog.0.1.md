@@ -1801,7 +1801,7 @@
 
 - **重生成不再把判断全推给人**：`chapters.py` 对已有章节的默认行为从“跳过”改为“**只刷新事实块**”
   ——标记块内按源码更新，块外一字不动；无标记块时才跳过并说明；`--force` 才是整篇重写（旧文件
-  备份到 `data/tmp/`）。同时 `digest.py` 保留 `source-inventory.prev.json`，渲染前先说一句
+  备份到 本地临时验证记录）。同时 `digest.py` 保留 `source-inventory.prev.json`，渲染前先说一句
   “源码清单与上次一致/已变化”，界面上的 `analyze-llm` 确认文本也写明“回答 n 则只刷新事实块”。
 
 - **管理文档职责归一**：配置分层只在 `technical.md` §3.1 定义（四层：`book.toml` /
@@ -1835,7 +1835,7 @@
 - `make.py` 的每个步骤加 1800s 超时，超时按 124 记为步骤失败（rf-30）。
 - **覆盖率 +1 档**：新增 `test_manuscript_snapshot_flow.py`（导入/校验/账本/列表全流程），实测 85% → 86%，`coverage_fail_under` 同步抬到 86；下一步目标 88，缺口集中在 `check_runner.py` 与 `structure.py`。（plan-3）
 - **隔离守卫扩到基线**：`BOOK_TEST_GUARD` 现在同时拒绝写 `data/baselines` 与 `data/state`（一个新用例曾把快照账本写进仓库）。（rf-31）
-- **事实块可原地刷新**：`chapters.py` 给包表、类型表、坐标与依赖方向这类可重算的块加 `<!-- generated:<块名> -->` … `<!-- /generated -->` 标记，新增 `--refresh-facts` 只替换标记块（块外一字不动，无标记块的文件跳过并说明原因）；`--force` 覆盖前先把旧文件备份到 `data/tmp/generated-backup/<时间戳>/` 并打印 `-a/+b` 行数。`actions.analyze` 增加 `refresh` 参数透传，CLI（`--refresh-facts` / `--force`）、TUI（配置屏 `6 刷新事实块`）、Web（`{"action":"analyze","refresh":true}`）走同一条路径。（plan-9）
+- **事实块可原地刷新**：`chapters.py` 给包表、类型表、坐标与依赖方向这类可重算的块加 `<!-- generated:<块名> -->` … `<!-- /generated -->` 标记，新增 `--refresh-facts` 只替换标记块（块外一字不动，无标记块的文件跳过并说明原因）；`--force` 覆盖前先把旧文件备份到 本地临时验证记录<时间戳>/` 并打印 `-a/+b` 行数。`actions.analyze` 增加 `refresh` 参数透传，CLI（`--refresh-facts` / `--force`）、TUI（配置屏 `6 刷新事实块`）、Web（`{"action":"analyze","refresh":true}`）走同一条路径。（plan-9）
 - **坐标门禁重新盖住合并章节**：`source_refs.py::CHAPTER_FILES` 不再手写章名，改为读 `book.toml`——此前它还列着已合并掉的 `ch7-sql-execution.md` / `ch8-query-optimizer.md`，每次跑报两条 missing 警告，而 `ch7-8-sql-optimizer.md` 从未被检查；同时删掉一份无任何引用的历史图注基线（其内部键全是旧章名）。（rf-32）
 - **计划表对齐事实**：`plan.md` 删去已记账完成的 plan-1 / plan-2，在办项回到 4 项（plan-3/4/5/6），不再列已归档的 plan-7。
 - **慢档不再无限等**：`order_dependence.bisect()` 增加 `pool`（默认仍是全包，但要重跑全包必须显式选择；用例与 CLI 均用小池），慢档实测从 30 分钟超时回到秒级；`make.py` 的超时改为按步骤取配置（`base.json [toolchain]` 的 `step_timeout_s` / `test_timeout_s`），测试步骤加 `--durations=10`，最慢用例直接出现在报告里；步骤超时改为按进程组杀死（超时的 pytest 不再留下 chromium/pandoc 孤儿）；CI 每个 job 加 `timeout-minutes`，远端也不会再挂半小时。（rf-33）
@@ -1849,7 +1849,7 @@
   改为从 `book.toml [chapters.coverage]` 推导（无该表时退回阅读顺序）。（rf-35）
 - **LLM 动作不再“默默不调用”**：已有正文时 `chapters.py` 会全部跳过，导读/小结的润色点不会执行，
   原先只显示“本次未调用”。现在零写入时 `chapters.py` 说明原因，`actions.analyze` 在零调用时追加一行解释；
-  TUI 的 `analyze-llm` 先问“是否 `--force` 重写已有正文”（默认否，旧文件备份到 `data/tmp/`），
+  TUI 的 `analyze-llm` 先问“是否 `--force` 重写已有正文”（默认否，旧文件备份到 本地临时验证记录），
   结果行标注 `--force`。同时修掉渲染器在“本章无映射包”时的越界崩溃。
 - **测试报告与归档**：新增 `test_report.py`（`run`/`last`/`list`/`prune`），每次运行把结果写成
   `books/test-reports/<时间戳>/`（`report.json`、`report.md`、`junit.xml`、`pytest.log`）并更新
@@ -1971,7 +1971,7 @@
   一本没有案例研究的书连模块都进不去。现在缺失即视为「未配置」（`load_scenarios()` 返回空表），
   TOML 写错仍判红，并补一条用例钉住。`folder.md` 同步写明它是按书可选的内容数据。
 - **本书专属文件搬到 `data/` 顶层**：`book.toml` 与 `case-studies.toml` 直接放在 `data/` 下，
-  `data/tmpl/` 只留 `templates.toml` 这类叙述模板。这两份是每天要看的书身份与案例，藏在
+  本地临时验证记录l/` 只留 `templates.toml` 这类叙述模板。这两份是每天要看的书身份与案例，藏在
   `config/` 的子目录里等于让读者多翻两层；`[paths].book` 的缺省值随之改为 `data`。原先两类东西混放在
   一起（一是「换一本书整份替换」的身份/案例，一是生成时套用的模板），看目录分不出哪份能复用到
   别的书。`_config` 新增 `book_dir()`/`book_path()`，`book.toml [paths]` 增加 `book` 键，
@@ -2270,13 +2270,13 @@
 - **审计中修复的两处**：日志保留策略原先在 `check_runner` 里重复读 `BASE_POLICY`，改为 `_log.retention_days()` 唯一入口；`status` 的页数统计按「路径 + mtime」缓存，避免每次 Web 请求重新打开 877 页的 PDF。
 - **日志与 TUI 同源**：新增 `lib/status.py`，把「源码目录/版本/清单时间 + 产物页数、体积、时间 + 用时/退出码」渲染成一段可读文本；`check_runner` 写进 `bookwright.log`，TUI 跑完一个动作后显示同一段，不再是两处各自拼一句话。
 - **门禁日志按日汇总**：通过的一次运行只在 `logs/check-<YYYYMMDD>.jsonl` 留一行（时间、模式、耗时、步数），只有失败才保留独立的 `.log`/`.json` 供排查；文件名改为 `check-<mode>-<YYYYMMDD-HHMMSS>`（不再混用 `-` 与 `_`），并新增按 `base.json [logging] retention_days`（与 `bookwright.log` 轮转同一项策略，默认 14 天）的清理。通过时控制台给出的路径改指向当日汇总文件，不再指向随后即被删除的单次报告。
-- **`data/` 归位**：快照目录名去掉冗余标签（`2026-06-11-june-2026` → `2026-06-11`、`2026-06-15-june-2026-edition` → `2026-06-15`）；`data/snapshots/*/artifacts/` 里的成品（PDF/EPUB/HTML，20 MB）改为只留本地、不入库（manifest 入库说明它们曾存在）；`data/state/` 是每次重建的派生状态、且含本机绝对路径，一并从版本库移除并 gitignore；清掉 `data/tmp/type3/` 实验残留；`to_epub.py` 的规范化副本改写到 `data/tmp/` 并在结束时清理，`dist/` 里不再出现 `*.md.epub.md`。
+- **`data/` 归位**：快照目录名去掉冗余标签（`2026-06-11-june-2026` → `2026-06-11`、`2026-06-15-june-2026-edition` → `2026-06-15`）；`data/snapshots/*/artifacts/` 里的成品（PDF/EPUB/HTML，20 MB）改为只留本地、不入库（manifest 入库说明它们曾存在）；`data/state/` 是每次重建的派生状态、且含本机绝对路径，一并从版本库移除并 gitignore；清掉 本地临时验证记录 实验残留；`to_epub.py` 的规范化副本改写到 本地临时验证记录 并在结束时清理，`dist/` 里不再出现 `*.md.epub.md`。
 - **快照目录去重**：`2026-06-11-docs-stm` 与 `2026-06-11-june-2026` 内容完全相同（同一份 `docs-stm.zip`、同一 SHA、16 个文件、36 893 行），保留被基线与变更日志引用的 `june-2026`，删除重复目录及其账本文件。
-- **成品快照**：新增 `snapshot.py import-artifacts`，手稿已丢失时冻结**产出物**（HTML/Markdown/EPUB/标准版与印刷版 PDF），`kind: "artifacts"` 标明身份，`verify` 只按 SHA 校验、不解码二进制。2026-06-15 的五份成品已迁入 `data/snapshots/2026-06-15-june-2026-edition/artifacts/`，`data/tmp/` 下原文件移除。
+- **成品快照**：新增 `snapshot.py import-artifacts`，手稿已丢失时冻结**产出物**（HTML/Markdown/EPUB/标准版与印刷版 PDF），`kind: "artifacts"` 标明身份，`verify` 只按 SHA 校验、不解码二进制。2026-06-15 的五份成品已迁入 `data/snapshots/2026-06-15-june-2026-edition/artifacts/`，本地临时验证记录 下原文件移除。
 - **用户文档补齐与重排**：`README.md` 的用户文档表按「先日常、后接口、参考、问答」重排并更正描述，目录图补 `data/cache`，管理文档索引补 `content-quality-policy.md`、`review-findings.md`；`how-to-use.md` 的交付一节写明 `FONTS`/`DENSITY`/`CHAPTERS` 三个判据与页面松紧的标定命令；`faq.md` 增加三条实战问答（Type3 字体失败、密度失败或换机后页数变化、EPUB 章节失败）。
 - **需求与技术设计同步**：`requirements.md` 的 FR-13/14/15 补上「字体按角色声明、不得回落 Type3、密度区间、每章恰好一个一级标题」，并新增 FR-19（换书/换系统/换字体只改配置，字号行距由栏宽推导）；`technical.md` 的分层表补 `fonts`/`layout`/`frontmatter`，临时目录与缓存目录分开描述；`testplan.md` 补 FR-19 判据行并点名 `to_epub.py`，使 `requirement_trace` 与 `gate_trace` 同时通过。
-- **文档跟随实现更新**：`scripts-and-reference.md` 补齐 `pdf_metrics.py`、`audit/pdf_invariants.py`、`audit/epub_diff.py`、`audit/font_coverage.py`，`verify_pdf`/`verify_epub` 的说明加上 `FONTS`/`DENSITY`/`CHAPTERS`，公共库加上 `fonts`/`layout`/`frontmatter`；`how-to-config.md` 新增「版式与字体」键表（`layout_*`、`font_stack_*`、PDF 判据四项）并在 `[paths]` 增加 `cache`；`testplan.md` 的交付两行补上新判据；`folder.md` 说明 `data/tmp/` 与 `data/cache/` 的承诺差异。
-- **临时文件与缓存分开**：新增 `Config.cache_dir()`（`data/cache/`，按需创建，不可写时退回 `data/tmp/`），字体索引与 HTML 分片缓存都迁过去——它们可重建但有重建成本，`tmp/` 却随时可能被清空。`data/cache/` 同时加入 `.gitignore` 与 `excluded_dirs()`，避免被门禁当作正文。另加「默认值恒等」用例：`TypeScale.from_layout(Layout())` 必须等于 `TypeScale()` 的默认值，当场抓出两处漂移（`code_em` 0.625 vs 0.85、代码行距 1.0 vs 1.23），已统一取自 `DEFAULTS`。
+- **文档跟随实现更新**：`scripts-and-reference.md` 补齐 `pdf_metrics.py`、`audit/pdf_invariants.py`、`audit/epub_diff.py`、`audit/font_coverage.py`，`verify_pdf`/`verify_epub` 的说明加上 `FONTS`/`DENSITY`/`CHAPTERS`，公共库加上 `fonts`/`layout`/`frontmatter`；`how-to-config.md` 新增「版式与字体」键表（`layout_*`、`font_stack_*`、PDF 判据四项）并在 `[paths]` 增加 `cache`；`testplan.md` 的交付两行补上新判据；`folder.md` 说明 本地临时验证记录 与 `data/cache/` 的承诺差异。
+- **临时文件与缓存分开**：新增 `Config.cache_dir()`（`data/cache/`，按需创建，不可写时退回 本地临时验证记录），字体索引与 HTML 分片缓存都迁过去——它们可重建但有重建成本，`tmp/` 却随时可能被清空。`data/cache/` 同时加入 `.gitignore` 与 `excluded_dirs()`，避免被门禁当作正文。另加「默认值恒等」用例：`TypeScale.from_layout(Layout())` 必须等于 `TypeScale()` 的默认值，当场抓出两处漂移（`code_em` 0.625 vs 0.85、代码行距 1.0 vs 1.23），已统一取自 `DEFAULTS`。
 - **偿还当前引入的技术债**：① `html_shell` 原先在 import 时读取配置并扫描字体目录（`STYLE = apply_layout(...)`），任何导入者都要付这笔开销，且会把「先导入的那个配置」冻结进模块——改为 `style()` 惰性构建并缓存；② 字号/行距的推导规则原本在 `html_shell` 里重写了一遍，现统一走 `Layout.body_size_px()` / `code_line_height_value()`，渲染器与版式对象不会再各算各的；③ `fonts.script_stack()` / `default_cjk()` 在改为按角色声明后已无调用方，删除；④ `pdf_invariants` 里改用 `frontmatter.count_headings()` 后遗留的 `HEADING_LINE` 常量一并删除。输出 HTML 与重构前逐字节一致。
 - **三种格式共用一条字体解析路径，但规则按格式分开**：`lib/fonts` 同时提供 `resolve()`/`sans_stack()`（纸面用：必须本机存在、可嵌入、覆盖本书字符）与新的 `portable_stack(role)`（屏幕用：只声明不嵌入，按「读者设备更可能装了什么」排序，拉丁在前、CJK 在后由级联逐字选择）。EPUB 的样式表改为按角色取值，不再写死 `Consolas, 'DengXian', SimSun` 这类平台专名单。与六月 EPUB 比对：字形阶梯、行高一致，字体族首位一致（Consolas / Source Han Serif），仅回退候选增多。
 - **HTML 的字体改为按角色绑定**：样式表不再写 `'Microsoft YaHei', SimSun` 这类平台专有列表，改为 `var(--font-sans)` / `var(--font-mono)`，由 `lib/fonts` 按本机字体目录解析后注入 `:root`。原先靠四条字符串字面量替换，新增一处 `font-family` 就会悄悄退回 Windows 专有字体；角色只能绑定一次。与六月 HTML 比对：字号阶梯完全一致、正文多 1.2%（阅读指南与前言回来了）、行高多一档 1.23（代码块随正文行距，六月是 1.0）。
@@ -2298,7 +2298,7 @@
 - **EPUB 与六月版本的首次系统比对**：体积、正文文件数、字符数、CSS 字体栈/字号/行高、位图数量逐项量过——CSS 三组规则完全一致（字体栈、1.6/1.3/1.1/1/0.85/0.9em、行高 1.55/1.35），字符数差 −0.5%，两版均无位图（图例为 ASCII 文本）。唯一差异是章节切分：六月 13 个正文文件，当前 11 个，`ch008` 以图注为标题（记为 rf-46，待最小复现）。
 - **字体判定看头部、按脚本分栈**：`is_collection_file()` 读文件头 `ttcf` 判断集合，扩展名不再作为依据（`.otf` 也可能是集合、改名也不改变事实）；新增 `script_stack(latin, cjk)` 与 `DEFAULT_CJK`，拉丁候选在前、CJK 候选在后，由 CSS 逐字回退——一个列表同时服务两种文字必然牺牲其中一种的度量。新增 6 条用例覆盖头部判定与分栈顺序。
 - **版式参数收敛为 `lib/layout.py`**：页面尺寸、页边距、正文/代码字号、代码行高、版心宽度、纵向间距与统一乘数都在一个不可变对象里读取、强制类型、做范围校验；非法值保留默认值并逐项报告，不再让一个笔误变成一张解释不了的页数。间距一律相对 `em`，乘以 `spacing_scale`，所以标定只动一个旋钮；`Layout.apply(css)` 是唯一的样式替换入口。新增 10 条用例覆盖强制转换、越界回落、空值与间距换算。
-- **字体解析改为跨平台**：`lib/fonts.py` 不再依赖 fontconfig——按平台枚举字体目录（Windows 的 `%WINDIR%\Fonts` 与用户字体目录、macOS 的系统/用户目录、Linux 的常见目录），读每个文件的 name 表建家族索引（缓存在 `data/tmp/font-index.json`，按路径/大小/mtime 失效），`fc-list` 只作为目录扫描为空时的后备。判定统一为三条件：**存在 + 可嵌入（非 .ttc）+ 覆盖本书字符集**，满足者排前；`coverage()` 取家族所有字面的 cmap 并集，`audit/font_coverage.py` 复用它。换操作系统、换字体、换书、换源码都走同一套规则。
+- **字体解析改为跨平台**：`lib/fonts.py` 不再依赖 fontconfig——按平台枚举字体目录（Windows 的 `%WINDIR%\Fonts` 与用户字体目录、macOS 的系统/用户目录、Linux 的常见目录），读每个文件的 name 表建家族索引（缓存在 本地临时验证记录，按路径/大小/mtime 失效），`fc-list` 只作为目录扫描为空时的后备。判定统一为三条件：**存在 + 可嵌入（非 .ttc）+ 覆盖本书字符集**，满足者排前；`coverage()` 取家族所有字面的 cmap 并集，`audit/font_coverage.py` 复用它。换操作系统、换字体、换书、换源码都走同一套规则。
 - **纵向间距配置化并标定**：`p`/标题/列表/表格的间距改为 `layout_*_gap_em` + 单一乘数 `layout_spacing_scale`，相对单位保证跟随字号缩放；按 `pdf_metrics` 判据把乘数标到 **0.70**（0.85 → 876 页、0.70 → 862 页，参照 843 页）。标准版 **862 页 / 7.30 MB / 字符每页 1,851 / 大纲 623/623**，页数与字符/页偏差进入 ±3% 容差；行距 6.8pt 仍是唯一超差项。
 - **版式与字体的可配置/可测量件**：`lib/fonts.py` 按本机 fontconfig 解析字体并把 `.ttc`/缺失家族降到后备；
 `html_shell` 的页面尺寸、页边距、正文与代码字号、代码行高、版心宽度改由 `[toolchain] layout_*` 提供；
@@ -2397,7 +2397,7 @@ git 缺失退 127、git 非零即停、已存在不改、`--json`、无仓库退
 `tui --once status --book <无 book.toml 的目录>` 会抛 `ConfigError` 而不是「一条消息 + 退 2」。
 `structure.py` 84 → 85%（子检查失败、缺索引、坏 CSS 引用、围栏未闭合）。
 - **半分支优先（第 1 步续）：`ingest/chapters.py` 88 → 90%**：五条 CLI 路径用例——`--dry-run` 只报尺寸
-不落盘、`--force` 覆盖正文但先备份到 `data/tmp`、附录块只追加一次（第二次 `skip`）、
+不落盘、`--force` 覆盖正文但先备份到 本地临时验证记录、附录块只追加一次（第二次 `skip`）、
 状态文件损坏时退 2 并给消息、`--only` 不动其他章节。
 - **半分支优先（第 1 步续）：`manuscript/glossary.py` 85 → 94%**：三条用例补上草稿模式的跳过规则
 （图注、结构标记、编号项、代码式术语、标题缩写都不得进术语表，真正的术语必须进）、`--validate` 的
@@ -2448,7 +2448,7 @@ HTML 里逃出 `<pre>` 的图注串、`--figures` 开关、以及 JSON 两种列
 - **最后 10 处 `sys.exit(1)` 收口（rf-41 完成）**：`manuscript/glossary.py`、`manuscript/index.py`(2)、`manuscript/terms.py`、`render/to_pdf.py`(6) 的失败点全部改为抛 `ToolError`，消息与退出码同源；顺带把这几处直接 `open()` 的读取换成 `_fsutil.read_lines()`（缺文件时给的是同一套 `ToolError` 消息，而不是裸 `OSError`）。至此仓库里不再有「先打印再 `sys.exit(1)`」的失败路径。
 - **`render/to_epub.py` 的六个失败点统一走 `ToolError`**：缺 pandoc、`merge.py` 失败、缺合并稿、pandoc 退出码非零、pandoc 消失、没产出 EPUB——都从「先打印再 `sys.exit(1)`」改为一个带消息与退出码的异常，由入口统一转换，消息不再分两处维护。（rf-41）
 - **`audit/style_schema.py::validate`（100 行）按检查组拆开**：顶层键、图注预设、体量阈值、文风目标、规则与深度、模板、文件预算各一个 `_check_*` 助手，`validate` 只负责拼接。十二种被改坏的 style.json 上输出逐字节相同；≥60 行函数 27 → 26。（rf-40）
-- **单文件下限 77 → 78**：夹具补上 `data/tmpl/templates.toml`（新书脚手架会逐字复制它，此前夹具缺这一份，用例只能走到「读模板」之前），`core/scaffold.py` 77 → 98%——新增 10 条用例覆盖三种坏配置的具名拒绝、手稿目录不可读、脚手架产出的五份文档侧文件、二次执行不改已写文件、`set_source` 的仓库/目录/空值三种形态、`create_book` 与命令行入口两种收尾。最薄处变成 `audit/content_volume.py`（78.6%），下限随之抬到 78。
+- **单文件下限 77 → 78**：夹具补上 本地临时验证记录l/templates.toml`（新书脚手架会逐字复制它，此前夹具缺这一份，用例只能走到「读模板」之前），`core/scaffold.py` 77 → 98%——新增 10 条用例覆盖三种坏配置的具名拒绝、手稿目录不可读、脚手架产出的五份文档侧文件、二次执行不改已写文件、`set_source` 的仓库/目录/空值三种形态、`create_book` 与命令行入口两种收尾。最薄处变成 `audit/content_volume.py`（78.6%），下限随之抬到 78。
 - **导入期读配置的最后一批判改完**：`audit/source_refs.py`、`ingest/chapters.py`、`render/to_html.py`、`ingest/outline.py`、`audit/style_schema.py`、`audit/smart.py` 的路径与策略常量全部改为调用时解析（`_config` 门面 + `suffixes()`/`generation()`/`templates()`/`quality_policy()` 这类小函数；`source_refs` 的引用正则按后缀元组缓存）。一个进程换书后不再沿用上一本的路径。
   顺带修两处测试隔离：`_fixture.refresh_config` 现在也丢弃 `lib._baseline`/`_fsutil`/`_errors`（它们各自持有 `_config` 引用，不丢弃就会绑在上一本书上），新增的两组用例退出时恢复 `BOOK_ROOT` 与活动书。
 - **测试用例核查与整改**：`test_redundancy`（重复体、空断言、松散断言）、`test_network_isolation`/`test_isolation`（零出站）、`test_meta_taxonomy`（层标签与文件名）全绿；人工扫描后修四处：① 真跑 pandoc 的 EPUB 用例从 `tier:fast` 的 `test_render_script_branches.py` 移出，新建 `test_render_epub_pandoc.py`（`tier:slow`）——快档不得依赖 pandoc；② `test_healthy_fixture_passes` 改为 `test_the_fixture_reports_the_gaps_it_has`（夹具本就有缺口，名不副实）；③ `test_repeated_gate_runs_agree` 改为真的比对三次运行的退出码与结论，而不是三次断言同一个值；④ `test_missing_glossary_exits_cleanly` 改为 `test_a_missing_glossary_is_regenerated`（该用例断言的是重新生成）。

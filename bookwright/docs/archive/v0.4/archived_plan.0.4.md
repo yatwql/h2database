@@ -53,7 +53,7 @@
 （页数、正文字号、每页行数、字符每页、行距比）且 `verify_pdf` 仍绿；显式键覆盖档位、未知档位被上报、
 `compact` 的度量小于 `reading` 各有用例；`config_schema`/`check-docs` 绿。
 
-**事实位**：执行计划在 `docs/plan/layout-base/plan.md`；版式数据在 `lib/_defaults/`；读取与夹取规则在 `lib/layout.py`；
+**事实位**：执行计划在 `docs/archive/v0.6/layout-base/plan.md`；版式数据在 `lib/_defaults/`；读取与夹取规则在 `lib/layout.py`；
 解析顺序写在 `docs/manuals/how-to-config.md` 的版式表；分层规则见 `technical.md` §3.1。
 
 ### P2 — 下一阶段就绪（条件满足即开工）

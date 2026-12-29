@@ -15,12 +15,12 @@
 
 ## 当前读数
 
-临时书基准（`data/tmp/benchmarks/` 前缀 `plan123-r8-`，`metrics.quality` 与章长）：
+临时书基准（本地临时验证记录 前缀 `plan123-r8-`，`metrics.quality` 与章长）：
 
 | 语料 | 平均句长 | 超长行 | 术语最少/总计 | 质量 problems | 章数与章长 |
 | --- | --- | --- | --- | --- | --- |
 | boltdb | 32.9 | 0 | 6/40 | 0 | 5 章，344–470 |
-| C `data/tmp/c` | 29.5 | 0 | 6/14 | 0 | 2 章 |
+| C 本地临时验证记录 | 29.5 | 0 | 6/14 | 0 | 2 章 |
 | Rust toydb | 32.4 | 0 | 6/63 | 0 | 7 章，354–523 |
 | Python retype | 29.9 | 0 | 6/49 | 0 | 6 章，321–529 |
 | Go Prometheus | 33.6 | 0 | 6/637 | 0 | 64 章，291–855（均 412） |
@@ -40,4 +40,4 @@
 
 ## 事实位
 
-`docs/plan/book-readability/`；章节自动化实现 `ingest/back_glossary.py`、`lib/_prose_format.py`、`ingest/chapter_groups.py`、`core/longform_apply.py`。
+`docs/archive/v0.10/book-readability/`；章节自动化实现 `ingest/back_glossary.py`、`lib/_prose_format.py`、`ingest/chapter_groups.py`、`core/longform_apply.py`。

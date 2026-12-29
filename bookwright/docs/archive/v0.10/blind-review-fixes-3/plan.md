@@ -17,4 +17,4 @@
 
 ## 事实位
 
-`docs/plan/blind-review-fixes-3/`；实现见 `ingest/mechanism_dossier.py`、`lib/_llm_contract.py`、`ingest/languages/` 与 `src/test/`。
+`docs/archive/v0.10/blind-review-fixes-3/`；实现见 `ingest/mechanism_dossier.py`、`lib/_llm_contract.py`、`ingest/languages/` 与 `src/test/`。

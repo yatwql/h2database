@@ -21,4 +21,4 @@
 
 ## 事实位
 
-`docs/plan/consistency-gates/`；实现 `src/python/audit/{book_consistency,book_quality,book_score,book_proxy,paid_gate}.py`、`src/python/core/book_benchmark.py`、`src/python/lib/{_prose_rules,_llm_contract,_llm_replay}.py`。
+`docs/archive/v0.10/consistency-gates/`；实现 `src/python/audit/{book_consistency,book_quality,book_score,book_proxy,paid_gate}.py`、`src/python/core/book_benchmark.py`、`src/python/lib/{_prose_rules,_llm_contract,_llm_replay}.py`。

@@ -6,7 +6,7 @@
 
     audit/comprehension.py --json  ──►  判红元素清单
                                         │
-    LLM（scene: paragraph-draft）  ──►  data/tmp/llm/<章>/<段>.patch
+    LLM（scene: paragraph-draft）  ──►  本地临时验证记录<章>/<段>.patch
                                         │
     core/apply_proposal.py  ──►  契约 + 事实位 + 复测 ──► 落稿 / 拒绝
 

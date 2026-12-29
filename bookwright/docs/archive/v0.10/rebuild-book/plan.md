@@ -36,4 +36,4 @@
 
 ## 事实位
 
-`docs/plan/rebuild-book/`；实现见 `src/python/core/rebuild_book.py`、`src/python/core/scaffold.py`、`src/python/core/actions.py`、`src/python/app/cli.py`、`src/python/app/tui.py`、`src/python/app/web.py`、`src/python/core/menu.py`；测试见 `src/test/test_core_rebuild_book.py`。
+`docs/archive/v0.10/rebuild-book/`；实现见 `src/python/core/rebuild_book.py`、`src/python/core/scaffold.py`、`src/python/core/actions.py`、`src/python/app/cli.py`、`src/python/app/tui.py`、`src/python/app/web.py`、`src/python/core/menu.py`；测试见 `src/test/test_core_rebuild_book.py`。

@@ -18,4 +18,4 @@
 
 ## 事实位
 
-`docs/plan/blind-review-fixes/`；实现见 `src/python/ingest/`、`src/python/audit/` 与 `src/test/`。
+`docs/archive/v0.10/blind-review-fixes/`；实现见 `src/python/ingest/`、`src/python/audit/` 与 `src/test/`。

@@ -17,4 +17,4 @@
 
 ## 事实位
 
-`docs/plan/source-sync-refresh/`；入口 `src/python/core/actions.py`、`src/python/core/ingest_report.py`、`src/python/manuscript/excerpt.py`、`src/python/manuscript/figure_provenance.py`、`src/python/ingest/back_glossary.py`、`src/python/audit/{figure_facts,content_depth,source_refs}.py`。
+`docs/archive/v0.10/source-sync-refresh/`；入口 `src/python/core/actions.py`、`src/python/core/ingest_report.py`、`src/python/manuscript/excerpt.py`、`src/python/manuscript/figure_provenance.py`、`src/python/ingest/back_glossary.py`、`src/python/audit/{figure_facts,content_depth,source_refs}.py`。

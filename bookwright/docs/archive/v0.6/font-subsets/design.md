@@ -261,7 +261,7 @@ id 重编号把同一个字形判成两个），身份 = 这些字节的摘要�
 | 事项 | 归属 |
 | --- | --- |
 | 计划项编号、分档、验收 | `docs/managements/plan.md` |
-| 分阶段动作与回滚 | `docs/plan/font-subsets/plan.md` |
+| 分阶段动作与回滚 | `docs/archive/v0.6/font-subsets/plan.md` |
 | 分卷渲染与合并的挂钩点 | `docs/managements/technical.md` §4.4；代码在 `render/pdf_split.py` |
 | 新增阈值键与归属 | `docs/managements/technical.md` §3.2；值在 `data/config/base.json` |
 | 新增模块的依赖与登记 | `docs/managements/technical.md` §2.3（依赖矩阵）、`audit/script_contract.py`（库模块清单）、`docs/managements/folder.md` |

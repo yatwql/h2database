@@ -19,4 +19,4 @@
 
 ## 事实位
 
-`docs/plan/generic-book-pipeline/`；实现见 `src/python/ingest/`、`src/python/core/scaffold.py`、`src/python/audit/`、`src/python/lib/_defaults/`。
+`docs/archive/v0.10/generic-book-pipeline/`；实现见 `src/python/ingest/`、`src/python/core/scaffold.py`、`src/python/audit/`、`src/python/lib/_defaults/`。

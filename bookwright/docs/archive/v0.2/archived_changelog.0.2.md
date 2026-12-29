@@ -45,7 +45,7 @@
 逐项覆盖）与三档预设 `lib/_editorial.py`（manual / tutorial / hands-on），新增判据 `audit/editorial.py`
 量出每章的 学习目标 / 要点回顾 / 常见误区 / 表格密度，并按 `data/baselines/editorial.json` 棘轮判定：
 必选元素低于下限、或任一计数低于基线即失败。本书按 tutorial 档登记但三项尚未补齐，缺口已记录在基线里，
-补内容按 `docs/plan/editorial-profile/` 推进。
+补内容按 `docs/archive/v0.3/editorial-profile/` 推进。
 - **印刷版重新省页（plan-17 ③）**：纸面阅读度量与自适应解算改为配置驱动（`layout_print_chars_per_line`
   等），标准版 920 页、印刷版 935 → **829 页（−9.9%，目标 ≤874）**，`DENSITY`、`CODE_LEAD`、`TOC_LINKS` 全绿。
 - **章节文件篇幅比的计量范围**：`balance.py` 只量正文各章节文件，附录与前件在报告里列在 `scope.excluded_files`
@@ -71,7 +71,7 @@
   配置，路径由调用方传入。
 - **浏览器启动统一到 `lib/_browser.py`**：core 上限归零、`TMPDIR` 指向书内临时目录。此前一次渲染崩溃
   在仓库根目录留下 36 MB 的 `core.3077190`；现在 `.gitignore` 忽略 `core.*`，已有的那份移到
-  `books/data/tmp/`。Playwright 的 `launch()` 既不接受 `cwd` 也不接受 `preexec_fn`，所以只有环境变量与
+  `books/本地临时验证记录。Playwright 的 `launch()` 既不接受 `cwd` 也不接受 `preexec_fn`，所以只有环境变量与
   进程资源限制两条路（参数名写错曾让 `pdf_toc_links` 在 0.41 秒内失败）。
 - **PDF 的 Type3 归零**：练习类型 emoji 与圈号 ①–⑳ 没有可嵌入字体覆盖，浏览器只能描边
   （六月版标准 43、印刷 6,684 个 Type3 对象）。`merge.py` 在投递稿里把 emoji 换成

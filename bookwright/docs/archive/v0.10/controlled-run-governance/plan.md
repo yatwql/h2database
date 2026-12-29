@@ -16,7 +16,7 @@
 1. `book_benchmark`/`paid_gate` 的通用 `--chapter` 章作用域只允许目标章产生 LLM 调用，其余章节保持原稿或确定性快照；报告显式记录作用域与受影响文件。
 2. 预算闸门按 token/金额/调用次数设上限（配置/JSON，不写死书），超限拒绝；单次失败不自动重试；需要新授权时给出明确账目和失败原因。
 3. 批次脚本一条命令完成离线门禁→受控目标章运行→12/12 门禁检查→评审包生成→报告落盘；支持 `run-long` 后台运行与一次 status 收结论，不 sleep 轮询。
-4. 每次调用记录作用域、章节、token、金额、耗时、拒收草稿和门禁结果到 `data/tmp/` 报告；测试覆盖拒绝路径不触发付费调用。
+4. 每次调用记录作用域、章节、token、金额、耗时、拒收草稿和门禁结果到 本地临时验证记录 报告；测试覆盖拒绝路径不触发付费调用。
 
 ## 验收
 
@@ -30,4 +30,4 @@
 
 ## 事实位
 
-`docs/plan/controlled-run-governance/`、`src/python/core/book_benchmark.py`、`src/python/audit/paid_gate.py`、`src/python/core/controlled_run.py`、`src/python/core/run_long.py`、`docs/managements/testplan.md`、`data/tmp/benchmarks/`。
+`docs/archive/v0.10/controlled-run-governance/`、`src/python/core/book_benchmark.py`、`src/python/audit/paid_gate.py`、`src/python/core/controlled_run.py`、`src/python/core/run_long.py`、`docs/managements/testplan.md`、本地临时验证记录。

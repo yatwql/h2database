@@ -20,7 +20,7 @@
 
 ## 事实位
 
-`docs/plan/source-refs-compat/`。
+`docs/archive/v0.10/source-refs-compat/`。
 
 ## 证据
 

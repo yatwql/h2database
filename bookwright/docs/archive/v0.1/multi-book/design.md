@@ -45,7 +45,7 @@ books/
     data/manuscript/
     data/config/{base,style}.json
     data/language/zh.json
-    data/tmpl/templates.toml   # 默认取 shared/ 的那份，需要时才覆盖
+    本地临时验证记录l/templates.toml   # 默认取 shared/ 的那份，需要时才覆盖
     data/baselines/  data/state/
     dist/  logs/
   src/python/                # 工具链（B 阶段仍在仓内）
@@ -62,7 +62,7 @@ books/
 | 归书（按书隔离） | 归共享 |
 | --- | --- |
 | `data/book/`（身份、章节表、案例流水线） | `src/python/`（工具链） |
-| `data/manuscript/`、`dist/` | `data/tmpl/templates.toml`（可被本书覆盖） |
+| `data/manuscript/`、`dist/` | 本地临时验证记录l/templates.toml`（可被本书覆盖） |
 | `data/state/`、`data/baselines/`、`logs/` | `data/language/*.json` |
 | 版本目录 `state/<edition>/`、`baselines/<edition>/` | — |
 | `data/snapshots/`（本书用来比对的既往稿） | — |

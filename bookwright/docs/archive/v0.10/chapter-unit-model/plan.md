@@ -16,4 +16,4 @@
 同文件单元同章；函数/常量等小单元不单独成章；测试覆盖。
 
 ## 事实位
-`docs/plan/chapter-unit-model/`。
+`docs/archive/v0.10/chapter-unit-model/`。

@@ -17,7 +17,7 @@
 
 ## 3. 做法
 
-1. 在 `data/tmpl/book.toml` 增加 `[chapters.packages]` 的唯一性校验：
+1. 在 本地临时验证记录l/book.toml` 增加 `[chapters.packages]` 的唯一性校验：
    `plan_outline.py` 输出"包 → 主责章节"表，重复归属即报错。
 2. 重叠章节改为"视角章"：不重复描述包，只写该视角下的差异（性能/并发/演化），
    正文用 `详见第X章《…》` 跳转。

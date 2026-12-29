@@ -8,7 +8,7 @@
 
 ## 现状
 
-`core/book_benchmark.py` 对书根或源码树执行准备（脚手架/重建/模板同步/确定性或 LLM `analyze`）、现有门禁、`book_score`、`source_coverage`、`book_quality` 与长文报告采集，输出结构化 JSON；确定性模式显式 `--no-llm`，同输入两次 `metrics` 一致。人工评分维度、权重/阈值与双盲协议见 `docs/managements/benchmark-rubric.md`。语料快照只落 `data/tmp/bench-corpora/`，工具链不写书/仓专名。
+`core/book_benchmark.py` 对书根或源码树执行准备（脚手架/重建/模板同步/确定性或 LLM `analyze`）、现有门禁、`book_score`、`source_coverage`、`book_quality` 与长文报告采集，输出结构化 JSON；确定性模式显式 `--no-llm`，同输入两次 `metrics` 一致。人工评分维度、权重/阈值与双盲协议见 `docs/managements/benchmark-rubric.md`。语料快照只落 本地临时验证记录，工具链不写书/仓专名。
 
 ## 基准协议
 
@@ -18,12 +18,12 @@
 
 ## 当前读数
 
-活动书 `boltdb-source-code-analysis` 当前读数：自动门禁 12/12、`book_score` 100.0/100、覆盖 100%；第 3 章三评均值 84.2、中位 86.3；整书盲评 62.1/67.4（`plan-154` 整改中）；M1 固定语料 14 条目两次一致（`outcome=ok`）；固定清单已由 `plan-153` M5 扩为 14 条目（2 书、6 语言真实树与 6 语言确定性夹具），两次 `book_eval` 14/14 一致、`outcome=ok`（`data/tmp/plan153-m5-corpus/`）。
+活动书 `boltdb-source-code-analysis` 当前读数：自动门禁 12/12、`book_score` 100.0/100、覆盖 100%；第 3 章三评均值 84.2、中位 86.3；整书盲评 62.1/67.4（`plan-154` 整改中）；M1 固定语料 14 条目两次一致（`outcome=ok`）；固定清单已由 `plan-153` M5 扩为 14 条目（2 书、6 语言真实树与 6 语言确定性夹具），两次 `book_eval` 14/14 一致、`outcome=ok`（本地临时验证记录）。
 
 ## 当前语料
 
-- 活动书 `boltdb-source-code-analysis` 的确定性基准；`data/tmp/bench-corpora/` 与 `data/tmp/benchmarks/` 下的快照不入库。
-- 大型 Java 语料 `data/tmp/skywalking` 的压力读数（64 章、35,400 非空行、覆盖 100%、`book_score` 100）已登记，完整复验见 `plan-120`。
+- 活动书 `boltdb-source-code-analysis` 的确定性基准；本地快照与评估报告不入库。
+- 本地 SkyWalking 压力语料（不入库）的压力读数（64 章、35,400 非空行、覆盖 100%、`book_score` 100）已登记，完整复验见 `plan-120`。
 
 ## 当前缺口
 
@@ -31,7 +31,7 @@
 
 ## 验收
 
-评估协议与评分表可复跑、语料只落 `data/tmp/`；多语言报告可对比且重复实验读数稳定；机制事实/读者失败读数进入 `metrics.quality`；产物可直接被 `plan-153` M1 复跑并纳入固定语料清单。
+评估协议与评分表可复跑、语料只落本地不入库快照目录；多语言报告可对比且重复实验读数稳定；机制事实/读者失败读数进入 `metrics.quality`；产物可直接被 `plan-153` M1 复跑并纳入固定语料清单。
 
 ## 事实位
 

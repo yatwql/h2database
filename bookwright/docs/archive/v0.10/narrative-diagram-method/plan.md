@@ -14,4 +14,4 @@
 
 **前置**：无（参照表达与图例模式只作外部参照，不写进运行时；`plan-129` 的确定性修复已落地，其复跑/盲评节点暂停并被本计划的样张门槛接管）。
 
-**事实位**：`docs/plan/narrative-diagram-method/`。
+**事实位**：`docs/archive/v0.10/narrative-diagram-method/`。

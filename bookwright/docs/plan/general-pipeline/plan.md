@@ -18,11 +18,11 @@
 
 ### M1 评估底座与基线矩阵
 
-**现状**：M1 离线底座已落地：`core/book_eval.py` 按 `data/tmp/bench-corpora/eval-manifest.json` 两次确定性运行并输出 `data/tmp/eval/` 报告；固定语料 BoltDB 书 + Caddy 源码树两次一致（`outcome=ok`，language golden 通过，LLM 用量未变）。
+**现状**：M1 离线底座已落地：`core/book_eval.py` 按本地固定语料清单两次确定性运行并输出评估报告；固定语料 BoltDB 书 + Caddy 源码树两次一致（`outcome=ok`，language golden 通过，LLM 用量未变）。
 
 - 固定语料清单：现有 BoltDB 书、一个未针对性开发的新仓库、各语言黄金夹具。
 - 统一离线评估入口：同配置两次确定性跑分并比对 `metrics`、12/12 门禁、
-  `book_quality`/`book_consistency`/覆盖/成本读数，输出结构化报告到 `data/tmp/eval/`。
+  `book_quality`/`book_consistency`/覆盖/成本读数，输出结构化评估报告（本地不入库）。
 - 评审材料固定：同一评审包 sha256、同一 rubric、N 次独立评审保存原始分数与均值/方差。
 
 ### M2 单章达标（BoltDB 第 3 章）
@@ -46,11 +46,11 @@
 
 ### M5 多语言与多书稳定性
 
-**现状**：固定语料清单 `data/tmp/bench-corpora/eval-manifest.json` 已扩充为 14 条目（2 本既有书、Go/Python/Java/Rust/C/Kotlin 六语言真实树代表、六语言确定性夹具）；条目级 `generate` 区分夹具确定性分析与书/真实树只读脚手架（书条目只允许 `none`）；两次 `book_eval` 均 14/14 条目一致、`outcome=ok`、语言黄金夹具通过、LLM 用量未变，`books/` 保持零写入（2803 文件快照一致），证据见 `data/tmp/plan153-m5-corpus/`。
+**现状**：固定语料清单已扩充为 14 条目（2 本既有书、Go/Python/Java/Rust/C/Kotlin 六语言真实树代表、六语言确定性夹具）；条目级 `generate` 区分夹具确定性分析与书/真实树只读脚手架（书条目只允许 `none`）；两次 `book_eval` 均 14/14 条目一致、`outcome=ok`、语言黄金夹具通过、LLM 用量未变，`books/` 保持零写入（2803 文件快照一致），证据见 本地临时验证记录。多语言能力矩阵已登记到六个适配器的 `Capabilities` 并由测试按注册表核对（包/可见性/依赖/失败/不变量/调用/文档），结果纳入本 M5 语言矩阵，见 `docs/plan/adapter-matrix/plan.md` 与 本地临时验证记录。
 
 - 语言矩阵覆盖 Go/Python/Java/Rust/C/Kotlin 的夹具与真实树代表语料；
   多书隔离、章节规划、配置/模板同步与基线行为一致；已知边界列为明确产品限制。
-- 已知边界：C 混合工作树（`data/tmp/c` 含文档脚本）自动语言识别返回 Python，固定清单须显式 `language`；`.h`/`.kts` 次级后缀只在适配器识别、未进 `base.json` 主后缀表；真实树条目当前为脚手架稳定性评估而非全量 deterministic 基线；H2 多书基线仍有 `source_coverage` 缺口待单独归因。
+- 已知边界：C 混合工作树（含文档脚本）自动语言识别返回 Python，固定清单须显式 `language`；`.h`/`.kts` 次级后缀只在适配器识别、未进 `base.json` 主后缀表；真实树条目当前为脚手架稳定性评估而非全量 deterministic 基线；H2 多书基线仍有 `source_coverage` 缺口待单独归因。
 
 ## 动作
 
@@ -73,4 +73,4 @@
 
 ## 事实位
 
-`docs/plan/general-pipeline/`、`data/tmp/eval/`、`data/tmp/plan153-m3-review/`、`src/python/ingest/languages/`、`src/python/audit/`、`books/`。
+`docs/plan/general-pipeline/`、`src/python/ingest/languages/`、`src/python/audit/`、`books/`。

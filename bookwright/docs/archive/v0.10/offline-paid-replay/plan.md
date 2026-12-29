@@ -18,7 +18,7 @@
 
 ## 事实位
 
-`docs/plan/offline-paid-replay/`、`rf-444`、`rf-445`、`rf-446`、`rf-447`、`rf-448`。
+`docs/archive/v0.10/offline-paid-replay/`、`rf-444`、`rf-445`、`rf-446`、`rf-447`、`rf-448`。
 
 
 ## 后续依赖

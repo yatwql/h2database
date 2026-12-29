@@ -16,7 +16,7 @@
 
 - `--check`：与 `readability` 的读数一致，逐围栏列出错位行；
 - `--write`：按框顶边整框重排，只动空白，CJK 记 2 列；「格内文字比顶边宽」的围栏跳过并列出，
-  交给宽度批法（`docs/plan/ascii-boxes/design.md`）；
+  交给宽度批法（`docs/archive/v0.8/ascii-boxes/design.md`）；
 - `--chapter`：按章跑，用于重画之后的收尾；
 - 读数接成每文件棘轮：只许降，新图上涨即判红。
 

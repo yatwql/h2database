@@ -21,4 +21,4 @@
 
 ## 事实位
 
-`docs/plan/diagram-truth/`；实现 `src/python/ingest/{narrative_plan,narrative_figures,architecture,figureblocks}.py`、`src/python/audit/{book_consistency,book_quality}.py`。
+`docs/archive/v0.10/diagram-truth/`；实现 `src/python/ingest/{narrative_plan,narrative_figures,architecture,figureblocks}.py`、`src/python/audit/{book_consistency,book_quality}.py`。

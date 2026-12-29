@@ -10,7 +10,7 @@
 
 - **工具链通用能力**：缺口按包/单元/API/章节归属生成可操作清单与优先级，定位重复摘录、一致性缺口，支持整改前后全维度回归；不含任何具体书/仓专名。
 - **书域内容整改**：仅 `books/h2-source-code-analysis/manuscript/` 的内容补全/去重与经审阅的 `books/h2-source-code-analysis/baselines/` 记录；配置与门槛保持审慎，不静默放宽。
-- **来源事实**：源码与手稿基线对照见 `data/tmp/plan134/gaps.json`、`data/tmp/plan134/package-gaps.tsv`；整改前快照对比见 `data/tmp/plan128-regen/quality-comparison.md`。
+- **来源事实**：源码与手稿基线对照见 本地临时验证记录、本地临时验证记录；整改前快照对比见 本地临时验证记录。
 
 ## 缺口清单（当前 H2）
 

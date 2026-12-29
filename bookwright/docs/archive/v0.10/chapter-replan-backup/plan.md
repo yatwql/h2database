@@ -16,4 +16,4 @@
 重规划后存在旧 `book.toml` 备份；测试覆盖备份路径与 `--dry-run` 不写文件。
 
 ## 事实位
-`docs/plan/chapter-replan-backup/`。
+`docs/archive/v0.10/chapter-replan-backup/`。

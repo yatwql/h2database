@@ -15,7 +15,7 @@
 
 1. 扩展通用评审包生成（脚本不写书名）：单章包必须包含书末术语表、被本章明确引用的相关章节只读快照、书级地图/目录；或要求目标章不出现外部引用依赖。
 2. 在 `benchmark-rubric.md` 定义两级验收：单章诊断（快速迭代、必须基于同一协议）与整书最终验收（≥80 的唯一门槛）；记录单章诊断不替代整书盲评。
-3. 固定单章盲评输入清单、双评审流程、分数折算与缺陷记录模板；保留每次原始评审 artifact 路径（`data/tmp/`）。
+3. 固定单章盲评输入清单、双评审流程、分数折算与缺陷记录模板；保留每次原始评审 artifact 路径（本地临时验证记录）。
 4. 对单章结果做只读复核，区分测量偏差与真实内容缺陷，写回 `plan-135`/`plan-142` 的事实位。
 
 ## 验收
@@ -30,4 +30,4 @@
 
 ## 事实位
 
-`docs/plan/single-chapter-pilot-protocol/`、`docs/managements/benchmark-rubric.md`、`audit/review_packet.py`、`core/book_benchmark.py`、`data/tmp/`。
+`docs/archive/v0.10/single-chapter-pilot-protocol/`、`docs/managements/benchmark-rubric.md`、`audit/review_packet.py`、`core/book_benchmark.py`、本地临时验证记录。

@@ -21,4 +21,4 @@
 
 ## 事实位
 
-`docs/plan/mechanism-narrative/`；实现 `src/python/ingest/{mechanism_dossier,design_sections,reference_brief,narrative_plan,chapter_body}.py`、`src/python/core/longform_rounds.py`、`src/python/audit/{book_consistency,book_quality}.py`。
+`docs/archive/v0.10/mechanism-narrative/`；实现 `src/python/ingest/{mechanism_dossier,design_sections,reference_brief,narrative_plan,chapter_body}.py`、`src/python/core/longform_rounds.py`、`src/python/audit/{book_consistency,book_quality}.py`。

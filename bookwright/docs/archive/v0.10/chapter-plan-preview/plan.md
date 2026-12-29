@@ -16,4 +16,4 @@
 预览不修改 `book.toml`；预览/重规划入口在测试中可触发。
 
 ## 事实位
-`docs/plan/chapter-plan-preview/`。
+`docs/archive/v0.10/chapter-plan-preview/`。

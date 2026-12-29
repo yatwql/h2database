@@ -25,4 +25,4 @@
 
 ## 事实位
 
-`docs/plan/template-sync/`；实现见 `src/python/lib/_defaults/template-version.json`、`src/python/lib/_config_load.py`、`src/python/core/template_sync.py`、`src/python/core/scaffold.py`、`src/python/core/actions.py`、`src/python/app/cli.py`、`src/python/app/web.py`、`src/python/core/menu.py`；测试见 `src/test/test_core_template_sync.py`。
+`docs/archive/v0.10/template-sync/`；实现见 `src/python/lib/_defaults/template-version.json`、`src/python/lib/_config_load.py`、`src/python/core/template_sync.py`、`src/python/core/scaffold.py`、`src/python/core/actions.py`、`src/python/app/cli.py`、`src/python/app/web.py`、`src/python/core/menu.py`；测试见 `src/test/test_core_template_sync.py`。

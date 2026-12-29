@@ -17,4 +17,4 @@
 
 ## 事实位
 
-`docs/plan/blind-review-fixes-2/`；实现见 `ingest/`、`audit/book_consistency.py`、`lib/_llm_contract.py` 与 `src/test/`。
+`docs/archive/v0.10/blind-review-fixes-2/`；实现见 `ingest/`、`audit/book_consistency.py`、`lib/_llm_contract.py` 与 `src/test/`。

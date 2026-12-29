@@ -41,11 +41,11 @@
 
 **现状**：附录 B 的版本差异与第 7 章的 Statement/PreparedStatement 对照已改为 3 列表（试点完成），
 门禁与三个出口均已验证；其余候选（升级与回滚对照、附录 A 案例链路对照）仍是段落。
-**动作**：按 `docs/plan/tabular-comparisons/plan.md` 继续阶段 3：把剩余候选逐一表格化，每处独立提交，
+**动作**：按 `docs/archive/v0.3/tabular-comparisons/plan.md` 继续阶段 3：把剩余候选逐一表格化，每处独立提交，
 每次改动后跑全量门禁与一次 `deliver`/`print` 目视检查 EPUB 窄屏排布。
 **验收**：每处改写前后事实逐条对应、无新增断言；交付校验（PDF、EPUB 两侧）全绿；`content_depth`、
 `readability` 的结论与改动前一致（指标仍在区间内）；EPUB 窄屏下表格不溢出。
-**事实位**：设计与计划在 `docs/plan/tabular-comparisons/design.md` 与 `docs/plan/tabular-comparisons/plan.md`；
+**事实位**：设计与计划在 `docs/archive/v0.3/tabular-comparisons/design.md` 与 `docs/archive/v0.3/tabular-comparisons/plan.md`；
 表格体例在 `docs/manuals/how-to-write.md`，表格渲染与校验在 `render/to_html.py` 与交付校验两步。
 
 #### `plan-14` 编辑风格档（元素集合与密度）
@@ -53,24 +53,24 @@
 **现状**：优秀技术书的要素（学习目标、前置知识、要点回顾、常见误区、代码清单编号、术语中英对照、
 提示类区块、图表并重）只有四项被 `[sections]` 强制，其余靠自觉；本书实测提示类 2 条、代码标注 0 处、
 表格 3 处、学习目标 3/14 章。
-**动作**：按 `docs/plan/editorial-profile/plan.md` 分阶段推进；阶段 1 已落地——`data/book/editing.toml`
+**动作**：按 `docs/archive/v0.3/editorial-profile/plan.md` 分阶段推进；阶段 1 已落地——`data/book/editing.toml`
 声明风格档与逐项覆盖，三档预设写在 `lib/_editorial.py`，`audit/editorial.py` 量出学习目标、要点回顾、
 常见误区、表格密度四项并按基线棘轮判定。阶段 2 已起步：八处「本章小结」条目化、`key_points` 打开；
 剩余是学习目标与常见误区两项内容。
 **验收**：每个元素都有能红的判据；本书三档判据全绿；换档只改配置即可通过。
 
-**事实位**：设计与计划在 `docs/plan/editorial-profile/design.md` 与 `docs/plan/editorial-profile/plan.md`；
+**事实位**：设计与计划在 `docs/archive/v0.3/editorial-profile/design.md` 与 `docs/archive/v0.3/editorial-profile/plan.md`；
 段落契约在 `data/book/book.toml [sections]`，标签词表在 `data/language/`，判据实现进 `src/python/audit/`。
 
 #### `plan-16` LLM 契约起草与自评审
 
 **现状**：LLM 只起草导读与小节小结，输入是包摘要，输出没有任何可核验约束，写多了风险就大。
-**动作**：按 `docs/plan/llm-contract-drafting/plan.md` 分阶段推进；阶段 1 已落地——`data/book/llm-tasks.toml`
+**动作**：按 `docs/archive/v0.3/llm-contract-drafting/plan.md` 分阶段推进；阶段 1 已落地——`data/book/llm-tasks.toml`
 声明每个任务的长度与取数规则，`lib/_llm_contract.py` 校验并把每次调用（含被拒）写进
 `data/state/llm-ledger.jsonl`（prompt/响应摘要 + 模型 + 配置指纹），违约草稿回退到确定性文本。
 **验收**：模型不得引入事实块之外的数字、不得增删标注编号；每个任务产出全部过判据；人工抽查无编造。
 
-**事实位**：设计与计划在 `docs/plan/llm-contract-drafting/design.md` 与 `docs/plan/llm-contract-drafting/plan.md`；
+**事实位**：设计与计划在 `docs/archive/v0.3/llm-contract-drafting/design.md` 与 `docs/archive/v0.3/llm-contract-drafting/plan.md`；
 调用面在 `src/python/ingest/chapters.py`，provider 配置在 `data/config/`。
 
 #### `plan-18` 快照身份（换书、换源树之后仍可安全比对）
@@ -80,12 +80,12 @@
 `diff A B` 先比身份：不同书或不同源树默认拒绝，`--cross` 才放行并声明「不是退化」；旧平铺目录只读兼容并显示为 `legacy`。
 同一次改动里把原来 `data/baselines/` 下的快照体积账本并入 manifest（`lib/_snapshot.py` 成为唯一读取方，
 `snapshot.py baseline` 与那份 json 一并删除）。
-**动作**：按 `docs/plan/snapshot-identity/plan.md` 推进阶段 2：`snapshot.py adopt` 给旧快照补身份并归位；
+**动作**：按 `docs/archive/v0.3/snapshot-identity/plan.md` 推进阶段 2：`snapshot.py adopt` 给旧快照补身份并归位；
 `diff --cross` 输出固定的身份差异摘要；`list --book/--source` 过滤。
 **验收**：同日两本书的快照互不覆盖；`list` 一眼可辨书与源版本；跨书 `diff` 返回 2 并提示 `--cross`；
 旧快照补身份后能与新快照正常比对；体积门禁从 manifest 取数，`data/baselines/` 不再有快照副本。
 
-**事实位**：设计与计划在 `docs/plan/snapshot-identity/design.md` 与 `docs/plan/snapshot-identity/plan.md`；
+**事实位**：设计与计划在 `docs/archive/v0.3/snapshot-identity/design.md` 与 `docs/archive/v0.3/snapshot-identity/plan.md`；
 读取方 `src/python/lib/_snapshot.py`，写入与命令 `src/python/manuscript/snapshot.py`，
 体积门禁 `src/python/audit/content_volume.py`，目录归属见 `docs/managements/folder.md`。
 
@@ -93,11 +93,11 @@
 
 **现状**：两个阶段均已落地——`data/baselines/` 十个文件统一为门禁命名 + 统一信封
 （`schema/gate/kind/keyed_by`），`base.json` 与 `lib/_defaults/base.json` 同步声明，旧名回退已删除。
-**动作**：按 `docs/plan/baselines-unify/plan.md` 完成阶段 1（信封、命名、键形态、源版本提示）与阶段 2
+**动作**：按 `docs/archive/v0.2/baselines-unify/plan.md` 完成阶段 1（信封、命名、键形态、源版本提示）与阶段 2
 （移除 `_baseline.LEGACY`/`legacy_path`，清单命令把旧文件名列为待重记项）。
 **验收**：迁移前后每个文件条数一致；`make.py check --keep-going`、`test`、`cover` 全绿；
 `manuscript/baselines.py --check` 零告警。
-**事实位**：设计与计划在 `docs/plan/baselines-unify/`；写入方 `lib/_baseline.py`，清单命令
+**事实位**：设计与计划在 `docs/archive/v0.2/baselines-unify/`；写入方 `lib/_baseline.py`，清单命令
 `manuscript/baselines.py`，迁移记录见 `changelog.md` 0.2-dev 段。
 
 ### P3 — 预期实施，有空时安排
@@ -131,11 +131,11 @@ chapters.py`，填好 `book.toml [chapters.packages]` 后跑 `make.py check`。
 
 **现状**：`source_refs` 只校验已写出的坐标是否过期，不检查强断言是否有依据；分析器只抽包/类型/
 API/依赖/坐标，失败路径、不变量、调用链没有产出。
-**动作**：按 `docs/plan/evidence-and-claims/plan.md` 分阶段推进（claims 判据 → `failure`/`invariants`
+**动作**：按 `docs/archive/v0.3/evidence-and-claims/plan.md` 分阶段推进（claims 判据 → `failure`/`invariants`
 块 → `paths` 块）；句式词表进语言包，抽取按语言适配器实现。
 **验收**：claims 判据能红且本书基线可复现；两块新事实块能在正文被引用；路径首尾坐标可解析，断链处显式标注。
 
-**事实位**：设计与计划在 `docs/plan/evidence-and-claims/design.md` 与 `docs/plan/evidence-and-claims/plan.md`；
+**事实位**：设计与计划在 `docs/archive/v0.3/evidence-and-claims/design.md` 与 `docs/archive/v0.3/evidence-and-claims/plan.md`；
 事实块机制在 `src/python/ingest/factblocks.py`，坐标解析在 `src/python/audit/source_refs.py`。
 
 ### P4 — 先决门槛未过，暂缓
@@ -162,7 +162,7 @@ API/依赖/坐标，失败路径、不变量、调用链没有产出。
 
 | 迭代目录 | 结论出处 |
 | --- | --- |
-| `docs/plan/book-quality-closeout/` | 四项（存量基线、拆章、印刷密度、引用与索引下限）见 `changelog.md` 0.2-dev 段 |
+| `docs/archive/v0.2/book-quality-closeout/` | 四项（存量基线、拆章、印刷密度、引用与索引下限）见 `changelog.md` 0.2-dev 段 |
 
 其余已完成的迭代已随 `docs/archive/v0.1/` 归档。
 
