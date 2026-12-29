@@ -165,7 +165,7 @@
     },
     "tests": {
       "limit": 1200,
-      "warn": 900
+      "warn": 1000
     },
     "docs": {
       "limit": 1200,
