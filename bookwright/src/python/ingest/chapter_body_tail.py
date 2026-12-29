@@ -207,10 +207,6 @@ def _summary_sections(
     detail_bits: list[str] = []
     if mechanism_name:
         detail_bits.append(f"主机制 `{mechanism_name}` 的入口、主干与落点见关键流程节")
-    invariants = [row for row in (evidence.get("invariants") or []) if isinstance(row, dict)]
-    failures = [row for row in (evidence.get("failures") or []) if isinstance(row, dict)]
-    if invariants or failures:
-        detail_bits.append(f"记录不变量 {len(invariants)} 条、失败入口 {len(failures)} 条")
     L += [
         f"## {cn}.{cn_summary} 本章小结",
         "",
