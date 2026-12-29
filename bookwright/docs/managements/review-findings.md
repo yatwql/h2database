@@ -3,7 +3,7 @@
 > 软件：bookwright — 源码分析成书工具 v0.10-dev
 > 版本：v0.10-dev
 > 定位：**问题台账**——当前在办缺陷与已修复记录；不记设计决策（看 `technical.md`），不复述变更清单（看 `changelog.md`）。
-> **编号源**：`rf-next = 513`（新增问题提出后取此编号，写入后更新为 +1；已用最大 rf-512，递增保证唯一，归档不回收。编号与 `plan.md` 的 `plan-N` 是两套，互不占用）
+> **编号源**：`rf-next = 514`（新增问题提出后取此编号，写入后更新为 +1；已用最大 rf-513，递增保证唯一，归档不回收。编号与 `plan.md` 的 `plan-N` 是两套，互不占用）
 
 **状态词只有四个**：`待处理`（未开工；含 H1/H2/H3 分档与文件膨胀登记）、`进行中`（已有一部分落地，余下仍开放）、`已修复`（当前版本）、`归档`（`docs/archive/` 下的历史台账）。`已修复` 表按修复先后追加到表尾，不重排、不插行。
 
@@ -24,7 +24,7 @@
 
 | # | 问题 | 修复方向 | 依据 | 状态 |
 | --- | --- | --- | --- | --- |
-| rf-476 | 第 3 章当前基线 76.5（目标 ≥80，未达）：系统地图/图 3-1 与图 3-2 信息重叠且缺依赖边；§3.5.2 事实表可读性差；Commit 主路径跨多节复述；§3.2.2/§3.4.2 纯指针占位；图 3-3 条件调用混入主干；§3.5.1 行为流水账/注释截断；TxStats 仅 Sub 有叙事 | 按 `plan-153` M1 先交付离线评估底座与基线对照，再按 `plan-152`/`plan-135` 单一根因类别整改（图/表结构、跨节单源去重、入口叙事均衡、注释截断与事实契约）；每轮离线 diff/回归通过后才允许一次受控付费重建，三评均值/中位 ≥80 且无维度 <2，均分不升或回退立即回滚；完成后由 `plan-148` 复评 | `data/tmp/rf476-baseline/README.md`、`data/tmp/rf476-baseline/` | 进行中（离线已修图 3-1 单包多文件地图与重复指针/模板残句，replay3 离线门槛通过；recheck79 受控运行 19 次调用/0.418 元/12 门禁，三评 71.6/77.9/77.9 均值 75.8 中位 77.9，未达 ≥80，已恢复 recheck60 最佳基线） |
+| rf-476 | 第 3 章当前基线 76.5（目标 ≥80，未达）：系统地图/图 3-1 与图 3-2 信息重叠且缺依赖边；§3.5.2 事实表可读性差；Commit 主路径跨多节复述；§3.2.2/§3.4.2 纯指针占位；图 3-3 条件调用混入主干；§3.5.1 行为流水账/注释截断；TxStats 仅 Sub 有叙事 | 按 `plan-153` M1 先交付离线评估底座与基线对照，再按 `plan-152`/`plan-135` 单一根因类别整改（图/表结构、跨节单源去重、入口叙事均衡、注释截断与事实契约）；每轮离线 diff/回归通过后才允许一次受控付费重建，三评均值/中位 ≥80 且无维度 <2，均分不升或回退立即回滚；完成后由 `plan-148` 复评 | `data/tmp/rf476-baseline/README.md`、`data/tmp/rf476-baseline/` | 进行中（离线已修图 3-1 单包多文件地图与重复指针/模板残句，replay3 离线门槛通过；recheck80 受控运行 19 次调用/0.436 元/12 门禁，三评 77.9/76.8/87.4 均值 80.7 中位 77.9（目前最高；中位未达 ≥80），保留候选） |
 
 ### H3 — 持续监控：兼容残留
 
@@ -58,6 +58,7 @@
 | rf-510 | rf-476 离线回放2 中生成器重复输出同一指针句（`原文见 §3.2.1 与 §3.8.6`）及模板残句（`完整见下表`/`原文见 §`），book_quality 失败导致离线门槛未过 | 风险/权衡要点分别指向不同事实表并改写模板句，机制表指引只保留一条带坐标句；补回归测试 | `src/python/ingest/design_bullets.py`、`design_fallbacks.py`、`reference_brief.py`、`src/test/test_ingest_longform_rationale.py`、`src/test/test_ingest_mechanism_facts_edges.py` | 已修复：replay3 book_quality exit=0、book_proxy passed=true、12/12 门禁与 book_consistency 通过 |
 | rf-511 | 长句切分把标签前缀后的条件/承接从句在逗号处切成了独立句（`失效后果：若…之前。锁…`、`…数据页。留下…`、`…对应字段。diff …`） | 句切分识别标签后的条件起句与承接动词短语，不在其前切分；补三类回归 | `src/python/lib/_prose_format.py`、`src/test/test_lib_prose_format.py` | 已修复：`test_lib_prose_format` 20 项通过 |
 | rf-512 | §3.5.1 写「公开入口行为 18 个」但未说明被跳过的核心入口 `Tx.Commit`，与全章 `Tx` 19 个公开入口口径不一致 | `entry_behavior_paragraph` 引导句显式注明核心入口与总数；补回归 | `src/python/ingest/design_behavior.py`、`src/test/test_ingest_chapters_figures_surface.py` | 已修复：公开入口计数回归与 65 项相关测试通过 |
+| rf-513 | 设计取舍摘要把失败入口坐标误标为「失效后果」（§3.4.2 将 assert/panic 坐标写成失效后果），与正文语义撞名 | 将该摘要的失败条目改标「失败入口」，补回归 | `src/python/ingest/design_bullets.py`、`src/test/test_ingest_chapters_figures_surface.py` | 已修复：标签回归与相关 30 项测试通过 |
 
 ## 归档
 - [`archived_review-findings.0.1.md`](../archive/v0.1/archived_review-findings.0.1.md) — 0.1
