@@ -191,6 +191,10 @@ def main(argv: list[str] | None = None) -> int:
     # The session ledger and every child process follow the selected book, not
     # whichever book happened to be active when the process imported `_config`.
     os.environ["BOOK_ROOT"] = book
+    for key in ("BOOK_BUDGET_FILE", "BOOK_RUN_LEDGER"):
+        value = os.environ.get(key)
+        if value and not os.path.isabs(value):
+            os.environ[key] = os.path.abspath(value)
     selection = {"book": book, "edition": args.edition}
     try:
         selected = _config.Config(book, args.edition or None)
