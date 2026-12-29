@@ -56,6 +56,38 @@ def choose_book(tree: str | None = None) -> int:
             return 2
 
 
+def ensure_book() -> int:
+    """Bind the session to one book; list choices when several need a decision.
+
+    A single book or remembered one starts directly. Only a real terminal gets the
+    picker; a pipe or CI run gets the list and status 2 instead of waiting for a key.
+    """
+    from core import book_choice
+    from lib import _config
+
+    try:
+        _config.current()
+        return 0
+    except _config.ConfigError:
+        pass
+    entries = book_choice.entries()
+    if not entries:
+        print("error: 书库中没有书", file=sys.stderr)
+        return 2
+    if len(entries) == 1:
+        chosen = entries[0]["root"]
+        os.environ["BOOK_ROOT"] = chosen
+        book_choice.remember(chosen)
+        _config.reset(_config.Config(chosen))
+        return 0
+    if sys.stdin.isatty() and sys.stdout.isatty():
+        return choose_book()
+    print("error: 有多本书，用 --book <目录名或路径> 选择：", file=sys.stderr)
+    for entry in entries:
+        print(f"  - {entry['title']}  ({entry['name']})", file=sys.stderr)
+    return 2
+
+
 def main(argv: list[str] | None = None) -> int:
     return choose_book()
 

@@ -4,28 +4,10 @@
 Modelled on investor-review's test-runner: the runner owns the orchestration,
 the shell wrappers only forward, and every run leaves a report behind.
 
-The tiers are the toolchain's own: which tests run, which gates run, and what a tier is
-called never depend on the book being built. A tier reads the active book's config the
-way every other module does, and nothing here names one.
+Tiers never depend on one book; they read the active config like every module.
 
-  python check_runner.py --mode docs        # documentation/ manuscript only
-  python check_runner.py --mode code        # toolchain source only
-  python check_runner.py --mode tests       # test sources only
-  python check_runner.py --mode quick       # local edit: only what the diff can break
-  python check_runner.py --mode p0          # commit gate  (ruff, fast gates, unit suite)
-  python check_runner.py --mode p1          # merge gate   (every gate, unit suite)
-  python check_runner.py --mode p2          # release gate (p1 + slow suite + deliver)
-  python check_runner.py --mode p0 --json   # machine readable summary
-
-Reports land in bookwright/logs/, one pair per mode per day:
-check-<mode>-<YYYYMMDD>.log is the day's journal (every run appended, each with a
-header) and check-<mode>-<YYYYMMDD>.jsonl holds one summary line per run. A second
-granularity per-run file turned a working day into a pile of fragments, and the run
-someone wants to look at is never the newest one. Writing and reading that record —
-the journal, the timing history, the re-run guard — is `check_record`'s job; this
-file decides what to run.
-
-Exit codes: 0 pass, 1 a step failed, 2 usage/environment error.
+Reports land in bookwright/logs/, one pair per mode per day; `check_record` owns the
+journal, timing history and re-run guard. Exit codes: 0 pass, 1 step failed, 2 usage.
 """
 
 from __future__ import annotations
@@ -54,15 +36,10 @@ PY_ROOT = os.path.dirname(os.path.abspath(__file__))
 
 
 def book_root() -> str:
-    """Active book root, resolved per call (see make.book_root)."""
     return _config.current().root
 
 
 def repo_relative(path: str) -> str:
-    """`path` relative to the checkout, or itself when the two share no drive.
-
-    Windows raises `ValueError` across drives; every caller only wants a readable name.
-    """
     try:
         return os.path.relpath(path, repo_root()).replace(os.sep, "/")
     except ValueError:
@@ -74,19 +51,12 @@ def src_rel() -> str:
 
 
 def test_rel() -> str:
-    # The suite belongs to the toolchain tree, not to the book it happens to serve.
     return repo_relative(os.path.join(_config.TOOLCHAIN_ROOT, "src", "test"))
 
 
-# This script only ever runs verification, so its log directory is decided before the
-# logger is first built: otherwise the handler opens the production run log at import
-# and creates it (empty) even though every line goes to the gate directory afterwards.
+# Log directory is decided before the logger is built so verification never writes
+# the production run log; `--timeout` bounds one verification step.
 LOG = _log.get_logger("check")
-
-# One step's allowance in this runner. It is the outermost of three layers and sits
-# above the toolchain's own budgets (`[toolchain] step_timeout_s` for a gate and
-# `test_timeout_s` for the suite, read by `make.py`): this number bounds a verification
-# step, that one bounds the work inside a step. `--timeout` moves it for one run.
 DEFAULT_STEP_TIMEOUT_S = 1800.0
 
 # Fast tier: the structural gates that never depend on prose or artifacts.
