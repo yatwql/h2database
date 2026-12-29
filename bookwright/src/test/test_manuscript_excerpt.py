@@ -365,6 +365,44 @@ class RepairRetargetTest(FixtureCase):
         self.assertEqual(self.read(path), before)
         self.assertIn("shown lines are not in the file", out.getvalue())
 
+    def test_an_elided_excerpt_matches_source_lines_that_carry_comments(self):
+        """A trailing source comment is not a different line; nor is a comment row."""
+        self.source(
+            "class Store {\n"
+            "    int size;  // cached size\n"
+            "    // count keeps the entries\n"
+            "    int count;  // number of entries\n"
+            "}\n"
+        )
+        path = self.manuscript(
+            "// Store.java:1-5",
+            ["class Store {", "    int size;", "// ...", "}"],
+        )
+        self.assertEqual(self.tool.check(path), [])
+        self.assertEqual(self.tool.repair(path), (0, 0))
+
+    def test_a_retarget_matches_source_lines_that_carry_trailing_comments(self):
+        self.source(
+            "class Store {\n"
+            "    int size;  // cached size\n"
+            "    void run() {\n"
+            "        size++;  // bump\n"
+            "    }\n"
+            "}\n"
+        )
+        path = self.manuscript(
+            "// Store.java:1-5",
+            ["class Store {", "    void run() {", "        size++;", "    }"],
+        )
+        self.assertEqual(self.tool.repair(path), (1, 0))
+        self.assertIn("// Store.java:1-5", self.read(path))
+        self.assertEqual(self.tool.check(path), [])
+
+    def test_a_short_head_matches_a_source_line_that_carries_a_trailing_comment(self):
+        self.source("class Store {\n    int size;  // cached size\n}\n")
+        path = self.manuscript("// Store.java:2", ["    int size;"])
+        self.assertEqual(self.tool.check(path), [])
+
 
 class SuffixLangTest(unittest.TestCase):
     """The fence language follows the book's declared suffix map, not a builtin table."""
