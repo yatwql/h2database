@@ -83,4 +83,4 @@
 - A1/A2：单元名册同源、路径记录/可解析/保留三数同源已落地并有回归；
 - B1/B2/B3：入口条件实际动作、错误清理句真实 error-return 过滤、字段类型/注释职责与注释对比句收敛已落地；
 - D1：`book_consistency` 补齐未替换占位符、空壳小节、重复表判据与回归；D2 的整书评审包输入清单沿用 `review_packet` 的逐文件 sha256 manifest；
-- BoltDB 隔离副本（`data/tmp/plan154-replay/`）回放：`book_consistency` 全绿；`book_quality` 剩余 9 处均位于刷新生成块外的旧手稿正文（5 处 `x.4` 静态 H3 编号缺口 + 4 处旧“调用关联”句），已确认非当前生成器输出，待整书重生成/正文重写阶段替换。
+- BoltDB 隔离副本（`data/tmp/plan154-replay/`）回放：`analyze` 刷新 6 章事实块后，`book_consistency` 全绿；清理刷新块外的 9 处旧手稿残留（5 处 `x.4` 静态 H3 编号缺口 + 4 处旧“调用关联”句，均非当前生成器输出）后 `book_quality` 全部达标。
