@@ -240,6 +240,20 @@ def _path_unit_for_method(info, units, method):
     return None, "", 0
 
 
+def _demand_unit(units, method):
+    return next(
+        (
+            i
+            for i in units
+            if i.get("name") == method
+            or method in (i.get("api") or [])
+            or method in (i.get("api_lines") or {})
+            or method in (i.get("method_lines") or {})
+        ),
+        None,
+    )
+
+
 def _backfill_demand_targets(pkgs_sorted, demand, candidates, selected_files=None) -> None:
     demand = write_checks.core_method_demand(
         {str(pkg): info for pkg, info in pkgs_sorted if isinstance(info, dict)}
@@ -262,17 +276,7 @@ def _backfill_demand_targets(pkgs_sorted, demand, candidates, selected_files=Non
         for method in demand:
             if any(row["method"] == method for row in candidates.values()):
                 continue
-            unit = next(
-                (
-                    i
-                    for i in units
-                    if i.get("name") == method
-                    or method in (i.get("api") or [])
-                    or method in (i.get("api_lines") or {})
-                    or method in (i.get("method_lines") or {})
-                ),
-                None,
-            )
+            unit = _demand_unit(units, method)
             entry_rel, entry_line = "", 0
             if unit is None:
                 unit, entry_rel, entry_line = _path_unit_for_method(info, units, method)

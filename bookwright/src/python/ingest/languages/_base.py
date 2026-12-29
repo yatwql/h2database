@@ -385,11 +385,73 @@ def _internal_dependencies(module: Module, package_view: dict) -> set[str]:
     }
 
 
+# The capability matrix vocabulary: every adapter declares one row over these
+# seven dimensions, and the matrix tests check each declaration against what the
+# adapter's fixtures actually produce.
+CAPABILITY_PACKAGE_STYLES = ("declared", "directory")
+CAPABILITY_VISIBILITY_STYLES = ("modifier", "naming", "header")
+CAPABILITY_DEPENDENCY_STYLES = ("imports", "use", "includes")
+CAPABILITY_DOC_SCOPES = ("module", "unit")
+
+
+@dataclass(frozen=True)
+class Capabilities:
+    """What one adapter extracts, one field per capability dimension.
+
+    `package` names where package keys come from (a declaration or the directory
+    layout); `visibility` names how public surface is decided; `dependencies`
+    names the declaration syntax turned into depends_on; `failures` and
+    `invariants` list the shared fact modes/kinds the adapter can emit; `calls`
+    says whether resolved call paths are extracted; `docs` lists the scopes
+    (module/unit) whose summaries the adapter fills.
+    """
+
+    package: str
+    visibility: str
+    dependencies: str
+    failures: tuple[str, ...] = ()
+    invariants: tuple[str, ...] = ()
+    calls: bool = False
+    docs: tuple[str, ...] = ()
+
+    def __post_init__(self) -> None:
+        for value, allowed, label in (
+            (self.package, CAPABILITY_PACKAGE_STYLES, "package"),
+            (self.visibility, CAPABILITY_VISIBILITY_STYLES, "visibility"),
+            (self.dependencies, CAPABILITY_DEPENDENCY_STYLES, "dependencies"),
+        ):
+            if value not in allowed:
+                raise ValueError(f"unknown capability {label}: {value!r}")
+        unknown_modes = set(self.failures) - set(_syntax.FAILURE_MODES)
+        if unknown_modes:
+            raise ValueError(f"unknown failure modes in capabilities: {sorted(unknown_modes)}")
+        unknown_kinds = set(self.invariants) - set(_syntax.INVARIANT_KINDS)
+        if unknown_kinds:
+            raise ValueError(f"unknown invariant kinds in capabilities: {sorted(unknown_kinds)}")
+        unknown_scopes = set(self.docs) - set(CAPABILITY_DOC_SCOPES)
+        if unknown_scopes:
+            raise ValueError(f"unknown doc scopes in capabilities: {sorted(unknown_scopes)}")
+
+    def as_dict(self) -> dict:
+        return {
+            "package": self.package,
+            "visibility": self.visibility,
+            "dependencies": self.dependencies,
+            "failures": list(self.failures),
+            "invariants": list(self.invariants),
+            "calls": self.calls,
+            "docs": list(self.docs),
+        }
+
+
 class Analyzer:
     """Base analyzer: subclasses implement the language-specific hooks."""
 
     name = "base"
     suffixes: tuple[str, ...] = ()
+    # One declared capability row per adapter; None means the adapter has not been
+    # registered in the matrix and the capability tests fail on it.
+    capabilities: Capabilities | None = None
     # The words a comment scan matches to decide it states a rule, when the language
     # extracts comment invariants. The inventory carries them so the block that prints the
     # rows can say what they were selected by: a keyword filter is not a complete list of

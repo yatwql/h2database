@@ -21,7 +21,7 @@ import bisect
 import os
 import re
 
-from ingest.languages._base import Analyzer, Module, Unit
+from ingest.languages._base import Analyzer, Capabilities, Module, Unit
 from ingest.languages._syntax import (
     INVARIANT_WORDS,
     LexicalSpec,
@@ -155,8 +155,23 @@ def _function_definitions(code: str) -> list[tuple[str, int, bool, int, int, int
     return results
 
 
-CALL_RE = re.compile(r"(?<![.\w>])([A-Za-z_]\w*)\s*\(")
+CALL_RE = re.compile(r"(?<![.\w])([A-Za-z_]\w*)\s*\(")
 EXTRA_CONTROL_WORDS = CONTROL_WORDS | {"defined", "_Static_assert", "offsetof", "assert"}
+
+
+def _member_call(code: str, offset: int) -> bool:
+    """Whether the identifier at ``offset`` follows `.` or `->` (possibly spaced)."""
+    index = offset - 1
+    while index >= 0 and code[index].isspace():
+        index -= 1
+    if index >= 0 and code[index] == ".":
+        return True
+    if index >= 0 and code[index] == ">":
+        index -= 1
+        while index >= 0 and code[index].isspace():
+            index -= 1
+        return index >= 0 and code[index] == "-"
+    return False
 
 
 def _function_calls(code: str, rel: str) -> list[dict]:
@@ -173,6 +188,8 @@ def _function_calls(code: str, rel: str) -> list[dict]:
         for match in CALL_RE.finditer(clean, body_open, body_end):
             callee = match.group(1)
             if callee in EXTRA_CONTROL_WORDS or callee in macros or callee == name:
+                continue
+            if _member_call(clean, match.start(1)):
                 continue
             lineno = bisect.bisect_right(starts, match.start())
             key = (name, lineno, callee)
@@ -324,6 +341,15 @@ class CAnalyzer(Analyzer):
     suffixes = (".c", ".h")
     invariant_words = INVARIANT_WORDS
     lexical_spec = C_SPEC
+    capabilities = Capabilities(
+        package="directory",
+        visibility="header",
+        dependencies="includes",
+        failures=("error",),
+        invariants=("assert", "comment"),
+        calls=True,
+        docs=("module", "unit"),
+    )
 
     def header_surface(self, root: str) -> dict[str, tuple[set[str], dict[str, int]]]:
         """Per package: the names its headers declare, and their prototype lines.

@@ -6,7 +6,7 @@ from __future__ import annotations
 import os
 import re
 
-from ingest.languages._base import Analyzer, Module, Unit
+from ingest.languages._base import Analyzer, Capabilities, Module, Unit
 from ingest.languages._syntax import (
     INVARIANT_WORDS,
     DocSummarySpec,
@@ -142,6 +142,15 @@ class JavaAnalyzer(Analyzer):
     module_doc_file = "package-info.java"
     invariant_words = INVARIANT_WORDS
     lexical_spec = LexicalSpec(strings=('"', "'"))
+    capabilities = Capabilities(
+        package="declared",
+        visibility="modifier",
+        dependencies="imports",
+        failures=("throw", "throws"),
+        invariants=("assert", "comment"),
+        calls=True,
+        docs=("module", "unit"),
+    )
 
     def package_of(self, root: str, path: str) -> str:
         text = _fsutil.read_text_raw(path)
@@ -161,6 +170,7 @@ class JavaAnalyzer(Analyzer):
         methods: dict[str, dict[str, set[str]]] = {}
         implementers: dict[str, dict[str, set[str]]] = {}
         types: set[str] = set()
+        return_types: dict[tuple[str, str], str] = {}
         for path in self.discover(root):
             rel = os.path.relpath(path, root).replace(os.sep, "/")
             if _sourceclass.is_nonproduction_path(rel) or _sourceclass.is_test_filename(rel):
@@ -168,6 +178,7 @@ class JavaAnalyzer(Analyzer):
             text = _fsutil.read_text_raw(path)
             code = _code_only(text)
             types.update(DECLARED_TYPE_RE.findall(code))
+            return_types.update(_declared_return_types(code))
             package = self.package_of(root, path)
             ifaces = interfaces.setdefault(package, set())
             for match in INTERFACE_DECL_RE.finditer(code):
@@ -195,13 +206,20 @@ class JavaAnalyzer(Analyzer):
                     )
             if rows:
                 out[package] = rows
-        return {"interface_impls": out, "types": types}
+        return {"interface_impls": out, "types": types, "return_types": return_types}
 
     def adapt(self, root: str, path: str, fragment: Module, context: object) -> Module:
         if isinstance(context, dict):
             package = self.package_of(root, path)
             fragment.interface_impls = (context.get("interface_impls") or {}).get(package, [])
             project_types = {str(name) for name in (context.get("types") or ())}
+            text = _fsutil.read_text_raw(path)
+            returns = {
+                (str(owner), str(method)): str(rtype)
+                for (owner, method), rtype in (context.get("return_types") or {}).items()
+            }
+            returns.update(_declared_return_types(_code_only(text)))
+            fragment.calls = self.calls_in(text, os.path.relpath(path), returns)
             for row in fragment.calls:
                 receiver = row.pop("_external_receiver", "")
                 call = str(row.get("call") or "")
@@ -279,62 +297,34 @@ class JavaAnalyzer(Analyzer):
             units=units,
             failures=self.failures_in(text, spans, rel),
             invariants=self.invariants_in(text, spans, rel),
-            calls=self.calls_in(text, rel),
+            calls=self.calls_in(text, rel, _declared_return_types(code)),
             declarations=_method_declarations(code, rel),
         )
 
-    def calls_in(self, text: str, rel: str) -> list[dict]:
+    def calls_in(
+        self, text: str, rel: str, return_types: dict[tuple[str, str], str] | None = None
+    ) -> list[dict]:
         """`entry -> call` rows: a method body calling another class's method.
 
         A receiver whose class this scan can see is mapped to its declaration:
         class-named receivers (`Builder.append()`), typed locals, parameters, fields —
         including annotated and package-qualified declarations — and `this.field.method()`
-        on a typed field. A call whose receiver type is not visible stops at its own name
-        instead of guessing.
+        on a typed field. Constructor receivers (`new Type().run()`) and chained factory
+        calls (`Type.builder().append()`) follow declared return types. A call whose
+        receiver type is not visible stops at its own name instead of guessing.
         """
         code = _code_only(text)
         fields = _field_types(code)
         external = _external_imports(code)
+        returns = return_types or {}
         rows: list[dict] = []
         seen: set[tuple[str, int, str]] = set()
         for line, method, start, end, header in _bodies_from_code(code):
-            body = code[start:end]
-            variables = dict(fields)
-            variables.update(_parameter_types(header))
-            variables.update(_variable_types(body))
-            for receiver, called, offset in _class_calls(body):
-                called_at = code.count("\n", 0, start + offset) + 1
-                key = (method, called_at, f"{receiver}.{called}")
-                if key in seen:
-                    continue
-                seen.add(key)
-                rows.append(
-                    {
-                        "entry": method,
-                        "entry_line": line,
-                        "call": key[2],
-                        "line": called_at,
-                        "rel": rel,
-                    }
+            rows.extend(
+                _body_call_rows(
+                    code, line, method, start, end, header, fields, external, returns, rel, seen
                 )
-            for receiver, called, offset in _variable_calls(body, variables):
-                called_at = code.count("\n", 0, start + offset) + 1
-                owner = variables[receiver]
-                label = f"{owner}.{called}"
-                key = (method, called_at, label)
-                if key in seen:
-                    continue
-                seen.add(key)
-                row = {
-                    "entry": method,
-                    "entry_line": line,
-                    "call": label,
-                    "line": called_at,
-                    "rel": rel,
-                }
-                if owner in external:
-                    row["_external_receiver"] = receiver
-                rows.append(row)
+            )
         return rows
 
     def failures_in(self, text: str, spans: list[tuple[int, int]], rel: str) -> list[dict]:
@@ -688,13 +678,21 @@ def _parameter_types(header: str) -> dict[str, str]:
     return out
 
 
-def _variable_types(body: str) -> dict[str, str]:
-    """Locals visible in one method body, including `var x = new Type(...)`."""
+def _variable_types(
+    body: str, return_types: dict[tuple[str, str], str] | None = None
+) -> dict[str, str]:
+    """Locals visible in one method body, including `var` from `new` or a factory."""
     out: dict[str, str] = {}
     for match in DECL_RE.finditer(body):
         out.setdefault(match.group(2), match.group(1))
     for match in VAR_NEW_RE.finditer(body):
         out.setdefault(match.group(1), match.group(2))
+    returns = return_types or {}
+    for match in VAR_FACTORY_RE.finditer(body):
+        owner, method = match.group(2), match.group(3)
+        rtype = returns.get((owner, method), "")
+        if rtype:
+            out.setdefault(match.group(1), rtype)
     return out
 
 
@@ -713,3 +711,136 @@ def _variable_calls(body: str, variables: dict[str, str]):
         pattern = re.compile(rf"(?<![.\w])(?:this\s*\.\s*)?{re.escape(name)}\s*\.\s*(\w+)\s*\(")
         for match in pattern.finditer(body):
             yield name, match.group(1), match.start()
+
+
+METHOD_RETURN_RE = re.compile(
+    r"^\s*(?:@[A-Za-z_][\w.]*(?:\([^)]*\))?\s+)*"
+    r"(?:(?:public|protected|private|static|final|abstract|synchronized|native|default|strictfp)\s+)*"
+    r"(?:<[^>]+>\s*)?"
+    r"(?!return\b|new\b|throw\b|if\b|for\b|while\b|switch\b|catch\b|else\b|case\b|super\b|this\b)"
+    r"(?P<rtype>[A-Za-z_][\w$.]*(?:\s*<[^;(){}]*>)?(?:\s*\[\s*\])*)\s+"
+    r"(?P<name>[A-Za-z_]\w*)\s*\("
+)
+VAR_FACTORY_RE = re.compile(r"\bvar\s+([a-z_]\w*)\s*=\s*([A-Z]\w*)\s*\.\s*(\w+)\s*\(")
+BASE_CALL_RE = re.compile(
+    r"(?<![\w.])(?:"
+    r"new\s+(?P<new>[A-Z]\w*)\s*\(|"
+    r"(?P<cls>[A-Z]\w*)\s*\.\s*(?P<cm>\w+)\s*\(|"
+    r"(?:this\s*\.\s*)?(?P<var>[a-z_]\w*)\s*\.\s*(?P<vm>\w+)\s*\("
+    r")"
+)
+CONTINUE_CALL_RE = re.compile(r"\s*\.\s*(?P<name>[A-Za-z_]\w*)\s*\(")
+
+
+def _simple_type(raw: str) -> str:
+    text = raw.strip().split("<", 1)[0].strip()
+    text = text.split(".")[-1].strip().rstrip("[]").strip()
+    if not text or (len(text) == 1 and text.isupper()):
+        return ""
+    return text if re.match(r"^[A-Za-z_]\w*$", text) else ""
+
+
+def _declared_return_types(code: str) -> dict[tuple[str, str], str]:
+    """`(owner, method) -> return type` for methods declared in this file."""
+    spans = _type_spans(code)
+    if not spans:
+        return {}
+    starts = _line_starts(code)
+    out: dict[tuple[str, str], str] = {}
+    for lineno, line in enumerate(code.split("\n"), start=1):
+        match = METHOD_RETURN_RE.match(line)
+        if not match:
+            continue
+        owner = _owner_at(spans, starts[lineno - 1])
+        if not owner:
+            continue
+        rtype = _simple_type(match.group("rtype"))
+        if rtype:
+            out.setdefault((owner, match.group("name")), rtype)
+    return out
+
+
+def _skip_parens(body: str, open_index: int) -> int:
+    depth = 0
+    index = open_index
+    while index < len(body):
+        if body[index] == "(":
+            depth += 1
+        elif body[index] == ")":
+            depth -= 1
+            if depth == 0:
+                return index + 1
+        index += 1
+    return len(body)
+
+
+def _chain_calls(body: str, variables: dict[str, str], return_types: dict[tuple[str, str], str]):
+    """Yield `(offset, label)` for constructor receivers and chained factory calls."""
+    for match in BASE_CALL_RE.finditer(body):
+        if match.group("new"):
+            current = match.group("new")
+        elif match.group("cls"):
+            owner, method = match.group("cls"), match.group("cm")
+            yield match.start("cm"), f"{owner}.{method}"
+            current = return_types.get((owner, method), "")
+        else:
+            owner = variables.get(match.group("var"), "")
+            if not owner:
+                continue
+            method = match.group("vm")
+            yield match.start("vm"), f"{owner}.{method}"
+            current = return_types.get((owner, method), "")
+        position = _skip_parens(body, match.end() - 1)
+        while current:
+            tail = CONTINUE_CALL_RE.match(body, position)
+            if not tail:
+                break
+            method = tail.group("name")
+            yield tail.start("name"), f"{current}.{method}"
+            current = return_types.get((current, method), "")
+            position = _skip_parens(body, tail.end() - 1)
+
+
+def _body_call_rows(
+    code: str,
+    line: int,
+    method: str,
+    start: int,
+    end: int,
+    header: str,
+    fields: dict[str, str],
+    external: set[str],
+    return_types: dict[tuple[str, str], str],
+    rel: str,
+    seen: set[tuple[str, int, str]],
+) -> list[dict]:
+    body = code[start:end]
+    variables = dict(fields)
+    variables.update(_parameter_types(header))
+    variables.update(_variable_types(body, return_types))
+    labelled: list[tuple[str, int, str]] = []
+    for receiver, called, offset in _class_calls(body):
+        labelled.append((f"{receiver}.{called}", offset, ""))
+    for receiver, called, offset in _variable_calls(body, variables):
+        owner = variables[receiver]
+        labelled.append((f"{owner}.{called}", offset, receiver if owner in external else ""))
+    for offset, label in _chain_calls(body, variables, return_types):
+        labelled.append((label, offset, ""))
+    rows: list[dict] = []
+    for label, offset, receiver in labelled:
+        called_at = code.count("\n", 0, start + offset) + 1
+        key = (method, called_at, label)
+        if key in seen:
+            continue
+        seen.add(key)
+        row = {
+            "entry": method,
+            "entry_line": line,
+            "call": label,
+            "line": called_at,
+            "rel": rel,
+        }
+        if receiver:
+            row["_external_receiver"] = receiver
+        rows.append(row)
+    return rows

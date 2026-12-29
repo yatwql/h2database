@@ -6,7 +6,7 @@ from __future__ import annotations
 import os
 import re
 
-from ingest.languages._base import Analyzer, Module, Unit
+from ingest.languages._base import Analyzer, Capabilities, Module, Unit
 from ingest.languages._syntax import (
     INVARIANT_WORDS,
     LexicalSpec,
@@ -172,6 +172,15 @@ class KotlinAnalyzer(Analyzer):
     suffixes = (".kt", ".kts")
     invariant_words = INVARIANT_WORDS
     lexical_spec = KOTLIN_SPEC
+    capabilities = Capabilities(
+        package="declared",
+        visibility="modifier",
+        dependencies="imports",
+        failures=("throw",),
+        invariants=("assert", "comment"),
+        calls=True,
+        docs=("module", "unit"),
+    )
 
     def package_of(self, root: str, path: str) -> str:
         match = PACKAGE_RE.search(_fsutil.read_text_raw(path))

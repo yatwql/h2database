@@ -236,9 +236,23 @@ ADAPTER_PATH = os.path.join("ingest", "languages")
 CHECKOUT_ROOT = os.path.dirname(os.path.dirname(PY_ROOT))
 # Generic source-layout directories are not project names: reading `src` out of
 # `src/python` made `src_start` look like coupling to a repository called "src".
-# Maven/Gradle layouts add `main`/`java` (and their siblings) for the same reason:
-# `/work/demo/src/main` names `demo`, not the layout directory above its sources.
-LAYOUT_ROOT_NAMES = frozenset({"src", "source", "sources", "main", "java", "kotlin", "resources"})
+# Build layouts also place sources under a language-named directory (`src/main/...`),
+# so the configured language names join this set from the suffix table instead of
+# being spelled here.
+GENERIC_LAYOUT_ROOT_NAMES = frozenset({"src", "source", "sources", "main", "resources"})
+
+
+@functools.cache
+def layout_root_names() -> frozenset[str]:
+    """Directory names that describe a source layout, never the analysed tree."""
+    names = set(GENERIC_LAYOUT_ROOT_NAMES)
+    try:
+        with open(_config.default_path("base.json"), encoding="utf-8") as handle:
+            suffixes = json.load(handle).get("sources", {}).get("suffixes", {})
+        names.update(str(language).lower() for language in suffixes)
+    except (OSError, ValueError, TypeError, AttributeError):
+        pass
+    return frozenset(names)
 
 
 def _source_root_path(raw: str) -> str:
@@ -285,7 +299,7 @@ def _source_root_parts(raw: str) -> tuple[str, ...]:
         candidate = path
         while candidate and candidate != os.path.dirname(candidate):
             base = os.path.basename(candidate)
-            if base and base.lower() not in LAYOUT_ROOT_NAMES:
+            if base and base.lower() not in layout_root_names():
                 return (base,)
             candidate = os.path.dirname(candidate)
         return ()
@@ -364,7 +378,7 @@ def source_names() -> tuple[str, ...]:
                 if name:
                     names.append(name)
                     continue
-        if parts[0].lower() in LAYOUT_ROOT_NAMES:
+        if parts[0].lower() in layout_root_names():
             continue
         names.append(parts[0])
     return tuple(sorted({name for name in names if name}))
@@ -397,7 +411,7 @@ def derived_identifier_problems(rel: str, source: str) -> list[str]:
         return []  # the rule quotes the shapes it rejects
     problems: list[str] = []
     for name in source_names():
-        if name.lower() in LAYOUT_ROOT_NAMES:
+        if name.lower() in layout_root_names():
             continue
         for match in tree_name_derivatives(name, source):
             line = source.count("\n", 0, match.start()) + 1

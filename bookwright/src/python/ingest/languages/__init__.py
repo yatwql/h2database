@@ -1,15 +1,15 @@
 """Language analyzers: one module per supported source language.
 
-Registry contract: every analyzer exposes ``name``, ``suffixes`` and
-``analyze(root) -> inventory``. Adding a language means adding one module and
-one registry entry; nothing else in the pipeline changes.
+Registry contract: every analyzer exposes ``name``, ``suffixes``,
+``capabilities`` and ``analyze(root) -> inventory``. Adding a language means
+adding one module and one registry entry; nothing else in the pipeline changes.
 """
 
 from __future__ import annotations
 
 import os
 
-from ingest.languages._base import Analyzer, Module, Unit  # noqa: F401
+from ingest.languages._base import Analyzer, Capabilities, Module, Unit  # noqa: F401
 from ingest.languages.c import CAnalyzer
 from ingest.languages.go import GoAnalyzer
 from ingest.languages.java import JavaAnalyzer
@@ -36,6 +36,17 @@ def get(name: str) -> Analyzer:
         raise SystemExit(
             f"error: unsupported language {name!r}; known: {', '.join(sorted(ANALYZERS))}"
         ) from exc
+
+
+def capability_matrix() -> dict[str, dict]:
+    """Declared capability row per registered language, derived from the registry."""
+    matrix: dict[str, dict] = {}
+    for language, analyzer in sorted(ANALYZERS.items()):
+        capabilities = analyzer.capabilities
+        if capabilities is None:
+            raise SystemExit(f"error: language {language!r} declares no capability matrix")
+        matrix[language] = capabilities.as_dict()
+    return matrix
 
 
 def detect(root: str) -> str:

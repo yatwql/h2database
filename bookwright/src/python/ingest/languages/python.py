@@ -4,9 +4,11 @@
 from __future__ import annotations
 
 import ast
+import builtins
 import os
+from collections.abc import Mapping
 
-from ingest.languages._base import Analyzer, Module, Unit
+from ingest.languages._base import Analyzer, Capabilities, Module, Unit
 from ingest.languages._syntax import (
     INVARIANT_WORDS,
     LexicalSpec,
@@ -162,10 +164,331 @@ def _import_modules(raw: dict, current_parts: list[str]) -> list[str]:
     return candidates
 
 
+_BUILTIN_CALL_NAMES = frozenset(name for name in dir(builtins) if not name.startswith("__"))
+# Annotations that name a builtin container/typing helper rather than a receiver type.
+_NON_TYPE_ANNOTATIONS = frozenset(
+    {
+        "Any",
+        "Annotated",
+        "Callable",
+        "ClassVar",
+        "Final",
+        "Iterable",
+        "Iterator",
+        "Literal",
+        "Mapping",
+        "Optional",
+        "Sequence",
+        "Type",
+        "TypeVar",
+        "Union",
+        "bool",
+        "bytearray",
+        "bytes",
+        "dict",
+        "float",
+        "frozenset",
+        "int",
+        "list",
+        "object",
+        "set",
+        "str",
+        "tuple",
+    }
+)
+
+
+def _annotation_type(node: ast.expr | None) -> str:
+    """Receiver type named by an annotation, or '' when it is not a plain type name."""
+    if node is None:
+        return ""
+    if isinstance(node, ast.Name):
+        name = node.id
+    elif isinstance(node, ast.Attribute):
+        name = node.attr
+    elif isinstance(node, ast.Constant) and isinstance(node.value, str):
+        name = node.value.strip()
+    else:
+        return ""
+    if not name.isidentifier() or name in _NON_TYPE_ANNOTATIONS:
+        return ""
+    return name
+
+
+def _constructor_type(node: ast.expr) -> str:
+    """Class named by a constructor call such as `Widget(...)` or `pkg.Widget(...)`."""
+    if not isinstance(node, ast.Call):
+        return ""
+    func = node.func
+    if isinstance(func, ast.Name):
+        name = func.id
+    elif isinstance(func, ast.Attribute):
+        name = func.attr
+    else:
+        return ""
+    return name if _looks_like_type(name) else ""
+
+
+def _import_bindings(tree: ast.Module) -> dict[str, str]:
+    """Local names bound by `from ... import ...` to the imported callable name."""
+    out: dict[str, str] = {}
+    for node in ast.walk(tree):
+        if not isinstance(node, ast.ImportFrom) or node.module == "__future__":
+            continue
+        for alias in node.names:
+            if alias.name != "*":
+                out[alias.asname or alias.name] = alias.name
+    return out
+
+
+def _module_functions(tree: ast.Module) -> set[str]:
+    return {
+        node.name for node in tree.body if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef))
+    }
+
+
+def _parameter_types(node: ast.FunctionDef | ast.AsyncFunctionDef) -> dict[str, str]:
+    out: dict[str, str] = {}
+    args = node.args
+    for arg in [*args.posonlyargs, *args.args, *args.kwonlyargs]:
+        type_name = _annotation_type(arg.annotation)
+        if type_name:
+            out[arg.arg] = type_name
+    return out
+
+
+def _value_type(
+    node: ast.expr | None,
+    env: Mapping[str, str | None],
+    cls_name: str,
+    fields: dict[str, str],
+) -> str:
+    if node is None:
+        return ""
+    constructor = _constructor_type(node)
+    if constructor:
+        return constructor
+    if isinstance(node, ast.Name):
+        if node.id in env:
+            return env[node.id] or ""
+        if node.id in ("self", "cls") and cls_name:
+            return cls_name
+        return ""
+    if isinstance(node, ast.Attribute) and isinstance(node.value, ast.Name):
+        if node.value.id in ("self", "cls") and cls_name:
+            return fields.get(node.attr, "")
+    return ""
+
+
+def _module_type_env(tree: ast.Module) -> dict[str, str]:
+    env: dict[str, str] = {}
+    for stmt in tree.body:
+        targets: list[ast.expr] = []
+        annotation: ast.expr | None = None
+        value: ast.expr | None = None
+        if isinstance(stmt, ast.AnnAssign) and isinstance(stmt.target, ast.Name):
+            targets.append(stmt.target)
+            annotation, value = stmt.annotation, stmt.value
+        elif isinstance(stmt, ast.Assign):
+            targets.extend(stmt.targets)
+            value = stmt.value
+        for target in targets:
+            if not isinstance(target, ast.Name):
+                continue
+            type_name = _annotation_type(annotation) or _value_type(value, env, "", {})
+            if type_name:
+                env[target.id] = type_name
+    return env
+
+
+def _class_field_types(
+    node: ast.ClassDef, class_fields: dict[str, dict[str, str]]
+) -> dict[str, str]:
+    fields: dict[str, str] = {}
+    for stmt in node.body:
+        if isinstance(stmt, ast.AnnAssign) and isinstance(stmt.target, ast.Name):
+            type_name = _annotation_type(stmt.annotation)
+            if type_name:
+                fields.setdefault(stmt.target.id, type_name)
+        elif isinstance(stmt, ast.Assign):
+            type_name = _value_type(stmt.value, {}, node.name, class_fields.get(node.name, {}))
+            for target in stmt.targets:
+                if isinstance(target, ast.Name) and type_name:
+                    fields.setdefault(target.id, type_name)
+    for item in node.body:
+        if not isinstance(item, (ast.FunctionDef, ast.AsyncFunctionDef)):
+            continue
+        env: dict[str, str | None] = dict(_parameter_types(item))
+        env["self"] = node.name
+        env["cls"] = node.name
+        for child in ast.walk(item):
+            target = value = None
+            annotation = None
+            if isinstance(child, ast.AnnAssign) and isinstance(child.target, ast.Attribute):
+                target, annotation, value = child.target, child.annotation, child.value
+            elif isinstance(child, ast.Assign):
+                for candidate in child.targets:
+                    if isinstance(candidate, ast.Attribute):
+                        target, value = candidate, child.value
+                        break
+            if (
+                isinstance(target, ast.Attribute)
+                and isinstance(target.value, ast.Name)
+                and target.value.id in ("self", "cls")
+            ):
+                type_name = _annotation_type(annotation) or _value_type(
+                    value, env, node.name, fields
+                )
+                if type_name:
+                    fields.setdefault(target.attr, type_name)
+    return fields
+
+
+def _expr_type(
+    node: ast.expr, env: dict[str, str | None], cls_name: str, fields: dict[str, str]
+) -> str:
+    if isinstance(node, ast.Name):
+        if node.id in env:
+            return env[node.id] or ""
+        if node.id in ("self", "cls") and cls_name:
+            return cls_name
+        return node.id if _looks_like_type(node.id) else ""
+    if isinstance(node, ast.Attribute):
+        if isinstance(node.value, ast.Name) and node.value.id in ("self", "cls") and cls_name:
+            return fields.get(node.attr, "")
+        if _looks_like_type(node.attr):
+            return node.attr
+        return ""
+    if isinstance(node, ast.Call):
+        return _constructor_type(node)
+    return ""
+
+
+def _call_rows(tree: ast.Module, rel: str, bare_allow: set[str] | None = None) -> list[dict]:
+    """Call edges: `self`/typed receivers, static calls, constructors and bare functions.
+
+    A receiver type comes from `self`/`cls`, a parameter or local annotation, a
+    constructor call, or a class field on `self`. `Widget.describe(...)` keeps
+    the class-name receiver; `CONFIG_MAP.get(...)` is not a class call. Bare
+    calls are gated to project functions (a tree-wide allow-list in `adapt`, or
+    local definitions plus imports for a single-file parse) so builtins and
+    external libraries do not drown the call table.
+    """
+    local_functions = _module_functions(tree)
+    import_bindings = _import_bindings(tree)
+    if bare_allow is None:
+        allowed_bare = set(local_functions) | set(import_bindings.values())
+    else:
+        allowed_bare = set(bare_allow) | local_functions
+    module_env = _module_type_env(tree)
+    class_fields: dict[str, dict[str, str]] = {}
+    for cls in ast.walk(tree):
+        if isinstance(cls, ast.ClassDef):
+            class_fields.setdefault(cls.name, _class_field_types(cls, class_fields))
+    rows: list[dict] = []
+    seen: set[tuple[str, int, str]] = set()
+
+    def emit(entry: str, entry_line: int, label: str, line: int) -> None:
+        if not label or label == entry:
+            return
+        key = (entry, line, label)
+        if key in seen:
+            return
+        seen.add(key)
+        rows.append(
+            {"entry": entry, "entry_line": entry_line, "call": label, "line": line, "rel": rel}
+        )
+
+    for owner, body in [(None, tree.body)] + [
+        (cls, cls.body) for cls in ast.walk(tree) if isinstance(cls, ast.ClassDef)
+    ]:
+        for node in body:
+            if not isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
+                continue
+            cls_name = owner.name if isinstance(owner, ast.ClassDef) else ""
+            fields = class_fields.get(cls_name, {})
+            base_env: dict[str, str | None] = dict(module_env)
+            base_env.update(_parameter_types(node))
+            if cls_name:
+                base_env["self"] = cls_name
+                base_env["cls"] = cls_name
+            calls: list[ast.Call] = []
+            bindings: list[tuple[int, int, ast.expr, ast.expr | None, ast.expr | None]] = []
+            for child in ast.walk(node):
+                if isinstance(child, ast.Call):
+                    calls.append(child)
+                elif isinstance(child, ast.AnnAssign) and isinstance(child.target, ast.Name):
+                    bindings.append(
+                        (
+                            child.lineno,
+                            child.col_offset,
+                            child.target,
+                            child.annotation,
+                            child.value,
+                        )
+                    )
+                elif isinstance(child, ast.Assign):
+                    for target in child.targets:
+                        if isinstance(target, ast.Name):
+                            bindings.append(
+                                (target.lineno, target.col_offset, target, None, child.value)
+                            )
+            calls.sort(key=lambda call: (call.lineno, call.col_offset))
+            bindings.sort(key=lambda item: (item[0], item[1]))
+            env = dict(base_env)
+            cursor = 0
+            for call in calls:
+                where = (call.lineno, call.col_offset)
+                while cursor < len(bindings) and (bindings[cursor][0], bindings[cursor][1]) < where:
+                    _lineno, _col, target, annotation, value = bindings[cursor]
+                    type_name = _annotation_type(annotation) or _value_type(
+                        value, env, cls_name, fields
+                    )
+                    if isinstance(target, ast.Name):
+                        env[target.id] = type_name or None
+                    cursor += 1
+                func = call.func
+                if isinstance(func, ast.Attribute):
+                    receiver = _expr_type(func.value, env, cls_name, fields)
+                    if not receiver or not isinstance(func.attr, str):
+                        continue
+                    if (
+                        isinstance(func.value, ast.Name)
+                        and func.value.id in ("self", "cls")
+                        and func.attr == node.name
+                    ):
+                        continue
+                    emit(node.name, node.lineno, f"{receiver}.{func.attr}", call.lineno)
+                elif isinstance(func, ast.Name):
+                    name = func.id
+                    if name in _BUILTIN_CALL_NAMES or not (name[:1].islower() or name[:1] == "_"):
+                        continue
+                    target = name if name in local_functions else import_bindings.get(name, name)
+                    if target not in allowed_bare or target == node.name:
+                        continue
+                    emit(node.name, node.lineno, target, call.lineno)
+    rows.sort(key=lambda row: (row["entry_line"], row["line"]))
+    return rows
+
+
+def _declarations(tree: ast.Module, rel: str) -> list[dict]:
+    """Every function/method declaration, including private helpers, for path resolution."""
+    rows: list[dict] = []
+    for node in tree.body:
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
+            rows.append({"owner": "", "name": node.name, "rel": rel, "line": node.lineno})
+        elif isinstance(node, ast.ClassDef):
+            for item in node.body:
+                if isinstance(item, (ast.FunctionDef, ast.AsyncFunctionDef)):
+                    rows.append(
+                        {"owner": node.name, "name": item.name, "rel": rel, "line": item.lineno}
+                    )
+    return rows
+
+
 def _facts(tree: ast.Module, text: str, rel: str) -> tuple[list[dict], list[dict], list[dict]]:
     failures: list[dict] = []
     invariants: list[dict] = []
-    calls: list[dict] = []
     for node in ast.walk(tree):
         if isinstance(node, ast.Raise) and node.exc is not None:
             kind = _name_of(node.exc)
@@ -184,33 +507,9 @@ def _facts(tree: ast.Module, text: str, rel: str) -> tuple[list[dict], list[dict
             invariants.append(invariant_row("assert", condition, rel, node.lineno))
     for row in _rule_comments(text):
         invariants.append({**row, "rel": rel})
-    for owner in [tree, *[n for n in ast.walk(tree) if isinstance(n, ast.ClassDef)]]:
-        body = owner.body if isinstance(owner, ast.ClassDef) else tree.body
-        for node in body:
-            if not isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
-                continue
-            for child in ast.walk(node):
-                if not isinstance(child, ast.Call) or not isinstance(child.func, ast.Attribute):
-                    continue
-                receiver = child.func.value
-                if (
-                    isinstance(receiver, ast.Name)
-                    and _looks_like_type(receiver.id)
-                    and isinstance(child.func.attr, str)
-                ):
-                    calls.append(
-                        {
-                            "entry": node.name,
-                            "entry_line": node.lineno,
-                            "call": f"{receiver.id}.{child.func.attr}",
-                            "line": child.lineno,
-                            "rel": rel,
-                        }
-                    )
     failures.sort(key=lambda row: row["line"])
     invariants.sort(key=lambda row: row["line"])
-    calls.sort(key=lambda row: (row["entry_line"], row["line"]))
-    return failures, invariants, calls
+    return failures, invariants, _call_rows(tree, rel)
 
 
 def _base_names(node: ast.ClassDef) -> set[str]:
@@ -255,6 +554,15 @@ class PythonAnalyzer(Analyzer):
     suffixes = (".py",)
     invariant_words = INVARIANT_WORDS
     lexical_spec = PYTHON_SPEC
+    capabilities = Capabilities(
+        package="directory",
+        visibility="naming",
+        dependencies="imports",
+        failures=("raise",),
+        invariants=("assert", "comment"),
+        calls=True,
+        docs=("module", "unit"),
+    )
 
     def tree_context(self, root: str) -> object:
         """Project package map and Protocol/ABC interface implementations."""
@@ -262,6 +570,7 @@ class PythonAnalyzer(Analyzer):
         module_packages: dict[str, set[str]] = {}
         interfaces: dict[str, dict[str, set[str]]] = {}
         classes: dict[str, dict[str, set[str]]] = {}
+        functions: set[str] = set()
         for path in self.discover(root):
             rel = os.path.relpath(path, root).replace(os.sep, "/")
             if _sourceclass.is_nonproduction_path(rel) or _sourceclass.is_test_filename(rel):
@@ -279,6 +588,7 @@ class PythonAnalyzer(Analyzer):
             ifaces, concrete = _interface_facts(tree)
             interfaces.setdefault(package, {}).update(ifaces)
             classes.setdefault(package, {}).update(concrete)
+            functions.update(_module_functions(tree))
         impls: dict[str, list[dict]] = {}
         for package, ifaces in interfaces.items():
             rows: list[dict] = []
@@ -305,6 +615,7 @@ class PythonAnalyzer(Analyzer):
             "aliases": _package_aliases(packages),
             "module_packages": {stem: sorted(owners) for stem, owners in module_packages.items()},
             "interface_impls": impls,
+            "functions": sorted(functions),
         }
 
     def parse(self, path: str) -> Module:
@@ -406,6 +717,7 @@ class PythonAnalyzer(Analyzer):
             invariants=invariants,
             calls=calls,
             imports=raw_imports,
+            declarations=_declarations(tree, rel),
         )
 
     def adapt(self, root: str, path: str, fragment: Module, context: object) -> Module:
@@ -463,4 +775,14 @@ class PythonAnalyzer(Analyzer):
         fragment.depends_on = deps
         if isinstance(context, dict):
             fragment.interface_impls = (context.get("interface_impls") or {}).get(package, [])
+            try:
+                tree = ast.parse(_fsutil.read_text_raw(path))
+            except (OSError, SyntaxError):
+                tree = None
+            if tree is not None:
+                fragment.calls = _call_rows(
+                    tree,
+                    os.path.relpath(path),
+                    bare_allow=set(str(name) for name in (context.get("functions") or ())),
+                )
         return fragment

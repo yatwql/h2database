@@ -6,7 +6,7 @@ from __future__ import annotations
 import os
 import re
 
-from ingest.languages._base import Analyzer, Module, Unit
+from ingest.languages._base import Analyzer, Capabilities, Module, Unit
 from ingest.languages._syntax import (
     ASSERT_CALL_RE,
     INVARIANT_WORDS,
@@ -858,6 +858,15 @@ class GoAnalyzer(Analyzer):
     suffixes = (".go",)
     invariant_words = INVARIANT_WORDS
     lexical_spec = GO_SPEC
+    capabilities = Capabilities(
+        package="directory",
+        visibility="naming",
+        dependencies="imports",
+        failures=("panic",),
+        invariants=("comment",),
+        calls=True,
+        docs=("module", "unit"),
+    )
 
     def tree_context(self, root: str) -> object:
         """Struct field types gathered across the package's files.

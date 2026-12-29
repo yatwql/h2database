@@ -14,7 +14,8 @@ from __future__ import annotations
 import os
 import re
 
-from ingest.languages._base import Analyzer, Module, Unit
+from ingest.languages import _rust_calls
+from ingest.languages._base import Analyzer, Capabilities, Module, Unit
 from ingest.languages._syntax import (
     INVARIANT_WORDS,
     DocSummarySpec,
@@ -36,7 +37,6 @@ ITEM_RE = re.compile(
     r"(?P<kw>fn|struct|enum|trait|union|type|const|static)\b"
     r"(?:\s+(?P<name>[A-Za-z_]\w*))?"
 )
-IMPL_RE = re.compile(r"^[ \t]*impl\b")
 METHOD_RE = re.compile(
     r"^[ \t]*(?P<vis>pub(?:\s*\([^)]*\))?\s+)?"
     r"(?:(?:unsafe|async|default|extern)\b\s*)*"
@@ -64,25 +64,6 @@ PANIC_RE = re.compile(r"\bpanic!\s*\(")
 ASSERT_RE = re.compile(r"\bassert(?:_eq|_ne)?!\s*\((.*)\)")
 
 
-# A path-qualified call: `Type::method(`, `crate::module::function(`, a
-# turbofish `Type::<T>::method(` and a trailing `method::<T>(`. The adapter
-# keeps the label the shared call model resolves: an associated call keeps its
-# owner (`Type.method`), a module-qualified free function keeps its own name.
-# Generic arguments may nest bracketed const generics (`<[u8; 4]>`) and
-# parenthesised `fn(…) -> …` types, so the inner pattern allows two nested
-# angle levels and treats `->` as content rather than a closer.
-def _generic_body(depth: int) -> str:
-    atom = r"(?:->|=>|\[[^\[\]]*\]|\([^()]*\)|[^<>{};()\[\]])"
-    if depth <= 0:
-        return f"{atom}*"
-    return f"(?:{atom}|<{_generic_body(depth - 1)}>)*"
-
-
-_GENERIC = rf"<{_generic_body(2)}>"
-CALL_RE = re.compile(
-    rf"(?<![\w.])((?:[A-Za-z_]\w*\s*::\s*(?:{_GENERIC}\s*::\s*)?)+)"
-    rf"(?P<name>[A-Za-z_]\w*)(?:\s*::\s*{_GENERIC})?\s*\("
-)
 DOC_ATTR_RE = re.compile(r'#!\[doc\s*=\s*"((?:[^"\\]|\\.)*)"\s*\]')
 BRACE_KINDS = frozenset({"fn", "struct", "enum", "trait", "union"})
 SEMICOLON_KINDS = frozenset({"const", "static", "type"})
@@ -355,7 +336,7 @@ def _impl_methods(code: str, depths: list[int]) -> dict[str, dict[str, int]]:
     starts = _line_starts(code)
     methods: dict[str, dict[str, int]] = {}
     for index, line in enumerate(code.split("\n")):
-        if depths[index] != 0 or not IMPL_RE.match(line):
+        if depths[index] != 0 or not _rust_calls.IMPL_RE.match(line):
             continue
         open_brace = code.find("{", starts[index])
         if open_brace < 0:
@@ -475,103 +456,42 @@ def _use_statements(code: str) -> list[dict]:
     return statements
 
 
-def _strip_generic_args(path: str) -> str:
-    """Remove generic argument lists from a path, leaving its `::` segments."""
-    out: list[str] = []
-    depth = 0
-    i = 0
-    while i < len(path):
-        if depth and path.startswith("->", i):
-            i += 2
-            continue
-        char = path[i]
-        if char == "<":
-            depth += 1
-        elif char == ">" and depth:
-            depth -= 1
-        elif depth == 0:
-            out.append(char)
-        i += 1
-    return "".join(out)
-
-
-def _call_label(path: str, name: str) -> str:
-    """Call label for a path-qualified call in the tree's `Type.method` shape.
-
-    `crate::core::Engine::build` names an associated function of `Engine`; a
-    lowercase module segment before the function (`crate::core::run`) is not a
-    class, so the free function is named on its own. Generic arguments before
-    the final segment or on a trailing turbofish are stripped before the owner
-    is read; `Self` calls stay inside the entry method and are dropped.
-    """
-    segments = []
-    for part in _strip_generic_args(path).split("::"):
-        part = part.strip()
-        if not part:
-            continue
-        segments.append(part)
-    owner = segments[-1] if segments else ""
-    if not owner or owner == "Self":
-        return ""
-    if owner[0].isupper():
-        return f"{owner}.{name}"
-    return name
-
-
-def _collect_calls(code: str, declarations: list[tuple[int, str]], rel: str) -> list[dict]:
-    starts = _line_starts(code)
-    seen: set[tuple[str, int, str]] = set()
-    out: list[dict] = []
-    for call in CALL_RE.finditer(code):
-        label = _call_label(call.group(1), call.group("name"))
-        if not label:
-            continue
-        lineno = _line_of(starts, call.start("name"))
-        entry, entry_line = "", 0
-        for decl_line, decl_name in declarations:
-            if decl_line > lineno:
-                break
-            entry, entry_line = decl_name, decl_line
-        if not entry or label == entry or ("." in label and label.split(".", 1)[0] == entry):
-            continue
-        key = (entry, lineno, label)
-        if key not in seen:
-            seen.add(key)
-            out.append(
-                {
-                    "entry": entry,
-                    "entry_line": entry_line,
-                    "call": label,
-                    "line": lineno,
-                    "rel": rel,
-                }
-            )
-    return out
-
-
 def _facts(
-    text: str, code: str, comments: list, rel: str
+    text: str,
+    code: str,
+    comments: list,
+    items: list[dict],
+    depths: list[int],
+    rel: str,
 ) -> tuple[list[dict], list[dict], list[dict]]:
     raw_lines = text.split("\n")
     code_lines = code.split("\n")
     failures: list[dict] = []
     invariants: list[dict] = []
-    calls: list[dict] = []
-    declarations: list[tuple[int, str]] = []
     for lineno, line in enumerate(code_lines, start=1):
         raw = raw_lines[lineno - 1] if lineno - 1 < len(raw_lines) else line
-        declared = FN_DECL_RE.match(line)
-        if declared:
-            declarations.append((lineno, declared.group(1)))
         if PANIC_RE.search(line):
             failures.append(failure_row("panic", "panic", first_quoted(raw), rel, lineno))
         assertion = ASSERT_RE.search(line)
         if assertion:
             invariants.append(invariant_row("assert", assertion.group(1).strip(), rel, lineno))
-    calls = _collect_calls(code, declarations, rel)
+    calls = _rust_calls.call_rows(code, items, depths, rel)
     invariants.extend(comment_invariants(comments, rel, INVARIANT_WORDS))
     invariants.sort(key=lambda row: row["line"])
     return failures, invariants, calls
+
+
+def _tree_call_context(production_paths: list[str]) -> dict:
+    fields: dict[str, dict[str, str]] = {}
+    returns: dict[tuple[str, str], str] = {}
+    for path in production_paths:
+        text = _fsutil.read_text_raw(path)
+        _masked, (code, _comments) = _production_text(text)
+        local = _rust_calls.context(code, _scan_items(code))
+        for name, table in local["fields"].items():
+            fields.setdefault(name, {}).update(table)
+        returns.update(local["returns"])
+    return {"fields": fields, "returns": returns}
 
 
 def _crate_root_rel(root: str, paths: list[str]) -> str:
@@ -787,6 +707,15 @@ class RustAnalyzer(Analyzer):
     suffixes = (".rs",)
     invariant_words = INVARIANT_WORDS
     lexical_spec = LexicalSpec(strings=('"',), nested_block_comments=True)
+    capabilities = Capabilities(
+        package="directory",
+        visibility="modifier",
+        dependencies="use",
+        failures=("panic",),
+        invariants=("assert", "comment"),
+        calls=True,
+        docs=("module", "unit"),
+    )
 
     def package_of(self, root: str, path: str) -> str:
         rel = os.path.dirname(os.path.relpath(path, root))
@@ -820,12 +749,15 @@ class RustAnalyzer(Analyzer):
             )
             and not _sourceclass.is_test_filename(os.path.relpath(path, root).replace(os.sep, "/"))
         ]
+        call_context = _tree_call_context(production_paths)
         return {
             "modules": modules,
             "module_of": module_of,
             "crate_names": _crate_names(root),
             "summary_file": summary_file,
             "interface_impls": _interface_impls(root, production_paths, self),
+            "fields": call_context["fields"],
+            "returns": call_context["returns"],
         }
 
     def parse(self, path: str) -> Module:
@@ -839,7 +771,7 @@ class RustAnalyzer(Analyzer):
         units = _build_units(
             items, code, depths, masked, comments, summary, os.path.basename(path), rel
         )
-        failures, invariants, calls = _facts(masked, code, comments, rel)
+        failures, invariants, calls = _facts(masked, code, comments, items, depths, rel)
         return Module(
             package=self.package_of("", path),
             path=os.path.dirname(os.path.relpath(path)).replace(os.sep, "/"),
@@ -849,6 +781,7 @@ class RustAnalyzer(Analyzer):
             failures=failures,
             invariants=invariants,
             calls=calls,
+            declarations=_rust_calls.declarations(code, items, rel),
             imports=_use_statements(code),
         )
 
@@ -871,6 +804,17 @@ class RustAnalyzer(Analyzer):
                 deps[target] = deps.get(target, 0) + 1
         fragment.depends_on = deps
         fragment.interface_impls = (data.get("interface_impls") or {}).get(package, [])
+        text = _fsutil.read_text_raw(path)
+        _masked, (code, _comments) = _production_text(text)
+        items = _scan_items(code)
+        fragment.calls = _rust_calls.call_rows(
+            code,
+            items,
+            _depth_by_line(code),
+            os.path.relpath(path),
+            data.get("fields"),
+            data.get("returns"),
+        )
         preferred = (data.get("summary_file") or {}).get(package)
         if preferred is None:
             preferred = ""
