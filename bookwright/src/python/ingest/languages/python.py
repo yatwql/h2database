@@ -784,13 +784,9 @@ class PythonAnalyzer(Analyzer):
         if package_map and not aliases:
             aliases = _package_aliases(package_map)
         prefix = str(_config.SOURCES.get("package_prefix") or "").strip()
-        self._adapt_imports = [list(_import_modules(raw, parts)) for raw in fragment.imports]
-        try:
-            fragment.depends_on = self._adapt_deps(
-                parts, package, package_map, aliases, module_packages, prefix
-            )
-        finally:
-            self._adapt_imports = []
+        fragment.depends_on = self._adapt_deps(
+            fragment, parts, package, package_map, aliases, module_packages, prefix
+        )
         if isinstance(context, dict):
             fragment.interface_impls = (context.get("interface_impls") or {}).get(package, [])
             try:
