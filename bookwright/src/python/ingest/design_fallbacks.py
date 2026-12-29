@@ -257,13 +257,14 @@ def _condition_sentences(conditions: list[dict], conditional: list[dict]) -> lis
         if cite:
             item += f"（见 {cite.strip('（）')}）"
         out.append(item)
+    lead_actions: list[str] = []
     for row in conditional[:2]:
         cond_short = _condition_expr(row.get("condition"))
         call_txt = _call_sentence(row, cite=False)
         effect = _return_effect(str(row.get("returns") or "")) if row.get("returns") else ""
         if not call_txt and not effect:
             continue
-        cite_txt = ""
+        action = f"调用 {call_txt}" if call_txt else effect
         branch_cond = (
             cond_short
             and lead_cond
@@ -273,22 +274,22 @@ def _condition_sentences(conditions: list[dict], conditional: list[dict]) -> lis
                 or cond_short.startswith(lead_cond[:12])
             )
         )
-        if call_txt:
-            if branch_cond:
-                item = f"该条件下调用 {call_txt}"
-            elif cond_short:
-                item = f"条件 `{cond_short}` 成立时调用 {call_txt}"
-            else:
-                item = f"分支调用 {call_txt}"
-        elif branch_cond:
-            item = f"该条件下{effect}"
-        elif cond_short:
-            item = f"条件 `{cond_short}` 成立时{effect}"
+        if branch_cond:
+            lead_actions.append(action)
+            continue
+        if cond_short:
+            item = f"条件 `{cond_short}` 成立时{action}"
         else:
-            item = f"分支{effect}"
-        if cite_txt:
-            item += f"（位于 {cite_txt}）"
+            item = f"分支{action}"
         out.append(item)
+    if lead_actions and out:
+        verbs = {action.split(" ", 1)[0] for action in lead_actions}
+        if len(verbs) == 1 and len(lead_actions) > 1:
+            verb = next(iter(verbs))
+            joined = verb + " " + "、".join(action.split(" ", 1)[1] for action in lead_actions)
+        else:
+            joined = "、".join(lead_actions)
+        out[0] = f"{out[0]}成立时{joined}"
     return out
 
 
@@ -436,7 +437,8 @@ def body_step_paragraph(
         sink_parts = [s.strip() for s in sinks.split("、") if s.strip()]
         lead = f"`{label}` " if label else ""
         if len(sink_parts) > 1:
-            sentences.append(lead + "落点为 " + "；另及 ".join(sink_parts[:3]))
+            others = "、".join(sink_parts[1:3])
+            sentences.append(f"{lead}落点为 {sink_parts[0]}（另及 {others}）")
         else:
             sentences.append(f"{lead}落点为 {sinks}")
     if extras:

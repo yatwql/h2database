@@ -15,7 +15,7 @@ def _behavior_outcome(analysis: Mapping, result_text: str) -> str:
     bits: list[str] = []
     batch = assignment_batch_summary(changes) if changes else None
     if batch is not None and int(batch["count"]) == total:
-        bits.append("状态写入：" + assignment_batch_text(batch))
+        bits.append("状态写入：" + assignment_batch_text(batch, include_pattern=False))
     elif total:
         targets = [str(row.get("target") or "") for row in changes if row.get("target")]
         unique = list(dict.fromkeys(targets))
@@ -37,12 +37,21 @@ def _behavior_entry_text(record: Mapping) -> str:
     summary = str(record.get("summary") or "").replace("“", "").replace("”", "")
     if summary:
         facts.append(f"职责：{summary}")
+    inputs_text = ""
     if inputs:
         shown = "、".join(f"`{name}`" for name in inputs[:4])
         more = f" 等 {len(inputs)} 个" if len(inputs) > 4 else ""
-        facts.append(f"参数 {shown}{more}")
+        inputs_text = f"参数 {shown}{more}"
     outcome = str(record.get("outcome") or "")
-    if outcome and outcome != "无本地状态写入":
+    has_outcome = bool(outcome and outcome != "无本地状态写入")
+    signature_coord = str(record.get("signature_coord") or "")
+    if has_outcome and signature_coord:
+        outcome = f"{outcome}（`{signature_coord}`）"
+    elif not has_outcome and inputs_text and signature_coord:
+        inputs_text = f"{inputs_text}（`{signature_coord}`）"
+    if inputs_text:
+        facts.append(inputs_text)
+    if has_outcome:
         facts.append(outcome)
     failures = str(record.get("failures") or "")
     if failures:
@@ -78,6 +87,7 @@ def entry_behavior_paragraph(unit: Mapping, info: Mapping | None = None) -> str:
     core_entry = _w._unit_core_entry(unit, info)
     owner = str(unit.get("name") or "")
     entries: list[str] = []
+    seen_signatures: set[tuple[tuple[str, ...], str]] = set()
     for raw_method in unit.get("api") or []:
         method = str(raw_method)
         if not method or method == core_entry:
@@ -102,12 +112,17 @@ def entry_behavior_paragraph(unit: Mapping, info: Mapping | None = None) -> str:
         inputs, result_text = _w._signature_parts(body)
         if not inputs:
             inputs = [str(item) for item in analysis.get("inputs") or [] if str(item)]
+        outcome = _behavior_outcome(analysis, result_text)
+        signature = (tuple(inputs), outcome)
+        duplicate_signature = signature in seen_signatures
+        seen_signatures.add(signature)
         record = {
             "name": f"{owner}.{method}" if owner else method,
             "coord": coord,
             "summary": _w._method_summary(unit, method, comments),
             "inputs": inputs,
-            "outcome": _behavior_outcome(analysis, result_text),
+            "outcome": outcome,
+            "signature_coord": coord if duplicate_signature else "",
             "failures": _w._behavior_failures(analysis, lines, rel, comments),
         }
         entries.append(_behavior_entry_text(record))
@@ -180,7 +195,6 @@ def _compress_fact_detail(detail: str) -> str:
     return "<br>".join(out) if changed else detail
 
 
-
 def assignment_batch_summary(changes: Sequence[Mapping]) -> dict | None:
     """Recognise a field-by-field batch assignment on one aggregate value.
 
@@ -250,17 +264,19 @@ def _batch_coord(rows: Sequence[Mapping]) -> str:
     return anchors[0]
 
 
-def assignment_batch_text(summary: Mapping) -> str:
-    """One clause naming a batch assignment's field count, location and pattern."""
+def assignment_batch_text(summary: Mapping, *, include_pattern: bool = True) -> str:
+    """One clause naming a batch assignment's field count, location and pattern.
+
+    The public-entry behavior summary keeps only the conclusion and coordinates; the
+    assignment pattern is expanded once in the core mechanism facts section and table.
+    """
     coord = str(summary.get("coord") or "")
     where = f"（`{coord}`）" if coord else ""
     count = int(summary.get("count") or 0)
-    return (
-        f"对 {count} 个字段{summary.get('verb') or '逐项写入'}{where}，"
-        f"模式为 `{summary.get('pattern')}`"
-    )
-
-
+    text = f"对 {count} 个字段{summary.get('verb') or '逐项写入'}{where}"
+    if include_pattern and summary.get("pattern"):
+        text += f"，模式为 `{summary.get('pattern')}`"
+    return text
 
 
 def _return_effect(text: str) -> str:
@@ -272,5 +288,3 @@ def _return_effect(text: str) -> str:
     if verb in ("return", "raise", "throw"):
         return f"返回 `{rest}`" if rest else "直接返回"
     return f"触发 `panic`{('：' + rest) if rest else ''}"
-
-

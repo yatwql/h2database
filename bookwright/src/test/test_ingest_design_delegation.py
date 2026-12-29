@@ -14,7 +14,8 @@ TAGS = ("layer:ingest", "tier:fast")
 
 _fixture.ensure_tools_path()
 
-from ingest import design_sections, source_model  # noqa: E402
+from ingest import design_behavior, design_sections, source_model  # noqa: E402
+from lib import _prose_format, content_defects  # noqa: E402
 
 TX_SOURCE = """package demo
 
@@ -243,6 +244,13 @@ class DelegationObservationTest(unittest.TestCase):
             "api": methods,
             "api_lines": self._api_lines(BUCKET_SOURCE, methods),
         }
+
+    def test_duplicate_public_entry_signature_is_coordinate_scoped(self):
+        text = design_behavior.entry_behavior_paragraph(self.tx, self.info)
+        self.assertIn("参数 `name`，返回 `*Bucket`、`error`", text)
+        self.assertIn("参数 `name`，返回 `*Bucket`、`error`（`tx.go:55`）", text)
+        normalized = _prose_format.split_sentences(text)
+        self.assertEqual(content_defects.repeated_fact_sentences(normalized), 0)
 
     def test_delegation_and_observation_paragraph_is_source_grounded(self):
         text = design_sections.delegation_observation_paragraph(self.tx, self.info)
