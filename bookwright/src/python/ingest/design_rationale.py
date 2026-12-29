@@ -16,6 +16,8 @@ from ingest import mechanism_dossier
 from ingest.design_choice import (
     _design_choice_paragraph,
     _early_branch_details,
+    _has_cleanup_call,
+    _returns_error_value,
     lock_release_motivation,
 )
 from ingest.design_lifecycle import close_lifecycle_notes, lifecycle_and_read_path_notes
@@ -51,20 +53,15 @@ def _analysis(item: Mapping) -> dict:
     )
 
 
-def _returns_error_value(row: Mapping) -> bool:
-    """A branch only earns the cleanup sentence when it returns an actual value."""
-    text = str(row.get("text") or "")
-    return any(
-        match.group(1).strip(" };") for match in re.finditer(r"\breturn\b\s*([^;}\n]*)", text)
-    )
-
-
 def failure_motivation(item: Mapping) -> str:
     """Why a failure branch cleans up before returning, from its recovery calls."""
     rows = [
         row
         for row in (_analysis(item).get("errors") or [])
-        if isinstance(row, Mapping) and row.get("recovery") and _returns_error_value(row)
+        if isinstance(row, Mapping)
+        and row.get("recovery")
+        and _returns_error_value(row)
+        and _has_cleanup_call(row)
     ]
     if not rows:
         return ""
@@ -333,7 +330,13 @@ def tradeoff_motivation(item: Mapping) -> str:
         and not str(row.get("text") or "").lstrip().lower().startswith("panic")
         and int(row.get("line") or 0) < first_change
     ]
-    recovery = [row for row in errors if row.get("recovery")]
+    recovery = [
+        row
+        for row in errors
+        if row.get("recovery") and _returns_error_value(row)
+    ]
+    if not any(_has_cleanup_call(row) for row in recovery):
+        recovery = []
     panics = [
         row for row in errors if str(row.get("text") or "").lstrip().lower().startswith("panic")
     ]

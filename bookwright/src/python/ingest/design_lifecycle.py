@@ -314,6 +314,14 @@ def lifecycle_and_read_path_notes(evidence: Mapping) -> list[str]:
                 analyses.append((name, analysis))
     # 1) A guard flag asserted at entry (for example managed transactions).
     for field_name, field in fields:
+        field_text = " ".join(
+            (field_name, str(field.get("type") or ""), str(field.get("comment") or ""))
+        ).lower()
+        if not any(
+            token in field_text
+            for token in ("managed", "guard", "writable", "readonly", "closed", "flag")
+        ):
+            continue
         pattern = re.compile(
             rf"(?<![A-Za-z0-9_])!?[A-Za-z_][A-Za-z0-9_]*\.{re.escape(field_name)}(?![A-Za-z0-9_])"
         )
@@ -344,7 +352,10 @@ def lifecycle_and_read_path_notes(evidence: Mapping) -> list[str]:
         semantics = " ".join(
             (field_name, str(field.get("type") or ""), str(field.get("comment") or ""))
         ).lower()
-        if not any(token in semantics for token in ("dirty", "page", "脏", "页")):
+        if not (
+            field_name.lower() in {"pages", "dirtypages", "pagecache"}
+            or re.search(r"dirty\s*pages?|脏页", semantics)
+        ):
             continue
         cache_field = (field_name, field)
         break

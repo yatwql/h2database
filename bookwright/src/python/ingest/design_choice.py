@@ -6,7 +6,7 @@ from __future__ import annotations
 import re
 from collections.abc import Mapping, Sequence
 
-from ingest import mechanism_dossier
+from ingest import mechanism_dossier, mechanism_facts
 
 
 def _format_coords(values: Sequence[object], *, limit: int = 4) -> str:
@@ -17,6 +17,23 @@ def _format_coords(values: Sequence[object], *, limit: int = 4) -> str:
             continue
         coords.append(text)
     return "、".join(f"`{item}`" for item in coords[:limit]) or "无源码坐标"
+
+
+def _returns_error_value(row: Mapping) -> bool:
+    """A branch only earns the cleanup sentence when it returns an actual value."""
+    text = str(row.get("text") or "")
+    return any(
+        match.group(1).strip(" };") for match in re.finditer(r"\breturn\b\s*([^;}\n]*)", text)
+    )
+
+
+def _has_cleanup_call(row: Mapping) -> bool:
+    """Whether a failure branch records a cleanup-like recovery call."""
+    for entry in row.get("recovery") or []:
+        name = str(entry.get("call") or "") if isinstance(entry, Mapping) else str(entry or "")
+        if set(mechanism_dossier.mechanism_name_parts(name)) & mechanism_facts.CLEANUP_VERBS:
+            return True
+    return False
 
 
 def _early_branch_details(analysis: Mapping, early: Sequence[Mapping]) -> list[str]:

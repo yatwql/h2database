@@ -78,7 +78,7 @@ def chapter_scope(packages: Mapping[str, object] | None) -> dict:
                 selected_files.add(text)
     units = 0
     for info in infos:
-        units += len(chapter_facts.substantive_rows(info))
+        units += len(chapter_facts.unit_rows(info))
     scoped = selected_lines > 0 or bool(selected_files)
     lines = selected_lines if selected_lines > 0 else package_lines
     files = len(selected_files) if scoped and selected_files else package_files

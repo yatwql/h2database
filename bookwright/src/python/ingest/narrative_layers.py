@@ -6,7 +6,7 @@ from __future__ import annotations
 import os
 from collections.abc import Mapping
 
-from ingest import source_model
+from ingest import chapter_facts, source_model
 from lib._lazy import config as _config
 
 EXTERNAL_DEP_GROUP = "章外依赖"
@@ -55,9 +55,10 @@ def internal_groups(info: Mapping) -> list[dict]:
     """Single-package files from file_lines (or unit files) with their core units."""
     units = [
         dict(unit)
-        for unit in source_model.substantive_units(dict(info), units_key="key_classes")
+        for unit in chapter_facts.unit_rows(info)
         if isinstance(unit, Mapping) and str(unit.get("name") or "")
     ]
+    surface = list(info.get("api_surface") or []) if isinstance(info, Mapping) else []
     raw_lines = info.get("file_lines") if isinstance(info, Mapping) else None
     file_lines = raw_lines if isinstance(raw_lines, Mapping) else {}
     files: dict[str, dict] = {}
@@ -91,7 +92,7 @@ def internal_groups(info: Mapping) -> list[dict]:
             "lines": size(record),
             "summary": (
                 f"{len(record['members'])} 个单元 · {size(record):,} 行 · "
-                f"公开入口 {sum(source_model.public_api_count(dict(unit)) for unit in record['members'])} 个"
+                f"公开入口 {sum(1 for row in surface if isinstance(row, Mapping) and _file_label(row.get('rel')) == record['label']) if surface else sum(source_model.public_api_count(dict(unit)) for unit in record['members'])} 个"
                 if record["members"]
                 else (f"{size(record):,} 行" if size(record) else "")
             ),

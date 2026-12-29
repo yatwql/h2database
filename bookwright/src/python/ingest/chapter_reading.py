@@ -89,6 +89,7 @@ def reading_sections(
 
     if note := design_sections.shared_dependency_note(cn, ctx):
         lines = [f"## {cn}.{deps_no} 依赖方向", "", note, ""]
+        bullets = 0
         for pkg, info in pkgs_sorted:
             internal_deps = chapter_sections.internal_dependencies(info)
             external_deps = chapter_sections.external_dependencies(info)
@@ -100,6 +101,9 @@ def reading_sections(
                 f"- `{pkg}`：项目内出边 {len(internal_deps)} 条（{internal_text}）；"
                 f"外部导入 {len(external_deps)} 条（{external_text}…）。"
             )
+            bullets += 1
+        if not bullets:
+            lines.append("本章包在本章切片内未记录项目内或外部依赖导入；依赖计数与第1章口径一致。")
         lines.append("")
         return [*L, *lines], deps_no + 1
     dep_rows = []
