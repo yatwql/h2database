@@ -25,6 +25,42 @@ def is_core_mechanism(symbol: str) -> bool:
     return bool(mechanism_name_parts(symbol) & CORE_MECHANISM_VERBS)
 
 
+def _path_owner(
+    pkg: str,
+    row: dict,
+    names: set[str],
+    short: str,
+    method_owner_candidates: dict,
+    file_units: dict,
+    file_spans: dict,
+) -> str:
+    head = str(row.get("entry") or row.get("sink") or "").strip().split(".", 1)[0]
+    if head in names:
+        return head
+    candidates = method_owner_candidates.get((pkg, short)) or set()
+    if len(candidates) == 1:
+        return next(iter(candidates))
+    rel_field = (
+        "entry_rel" if row.get("entry") == row.get("entry") and row.get("entry") else "sink_rel"
+    )
+    line_field = "entry_line" if row.get("entry") else "sink_line"
+    base = os.path.basename(str(row.get(rel_field) or "").replace("\\", "/"))
+    file_candidates = file_units.get((pkg, base)) or set()
+    if len(file_candidates) == 1:
+        return next(iter(file_candidates))
+    try:
+        lineno = int(row.get(line_field) or 0)
+    except (TypeError, ValueError):
+        lineno = 0
+    spans = file_spans.get((pkg, base)) or []
+    matched = [
+        name
+        for name, start, span in spans
+        if lineno > 0 and start > 0 and start <= lineno < start + max(1, span)
+    ]
+    return matched[0] if len(matched) == 1 else ""
+
+
 def _scan_path_demand(
     packages,
     unit_names,
@@ -41,41 +77,33 @@ def _scan_path_demand(
         for row in info.get("paths") or []:
             if not isinstance(row, dict) or row.get("broken_at"):
                 continue
-            fields = [
+            for field, rel_field, line_field in (
                 ("entry", "entry_rel", "entry_line"),
                 ("sink", "sink_rel", "sink_line"),
-            ]
-            for field, rel_field, line_field in fields:
+            ):
                 symbol = str(row.get(field) or "").strip()
                 if not symbol:
                     continue
                 short = symbol.rsplit(".", 1)[-1]
                 head = symbol.split(".", 1)[0] if "." in symbol else ""
-                owner = head if head in names else ""
-                if not owner:
-                    candidates = method_owner_candidates.get((pkg, short)) or set()
-                    if len(candidates) == 1:
-                        owner = next(iter(candidates))
-                    else:
-                        base = os.path.basename(str(row.get(rel_field) or "").replace("\\", "/"))
-                        file_candidates = file_units.get((pkg, base)) or set()
-                        if len(file_candidates) == 1:
-                            owner = next(iter(file_candidates))
-                        else:
-                            try:
-                                lineno = int(row.get(line_field) or 0)
-                            except (TypeError, ValueError):
-                                lineno = 0
-                            spans = file_spans.get((pkg, base)) or []
-                            matched = [
-                                name
-                                for name, start, span in spans
-                                if lineno > 0
-                                and start > 0
-                                and start <= lineno < start + max(1, span)
-                            ]
-                            if len(matched) == 1:
-                                owner = matched[0]
+                owner = (
+                    head
+                    if head in names
+                    else _path_owner(
+                        pkg,
+                        {
+                            **row,
+                            field: symbol,
+                            rel_field: row.get(rel_field),
+                            line_field: row.get(line_field),
+                        },
+                        names,
+                        short,
+                        method_owner_candidates,
+                        file_units,
+                        file_spans,
+                    )
+                )
                 if not owner or owner not in names:
                     continue
                 if field == "entry" and short:
@@ -137,19 +165,11 @@ def _select_required_methods(unit_meta, owner_entries, unit_methods) -> list[str
     return required[:10]
 
 
-def core_method_demand(packages: dict) -> list[str]:
-    """Core mechanism methods a chapter is expected to explain, one+ per core type."""
-    unit_methods: dict[tuple[str, str], dict[str, int]] = {}
-    method_owner_candidates: dict[tuple[str, str], set[str]] = {}
-    file_units: dict[tuple[str, str], set[str]] = {}
-    file_spans: dict[tuple[str, str], list[tuple[str, int, int]]] = {}
-    owner_entries: dict[tuple[str, str], list[str]] = {}
-    unit_names: dict[str, set[str]] = {}
-    unit_meta: dict[tuple[str, str], dict] = {}
+def _collect_demand_units(packages: dict, state: dict) -> None:
     for pkg, info in packages.items():
         if not isinstance(info, dict):
             continue
-        names = unit_names.setdefault(pkg, set())
+        names = state["unit_names"].setdefault(pkg, set())
         for unit in info.get("key_classes") or info.get("classes") or []:
             if not isinstance(unit, dict) or not unit.get("name"):
                 continue
@@ -161,21 +181,19 @@ def core_method_demand(packages: dict) -> list[str]:
             rel = str(unit.get("rel") or unit.get("file") or "").replace("\\", "/")
             if rel:
                 base = os.path.basename(rel)
-                file_units.setdefault((pkg, base), set()).add(name)
+                state["file_units"].setdefault((pkg, base), set()).add(name)
                 try:
                     start = int(unit.get("line") or 0)
                     span = int(unit.get("lines") or 0)
                 except (TypeError, ValueError):
                     start, span = 0, 0
-                file_spans.setdefault((pkg, base), []).append((name, start, span))
-            bucket = unit_methods.setdefault((pkg, name), {})
+                state["file_spans"].setdefault((pkg, base), []).append((name, start, span))
+            bucket = state["unit_methods"].setdefault((pkg, name), {})
             apis = [str(item) for item in (unit.get("api") or [])]
-            raw_lines = unit.get("api_lines")
-            if isinstance(raw_lines, dict):
-                apis.extend(str(item) for item in raw_lines)
-            raw_methods = unit.get("method_lines")
-            if isinstance(raw_methods, dict):
-                apis.extend(str(item) for item in raw_methods)
+            for key in ("api_lines", "method_lines"):
+                raw = unit.get(key)
+                if isinstance(raw, dict):
+                    apis.extend(str(item) for item in raw)
             if kind in ("function", "func", "fn") and is_core_mechanism(name):
                 apis.append(name)
             unique_apis: list[str] = []
@@ -183,11 +201,32 @@ def core_method_demand(packages: dict) -> list[str]:
                 short = api.rsplit(".", 1)[-1]
                 if short and short not in unique_apis:
                     unique_apis.append(short)
-            unit_meta[(pkg, name)] = {"apis": unique_apis, "kind": kind}
+            state["unit_meta"][(pkg, name)] = {"apis": unique_apis, "kind": kind}
             for short in unique_apis:
-                method_owner_candidates.setdefault((pkg, short), set()).add(name)
+                state["method_owner_candidates"].setdefault((pkg, short), set()).add(name)
                 if is_core_mechanism(short):
                     bucket[short] = bucket.get(short, 0) + 1
+
+
+def core_method_demand(packages: dict) -> list[str]:
+    """Core mechanism methods a chapter is expected to explain, one+ per core type."""
+    state = {
+        "unit_methods": {},
+        "method_owner_candidates": {},
+        "file_units": {},
+        "file_spans": {},
+        "owner_entries": {},
+        "unit_names": {},
+        "unit_meta": {},
+    }
+    _collect_demand_units(packages, state)
+    unit_methods = state["unit_methods"]
+    method_owner_candidates = state["method_owner_candidates"]
+    file_units = state["file_units"]
+    file_spans = state["file_spans"]
+    owner_entries = state["owner_entries"]
+    unit_names = state["unit_names"]
+    unit_meta = state["unit_meta"]
     _scan_path_demand(
         packages,
         unit_names,
