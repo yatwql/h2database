@@ -69,7 +69,8 @@ class RationaleBulletTest(unittest.TestCase):
         self.assertIn("store.go:2", joined)
         self.assertIn("不变量表", joined)
         self.assertNotIn("Pages must be flushed before the header.", joined)
-        self.assertIn("**失效后果**：共 1 条", joined)
+        self.assertIn("**失败入口**：共 1 条", joined)
+        self.assertNotIn("**失效后果**：共 1 条", joined)
         self.assertNotIn("设计取舍", joined)
 
     def test_risk_and_tradeoff_bullets_do_not_repeat_pointer_or_template_clause(self):
