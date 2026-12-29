@@ -1123,5 +1123,25 @@ class MechanismFactContractRegressionTest(unittest.TestCase):
         self.assertNotIn("Only the first consistency error is reported", note)
 
 
+class NestedLoopBranchTest(unittest.TestCase):
+    def test_a_condition_inside_a_loop_is_a_branch_site(self):
+        dossier = importlib.import_module("ingest.mechanism_dossier")
+        facts = importlib.import_module("ingest.mechanism_facts")
+        body = (
+            "func (tx *Tx) check(ch chan error) {\n"
+            "  for _, id := range all {\n"
+            "    if freed[id] {\n"
+            "      ch <- fmt.Errorf(\"page %d: already freed\", id)\n"
+            "    }\n"
+            "    freed[id] = true\n"
+            "  }\n"
+            "}\n"
+        )
+        analysis = dossier.analyze_body(body, "tx.go:10")
+        sites, _nested = dossier.branch_sites(analysis)
+        self.assertTrue(any(site["condition"] == "freed[id]" for site in sites))
+        self.assertEqual(facts.branch_count(analysis), 1)
+
+
 if __name__ == "__main__":
     unittest.main()
