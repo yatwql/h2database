@@ -1163,5 +1163,21 @@ class BookConsistencyTest(Base):
         self.assertEqual(report["status"], "no-inventory")
 
 
+class GeneratedStructureDefectsTest(unittest.TestCase):
+    def test_placeholder_empty_section_and_duplicate_table_are_flagged(self):
+        mod = importlib.import_module("audit.book_consistency")
+        violations: list[dict] = []
+        mod._check_generated_fragments("{{book_date}}\n\n## 1.1 空节\n", "ch1.md", violations)
+        mod._check_duplicate_tables(
+            "| a | b |\n| - | - |\n| 1 | 2 |\n\n| a | b |\n| - | - |\n| 1 | 2 |\n",
+            "ch1.md",
+            violations,
+        )
+        codes = {item["code"] for item in violations}
+        self.assertIn("unreplaced-placeholder", codes)
+        self.assertIn("empty-section", codes)
+        self.assertIn("duplicate-table", codes)
+
+
 if __name__ == "__main__":
     unittest.main()
