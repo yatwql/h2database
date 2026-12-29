@@ -682,6 +682,10 @@ class CausalNarrativeTest(unittest.TestCase):
         self.assertIn("第2章共记录不变量 2 条、失败入口 3 条", synthesis)
         for text in (overview, flows, tradeoffs):
             self.assertNotIn("共记录不变量", text)
+        self.assertNotIn("不变量示例 2 条", flows)
+        self.assertNotIn("失败入口 3 条", flows)
+        self.assertNotIn("不变量 2 条", tradeoffs)
+        self.assertNotIn("失败入口 3 条", tradeoffs)
         empty = self.fallbacks.synthesis_fallback(
             {"chapter": 2, "invariants": [], "failures": [], "mechanisms": []}
         )
