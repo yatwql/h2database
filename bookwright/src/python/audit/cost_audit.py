@@ -230,6 +230,126 @@ def _budget_check(limits: dict, problems: list[str], chapter: dict) -> dict:
     }
 
 
+def _evidence_scope_ok(calls: list[dict], expected_chapter: str) -> bool:
+    ok = all(str(row.get("scope") or "chapter") == "chapter" for row in calls)
+    if expected_chapter:
+        ok = ok and all(
+            str(row.get("chapter") or expected_chapter) == expected_chapter for row in calls
+        )
+    return ok
+
+
+def _evidence_checks(
+    report: dict,
+    chapter: dict,
+    whole: dict,
+    comparison: dict,
+    budget: dict,
+    audit_report: dict,
+    ledger_path: str,
+    scope_ok: bool,
+) -> dict:
+    declared_ledger = str((report.get("ledger") or {}).get("path") or "")
+    gates = _dict(report.get("gates"))
+    acceptance = _dict(report.get("acceptance"))
+    scope = _dict(report.get("scope"))
+    offline = _dict(report.get("offline_gate"))
+    paid_calls = report.get("paid_calls")
+    expected_gates = int(gates.get("expected") or 0)
+    return {
+        "report_found": bool(report),
+        "report_outcome_ok": str(report.get("outcome") or "") == "ok",
+        "offline_gate_allowed": offline.get("allowed") is True,
+        "acceptance_all_true": bool(acceptance)
+        and all(value is True for value in acceptance.values()),
+        "gates_all_ok": bool(gates.get("all_ok"))
+        and expected_gates > 0
+        and int(gates.get("passed") or 0) == expected_gates,
+        "scope_clean": not [str(item) for item in (scope.get("scope_violations") or [])],
+        "ledger_scope_clean": scope_ok,
+        "ledger_matches_report": (not declared_ledger)
+        or os.path.abspath(declared_ledger) == os.path.abspath(ledger_path),
+        "ledger_calls_match_report": paid_calls == chapter["calls"]
+        and (
+            not (report.get("ledger") or {}).get("calls")
+            or (report.get("ledger") or {}).get("calls") == chapter["calls"]
+        ),
+        "zero_rejected_drafts": int(chapter.get("rejected_drafts") or 0) == 0,
+        "zero_refusals": int(chapter.get("refusals") or 0) == 0,
+        "budget_ok": bool(budget["ok"]),
+        "priced_calls_only": int(chapter.get("unpriced_calls") or 0) == 0
+        and int(whole.get("unpriced_calls") or 0) == 0,
+        "whole_book_present": bool(whole.get("calls")) and float(whole.get("cost") or 0) > 0,
+        "comparison_comparable": bool(comparison.get("comparable")),
+        "within_quarter": bool(comparison.get("within_quarter")),
+        "ledger_sha256": bool(audit_report.get("ledger_sha256"))
+        and bool(audit_report.get("whole_book_ledger_sha256")),
+    }
+
+
+def _evidence_scale(chapter: dict, whole: dict, comparison: dict) -> dict:
+    return {
+        "calls_ratio": round(chapter["calls"] / whole["calls"], 4) if whole.get("calls") else None,
+        "tokens_ratio": round(chapter["tokens"] / whole["tokens"], 4)
+        if whole.get("tokens")
+        else None,
+        "cost_ratio": comparison.get("ratio"),
+    }
+
+
+def _evidence_payload(
+    report_path: str,
+    ledger_path: str,
+    whole_path: str,
+    budget_input: str,
+    report: dict,
+    chapter: dict,
+    whole: dict,
+    comparison: dict,
+    scale: dict,
+    budget: dict,
+    checks: dict,
+    reasons: list[str],
+) -> dict:
+    gates = _dict(report.get("gates"))
+    acceptance = _dict(report.get("acceptance"))
+    scope = _dict(report.get("scope"))
+    return {
+        "schema": 1,
+        "tool_version": TOOL_VERSION,
+        "kind": "cost-evidence",
+        "inputs": {
+            "chapter_report": {"path": report_path, "sha256": _file_digest(report_path)},
+            "chapter_ledger": {"path": ledger_path, "sha256": _file_digest(ledger_path)},
+            "whole_book_ledger": {"path": whole_path, "sha256": _file_digest(whole_path)},
+            "budget": {
+                "path": os.path.abspath(budget_input) if budget_input else "",
+                "sha256": _file_digest(budget_input) if budget_input else "",
+            },
+        },
+        "report": {
+            "outcome": report.get("outcome"),
+            "paid_calls": report.get("paid_calls"),
+            "acceptance": acceptance,
+            "gates": {
+                "expected": gates.get("expected"),
+                "passed": gates.get("passed"),
+                "all_ok": gates.get("all_ok"),
+            },
+            "scope_violations": [str(item) for item in (scope.get("scope_violations") or [])],
+            "budget_policy": report.get("budget_policy"),
+        },
+        "chapter": chapter,
+        "whole_book": whole,
+        "comparison": comparison,
+        "scale": scale,
+        "budget_check": budget,
+        "checks": checks,
+        "reasons": reasons,
+        "ok": all(checks.values()),
+    }
+
+
 def evidence(
     chapter_report: str,
     whole_book_ledger: str,
@@ -255,95 +375,37 @@ def evidence(
     }
     limits, budget_problems, budget_source = _budget_limits(budget_path, report)
     budget = _budget_check(limits, budget_problems, chapter)
-    rows = _rows(ledger_path)
-    calls = [row for row in rows if _is_call(row)]
+    calls = [row for row in _rows(ledger_path) if _is_call(row)]
     expected_chapter = str(report.get("chapter") or "")
-    scope_ok = all(str(row.get("scope") or "chapter") == "chapter" for row in calls)
-    if expected_chapter:
-        scope_ok = scope_ok and all(
-            str(row.get("chapter") or expected_chapter) == expected_chapter for row in calls
-        )
-    declared_ledger = str((report.get("ledger") or {}).get("path") or "")
-    gates = _dict(report.get("gates"))
-    acceptance = _dict(report.get("acceptance"))
-    scope = _dict(report.get("scope"))
-    scope_violations = [str(item) for item in (scope.get("scope_violations") or [])]
-    offline = _dict(report.get("offline_gate"))
-    report_ledger = _dict(report.get("ledger"))
-    paid_calls = report.get("paid_calls")
-    expected_gates = int(gates.get("expected") or 0)
-    checks = {
-        "report_found": bool(report),
-        "report_outcome_ok": str(report.get("outcome") or "") == "ok",
-        "offline_gate_allowed": offline.get("allowed") is True,
-        "acceptance_all_true": bool(acceptance)
-        and all(value is True for value in acceptance.values()),
-        "gates_all_ok": bool(gates.get("all_ok"))
-        and expected_gates > 0
-        and int(gates.get("passed") or 0) == expected_gates,
-        "scope_clean": not scope_violations,
-        "ledger_scope_clean": scope_ok,
-        "ledger_matches_report": (not declared_ledger)
-        or os.path.abspath(declared_ledger) == os.path.abspath(ledger_path),
-        "ledger_calls_match_report": paid_calls == chapter["calls"]
-        and (not report_ledger.get("calls") or report_ledger.get("calls") == chapter["calls"]),
-        "zero_rejected_drafts": int(chapter.get("rejected_drafts") or 0) == 0,
-        "zero_refusals": int(chapter.get("refusals") or 0) == 0,
-        "budget_ok": bool(budget["ok"]),
-        "priced_calls_only": int(chapter.get("unpriced_calls") or 0) == 0
-        and int(whole.get("unpriced_calls") or 0) == 0,
-        "whole_book_present": bool(whole.get("calls")) and float(whole.get("cost") or 0) > 0,
-        "comparison_comparable": bool(comparison.get("comparable")),
-        "within_quarter": bool(comparison.get("within_quarter")),
-        "ledger_sha256": bool(audit_report.get("ledger_sha256"))
-        and bool(audit_report.get("whole_book_ledger_sha256")),
-    }
+    checks = _evidence_checks(
+        report,
+        chapter,
+        whole,
+        comparison,
+        budget,
+        audit_report,
+        ledger_path,
+        _evidence_scope_ok(calls, expected_chapter),
+    )
     reasons = [name for name, passed in checks.items() if not passed]
     reasons.extend(str(item) for item in (comparison.get("reasons") or []))
     reasons.extend(str(item) for item in (budget.get("problems") or []))
     reasons = list(dict.fromkeys(reasons))
-    scale = {
-        "calls_ratio": round(chapter["calls"] / whole["calls"], 4) if whole.get("calls") else None,
-        "tokens_ratio": round(chapter["tokens"] / whole["tokens"], 4)
-        if whole.get("tokens")
-        else None,
-        "cost_ratio": comparison.get("ratio"),
-    }
-    budget_input = budget_source if budget_source else ""
-    return {
-        "schema": 1,
-        "tool_version": TOOL_VERSION,
-        "kind": "cost-evidence",
-        "inputs": {
-            "chapter_report": {"path": report_path, "sha256": _file_digest(report_path)},
-            "chapter_ledger": {"path": ledger_path, "sha256": _file_digest(ledger_path)},
-            "whole_book_ledger": {"path": whole_path, "sha256": _file_digest(whole_path)},
-            "budget": {
-                "path": os.path.abspath(budget_input) if budget_input else "",
-                "sha256": _file_digest(budget_input) if budget_input else "",
-            },
-        },
-        "report": {
-            "outcome": report.get("outcome"),
-            "paid_calls": paid_calls,
-            "acceptance": acceptance,
-            "gates": {
-                "expected": gates.get("expected"),
-                "passed": gates.get("passed"),
-                "all_ok": gates.get("all_ok"),
-            },
-            "scope_violations": scope_violations,
-            "budget_policy": report.get("budget_policy"),
-        },
-        "chapter": chapter,
-        "whole_book": whole,
-        "comparison": comparison,
-        "scale": scale,
-        "budget_check": budget,
-        "checks": checks,
-        "reasons": reasons,
-        "ok": all(checks.values()),
-    }
+    scale = _evidence_scale(chapter, whole, comparison)
+    return _evidence_payload(
+        report_path,
+        ledger_path,
+        whole_path,
+        budget_source or "",
+        report,
+        chapter,
+        whole,
+        comparison,
+        scale,
+        budget,
+        checks,
+        reasons,
+    )
 
 
 def main(argv: list[str] | None = None) -> int:
