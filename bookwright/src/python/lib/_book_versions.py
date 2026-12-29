@@ -40,8 +40,25 @@ class BookVersions:
 
     def state_path(self, name: str) -> str: ...
 
+    def _newest_mtime(self, path: str) -> str:
+        """Newest file mtime under a file or directory, as an ISO date."""
+        newest = 0.0
+        if os.path.isfile(path):
+            try:
+                newest = os.path.getmtime(path)
+            except OSError:
+                return ""
+        else:
+            for base, _dirs, files in os.walk(path):
+                for name in files:
+                    try:
+                        newest = max(newest, os.path.getmtime(os.path.join(base, name)))
+                    except OSError:
+                        continue
+        return datetime.date.fromtimestamp(newest).isoformat() if newest else ""
+
     def _last_change(self, rel_path: str) -> str:
-        """ISO date of the last change under ``rel_path`` (git first, then mtime)."""
+        """ISO date of the last local or committed change under ``rel_path``."""
         cached = self._change_stamps.get(rel_path)
         if cached:
             return cached
@@ -58,16 +75,27 @@ class BookVersions:
             stamp = (result.stdout or "").strip()
         except (OSError, subprocess.SubprocessError):
             stamp = ""
-        if not stamp:
-            newest = 0.0
-            root = os.path.join(self.root, rel_path)
-            for base, _dirs, files in os.walk(root):
-                for name in files:
-                    try:
-                        newest = max(newest, os.path.getmtime(os.path.join(base, name)))
-                    except OSError:
-                        continue
-            stamp = datetime.date.fromtimestamp(newest).isoformat() if newest else ""
+        if stamp:
+            # A clean checkout keeps the commit date even when file mtimes are today;
+            # uncommitted edits under this path make the local change the latest one.
+            try:
+                dirty = subprocess.run(
+                    ["git", "status", "--porcelain", "--", rel_path],
+                    cwd=self.root,
+                    capture_output=True,
+                    text=True,
+                    timeout=GIT_TIMEOUT,
+                    check=False,
+                )
+                if dirty.returncode == 0 and (dirty.stdout or "").strip():
+                    local = self._newest_mtime(os.path.join(self.root, rel_path))
+                    if local and local > stamp:
+                        stamp = local
+            except (OSError, subprocess.SubprocessError):
+                pass
+            self._change_stamps[rel_path] = stamp
+            return stamp
+        stamp = self._newest_mtime(os.path.join(self.root, rel_path))
         self._change_stamps[rel_path] = stamp
         return stamp
 
