@@ -35,7 +35,7 @@
 #### `plan-153` 通用多语言多书流水线与可复现评估体系
 **状态**：进行中
 
-**现状**：M1 评估底座与 M2 单章（recheck83 三评均值 84.2、中位 86.3）已达成；M3 离线整书确定性回放最新达 12/12 门禁、`book_quality problems=[]`、`avg_sentence_chars 44.3`、机制深度 100%、`narrative_ratio 0.472`，待按预算闸门申请整书付费复评；M4 Caddy 零付费复验已把 `diagrams` 20→0、`source_refs` offset/ambiguous→0、`longform_rounds` 可运行（11/12），剩余 28 条 `book_consistency`；M5 已核对 6 语言 deterministic inventory/golden，固定语料矩阵扩充在办。
+**现状**：M1 评估底座与 M2 单章（recheck83 三评均值 84.2、中位 86.3）已达成；M3 离线整书确定性回放最新达 12/12 门禁、`book_quality problems=[]`、`avg_sentence_chars 44.3`、机制深度 100%、`narrative_ratio 0.472`，待按预算闸门申请整书付费复评；M4 Caddy 零付费复验已把 `diagrams` 20→0、`source_refs` offset/ambiguous→0、`longform_rounds` 可运行（11/12），剩余 28 条 `book_consistency`；M5 固定语料矩阵已扩充为 14 条目（2 书、6 语言真实树、6 语言确定性夹具），两次 `book_eval` 14/14 一致且 `outcome=ok`，证据见 `data/tmp/plan153-m5-corpus/`，已知边界记入 M5 计划。
 
 **动作**：按 `docs/plan/general-pipeline/plan.md` 继续 M3 整书达标 → M4 陌生源码库验证 → M5 多语言与多书稳定性；每阶段先离线验证、每轮唯一根因、付费预算硬闸门。
 
@@ -88,7 +88,7 @@
 #### `plan-118` 陌生仓库成书质量基准与迭代打磨
 **状态**：进行中
 
-**现状**：评估协议、固定语料、确定性/LLM 报告采集与评分量表已建立，机制事实/读者失败读数进入 `metrics.quality`；单章两级口径与 64.2/100 可比基线可用；M1 固定语料 BoltDB+Caddy 两次一致（`outcome=ok`），BoltDB 第 3 章 recheck83 三评均值 84.2、中位 86.3。当前缺口：按固定语料维护基线，SkyWalking 完整复验见 `plan-120`，整书基准尺子口径与最终整书验收归 `plan-128`/`plan-153`。
+**现状**：评估协议、固定语料、确定性/LLM 报告采集与评分量表已建立，机制事实/读者失败读数进入 `metrics.quality`；单章两级口径与 64.2/100 可比基线可用；M1 固定语料 BoltDB+Caddy 两次一致（`outcome=ok`），固定清单已由 `plan-153` M5 扩至 14 条目（两次一致、`outcome=ok`），BoltDB 第 3 章 recheck83 三评均值 84.2、中位 86.3。当前缺口：按固定语料维护基线，SkyWalking 完整复验见 `plan-120`，整书基准尺子口径与最终整书验收归 `plan-128`/`plan-153`。
 
 **动作**：维护 `docs/plan/quality-benchmark/plan.md` 的协议与语料基线；按同一快照与门禁集重跑确定性基准并更新报告；单章复评口径由 `plan-148` 输入，最终整书验收归 `plan-128`。
 

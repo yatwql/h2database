@@ -13,7 +13,7 @@
 
 按**风险**分档；`plan.md` 按**时机**分档（P1–P4）。新问题先取 `rf-next` 编号再入档。
 
-待处理 1 项（H1 0 项；另 H2 1 项进行中）。
+待处理 0 项（H1 0 项；另 H2 0 项进行中）。
 
 ### H1 — 高风险：不做的风险高（尽快执行）
 
@@ -24,7 +24,6 @@
 
 | # | 问题 | 修复方向 | 依据 | 状态 |
 | --- | --- | --- | --- | --- |
-| rf-521 | `longform_rounds` 门禁在全拒收/零审稿时仍判 ok=true，报告 calls 少计契约修复调用，`llm_metrics` 将拒收行错归类；`BOOK_LLM_OFFLINE=1` 无拦截且默认 longform 路径无界 | 收紧门禁判据与 ledger 计数归类、加离线拦截与有界默认，补回归 | `data/tmp/plan153-m4-longform/README.md`、`src/python/core/book_benchmark.py`、`src/python/core/longform_rounds.py`、`src/python/lib/_llm.py` | 进行中 |
 
 ### H3 — 持续监控：兼容残留
 
@@ -67,6 +66,7 @@
 | rf-476 | BoltDB 第 3 章图示、事实表、跨节复述与入口叙事缺陷（单章验收线 ≥80） | 单包多文件系统地图按文件清单绘制；重复指针与模板残句收敛；长句切分、入口计数与交叉引用、循环条件分支、单包类型表口径修正 | `data/tmp/plan148-recheck83/`、`books/boltdb-source-code-analysis/manuscript/ch-3-bolt-tx.md`、`books/boltdb-source-code-analysis/baselines/stability.json` | 已修复：recheck83 受控运行 20 调用/0.734857 元/12 门禁，三评 77.9/88.4/86.3，均值 84.2、中位 86.3；各维 ≥3、无维度 <2；候选已落盘并刷新稳定性基线 |
 | rf-519 | 长句切分后的事实从句脱离条件/入口/坐标：跨节重复批量赋值模式句、跨机制重复分支返回与落点碎片、跨入口重复签名，BoltDB 第 3 章 `repeated_fact_sentences` 4 处 | 条件分支效果并入带坐标的条件句；落点条目收进所属机制句；公开入口行为段的批量赋值只留结论与坐标，模式只在核心机制事实展开；重复签名补坐标；补回归 | `src/python/ingest/design_behavior.py`、`src/python/ingest/design_fallbacks.py`、`src/test/test_ingest_fact_sentence_dedupe.py`、`src/test/test_ingest_design_delegation.py` | 已修复：第 3 章 `repeated_fact_sentences` 归零，`book_quality`/`book_consistency` 与 11 项基准门禁通过，相关 336 项测试通过 |
 | rf-520 | 隔离嵌套树下 `book_choice.cleanup_stale()` 误删外层仓库的 `book-*-content.yml` workflow，破坏陌生库/脚手架隔离验证 | workflow 清理仅处理当前树容器内的遗留，不向上误删外层工作流；补两条回归测试 | `src/python/core/book_choice.py`、`src/test/test_core_scaffold_branches.py`、`data/tmp/plan153-m4/README.md` | 已修复：脚手架/启动契约 136 项与 56 子测试通过，M4 隔离 Caddy 双跑一致 |
+| rf-521 | `longform_rounds` 门禁在全拒收/零审稿时仍判 ok=true，报告 calls 少计契约修复调用，`llm_metrics` 将拒收行错归类；`BOOK_LLM_OFFLINE=1` 无拦截且默认 longform 路径无界 | 收紧门禁判据与 ledger 计数归类、加离线拦截与有界默认，补回归 | `src/python/lib/_benchmetrics.py`、`src/python/core/book_benchmark.py`、`src/python/lib/_llm_contract.py`、`src/python/lib/_llm.py`、`src/python/core/longform_rounds.py`、`src/test/test_core_book_benchmark.py`、`src/test/test_lib_llm_contract.py`、`src/test/test_core_longform_rounds.py`、`src/test/test_llm_offline.py`、`data/tmp/plan153-longform-fix/README.md` | 已修复：门禁要求 errors=0、calls>0、accepted_drafts>0 且 review_calls>0；契约修复调用计入报告与 counts；ledger 条目带 kind 且 `llm_metrics` 兼容旧行按 task 归类；`BOOK_LLM_OFFLINE=1` 在网络 provider 前拦截；默认 CLI 应用有界章节/任务上限；定向 223 项测试与架构检查通过 |
 
 ## 归档
 - [`archived_review-findings.0.1.md`](../archive/v0.1/archived_review-findings.0.1.md) — 0.1

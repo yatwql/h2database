@@ -55,7 +55,7 @@
 | `src/python/core/settings.py` | 领域 | 可改配置项的读写与校验 |
 | `src/python/core/scaffold.py` | 领域 | 新书脚手架（`new-book.sh` 的实现） |
 | `src/python/core/book_benchmark.py` | 领域 | 陌生仓库成书质量基准：可选脚手架/重建/模板同步/确定性或 LLM 分析，跑现有门禁并写 `data/tmp/benchmarks/` JSON 报告与摘要；`--chapter` 限定单章并记录作用域与受影响文件 |
-| `src/python/core/book_eval.py` | 领域 | 固定语料统一离线评估：按 manifest 两次确定性运行并比对指标/门禁，校验黄金夹具与 LLM 用量零变化，报告落 `data/tmp/eval/` |
+| `src/python/core/book_eval.py` | 领域 | 固定语料统一离线评估：按 manifest 两次确定性运行并比对指标/门禁，条目可声明 `generate` 覆盖默认模式，校验黄金夹具与 LLM 用量零变化，报告落 `data/tmp/eval/` |
 | `src/python/core/controlled_run.py` | 领域 | 受控单章批次：离线付费闸门→单章 LLM 基准→12/12 门禁检查→评审包→报告/账目（`data/tmp/controlled-runs/`），`run-long` 兼容 |
 | `src/python/core/draft_paragraph.py` | 领域 | 按读者侧读数挑最弱章节，起草一段并写成提案 |
 | `src/python/core/apply_proposal.py` | 领域 | 提案落稿闸门（契约 + 事实位 + 读者侧不降） |
@@ -235,7 +235,7 @@ bookwright/scripts/install-hooks.sh     # core.hooksPath=.githooks
 | `core/settings.py` | 可改配置项的读写与校验（库） |
 | `core/scaffold.py <目标目录>` | 新书脚手架：五份文档侧配置 + 派生 `style.json` 与打包默认基线种子；`--lang`、`--title`、`--from-manuscript` |
 | `core/book_benchmark.py --book <书> [--out <JSON>] [--generate none\|deterministic\|llm] [--chapter <章节文件>] [--json]` | 陌生仓库成书质量基准：按指定书或 `--scaffold --source <源码树>` 新建临时书，可选模板同步/重建，跑门禁并写 `metrics`、`gates`、`gaps`、`runtime`、`llm` 与长文报告到 `data/tmp/benchmarks/` |
-| `core/book_eval.py [--manifest <JSON>] [--out-dir <目录>] [--generate none\|deterministic] [--budget <JSON>] [--json]` | 固定语料统一离线评估：读 manifest（默认 `data/tmp/bench-corpora/eval-manifest.json`），校验条目 id/路径与 sha256，每项同配置跑两次 `book_benchmark` 并严格比对 metrics/gates/failures/gaps/outcome/scope/ledger，校验语言黄金夹具与 LLM 用量零变化；报告记录每轮预算/调用/token/费用、条目 usage 与回滚条件及触发结果（预算从 `llm_settings.json [budget]` 或 `--budget` 读）；报告、diff 与原始运行写 `--out-dir`（默认 `data/tmp/eval/`）；不写书、不调用模型，退出码 0 一致、1 有差异或检查失败、2 用法/manifest/环境错误 |
+| `core/book_eval.py [--manifest <JSON>] [--out-dir <目录>] [--generate none\|deterministic] [--budget <JSON>] [--json]` | 固定语料统一离线评估：读 manifest（默认 `data/tmp/bench-corpora/eval-manifest.json`），校验条目 id/路径与 sha256，条目可用 `generate`（`none`/`deterministic`）覆盖 `--generate` 默认值（书条目只允许 `none`），每项同配置跑两次 `book_benchmark` 并严格比对 metrics/gates/failures/gaps/outcome/scope/ledger，校验语言黄金夹具与 LLM 用量零变化；报告记录每轮预算/调用/token/费用、条目 usage 与回滚条件及触发结果（预算从 `llm_settings.json [budget]` 或 `--budget` 读）；报告、diff 与原始运行写 `--out-dir`（默认 `data/tmp/eval/`）；不写书、不调用模型，退出码 0 一致、1 有差异或检查失败、2 用法/manifest/环境错误 |
 | `core/controlled_run.py --book <书> --chapter <章节文件> [--budget <JSON>] [--out-dir <目录>] [--round N] [--prior <JSON>] [--gate-timeout S] [--json]` | 受控单章批次：先跑 `audit/paid_gate.py --chapter`（章作用域过滤、预算/失败前置；拒绝时零调用），再经 `core/book_benchmark.py --chapter --generate llm` 只改目标章，检查 12/12 基准门禁、生成 `audit/review_packet.py --chapter` 自包含评审包，写 `report.json` 与追加式 `ledger.jsonl` 到 `data/tmp/controlled-runs/`；报告里的 `acceptance`（零未解决拒收、12/12 门禁、零作用域泄漏、评审包完整、零拒绝）任一不满足即退出 1；预算从 `llm_settings.json [budget]` 或 `--budget` 读，单次失败不自动重试；长跑经 `scripts/run-long.sh start <标签> -- ...` 启动、一次 `status` 收结论 |
 | `core/review_rounds.py [--chapter <文件>] [--lens technical,structure,reader] [--rounds N] [--dry-run] [--json]` | 多轮审稿：按三视角与各轮调用模型，逐字引用过滤后跨视角/各轮去重，报告写 `state/review-report.json`，不写手稿或基线 |
 | `core/longform_rounds.py [--chapter <文件>] [--section <种类或标题>] [--rounds N] [--dry-run] [--json]` | 长文起草—审稿—修复编排：经 `ingest/longform_evidence.py` 取章节证据上下文，用 `architecture`/`flows`/`tradeoffs`/`section` 提示词与契约起草（证据外坐标拒收并回退确定性文本），三视角逐字引用审校后带 findings 有界修复重试并按指定键去重，报告写 `state/longform-report.json`；默认只读不写手稿、基线与门禁结论；`bounded_review`/`post_generation_files` 供生成后置审稿使用（前 3 章、每章最多 3 个长文任务、总计 6 个任务） |

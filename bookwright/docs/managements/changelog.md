@@ -9,6 +9,7 @@
 
 ## [0.10-dev]
 
+- **plan-153 M5 固定语料矩阵扩充**：固定清单统一收入多语言确定性夹具（`generate: deterministic`）与只读书/真实树（`generate: none`），manifest 条目可声明 `generate` 覆盖默认模式且书条目只允许 `none`；14 条目两次 `book_eval` 均一致且 `outcome=ok`，避免分清单人工拼接并保持 `books/` 零写入。
 - **plan-153 M3/M4 进展**：整书离线确定性回放达 12/12 门禁与质量零问题；调用图路径采样/长句分组修复，Caddy `longform_rounds` 可运行并登记 rf-521。
 - **plan-100 收口**：Java 文档块/失败抽取沉淀为可配置共享底座，六语言适配器与真实树/黄金锁验证通过。
 - **plan-92 通用文档块与事实语义契约**：共享底座统一 failures/invariants 行 schema、mode/kind 词表与截断规则，文档摘要提取形状下沉为可配置 `DocSummarySpec`；六个语言适配器只保留本语言语法规则，补 `doc-present`/`doc-missing` 黄金夹具、共享底座单测与多语言事实契约矩阵断言。

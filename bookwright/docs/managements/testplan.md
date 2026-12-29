@@ -359,6 +359,7 @@ compare`（两个状态的手稿与产物全维度比对，报告写到 `[report
 以及陌生仓库成书质量基准报告（`core/book_benchmark.py`：可选脚手架/重建/模板同步/确定性或 LLM 分析后串联上述门禁与评分/覆盖/LLM 用量/长文报告，输出 `data/tmp/benchmarks/<slug>-<timestamp>.json`）。基准的盲测协议、人工评分维度、通过阈值、语料放置口径与实验记录模板一律以 `benchmark-rubric.md` 为准，本表不重复；基准报告另采集 `metrics.quality`（`audit/book_quality` 的 `totals`/`readings`：可读性平均句长、重复句比、超长行、术语/练习/章长/坐标逐章读数与 `problems`；`problems` 同时写入报告 `gaps`，不作门禁）。工具链侧与基准相关但不属于基准协议的实现口径：共享源码发现按隐藏目录与 `venv/node_modules/vendor/build/dist/target/generated/out/__pycache__/site-packages/egg-info` 修剪产物目录，Python 适配器按全局项目包映射解析相对/绝对导入并只把 PascalCase 接收者计作类型调用；覆盖矩阵与章节规划按包名和声明路径段（tests/test/examples/docs_src/docs/benchmarks/spec/fixtures/demo/samples/scripts 等）排除测试/示例/脚手架包，章节预算按包数与实质单元数有界缩放并让多包章标题与主导包单元一致；`outline` 的 `unit_surface` 与章节 §3.3.1 索引覆盖全部公开实质单元，覆盖矩阵包含函数自 API 与 Java 接口隐式公开方法；证据匹配使用坐标/Token 缓存索引，大仓门禁需在超时预算内完成；LLM 契约按单条符号/坐标核对并在截断时保留引用，长文审稿后置检查在 `book.toml` 重写后先刷新配置，Anthropic thinking 开关/预算透传且失败响应计入用量账本；渠道层经 `core/llm_session.py` 访问会话用量以守住 `llm_policy` 分层边界。
 
 固定语料统一离线评估入口（`core/book_eval.py`）不是门禁、不进 `make.py check`：读固定语料清单，
+条目可用 `generate`（`none`/`deterministic`）声明各自模式并覆盖 `--generate` 默认值（书条目只允许 `none`），
 对每个条目以同配置连续运行两次 `core/book_benchmark.py`，严格比对 metrics/gates/failures/gaps/outcome/scope/ledger
 的规范化投影，校验语言库存黄金夹具与 LLM 用量零变化，报告与 diff 落 `data/tmp/eval/`；不写书、不调用模型、不改判定步骤。
 
