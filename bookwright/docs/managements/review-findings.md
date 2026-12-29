@@ -3,7 +3,7 @@
 > 软件：bookwright — 源码分析成书工具 v0.10-dev
 > 版本：v0.10-dev
 > 定位：**问题台账**——当前在办缺陷与已修复记录；不记设计决策（看 `technical.md`），不复述变更清单（看 `changelog.md`）。
-> **编号源**：`rf-next = 517`（新增问题提出后取此编号，写入后更新为 +1；已用最大 rf-516，递增保证唯一，归档不回收。编号与 `plan.md` 的 `plan-N` 是两套，互不占用）
+> **编号源**：`rf-next = 518`（新增问题提出后取此编号，写入后更新为 +1；已用最大 rf-517，递增保证唯一，归档不回收。编号与 `plan.md` 的 `plan-N` 是两套，互不占用）
 
 **状态词只有四个**：`待处理`（未开工；含 H1/H2/H3 分档与文件膨胀登记）、`进行中`（已有一部分落地，余下仍开放）、`已修复`（当前版本）、`归档`（`docs/archive/` 下的历史台账）。`已修复` 表按修复先后追加到表尾，不重排、不插行。
 
@@ -62,6 +62,7 @@
 | rf-514 | 图 3-1 引导句固定写「箭头标注包依赖方向」，与单包多文件图中文件间协作/调用路径箭头语义不符 | 打包、树级与两书模板统一改为「包间依赖或文件间协作方向」，模板版本 10→11 并同步两书 book.toml；更新模板回归 | `data/templates/templates.toml`、`src/python/lib/_defaults/templates.toml`、`src/python/lib/_defaults/template-version.json`、两书 `meta/templates/templates.toml` 与 `meta/book.toml` | 已修复：模板契约 79 项相关测试通过 |
 | rf-515 | 不变量/失败入口计数在流程约束、取舍摘要、章节小结重复披露（同一章多次「不变量 2 条、失败入口 3 条」类样板句） | 保留 synthesis 一处集中披露，流程/取舍/小结只保留指向与坐标，不再复述计数；更新回归断言 | `src/python/ingest/design_fallbacks.py`、`src/python/ingest/chapter_body_tail.py`、`src/test/test_ingest_longform_sections.py` | 已修复：相关 148 项测试通过 |
 | rf-516 | 核心入口步骤链/失败分支交叉引用指向 §x.3.1 机制综述，而实际步骤表在 §x.5.2 核心机制事实，导致正文自指矛盾 | 将 reference_brief 与应用入口 note 的指针统一改为 deep_dive 事实表 §x.5.2；补/改回归 | `src/python/ingest/reference_brief.py`、`src/python/ingest/design_fallbacks.py`、`src/test/test_ingest_design_delegation.py` | 已修复：相关 94 项测试通过 |
+| rf-517 | 机制调用分析只在顶层扫描控制语句，循环体内部的 `if` 分支被漏记（如 `Tx.check` 的两个条件分支记为 0） | 允许循环体内的控制语句进入分支扫描，仍不把嵌套在普通条件块内的控制提升为顶层分支；补回归 | `src/python/ingest/mechanism_call_plan.py`、`src/test/test_ingest_mechanism_facts_edges.py` | 已修复：嵌套循环分支回归与相关 146 项测试通过 |
 
 ## 归档
 - [`archived_review-findings.0.1.md`](../archive/v0.1/archived_review-findings.0.1.md) — 0.1
