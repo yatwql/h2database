@@ -51,8 +51,9 @@ class OfflineProviderTest(unittest.TestCase):
         patch = self.provider_patch("demo")
         patch.start()
         self.addCleanup(patch.stop)
-        with self.assertRaises(self.llm.LLMError):
-            self.llm.complete("hi")
+        with mock.patch.dict(os.environ, {"BOOK_LLM_OFFLINE": "0"}):
+            with self.assertRaises(self.llm.LLMError):
+                self.llm.complete("hi")
 
     def test_real_provider_never_reaches_the_network(self):
         patch = self.provider_patch("demo")
@@ -60,8 +61,26 @@ class OfflineProviderTest(unittest.TestCase):
         self.addCleanup(patch.stop)
         os.environ["DEMO_API_KEY"] = "test-key-not-real"
         self.addCleanup(os.environ.pop, "DEMO_API_KEY", None)
-        with self.assertRaises(_netguard.BlockedNetwork):
-            self.llm.complete("hi")
+        with mock.patch.dict(os.environ, {"BOOK_LLM_OFFLINE": "0"}):
+            with self.assertRaises(_netguard.BlockedNetwork):
+                self.llm.complete("hi")
+
+    def test_offline_environment_refuses_network_provider_before_transport(self):
+        patch = self.provider_patch("demo")
+        patch.start()
+        self.addCleanup(patch.stop)
+        os.environ["DEMO_API_KEY"] = "test-key-not-real"
+        self.addCleanup(os.environ.pop, "DEMO_API_KEY", None)
+        with (
+            mock.patch.dict(os.environ, {"BOOK_LLM_OFFLINE": "1"}),
+            mock.patch.object(
+                self.llm, "_post_json", side_effect=AssertionError("transport called")
+            ) as sender,
+        ):
+            with self.assertRaises(self.llm.LLMError) as caught:
+                self.llm.complete("hi")
+        self.assertIn("BOOK_LLM_OFFLINE", str(caught.exception))
+        sender.assert_not_called()
 
     def test_transport_is_mocked_and_parsed(self):
         patch = self.provider_patch("demo")
@@ -70,7 +89,10 @@ class OfflineProviderTest(unittest.TestCase):
         os.environ["DEMO_API_KEY"] = "test-key-not-real"
         self.addCleanup(os.environ.pop, "DEMO_API_KEY", None)
         reply = {"choices": [{"message": {"content": "离线回答"}}]}
-        with mock.patch.object(self.llm, "_post_json", return_value=reply) as sender:
+        with (
+            mock.patch.dict(os.environ, {"BOOK_LLM_OFFLINE": "0"}),
+            mock.patch.object(self.llm, "_post_json", return_value=reply) as sender,
+        ):
             text = self.llm.complete("hi")
         self.assertEqual(text, "离线回答")
         self.assertEqual(sender.call_count, 1)
@@ -132,7 +154,6 @@ class OfflineProviderTest(unittest.TestCase):
             self.assertEqual(self.llm.complete("关键流程说明"), "离线回放回答。")
             with self.assertRaises(self.llm.LLMError):
                 self.llm.complete("没有匹配的提示词")
-
 
     def test_environment_replay_override_uses_fixture_without_network(self):
         fixture = os.path.join(self.root, "data", "replay.json")
@@ -274,7 +295,10 @@ class AnthropicTransportTest(unittest.TestCase):
         connection, calls = self.fake_connection(
             body=json.dumps({"content": [{"type": "text", "text": "回答"}]}).encode()
         )
-        with mock.patch.object(self.llm.http.client, "HTTPSConnection", connection):
+        with (
+            mock.patch.dict(os.environ, {"BOOK_LLM_OFFLINE": "0"}),
+            mock.patch.object(self.llm.http.client, "HTTPSConnection", connection),
+        ):
             text = self.llm.complete("你好")
         self.assertEqual(text, "回答")
         self.assertTrue(calls["path"].endswith("/v1/messages"))
@@ -286,6 +310,7 @@ class AnthropicTransportTest(unittest.TestCase):
     def test_missing_text_is_an_error(self):
         connection, _calls = self.fake_connection(body=b'{"content": []}')
         with (
+            mock.patch.dict(os.environ, {"BOOK_LLM_OFFLINE": "0"}),
             mock.patch.object(self.llm.http.client, "HTTPSConnection", connection),
             self.assertRaises(self.llm.LLMError),
         ):
@@ -426,8 +451,9 @@ class AnthropicTransportTest(unittest.TestCase):
 
     def test_missing_key_names_both_sources(self):
         os.remove(os.path.join(self.root, "data", "config", "llm_key.json"))
-        with self.assertRaises(self.llm.LLMError) as ctx:
-            self.llm.complete("hi")
+        with mock.patch.dict(os.environ, {"BOOK_LLM_OFFLINE": "0"}):
+            with self.assertRaises(self.llm.LLMError) as ctx:
+                self.llm.complete("hi")
         message = str(ctx.exception)
         self.assertIn("all providers failed", message)
         self.assertIn("llm_key.json", message)

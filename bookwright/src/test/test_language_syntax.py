@@ -101,6 +101,28 @@ class RuleRowsTest(unittest.TestCase):
             ],
         )
 
+    def test_rule_text_keeps_an_abbreviation_inside_parentheses_balanced(self):
+        comments = [
+            (12, "The value must encode into a map (i.e. it must be", False),
+            (13, "a struct or map).", False),
+        ]
+        rows = _syntax.rule_rows(comments)
+        self.assertEqual(len(rows), 1)
+        self.assertEqual(rows[0]["line"], 12)
+        self.assertIn("(i.e. it must be a struct or map).", rows[0]["text"])
+        self.assertEqual(rows[0]["text"].count("("), rows[0]["text"].count(")"))
+
+    def test_long_rule_clip_drops_a_stray_closing_paren_but_keeps_the_rule(self):
+        sentence = (
+            "The kernel refuses to execute the binary when the capability can't be granted "
+            "(for example, in containers run with a dropped capability set, or units with an "
+            "empty CapabilityBoundingSet), even if the server never binds a privileged port."
+        )
+        rows = _syntax.rule_rows([(40, sentence, False)])
+        self.assertEqual(len(rows), 1)
+        self.assertIn("never", rows[0]["text"])
+        self.assertEqual(rows[0]["text"].count("("), rows[0]["text"].count(")"))
+
     def test_rationale_rows_keep_source_reasons_and_dotted_identifiers(self):
         comments = [
             (10, "Free the old pages. This will overestimate", False),
@@ -130,9 +152,26 @@ class DocBeforeTest(unittest.TestCase):
         text = "//go:build linux\n// Package p.\npackage p\n"
         _code, comments = _syntax.scan(text)
         self.assertEqual(_syntax.doc_before(text, comments, 3), "Package p.")
+        line_directive = "//line demo.go:12\n// Real doc.\ntype T struct{}\n"
+        _code, comments = _syntax.scan(line_directive)
+        self.assertEqual(_syntax.doc_before(line_directive, comments, 3), "Real doc.")
         rust = "/// A widget.\npub struct Widget;\n"
         _code, comments = _syntax.scan(rust)
         self.assertEqual(_syntax.doc_before(rust, comments, 2, doc_markers="/!"), "A widget.")
+
+    def test_a_prose_line_starting_with_line_is_not_a_compiler_directive(self):
+        text = (
+            "// Parse reads the next token if it is on the same\n"
+            "// line and if it is a block opening (unquoted;\n"
+            "// quoted is regular). Ends here.\n"
+            "type T struct{}\n"
+        )
+        _code, comments = _syntax.scan(text)
+        self.assertEqual(
+            _syntax.doc_before(text, comments, 4),
+            "Parse reads the next token if it is on the same line and if it is a "
+            "block opening (unquoted; quoted is regular). Ends here.",
+        )
 
     def test_comment_lines_covers_block_comments_to_their_end(self):
         text = "a\n/* two\nlines */\nb\n"

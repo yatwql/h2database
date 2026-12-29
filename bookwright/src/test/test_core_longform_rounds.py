@@ -244,9 +244,12 @@ class LongformRoundsTest(unittest.TestCase):
         self.assertEqual(len(calls), 2)
         report = self.read_report()
         self.assertEqual(json.loads(out), report)
+        self.assertEqual(report["counts"]["calls"], len(calls))
+        self.assertEqual(report["counts"]["calls"], len(self.ledger()))
         self.assertEqual(report["counts"]["draft_calls"], 1)
+        self.assertEqual(report["counts"]["repair_calls"], 1)
         self.assertEqual(report["counts"]["review_calls"], 0)
-        self.assertEqual(report["counts"]["rejected_drafts"], 1)
+        self.assertEqual(report["counts"]["rejected_drafts"], 2)
         self.assertEqual(report["counts"]["errors"], 0)
         self.assertEqual(report["findings"], [])
         self.assertEqual(report["errors"], [])
@@ -275,6 +278,12 @@ class LongformRoundsTest(unittest.TestCase):
         self.assertEqual(len(calls), 5)
         self.assertIn("只使用给定事实中已经出现的数字", calls[1]["prompt"])
         report = self.read_report()
+        self.assertEqual(report["counts"]["calls"], 5)
+        self.assertEqual(report["counts"]["draft_calls"], 1)
+        self.assertEqual(report["counts"]["repair_calls"], 1)
+        self.assertEqual(report["counts"]["review_calls"], 3)
+        self.assertEqual(report["counts"]["accepted_drafts"], 1)
+        self.assertEqual(report["counts"]["rejected_drafts"], 1)
         self.assertEqual(report["tasks"][0]["status"], "accepted")
         linked = [row for row in self.ledger() if row.get("repair_of")]
         self.assertEqual(len(linked), 1)
@@ -296,6 +305,12 @@ class LongformRoundsTest(unittest.TestCase):
         self.assertEqual(code, 0, err or out[-300:])
         self.assertEqual(len(calls), 5)
         report = self.read_report()
+        self.assertEqual(report["counts"]["calls"], 5)
+        self.assertEqual(report["counts"]["draft_calls"], 1)
+        self.assertEqual(report["counts"]["repair_calls"], 1)
+        self.assertEqual(report["counts"]["review_calls"], 3)
+        self.assertEqual(report["counts"]["accepted_drafts"], 1)
+        self.assertEqual(report["counts"]["rejected_drafts"], 1)
         self.assertEqual(report["tasks"][0]["status"], "accepted")
         linked = [row for row in self.ledger() if row.get("repair_of")]
         self.assertEqual(len(linked), 1)
@@ -586,7 +601,7 @@ class LongformRoundsTest(unittest.TestCase):
         self.assertEqual(report["apply"]["applied"], [])
         self.assertEqual(report["apply"]["backups"], [])
         self.assertEqual(_fixture.digest(self.ch1), before)
-        self.assertEqual(report["counts"]["rejected_drafts"], 1)
+        self.assertEqual(report["counts"]["rejected_drafts"], 2)
 
     def test_apply_rolls_back_and_records_gate_failure(self):
         self._write_marked_chapter()
@@ -656,9 +671,7 @@ class LongformRoundsTest(unittest.TestCase):
         # walkthroughs; architecture and trade-offs are deterministic and not targeted.
         self.assertNotIn("architecture", [t["kind"] for t in report["targets"]])
         self.assertNotIn("tradeoffs", [t["kind"] for t in report["targets"]])
-        self.assertEqual(
-            sorted({t["kind"] for t in report["targets"]}), ["flows", "section"]
-        )
+        self.assertEqual(sorted({t["kind"] for t in report["targets"]}), ["flows", "section"])
         self.assertEqual(path, self.report)
         self.assertTrue(os.path.isfile(path))
         self.assertEqual(_fixture.digest(self.ch1), before1)
@@ -677,6 +690,36 @@ class LongformRoundsTest(unittest.TestCase):
         self.assertEqual(report["counts"]["tasks"], 1)
         self.assertEqual(report["counts"]["calls"], 4)
         self.assertTrue(os.path.isfile(path))
+
+    def test_default_cli_is_bounded_like_the_authorized_action(self):
+        calls: list[dict] = []
+        out = io.StringIO()
+        with (
+            mock.patch.object(self.mod, "POST_CHAPTER_LIMIT", 1),
+            mock.patch.object(self.mod, "POST_TASK_LIMIT", 2),
+            mock.patch.object(self.mod, "POST_TASKS_PER_CHAPTER", 1),
+            mock.patch.object(self.mod._llm, "complete", side_effect=AssertionError("dry run")),
+            redirect_stdout(out),
+        ):
+            code = self.mod.main(["--dry-run", "--rounds", "1", "--json"])
+        self.assertEqual(code, 0)
+        plan = json.loads(out.getvalue())
+        self.assertEqual(plan["chapters"], ["ch1-test.md"])
+        self.assertEqual(len(plan["targets"]), 1)
+        self.assertEqual(plan["max_calls"], 5)
+        with (
+            mock.patch.object(self.mod, "POST_CHAPTER_LIMIT", 1),
+            mock.patch.object(self.mod, "POST_TASK_LIMIT", 2),
+            mock.patch.object(self.mod, "POST_TASKS_PER_CHAPTER", 1),
+            mock.patch.object(self.mod._llm, "complete", side_effect=self.bounded_complete(calls)),
+            redirect_stdout(io.StringIO()),
+        ):
+            code = self.mod.main(["--rounds", "1", "--json"])
+        self.assertEqual(code, 0)
+        report = self.read_report()
+        self.assertEqual(report["chapters"], ["ch1-test.md"])
+        self.assertEqual(report["counts"]["tasks"], 1)
+        self.assertEqual(report["counts"]["calls"], len(calls))
 
     def test_usage_errors_and_missing_evidence_are_exit_two(self):
         cases = (

@@ -268,6 +268,61 @@ class BookEvalTest(unittest.TestCase):
             before, _fixture.digest(os.path.join(self.root, "data", "book", "book.toml"))
         )
 
+    def test_entry_generate_overrides_default_while_books_require_none(self):
+        plain_source = os.path.join(self.tmp.name, "source-plain")
+        _write(os.path.join(plain_source, "Plain.java"), "class Plain {}\n")
+        manifest, _digest = self._manifest(
+            [
+                {"id": "fixture-book", "kind": "book", "book_root": self.root},
+                {
+                    "id": "fixture-source",
+                    "kind": "source",
+                    "source": self.source,
+                    "language": "java",
+                    "generate": "deterministic",
+                },
+                {
+                    "id": "plain-source",
+                    "kind": "source",
+                    "source": plain_source,
+                    "language": "java",
+                },
+            ]
+        )
+        out_dir = os.path.join(self.tmp.name, "per-entry-generate")
+        calls: list = []
+        code, stdout, stderr = self._run_cli(
+            ["--manifest", manifest, "--out-dir", out_dir, "--json"],
+            self._fake_runner(calls=calls),
+        )
+        self.assertEqual(code, 0, stdout + stderr)
+        payload = json.loads(stdout)
+        entries = {entry["id"]: entry for entry in payload["entries"]}
+        self.assertEqual(entries["fixture-book"]["generate"], "none")
+        self.assertEqual(entries["fixture-source"]["generate"], "deterministic")
+        self.assertEqual(entries["plain-source"]["generate"], "none")
+        modes: dict[str, set[str]] = {}
+        for command in calls:
+            if not command[1].endswith("book_benchmark.py"):
+                continue
+            key = (
+                "book"
+                if "--book" in command
+                else os.path.basename(command[command.index("--source") + 1])
+            )
+            modes.setdefault(key, set()).add(command[command.index("--generate") + 1])
+        self.assertEqual(modes["book"], {"none"})
+        self.assertEqual(modes["source-tree"], {"deterministic"})
+        self.assertEqual(modes["source-plain"], {"none"})
+        rejected_out = os.path.join(self.tmp.name, "cli-deterministic")
+        code, _stdout, stderr = self._run_cli(
+            ["--manifest", manifest, "--out-dir", rejected_out, "--generate", "deterministic"],
+            self._fake_runner(),
+        )
+        self.assertEqual(code, 2)
+        self.assertIn("existing book entries are read-only", stderr)
+        self.assertFalse(os.path.exists(rejected_out))
+
     def test_inconsistent_metrics_are_reported_with_diff_and_exit_one(self):
         manifest, _digest = self._manifest(
             [
@@ -331,6 +386,30 @@ class BookEvalTest(unittest.TestCase):
                     {"id": "two", "kind": "book", "book_root": self.root},
                 ],
                 "duplicate path",
+            ),
+            (
+                "book-deterministic",
+                [
+                    {
+                        "id": "book-det",
+                        "kind": "book",
+                        "book_root": self.root,
+                        "generate": "deterministic",
+                    }
+                ],
+                "existing book entries are read-only",
+            ),
+            (
+                "invalid-entry-generate",
+                [
+                    {
+                        "id": "bad-gen",
+                        "kind": "source",
+                        "source": self.source,
+                        "generate": "llm",
+                    }
+                ],
+                "generate must be one of",
             ),
             ("empty", [], "no entries"),
         )

@@ -101,7 +101,16 @@ class BookBenchmarkTest(unittest.TestCase):
             os.path.join(state, "longform-report.json"),
             json.dumps(
                 {
-                    "counts": {"tasks": 2, "calls": 5, "findings": 3, "errors": 0},
+                    "counts": {
+                        "tasks": 2,
+                        "calls": 5,
+                        "draft_calls": 2,
+                        "review_calls": 3,
+                        "accepted_drafts": 2,
+                        "rejected_drafts": 0,
+                        "findings": 3,
+                        "errors": 0,
+                    },
                     "errors": [],
                 }
             ),
@@ -181,6 +190,68 @@ class BookBenchmarkTest(unittest.TestCase):
         self.assertEqual(
             before, _fixture.digest(os.path.join(self.root, "data", "book", "book.toml"))
         )
+
+    def test_longform_gate_rejects_zero_accepted_or_zero_review_report(self):
+        state = os.path.join(self.root, "data", "state")
+        _write(
+            os.path.join(state, "longform-report.json"),
+            json.dumps(
+                {
+                    "counts": {
+                        "tasks": 6,
+                        "calls": 0,
+                        "draft_calls": 0,
+                        "review_calls": 0,
+                        "accepted_drafts": 0,
+                        "rejected_drafts": 6,
+                        "findings": 0,
+                        "errors": 0,
+                    },
+                    "errors": [],
+                }
+            ),
+        )
+        code, text, payload = self._run(self.root)
+        self.assertEqual(code, 1, text)
+        gate = payload["gates"]["longform_rounds"]
+        self.assertFalse(gate["ok"])
+        self.assertTrue(gate["available"])
+        self.assertIn("accepted=0", gate["summary"])
+        self.assertIn("no accepted drafts", gate["summary"])
+        self.assertIn("no review calls", gate["summary"])
+        self.assertIn("longform_rounds", {item["gate"] for item in payload["failures"]})
+        self.assertTrue(any("gate longform_rounds failed" in gap for gap in payload["gaps"]))
+        self.assertIn(
+            "longform: no model calls; no accepted drafts; no review calls", payload["gaps"]
+        )
+
+    def test_llm_metrics_classifies_rejected_draft_rows_and_legacy_entries(self):
+        state = os.path.join(self.root, "data", "state")
+        _write(
+            os.path.join(state, "llm-ledger.jsonl"),
+            "\n".join(
+                json.dumps(row)
+                for row in (
+                    {"task": "section", "prompt": "p1", "accepted": False},
+                    {"task": "section", "prompt": "p2", "accepted": False, "repair_of": "p1"},
+                    {"task": "flows", "prompt": "p3", "accepted": False},
+                    {
+                        "task": "review_technical",
+                        "prompt": "p4",
+                        "accepted": False,
+                        "kind": "review",
+                    },
+                    {"task": "section", "prompt": "p5", "accepted": False, "kind": "draft"},
+                )
+            )
+            + "\n",
+        )
+        _code, _text, payload = self._run(self.root)
+        llm = payload["metrics"]["llm"]
+        self.assertEqual(llm["ledger_rows"], 5)
+        self.assertEqual(llm["rejected"], 5)
+        self.assertEqual(llm["rejected_drafts"], 3)
+        self.assertEqual(llm["rejected_reviews"], 1)
 
     def test_clean_scaffold_book_exits_zero_and_is_deterministic(self):
         target = self._scaffold("clean")

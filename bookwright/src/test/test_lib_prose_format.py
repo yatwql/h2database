@@ -23,6 +23,15 @@ class CallArgumentSplitTest(unittest.TestCase):
         self.assertIn("free(tx.meta.txid, tx.db.page(tx.meta.freelist))", out)
         self.assertNotIn("txid.", out)
 
+    def test_repair_argument_dots_keeps_a_dotted_initialism_inside_parentheses(self):
+        mod = importlib.import_module("lib._prose_format")
+        text = "The val parameter must encode into a map[string]any (i.e. it must be a struct)."
+        self.assertEqual(mod.repair_argument_dots(text), text)
+        self.assertEqual(
+            mod.repair_argument_dots("free(tx.meta.txid. tx.db.page)"),
+            "free(tx.meta.txid, tx.db.page)",
+        )
+
 
 class ConditionGlueTest(unittest.TestCase):
     def test_a_negation_glued_to_the_previous_sentence_becomes_a_clause(self):

@@ -128,7 +128,10 @@ class ProviderResponseTest(LlmCase):
         }
         os.environ["OPENAI_KEY"] = "k"
         self.addCleanup(os.environ.pop, "OPENAI_KEY", None)
-        with mock.patch.object(self.llm, "_post_json", return_value={"error": "quota"}):
+        with (
+            mock.patch.dict(os.environ, {"BOOK_LLM_OFFLINE": "0"}),
+            mock.patch.object(self.llm, "_post_json", return_value={"error": "quota"}),
+        ):
             with self.assertRaises(self.llm.LLMError) as caught:
                 self.llm._attempt("提示", "primary", spec, {}, None)
         self.assertIn("unexpected provider response", str(caught.exception))

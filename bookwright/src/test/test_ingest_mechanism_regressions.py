@@ -102,6 +102,17 @@ class MechanismRegressionTest(unittest.TestCase):
             ["rebalance"],
         )
 
+    def test_short_unbalanced_source_excerpts_are_balanced_not_returned_verbatim(self):
+        mdutil = importlib.import_module("lib._mdutil")
+        self.assertEqual(
+            mdutil.clip_complete("copying the field atomically)", 80),
+            "copying the field atomically",
+        )
+        self.assertEqual(
+            mdutil.clip_complete("headers set (e.g. Authorization", 80),
+            "headers set",
+        )
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -140,6 +140,27 @@ class CausalNotesTest(unittest.TestCase):
         self.assertNotIn("约束→取舍→代价", points[0])
         self.assertNotIn("取舍是", points[0])
 
+    def test_rationale_first_sentence_keeps_an_abbreviation_inside_parentheses(self):
+        text = "When isolating, copy the headers it set (e.g. Authorization) to the new store."
+        self.assertEqual(self.rationale._first_sentence(text), text)
+
+    def test_tradeoff_quote_balances_an_unbalanced_source_comment(self):
+        comment = importlib.import_module("ingest.design_comment_rationale")
+        points = comment.tradeoff_points(
+            [
+                {
+                    "kind": "comment",
+                    "text": "expand glob expressions, but not on Windows because Glob() lacks escaping due to separator)",
+                    "rel": "x.go",
+                    "line": 10,
+                }
+            ],
+            limit=4,
+        )
+        self.assertEqual(len(points), 1)
+        self.assertIn("separator", points[0])
+        self.assertEqual(points[0].count("("), points[0].count(")"))
+
     def test_substantive_rationale_frames_source_sentences_verbatim(self):
         rationale = importlib.import_module("ingest.design_comment_rationale")
         text = (

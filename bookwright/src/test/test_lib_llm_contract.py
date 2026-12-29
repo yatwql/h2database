@@ -143,9 +143,12 @@ class LedgerTest(FixtureCase):
         contract = self.module("_llm_contract")
         contract.record("lead", "prompt", "response", "provider", [])
         contract.record("lead", "prompt", "response", "provider", ["invented 7"])
+        contract.record("review_technical", "review prompt", "[]", "provider", [])
         with open(contract.ledger_path(), encoding="utf-8") as fh:
             lines = [json.loads(line) for line in fh]
-        self.assertEqual(len(lines), 2)
+        self.assertEqual(len(lines), 3)
+        self.assertEqual(lines[0]["kind"], "draft")
+        self.assertEqual(lines[2]["kind"], "review")
         self.assertTrue(lines[0]["accepted"])
         self.assertEqual(lines[1]["problems"], ["invented 7"])
         self.assertEqual(lines[0]["prompt"], lines[1]["prompt"])

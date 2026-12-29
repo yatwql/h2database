@@ -14,7 +14,7 @@ TAGS = ("layer:ingest", "tier:fast")
 
 _fixture.ensure_tools_path()
 
-from ingest import design_behavior, design_sections, source_model  # noqa: E402
+from ingest import design_behavior, design_sections, design_walkthrough, source_model  # noqa: E402
 from lib import _prose_format, content_defects  # noqa: E402
 
 TX_SOURCE = """package demo
@@ -277,6 +277,13 @@ class DelegationObservationTest(unittest.TestCase):
         self.assertIn("返回 `nil, nil`", text)
         self.assertIn("Page returns page information for a given page number.", text)
         self.assertNotIn("BoltDB", text)
+
+    def test_truncated_panic_statement_is_balanced_in_the_failure_boundary(self):
+        effect = design_walkthrough._failure_effect(
+            'panic(fmt.Sprintf("deleted more than stored: %#v (usage: %d)",'
+        )
+        self.assertIn("deleted more than stored", effect)
+        self.assertEqual(effect.count("("), effect.count(")"))
 
     def test_behavior_comment_boundary_keeps_its_source_quote_and_coordinate(self):
         text = design_behavior.entry_behavior_paragraph(self.tx, self.info)
