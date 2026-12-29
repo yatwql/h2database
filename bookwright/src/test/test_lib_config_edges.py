@@ -9,6 +9,7 @@ but not cloned, and a manifest whose version cannot be read.
 
 from __future__ import annotations
 
+import datetime
 import importlib
 import json
 import os
@@ -187,10 +188,47 @@ class ChangeStampTest(BookCase):
         done = _book_versions.subprocess.CompletedProcess(
             args=[], returncode=0, stdout="2025-02-03\n"
         )
-        with mock.patch.object(_book_versions.subprocess, "run", return_value=done) as run:
+        clean = _book_versions.subprocess.CompletedProcess(args=[], returncode=0, stdout="")
+        with mock.patch.object(
+            _book_versions.subprocess, "run", side_effect=[done, clean]
+        ) as run:
             stamp = _config.Config(self.root).tool_updated()
         self.assertEqual(stamp, "2025-02-03")
-        run.assert_called_once()
+        self.assertEqual(run.call_count, 2)
+
+    def test_an_uncommitted_edit_makes_the_local_mtime_the_latest_date(self):
+        target = os.path.join(self.root, "src", "python")
+        os.makedirs(target)
+        path = pathlib.Path(target, "a.py")
+        path.write_text("x = 1\n", encoding="utf-8")
+        os.utime(path, (2000000000, 2000000000))
+        committed = _book_versions.subprocess.CompletedProcess(
+            args=[], returncode=0, stdout="2025-02-03\n"
+        )
+        dirty = _book_versions.subprocess.CompletedProcess(
+            args=[], returncode=0, stdout=" M src/python/a.py\n"
+        )
+        with mock.patch.object(
+            _book_versions.subprocess, "run", side_effect=[committed, dirty]
+        ):
+            stamp = _config.Config(self.root).tool_updated()
+        self.assertNotEqual(stamp, "2025-02-03")
+        self.assertRegex(stamp, r"^\d{4}-\d{2}-\d{2}$")
+
+    def test_book_date_follows_local_manuscript_and_artifact_mtimes(self):
+        cfg = _config.Config(self.root)
+        os.makedirs(cfg.manuscript_dir, exist_ok=True)
+        chapter = pathlib.Path(cfg.manuscript_dir, "ch1.md")
+        chapter.write_text("# 第1章\n", encoding="utf-8")
+        stamp = datetime.datetime(2033, 5, 6, 12, 0).timestamp()
+        os.utime(chapter, (stamp, stamp))
+        self.assertEqual(cfg.book_updated(), "2033-05-06")
+        os.makedirs(cfg.dist_dir, exist_ok=True)
+        artifact = pathlib.Path(cfg.dist_dir, "book.pdf")
+        artifact.write_text("pdf", encoding="utf-8")
+        later = datetime.datetime(2034, 6, 7, 12, 0).timestamp()
+        os.utime(artifact, (later, later))
+        self.assertEqual(cfg.book_updated(), "2034-06-07")
 
     def test_source_update_date_is_scoped_to_the_source_tree(self):
         cfg = _config.Config(self.root)
