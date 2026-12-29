@@ -13,7 +13,7 @@
 
 按**风险**分档；`plan.md` 按**时机**分档（P1–P4）。新问题先取 `rf-next` 编号再入档。
 
-待处理 0 项（H1 0 项；另 H2 1 项进行中）。
+待处理 0 项（H1 0 项；另 H2 0 项进行中）。
 
 ### H1 — 高风险：不做的风险高（尽快执行）
 
@@ -24,7 +24,6 @@
 
 | # | 问题 | 修复方向 | 依据 | 状态 |
 | --- | --- | --- | --- | --- |
-| rf-476 | 第 3 章当前基线 76.5（目标 ≥80，未达）：系统地图/图 3-1 与图 3-2 信息重叠且缺依赖边；§3.5.2 事实表可读性差；Commit 主路径跨多节复述；§3.2.2/§3.4.2 纯指针占位；图 3-3 条件调用混入主干；§3.5.1 行为流水账/注释截断；TxStats 仅 Sub 有叙事 | 按 `plan-153` M1 先交付离线评估底座与基线对照，再按 `plan-152`/`plan-135` 单一根因类别整改（图/表结构、跨节单源去重、入口叙事均衡、注释截断与事实契约）；每轮离线 diff/回归通过后才允许一次受控付费重建，三评均值/中位 ≥80 且无维度 <2，均分不升或回退立即回滚；完成后由 `plan-148` 复评 | `data/tmp/rf476-baseline/README.md`、`data/tmp/rf476-baseline/` | 进行中（离线已修图 3-1 单包多文件地图与重复指针/模板残句，replay3 离线门槛通过；recheck80 受控运行 19 次调用/0.436 元/12 门禁，三评 77.9/76.8/87.4 均值 80.7 中位 77.9（目前最高；中位未达 ≥80），保留候选） |
 
 ### H3 — 持续监控：兼容残留
 
@@ -44,7 +43,8 @@
 ## 已修复
 
 | # | 问题 | 修复方向 | 依据 | 状态 |
-| --- | --- | --- | --- | --- |
+|| rf-476 | 第 3 章原基线 76.5（目标 ≥80）的图示/事实表/跨节复述/入口叙事缺陷 | 按 plan-153 M1 离线评估与 plan-152/135 单根因迭代：图 3-1 单包多文件地图、重复指针与模板残句、长句切分、入口计数与交叉引用、循环条件分支、类型表口径；每轮离线门禁通过后单次受控重建，三评均值/中位 ≥80 且无维度 <2 才保留 | `data/tmp/rf476-baseline/`、`data/tmp/plan148-recheck83/`、`books/boltdb-source-code-analysis/manuscript/ch-3-bolt-tx.md`、`books/boltdb-source-code-analysis/baselines/stability.json` | 已修复：recheck83 受控运行 20 调用/0.734857 元/12 门禁，三评 77.9/88.4/86.3 均值 84.2 中位 86.3；各维 ≥3、无维度 <2；候选落盘并刷新稳定性基线 |
+ --- | --- | --- | --- | --- |
 | rf-500 | `content-report` 日志统计混入历史执行 | 日志计数按最近一次 build/deliver 窗口过滤 | `src/python/audit/content_report.py`、`src/test/test_audit_content_report.py` | 已修复：只统计最新 build/deliver 窗口，新增回归；定向 61 项测试通过 |
 | rf-501 | PDF 分卷把无正文页 `part-001` 记成缩放警告 | 无正文页分部跳过 WARNING，真异常仍告警 | `src/python/render/pdf_split.py`、`src/test/test_render_part_scale_coverage.py` | 已修复：`part_scales` 只对含正文页的无读分部告警，回归已更新 |
 | rf-503 | H2 重建稿坐标/符号、长句与薄节分布需复核基线 | 把逐章薄节数与长句比一并写入可读性棘轮基线 | `src/python/audit/prose_quality.py`、`src/test/test_audit_prose_quality.py`、`books/h2-source-code-analysis/baselines/prose_chapters.json` | 已修复：H2 基线已记录 13 章薄节/长句比，`--ratchet` 通过；高密度章重复句复核无堆叠 |
