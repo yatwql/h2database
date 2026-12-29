@@ -27,36 +27,33 @@ def is_core_mechanism(symbol: str) -> bool:
 
 def _path_owner(
     pkg: str,
-    row: dict,
-    names: set[str],
+    symbol: str,
     short: str,
-    method_owner_candidates: dict,
+    names: set[str],
+    rel: object,
+    line: object,
+    candidates: dict,
     file_units: dict,
     file_spans: dict,
 ) -> str:
-    head = str(row.get("entry") or row.get("sink") or "").strip().split(".", 1)[0]
+    head = symbol.split(".", 1)[0] if "." in symbol else ""
     if head in names:
         return head
-    candidates = method_owner_candidates.get((pkg, short)) or set()
-    if len(candidates) == 1:
-        return next(iter(candidates))
-    rel_field = (
-        "entry_rel" if row.get("entry") == row.get("entry") and row.get("entry") else "sink_rel"
-    )
-    line_field = "entry_line" if row.get("entry") else "sink_line"
-    base = os.path.basename(str(row.get(rel_field) or "").replace("\\", "/"))
-    file_candidates = file_units.get((pkg, base)) or set()
-    if len(file_candidates) == 1:
-        return next(iter(file_candidates))
+    owners = candidates.get((pkg, short)) or set()
+    if len(owners) == 1:
+        return next(iter(owners))
+    base = os.path.basename(str(rel or "").replace("\\", "/"))
+    file_owners = file_units.get((pkg, base)) or set()
+    if len(file_owners) == 1:
+        return next(iter(file_owners))
     try:
-        lineno = int(row.get(line_field) or 0)
+        lineno = int(line or 0)
     except (TypeError, ValueError):
         lineno = 0
-    spans = file_spans.get((pkg, base)) or []
     matched = [
         name
-        for name, start, span in spans
-        if lineno > 0 and start > 0 and start <= lineno < start + max(1, span)
+        for name, first, span in (file_spans.get((pkg, base)) or [])
+        if lineno > 0 and first > 0 and first <= lineno < first + max(1, span)
     ]
     return matched[0] if len(matched) == 1 else ""
 
@@ -85,24 +82,16 @@ def _scan_path_demand(
                 if not symbol:
                     continue
                 short = symbol.rsplit(".", 1)[-1]
-                head = symbol.split(".", 1)[0] if "." in symbol else ""
-                owner = (
-                    head
-                    if head in names
-                    else _path_owner(
-                        pkg,
-                        {
-                            **row,
-                            field: symbol,
-                            rel_field: row.get(rel_field),
-                            line_field: row.get(line_field),
-                        },
-                        names,
-                        short,
-                        method_owner_candidates,
-                        file_units,
-                        file_spans,
-                    )
+                owner = _path_owner(
+                    pkg,
+                    symbol,
+                    short,
+                    names,
+                    row.get(rel_field),
+                    row.get(line_field),
+                    method_owner_candidates,
+                    file_units,
+                    file_spans,
                 )
                 if not owner or owner not in names:
                     continue
