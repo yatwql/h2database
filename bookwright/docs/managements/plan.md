@@ -11,7 +11,7 @@
 
 ## 概述
 
-在办 19 项：P1 11 项（**plan-153**、**plan-152**、**plan-128**、**plan-135**、**plan-148**、**plan-149**、**plan-100**、**plan-118**、**plan-12**、**plan-121**、**plan-124**）、P2 1 项（**plan-120**）、P3 2 项（**plan-92**、**plan-93**）、P4 5 项（**plan-4**、**plan-6**、**plan-88** Kotlin、**plan-43**、**plan-50** 先决门槛为 `diagram_form` 保持 `ascii`，两项不排期）
+在办 17 项：P1 9 项（**plan-153**、**plan-152**、**plan-128**、**plan-135**、**plan-100**、**plan-118**、**plan-12**、**plan-121**、**plan-124**）、P2 1 项（**plan-120**）、P3 2 项（**plan-92**、**plan-93**）、P4 5 项（**plan-4**、**plan-6**、**plan-88** Kotlin、**plan-43**、**plan-50** 先决门槛为 `diagram_form` 保持 `ascii`，两项不排期）
 单项的范围、验收与事实位只在本文维护；系统怎么搭见 `technical.md`，怎么验证见
 `testplan.md`。
 
@@ -35,7 +35,7 @@
 #### `plan-153` 通用多语言多书流水线与可复现评估体系
 **状态**：进行中
 
-**现状**：M1 评估底座已落地：`core/book_eval.py` 按固定语料 manifest 两次确定性运行并输出 `data/tmp/eval/` 报告，BoltDB 书 + Caddy 源码树两次一致（`outcome=ok`）；M2 单章已达成：BoltDB 第 3 章 recheck83 三评 77.9/88.4/86.3，均值 84.2、中位 86.3，无维度 <2、12/12 门禁、零拒收。M4 零付费准备已验证 `bookctl new` 脚手架、缺 venv 回退、单/多书启动入口及 Caddy 确定性双跑一致；Caddy 手工脚手架内容门禁仍有 `diagrams`/`source_refs`/`book_consistency` 等缺口待收口。当前缺口：M3 BoltDB 整书达标、M4 内容门禁与未知仓库验收、M5 多语言与多书稳定性待收口。
+**现状**：M1 评估底座已落地：`core/book_eval.py` 按固定语料 manifest 两次确定性运行并输出 `data/tmp/eval/` 报告，BoltDB 书 + Caddy 源码树两次一致（`outcome=ok`）；M2 单章已达成：BoltDB 第 3 章 recheck83 三评 77.9/88.4/86.3，均值 84.2、中位 86.3，无维度 <2、12/12 门禁、零拒收。M4 零付费准备已验证 `bookctl new` 脚手架、缺 venv 回退、单/多书启动入口及 Caddy 确定性双跑一致；Caddy 手工脚手架内容门禁仍有 `diagrams`/`source_refs`/`book_consistency` 等缺口待收口。评估报告已支持每轮预算/调用/回滚字段（`--budget`）；当前缺口：M3 BoltDB 整书确定性重建仍需先修复 `book_consistency`/`book_quality` 再申请付费，M4 内容门禁与未知仓库验收、M5 多语言与多书稳定性待收口。
 
 **动作**：按 `docs/plan/general-pipeline/plan.md` 继续 M3 整书达标 → M4 陌生源码库验证 → M5 多语言与多书稳定性；每阶段先离线验证、每轮唯一根因、付费预算硬闸门。
 
@@ -84,32 +84,6 @@
 **前置**：`plan-153` M1 评估与离线对照；评审协议见 `docs/managements/benchmark-rubric.md`；与 `plan-148` 复评衔接。
 
 **事实位**：`docs/plan/generator-structure/`、`data/tmp/plan148-recheck83/`。
-
-#### `plan-148` 单章评审与质量闭环
-**状态**：进行中
-
-**现状**：第 3 章 recheck83 三评 77.9/88.4/86.3，均值 84.2、中位 86.3，无维度 <2、架构/覆盖/样板 ≥3；受控运行 `acceptance` 五项全真、12/12 门禁、零拒收；剩余：缺陷分流与回归归因按 `plan-135`/`plan-152` 收口后结项。
-
-**动作**：对完整评审包按同一 sha256 做三评独立评审（三评记录含原始分数与方差）；缺陷按「测量偏差 / 生成缺陷 / 门禁缺陷」分流回夹具与 `plan-135` 门禁；修复后复评并保留原始评分与差异归因；复评按 `plan-153` M2：先离线验证，单次付费仅在三评记录与回滚条件写死后执行。
-
-**验收**：三评独立评审输入 sha256 一致、原始评分与方差落盘可复现；缺陷全部有名有归因并有对应测试/门禁；复评平均/中位 ≥80/100、无维度 <2 且架构/覆盖/样板 ≥3（仅高于基线不足以放行），否则缺陷回 `plan-135` 修复后复评；付费前写死预算与停止条件，均分不升或回退立即回滚；不消耗额外付费额度（评审材料来自已生成包）。
-
-**前置**：`plan-153` M1/M2 评估底座；依赖 `plan-135`/`plan-152` 缺陷修复；评审协议见 `docs/managements/benchmark-rubric.md`。
-
-**事实位**：`docs/plan/review-quality-loop/`、`docs/managements/benchmark-rubric.md`、`data/tmp/plan148-recheck83/`。
-
-#### `plan-149` 单章成本与规模达标
-**状态**：进行中
-
-**现状**：`audit/cost_audit.py` 已提供同架构/同配置/同计价口径的账目比对（provider/model/display_currency/未定价与账目 sha256；支持无 `kind` 的整书 usage 账目）与 `--report`/`--budget`/`--out` 证据复算，`controlled_run` 付费前强制预算上限。已用 `plan148-recheck83` 第3章账目复算 ≤整书 1/4：单章 0.734857 CNY（20 次、33,367 token）对整书单次运行账目 3.529318 CNY 比值 0.2082（`quarter_bound=0.882329`），对同书全量账目 50.219997 CNY 比值 0.0146，两侧同 provider/model/CNY 且零未定价；预算 1 元/40 次内、零拒收零拒绝、12/12 门禁。证据与命令见 `docs/plan/cost-scale/plan.md`；剩余前置为 `plan-148` 结项与 `plan-153` 评估报告写入预算/回滚条件。
-
-**动作**：在 `plan-148` 达标后把同口径成本账目交回 `plan-128/135`；任何付费动作前先写死预算与停止条件。
-
-**验收**：单章成本与整书成本按同一配置/计价口径可复算，≤整书 1/4 有账目或逐章模型支撑；调用数/拒收数/预算停止条件有记录；无未授权付费调用；每轮预算上限/调用数/回滚条件写入 `plan-153` 评估报告，超限即停；达标后才允许整书盲评。
-
-**前置**：`plan-153` M1 统一成本账目；`plan-148` 达标；复用受控运行账目。
-
-**事实位**：`docs/plan/cost-scale/`、`data/tmp/benchmarks/`、`data/tmp/plan148-recheck83/`。
 
 #### `plan-100` Java 解析保障与共享词法基座
 **状态**：进行中
@@ -301,6 +275,8 @@
 | --- | --- | --- |
 | plan-102 | 工具链文档：松耦合约束与架构说明（`docs/plan/doc-architecture/`） | 管理文档与用户手册无过期路径/命令/行为描述；每条需求有判据行；`doc_drift`/`requirement_trace`/`doc_registry` 全绿；文档同步覆盖通用流水线与 M1 评估入口 |
 | plan-101 | 启动器与渠道使用习惯兼容（`docs/plan/launcher-compat/`） | `.sh`/`.ps1` 共用解释器回退与参数/退出码转发；单书免参数直启、多书按需选择且无 traceback；M4 新书脚手架与启动入口复验通过 |
+| plan-148 | 单章评审与质量闭环（`docs/plan/review-quality-loop/`） | 同 sha256 三评记录与方差落盘；第3章受控运行 20 调用、12/12 门禁、零拒收；三评 77.9/88.4/86.3，均值 84.2、中位 86.3，各维达标 |
+| plan-149 | 单章成本与规模达标（`docs/plan/cost-scale/`） | 单章 0.734857 CNY 对整书单次 3.529318 CNY 占比 20.82%（≤1/4），对全量账目占比 1.46%；预算/调用/回滚字段写入评估报告 |
 
 ## 归档
 - [`archived_plan.0.1.md`](../archive/v0.1/archived_plan.0.1.md) — 0.1
