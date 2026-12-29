@@ -68,6 +68,20 @@ class PublicProseClaimTest(unittest.TestCase):
         text = "`batch` 与 `BenchResults` 共 4 个公开入口。\n"
         self.assertEqual(self._violations(text, inventory), [])
 
+    def test_unit_name_inside_a_source_path_is_not_a_mention(self):
+        inventory = _inventory(_unit("manuscript", 1), _unit("SourceDeclarations", 5))
+        text = (
+            "承载状态的核心类型包括 `SourceDeclarations`"
+            "（`manuscript/figure_provenance.py:92`，88 行、5 个公开入口）。\n"
+        )
+        self.assertEqual(self._violations(text, inventory), [])
+
+    def test_bare_unit_name_claim_is_still_checked(self):
+        inventory = _inventory(_unit("manuscript", 1))
+        text = "`manuscript` 有 5 个公开入口。\n"
+        violations = self._violations(text, inventory)
+        self.assertEqual([item["code"] for item in violations], ["unit-public-count"])
+
 
 class FactCoordinateTest(unittest.TestCase):
     def _violations(self, text: str, root: str) -> list[dict]:

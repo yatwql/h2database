@@ -616,6 +616,53 @@ class BookConsistencyTest(Base):
         self.assertNotIn("diagram-self-edge", codes)
         self.assertEqual(code, 0, report["violations"])
 
+    def test_single_package_system_map_child_package_edge_is_not_a_self_edge(self) -> None:
+        self.setup_clean()
+        block = (
+            "系统地图与协作边界：\n"
+            "核心层 · 包 ingest（2 文件 · 100 行）\n"
+            "  ┌──────────┐\n"
+            "  │ file.py  │\n"
+            "  └──────────┘\n"
+            "章外依赖 · 包 ingest.languages（章外）（项目内包，被 `ingest` 依赖）\n"
+            "项目内包依赖（箭头指向被依赖方，数字为引用次数）：\n"
+            "  ingest ──2──▶ ingest.languages（章外）\n"
+            "  ingest.languages（章外） ──入向──▶ ingest"
+        )
+        text = _chapter_1() + self._diagram(
+            "如图 1-8 所示，本章 1 个源码包按职责分层。",
+            "标注系统位置、协作方向与依赖边界",
+            block,
+        )
+        self.put("data/manuscript/ch1-test.md", text)
+        code, report = self.report()
+        codes = {item["code"] for item in report["violations"]}
+        self.assertNotIn("diagram-self-edge", codes)
+        self.assertEqual(code, 0, report["violations"])
+
+    def test_wrapped_branch_call_uses_the_token_at_its_anchor(self) -> None:
+        self.setup_clean()
+        self._source_book(
+            {"app/web.py": "def do_GET():\n    if path in ('/', '/x'):\n        pass\n"}
+        )
+        block = (
+            "Handler.do_GET 主路径与条件分支：\n"
+            "入口：Handler.do_GET（app/web.py:1）\n"
+            "  ├─ [仅条件或失败路径进入：self.path in (, )；调用 `in`、\n"
+            "`_config.app_title`、`self._send`] in（app/web.py:2）"
+        )
+        text = _chapter_1() + self._diagram(
+            "如图 1-9 所示，调用路径按起止顺序列出。",
+            "梳理 Handler.do_GET 主路径与条件分支",
+            block,
+        )
+        self.put("data/manuscript/ch1-test.md", text)
+        code, report = self.report()
+        self.assertNotIn(
+            "diagram-coordinate-symbol", {item["code"] for item in report["violations"]}
+        )
+        self.assertEqual(code, 0, report["violations"])
+
     def test_dotted_package_layers_edge_labels_are_not_call_symbol_claims(self) -> None:
         self.setup_clean()
         self._source_book({"demo.go": "package demo\n"})

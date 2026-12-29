@@ -185,7 +185,6 @@ class MechanismFactEdgeTest(unittest.TestCase):
         labels = [label for label, _row in facts._mechanism_rows(evidence)]
         self.assertEqual(labels, ["Commit", "tx.write"])
 
-
     def test_failure_branches_keep_every_rollback_and_cleanup_anchor(self):
         dossier = importlib.import_module("ingest.mechanism_dossier")
         facts = importlib.import_module("ingest.mechanism_facts")
@@ -306,6 +305,38 @@ class MechanismFactEdgeTest(unittest.TestCase):
         self.assertNotIn("- `f.Seek`", joined)
         self.assertNotIn("- `tx.page`", joined)
         self.assertIn("- `Tx.Commit`", joined)
+
+    def test_python_callee_owner_comes_from_the_declaration_not_the_call_site(self):
+        languages = importlib.import_module("ingest.languages")
+        outline_targets = importlib.import_module("ingest.outline_targets")
+        source = (
+            "def get(key):\n"
+            "    return key\n\n"
+            "def _helper(value):\n"
+            "    return value + 1\n\n"
+            "class Engine:\n"
+            "    def write(self, value):\n"
+            "        if _helper(value):\n"
+            "            self._store(value)\n"
+            "        if manifest.get(value):\n"
+            "            self._store(value)\n\n"
+            "    def _store(self, value):\n"
+            "        self.value = value\n"
+        )
+        with tempfile.TemporaryDirectory() as root:
+            path = os.path.join(root, "engine.py")
+            with open(path, "w", encoding="utf-8") as handle:
+                handle.write(source)
+            package = languages.get("python").analyze(root)["packages"]["root"]
+            info = {**package, "key_classes": package["classes"]}
+            with mock.patch.object(outline_targets._excerpt, "locate", return_value=path):
+                targets = outline_targets.core_mechanism_targets([("root", info)], limit=10)
+        labels = [row["symbol"] for row in targets]
+        self.assertIn("_helper", labels)
+        self.assertNotIn("Engine._helper", labels)
+        self.assertIn("Engine._store", labels)
+        self.assertNotIn("manifest.get", labels)
+        self.assertIsNone(outline_targets._method_declaration(info, "manifest.get"))
 
     def test_type_field_data_model_flows_into_evidence_and_mechanism_facts(self):
         languages = importlib.import_module("ingest.languages")

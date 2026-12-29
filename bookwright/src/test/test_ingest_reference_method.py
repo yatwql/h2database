@@ -345,5 +345,69 @@ class NarrativeQualityMetricTest(unittest.TestCase):
         self.assertLess(blocked["score"], ready["score"])
 
 
+class AppendixPointerSectionRefTest(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.root = _fixture.build_book(self.tmp.name)
+        self.chapters = _fixture.load_module(self.root, "chapters")
+
+    def _packages(self, *, with_paths: bool) -> dict:
+        package = {
+            "lines": 80,
+            "files": 2,
+            "summary": "示例包",
+            "depends_on": {},
+            "key_classes": [
+                {
+                    "name": "Widget0",
+                    "lines": 20,
+                    "public_methods": 1,
+                    "summary": "示例类型",
+                    "rel": "org/example/Widget0.java",
+                    "api": ["run"],
+                    "api_lines": {"run": 8},
+                }
+            ],
+            "invariants": [
+                {
+                    "kind": "comment",
+                    "text": "must stay positive",
+                    "rel": "org/example/Widget0.java",
+                    "line": 9,
+                }
+            ],
+        }
+        if with_paths:
+            package["paths"] = [
+                {
+                    "entry": "run",
+                    "entry_rel": "org/example/Widget0.java",
+                    "entry_line": 3,
+                    "sink": "Store.commit",
+                    "sink_rel": "org/example/Store.java",
+                    "sink_line": 9,
+                    "hops": 2,
+                }
+            ]
+        return {"org.example": package}
+
+    def _render(self, *, with_paths: bool) -> str:
+        return self.chapters.render_chapter(
+            {
+                "file": "ch1-test.md",
+                "source_lines": 80,
+                "packages": self._packages(with_paths=with_paths),
+            }
+        )
+
+    def test_invariant_table_pointer_tracks_whether_the_path_table_exists(self):
+        no_path_text = self._render(with_paths=False)
+        path_text = self._render(with_paths=True)
+        self.assertIn("§1.8.5 不变量表", no_path_text)
+        self.assertNotIn("§1.8.6", no_path_text)
+        self.assertIn("§1.8.6 不变量表", path_text)
+
+
 if __name__ == "__main__":
     unittest.main()
