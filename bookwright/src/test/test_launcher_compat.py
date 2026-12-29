@@ -423,11 +423,11 @@ class ErrorBoundaryTest(unittest.TestCase):
 
     def test_the_gate_log_directory_does_not_need_a_book_selection(self):
         import check_runner
-        from lib import _config
 
+        cfg = check_runner._config
         with (
-            mock.patch.object(_config, "current", side_effect=_config.ConfigError("2 books")),
-            mock.patch.object(_config, "checkout_root", return_value="/tmp/toolchain-tree"),
+            mock.patch.object(cfg, "current", side_effect=cfg.ConfigError("2 books")),
+            mock.patch.object(cfg, "checkout_root", return_value="/tmp/toolchain-tree"),
         ):
             self.assertEqual(check_runner._gate_log_dir(), "/tmp/toolchain-tree/logs/gate")
 

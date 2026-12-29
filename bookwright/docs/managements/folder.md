@@ -659,6 +659,7 @@ bookwright/docs/managements/        # 管理文档；总索引在 bookwright/REA
 | `test_ingest_digest_and_archive_cli.py` | The inventory merge and the docs-archive CLI: the two paths nothing drove. |
 | `test_ingest_factblocks_markers.py` | Marker planning: put generated blocks into a chapter that was written first. |
 | `test_ingest_factblocks_whitelist.py` | Per-chapter whitelist of generated blocks: only the blocks a chapter declares reach it. |
+| `test_ingest_excerpt_dedupe.py` | Excerpt dedupe by symbol identity across capped and full citation spans. |
 | `test_ingest_fact_sentence_dedupe.py` | Repeated generated fact sentences keep their condition, mechanism and coordinate across sections and entries. |
 | `test_ingest_figureblocks.py` | Placing a generated diagram: one block, refreshed in place, nothing else touched. |
 | `test_ingest_go_calls.py` | Go analyzer: conservative cross-type call rows from proved receiver types. |
