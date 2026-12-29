@@ -35,9 +35,9 @@
 #### `plan-154` 整书盲评缺陷系统整改（单一事实源/语义契约/结构呈现/整书门禁）
 **状态**：进行中
 
-**现状**：离线 A/B/C/D 整改已完成并有回归，BoltDB 隔离副本 `book_consistency` 全绿、`book_quality` 全部达标；正式 BoltDB 手稿已同步离线通过的事实层；整书付费重跑预算已授权（`max_cost=10 CNY / max_calls=200`，回滚基线已备份）。
+**现状**：离线 A/B/C/D 整改已完成并有回归，BoltDB 隔离副本 `book_consistency` 全绿、`book_quality` 全部达标；整书付费重跑已完成：自动门禁 12/12、`book_score=100`、覆盖 100%、`outcome=ok`，运行账本 74 calls / 3.41 CNY（预算 10 CNY / 200 calls）；回滚基线已备份。
 
-**动作**：按 `docs/plan/whole-book-remediation/plan.md` 执行一次整书付费重跑与 2+1 盲评（输入带 sha256 manifest），按预算/账本门禁验收；通过后同步 `plan-153` M3 与 `plan-128`，失败按 A/B/C/D 回写继续离线迭代。
+**动作**：按 `docs/plan/whole-book-remediation/plan.md` 使用已生成的评审包与 sha256 manifest 执行 2+1 盲评；通过后同步 `plan-153` M3 与 `plan-128`，未通过按 A/B/C/D 回写继续离线迭代。
 
 **验收**：整书自动门禁 12/12、`book_quality problems=[]`、`book_consistency violations=0`、`book_eval` 两次一致；封面/前置页/依赖节/图表/索引/术语表无占位符、空壳、重复表与章号错位；模板断言均可回溯源码且无事实反例；整书盲评包含 sha256 manifest，均值/中位 ≥80、各维 ≥3、无维度 <2；预算与回滚记录完整。
 
