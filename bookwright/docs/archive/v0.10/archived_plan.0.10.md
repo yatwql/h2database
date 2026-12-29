@@ -1,5 +1,5 @@
 > 涵盖版本：0.10
-> 归档时间：2026-12-28
+> 归档时间：2026-12-29
 ### 本版本已完成（0.10）
 
 | # | 项 | 验收 |
@@ -55,3 +55,9 @@
 | plan-142 | 机制段模型重写与单章生成架构（`docs/plan/llm-mechanism-rewrite/`） | 已落地：单章运行零拒收、12/12 门禁、作用域干净；最新单章复评 recheck74 均值 71.4 高于 64.2 基线 |
 | plan-143 | 单章试点验证协议与评审包自包含（`docs/plan/single-chapter-pilot-protocol/`） | 已落地：通用评审包与 sha256 输入清单、单章/整书两级口径与评分表可用，测试通过 |
 | plan-144 | 受控单章运行与批次预算治理（`docs/plan/controlled-run-governance/`） | 已落地：`controlled_run` 离线门禁→单章运行→12/12→评审包/报告/账目，预算与作用域测试通过 |
+| plan-102 | 工具链文档：松耦合约束与架构说明（`docs/plan/doc-architecture/`） | 管理文档与用户手册无过期路径/命令/行为描述；每条需求有判据行；`doc_drift`/`requirement_trace`/`doc_registry` 全绿；文档同步覆盖通用流水线与 M1 评估入口 |
+| plan-101 | 启动器与渠道使用习惯兼容（`docs/plan/launcher-compat/`） | `.sh`/`.ps1` 共用解释器回退与参数/退出码转发；单书免参数直启、多书按需选择且无 traceback；M4 新书脚手架与启动入口复验通过 |
+| plan-148 | 单章评审与质量闭环（`docs/plan/review-quality-loop/`） | 同 sha256 三评记录与方差落盘；第3章受控运行 20 调用、12/12 门禁、零拒收；三评 77.9/88.4/86.3，均值 84.2、中位 86.3，各维达标 |
+| plan-149 | 单章成本与规模达标（`docs/plan/cost-scale/`） | 单章 0.734857 CNY 对整书单次 3.529318 CNY 占比 20.82%（≤1/4），对全量账目占比 1.46%；预算/调用/回滚字段写入评估报告 |
+| plan-92 | 通用文档块与事实语义契约（`docs/plan/fact-contract/`） | `failure_row`/`invariant_row` 统一事实行 schema 与截断，六个语言适配器复用共享文档摘要形状；`doc-present`/`doc-missing` 黄金夹具、共享底座单测与多语言事实契约矩阵断言全绿（230 passed / 301 subtests） |
+| plan-100 | Java 解析保障与共享词法基座（`docs/plan/java-foundation/`） | Java 文档块/失败原因抽取沉淀为可配置共享底座；六语言适配器共用词法/契约；真实树与黄金锁 35 项 / 271 子测试稳定通过，无语言硬编码 |
