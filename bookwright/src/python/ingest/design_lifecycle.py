@@ -12,6 +12,7 @@ import re
 from collections.abc import Mapping, Sequence
 
 from ingest import mechanism_dossier
+from lib import _prose_format
 
 
 def _analysis(item: Mapping) -> dict:
@@ -208,16 +209,17 @@ def close_lifecycle_notes(evidence: Mapping) -> list[str]:
         flush_calls()
         shown.extend(_grouped_changes(pending_changes))
     flush_calls()
+    ordered = _prose_format.sentence_join(shown, end="；")
     if condition:
         sentences: list[str] = [
             f"收束路径：`{entry}` 在条件 `{condition}`"
             + (f"（`{cond_anchor}`）" if cond_anchor else "")
             + "成立时按源码顺序执行 "
-            + "、".join(shown)
+            + ordered
             + "。"
         ]
     else:
-        sentences = [f"收束路径：`{entry}` 按源码顺序执行 " + "、".join(shown) + "。"]
+        sentences = [f"收束路径：`{entry}` 按源码顺序执行 " + ordered + "。"]
     if else_rows:
         call = str(else_rows[0].get("call") or "")
         if call:

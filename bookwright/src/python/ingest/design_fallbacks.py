@@ -19,7 +19,7 @@ from ingest.design_behavior import (
     assignment_batch_summary,
     assignment_batch_text,
 )
-from lib import _config, _mdutil, write_checks
+from lib import _config, _mdutil, _prose_format, write_checks
 
 UNKNOWN_CELL = "—"
 
@@ -116,10 +116,13 @@ def synthesis_fallback(evidence: dict) -> str:
     models = mechanism_facts.data_model_rows(evidence)
     for model in models[:3]:
         shown_fields = model["fields"][:6]
-        fields = "、".join(
-            f"`{field['name']}`: {field['type']}"
-            + (f"（`{field['anchor']}`）" if field["anchor"] else "")
-            for field in shown_fields
+        fields = _prose_format.sentence_join(
+            (
+                f"`{field['name']}`: {field['type']}"
+                + (f"（`{field['anchor']}`）" if field["anchor"] else "")
+                for field in shown_fields
+            ),
+            end="；",
         )
         extra = (
             f"；共 {len(model['fields'])} 项，其余见数据模型表"
@@ -128,7 +131,10 @@ def synthesis_fallback(evidence: dict) -> str:
         )
         type_counts = mechanism_facts.field_type_counts(model["fields"])
         type_note = (
-            "；类型分布 " + "、".join(f"{type_name} {count} 项" for type_name, count in type_counts)
+            "；类型分布 "
+            + _prose_format.sentence_join(
+                f"{type_name} {count} 项" for type_name, count in type_counts
+            )
             if len(type_counts) > 1
             else ""
         )
@@ -598,12 +604,7 @@ def _entry_checks_sentence(item: Mapping) -> str:
 def _mechanism_flow_paragraph(
     item: Mapping, *, chapter: int = 0, evidence: Mapping | None = None
 ) -> str:
-    """Incremental causal flow for one mechanism dossier, pointing at figure and facts.
-
-    The main-chain step summary and branch counts are already rendered in the mechanism
-    overview and the core mechanism fact table; this paragraph adds the entry guards,
-    write-order cause and failure recovery without repeating that step wall.
-    """
+    """Incremental causal flow for one mechanism dossier, pointing at figure and facts."""
     entry = str(item.get("entry") or "")
     anchor = str(item.get("entry_anchor") or entry)
     sentences: list[str] = []

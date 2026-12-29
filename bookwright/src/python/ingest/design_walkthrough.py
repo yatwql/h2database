@@ -1,10 +1,4 @@
-"""Deterministic walkthrough and delegation facts for design narrative sections.
-
-Renders source-grounded unit paragraphs, forwarding/observation supplements, and the
-prompt facts enriched with public method doc comments. Every symbol and coordinate comes
-from the unit inventory and the source, so callers stay behaviour-identical when the
-provider is absent.
-"""
+"""Deterministic walkthrough prose: diagrams, mechanism flow, and unit paragraphs."""
 
 from __future__ import annotations
 
@@ -20,7 +14,7 @@ from ingest.design_fallbacks import (
     _prompt_facts as _base_prompt_facts,
 )
 from ingest.design_fallbacks import incremental_core_entry_note
-from lib import _excerpt, _fsutil, _mdutil
+from lib import _excerpt, _fsutil, _mdutil, _prose_format
 
 
 def _primary_line(unit: Mapping) -> int:
@@ -410,11 +404,14 @@ def _method_limitation(
         end = max(end, max(_anchor_line(row["anchor"]) for row in guards))
     bits: list[str] = []
     if extra and (has_nil or guards):
-        bits.append("、".join(f"“{text}”" for text in extra))
+        bits.append(_prose_format.sentence_join((f"“{text}”" for text in extra), end="；"))
     if guards:
-        branches = "、".join(
-            f"条件 `{row['condition']}` 时返回 `{row['return']}`（`{row['span']}`）"
-            for row in guards
+        branches = _prose_format.sentence_join(
+            (
+                f"条件 `{row['condition']}` 时返回 `{row['return']}`（`{row['span']}`）"
+                for row in guards
+            ),
+            end="；",
         )
         bits.append("分支 " + branches)
     return f"`{name}`（`{_span_coord(rel, start, end)}`）：" + "；".join(bits)
@@ -572,18 +569,18 @@ def _behavior_failures(
     )
     pieces: list[str] = []
     if entries:
+        shown = _prose_format.sentence_join(entries[:2], end="；")
         if len(entries) > 2:
-            pieces.append("、".join(entries[:2]) + f" 等 {len(entries)} 个失败/边界分支")
-        else:
-            pieces.append("、".join(entries))
+            shown += f" 等 {len(entries)} 个失败/边界分支"
+        pieces.append(shown)
     if recovery:
-        pieces.append("失败时清理 " + "、".join(recovery[:2]))
+        pieces.append("失败时清理 " + _prose_format.sentence_join(recovery[:2], end="；"))
     if extra_text:
         anchor = f"`{rel}:{extra_rows[0][0]}`" if rel and extra_rows[0][0] else ""
         pieces.append(f"注释边界「{extra_text}」" + (f"（{anchor}）" if anchor else ""))
     if not pieces:
         return ""
-    return "失败/边界：" + "，".join(pieces)
+    return "失败/边界：" + "；".join(pieces)
 
 
 def _delegate_record(
@@ -830,7 +827,9 @@ def deterministic_unit_paragraph(
         parts.append(f"源码记录的代表入口包括 {methods}{suffix}。")
     type_counts = mechanism_facts.field_type_counts(evidence.get("fields") or [])
     if len(type_counts) > 1:
-        breakdown = "、".join(f"{type_name} {count} 项" for type_name, count in type_counts)
+        breakdown = _prose_format.sentence_join(
+            f"{type_name} {count} 项" for type_name, count in type_counts
+        )
         parts.append(
             f"字段共 {len(evidence.get('fields') or [])} 项，按声明类型分布为 {breakdown}。"
         )

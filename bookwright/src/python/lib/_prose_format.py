@@ -12,6 +12,7 @@ is never split or dropped.
 from __future__ import annotations
 
 import re
+from collections.abc import Iterable
 
 from lib import _mdutil, _sentences
 
@@ -258,6 +259,40 @@ def split_sentences(text: str, limit: int = SENTENCE_LIMIT) -> str:
         out += piece
     out = repair_argument_dots(out)
     return repair_condition_glue(out)
+
+
+def sentence_join(
+    items: Iterable[str],
+    *,
+    limit: int = MANUSCRIPT_SENTENCE_LIMIT,
+    sep: str = "、",
+    end: str = "。",
+) -> str:
+    """Join independent fact clauses into groups no longer than ``limit``.
+
+    Templates list fields, guards and source comments that each stand on their own.
+    Joined with the enumeration comma they read as one clause, and the sentence splitter
+    protects enumerations on purpose, so a whole type's fields or a method's guard
+    comments reached the manuscript as one two-hundred-character sentence. Clauses are
+    grouped up to ``limit`` and separated with ``end``: the default full stop is the
+    sentence boundary both the readability reader and the cross-section dedupe cut on,
+    while ``；`` keeps parallel clauses visibly listed and still counts as a sentence end
+    in the readability reader.
+    """
+    clauses = [item.strip() for item in items if item and item.strip()]
+    if not clauses:
+        return ""
+    groups: list[str] = []
+    current = ""
+    for clause in clauses:
+        if current and len(current) + len(sep) + len(clause) > limit:
+            groups.append(current)
+            current = clause
+        else:
+            current = f"{current}{sep}{clause}" if current else clause
+    if current:
+        groups.append(current)
+    return end.join(groups)
 
 
 def _cut_points(line: str, *, after_sentence: bool) -> list[int]:

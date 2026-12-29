@@ -634,9 +634,10 @@ def _diagram_counts_violations(chapter: str, block: str, context: str) -> list[d
         match = re.search(r"(\d+)\s*条(?:关键|代表性).*?(?:调用路径|路径)", context)
         if match:
             stated = int(match.group(1) or 0)
-            steps = sum(1 for line in block.splitlines() if "▼ [第" in line)
-            samples = sum(1 for line in block.splitlines() if "▼ [路径样本" in line)
-            actual = 1 if steps else samples
+            lines = block.splitlines()
+            samples = sum(1 for line in lines if "▼ [" in line and "条路径" in line)
+            steps = sum(1 for line in lines if "▼ [第" in line and "条路径" not in line)
+            actual = samples if samples else (1 if steps else 0)
     elif is_structure:
         match = re.search(r"(\d+)\s*个核心类型", context)
         if match:

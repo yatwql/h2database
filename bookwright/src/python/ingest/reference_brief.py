@@ -20,7 +20,7 @@ from __future__ import annotations
 from collections.abc import Mapping
 
 from ingest import design_rationale, mechanism_dossier, source_model
-from lib import _mdutil
+from lib import _mdutil, _prose_format
 
 # One language-neutral chapter skeleton: the roles, labels and purposes a
 # mechanism-first chapter is assembled from. `chapter_body` walks this order and
@@ -826,8 +826,10 @@ def _overview_lead(
         fields = [item for item in (row.get("fields") or []) if isinstance(item, Mapping)]
         field_text = ""
         if fields:
-            field_text = f"；共 {len(fields)} 个字段，如 " + "、".join(
-                f"`{field['name']}`: {field.get('type') or 'unknown'}" for field in fields[:6]
+            field_text = f"；共 {len(fields)} 个字段，如 " + _prose_format.sentence_join(
+                (f"`{field['name']}`: {field.get('type') or 'unknown'}" for field in fields[:6]),
+                limit=60,
+                end="；",
             )
         unit_bits.append(
             f"`{row['name']}`（`{row['anchor']}`，{lines:,} 行、"

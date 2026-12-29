@@ -642,7 +642,7 @@ def _render_flow(diagram: Mapping, width: int) -> architecture.Figure:
         lines.append("")
         _wrapped(lines, "路径样本（入口 → 落点）：", width)
         _append_flow_edges(
-            lines, path_edges[:8], nodes, width, default_label="调用路径", default_detail="路径样本"
+            lines, path_edges, nodes, width, default_label="调用路径", default_detail="路径样本"
         )
     loop_nodes = [
         dict(node)

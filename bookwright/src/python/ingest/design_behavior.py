@@ -52,13 +52,16 @@ def _behavior_entry_text(record: Mapping) -> str:
     if inputs_text:
         facts.append(inputs_text)
     if has_outcome:
-        facts.append(outcome)
+        if inputs_text:
+            facts[-1] = f"{facts[-1]}，{outcome}"
+        else:
+            facts.append(outcome)
     failures = str(record.get("failures") or "")
     if failures:
         facts.append(failures)
     if not facts:
         facts.append("无额外行为约束")
-    return f"`{record['name']}`（`{record['coord']}`）：" + "，".join(facts)
+    return f"`{record['name']}`（`{record['coord']}`）：" + "；".join(facts)
 
 
 def _behavior_lead(owner: str, core_entry: str, count: int) -> str:
@@ -67,8 +70,8 @@ def _behavior_lead(owner: str, core_entry: str, count: int) -> str:
         total = count + 1
         core = f"{owner}.{core_entry}" if owner else core_entry
         return (
-            f"公开入口行为 {count} 个（`{owner}` 共 {total} 个公开入口，"
-            f"核心入口 `{core}` 已在机制流程与事实表展开，不再重复列举）："
+            f"公开入口行为 {count} 个（`{owner}` 共 {total} 个公开入口）。"
+            f"核心入口 `{core}` 已在机制流程与事实表展开，不再重复列举。"
         )
     return f"公开入口行为 {count} 个："
 

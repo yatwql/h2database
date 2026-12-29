@@ -60,6 +60,14 @@ def _flow_step_anchor(
     return "" if fallback == entry_anchor else fallback
 
 
+def _path_sink_call_anchor(row: Mapping) -> str:
+    """Call-site coordinate of the last recorded hop into a path's sink."""
+    steps = [step for step in (row.get("steps") or []) if isinstance(step, Mapping)]
+    if not steps:
+        return ""
+    return _path_anchor(steps[-1], "anchor")
+
+
 def _flow_diagram(item: Mapping | None) -> dict | None:
     if not item:
         return None
@@ -104,6 +112,7 @@ def _flow_diagram(item: Mapping | None) -> dict | None:
             sink_anchor = _path_anchor(row, "sink_anchor") or _anchor(
                 row.get("sink_rel"), row.get("sink_line")
             )
+            site_anchor = _path_sink_call_anchor(row) or sink_anchor
             hops = _int(row.get("hops"))
             key = (sink, sink_anchor)
             if key in seen_nodes:
@@ -120,7 +129,7 @@ def _flow_diagram(item: Mapping | None) -> dict | None:
                     "kind": "path",
                     "group": "可证路径",
                     "detail": detail,
-                    "anchor": sink_anchor,
+                    "anchor": site_anchor,
                 }
             )
             edges.append(
@@ -129,7 +138,7 @@ def _flow_diagram(item: Mapping | None) -> dict | None:
                     "to": node_id,
                     "kind": "path",
                     "label": label,
-                    "anchor": sink_anchor,
+                    "anchor": site_anchor,
                 }
             )
     previous = f"call:{entry}"
