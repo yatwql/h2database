@@ -741,7 +741,7 @@ def _delegation_paragraph(
         )
         sections.append(f"共 {len(observations)} 项：{entries}")
     label = (
-        "委托入口与只读观测"
+        "委托入口与观测"
         if delegates and observations
         else ("委托入口" if delegates else "只读观测")
     )
