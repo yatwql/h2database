@@ -819,7 +819,7 @@ class EntryBehaviorCountTest(unittest.TestCase):
     def test_core_entry_is_named_so_public_entry_counts_close(self):
         module = importlib.import_module("ingest.design_behavior")
         lead = module._behavior_lead("Tx", "Commit", 18)
-        self.assertIn("还有 18 个公开入口行为", lead)
+        self.assertIn("其余公开入口行为见下", lead)
         self.assertIn("共 19 个公开入口", lead)
         self.assertIn("核心入口 `Tx.Commit`", lead)
         self.assertEqual(module._behavior_lead("", "", 3), "其余公开入口的行为边界如下（共 3 个）：")
