@@ -944,7 +944,7 @@ class MechanismFactContractRegressionTest(unittest.TestCase):
         self.assertEqual(len(mdutil.table_cells(fact_lines[0])), 3)
         self.assertEqual(
             defects.branch_count_mismatches(
-                "`M0.Run` 代价与边界：主干 1 步、分支 2 个、0 写入、无循环。\n\n" + section
+                "`M0.Run` 的执行代价：主干 1 步、分支 2 个、0 写入、无循环\n\n" + section
             ),
             0,
         )
