@@ -104,7 +104,7 @@ BOOK_ROOT="<隔离书根>" scripts/python src/python/audit/review_packet.py \
 # 输出：总分/七维/缺陷（章节+行号+引用）/是否≥80且各维≥3
 ```
 - 第 3 章达标后再扩第 5/6 章，最后 6 章整书；同一快照只改一类变量。
-- 记录评审结果到 `data/tmp/$TAG/review-result.json`，回写 `plan.md`/`review-findings.md` 的最新现状（不写历史过程）。
+- 记录盲评结果到 `data/tmp/$TAG/review-result.json`，回写 `plan.md`/`review-findings.md` 的最新现状。
 
 ### 7.3 付费整书重跑（仅预检通过后）
 ```bash

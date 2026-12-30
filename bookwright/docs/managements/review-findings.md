@@ -29,7 +29,7 @@
 | rf-528 | 机制事实表中的调用实参与条件字面量被截空（`fs.StringVar(&cmd.DstPath, , , )`、`cmd.DstPath ==`、`options.CPUProfile !=`） | 在清理/抽象表达式时保留字面量与操作数，修断句；对典型调用/条件补黄金回归 | `data/tmp/plan159-paid/review/ch-6-cmd-bolt.packet.md`、盲评评审报告、`src/python/ingest/mechanism_body.py`、`src/python/ingest/mechanism_facts.py` | 待处理 |
 | rf-529 | 第6章标题/骨架/图示主线错位：章题 `PageCommand`、主机制取 `CompactCommand.Run`、主单元写 `BenchCommand`，图 6-3 被跨类型引用；外部依赖把 `github.com/boltdb/bolt` 与内部边双算 | 由 `ChapterModel` 统一章题/主单元/主机制选择并校验一致；依赖分类按解析结果去重，图/表同源；补第6章回归 | `data/tmp/plan159-paid/review/ch-6-cmd-bolt.packet.md`、盲评评审报告、`src/python/ingest/narrative_plan.py`、`src/python/ingest/chapter_model.py` | 待处理 |
 | rf-530 | 图示/表格呈现缺陷：第5章系统地图漏核心文件 `page.go`，全书概览图与章内图高度重复，第6章核心机制事实表以 `<br>` 堆叠超长；部分图把函数 `Open` 列入核心类型 | 图示选文件/类型严格由 `ChapterModel` 派生并去重；限制单表单元格长度或拆表；核心类型仅取 type 类单元；补结构和重复检测回归 | `data/tmp/plan159-paid/review/`、盲评评审报告、`src/python/ingest/architecture.py`、`src/python/ingest/narrative_figures.py` | 待处理 |
-| rf-531 | 基准 `--rebuild` 调用破坏性 `rebuild-book` 重置书级 `book.toml`/配置/模板/基线，使同轮候选与对照不可比、评分可能回退 | 在 `book_benchmark` 重建前后快照并恢复书级配置/模板/基线，仅刷新生成状态；补回归确保基准不覆写书级声明 | `src/python/core/book_benchmark.py`、`src/python/core/rebuild_book.py` | 进行中 |
+| rf-531 | 基准 `--rebuild` 调用破坏性 `rebuild-book` 重置书级 `book.toml`/配置/模板/基线，使基准重建覆盖书级配置/模板/基线，候选与对照不可比 | 在 `book_benchmark` 重建前后快照并恢复书级配置/模板/基线，仅刷新生成状态；补回归确保基准不覆写书级声明 | `src/python/core/book_benchmark.py`、`src/python/core/rebuild_book.py` | 进行中 |
 
 ### H3 — 持续监控：兼容残留
 
