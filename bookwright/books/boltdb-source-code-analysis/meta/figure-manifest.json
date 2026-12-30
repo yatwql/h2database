@@ -33,6 +33,10 @@
     "file": "ch-2-bolt-bucket.md"
    },
    {
+    "figure": "2-2",
+    "file": "ch-2-bolt-bucket.md"
+   },
+   {
     "figure": "3-1",
     "file": "ch-3-bolt-tx.md"
    },
@@ -46,6 +50,10 @@
    },
    {
     "figure": "4-1",
+    "file": "ch-4-bolt-cursor.md"
+   },
+   {
+    "figure": "4-2",
     "file": "ch-4-bolt-cursor.md"
    },
    {
@@ -75,16 +83,8 @@
   ],
   "short-fence": [
    {
-    "figure": "2-2",
-    "file": "ch-2-bolt-bucket.md"
-   },
-   {
     "figure": "2-3",
     "file": "ch-2-bolt-bucket.md"
-   },
-   {
-    "figure": "4-2",
-    "file": "ch-4-bolt-cursor.md"
    },
    {
     "figure": "4-3",

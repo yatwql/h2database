@@ -1,13 +1,13 @@
 # 第4章 bolt｜Cursor、elemRef：基础支撑
 
-> **本章导读**：第4章围绕《bolt｜Cursor、elemRef：基础支撑》的机制与边界展开。覆盖 1 个包中的 2 个核心单元（1 个文件、331 行）；读完应能说清主要机制如何调用、边界在哪里。
+> **本章导读**：第4章围绕《bolt｜Cursor、elemRef：基础支撑》的机制与边界展开，覆盖 1 个包中的 2 个核心单元（1 个文件、331 行）；读完应能说清主要机制如何调用、边界在哪里。
 
 > **术语参考**: 第4章涉及的专业术语详见书末[术语表](back/glossary.md)。
 
 > **学习目标**:
 > - 说清第4章 `bolt` 中本章 2 个单元的职责边界（1 个文件、331 行实现）
-> - 说清第4章 `Cursor` 的入口与它在 `bolt` 里的位置
-> - 说清第4章 `elemRef` 的入口与它在 `bolt` 里的位置
+> - 说清第4章 `Cursor` 的 7 个公开入口（314 行实现）与它在 `bolt` 里的位置
+> - 说清第4章 `elemRef` 的 0 个公开入口（17 行实现）与它在 `bolt` 里的位置
 
 先从 `bolt` 的 `Cursor` 入口看起：
 
@@ -20,57 +20,75 @@ func (c *Cursor) Bucket() *Bucket {
 
 ## 4.1 机制总览
 
-第4章先按机制解释 1 个包（bolt）的职责与数据、控制流，再给出不变量、风险与设计取舍；包表、类型表与入口坐标作为支撑附录列在后面。
 
 第4章《bolt｜Cursor、elemRef：基础支撑》围绕 1 个包中的 2 个核心单元（1 个文件、331 行）展开。承载状态的核心类型包括 `Cursor`（`cursor.go:18`，314 行、7 个公开入口）；
 共 2 个字段，
 如 `bucket`: *Bucket、`stack`: []elemRef；`elemRef`（`cursor.go:380`
-，17 行、0 个公开入口），是 17 行的包内类型声明（0 个公开方法）；elemRef 作为字段与参数引用的内部类型，不构成对外 API 入口；共 3 个字段，如 `page`: *page、`node`（第5章）: *node、
+，17 行、0 个公开入口），是 17 行的包内类型声明（0 个公开方法）；elemRef 作为字段与参数引用的内部类型，不构成对外 API 入口；共 3 个字段，如 `page`: *page、`node`: *node、
 `index`: int。
 
+第4章口径：调用路径记录数指所选源码文件内记录的入口→落点行数（含静态解析中断）。跳指跨函数调用边数；主干指入口顶层语句的调用步骤（实参求值单列）；分支指条件头与失败分支；落点指路径终点。
 
-数据与控制流沿机制档案展开：机制 `Last`（`cursor.go:55`）聚合 40 条可解析路径与 14 个同簇入口。可证主干共 4 步，从 `c.bucket.pageNode` 起依次推进。
-末步 `c.keyValue`（cursor.go:63） 为收束调用，位于所有写入之后。期间写入 `c.stack` 等 2 处状态（cursor.go:57）。同簇入口还包括 `First`、`Prev`、`Next` 等。
+数据与控制流沿机制档案展开：机制 `Last`（`cursor.go:55`）覆盖 14 个同簇入口；落点分布在 `DB` 的 `page`；`_assert`（独立入口）；`Cursor` 的 `keyValue`等 2 个方法；
+另有 4 个落点（3 个实现单元）；入口→落点路径统计见 §4.8.5，主干步骤与失败分支见 §4.5.2。
 
-
-风险侧不变量示例见 `cursor.go:16`：「You must reposition your cursor after mutating data.」；失败入口示例 `cursor.go:359`：
-「accessing a node with a zero-length cursor stack」；本章共记录不变量 1 条、失败入口 9 条。
+风险侧不变量示例见 `cursor.go:16`：「You must reposition your cursor after mutating data.」（原文列于 §4.8.6 不变量表）；
+失败入口示例 `cursor.go:359`：「accessing a node with a zero-length cursor stack」（原文列于 §4.8.4 失败路径表）。
 
 以下三张图共同说明第4章的机制骨架与调用路径：先看分层和核心类型，再沿主路径核对条件分支。
 
 <!-- generated:architecture-map -->
 
-如图 4-1 所示，本章 1 个源码包按职责分层。箭头标注包依赖方向，先据此建立第4章的系统地图。
+如图 4-1 所示，本章 1 个源码包按职责分层。箭头标注包间依赖或文件间协作方向，先据此建立第4章的系统地图。
 
-**图 4-1: 标注模块分层与依赖方向**
+**图 4-1: 标注系统位置、协作方向与依赖边界**
 
 ```text
 <!-- 围栏 ch-4:4-1 -->
-模块分层与依赖方向：
-基础层（1）
-┌───────────────────────────────────┐
-│ bolt                              │
-│ 23 文件 · 4,541 行（本章 331 行） │
-└───────────────────────────────────┘
-入向依赖（1）
-┌───────────────────────────┐
-│ cmd/bolt                  │
-│ 项目内调用方，依赖 `bolt` │
-└───────────────────────────┘
-
-内部单元分组（按源码文件）：
-  cursor.go：2 个单元 · 331 行 · 公开入口 7 个
-┌────────────────────────────┐  ┌───────────────────────────┐
-│ Cursor                     │  │ elemRef                   │
-│ 类型 · 314 行 · 7 公开入口 │  │ 类型 · 17 行 · 0 公开入口 │
-└────────────────────────────┘  └───────────────────────────┘
+系统地图与协作边界：
+基础层 · 包 bolt（23 文件 · 4,541 行（本章 331 行））
+  ┌──────────┐
+  │ db.go    │
+  │ 1,037 行 │
+  └──────────┘
+  ┌───────────┐
+  │ bucket.go │
+  │ 777 行    │
+  └───────────┘
+  ┌──────────┐
+  │ tx.go    │
+  │ 686 行   │
+  └──────────┘
+  ┌──────────┐
+  │ node.go  │
+  │ 604 行   │
+  └──────────┘
+  ┌───────────────────────────────────┐
+  │ cursor.go                         │
+  │ 2 个单元 · 400 行 · 公开入口 7 个 │
+  │ Cursor、elemRef                   │
+  └───────────────────────────────────┘
+  ┌─────────────┐
+  │ freelist.go │
+  │ 252 行      │
+  └─────────────┘
+  另 17 个文件未列出（共 23 个文件）
+  跨文件协作（按调用路径聚合，箭头为调用方向，数字为路径条数）：
+  cursor.go ──25 条路径──▶ db.go：First → _assert（cursor.go:32）
+  cursor.go ──2 条路径──▶ page.go：searchPage → page.branchPageElements（cursor.go:296）
+  cursor.go ──1 条路径──▶ bucket.go：Delete → Bucket.Writable（cursor.go:138）
+入向依赖 · 包 cmd/bolt（项目内调用方，依赖 `bolt`）
+外部依赖见前文章节图示。
 
 项目内包依赖（箭头指向被依赖方，数字为引用次数，未记录次数时标“入向”）：
   cmd/bolt ──入向──▶ bolt
 （外部依赖已在首次出现的章节图示中列出）
 
-读图：分组框为职责层；箭头为项目内包依赖（数字为引用次数，未记录次数时标“入向”）
-<!-- 示意：模块分层与依赖方向（由源码清单生成，示意画法，不渲染单一源码声明） -->
+读图：包行下缩进的方框为节选的源码文件（按行数排序），标注行数与核心单元；未列出的文件数见图内说明；
+文件间箭头为跨文件协作（按调用路径聚合，数字为路径条数），包外箭头为项目内包依赖（数字为引用次数）
+
+源码参考：cursor.go:138、cursor.go:296、cursor.go:32
+<!-- 示意：系统地图与协作边界（由源码清单生成，示意画法，不渲染单一源码声明） -->
 ```
 <!-- /generated -->
 
@@ -89,18 +107,26 @@ func (c *Cursor) Bucket() *Bucket {
 │ 314 行 · 7 个公开入口 │  │ 17 行 · 0 个公开入口 │
 │ cursor.go:18          │  │ cursor.go:380        │
 └───────────────────────┘  └──────────────────────┘
-字段引用类型：Bucket（cursor.go:19）
+字段引用类型：bucket: *Bucket（cursor.go:19）、stack: []elemRef（cursor.go:20）
+  page: *page（cursor.go:381）
+  node: *node（cursor.go:382）
 
-类型协作（箭头为可证调用点）：
-  Cursor ──字段调用──▶ Bucket（cursor.go:187）
-  Cursor ──调用──▶ elemRef（cursor.go:60）
+类型协作（箭头为可证源码调用点与字段类型边）：
+  ├─   Cursor ──方法调用──▶ Bucket（cursor.go:187）
+  ├─   Cursor ──字段 bucket──▶ Bucket（cursor.go:19）
+  ├─   Cursor ──字段 stack──▶ elemRef（cursor.go:20）
+  ├─   Cursor ──方法调用──▶ elemRef（cursor.go:60）
+  ├─   Cursor ──方法调用──▶ page（cursor.go:296）
+  ├─   elemRef ──字段 node──▶ node（cursor.go:382）
+  └─   elemRef ──字段 page──▶ page（cursor.go:381）
+图例：字段＝字段类型边；方法调用＝可证调用点；方法引用＝调用协作者
 <!-- 示意：核心类型与协作关系（由源码清单生成，示意画法，不渲染单一源码声明） -->
 ```
 <!-- /generated -->
 
 <!-- generated:call-flow -->
 
-如图 4-3 所示，1 条关键调用路径按起止顺序列出。箭头区分可证主干与条件分支，坐标可回查第4章源码。
+如图 4-3 所示，1 条关键调用路径按起止顺序列出。箭头区分主干步骤与条件分支，坐标可回查第4章源码。
 
 **图 4-3: 梳理 Last 主路径与条件分支**
 
@@ -129,56 +155,76 @@ bucketLeafFlag)) != 0（cursor.go:64）
 ### 4.2.1 证据约束综述
 
 <!-- longform:architecture -->
-本章涉及 1 个包中的 2 个核心单元：`bolt` 属基础层（项目内出边 0 条、外部导入 16 条）。
+
+第4章涉及 1 个包中的 2 个核心单元：`bolt` 属基础层（项目内出边 0 条、外部导入 16 条）。
 
 数据模型以 `Cursor` 为主干（`cursor.go:18`，314 行、7 个公开入口）。`elemRef` 为下一级支撑（`cursor.go:380`，17 行、0 个公开入口）。
 
-`Cursor`（`cursor.go:18`）的字段模型：`bucket`: *Bucket（`cursor.go:19`）、`stack`: []elemRef（`cursor.go:20`）。
+`Cursor`（`cursor.go:18`）的字段模型：`bucket`: *Bucket（`cursor.go:19`）；`stack`: []elemRef（`cursor.go:20`）；类型分布 *Bucket 1 项、
+[]elemRef 1 项。
 
-`elemRef`（`cursor.go:380`）的字段模型：`page`: *page（`cursor.go:381`）、`node`（第5章）: *node（`cursor.go:382`）、
-`index`: int（`cursor.go:383`）。
+`elemRef`（`cursor.go:380`）的字段模型：`page`: *page（`cursor.go:381`）；`node`: *node（`cursor.go:382`）；
+`index`: int（`cursor.go:383`）；类型分布 *node 1 项、*page 1 项、int 1 项。
 
 关键流程从 `Next`（`cursor.go:73`）经 5 跳到 `DB.page`（`db.go:792`）。路径明细见 §4.3.2。
 
 约束示例见 `cursor.go:16`：「You must reposition your cursor after mutating data」；失败示例见 `cursor.go:32`：「tx closed」；
-第4章共记录不变量 1 条、失败入口 9 条。
+第4章共记录不变量 1 条、失败入口 12 条。
+
 <!-- /longform:architecture -->
 
 ### 4.2.2 核心类型与证据坐标
 
-- `Cursor`（`bolt`）。314 行、7 个公开入口，坐标 `cursor.go:18`。
-- `elemRef`（`bolt`）。17 行、0 个公开入口，坐标 `cursor.go:380`；包内类型/标识符声明，无公开入口。
+- `Cursor`（`bolt`，type）：声明坐标 `cursor.go:18`。规模与公开入口见 §4.7 表。
+- `elemRef`（`bolt`，type）：声明坐标 `cursor.go:380`。规模与公开入口见 §4.7 表；包内类型/标识符声明，无公开入口。
 
 ### 4.2.3 关键协作路径
 
 - `Next`（`cursor.go:73`）→ `DB.page`（`db.go:792`），5 跳。
 - `Seek`（`cursor.go:117`）→ `DB.page`（`db.go:792`），5 跳。
 - `Prev`（`cursor.go:85`）→ `DB.page`（`db.go:792`），4 跳。
-- 清单共记录 40 条可解析路径；其余路径的入口与落点见 §4.8.5，该节在表前说明列出条数与未列条数。
+- 其余路径的入口与落点见 §4.8.5，该节在表前核对总条数与未列条数。
 
 <!-- generated:design-risks -->
 
 ### 4.2.4 设计约束与风险要点
 
 - **依赖角色**：第4章`bolt`（基础层，被项目内包依赖 1 处）。
-- **不变量**：第4章共 1 条，位于 `cursor.go:16`。设计约束以这些条目为前提。
-- **失败入口**：第4章共 9 条，位于 `cursor.go:32`、`cursor.go:56`、`cursor.go:74`。写路径的取舍围绕这些入口展开。
+- **关键不变量**：坐标 `cursor.go:16`（见 §4.2.1）。
+- **失败边界**：共 12 条，坐标 `cursor.go:32`、`cursor.go:56`、`cursor.go:74`。
 <!-- /generated -->
+
+### 4.2.5 源码摘录
+
+以下摘录对应 `cursor.go:18-21`，用于核对实现与注释摘要是否一致：
+
+`Cursor` 的`struct` 处如下：
+
+```go
+// cursor.go:18-21
+type Cursor struct {
+	bucket *Bucket
+	stack  []elemRef
+}
+```
 
 ## 4.3 关键流程与协作机制
 
+第4章先按机制档案说明组件做什么、数据与控制如何流动、状态在哪里收束，再以 8 条代表性生产调用路径和不变量/失败坐标为据。
 
 ### 4.3.1 机制综述
 
 <!-- longform:flows -->
-机制 `Last`（`cursor.go:55`）先以断言 `_assert(c.bucket.tx.db != nil, "tx closed")`（`cursor.go:56`） 拒绝不合法调用，把校验放在主干之前。
-它随后可证主干共 4 步，从 `c.bucket.pageNode` 起依次推进。末步 `c.keyValue`（cursor.go:63） 为收束调用，位于所有写入之后。
-期间写入 `c.stack` 等 2 处状态（cursor.go:57）。
 
-本章选取 8 条代表性生产调用路径，中间跳与调用点见 §4.3.2；清单共记录 40 条可解析路径，入口与落点见 §4.8.5。调用方从这些入口进入 `Cursor` 所在实现单元。
+机制 `Last`（`cursor.go:55`）先以断言 `_assert(c.bucket.tx.db != nil, "tx closed")`（`cursor.go:56`） 拒绝不合法调用，入口判断在主干之前。
+主干步序与条件分支已在 §4.5.2 按源码顺序列出（如图 4-3 所示），本节只补顺序因果。机制 `Last`（`cursor.go:55`）的源码解析路径样本为 `Last`（`cursor.go:55`）；
+→ `Cursor.last`；→ `Bucket.pageNode`；→ `Tx.page`；→ `DB.page`（`db.go:792`）。
 
-不变量共 1 条（注释 1 条），示例 `cursor.go:16`：「You must reposition your cursor after mutating data」。失败入口共 9 条（断言 8 条、panic 1 条）。
-示例 `cursor.go:32`：「tx closed」。
+本章选取 8 条代表性生产调用路径，中间跳与调用点见 §4.3.2；清单共记录 40 条调用路径，入口与落点见 §4.8.5。调用方从这些入口进入 `Cursor` 所在实现单元。
+
+不变量示例，见 §4.2.1 与 §4.8.6 不变量表（坐标 `cursor.go:16`）。失败入口，
+见 §4.2.1 与 §4.8.4 失败路径表（坐标 `cursor.go:32`、`cursor.go:56`、`cursor.go:74`）。
+
 <!-- /longform:flows -->
 
 ### 4.3.2 调用链与依赖证据
@@ -206,15 +252,28 @@ bucketLeafFlag)) != 0（cursor.go:64）
 
 **流程约束与失败点**
 
-- **调用路径**：第4章共 40 条，示例 `Next` → `DB.page`（5 跳，`cursor.go:73` → `db.go:792`）。
-- **依赖协作**：第4章共 16 条（项目内 0 条、外部 16 条）。
-- **不变量**：第4章共记录 1 条，坐标 `cursor.go:16`。
-- **失败入口**：第4章共记录 9 条，坐标 `cursor.go:32`、`cursor.go:56`、`cursor.go:74`。
+- **调用路径**：第4章共 40 条，示例 `Next` → `DB.page`（5 跳，`cursor.go:73` → `db.go:792`）
+- **依赖协作**：第4章的依赖方向见“依赖方向”一节；
+- **不变量**：第4章共记录 1 条，坐标 `cursor.go:16`
+- **失败入口**：第4章共记录 12 条，坐标 `cursor.go:32`、`cursor.go:56`、`cursor.go:74`
 <!-- /generated -->
 
 ### 4.3.3 源码摘录
 
-以下摘录对应 `Last（cursor.go:55-68）`。用于核对实现与职责摘要是否一致：
+**`cursor.go:380-384`**
+
+```go
+// cursor.go:380-384
+type elemRef struct {
+	page  *page
+	node  *node
+	index int
+}
+```
+
+### 4.3.4 机制源码摘录
+
+**`Last（cursor.go:55-68）`**
 
 ```go
 // cursor.go:55-68
@@ -236,198 +295,199 @@ func (c *Cursor) Last() (key []byte, value []byte) {
 
 ## 4.4 经典设计与权衡
 
-第4章围绕 2 个核心单元与 16 条依赖关系。
+第4章围绕 2 个核心单元归纳机制链背后的经典设计选择、约束、代价与适用边界；依赖计数见“依赖方向”一节。
 
 ### 4.4.1 设计取舍综述
 
 <!-- longform:tradeoffs -->
+
 本章的经典设计取舍围绕 `Cursor`、`elemRef` 展开。依据来自源码注释与失败分支。
 
-
-机制 `Last`（`cursor.go:55`）按源码顺序的可证主干依次调用：`c.bucket.pageNode` → `ref.count` → `c.last` → `c.keyValue`（共 4 个阶段）。
-
-`Last`先以断言 `_assert(c.bucket.tx.db != nil, "tx closed")`（`cursor.go:56`） 直接拒绝无效调用。
+`Last` 问题：调用前置条件不满足时需要让失败发生在状态改变之前；选择：先以断言 `_assert(c.bucket.tx.db != nil, "tx closed")`（`cursor.go:56`） 直接拒绝无效调用。不变量：
+所有入口校验都在首个状态写入之前完成；失效后果：若先改状态再失败，调用方会面对无法收束的中间状态；坐标：`cursor.go:56`。
 
 失败入口的 1 条断言围绕字段 `stack`：`cursor.go:359`「accessing a node with a zero-length cursor stack」。在调用入口处直接以断言拒绝。
-失败入口的 3 条断言围绕字段 `node`（第5章）：`cursor.go:359`「accessing a node with a zero-length cursor stack」、
-`cursor.go:372`「expected branch node」、`cursor.go:375`「expected leaf node」。在调用入口处直接以断言拒绝。
-
-受管标记：字段 `bucket`（`cursor.go:19`） 在入口断言中被检查。`Cursor.First`、`Cursor.Last` 的断言据此直接拒绝该调用；
-
+失败入口的 2 条断言围绕字段 `node`：`cursor.go:372`「expected branch node」、`cursor.go:375`「expected leaf node」。在调用入口处直接以断言拒绝。
 
 - **约束注释**（`cursor.go:237`）：
-  源码注释写明「Otherwise start from where we left off in the stack and find the first element of the first leaf page.」。
+源码注释写明「Otherwise start from where we left off in the stack and find the first element of the first leaf page.」。
 
-第4章共记录不变量 1 条、失败入口 9 条，约束与失败边界的坐标见相应事实表。
+
 <!-- /longform:tradeoffs -->
 
 <!-- generated:tradeoffs-evidence -->
 
-### 4.4.2 核心设计证据
+### 4.4.2 权衡与约束要点
 
-- `Cursor`（`bolt`，type）。调用关联 1 条，314 行、7 个公开入口，坐标 `cursor.go:18`。
-- `elemRef`（`bolt`，type）。调用关联 1 条，17 行、0 个公开入口，坐标 `cursor.go:380`。
-
-### 4.4.3 权衡与约束要点
-
-- **核心单元**：`Cursor`（`cursor.go:18`，调用关联 1 条）。
-- **依赖方向**：第4章中 `bolt` 为基础层。被项目内包依赖 1 处；本章共记录 16 条依赖（项目内 0 条）。
-- **不变量约束**：第4章共 1 条，写在 `cursor.go:16`。设计取舍以这些边界为前提。
-- **失败处理**：第4章共 9 条，位于 `cursor.go:32`、`cursor.go:56`、`cursor.go:74`。写路径的取舍围绕这些失败边界展开。
+- **核心单元**：`Cursor`（`cursor.go:18`）
+- **依赖方向**：第4章中 `bolt` 为基础层。被项目内包依赖 1 处；本章共记录 16 条依赖（项目内 0 条）
+- **注释级取舍依据**：
+`cursor.go:237`「Otherwise start from where we left off in the stack and find the first element of the first leaf page.」。
+- **关键不变量**：共 1 条，坐标 `cursor.go:16`。不变量表见 §4.8.6 不变量表
+- **失败入口**：共 12 条，坐标 `cursor.go:32`、`cursor.go:56`、`cursor.go:74`
 <!-- /generated -->
 
-### 4.4.4 源码摘录
+### 4.4.3 源码摘录
 
-**`elemRef.count（cursor.go:395-400）`**
+**`_assert（db.go:1025-1025）`**
 
 ```go
-// cursor.go:395-400
-func (r *elemRef) count() int {
-	if r.node != nil {
-		return len(r.node.inodes)
-	}
-	return int(r.page.count)
-}
+// db.go:1025-1025
+func _assert(condition bool, msg string, v ...interface{}) {
 ```
 
 ## 4.5 深读要点
 
 - `bolt` 占本章 100% 的包实现行数，公开单元 1 个；入口坐标见 §4.8。
 - 第4章的 `bolt` 记录项目内依赖 0 个、标准库/第三方导入 16 个；反向依赖只按项目内包边统计。
-- 主单元 `Cursor` 有 7 个公开入口、调用关联 1 条。
+- 主单元 `Cursor` 有 7 个公开入口。
 
 ### 4.5.1 源码精读
 
-`Cursor` 是类型，声明于 `cursor.go:18`。源码跨度 314 行，公开入口 7 个。源码记录的代表入口包括 `Bucket`、`Delete`、`First` 等 7 个。
+`Cursor` 是类型，声明于 `cursor.go:18`。实现行 314 行（不含注释与空行），公开入口 7 个。源码记录的代表入口包括 `Bucket`、`Delete`、`First` 等 7 个。字段共 2 项，
+按声明类型分布为 *Bucket 1 项、[]elemRef 1 项。
 
-`elemRef` 是类型，声明于 `cursor.go:380`。源码跨度 17 行，公开入口 0 个。elemRef 是 17 行的包内类型/标识符声明（0 个公开方法）。
+只读观测：限制与分支：`Next`（`cursor.go:70-72`）：“If the cursor is at the end of the bucket then a nil key and value are returned.”；
+“The returned key and value are only valid for the life of the transaction.”；`Seek`（`cursor.go:113-116`）：
+“If the key does not exist then the next key is used. If no keys”；“follow, a nil key is returned.”；
+
+共 3 项：`Cursor.Bucket`（`cursor.go:24`）语义为 “Bucket returns the bucket that this cursor was created from.”；
+`Cursor.Next`（`cursor.go:73`）语义为 “Next moves the cursor to the next item in the bucket and returns its key and value.”；
+`Cursor.Seek`（`cursor.go:117`）语义为 “Seek moves the cursor to a given key and returns it.”。
+
+公开入口行为 7 个：`Cursor.Bucket`（`cursor.go:24`）：职责：Bucket returns the bucket that this cursor was created from.；返回 `*Bucket`。
+`Cursor.Delete`（`cursor.go:135`）：职责：Delete removes the current key/value under the cursor from the bucket.；返回 `error`；
+失败/边界：条件 `c.bucket.tx.db == nil` 时返回 `ErrTxClosed`（`cursor.go:136-137`）；
+条件 `!c.bucket.Writable()` 时返回 `ErrTxNotWritable`（`cursor.go:138-139`） 等 3 个失败/边界分支；
+
+注释边界「Delete fails if current key/value is a bucket or if the transaction is not…」（`cursor.go:134`）。
+`Cursor.First`（`cursor.go:31`）：职责：First moves the cursor to the first item in the bucket and returns its key and value.；
+状态写入 1 处（`c.stack`），返回 `[]byte`；失败/边界：断言 `_assert(c.bucket.tx.db != nil, "tx closed")`（`cursor.go:32`）；
+注释边界「If the bucket is empty then a nil key and value are returned.…」（`cursor.go:29`）。
+
+`Cursor.Last`（`cursor.go:55`）：职责：Last moves the cursor to the last item in the bucket and returns its key and value.；
+状态写入 2 处（`c.stack`、`ref.index`）。返回 `[]byte`；失败/边界：断言 `_assert(c.bucket.tx.db != nil, "tx closed")`（`cursor.go:56`）；
+注释边界「If the bucket is empty then a nil key and value are returned.…」（`cursor.go:53`）。
+
+`Cursor.Next`（`cursor.go:73`）：职责：Next moves the cursor to the next item in the bucket and returns its key and value.；
+返回 `[]byte`；失败/边界：断言 `_assert(c.bucket.tx.db != nil, "tx closed")`（`cursor.go:74`）；
+注释边界「If the cursor is at the end of the bucket then a nil key and value are returned.…」（`cursor.go:71`）。
+
+`Cursor.Prev`（`cursor.go:85`）：职责：
+Prev moves the cursor to the previous item in the bucket and returns its key and value.；
+状态写入 2 处（`elem.index`、`c.stack`）。返回 `[]byte`；失败/边界：条件 `len(c.stack) == 0` 时返回 `nil, nil`（`cursor.go:100-101`）；
+断言 `_assert(c.bucket.tx.db != nil, "tx closed")`（`cursor.go:86`）；
+注释边界「If the cursor is at the beginning of the bucket then a nil key and value are…」（`cursor.go:83`）。
+
+`Cursor.Seek`（`cursor.go:117`）：职责：Seek moves the cursor to a given key and returns it.；参数 `seek`，返回 `[]byte`；失败/边界：
+注释边界「If the key does not exist then the next key is used.…」（`cursor.go:114`）。
+
+`elemRef` 是类型，声明于 `cursor.go:380`。实现行 17 行（不含注释与空行），公开入口 0 个。字段共 3 项，按声明类型分布为 *node 1 项、*page 1 项、int 1 项。
+elemRef 是 17 行的包内类型/标识符声明（0 个公开方法）。
 
 ### 4.5.2 核心机制事实
 
 `Cursor.First`（`cursor.go:31`）的输入侧无参数；读取字段 `c.bucket.tx.db`、`c.bucket.root`。
-主干上步骤 1 调用 `c.bucket.pageNode`（见 `cursor.go:34`）；步骤 2 调用 `c.first`（见 `cursor.go:36`）；步骤 3 调用 `c.keyValue`。
-状态变化写入 `c.stack` = `c.stack[:0]`（`cursor.go:33`）。条件 `c.stack[len(c.stack)-1].count() == 0`（见 `cursor.go:40`）；
-该条件下调用 `c.next`。`Cursor.First` 落点为 `DB.page`；另及 `_assert`；另及 `Cursor.keyValue`。
+主干上步骤 1 调用 `c.bucket.pageNode`(c.bucket.root)（见 `cursor.go:34`）；步骤 2 调用 `c.first`（见 `cursor.go:36`）；
+步骤 3 调用 `c.keyValue`。状态变化写入 `c.stack` = `c.stack[:0]`（`cursor.go:33`）。
+条件 `c.stack[len(c.stack)-1].count() == 0`（见 `cursor.go:40`）成立时调用 `c.next`。
+`Cursor.First` 落点为 `DB.page`（另及 `_assert`、`Cursor.keyValue`）。
 
-路径 1：`Cursor.next` → `Cursor.first` → `Bucket.pageNode` → `Tx.page` → `DB.page`；路径 2：`_assert`（`Cursor.First` 条件分支直达）；
-路径 3：`Cursor.keyValue`（`Cursor.First` 条件分支直达）；`Cursor.First` 的可解析路径有 5 条经过该入口或落点。`Cursor.First` 代价与边界：主干 3 步、
-分支 2 个、1 写入、无循环。
+同簇入口相关路径：路径 1：`Cursor.next` → `Cursor.first` → `Bucket.pageNode` → `Tx.page` → `DB.page`；路径 2：
+`_assert`（`Cursor.First` 条件分支直达）；路径 3：`Cursor.keyValue`（`Cursor.First` 条件分支直达）；`Cursor.First` 的可解析路径有 5 条经过该入口或落点。
+`Cursor.First` 代价与边界：主干 3 步、分支 2 个、1 写入、无循环。
 
 `elemRef.count`（`cursor.go:395`）的输入侧无参数；读取字段 `r.node`、`r.node.inodes`、`r.page.count`。
-`elemRef.count`（`cursor.go:395`）无主干调用。条件 `r.node != nil`（见 `cursor.go:396`）。`elemRef.count` 代价与边界：主干 0 步、
-分支 1 个、0 写入、无循环。
+条件 `r.node != nil`（见 `cursor.go:396`）。`elemRef.count` 代价与边界：主干 0 步、分支 1 个、0 写入、无循环。
 
-`Cursor.Last`（`cursor.go:55`）的输入侧无参数；主干上步骤 1 调用 `c.bucket.pageNode`（见 `cursor.go:58`）；
+`Cursor.Last`（`cursor.go:55`）的输入侧无参数；主干上步骤 1 调用 `c.bucket.pageNode`(c.bucket.root)（见 `cursor.go:58`）；
 步骤 2 调用 `ref.count`（见 `cursor.go:60`）；步骤 3 调用 `c.last`；步骤 4 调用 `c.keyValue`。
 状态变化写入 `c.stack` = `c.stack[:0]`（`cursor.go:57`）；再写 `ref.index` = `ref.count() - 1`。
-条件 `(flags & uint32(bucketLeafFlag)) != 0`（见 `cursor.go:64`）。`Cursor.Last` 落点为 `DB.page`；另及 `_assert`；
-另及 `elemRef.count`。
+条件 `(flags & uint32(bucketLeafFlag)) != 0`（见 `cursor.go:64`）。`Cursor.Last` 落点为 `DB.page`（另及 `_assert`、`elemRef.count`）。
 
-路径 1：`Cursor.last` → `Bucket.pageNode` → `Tx.page` → `DB.page`；路径 2：`_assert`（`Cursor.Last` 条件分支直达）；路径 3：
+同簇入口相关路径：路径 1：`Cursor.last` → `Bucket.pageNode` → `Tx.page` → `DB.page`；路径 2：`_assert`（`Cursor.Last` 条件分支直达）；路径 3：
 `elemRef.count`（`Cursor.Last` 条件分支直达）；路径 4：`Cursor.keyValue`（`Cursor.Last` 条件分支直达）；`Cursor.Last` 的可解析路径有 5 条经过该入口或落点。
 `Cursor.Last` 代价与边界：主干 4 步、分支 1 个、2 写入、无循环。
 
 `Cursor.Delete`（`cursor.go:135`）的输入侧无参数；读取字段 `c.bucket.tx.db`。主干上步骤 1 调用 `c.keyValue`（见 `cursor.go:142`）；
-步骤 2 调用 `c.node`（见 `cursor.go:147`）。条件 `c.bucket.tx.db == nil`（见 `cursor.go:136`）；
-条件 `!c.bucket.Writable()` 成立时调用 `c.bucket.Writable`；节选 2/3 个分支条件，完整见下表。`Cursor.Delete` 落点为 `_assert`；
-另及 `Bucket.Writable`；另及 `Cursor.keyValue`。路径 1：`Cursor.node` → `_assert`；路径 2：`Bucket.Writable`（`Cursor.Delete` 条件分支直达）；
+步骤 2 调用 `c.node`（见 `cursor.go:147`）。条件 `c.bucket.tx.db == nil`（见 `cursor.go:136`）成立时返回 `ErrTxClosed`；
+条件 `!c.bucket.Writable()` 成立时调用 `c.bucket.Writable`；节选 2/3 个分支条件。未列出的 1 个分支条件见核心机制事实表 `cursor.go:135` 行。
+`Cursor.Delete` 落点为 `_assert`（另及 `Bucket.Writable`、`Cursor.keyValue`）。同簇入口相关路径：路径 1：`Cursor.node` → `_assert`；
 
-路径 3：`Cursor.keyValue`（`Cursor.Delete` 条件分支直达）；`Cursor.Delete` 的可解析路径有 3 条经过该入口或落点。`Cursor.Delete` 代价与边界：主干 2 步、
-分支 3 个、0 写入、无循环。
+路径 2：`Bucket.Writable`（`Cursor.Delete` 条件分支直达）；路径 3：`Cursor.keyValue`（`Cursor.Delete` 条件分支直达）；
+`Cursor.Delete` 的可解析路径有 3 条经过该入口或落点。`Cursor.Delete` 代价与边界：主干 2 步、分支 3 个、0 写入、无循环。
 
 `Cursor.Prev`（`cursor.go:85`）的输入侧无参数；读取字段 `c.bucket.tx.db`。主干上步骤 1 调用 `c.last`（见 `cursor.go:105`）；
 步骤 2 调用 `c.keyValue`（见 `cursor.go:106`）。状态变化写入 `elem.index` --（`cursor.go:93`）；再写 `c.stack` = `c.stack[:i]`。
-条件 `len(c.stack) == 0`（见 `cursor.go:100`）。`Cursor.Prev` 落点为 `DB.page`；另及 `_assert`；另及 `Cursor.keyValue`。路径 2：
-`_assert`（`Cursor.Prev` 条件分支直达）；路径 3：`Cursor.keyValue`（`Cursor.Prev` 条件分支直达）；
+条件 `elem.index > 0`（见 `cursor.go:92`）；节选 2/3 个分支条件。未列出的 1 个分支条件见核心机制事实表 `cursor.go:85` 行。
+`Cursor.Prev` 落点为 `DB.page`（另及 `_assert`、`Cursor.keyValue`）。路径 2：`_assert`（`Cursor.Prev` 条件分支直达）；
 
-`Cursor.Prev` 的可解析路径有 3 条经过该入口或落点。`Cursor.Prev` 代价与边界：主干 2 步、分支 2 个、2 写入、1 循环。
+路径 3：`Cursor.keyValue`（`Cursor.Prev` 条件分支直达）；`Cursor.Prev` 的可解析路径有 3 条经过该入口或落点。`Cursor.Prev` 代价与边界：主干 2 步、
+分支 3 个、2 写入、1 循环。
 
 `Cursor.seek` 输入侧接收参数 `seek`（起于 `cursor.go:154`）；读取字段 `c.bucket.tx.db`、`c.bucket.root`、`ref.index`。
-主干上步骤 1 调用 `c.search`（见 `cursor.go:159`）；步骤 2 调用 `c.keyValue`（见 `cursor.go:168`）。
-状态变化写入 `c.stack` = `c.stack[:0]`（`cursor.go:158`）。条件 `ref.index >= ref.count()`（见 `cursor.go:163`）；该条件下调用 `ref.count`。
-`Cursor.seek` 落点为 `DB.page`；另及 `_assert`；另及 `Cursor.keyValue`。
+主干上步骤 1 调用 `c.search`(seek, c.bucket.root)（见 `cursor.go:159`）；步骤 2 调用 `c.keyValue`（见 `cursor.go:168`）。
+状态变化写入 `c.stack` = `c.stack[:0]`（`cursor.go:158`）。条件 `ref.index >= ref.count()`（见 `cursor.go:163`）成立时调用 `ref.count`。
+`Cursor.seek` 落点为 `DB.page`（另及 `_assert`、`Cursor.keyValue`）。
 
-路径 1：`Cursor.search` → `Bucket.pageNode` → `Tx.page` → `DB.page`；路径 2：`_assert`（`Cursor.seek` 条件分支直达）；路径 3：
+同簇入口相关路径：路径 1：`Cursor.search` → `Bucket.pageNode` → `Tx.page` → `DB.page`；路径 2：`_assert`（`Cursor.seek` 条件分支直达）；路径 3：
 `Cursor.keyValue`（`Cursor.seek` 条件分支直达）；`Cursor.seek` 的可解析路径有 3 条经过该入口或落点。`Cursor.seek` 代价与边界：主干 2 步、分支 1 个、1 写入、无循环。
 
 `Cursor.Next`（`cursor.go:73`）的输入侧无参数；读取字段 `c.bucket.tx.db`。主干上步骤 1 调用 `c.next`（见 `cursor.go:75`）。
-条件 `(flags & uint32(bucketLeafFlag)) != 0`（见 `cursor.go:76`）。`Cursor.Next` 落点为 `DB.page`；另及 `_assert`。路径 2：
+条件 `(flags & uint32(bucketLeafFlag)) != 0`（见 `cursor.go:76`）。`Cursor.Next` 落点为 `DB.page`（另及 `_assert`）。路径 2：
 `_assert`（`Cursor.Next` 条件分支直达）；`Cursor.Next` 的可解析路径有 2 条经过该入口或落点。`Cursor.Next` 代价与边界：主干 1 步、分支 1 个、0 写入、无循环。
 
-`Cursor.Seek` 输入侧接收参数 `seek`（起于 `cursor.go:117`）；读取字段 `c.stack`、`ref.index`。主干上步骤 1 调用 `c.seek`（见 `cursor.go:118`）。
-条件 `ref.index >= ref.count()`（见 `cursor.go:121`）；该条件下调用 `ref.count`；该条件下调用 `c.next`；节选 2/3 个分支条件，完整见下表。
-`Cursor.Seek` 落点为 `DB.page`；另及 `_assert`。路径 2：`Cursor.seek` → `_assert`；`Cursor.Seek` 的可解析路径有 2 条经过该入口或落点。
-`Cursor.Seek` 代价与边界：主干 1 步、分支 3 个、0 写入、无循环。
+`Cursor.Seek` 输入侧接收参数 `seek`（起于 `cursor.go:117`）；读取字段 `c.stack`、`ref.index`。
+主干上步骤 1 调用 `c.seek`(seek)（见 `cursor.go:118`）。条件 `ref.index >= ref.count()`（见 `cursor.go:121`）成立时调用 `ref.count`、`c.next`；
+节选 2/3 个分支条件。未列出的 1 个分支条件见核心机制事实表 `cursor.go:117` 行。`Cursor.Seek` 落点为 `DB.page`（另及 `_assert`）。路径 2：
+`Cursor.seek` → `_assert`；`Cursor.Seek` 的可解析路径有 2 条经过该入口或落点。`Cursor.Seek` 代价与边界：主干 1 步、分支 3 个、0 写入、无循环。
 
 `Cursor.last`（`cursor.go:193`）的输入侧无参数；读取字段 `ref.node`、`ref.node.inodes`、`ref.index`。
 状态变化写入 `nextRef.index` = `nextRef.count() - 1`（`cursor.go:211`）；再写 `c.stack` = `append(c.stack, nextRef)`。
-`Cursor.last` 落点为 `DB.page`；另及 `elemRef.count`。路径 1：`Bucket.pageNode` → `Tx.page` → `DB.page`；路径 2：
-`elemRef.count`（`Cursor.last` 条件分支直达）；`Cursor.last` 的可解析路径有 2 条经过该入口或落点。`Cursor.last` 代价与边界：主干 0 步、分支 0 个、2 写入、1 循环。
+条件 `ref.isLeaf()`（见 `cursor.go:197`）成立时调用 `ref.isLeaf`；节选 2/3 个分支条件。未列出的 1 个分支条件见核心机制事实表 `cursor.go:193` 行。
+`Cursor.last` 落点为 `DB.page`（另及 `elemRef.count`）。同簇入口相关路径：路径 1：`Bucket.pageNode` → `Tx.page` → `DB.page`；
+
+路径 2：`elemRef.count`（`Cursor.last` 条件分支直达）；`Cursor.last` 的可解析路径有 2 条经过该入口或落点。`Cursor.last` 代价与边界：主干 0 步、
+分支 3 个、2 写入、1 循环。
 
 `Cursor.next`（`cursor.go:218`）的输入侧无参数。状态变化写入 `elem.index` ++（`cursor.go:226`）；再写 `c.stack` = `c.stack[:i+1]`。
-`Cursor.next` 落点为 `DB.page`；另及 `Cursor.keyValue`。路径 1：`Cursor.first` → `Bucket.pageNode` → `Tx.page` → `DB.page`；路径 2：
-`Cursor.keyValue`（`Cursor.next` 条件分支直达）；`Cursor.next` 的可解析路径有 2 条经过该入口或落点。`Cursor.next` 代价与边界：主干 0 步、分支 0 个、2 写入、1 循环。
+条件 `elem.index < elem.count()-1`（见 `cursor.go:225`）成立时调用 `elem.count`；节选 2/3 个分支条件。
+未列出的 1 个分支条件见核心机制事实表 `cursor.go:218` 行。`Cursor.next` 落点为 `DB.page`（另及 `Cursor.keyValue`）。同簇入口相关路径：路径 1：
+`Cursor.first` → `Bucket.pageNode` → `Tx.page` → `DB.page`；路径 2：`Cursor.keyValue`（`Cursor.next` 条件分支直达）；
 
-| 类型 | 声明坐标 | 字段（名称: 类型，坐标，注释） |
-| --- | --- | --- |
-| `Cursor` | `cursor.go:18` | `bucket`: *Bucket（`cursor.go:19`）；`stack`: []elemRef（`cursor.go:20`） |
-| `elemRef` | `cursor.go:380` | `page`: *page（`cursor.go:381`）；`node`（第5章）: *node（`cursor.go:382`）；`index`: int（`cursor.go:383`） |
+`Cursor.next` 的可解析路径有 2 条经过该入口或落点。`Cursor.next` 代价与边界：主干 0 步、分支 3 个、2 写入、2 循环。
 
-| 机制 | 坐标 | 事实 |
-| --- | --- | --- |
-| `Last` | `cursor.go:55` | 条件分支：Last: 条件 `(flags & uint32(bucketLeafFlag)) != 0`（cursor.go:64） |
-| `Last` | `cursor.go:55` | 失败路径：Last: 断言 `_assert(c.bucket.tx.db != nil, "tx closed")`（cursor.go:56） |
-| `Last` | `cursor.go:55` | 源码顺序：[状态写入] `c.stack = c.stack[:0]`（cursor.go:57） → [主干] `c.bucket.pageNode`（cursor.go:58） → [主干] `ref.count`（cursor.go:60） → [状态写入] `ref.index = ref.count() - 1`（cursor.go:60） → [主干] `c.last`（cursor.go:62） → [主干] `c.keyValue`（cursor.go:63） |
-| `Cursor.First` | `cursor.go:31` | 条件分支：Cursor.First: 条件 `c.stack[len(c.stack)-1].count() == 0`（cursor.go:40）；成立时调用 `c.next`（cursor.go:41）；Cursor.First: 条件 `(flags & uint32(bucketLeafFlag)) != 0`（cursor.go:45） |
-| `Cursor.First` | `cursor.go:31` | 失败路径：Cursor.First: 断言 `_assert(c.bucket.tx.db != nil, "tx closed")`（cursor.go:32） |
-| `Cursor.First` | `cursor.go:31` | 源码顺序：[状态写入] `c.stack = c.stack[:0]`（cursor.go:33） → [主干] `c.bucket.pageNode`（cursor.go:34） → [主干] `c.first`（cursor.go:36） → [主干] `c.keyValue`（cursor.go:44） |
-| `elemRef.count` | `cursor.go:395` | 条件分支：elemRef.count: 条件 `r.node != nil`（cursor.go:396） |
-| `Cursor.Delete` | `cursor.go:135` | 条件分支：Cursor.Delete: 条件 `c.bucket.tx.db == nil`（cursor.go:136）；Cursor.Delete: 条件 `!c.bucket.Writable()`（cursor.go:138）；成立时调用 `c.bucket.Writable`（cursor.go:138）；Cursor.Delete: 条件 `(flags & bucketLeafFlag) != 0`（cursor.go:144） |
-| `Cursor.Delete` | `cursor.go:135` | 失败路径：Cursor.Delete: 失败返回 `return ErrTxClosed`（cursor.go:137）；Cursor.Delete: 失败返回 `return ErrTxNotWritable`（cursor.go:139）；Cursor.Delete: 失败返回 `return ErrIncompatibleValue`（cursor.go:145） |
-| `Cursor.Delete` | `cursor.go:135` | 源码顺序：[主干] `c.keyValue`（cursor.go:142） → [主干] `c.node`（cursor.go:147） |
-| `Cursor.Prev` | `cursor.go:85` | 条件分支：Cursor.Prev: 条件 `len(c.stack) == 0`（cursor.go:100）；Cursor.Prev: 条件 `(flags & uint32(bucketLeafFlag)) != 0`（cursor.go:107） |
-| `Cursor.Prev` | `cursor.go:85` | 循环：Cursor.Prev: 循环 `for i := len(c.stack) - 1; i >= 0; i--`（cursor.go:90） |
-| `Cursor.Prev` | `cursor.go:85` | 失败路径：Cursor.Prev: 断言 `_assert(c.bucket.tx.db != nil, "tx closed")`（cursor.go:86） |
-| `Cursor.Prev` | `cursor.go:85` | 源码顺序：[状态写入] `elem.index --`（cursor.go:93） → [状态写入] `c.stack = c.stack[:i]`（cursor.go:96） → [主干] `c.last`（cursor.go:105） → [主干] `c.keyValue`（cursor.go:106） |
-| `Cursor.seek` | `cursor.go:154` | 条件分支：Cursor.seek: 条件 `ref.index >= ref.count()`（cursor.go:163）；成立时调用 `ref.count`（cursor.go:163） |
-| `Cursor.seek` | `cursor.go:154` | 失败路径：Cursor.seek: 断言 `_assert(c.bucket.tx.db != nil, "tx closed")`（cursor.go:155） |
-| `Cursor.seek` | `cursor.go:154` | 源码顺序：[状态写入] `c.stack = c.stack[:0]`（cursor.go:158） → [主干] `c.search`（cursor.go:159） → [主干] `c.keyValue`（cursor.go:168） |
-| `Cursor.Next` | `cursor.go:73` | 条件分支：Cursor.Next: 条件 `(flags & uint32(bucketLeafFlag)) != 0`（cursor.go:76） |
-| `Cursor.Next` | `cursor.go:73` | 失败路径：Cursor.Next: 断言 `_assert(c.bucket.tx.db != nil, "tx closed")`（cursor.go:74） |
-| `Cursor.Next` | `cursor.go:73` | 源码顺序：[主干] `c.next`（cursor.go:75） |
+| 类型 | 声明坐标 | 字段 | 类型 | 字段坐标 | 注释摘要 |
+| --- | --- | --- | --- | --- | --- |
+| `Cursor` | `cursor.go:18` | `bucket` | `*Bucket` | `cursor.go:19` | — |
+| `Cursor` | `cursor.go:18` | `stack` | `[]elemRef` | `cursor.go:20` | — |
+| `elemRef` | `cursor.go:380` | `page` | `*page` | `cursor.go:381` | — |
+| `elemRef` | `cursor.go:380` | `node` | `*node` | `cursor.go:382` | — |
+| `elemRef` | `cursor.go:380` | `index` | `int` | `cursor.go:383` | — |
 
 | 机制 | 坐标 | 事实 |
 | --- | --- | --- |
-| `Cursor.keyValue` | `cursor.go:340` | 条件分支：Cursor.keyValue: 条件 `ref.count() == 0 \|\| ref.index >= ref.count()`（cursor.go:342）；成立时调用 `ref.count`（cursor.go:342）；Cursor.keyValue: 条件 `ref.node != nil`（cursor.go:347） |
-| `Cursor.keyValue` | `cursor.go:340` | 源码顺序：[主干] `ref.page.leafPageElement`（cursor.go:353） → [主干] `elem.key`（cursor.go:354） → [主干] `elem.value`（cursor.go:354） |
-| `Cursor.search` | `cursor.go:253` | 条件分支：Cursor.search: 条件 `p != nil && (p.flags&(branchPageFlag\|leafPageFlag)) == 0`（cursor.go:255）；成立时调用 `fmt.Sprintf`（cursor.go:256）；Cursor.search: 条件 `e.isLeaf()`（cursor.go:262）；成立时调用 `e.isLeaf`（cursor.go:262）、`c.nsearch`（cursor.go:263）；Cursor.search: 条件 `n != nil`（cursor.go:267）；成立时调用 `c.searchNode`（cursor.go:268） |
-| `Cursor.search` | `cursor.go:253` | 失败路径：Cursor.search: 失败返回 `panic(fmt.Sprintf("invalid page type: %d: %x", p.id, p.flags))`（cursor.go:256） |
-| `Cursor.search` | `cursor.go:253` | 源码顺序：[主干] `c.bucket.pageNode`（cursor.go:254） → [状态写入] `c.stack = append(c.stack, e)`（cursor.go:259） → [主干] `c.searchPage`（cursor.go:271） |
-| `Cursor.node` | `cursor.go:358` | 条件分支：Cursor.node: 条件 `ref.node != nil && ref.isLeaf()`（cursor.go:362）；成立时调用 `ref.isLeaf`（cursor.go:362）；Cursor.node: 条件 `n == nil`（cursor.go:368）；成立时调用 `c.bucket.node`（cursor.go:369）；Cursor.node: 条件 `_, ref := range c.stack[:len(c.stack)-1]`（cursor.go:371） |
-| `Cursor.node` | `cursor.go:358` | 循环：Cursor.node: 循环 `for _, ref := range c.stack[:len(c.stack)-1]`（cursor.go:371） |
-| `Cursor.node` | `cursor.go:358` | 失败路径：Cursor.node: 断言 `_assert(len(c.stack) > 0, "accessing a node with a zero-length cursor stack")`（cursor.go:359）；Cursor.node: 断言 `_assert(!n.isLeaf, "expected branch node")`（cursor.go:372）；Cursor.node: 断言 `_assert(n.isLeaf, "expected leaf node")`（cursor.go:375） |
-| `Cursor.searchPage` | `cursor.go:294` | 条件分支：Cursor.searchPage: 条件 `!exact && index > 0`（cursor.go:308）；Cursor.searchPage: 嵌套块内调用 `bytes.Compare`（cursor.go:302） |
-| `Cursor.searchPage` | `cursor.go:294` | 源码顺序：[主干] `p.branchPageElements`（cursor.go:296） → [主干] `sort.Search`（cursor.go:299） → [状态写入] `c.stack[len(c.stack)-1].index = index`（cursor.go:311） → [主干] `c.search`（cursor.go:314） |
-| `Cursor.nsearch` | `cursor.go:318` | 条件分支：Cursor.nsearch: 条件 `n != nil`（cursor.go:323）；成立时调用 `sort.Search`（cursor.go:324）、`bytes.Compare`（cursor.go:325）；Cursor.nsearch: 嵌套块内调用 `bytes.Compare`（cursor.go:334） |
-| `Cursor.nsearch` | `cursor.go:318` | 源码顺序：[状态写入] `e.index = index`（cursor.go:327） → [主干] `p.leafPageElements`（cursor.go:332） → [主干] `sort.Search`（cursor.go:333） |
-| `Cursor.searchNode` | `cursor.go:274` | 条件分支：Cursor.searchNode: 条件 `!exact && index > 0`（cursor.go:285）；Cursor.searchNode: 嵌套块内调用 `bytes.Compare`（cursor.go:279） |
-| `Cursor.searchNode` | `cursor.go:274` | 源码顺序：[主干] `sort.Search`（cursor.go:276） → [状态写入] `c.stack[len(c.stack)-1].index = index`（cursor.go:288） → [主干] `c.search`（cursor.go:291） |
-
-### 4.5.3 源码摘录
-
-**`cursor.go:18-21`**
-
-```go
-// cursor.go:18-21
-type Cursor struct {
-	bucket *Bucket
-	stack  []elemRef
-}
-```
+| `Last` | `cursor.go:55` | 条件分支：<br>条件 `(flags & uint32(bucketLeafFlag)) != 0`（cursor.go:64）；<br>失败路径：<br>断言 `_assert(c.bucket.tx.db != nil, "tx closed")`（cursor.go:56）；<br>源码顺序：<br>[状态写入] `c.stack = c.stack[:0]`（cursor.go:57） →<br>[主干] `c.bucket.pageNode`(c.bucket.root)（cursor.go:58） →<br>[主干] `ref.count`（cursor.go:60） →<br>[状态写入] `ref.index = ref.count() - 1`（cursor.go:60） →<br>[主干] `c.last`（cursor.go:62） →<br>[主干] `c.keyValue`（cursor.go:63） |
+| `Cursor.First` | `cursor.go:31` | 条件分支：<br>条件 `c.stack[len(c.stack)-1].count() == 0`（cursor.go:40）；成立时调用 `c.next`（cursor.go:41）；<br>条件 `(flags & uint32(bucketLeafFlag)) != 0`（cursor.go:45）；<br>失败路径：<br>断言 `_assert(c.bucket.tx.db != nil, "tx closed")`（cursor.go:32）；<br>源码顺序：<br>[状态写入] `c.stack = c.stack[:0]`（cursor.go:33） →<br>[主干] `c.bucket.pageNode`(c.bucket.root)（cursor.go:34） →<br>[主干] `c.first`（cursor.go:36） →<br>[主干] `c.keyValue`（cursor.go:44） |
+| `elemRef.count` | `cursor.go:395` | 条件分支：<br>条件 `r.node != nil`（cursor.go:396）； |
+| `Cursor.Delete` | `cursor.go:135` | 条件分支：<br>条件 `c.bucket.tx.db == nil`（cursor.go:136）；<br>条件 `!c.bucket.Writable()`（cursor.go:138）；成立时调用 `c.bucket.Writable`（cursor.go:138）；<br>条件 `(flags & bucketLeafFlag) != 0`（cursor.go:144）；<br>失败路径：<br>失败返回 `return ErrTxClosed`（cursor.go:137）；<br>失败返回 `return ErrTxNotWritable`（cursor.go:139）；<br>失败返回 `return ErrIncompatibleValue`（cursor.go:145）；<br>源码顺序：<br>[主干] `c.keyValue`（cursor.go:142） →<br>[主干] `c.node`（cursor.go:147） |
+| `Cursor.Prev` | `cursor.go:85` | 条件分支：<br>条件 `elem.index > 0`（cursor.go:92）；<br>条件 `len(c.stack) == 0`（cursor.go:100）；<br>条件 `(flags & uint32(bucketLeafFlag)) != 0`（cursor.go:107）；<br>循环：<br>`for i := len(c.stack) - 1; i >= 0; i--`（cursor.go:90）；<br>失败路径：<br>断言 `_assert(c.bucket.tx.db != nil, "tx closed")`（cursor.go:86）；<br>源码顺序：<br>[状态写入] `elem.index --`（cursor.go:93） →<br>[状态写入] `c.stack = c.stack[:i]`（cursor.go:96） →<br>[主干] `c.last`（cursor.go:105） →<br>[主干] `c.keyValue`（cursor.go:106） |
+| `Cursor.seek` | `cursor.go:154` | 条件分支：<br>条件 `ref.index >= ref.count()`（cursor.go:163）；成立时调用 `ref.count`（cursor.go:163）；<br>失败路径：<br>断言 `_assert(c.bucket.tx.db != nil, "tx closed")`（cursor.go:155）；<br>源码顺序：<br>[状态写入] `c.stack = c.stack[:0]`（cursor.go:158） →<br>[主干] `c.search`(seek, c.bucket.root)（cursor.go:159） →<br>[主干] `c.keyValue`（cursor.go:168） |
+| `Cursor.Next` | `cursor.go:73` | 条件分支：<br>条件 `(flags & uint32(bucketLeafFlag)) != 0`（cursor.go:76）；<br>失败路径：<br>断言 `_assert(c.bucket.tx.db != nil, "tx closed")`（cursor.go:74）；<br>源码顺序：<br>[主干] `c.next`（cursor.go:75） |
+| `Cursor.Seek` | `cursor.go:117` | 条件分支：<br>条件 `ref.index >= ref.count()`（cursor.go:121）；成立时调用 `ref.count`（cursor.go:121）、`c.next`（cursor.go:122）；<br>条件 `k == nil`（cursor.go:125）；<br>条件 `(flags & uint32(bucketLeafFlag)) != 0`（cursor.go:127）；<br>源码顺序：<br>[主干] `c.seek`(seek)（cursor.go:118） |
+| `Cursor.last` | `cursor.go:193` | 条件分支：<br>条件 `ref.isLeaf()`（cursor.go:197）；成立时调用 `ref.isLeaf`（cursor.go:197）；<br>条件 `ref.node != nil`（cursor.go:203）；<br>条件 `else`（cursor.go:205）；成立时调用 `ref.page.branchPageElement`(uint16(ref.index))（cursor.go:206）；<br>循环：<br>`for`（cursor.go:194）；<br>源码顺序：<br>[状态写入] `nextRef.index = nextRef.count() - 1`（cursor.go:211） →<br>[状态写入] `c.stack = append(c.stack, nextRef)`（cursor.go:212） |
+| `Cursor.next` | `cursor.go:218` | 条件分支：<br>条件 `elem.index < elem.count()-1`（cursor.go:225）；成立时调用 `elem.count`（cursor.go:225）；<br>条件 `i == -1`（cursor.go:233）；<br>条件 `c.stack[len(c.stack)-1].count() == 0`（cursor.go:244）；<br>循环：<br>`for`（cursor.go:219）；<br>`for i = len(c.stack) - 1; i >= 0; i--`（cursor.go:223）；<br>源码顺序：<br>[状态写入] `elem.index ++`（cursor.go:226） →<br>[状态写入] `c.stack = c.stack[:i+1]`（cursor.go:239） |
+| `Cursor.first` | `cursor.go:172` | 条件分支：<br>条件 `ref.isLeaf()`（cursor.go:176）；成立时调用 `ref.isLeaf`（cursor.go:176）；<br>条件 `ref.node != nil`（cursor.go:182）；<br>条件 `else`（cursor.go:184）；成立时调用 `ref.page.branchPageElement`(uint16(ref.index))（cursor.go:185）；<br>循环：<br>`for`（cursor.go:173）；<br>源码顺序：<br>[状态写入] `c.stack = append(c.stack, elemRef{page: p, node: n, index: 0})`（cursor.go:188） |
+| `Cursor.keyValue` | `cursor.go:340` | 条件分支：<br>条件 `ref.count() == 0 \|\| ref.index >= ref.count()`（cursor.go:342）；成立时调用 `ref.count`（cursor.go:342）；<br>条件 `ref.node != nil`（cursor.go:347）；<br>源码顺序：<br>[主干] `ref.page.leafPageElement`(uint16(ref.index))（cursor.go:353） →<br>[主干] `elem.key`（cursor.go:354） →<br>[主干] `elem.value`（cursor.go:354） |
+| `Cursor.search` | `cursor.go:253` | 条件分支：<br>条件 `p != nil && (p.flags&(branchPageFlag\|leafPageFlag)) == 0`（cursor.go:255）；成立时调用 `fmt.Sprintf`("…", p.id, p.flags)（cursor.go:256）；<br>条件 `e.isLeaf()`（cursor.go:262）；成立时调用 `e.isLeaf`（cursor.go:262）、`c.nsearch`(key)（cursor.go:263）；<br>条件 `n != nil`（cursor.go:267）；成立时调用 `c.searchNode`(key, n)（cursor.go:268）；<br>失败路径：<br>失败返回 `panic(fmt.Sprintf("invalid page type: %d: %x", p.id, p.flags))`（cursor.go:256）；<br>源码顺序：<br>[主干] `c.bucket.pageNode`(pgid)（cursor.go:254） →<br>[状态写入] `c.stack = append(c.stack, e)`（cursor.go:259） →<br>[主干] `c.searchPage`(key, p)（cursor.go:271） |
+| `Cursor.node` | `cursor.go:358` | 条件分支：<br>条件 `ref.node != nil && ref.isLeaf()`（cursor.go:362）；成立时调用 `ref.isLeaf`（cursor.go:362）；<br>条件 `n == nil`（cursor.go:368）；成立时调用 `c.bucket.node`(c.stack[0].page.id, nil)（cursor.go:369）；<br>条件 `_, ref := range c.stack[:len(c.stack)-1]`（cursor.go:371）；<br>循环：<br>`for _, ref := range c.stack[:len(c.stack)-1]`（cursor.go:371）；<br>失败路径：<br>断言 `_assert(len(c.stack) > 0, "accessing a node with a zero-length cursor stack")`（cursor.go:359）；<br>断言 `_assert(!n.isLeaf, "expected branch node")`（cursor.go:372）；<br>断言 `_assert(n.isLeaf, "expected leaf node")`（cursor.go:375）； |
+| `Cursor.searchPage` | `cursor.go:294` | 条件分支：<br>条件 `!exact && index > 0`（cursor.go:308）；<br>嵌套块内调用 `bytes.Compare`（cursor.go:302）；<br>源码顺序：<br>[主干] `p.branchPageElements`（cursor.go:296） →<br>[主干] `sort.Search`（cursor.go:299） →<br>[状态写入] `c.stack[len(c.stack)-1].index = index`（cursor.go:311） →<br>[主干] `c.search`(key, inodes[index].pgid)（cursor.go:314） |
+| `Cursor.nsearch` | `cursor.go:318` | 条件分支：<br>条件 `n != nil`（cursor.go:323）；成立时调用 `sort.Search`（cursor.go:324）、`bytes.Compare`(n.inodes[i].key, key)（cursor.go:325）；<br>嵌套块内调用 `bytes.Compare`（cursor.go:334）；<br>源码顺序：<br>[状态写入] `e.index = index`（cursor.go:327） →<br>[主干] `p.leafPageElements`（cursor.go:332） →<br>[主干] `sort.Search`（cursor.go:333） |
+| `Cursor.searchNode` | `cursor.go:274` | 条件分支：<br>条件 `!exact && index > 0`（cursor.go:285）；<br>嵌套块内调用 `bytes.Compare`（cursor.go:279）；<br>源码顺序：<br>[主干] `sort.Search`（cursor.go:276） →<br>[状态写入] `c.stack[len(c.stack)-1].index = index`（cursor.go:288） →<br>[主干] `c.search`(key, n.inodes[index].pgid)（cursor.go:291） |
 
 ## 4.6 模块版图
 
-第4章覆盖 1 个包（bolt）中的 2 个核心单元、331 行实现；所在包规模是 `bolt`（4,541 行）。
+第4章覆盖 1 个包（bolt）中的 2 个核心单元、331 行实现；所在包规模是 `bolt`（4,541 行）。（所选单元所在 1 个文件共 400 行；所选单元的实现行合计 331，不含注释与空行，逐单元行数见类型表。）
 
 核心单元集中在 `Cursor`、`elemRef`；没有记录项目内包依赖；被项目内包 `cmd/bolt` 依赖；第4章标准库/第三方导入包括 `unsafe`、`fmt`、`os`，不计入项目内耦合。
 
@@ -440,7 +500,7 @@ type Cursor struct {
 
 ## 4.7 核心类型
 
-下表按规模列出 `bolt` 的前 2 个类型（第4章）。
+下表按行数列出本章选入的 2 个类型，规模按所选单元计（第4章）。
 
 ### 4.7.1 `bolt`
 
@@ -472,7 +532,7 @@ type Cursor struct {
 
 <!-- generated:type-list -->
 
-下表按核心单元种类分开计数（类型 / 函数 / 常量）；公开入口数列与 §4.8.3 的入口清单一致。
+公开入口数列与 §4.8.3 的入口清单一致；公开实质单元清单另见下一小节。
 
 | 包 | 类型 | 函数 | 常量 | 公开入口 |
 | --- | --- | --- | --- | --- |
@@ -509,7 +569,7 @@ type Cursor struct {
 
 <!-- generated:units -->
 
-本章公开的实质单元共 1 个，逐项列出名称与源码坐标。
+第4章公开的实质单元共 1 个，逐项列出名称与源码坐标。
 
 ```text
 <!-- 围栏 ch-4:Cursor-e133768c -->
@@ -521,7 +581,7 @@ type Cursor struct {
 
 <!-- generated:failure -->
 
-本章源码切片来自 `bolt` 1 个包共 9 条失败入口（panic 1 条、assert 8 条）。可恢复的错误返回见机制事实表。下表全部列出。
+本章源码切片来自 `bolt` 1 个包共 12 条失败入口（panic 1 条、assert 8 条、error 3 条）。可恢复的错误返回见机制事实表。下表全部列出。
 
 | 类型 | 抛出方式 | 触发点 | 源码坐标 |
 | --- | --- | --- | --- |
@@ -529,6 +589,9 @@ type Cursor struct {
 | `assert` | assert | tx closed | `cursor.go:56` |
 | `assert` | assert | tx closed | `cursor.go:74` |
 | `assert` | assert | tx closed | `cursor.go:86` |
+| `error` | error | ErrTxClosed | `cursor.go:137` |
+| `error` | error | ErrTxNotWritable | `cursor.go:139` |
+| `error` | error | ErrIncompatibleValue | `cursor.go:145` |
 | `assert` | assert | tx closed | `cursor.go:155` |
 | `panic` | panic | invalid page type: %d: %x | `cursor.go:256` |
 | `assert` | assert | accessing a node with a zero-length cursor stack | `cursor.go:359` |
@@ -540,8 +603,8 @@ type Cursor struct {
 
 <!-- generated:paths -->
 
-本章源码清单共记录 40 条可解析路径；按入口→落点去重并剔除异常工厂与纯工具类终点后为 33 条，实际列出 20 条。
-按跳数降序下表最多列出 20 行，其余 13 条不在表内。
+本章源码清单共记录 40 条调用路径（其中可解析 40 条）：按入口→落点去重并剔除异常工厂与纯工具类终点后保留 33 条（剔除 7 条，含重复组合与静态解析中断）；下表按跳数降序列出 20 条，另有 13 条未列。
+第4章按跳数降序下表最多列出 20 行，其余 13 条不在表内。
 
 | 入口 | 关键一跳/终点 | 跳数 | 终点坐标 | 中间跳调用点 |
 | --- | --- | --- | --- | --- |
@@ -560,7 +623,7 @@ type Cursor struct {
 | `Delete` · `cursor.go:135` | `_assert` · `db.go:1025` | 2 | `db.go:1025` | `Cursor.node`（`cursor.go:147`） |
 | `Seek` · `cursor.go:117` | `_assert` · `db.go:1025` | 2 | `db.go:1025` | `Cursor.seek`（`cursor.go:118`） |
 | `search` · `cursor.go:253` | `page.branchPageElements` · `page.go:77` | 2 | `page.go:77` | `Cursor.searchPage`（`cursor.go:271`） |
-| `node`（第5章） · `cursor.go:358` | `_assert` · `db.go:1025` | 1 | `db.go:1025` | — |
+| `node` · `cursor.go:358` | `_assert` · `db.go:1025` | 1 | `db.go:1025` | — |
 | `Delete` · `cursor.go:135` | `Bucket.Writable` · `bucket.go:82` | 1 | `bucket.go:82` | — |
 | `Delete` · `cursor.go:135` | `Cursor.keyValue` · `cursor.go:340` | 1 | `cursor.go:340` | — |
 | `First` · `cursor.go:31` | `_assert` · `db.go:1025` | 1 | `db.go:1025` | — |
@@ -582,15 +645,16 @@ type Cursor struct {
 ## 4.9 阅读路径
 
 
-1. 先读 `bolt` 的包入口说明与 `Cursor`，建立第4章的职责边界。
-2. 再读 `Cursor` 的 7 个公开入口。确认它对标准库/外部包 `unsafe` 的调用与失败返回边界。
-3. 最后按 §4.8 的坐标表补读 `bolt` 的其余实现，关注容量与失败路径。
+1. 先读 `bolt` 的包入口说明与 `Cursor`，建立第4章的职责边界。2. 再读 `Cursor` 的 7 个公开入口。确认它的参数约束、返回值与项目内/外部依赖边界（依赖明细见依赖方向一节）。
+  3. 最后按 §4.7 的类型表与后续章节补读 `bolt` 的其余实现，关注容量与失败路径。
 
 第4章跨章衔接详见第5章《bolt｜node、page：基础支撑》。
 
 ## 4.10 依赖方向
 
-第4章覆盖包的包级依赖与第1章所列相同，详见第1章。
+第4章覆盖包的包级依赖清单与第1章一致；第4章涉及的包依赖如下：
+
+- 第4章 `bolt`：项目内出边 0 条（无）；
 
 ## 4.11 常见误区
 
@@ -604,60 +668,58 @@ type Cursor struct {
 
 第4章出现的专业术语与书末术语表的对应关系：
 
-- **bolt**（第4章）：第 1、2、3、4、5 章主责源码包。包含 23 个生产文件、4,541 行实现，清单列出 11 个公开单元、58 个公开入口（[术语表](back/glossary.md)）。
-- **Bucket**（第4章）：第2章涉及的类型 `Bucket`。定义于 `bucket.go:36`，源码跨度 593 行（[术语表](back/glossary.md)）。
-- **bucket**（第4章）：第2章涉及的类型 `bucket`。定义于 `bucket.go:56`，源码跨度 4 行（[术语表](back/glossary.md)）。
-- **Cursor**（第4章）：第4章涉及的类型 `Cursor`。定义于 `cursor.go:18`，源码跨度 314 行（[术语表](back/glossary.md)）。
-- **elemRef**（第4章）：第4章涉及的类型 `elemRef`。定义于 `cursor.go:380`，源码跨度 17 行（[术语表](back/glossary.md)）。
-- **node**（第4章）：第5章涉及的类型 `node`。定义于 `node.go:11`，源码跨度 495 行（[术语表](back/glossary.md)）。
-- **page**（第4章）：第5章涉及的类型 `page`。定义于 `page.go:30`，源码跨度 45 行；源码未附注释，按声明为类型，45 行、0 个公开入口（[术语表](back/glossary.md)）。
-- **branchPageElement**（第4章）：第5章涉及的类型 `branchPageElement`。定义于 `page.go:97`，源码跨度 9 行（[术语表](back/glossary.md)）。
+- **bolt**（第4章）：第 1、2、3、4、5 章主责源码包，包含 23 个生产文件、4,541 行实现。清单列出 11 个公开单元、58 个公开入口（[术语表](back/glossary.md)）。
+- **Bucket**（第4章）：第2章涉及的类型 `Bucket`。定义于 `bucket.go:36`，实现行 593 行（不含注释与空行）（[术语表](back/glossary.md)）。
+- **bucket**（第4章）：第2章涉及的类型 `bucket`。定义于 `bucket.go:56`，实现行 4 行（不含注释与空行）（[术语表](back/glossary.md)）。
+- **Cursor**（第4章）：第4章涉及的类型 `Cursor`。定义于 `cursor.go:18`，实现行 314 行（不含注释与空行）（[术语表](back/glossary.md)）。
+- **elemRef**（第4章）：第4章涉及的类型 `elemRef`。定义于 `cursor.go:380`，实现行 17 行（不含注释与空行）（[术语表](back/glossary.md)）。
+- **node**（第4章）：第5章涉及的类型 `node`。定义于 `node.go:11`，实现行 495 行（不含注释与空行）（[术语表](back/glossary.md)）。
+- **page**（第4章）：第5章涉及的类型 `page`。定义于 `page.go:30`，实现行 45 行（不含注释与空行）；源码未附注释，按声明为类型，45 行、0 个公开入口（[术语表](back/glossary.md)）。
+- **branchPageElement**（第4章）：第5章涉及的类型 `branchPageElement`。定义于 `page.go:97`，实现行 9 行（不含注释与空行）（[术语表](back/glossary.md)）。
 
 ## 4.13 回顾与导航
 
 ### 4.13.1 本章小结
 
-本章覆盖 1 个包中的 2 个核心单元（1 个文件、331 行），主干为 `bolt`；核心单元包括 `Cursor`（type，7 个公开入口）、`elemRef`（包内 type，无公开入口）；
-主路径围绕机制 `Last`（`cursor.go:55`） 展开。
-规模上，所属包 `bolt` 共 23 个生产文件、4,541 行，与 `Cursor`（7 个公开入口） 构成本章主干范围；记录项目内依赖 0 个、标准库/第三方导入 16 个。
-- 关键入口与源码坐标见 §4.8；本章记录不变量 1 条、失败入口 9 条。
-- 单元规模与源码注释职责在 §4.7 表格列出。
+本章覆盖 1 个包中的 2 个核心单元，主干为 `bolt`；核心单元包括 `Cursor`（type）、`elemRef`（包内 type）；主路径围绕机制 `Last`（`cursor.go:55`） 展开。规模上，
+所属包 `bolt` 的规模与 `Cursor` 的实现行见 §4.7；主机制 `Last` 的入口、主干与落点见关键流程节。依赖与入口坐标见 §4.8。
 
 ### 4.13.2 延伸思考
 
-**1. 🟢★ 沿 `Next`（`cursor.go:73`）到 `DB.page`（`db.go:792`）的 5 跳调用：标出每一跳改变了哪个状态。**
+**1. 🟢★ 沿 `Next`（`cursor.go:73`）到 `DB.page`（`db.go:792`）的调用：写出每一跳的调用点与调用终点坐标，并指出哪一跳改变了状态或进入了条件分支。**
 
-> 提示：调用路径表在 §4.8；从 ``cursor.go:73`` 出发逐步核对调用点与落点坐标。
+> 提示：先打开 `cursor.go:73`。逐步核对每跳调用点是否伴随赋值或条件判断。
 > 回顾：§4.8 的调用路径表
 
-**2. 🟢★★ `elemRef` 有 17 行、0 个公开入口（cursor.go:380）：它从 `Cursor` 的哪些路径被调用，又为什么不算公开 API？**
+**2. 🟢★★ `elemRef` 的公开方法列为 0（cursor.go:380）：它从 `Cursor` 的哪些路径被调用，又为什么不算公开 API？**
 
-> 提示：在 §4.7 找到 `elemRef` 的声明行与职责列，再对照 §4.8 的入口表。确认它作为包内类型/标识符的边界。
+> 提示：在 §4.7 类型表找到 `elemRef` 的职责列（公开方法列为 0）。打开声明坐标 cursor.go:380，再对照 §4.8 的入口表确认它作为包内类型/标识符的边界。
 > 回顾：§4.7 的 `elemRef` 行
 
-**3. 🔵★★★ `Cursor` 有 314 行，占它所在文件 `cursor.go`（400 行）的 78%：同文件其余实现承担什么职责？**
+**3. 🔵★★★ 以 `Cursor`（cursor.go:18）与 `elemRef`（cursor.go:380）为对照：对照 §4.7 类型表的行数、公开方法与职责列，说明它们在 `bolt` 中各自负责什么，并用一个调用点给出调用方向。**
 
-> 提示：对照 §4.7 的单元规模，再打开 `cursor.go` 核对同文件其余代码与 `Cursor` 的分工。
-> 回顾：§4.7 的规模列
-
-**4. 🟠★★★★ 以 `Cursor`（cursor.go:18，314 行、7 个公开入口）为入口：说明它与 `elemRef`（cursor.go:380，17 行）在 `bolt` 中各自负责什么，并给出调用方向。**
-
-> 提示：先对照第4章 §4.7 中这两行的公开入口数差，再打开 cursor.go:18 核对谁调用谁。
+> 提示：先看 §4.7 类型表这两行的公开方法与职责列，再打开 cursor.go:18 核对谁调用谁。
 > 回顾：§4.7 的 `Cursor` 行
+
+**4. 🟠★★★★ `Cursor` 的入口包括 `Bucket`、`Delete`、`First`、`Last`：挑一个入口，对照 §4.8 的入口坐标表写出它的源码坐标，并沿调用路径说明它读取和写回哪些状态。**
+
+> 提示：入口坐标列在 §4.8；先确认 `Cursor` 的声明行，再沿调用路径核对状态变化。
+> 回顾：§4.8 的 `Cursor` 入口
 
 ### 4.13.3 阅读检查清单
 
 第4章给出 5 条自查项，逐条确认后再进入下一章。
 
-1. 对照 `elemRef`：结合 §4.7 的类型表说明 `Cursor` 的公开入口与这些单元之间的职责边界。
+1. `bolt` 没有项目内依赖，外部/标准库导入（如 `unsafe`）在 §4.10 依赖方向一节单列。改动 `Cursor` 的公开入口时，为什么外部导入仍要核对？请指出 §4.10 依赖方向一节中的一个外部包，
+  并说明它不参与反向依赖统计。
 
-2. `elemRef` 有 17 行、0 个公开入口；它为什么仍出现在第4章的调用路径里，承担了哪些内部协作？
+2. 对照 §4.8 的失败路径与不变量附录，各举一例：写出失败入口与不变量的坐标，说明二者是否来自 `Cursor` 的同一个公开入口。
 
-3. 沿 `Next`（`cursor.go:73`）到 `DB.page`（`db.go:792`）的 5 跳调用：指出哪一跳最容易越过 §4.8 的入口边界？
+3. 在 `elemRef`（cursor.go:380）的声明处。对照 §4.7 类型表说明它公开方法列为 0 的职责边界。
 
-4. 能否说清 `Cursor`（cursor.go:18）的 7 个公开入口各自落在 `bolt` 的哪条源码路径上？
+4. 在 `cursor.go:32` 处对照 §4.8 的失败路径表核对失败入口的触发条件，并指出它由哪个入口传播、返回什么错误。
 
-5. `bolt` 有 0 个项目内依赖、16 个外部/标准库导入（首项 `unsafe`）；改动 `Cursor` 的公开入口时，为什么外部导入仍要单列核对？
+5. 在 `cursor.go:56` 处对照 §4.8 的失败路径表核对失败入口的触发条件，并指出它由哪个入口传播、返回什么错误。
 
 ### 4.13.4 跨章索引
 
@@ -673,4 +735,4 @@ type Cursor struct {
 
 ### 4.13.5 延展阅读
 
-- 第4章延伸阅读：详见第5章《bolt｜node、page：基础支撑》。
+- 读完第4章后，详见第5章《bolt｜node、page：基础支撑》。对照本章的调用终点查看下一层的实现与边界。

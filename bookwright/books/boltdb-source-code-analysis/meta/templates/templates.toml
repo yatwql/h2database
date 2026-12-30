@@ -6,7 +6,7 @@ types_intro = "作为数据结构说明的支撑附录，在 `{top}` 之外本�
 
 types_intro_single = "下表按行数列出本章选入的 {take} 个类型，规模按所选单元计（第{num}章）。"
 
-api_intro = "把 {pkgcount} 个包的关键入口与源码位置对应起来，共 {rows} 条坐标，行号由脚本核验（第{num}章），供按需跳转核对。"
+api_intro = "把 {pkgcount} 个包的关键入口与源码位置对应起来，共 {rows} 条坐标（第{num}章），供按需跳转核对。"
 
 path_intro = "本章先读 `{top}` 的 {chapter_files} 个源码文件（所在包共 {files} 个生产文件），再看机制叙事里的主调用链，最后按项目内依赖与调用坐标下钻。"
 

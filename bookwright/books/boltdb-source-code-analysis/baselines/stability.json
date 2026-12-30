@@ -3,32 +3,32 @@
   "gate": "stability",
   "kind": "records",
   "keyed_by": "artifact-kind",
-  "updated": "2026-12-29",
+  "updated": "2026-12-30",
   "note": "Artifact shapes (pages/bytes/chars/cjk) of the last accepted build. `chars` and `cjk` count the rendered text character by character with fenced blocks (figures and code) included, so a batch of figures moves them and the volume genuinely grows; to judge whether the prose itself grew, read the prose-only `prose_chars` of the `.md` measurement instead. A metric that leaves its band is reported; `--update-baseline --reason ...` accepts a new shape and records why.",
   "artifacts": {
     "html": {
       "pages": 0.0,
-      "bytes": 693374.0,
-      "chars": 258425.0,
-      "cjk": 47370.0,
+      "bytes": 730645.0,
+      "chars": 270606.0,
+      "cjk": 50590.0,
       "lines": 0.0,
       "prose_pt": 0.0,
       "pitch": 0.0
     },
     "md": {
       "pages": 0.0,
-      "bytes": 454040.0,
+      "bytes": 481874.0,
       "chars": 0.0,
-      "cjk": 44668.0,
-      "lines": 6274.0,
+      "cjk": 47920.0,
+      "lines": 6119.0,
       "prose_pt": 0.0,
       "pitch": 0.0
     }
   },
   "reviewed": {
     "by": "评审人",
-    "at": "2026-12-29T02:32:50Z",
-    "commit": "b9ac008f6d",
-    "reason": "recheck83 第3章达到均值84.2/中位86.3验收基线"
+    "at": "2026-12-30T03:32:03Z",
+    "commit": "91655f5146",
+    "reason": "rf-527..530 生成器修正后重新生成 BoltDB 产物（字面量/模板/章节模型）"
   }
 }

@@ -3,7 +3,7 @@
 <!-- auto-glossary:start -->
 ## B
 
-- **batch**：第1章涉及的类型 `batch`，定义于 `db.go:690`，实现行 50 行（不含注释与空行）；源码未附注释，按声明为类型，50 行、0 个公开入口。（第1章、第6章）
+- **batch**：第1章涉及的类型 `batch`，定义于 `db.go:690`，实现行 50 行（不含注释与空行）；源码未附注释，按声明为类型，50 行、0 个公开入口。（第1章）
 
 - **BenchCommand**：第6章涉及的类型 `BenchCommand`，定义于 `cmd/bolt/main.go:885`，实现行 356 行（不含注释与空行），公开入口 2 个（如 `ParseFlags`、`Run`）；源码注释：BenchCommand represents the "bench" command execution。（第6章）
 
@@ -11,7 +11,7 @@
 
 - **BenchCommand.Run**：`BenchCommand.Run` 是 `BenchCommand` 的公开入口，定义于 `cmd/bolt/main.go:901`；职责：Run executes the "bench" command（第6章 §6.8）。（第6章）
 
-- **BenchOptions**：第6章涉及的类型 `BenchOptions`，定义于 `cmd/bolt/main.go:1275`；源码未附注释，按声明为类型，0 行、0 个公开入口。（第6章）
+- **BenchOptions**：第6章涉及的类型 `BenchOptions`，定义于 `cmd/bolt/main.go:1275`，实现行 17 行（不含注释与空行）；源码注释：BenchOptions represents the set of options that can be passed to "bolt bench"。（第6章）
 
 - **BenchResults**：第6章涉及的类型 `BenchResults`，定义于 `cmd/bolt/main.go:1294`，实现行 32 行（不含注释与空行），公开入口 4 个（如 `ReadOpDuration`、`ReadOpsPerSecond`、`WriteOpDuration`、`WriteOpsPerSecond`）；源码注释：BenchResults represents the performance results of the benchmark。（第6章）
 
@@ -69,7 +69,7 @@
 
 - **call**：第1章涉及的类型 `call`，定义于 `db.go:685`，实现行 4 行（不含注释与空行）；源码未附注释，按声明为类型，4 行、0 个公开入口。（第1章、第2章、第3章、第4章、第5章、第6章）
 
-- **CheckCommand**：第6章涉及的类型 `CheckCommand`，定义于 `cmd/bolt/main.go:146`；源码未附注释，按声明为类型，0 行、0 个公开入口。（第6章）
+- **CheckCommand**：第6章涉及的类型 `CheckCommand`，定义于 `cmd/bolt/main.go:146`，实现行 70 行（不含注释与空行），公开入口 2 个（如 `Run`、`Usage`）；源码注释：CheckCommand represents the "check" command execution。（第6章）
 
 - **CheckCommand.Run**：`CheckCommand.Run` 是 `CheckCommand` 的公开入口，定义于 `cmd/bolt/main.go:162`；职责：Run executes the command（第6章 §6.8）。（第6章）
 
@@ -135,7 +135,7 @@
 
 - **DefaultMaxBatchSize**：第1章涉及的常量 `DefaultMaxBatchSize`，定义于 `db.go:34`，实现行 1 行（不含注释与空行）；源码未附注释，按声明为常量，1 行、0 个公开入口。（第1章）
 
-- **DefaultOptions**：第1章涉及的单元 `DefaultOptions`，定义于 `db.go:924`，实现行 4 行（不含注释与空行）；源码注释：DefaultOptions represent the options used if nil options are passed into Open()。（第1章）
+- **DefaultOptions**：第1章涉及的常量 `DefaultOptions`，定义于 `db.go:924`，实现行 4 行（不含注释与空行）；源码注释：DefaultOptions represent the options used if nil options are passed into Open()。（第1章）
 
 - **DumpCommand**：第6章涉及的类型 `DumpCommand`，定义于 `cmd/bolt/main.go:290`，实现行 110 行（不含注释与空行），公开入口 3 个（如 `PrintPage`、`Run`、`Usage`）；源码注释：DumpCommand represents the "dump" command execution。（第6章）
 
@@ -157,35 +157,41 @@
 
 - **ErrChecksum**：第2章涉及的常量 `ErrChecksum`，定义于 `errors.go:24`，实现行 1 行（不含注释与空行）；源码注释：ErrChecksum is returned when either meta page checksum does not match。（第1章、第2章）
 
-- **ErrDatabaseNotOpen**：第2章涉及的单元 `ErrDatabaseNotOpen`，定义于 `errors.go:9`，实现行 1 行（不含注释与空行）；源码注释：ErrDatabaseNotOpen is returned when a DB instance is accessed before it is opened or after it is closed。（第1章）
+- **ErrCorrupt**：第6章涉及的常量 `ErrCorrupt`，定义于 `cmd/bolt/main.go:43`，实现行 1 行（不含注释与空行）；源码注释：ErrCorrupt is returned when a checking a data file finds errors。（第6章）
 
-- **ErrDatabaseReadOnly**：第2章涉及的单元 `ErrDatabaseReadOnly`，定义于 `errors.go:43`，实现行 1 行（不含注释与空行）；源码注释：ErrDatabaseReadOnly is returned when a mutating transaction is started on a read-only database。（第1章）
+- **ErrDatabaseNotOpen**：第2章涉及的常量 `ErrDatabaseNotOpen`，定义于 `errors.go:9`，实现行 1 行（不含注释与空行）；源码注释：ErrDatabaseNotOpen is returned when a DB instance is accessed before it is opened or after it is closed。（第1章、第2章）
 
-- **ErrFileNotFound**：第6章涉及的单元 `ErrFileNotFound`，定义于 `cmd/bolt/main.go:37`，实现行 1 行（不含注释与空行）；源码注释：ErrFileNotFound is returned when a Bolt database does not exist。（第6章）
+- **ErrDatabaseOpen**：第2章涉及的常量 `ErrDatabaseOpen`，定义于 `errors.go:13`，实现行 1 行（不含注释与空行）；源码注释：ErrDatabaseOpen is returned when opening a database that is already open。（第2章）
 
-- **ErrIncompatibleValue**：第2章涉及的单元 `ErrIncompatibleValue`，定义于 `errors.go:70`，实现行 1 行（不含注释与空行）；源码注释：ErrIncompatibleValue is returned when trying create or delete a bucket on an existing non-bucket key or when trying to create or delete a non-bucket key on an existing bucket key。（第2章、第4章）
+- **ErrDatabaseReadOnly**：第2章涉及的常量 `ErrDatabaseReadOnly`，定义于 `errors.go:43`，实现行 1 行（不含注释与空行）；源码注释：ErrDatabaseReadOnly is returned when a mutating transaction is started on a read-only database。（第1章、第2章）
 
-- **ErrInvalid**：第2章涉及的单元 `ErrInvalid`，定义于 `errors.go:17`，实现行 1 行（不含注释与空行）；源码注释：ErrInvalid is returned when both meta pages on a database are invalid。（第1章）
+- **ErrFileNotFound**：第6章涉及的常量 `ErrFileNotFound`，定义于 `cmd/bolt/main.go:37`，实现行 1 行（不含注释与空行）；源码注释：ErrFileNotFound is returned when a Bolt database does not exist。（第6章）
 
-- **ErrInvalidValue**：第6章涉及的单元 `ErrInvalidValue`，定义于 `cmd/bolt/main.go:40`，实现行 1 行（不含注释与空行）；源码注释：ErrInvalidValue is returned when a benchmark reads an unexpected value。（第6章）
+- **ErrIncompatibleValue**：第2章涉及的常量 `ErrIncompatibleValue`，定义于 `errors.go:70`，实现行 1 行（不含注释与空行）；源码注释：ErrIncompatibleValue is returned when trying create or delete a bucket on an existing non-bucket key or when trying to create or delete a non-bucket key on an existing bucket key。（第2章、第4章）
 
-- **ErrKeyRequired**：第2章涉及的单元 `ErrKeyRequired`，定义于 `errors.go:59`，实现行 1 行（不含注释与空行）；源码注释：ErrKeyRequired is returned when inserting a zero-length key。（第2章）
+- **ErrInvalid**：第2章涉及的常量 `ErrInvalid`，定义于 `errors.go:17`，实现行 1 行（不含注释与空行）；源码注释：ErrInvalid is returned when both meta pages on a database are invalid。（第1章、第2章）
 
-- **ErrKeyTooLarge**：第2章涉及的单元 `ErrKeyTooLarge`，定义于 `errors.go:62`，实现行 1 行（不含注释与空行）；源码注释：ErrKeyTooLarge is returned when inserting a key that is larger than MaxKeySize。（第2章）
+- **ErrInvalidValue**：第6章涉及的常量 `ErrInvalidValue`，定义于 `cmd/bolt/main.go:40`，实现行 1 行（不含注释与空行）；源码注释：ErrInvalidValue is returned when a benchmark reads an unexpected value。（第6章）
 
-- **ErrNonDivisibleBatchSize**：第6章涉及的单元 `ErrNonDivisibleBatchSize`，定义于 `cmd/bolt/main.go:47`，实现行 1 行（不含注释与空行）；源码注释：ErrNonDivisibleBatchSize is returned when the batch size can't be evenly divided by the iteration count。（第6章）
+- **ErrKeyRequired**：第2章涉及的常量 `ErrKeyRequired`，定义于 `errors.go:59`，实现行 1 行（不含注释与空行）；源码注释：ErrKeyRequired is returned when inserting a zero-length key。（第2章）
 
-- **ErrPageIDRequired**：第6章涉及的单元 `ErrPageIDRequired`，定义于 `cmd/bolt/main.go:50`，实现行 1 行（不含注释与空行）；源码注释：ErrPageIDRequired is returned when a required page id is not specified。（第6章）
+- **ErrKeyTooLarge**：第2章涉及的常量 `ErrKeyTooLarge`，定义于 `errors.go:62`，实现行 1 行（不含注释与空行）；源码注释：ErrKeyTooLarge is returned when inserting a key that is larger than MaxKeySize。（第2章）
 
-- **ErrPathRequired**：第6章涉及的单元 `ErrPathRequired`，定义于 `cmd/bolt/main.go:34`，实现行 1 行（不含注释与空行）；源码注释：ErrPathRequired is returned when the path to a Bolt database is not specified。（第6章）
+- **ErrNonDivisibleBatchSize**：第6章涉及的常量 `ErrNonDivisibleBatchSize`，定义于 `cmd/bolt/main.go:47`，实现行 1 行（不含注释与空行）；源码注释：ErrNonDivisibleBatchSize is returned when the batch size can't be evenly divided by the iteration count。（第6章）
 
-- **ErrTxClosed**：第2章涉及的单元 `ErrTxClosed`，定义于 `errors.go:39`，实现行 1 行（不含注释与空行）；源码注释：ErrTxClosed is returned when committing or rolling back a transaction that has already been committed or rolled back。（第2章、第3章、第4章）
+- **ErrPageIDRequired**：第6章涉及的常量 `ErrPageIDRequired`，定义于 `cmd/bolt/main.go:50`，实现行 1 行（不含注释与空行）；源码注释：ErrPageIDRequired is returned when a required page id is not specified。（第6章）
 
-- **ErrTxNotWritable**：第2章涉及的单元 `ErrTxNotWritable`，定义于 `errors.go:35`，实现行 1 行（不含注释与空行）；源码注释：ErrTxNotWritable is returned when performing a write operation on a read-only transaction。（第2章、第3章、第4章）
+- **ErrPathRequired**：第6章涉及的常量 `ErrPathRequired`，定义于 `cmd/bolt/main.go:34`，实现行 1 行（不含注释与空行）；源码注释：ErrPathRequired is returned when the path to a Bolt database is not specified。（第6章）
 
-- **ErrUsage**：第6章涉及的单元 `ErrUsage`，定义于 `cmd/bolt/main.go:28`，实现行 1 行（不含注释与空行）；源码注释：ErrUsage is returned when a usage message was printed and the process should simply exit with an error。（第6章）
+- **ErrTxClosed**：第2章涉及的常量 `ErrTxClosed`，定义于 `errors.go:39`，实现行 1 行（不含注释与空行）；源码注释：ErrTxClosed is returned when committing or rolling back a transaction that has already been committed or rolled back。（第2章、第3章、第4章）
 
-- **ErrValueTooLarge**：第2章涉及的单元 `ErrValueTooLarge`，定义于 `errors.go:65`，实现行 1 行（不含注释与空行）；源码注释：ErrValueTooLarge is returned when inserting a value that is larger than MaxValueSize。（第2章）
+- **ErrTxNotWritable**：第2章涉及的常量 `ErrTxNotWritable`，定义于 `errors.go:35`，实现行 1 行（不含注释与空行）；源码注释：ErrTxNotWritable is returned when performing a write operation on a read-only transaction。（第2章、第3章、第4章）
+
+- **ErrUnknownCommand**：第6章涉及的常量 `ErrUnknownCommand`，定义于 `cmd/bolt/main.go:31`，实现行 1 行（不含注释与空行）；源码注释：ErrUnknownCommand is returned when a CLI command is not specified。（第6章）
+
+- **ErrUsage**：第6章涉及的常量 `ErrUsage`，定义于 `cmd/bolt/main.go:28`，实现行 1 行（不含注释与空行）；源码注释：ErrUsage is returned when a usage message was printed and the process should simply exit with an error。（第6章）
+
+- **ErrValueTooLarge**：第2章涉及的常量 `ErrValueTooLarge`，定义于 `errors.go:65`，实现行 1 行（不含注释与空行）；源码注释：ErrValueTooLarge is returned when inserting a value that is larger than MaxValueSize。（第2章）
 
 - **ErrVersionMismatch**：第2章涉及的单元 `ErrVersionMismatch`，定义于 `errors.go:21`，实现行 1 行（不含注释与空行）；源码注释：ErrVersionMismatch is returned when the data file was created with a different version of Bolt。（第1章）
 
@@ -197,9 +203,9 @@
 
 - **IgnoreNoSync**：第1章涉及的常量 `IgnoreNoSync`，定义于 `db.go:30`，实现行 1 行（不含注释与空行）；源码注释：IgnoreNoSync specifies whether the NoSync field of a DB is ignored when syncing changes to a file。（第1章、第3章）
 
-- **Info**：第1章涉及的类型 `Info`，定义于 `db.go:965`；源码未附注释，按声明为类型，0 行、0 个公开入口。（第1章、第5章）
+- **Info**：第1章涉及的类型 `Info`，定义于 `db.go:965`，实现行 4 行（不含注释与空行）；源码未附注释，按声明为类型，4 行、0 个公开入口。（第1章）
 
-- **InfoCommand**：第6章涉及的类型 `InfoCommand`，定义于 `cmd/bolt/main.go:231`；源码未附注释，按声明为类型，0 行、0 个公开入口。（第6章）
+- **InfoCommand**：第6章涉及的类型 `InfoCommand`，定义于 `cmd/bolt/main.go:231`，实现行 44 行（不含注释与空行），公开入口 2 个（如 `Run`、`Usage`）；源码注释：InfoCommand represents the "info" command execution。（第6章）
 
 - **InfoCommand.Run**：`InfoCommand.Run` 是 `InfoCommand` 的公开入口，定义于 `cmd/bolt/main.go:247`；职责：Run executes the command（第6章 §6.8）。（第6章）
 
@@ -207,7 +213,7 @@
 
 - **inode**：第5章涉及的类型 `inode`，定义于 `node.go:597`，实现行 6 行（不含注释与空行）；源码注释：inode represents an internal node inside of a node。（第2章、第5章）
 
-- **inodes**：第5章涉及的类型 `inodes`，定义于 `node.go:604`，实现行 1 行（不含注释与空行）；源码未附注释，按声明为类型，1 行、0 个公开入口。（第5章）
+- **inodes**：第5章涉及的类型 `inodes`，定义于 `node.go:604`，实现行 1 行（不含注释与空行）；源码未附注释，按声明为类型，1 行、0 个公开入口。（第4章、第5章）
 
 ## L
 
@@ -229,7 +235,7 @@
 
 ## N
 
-- **NewMain**：`NewMain` 是公开入口，定义于 `cmd/bolt/main.go:80`；职责：NewMain returns a new instance of Main connect to the standard input/output（第6章 §6.8）。（第6章）
+- **NewMain**：第6章涉及的函数 `NewMain`，定义于 `cmd/bolt/main.go:80`，实现行 7 行（不含注释与空行），公开入口 1 个（如 `NewMain`）；源码注释：NewMain returns a new instance of Main connect to the standard input/output。（第6章）
 
 - **node**：第5章涉及的类型 `node`，定义于 `node.go:11`，实现行 495 行（不含注释与空行）；源码注释：node represents an in-memory, deserialized page。（第1章、第2章、第3章、第4章、第5章、第6章）
 
@@ -243,13 +249,15 @@
 
 ## O
 
-- **Open**：第1章涉及的函数 `Open`，定义于 `db.go:150`，实现行 92 行（不含注释与空行），公开入口 1 个（如 `Open`）；源码注释：Open creates and opens a database at the given path。（第1章、第6章）
+- **Open**：第1章涉及的函数 `Open`，定义于 `db.go:150`，实现行 92 行（不含注释与空行），公开入口 1 个（如 `Open`）；源码注释：Open creates and opens a database at the given path。（第1章）
 
 - **Options**：第1章涉及的类型 `Options`，定义于 `db.go:895`，实现行 26 行（不含注释与空行）；源码注释：Options represents the options that can be set when opening a database。（第1章）
 
 ## P
 
 - **page**：第5章涉及的类型 `page`，定义于 `page.go:30`，实现行 45 行（不含注释与空行）；源码未附注释，按声明为类型，45 行、0 个公开入口。（第1章、第2章、第3章、第4章、第5章、第6章）
+
+- **page.Type**：`page.Type` 是 `page` 的公开入口，定义于 `cmd/bolt/main.go:1480`（第6章 §6.8）。（第6章）
 
 - **PageCommand**：第6章涉及的类型 `PageCommand`，定义于 `cmd/bolt/main.go:417`，实现行 212 行（不含注释与空行），公开入口 7 个（如 `PrintBranch`、`PrintFreelist`、`PrintLeaf`、`PrintMeta`）；源码注释：PageCommand represents the "page" command execution。（第1章、第2章、第3章、第4章、第5章、第6章）
 
@@ -267,13 +275,13 @@
 
 - **PageCommand.Usage**：`PageCommand.Usage` 是 `PageCommand` 的公开入口，定义于 `cmd/bolt/main.go:645`；职责：Usage returns the help message（第6章 §6.8）。（第6章）
 
-- **PageError**：第6章涉及的类型 `PageError`，定义于 `cmd/bolt/main.go:1335`；源码未附注释，按声明为类型，0 行、0 个公开入口。（第6章）
+- **PageError**：第6章涉及的类型 `PageError`，定义于 `cmd/bolt/main.go:1335`，实现行 7 行（不含注释与空行），公开入口 1 个（如 `Error`）；源码未附注释，按声明为类型，7 行、1 个公开入口，对外入口包括 `Error`。（第6章）
 
 - **PageError.Error**：`PageError.Error` 是 `PageError` 的公开入口，定义于 `cmd/bolt/main.go:1340`（第6章 §6.8）。（第6章）
 
-- **PageInfo**：第5章涉及的类型 `PageInfo`，定义于 `page.go:130`，实现行 6 行（不含注释与空行）；源码注释：PageInfo represents human readable information about a page。（第5章）
+- **PageInfo**：第5章涉及的类型 `PageInfo`，定义于 `page.go:130`，实现行 6 行（不含注释与空行）；源码注释：PageInfo represents human readable information about a page。（第3章、第5章）
 
-- **pages**：第5章涉及的类型 `pages`，定义于 `page.go:90`，实现行 4 行（不含注释与空行），公开入口 3 个（如 `Len`、`Less`、`Swap`）；源码未附注释，按声明为类型，4 行、3 个公开入口，对外入口包括 `Len`、`Less`、`Swap`。（第1章、第2章、第3章、第5章）
+- **pages**：第5章涉及的类型 `pages`，定义于 `page.go:90`，实现行 4 行（不含注释与空行），公开入口 3 个（如 `Len`、`Less`、`Swap`）；源码未附注释，按声明为类型，4 行、3 个公开入口，对外入口包括 `Len`、`Less`、`Swap`。（第1章、第2章、第3章、第5章、第6章）
 
 - **pages.Len**：`pages.Len` 是 `pages` 的公开入口，定义于 `page.go:92`（第5章 §5.8）。（第5章）
 
@@ -291,7 +299,7 @@
 
 - **panicked.Error**：`panicked.Error` 是 `panicked` 的公开入口，定义于 `db.go:755`（第1章 §1.8）。（第1章）
 
-- **pgid**：第5章涉及的类型 `pgid`，定义于 `page.go:28`，实现行 1 行（不含注释与空行）；源码未附注释，按声明为类型，1 行、0 个公开入口。（第1章、第2章、第3章、第5章）
+- **pgid**：第5章涉及的类型 `pgid`，定义于 `page.go:28`，实现行 1 行（不含注释与空行）；源码未附注释，按声明为类型，1 行、0 个公开入口。（第1章、第2章、第3章、第4章、第5章）
 
 - **pgids**：第5章涉及的类型 `pgids`，定义于 `page.go:137`，实现行 16 行（不含注释与空行），公开入口 3 个（如 `Len`、`Less`、`Swap`）；源码未附注释，按声明为类型，16 行、3 个公开入口，对外入口包括 `Len`、`Less`、`Swap`。（第1章、第5章）
 
@@ -303,9 +311,9 @@
 
 ## R
 
-- **ReadPage**：`ReadPage` 是公开入口，定义于 `cmd/bolt/main.go:1359`；职责：ReadPage reads page info & full page data from a path（第6章 §6.8）。（第6章）
+- **ReadPage**：第6章涉及的函数 `ReadPage`，定义于 `cmd/bolt/main.go:1359`，实现行 37 行（不含注释与空行），公开入口 1 个（如 `ReadPage`）；源码注释：ReadPage reads page info & full page data from a path。（第6章）
 
-- **ReadPageSize**：`ReadPageSize` 是公开入口，定义于 `cmd/bolt/main.go:1399`；职责：ReadPageSize reads page size a path（第6章 §6.8）。（第6章）
+- **ReadPageSize**：第6章涉及的函数 `ReadPageSize`，定义于 `cmd/bolt/main.go:1399`，实现行 18 行（不含注释与空行），公开入口 1 个（如 `ReadPageSize`）；源码注释：ReadPageSize reads page size a path。（第6章）
 
 ## S
 
