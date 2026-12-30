@@ -370,24 +370,24 @@ func (tx *Tx) Commit() error {
 
 本章的经典设计取舍围绕 `Tx`、`TxStats`、`txid` 展开。依据来自源码注释与失败分支。
 
-写盘顺序：问题：崩溃恢复时恢复逻辑只能按 meta 页定位已经写出的数据页，因此数据页必须先于 meta 页落盘；选择：`tx.write`（`tx.go:198`）先于 `tx.writeMeta`（`tx.go:221`）执行；写盘前，
-源码已更新 `tx.meta.root.root`（`tx.go:170`）、`tx.meta.freelist`（`tx.go:186`） 等 meta 字段；
-`tx.write` 调用处注释是「Write dirty pages to disk.」；`tx.writeMeta` 调用处注释是「Write meta to disk.」；不变量：
-`tx.writeMeta` 落盘时其指向的数据页已经写出：先写数据页、最后由 `tx.writeMeta` 写 meta；因此 meta 页在落盘时指向已经写出的数据页；
+写盘顺序：要解决的是崩溃恢复时恢复逻辑只能按 meta 页定位已经写出的数据页，因此数据页必须先于 meta 页落盘。做法是`tx.write`（`tx.go:198`）先于 `tx.writeMeta`（`tx.go:221`）执行；
+写盘前，源码已更新 `tx.meta.root.root`（`tx.go:170`）、`tx.meta.freelist`（`tx.go:186`） 等 meta 字段；
+`tx.write` 调用处注释是「Write dirty pages to disk.」；`tx.writeMeta` 调用处注释是「Write meta to disk.」；
+必须满足的不变量是`tx.writeMeta` 落盘时其指向的数据页已经写出：先写数据页、最后由 `tx.writeMeta` 写 meta；因此 meta 页在落盘时指向已经写出的数据页。
 
-失效后果：若 meta 页先落盘或中途崩溃，恢复时会按 meta 页读到尚未写出的数据页，留下指向未写完数据的悬空引用；坐标：`tx.go:198`、`tx.go:221`、`tx.go:170`、`tx.go:186`。
+否则 meta 页先落盘或中途崩溃，恢复时会按 meta 页读到尚未写出的数据页，留下指向未写完数据的悬空引用。坐标：`tx.go:198`、`tx.go:221`、`tx.go:170`、`tx.go:186`。
 
 持久化边界：`Commit` 的主干写盘阶段依次为 `tx.write` → `tx.writeMeta`。`tx.write`在 `tx.go:521` 调用 `fdatasync`。
 受条件 `!tx.db.NoSync || IgnoreNoSync`（`tx.go:520`） 控制。`tx.writeMeta`在 `tx.go:558` 调用 `fdatasync`。
 受条件 `!tx.db.NoSync || IgnoreNoSync`（`tx.go:557`） 控制。两者之间夹着 `tx.Check`（`tx.go:206`）（条件 `tx.db.StrictMode`，`tx.go:205`）。
 
-双 meta 页轮换：问题：单份 meta 页在写入中途崩溃会失去唯一可用元数据。需要在两份 meta 页之间保留上一版本的可用副本；选择：
-`meta.write` 把 `p.id` 设为 `pgid(m.txid % 2)`（`db.go:1008`）。按 txid 在两份 meta 页之间交替选择写入页；
+双 meta 页轮换：要解决的是单份 meta 页在写入中途崩溃会失去唯一可用元数据。需要在两份 meta 页之间保留上一版本的可用副本。
+做法是`meta.write` 把 `p.id` 设为 `pgid(m.txid % 2)`（`db.go:1008`）。按 txid 在两份 meta 页之间交替选择写入页；
 `DB.meta` 的注释写明「We have to return the meta with the highest txid which doesn't fail validation.」（`db.go:804`）；
 读取时按条件 `db.meta1.txid > db.meta0.txid`（`db.go:809`）比较两份页的 txid，选更高的一页；再调用 `metaA.validate`（`db.go:815`）、
 `metaB.validate`（`db.go:817`） 校验，失败则回退另一页；
 
-不变量：每个事务只覆盖两份 meta 页中的一份。另一份保留上一 txid 的可用状态；读取时选 txid 最高且通过校验的一页；失效后果：若两页同时被覆盖或跳过校验只取固定页，崩溃后可能丢失上一可用版本，或选中校验失败的半写页；坐标：
+必须满足的不变量是每个事务只覆盖两份 meta 页中的一份。另一份保留上一 txid 的可用状态；读取时选 txid 最高且通过校验的一页。否则两页同时被覆盖或跳过校验只取固定页，崩溃后可能丢失上一可用版本，或选中校验失败的半写页。坐标：
 `db.go:1008`、`db.go:804`、`db.go:809`、`db.go:815`。
 
 并发契约：`Tx.Check` 返回 `<-chan error`。入口在 `tx.go:378` 创建 channel 并以 `go tx.check` 在 goroutine 中运行（`tx.go:379`）。
@@ -397,34 +397,34 @@ func (tx *Tx) Commit() error {
 
 
 
-`Commit` 问题：写路径中途失败会留下半完成状态，调用方不应接手脏状态；选择：
-先以断言 `_assert(!tx.managed, "managed tx commit not allowed")`（`tx.go:145`） 直接拒绝无效调用，再以 `tx.db == nil`、
+`Commit` 要解决的是写路径中途失败会留下半完成状态，调用方不应接手脏状态。
+做法是先以断言 `_assert(!tx.managed, "managed tx commit not allowed")`（`tx.go:145`） 直接拒绝无效调用，再以 `tx.db == nil`、
 `!tx.writable`（`tx.go:146`、`tx.go:148`）直接拒绝无效调用。把校验放在首个状态写入之前，避免先改状态再失败；进入写路径后，
-6 处失败返回都先调用 `tx.rollback`（如 `tx.go:164`）再返回错误。用一次回滚换取调用方不必处理半完成状态；另有 1 处以 panic 终止流程（`tx.go:216`）。这类失败不再走回滚路径；不变量：
-失败返回前先回滚本步写入，事务结果只保留完整提交或完整回滚；失效后果：若失败分支不先回滚，返回错误后仍会留下半完成状态供后续读写使用；
+6 处失败返回都先调用 `tx.rollback`（如 `tx.go:164`）再返回错误。用一次回滚换取调用方不必处理半完成状态；另有 1 处以 panic 终止流程（`tx.go:216`）。这类失败不再走回滚路径；
+必须满足的不变量是失败返回前先回滚本步写入，事务结果只保留完整提交或完整回滚。否则失败分支不先回滚，返回错误后仍会留下半完成状态供后续读写使用。
 
 坐标：`tx.go:145`、`tx.go:146`、`tx.go:148`、`tx.go:164`。
 
-回调时机：问题：提交回调若在锁仍被持有或事务尚未收束时运行。会重入未释放的锁并看到未完成状态；选择：`Tx.Commit` 的回调在 `tx.close` 之后执行：
+回调时机：要解决的是提交回调若在锁仍被持有或事务尚未收束时运行。会重入未释放的锁并看到未完成状态。做法是`Tx.Commit` 的回调在 `tx.close` 之后执行：
 先调用 `tx.close`（`tx.go:228`，注释「Finalize the transaction.」）完成收束与锁释放，
 再在循环 `for _, fn := range tx.commitHandlers`（`tx.go:232`）中调用回调 `fn`
-（注释「Execute commit handlers now that the locks have been removed.」）；不变量：回调在 `tx.close` 完成之后执行。此时事务已关闭、锁已释放，回调可安全发起新的读写；
-失效后果：若把回调放在 `tx.close` 之前，锁尚未释放。回调重入同一存储会被阻塞或死锁，或读到未收束的事务视图；
+（注释「Execute commit handlers now that the locks have been removed.」）；必须满足的不变量是回调在 `tx.close` 完成之后执行。此时事务已关闭、锁已释放，
+回调可安全发起新的读写。否则把回调放在 `tx.close` 之前，锁尚未释放。回调重入同一存储会被阻塞或死锁，或读到未收束的事务视图。
 
 坐标：`tx.go:228`、`tx.go:227`、`tx.go:232`、`tx.go:230`。
 
 失败入口的 2 条断言围绕字段 `managed`：`tx.go:145`「managed tx commit not allowed」、`tx.go:241`「managed tx rollback not allowed」。
 在调用入口处直接以断言拒绝。
 
-初始化边界：问题：写者会继续修改其持有的可变状态，而已经打开的事务需要固定在打开时的快照上；选择：
-`Tx.init` 在 `db.meta`（`tx.go:50`）处复制状态（注释「Copy the meta page since it can be changed by the writer.」，`tx.go:48`）；
-条件 `tx.writable`（`tx.go:58`）成立时才进入 `txid`（`tx.go:60`）；不变量：复制出的副本让不同事务各自持有独立视图。写者之后的修改不会改动已打开事务看到的状态，已读事务的视图不受写者修改影响；
-失效后果：若多个事务共享同一可变对象，写者后续修改会直接改写已打开事务看到的内容。快照隔离与已读事务的稳定性被破坏；坐标：`tx.go:50`、`tx.go:48`、`tx.go:44`、`tx.go:58`。
+初始化边界：要解决的是写者会继续修改其持有的可变状态，而已经打开的事务需要固定在打开时的快照上。
+做法是`Tx.init` 在 `db.meta`（`tx.go:50`）处复制状态（注释「Copy the meta page since it can be changed by the writer.」，`tx.go:48`）；
+条件 `tx.writable`（`tx.go:58`）成立时才进入 `txid`（`tx.go:60`）；必须满足的不变量是复制出的副本让不同事务各自持有独立视图。写者之后的修改不会改动已打开事务看到的状态，
+已读事务的视图不受写者修改影响。否则多个事务共享同一可变对象，写者后续修改会直接改写已打开事务看到的内容。快照隔离与已读事务的稳定性被破坏。坐标：`tx.go:50`、`tx.go:48`、`tx.go:44`、`tx.go:58`。
 
-持有者不释放会阻塞后续请求；选择：`Tx.close` 在条件 `tx.writable` 下调用 `tx.db.rwlock.Unlock`（`tx.go:272`）；
+持有者不释放会阻塞后续请求。做法是`Tx.close` 在条件 `tx.writable` 下调用 `tx.db.rwlock.Unlock`（`tx.go:272`）；
 `Tx.close` 在条件 `tx.writable` 下调用 `tx.db.statlock.Unlock`（`tx.go:281`）；
 `DB.removeTx` 调用 `db.mmaplock.RUnlock`（`db.go:547`）；`DB.removeTx` 调用 `db.metalock.Unlock`（`db.go:565`）；
-`DB.removeTx` 调用 `db.statlock.Unlock`（`db.go:571`）；恢复后续写事务与 mmap 重映射的进入条件；坐标：`tx.go:272`、`tx.go:281`、`db.go:547`、
+`DB.removeTx` 调用 `db.statlock.Unlock`（`db.go:571`）；恢复后续写事务与 mmap 重映射的进入条件。坐标：`tx.go:272`、`tx.go:281`、`db.go:547`、
 `db.go:565`。
 
 收束路径：`Tx.close` 在条件 `tx.writable`（`tx.go:264`）成立时按源码顺序执行 `tx.db.freelist.free_count`、`pending_count`、
@@ -518,7 +518,7 @@ func (f *freelist) rollback(txid txid) {
 `Tx.Stats`（`tx.go:93`）语义为 “Stats retrieves a copy of the current transaction statistics.”；
 `Tx.Writable`（`tx.go:80`）语义为 “Writable returns whether the transaction can perform write operations.”。
 
-公开入口行为 18 个（`Tx` 共 19 个公开入口）。核心入口 `Tx.Commit` 已在机制流程与事实表展开，不再重复列举。`Tx.Bucket`（`tx.go:100`）：职责：
+除核心入口外，其余公开入口行为见下（`Tx` 共 19 个公开入口）。核心入口 `Tx.Commit` 已在机制流程与事实表展开。这里只补充其余入口的边界。`Tx.Bucket`（`tx.go:100`）：职责：
 Bucket retrieves a bucket by name.；参数 `name`，返回 `*Bucket`；失败/边界：
 注释边界「Returns nil if the bucket does not exist.…」（`tx.go:98`）。`Tx.Check`（`tx.go:377`）：职责：
 Check performs several consistency checks on the database for this transaction.；返回 `<-chan error`；
@@ -572,7 +572,7 @@ OnCommit adds a handler function to be executed after the transaction successful
 
 `TxStats` 是类型，声明于 `tx.go:627`。实现行 55 行（不含注释与空行），公开入口 1 个。源码记录的代表入口包括 `Sub`。字段共 12 项，按声明类型分布为 int 9 项、time.Duration 3 项。
 
-公开入口行为 1 个：`TxStats.Sub`（`tx.go:671`）：职责：
+其余公开入口的行为边界如下（共 1 个）：`TxStats.Sub`（`tx.go:671`）：职责：
 Sub calculates and returns the difference between two sets of transaction stats.；参数 `other`，状态写入：
 对 12 个字段逐项求差（`tx.go:673-684`）。返回 `TxStats`；失败/边界：
 注释边界「This is useful when obtaining stats at two different points and time and you…」（`tx.go:669`）。

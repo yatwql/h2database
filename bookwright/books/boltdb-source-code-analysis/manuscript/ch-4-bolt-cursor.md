@@ -302,8 +302,8 @@ func (c *Cursor) Last() (key []byte, value []byte) {
 
 本章的经典设计取舍围绕 `Cursor`、`elemRef` 展开。依据来自源码注释与失败分支。
 
-`Last` 问题：调用前置条件不满足时需要让失败发生在状态改变之前；选择：先以断言 `_assert(c.bucket.tx.db != nil, "tx closed")`（`cursor.go:56`） 直接拒绝无效调用。不变量：
-所有入口校验都在首个状态写入之前完成；失效后果：若先改状态再失败，调用方会面对无法收束的中间状态；坐标：`cursor.go:56`。
+`Last` 要解决的是调用前置条件不满足时需要让失败发生在状态改变之前。做法是先以断言 `_assert(c.bucket.tx.db != nil, "tx closed")`（`cursor.go:56`） 直接拒绝无效调用。
+必须满足的不变量是所有入口校验都在首个状态写入之前完成。否则先改状态再失败，调用方会面对无法收束的中间状态。坐标：`cursor.go:56`。
 
 失败入口的 1 条断言围绕字段 `stack`：`cursor.go:359`「accessing a node with a zero-length cursor stack」。在调用入口处直接以断言拒绝。
 失败入口的 2 条断言围绕字段 `node`：`cursor.go:372`「expected branch node」、`cursor.go:375`「expected leaf node」。在调用入口处直接以断言拒绝。
@@ -354,9 +354,9 @@ func _assert(condition bool, msg string, v ...interface{}) {
 `Cursor.Next`（`cursor.go:73`）语义为 “Next moves the cursor to the next item in the bucket and returns its key and value.”；
 `Cursor.Seek`（`cursor.go:117`）语义为 “Seek moves the cursor to a given key and returns it.”。
 
-公开入口行为 7 个：`Cursor.Bucket`（`cursor.go:24`）：职责：Bucket returns the bucket that this cursor was created from.；返回 `*Bucket`。
-`Cursor.Delete`（`cursor.go:135`）：职责：Delete removes the current key/value under the cursor from the bucket.；返回 `error`；
-失败/边界：条件 `c.bucket.tx.db == nil` 时返回 `ErrTxClosed`（`cursor.go:136-137`）；
+其余公开入口的行为边界如下（共 7 个）：`Cursor.Bucket`（`cursor.go:24`）：职责：Bucket returns the bucket that this cursor was created from.；
+返回 `*Bucket`。`Cursor.Delete`（`cursor.go:135`）：职责：Delete removes the current key/value under the cursor from the bucket.；
+返回 `error`；失败/边界：条件 `c.bucket.tx.db == nil` 时返回 `ErrTxClosed`（`cursor.go:136-137`）；
 条件 `!c.bucket.Writable()` 时返回 `ErrTxNotWritable`（`cursor.go:138-139`） 等 3 个失败/边界分支；
 
 注释边界「Delete fails if current key/value is a bucket or if the transaction is not…」（`cursor.go:134`）。

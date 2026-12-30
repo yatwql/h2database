@@ -337,8 +337,8 @@ func (b *Bucket) Stats() BucketStats {
 
 本章的经典设计取舍围绕 `Bucket`、`BucketStats`、`bucket` 展开。依据来自源码注释与失败分支。
 
-`Stats` 问题：入口条件决定调用是否进入主干写入或收束流程；选择：把条件 `b.root == 0`（bucket.go:402）作为进入主干前的边界检查；不变量：边界条件先于主干写入判断，不满足时提前返回；失效后果：若缺少边界判断，
-不满足条件的调用会继续写入或收束；坐标：`bucket.go:402`。
+`Stats` 要解决的是入口条件决定调用是否进入主干写入或收束流程。做法是把条件 `b.root == 0`（bucket.go:402）作为进入主干前的边界检查；必须满足的不变量是边界条件先于主干写入判断，不满足时提前返回。
+否则缺少边界判断，不满足条件的调用会继续写入或收束。坐标：`bucket.go:402`。
 
 失败入口的 1 条断言围绕字段 `nodes`：`bucket.go:644`「nodes map expected」。在调用入口处直接以断言拒绝。
 
@@ -423,8 +423,8 @@ func (b *Bucket) Cursor() *Cursor {
 
 `Bucket.Writable`（`bucket.go:82`）语义为 “Writable returns whether the bucket is writable.”。
 
-公开入口行为 15 个（`Bucket` 共 16 个公开入口）。核心入口 `Bucket.Stats` 已在机制流程与事实表展开，不再重复列举。`Bucket.Bucket`（`bucket.go:103`）：职责：
-Bucket retrieves a nested bucket by name.；参数 `name`，状态写入 1 处（`b.buckets[string(name)]`）。返回 `*Bucket`；失败/边界：
+除核心入口外，其余公开入口行为见下（`Bucket` 共 16 个公开入口）。核心入口 `Bucket.Stats` 已在机制流程与事实表展开。这里只补充其余入口的边界。`Bucket.Bucket`（`bucket.go:103`）：
+职责：Bucket retrieves a nested bucket by name.；参数 `name`，状态写入 1 处（`b.buckets[string(name)]`）。返回 `*Bucket`；失败/边界：
 条件 `b.buckets != nil` 时返回 `child`（`bucket.go:104-106`）；
 注释边界「Returns nil if the bucket does not exist.…」（`bucket.go:101`）。
 
@@ -479,7 +479,7 @@ Writable returns whether the bucket is writable.；返回 `bool`。
 
 `BucketStats` 是类型，声明于 `bucket.go:730`。实现行 40 行（不含注释与空行），公开入口 1 个。源码记录的代表入口包括 `Add`。
 
-公开入口行为 1 个：`BucketStats.Add`（`bucket.go:753`）：参数 `other`。状态写入 13 处（`s.BranchPageN`、`s.BranchOverflowN` 等）。
+其余公开入口的行为边界如下（共 1 个）：`BucketStats.Add`（`bucket.go:753`）：参数 `other`。状态写入 13 处（`s.BranchPageN`、`s.BranchOverflowN` 等）。
 
 `bucket` 是类型，声明于 `bucket.go:56`。实现行 4 行（不含注释与空行），公开入口 0 个。字段共 2 项，按声明类型分布为 pgid 1 项、uint64 1 项。
 bucket 是 4 行的包内类型/标识符声明（0 个公开方法）。

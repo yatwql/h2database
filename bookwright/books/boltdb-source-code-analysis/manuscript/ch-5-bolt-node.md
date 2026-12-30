@@ -360,7 +360,7 @@ func (n *node) rebalance() {
 
 本章的经典设计取舍围绕 `node`、`page`、`pgids` 展开。依据来自源码注释与失败分支。
 
-`rebalance` 问题：入口条件决定调用是否进入主干写入或收束流程；选择：把条件 `!n.unbalanced`（node.go:410）作为进入主干前的边界检查；坐标：`node.go:410`。
+`rebalance` 要解决的是入口条件决定调用是否进入主干写入或收束流程。做法是把条件 `!n.unbalanced`（node.go:410）作为进入主干前的边界检查；坐标：`node.go:410`。
 
 失败入口的 6 条断言围绕字段 `key`：`node.go:140`「put: zero-length inode key」、`node.go:178`「read: zero-length inode key」、
 `node.go:184`「read: zero-length node key」 等。在调用入口处直接以断言拒绝。失败入口的 1 条断言围绕字段 `parent`：
@@ -438,7 +438,7 @@ page 是 45 行的包内类型/标识符声明（0 个公开方法）。
 
 只读观测：共 2 项：`pgids.Len`（`page.go:139`）语义为 “返回 `int`”；`pgids.Less`（`page.go:141`）语义为 “返回 `bool`”。
 
-公开入口行为 3 个：`pgids.Len`（`page.go:139`）：返回 `int`。`pgids.Less`（`page.go:141`）：参数 `i`、`j`，返回 `bool`。
+其余公开入口的行为边界如下（共 3 个）：`pgids.Len`（`page.go:139`）：返回 `int`。`pgids.Less`（`page.go:141`）：参数 `i`、`j`，返回 `bool`。
 `pgids.Swap`（`page.go:140`）：参数 `i`、`j`。状态写入 1 处（`s[j]`）。
 
 `leafPageElement` 是类型，声明于 `page.go:110`。实现行 14 行（不含注释与空行），公开入口 0 个。leafPageElement 是 14 行的包内类型/标识符声明（0 个公开方法）。

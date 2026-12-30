@@ -396,17 +396,18 @@ func Open(path string, mode os.FileMode, options *Options) (*DB, error) {
 
 本章的经典设计取舍围绕 `DB`、`freelist`、`Open` 展开。依据来自源码注释与失败分支。
 
-`Open` 问题：失败分支在返回错误前需要完成必要的清理动作；选择：把条件 `options == nil`（db.go:154）作为进入主干前的边界检查；进入写路径后，
-3 处失败返回都先调用 `db.close`（如 `db.go:175`）再返回错误；不变量：错误返回前先执行清理调用，再返回错误；失效后果：若跳过这些清理调用，返回错误后资源或临时状态会残留；坐标：`db.go:154`、
+`Open` 要解决的是失败分支在返回错误前需要完成必要的清理动作。做法是把条件 `options == nil`（db.go:154）作为进入主干前的边界检查；进入写路径后，
+3 处失败返回都先调用 `db.close`（如 `db.go:175`）再返回错误；必须满足的不变量是错误返回前先执行清理调用，再返回错误。否则跳过这些清理调用，返回错误后资源或临时状态会残留。坐标：`db.go:154`、
 `db.go:175`、`db.go:187`、`db.go:231`。
 
-锁契约：问题：写事务互斥与 mmap 重映射都依赖锁在事务结束时归还。持有者不释放会阻塞后续请求；选择：`batch.run` 调用 `b.db.batchMu.Unlock`（`db.go:712`）；
+锁契约：要解决的是写事务互斥与 mmap 重映射都依赖锁在事务结束时归还。持有者不释放会阻塞后续请求。做法是`batch.run` 调用 `b.db.batchMu.Unlock`（`db.go:712`）；
 `DB.close` 在条件 `db.file != nil` 下调用 `funlock`（`db.go:426`）；`DB.beginTx` 调用 `db.metalock.Unlock`（`db.go:493`）；
 `DB.beginTx` 调用 `db.statlock.Unlock`（`db.go:499`）；`DB.beginTx` 在条件 `!db.opened` 下调用 `db.mmaplock.RUnlock`（`db.go:479`）；
 `DB.beginRWTx` 在条件 `!db.opened` 下调用 `db.rwlock.Unlock`（`db.go:521`）；
 
-源码注释写明「If we found a contiguous block then remove it and return it.」（`freelist.go:83`）；不变量：关闭路径必须释放已获取的写事务写锁、mmap 访问锁。
-恢复后续写事务与 mmap 重映射的进入条件；失效后果：漏掉收束会让后续写事务或 mmap 重映射被阻塞。写操作与数据库扩容无法推进；坐标：`db.go:712`、`db.go:426`、`db.go:493`、`db.go:499`。
+源码注释写明「If we found a contiguous block then remove it and return it.」（`freelist.go:83`）；必须满足的不变量是关闭路径必须释放已获取的写事务写锁、
+mmap 访问锁。恢复后续写事务与 mmap 重映射的进入条件。否则漏掉收束会让后续写事务或 mmap 重映射被阻塞。写操作与数据库扩容无法推进。坐标：`db.go:712`、`db.go:426`、`db.go:493`、
+`db.go:499`。
 
 - **约束注释**（`db.go:448`）：
 源码注释写明「Transactions should not be dependent on one another. Opening a read transaction and a write transaction in the same goroutine can cause the writer to deadlock because the database periodically needs to re-mmap itself as it grows and it cannot do that while a read transaction is open.」。
@@ -505,7 +506,7 @@ func (s *Stats) Sub(other *Stats) Stats {
 `DB.Path`（`db.go:133`）语义为 “Path returns the path to currently open database file.”；
 `DB.String`（`db.go:143`）语义为 “String returns the string representation of the database.”。
 
-公开入口行为 12 个：`DB.Batch`（`db.go:660`）：职责：Batch calls fn as part of a batch.；参数 `fn`，
+其余公开入口的行为边界如下（共 12 个）：`DB.Batch`（`db.go:660`）：职责：Batch calls fn as part of a batch.；参数 `fn`，
 状态写入 3 处（`db.batch`、`db.batch.timer` 等），返回 `error`；失败/边界：返回 `err`（`db.go:682`）；注释边界「except: 1.…」（`db.go:644`）。
 `DB.Begin`（`db.go:459`）：职责：Begin starts a new transaction.；参数 `writable`，返回 `*Tx`、`error`；失败/边界：
 条件 `writable` 时返回 `db.beginRWTx()`（`db.go:460-461`）；
@@ -540,9 +541,9 @@ freelist 是 201 行的包内类型/标识符声明（0 个公开方法）。只
 
 `Open` 是函数，声明于 `db.go:150`。实现行 92 行（不含注释与空行），公开入口 1 个。源码记录的代表入口包括 `Open`。
 
-公开入口行为 1 个：`Open.Open`（`db.go:150`）：职责：Open creates and opens a database at the given path.；参数 `path`、`mode`、`options`。
-状态写入 11 处（`db.NoGrowSync`、`db.MmapFlags` 等）。返回 `*DB`、`error`；失败/边界：条件 `err != nil` 时返回 `nil, err`（`db.go:174-176`）；
-失败时清理 `db.close`（`db.go:175`）；`db.close`（`db.go:187`）；
+其余公开入口的行为边界如下（共 1 个）：`Open.Open`（`db.go:150`）：职责：Open creates and opens a database at the given path.；参数 `path`、`mode`、
+`options`。状态写入 11 处（`db.NoGrowSync`、`db.MmapFlags` 等）。返回 `*DB`、`error`；失败/边界：
+条件 `err != nil` 时返回 `nil, err`（`db.go:174-176`）；失败时清理 `db.close`（`db.go:175`）；`db.close`（`db.go:187`）；
 注释边界「If the file does not exist then it will be created automatically.…」（`db.go:148`）。
 
 `batch` 是类型，声明于 `db.go:690`。实现行 50 行（不含注释与空行），公开入口 0 个。字段共 4 项，按声明类型分布为 *DB 1 项、*time.Timer 1 项、[]call 1 项。
@@ -557,9 +558,9 @@ uint64 1 项。meta 是 45 行的包内类型/标识符声明（0 个公开方�
 “you need the performance counters that occurred within that time span.”；分支 条件 `other == nil` 时返回 `*s`（`db.go:948-949`）。
 共 1 项：`Stats.Sub`（`db.go:947`）语义为 “Sub calculates and returns the difference between two sets of database stats.”。
 
-公开入口行为 1 个：`Stats.Sub`（`db.go:947`）：职责：Sub calculates and returns the difference between two sets of database stats.；
-参数 `other`，状态写入 6 处（`diff.FreePageN`、`diff.PendingPageN` 等），返回 `Stats`；失败/边界：
-条件 `other == nil` 时返回 `*s`（`db.go:948-949`）；
+其余公开入口的行为边界如下（共 1 个）：`Stats.Sub`（`db.go:947`）：职责：
+Sub calculates and returns the difference between two sets of database stats.；参数 `other`，
+状态写入 6 处（`diff.FreePageN`、`diff.PendingPageN` 等），返回 `Stats`；失败/边界：条件 `other == nil` 时返回 `*s`（`db.go:948-949`）；
 注释边界「This is useful when obtaining stats at two different points and time and you…」（`db.go:945`）。
 
 ### 1.5.2 核心机制事实

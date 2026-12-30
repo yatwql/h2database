@@ -364,7 +364,7 @@ func (cmd *CompactCommand) Run(args ...string) (err error) {
 
 本章的经典设计取舍围绕 `BenchCommand`、`PageCommand`、`CompactCommand` 展开。依据来自源码注释与失败分支。
 
-`Run` 问题：调用前置条件不满足时需要让失败发生在状态改变之前；选择：先以 `err != nil`、
+`Run` 要解决的是调用前置条件不满足时需要让失败发生在状态改变之前。做法是先以 `err != nil`、
 `cmd.DstPath == ""`（`cmd/bolt/main.go:1567`、`cmd/bolt/main.go:1569`）直接拒绝无效调用。坐标：`cmd/bolt/main.go:1567`、
 `cmd/bolt/main.go:1569`。
 
@@ -437,7 +437,7 @@ func main() {
 `BenchCommand` 是类型，声明于 `cmd/bolt/main.go:885`。实现行 356 行（不含注释与空行），公开入口 2 个。源码记录的代表入口包括 `ParseFlags`、`Run`。字段共 3 项，
 按声明类型分布为 io.Writer 2 项、io.Reader 1 项。核心入口 `Run` 的步骤链与条件分支已在 §6.5.2 展开（见本章调用路径表）；本节只保留单元级增量。
 
-公开入口行为 1 个（`BenchCommand` 共 2 个公开入口）。核心入口 `BenchCommand.Run` 已在机制流程与事实表展开，不再重复列举。
+除核心入口外，其余公开入口行为见下（`BenchCommand` 共 2 个公开入口）。核心入口 `BenchCommand.Run` 已在机制流程与事实表展开。这里只补充其余入口的边界。
 `BenchCommand.ParseFlags`（`cmd/bolt/main.go:942`）：职责：ParseFlags parses the command line flags.；参数 `args`，
 状态写入 2 处（`options.BatchSize`、`options.Path`）。返回 `*BenchOptions`、`error`；失败/边界：
 条件 `err != nil` 时返回 `nil, err`（`cmd/bolt/main.go:963`）；
@@ -449,7 +449,7 @@ func main() {
 
 只读观测：共 1 项：`PageCommand.Usage`（`cmd/bolt/main.go:645`）语义为 “Usage returns the help message.”。
 
-公开入口行为 6 个（`PageCommand` 共 7 个公开入口）。核心入口 `PageCommand.Run` 已在机制流程与事实表展开，不再重复列举。
+除核心入口外，其余公开入口行为见下（`PageCommand` 共 7 个公开入口）。核心入口 `PageCommand.Run` 已在机制流程与事实表展开。这里只补充其余入口的边界。
 `PageCommand.PrintBranch`（`cmd/bolt/main.go:557`）：职责：PrintBranch prints the data for a leaf page.；参数 `w`、`buf`，
 返回 `error`。`PageCommand.PrintFreelist`（`cmd/bolt/main.go:583`）：职责：PrintFreelist prints the data for a freelist page.；
 参数 `w`、`buf`，返回 `error`（`cmd/bolt/main.go:583`）。
@@ -468,7 +468,7 @@ Usage returns the help message.；返回 `string`。
 
 只读观测：共 1 项：`CompactCommand.Usage`（`cmd/bolt/main.go:1725`）语义为 “Usage returns the help message.”。
 
-公开入口行为 1 个（`CompactCommand` 共 2 个公开入口）。核心入口 `CompactCommand.Run` 已在机制流程与事实表展开，不再重复列举。
+除核心入口外，其余公开入口行为见下（`CompactCommand` 共 2 个公开入口）。核心入口 `CompactCommand.Run` 已在机制流程与事实表展开。这里只补充其余入口的边界。
 `CompactCommand.Usage`（`cmd/bolt/main.go:1725`）：职责：Usage returns the help message.；返回 `string`。
 
 `StatsCommand` 是类型，声明于 `cmd/bolt/main.go:748`。实现行 120 行（不含注释与空行），公开入口 2 个。源码记录的代表入口包括 `Run`、`Usage`。
@@ -476,7 +476,7 @@ Usage returns the help message.；返回 `string`。
 
 只读观测：共 1 项：`StatsCommand.Usage`（`cmd/bolt/main.go:847`）语义为 “Usage returns the help message.”。
 
-公开入口行为 1 个（`StatsCommand` 共 2 个公开入口）。核心入口 `StatsCommand.Run` 已在机制流程与事实表展开，不再重复列举。
+除核心入口外，其余公开入口行为见下（`StatsCommand` 共 2 个公开入口）。核心入口 `StatsCommand.Run` 已在机制流程与事实表展开。这里只补充其余入口的边界。
 `StatsCommand.Usage`（`cmd/bolt/main.go:847`）：职责：Usage returns the help message.；返回 `string`。
 
 `DumpCommand` 是类型，声明于 `cmd/bolt/main.go:290`。实现行 110 行（不含注释与空行），公开入口 3 个。源码记录的代表入口包括 `PrintPage`、`Run`、`Usage`。
@@ -484,7 +484,7 @@ Usage returns the help message.；返回 `string`。
 
 只读观测：共 1 项：`DumpCommand.Usage`（`cmd/bolt/main.go:408`）语义为 “Usage returns the help message.”。
 
-公开入口行为 2 个（`DumpCommand` 共 3 个公开入口）。核心入口 `DumpCommand.Run` 已在机制流程与事实表展开，不再重复列举。
+除核心入口外，其余公开入口行为见下（`DumpCommand` 共 3 个公开入口）。核心入口 `DumpCommand.Run` 已在机制流程与事实表展开。这里只补充其余入口的边界。
 `DumpCommand.PrintPage`（`cmd/bolt/main.go:363`）：职责：PrintPage prints a given page as hexadecimal.；失败/边界：
 条件 `err != nil` 时返回 `err`（`cmd/bolt/main.go:369-370`）；
 条件 `n != pageSize` 时返回 `io.ErrUnexpectedEOF`（`cmd/bolt/main.go:372`）。`DumpCommand.Usage`（`cmd/bolt/main.go:408`）：职责：
@@ -495,7 +495,7 @@ Usage returns the help message.；返回 `string`。
 
 只读观测：共 1 项：`PagesCommand.Usage`（`cmd/bolt/main.go:733`）语义为 “Usage returns the help message.”。
 
-公开入口行为 1 个（`PagesCommand` 共 2 个公开入口）。核心入口 `PagesCommand.Run` 已在机制流程与事实表展开，不再重复列举。
+除核心入口外，其余公开入口行为见下（`PagesCommand` 共 2 个公开入口）。核心入口 `PagesCommand.Run` 已在机制流程与事实表展开。这里只补充其余入口的边界。
 `PagesCommand.Usage`（`cmd/bolt/main.go:733`）：职责：Usage returns the help message.；返回 `string`。
 
 ### 6.5.2 核心机制事实
