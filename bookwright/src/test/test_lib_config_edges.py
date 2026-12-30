@@ -189,9 +189,7 @@ class ChangeStampTest(BookCase):
             args=[], returncode=0, stdout="2025-02-03\n"
         )
         clean = _book_versions.subprocess.CompletedProcess(args=[], returncode=0, stdout="")
-        with mock.patch.object(
-            _book_versions.subprocess, "run", side_effect=[done, clean]
-        ) as run:
+        with mock.patch.object(_book_versions.subprocess, "run", side_effect=[done, clean]) as run:
             stamp = _config.Config(self.root).tool_updated()
         self.assertEqual(stamp, "2025-02-03")
         self.assertEqual(run.call_count, 2)
@@ -208,9 +206,7 @@ class ChangeStampTest(BookCase):
         dirty = _book_versions.subprocess.CompletedProcess(
             args=[], returncode=0, stdout=" M src/python/a.py\n"
         )
-        with mock.patch.object(
-            _book_versions.subprocess, "run", side_effect=[committed, dirty]
-        ):
+        with mock.patch.object(_book_versions.subprocess, "run", side_effect=[committed, dirty]):
             stamp = _config.Config(self.root).tool_updated()
         self.assertNotEqual(stamp, "2025-02-03")
         self.assertRegex(stamp, r"^\d{4}-\d{2}-\d{2}$")

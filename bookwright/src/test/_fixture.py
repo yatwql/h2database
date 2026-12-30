@@ -70,9 +70,21 @@ def _first_tracked(root: str, repo: str) -> int:
     rel = os.path.relpath(root, repo).replace(os.sep, "/")
     try:
         done = subprocess.run(
-            ["git", "-C", repo, "log", "--diff-filter=A", "--reverse",
-             "--format=%ct", "--", f"{rel}/meta/book.toml", f"{rel}/book.toml"],
-            capture_output=True, text=True, timeout=10,
+            [
+                "git",
+                "-C",
+                repo,
+                "log",
+                "--diff-filter=A",
+                "--reverse",
+                "--format=%ct",
+                "--",
+                f"{rel}/meta/book.toml",
+                f"{rel}/book.toml",
+            ],
+            capture_output=True,
+            text=True,
+            timeout=10,
         )
     except (OSError, subprocess.SubprocessError):
         return 0

@@ -11,7 +11,14 @@ TAGS = ("layer:ingest", "tier:fast")
 
 _fixture.ensure_tools_path()
 
-from ingest import api_sections, chapter_facts, chapter_map, map_tables, outline  # noqa: E402
+from ingest import (  # noqa: E402
+    api_sections,
+    chapter_facts,
+    chapter_map,
+    chapter_model,
+    map_tables,
+    outline,
+)
 
 
 def _unit(name: str, kind: str, lines: int, *, public: bool = True) -> dict:
@@ -110,6 +117,29 @@ class ChapterFactsTest(unittest.TestCase):
         for name in ("Type06", "Type09", "Const00"):
             self.assertIn(name, text)
         self.assertIn("共记录 11 个单元", text)
+
+
+class ChapterModelTest(unittest.TestCase):
+    def test_model_counts_file_groups_and_public_entries_share_one_source(self):
+        package = _package()
+        package["api_surface"] = [{"unit": "Type00", "api": "run", "rel": "pkg/Type00.java"}]
+        model = chapter_model.build_chapter_model(
+            {"pkg": package}, chapter_file="ch1.md", title="示例"
+        )
+        self.assertEqual(model["counts"]["all_units"], 11)
+        self.assertEqual(model["counts"]["core_units"], 10)
+        self.assertEqual(model["counts"]["constants"], 1)
+        self.assertEqual(model["counts"]["public_entries"], 1)
+        self.assertEqual(model["main_unit"]["name"], "Type00")
+        grouped = sum(row["units"] for row in model["files"])
+        self.assertEqual(grouped, model["counts"]["all_units"])
+        self.assertEqual(sum(row["public_entries"] for row in model["files"]), 1)
+
+    def test_model_is_json_serializable(self):
+        import json
+
+        model = chapter_model.build_chapter_model({"pkg": _package()})
+        self.assertEqual(json.loads(json.dumps(model))["counts"]["all_units"], 11)
 
 
 if __name__ == "__main__":

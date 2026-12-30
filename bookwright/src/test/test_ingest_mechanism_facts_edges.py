@@ -1112,6 +1112,7 @@ class MechanismFactContractRegressionTest(unittest.TestCase):
         self.assertIn("`tx.go:298`", rows[0][5])
         self.assertNotIn("tx.go:297", rows[0][5])
 
+
 class NestedLoopBranchTest(unittest.TestCase):
     def test_a_condition_inside_a_loop_is_a_branch_site(self):
         dossier = importlib.import_module("ingest.mechanism_dossier")

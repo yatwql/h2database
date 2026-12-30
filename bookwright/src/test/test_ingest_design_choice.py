@@ -151,9 +151,7 @@ class DesignChoiceTest(unittest.TestCase):
         self.assertIn("§3.4.1", flows)
         self.assertIn("store.go:12", flows)
         self.assertIn("store.go:14", flows)
-        self.assertEqual(
-            combined.count("IMPORTANT: You must commit or rollback transactions"), 1
-        )
+        self.assertEqual(combined.count("IMPORTANT: You must commit or rollback transactions"), 1)
         self.assertIn("store.go:40", flows)
         self.assertIn("§3.2.1", flows)
         self.assertIn("§3.8.6", flows)
@@ -196,4 +194,64 @@ class LifecycleFieldResponsibilityTest(unittest.TestCase):
             ],
         }
         notes = "\n".join(rationale.lifecycle_and_read_path_notes(evidence))
+        self.assertNotIn("脏页缓存", notes)
+
+    def test_help_only_branch_is_not_error_cleanup(self):
+        item = {
+            "entry": "Run",
+            "entry_anchor": "main.go:89",
+            "body_analysis": {
+                "errors": [
+                    {
+                        "condition": "*help",
+                        "text": "fmt.Fprintln(cmd.Stderr, cmd.Usage()); return ErrUsage",
+                        "recovery": [
+                            {"call": "fmt.Fprintln", "anchor": "main.go:170"},
+                            {"call": "cmd.Usage", "anchor": "main.go:170"},
+                        ],
+                    }
+                ]
+            },
+        }
+        self.assertEqual(self.rationale.failure_motivation(item), "")
+        self.assertEqual(self.rationale.tradeoff_motivation(item), "")
+
+    def test_non_flag_field_is_not_a_managed_marker_or_dirty_cache(self):
+        dossier = importlib.import_module("ingest.mechanism_dossier")
+        evidence = {
+            "data_models": [
+                {
+                    "name": "Cursor",
+                    "fields": [
+                        {"name": "bucket", "type": "*Bucket", "anchor": "cursor.go:20"},
+                        {
+                            "name": "ids",
+                            "type": "[]pgid",
+                            "comment": "all free and available free page ids",
+                            "anchor": "freelist.go:12",
+                        },
+                    ],
+                }
+            ],
+            "core_mechanisms": [
+                {
+                    "symbol": "Cursor.seek",
+                    "anchor": "cursor.go:359",
+                    "body_analysis": dossier.analyze_body(
+                        'func (c *Cursor) seek(seg, idx int) { _assert(c.bucket.tx.db != nil, "tx closed") }\n',
+                        "cursor.go:359",
+                    ),
+                },
+                {
+                    "symbol": "Freelist.write",
+                    "anchor": "freelist.go:191",
+                    "body_analysis": dossier.analyze_body(
+                        "func (f *Freelist) write() { if f.ids != nil { f.count() } }\n",
+                        "freelist.go:191",
+                    ),
+                },
+            ],
+        }
+        notes = "\n".join(self.rationale.lifecycle_and_read_path_notes(evidence))
+        self.assertNotIn("受管标记", notes)
         self.assertNotIn("脏页缓存", notes)

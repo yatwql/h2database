@@ -149,6 +149,7 @@ class ChangeLineTest(unittest.TestCase):
         self.assertTrue(changed)
         self.assertIn("不可读", line)
 
+
 class PreviewLineTest(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()

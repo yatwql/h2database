@@ -722,7 +722,7 @@ class CausalNarrativeTest(unittest.TestCase):
         flow = self.fallbacks.flows_fallback(evidence)
         self.assertIn("机制 `Commit`", flow)
         self.assertIn("§3.5.2", flow)
-        self.assertIn("图 3-3", flow)
+        self.assertIn("见本章调用路径表", flow)
         self.assertNotIn("可证主干共", flow)
         self.assertNotIn("条件/失败分支由", flow)
 

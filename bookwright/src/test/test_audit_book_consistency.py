@@ -1173,10 +1173,17 @@ class GeneratedStructureDefectsTest(unittest.TestCase):
             "ch1.md",
             violations,
         )
+        mod._check_generated_fragments(
+            "受管标记：字段 `bucket`（`bucket.go:37`）\n\n| a | b |\n| - | - |\n| 1 | 2 | 3 |\n",
+            "ch1.md",
+            violations,
+        )
         codes = {item["code"] for item in violations}
         self.assertIn("unreplaced-placeholder", codes)
         self.assertIn("empty-section", codes)
         self.assertIn("duplicate-table", codes)
+        self.assertIn("template-slot-mismatch", codes)
+        self.assertIn("ragged-table", codes)
 
 
 if __name__ == "__main__":
