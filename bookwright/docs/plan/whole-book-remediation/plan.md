@@ -9,8 +9,7 @@
 
 - 离线整改已完成：A 单一事实源（A1 单元/类型/常量名册、A2 路径记录/可解析/保留同源）、B 语义契约（B1 分支动作、B2 error 清理句过滤、B3 字段职责与注释对比）、C 结构呈现（封面/前置页、依赖方向、图表/索引）与 D 门禁（D1 `book_consistency` 占位符/空壳节/重复表判据、D2 `review_packet` sha256 清单）均已落地并带回归。
 - BoltDB 离线回放：隔离副本 `data/tmp/plan154-replay/` 刷新 6 章事实块后 `book_consistency` 全绿；清理刷新块外旧手稿残留后 `book_quality` 全部达标。正式 BoltDB 手稿已同步离线通过的事实层。
-- 首轮整书付费重跑已完成：`book_benchmark --generate llm` 结果 `outcome=ok`、自动门禁 12/12、`book_score=100`、覆盖 100%；账本 74 calls / 3.41 CNY（预算 10 CNY / 200 calls），回滚基线 `data/tmp/plan154-paid/before-manuscript`，失败候选稿留档 `data/tmp/plan154-paid/failed-candidate-manuscript`。
-- 最近付费重跑自动门禁 12/12、`book_score=100`；2+1 盲评 81.1/76.8/77.9（中位 77.9）仍未达 ≥80，已按回滚策略恢复付费前基线；候选留档 `data/tmp/plan159-paid/failed-candidate-manuscript`。
+- 最新自动门禁 12/12、`book_score=100`、覆盖 100%；2+1 盲评 81.1/76.8/77.9（中位 77.9）仍未达 ≥80；当前以隔离副本与预检收口缺陷。
 
 ## 盲评回写（下一轮离线待办）
 

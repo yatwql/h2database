@@ -24,7 +24,7 @@
 
 | # | 问题 | 修复方向 | 依据 | 状态 |
 | --- | --- | --- | --- | --- |
-| rf-522 | BoltDB 整书级缺陷：跨节单元/常量/路径计数不一致、模板句与源码分支/清理语义相反、封面/前置页与依赖方向缺失、图引用/重复表/索引章号错位 | 最近付费重跑自动门禁 12/12、`book_score=100`；2+1 盲评 81.1/76.8/77.9（中位 77.9）仍未达 ≥80，已回滚；继续按 `plan-156`→`plan-157`→`plan-158`→`plan-159` 收敛离线缺陷后再重跑 | `docs/plan/whole-book-remediation/plan.md`、`docs/plan/chapter-model/plan.md` | 进行中 |
+| rf-522 | BoltDB 整书级缺陷：跨节单元/常量/路径计数不一致、模板句与源码分支/清理语义相反、封面/前置页与依赖方向缺失、图引用/重复表/索引章号错位 | 最新自动门禁 12/12、`book_score=100`；2+1 盲评 81.1/76.8/77.9（中位 77.9）未达 ≥80；继续按 `plan-156`→`plan-157`→`plan-158`→`plan-159` 收敛离线缺陷后再重跑 | `docs/plan/whole-book-remediation/plan.md`、`docs/plan/chapter-model/plan.md` | 进行中 |
 | rf-527 | 盲评可读性/样板扣分：`问题/选择/不变量/失效后果`长句连排、`只读观测 N 个`/`公开入口行为 N 个`堆叠、跨章逐字重复模板段 | 把设计取舍与行为段改为自然句式并按章节去重；保留事实定位但仍由同一事实模型生成，补可读性/重复模板回归 | `data/tmp/plan159-paid/review/`、2+1 盲评报告、`src/python/ingest/design_choice.py`、`src/python/ingest/design_behavior.py` | 待处理 |
 | rf-528 | 机制事实表中的调用实参与条件字面量被截空（`fs.StringVar(&cmd.DstPath, , , )`、`cmd.DstPath ==`、`options.CPUProfile !=`） | 在清理/抽象表达式时保留字面量与操作数，修断句；对典型调用/条件补黄金回归 | `data/tmp/plan159-paid/review/ch-6-cmd-bolt.packet.md`、盲评评审报告、`src/python/ingest/mechanism_body.py`、`src/python/ingest/mechanism_facts.py` | 待处理 |
 | rf-529 | 第6章标题/骨架/图示主线错位：章题 `PageCommand`、主机制取 `CompactCommand.Run`、主单元写 `BenchCommand`，图 6-3 被跨类型引用；外部依赖把 `github.com/boltdb/bolt` 与内部边双算 | 由 `ChapterModel` 统一章题/主单元/主机制选择并校验一致；依赖分类按解析结果去重，图/表同源；补第6章回归 | `data/tmp/plan159-paid/review/ch-6-cmd-bolt.packet.md`、盲评评审报告、`src/python/ingest/narrative_plan.py`、`src/python/ingest/chapter_model.py` | 待处理 |
