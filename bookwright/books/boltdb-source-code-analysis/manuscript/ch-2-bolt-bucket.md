@@ -38,7 +38,6 @@ func (b *Bucket) Tx() *Tx {
 「The provided function must not modify the bucket; this will result in undefined behavior.」（原文列于 §2.8.6 不变量表）；
 失败入口示例 `bucket.go:710`：「inline bucket non-zero page access(2): %d != 0」（原文列于 §2.8.4 失败路径表）。
 
-以下三张图共同说明第2章的机制骨架与调用路径：先看分层和核心类型，再沿主路径核对条件分支。
 
 <!-- generated:architecture-map -->
 
@@ -237,7 +236,7 @@ type Bucket struct {
 <!-- longform:flows -->
 
 机制 `Stats`（`bucket.go:398`）再检查 条件 `b.root == 0`（`bucket.go:402`）源码未记录成立时的显式返回或调用，入口判断在主干之前。
-主干步序与条件分支已在 §2.5.2 按源码顺序列出（如图 2-3 所示），本节只补顺序因果。机制 `Stats`（`bucket.go:398`）的源码解析路径样本为 `Stats`（`bucket.go:398`）；
+主干步序与条件分支已在 §2.5.2 按源码顺序列出（见本章调用路径表），本节只补顺序因果。机制 `Stats`（`bucket.go:398`）的源码解析路径样本为 `Stats`（`bucket.go:398`）；
 → `Bucket.forEachPage`；→ `Tx.forEachPage`；→ `Tx.page`；→ `DB.page`（`db.go:792`）。
 
 本章选取 8 条代表性生产调用路径，中间跳与调用点见 §2.3.2；清单共记录 41 条调用路径，入口与落点见 §2.8.5。调用方从这些入口进入 `Bucket` 所在实现单元。
@@ -338,8 +337,8 @@ func (b *Bucket) Stats() BucketStats {
 
 本章的经典设计取舍围绕 `Bucket`、`BucketStats`、`bucket` 展开。依据来自源码注释与失败分支。
 
-`Stats` 问题：入口条件决定调用是否应进入主干写入或收束流程；选择：把条件 `b.root == 0`（bucket.go:402）作为进入主干前的边界检查；不变量：边界条件先于主干写入判断，不满足时提前返回；失效后果：
-若缺少边界判断，不满足条件的调用会继续写入或收束；坐标：`bucket.go:402`。
+`Stats` 问题：入口条件决定调用是否进入主干写入或收束流程；选择：把条件 `b.root == 0`（bucket.go:402）作为进入主干前的边界检查；不变量：边界条件先于主干写入判断，不满足时提前返回；失效后果：若缺少边界判断，
+不满足条件的调用会继续写入或收束；坐标：`bucket.go:402`。
 
 失败入口的 1 条断言围绕字段 `nodes`：`bucket.go:644`「nodes map expected」。在调用入口处直接以断言拒绝。
 
@@ -404,13 +403,13 @@ func (b *Bucket) Cursor() *Cursor {
 
 - `bolt` 占本章 100% 的包实现行数，公开单元 2 个；入口坐标见 §2.8。
 - 第2章的 `bolt` 记录项目内依赖 0 个、标准库/第三方导入 16 个；反向依赖只按项目内包边统计。
-- 主单元 `Bucket` 有 16 个公开入口。
+- 主单元 `BucketStats` 有 1 个公开入口。
 
 ### 2.5.1 源码精读
 
 `Bucket` 是类型，声明于 `bucket.go:36`。实现行 593 行（不含注释与空行），公开入口 16 个。源码记录的代表入口包括 `Bucket`、`CreateBucket`、
 `CreateBucketIfNotExists` 等 16 个。字段共 7 项，按声明类型分布为 *Tx 1 项、*bucket 1 项、*node 1 项。
-核心入口 `Stats` 的步骤链与条件分支已在 §2.5.2 展开（如图 2-3 所示）；本节只保留单元级增量。
+核心入口 `Stats` 的步骤链与条件分支已在 §2.5.2 展开（见本章调用路径表）；本节只保留单元级增量。
 
 只读观测：限制与分支：`Get`（`bucket.go:263-265`）：“Returns a nil value if the key does not exist or if the key is a nested bucket.”；
 “The returned value is only valid for the life of the transaction.”。共 6 项：
@@ -588,7 +587,7 @@ bucket 是 4 行的包内类型/标识符声明（0 个公开方法）。
 | 机制 | 坐标 | 事实 |
 | --- | --- | --- |
 | `Stats` | `bucket.go:398` | 条件分支：<br>条件 `b.root == 0`（bucket.go:402）；<br>嵌套块内调用 `p.leafPageElement`（bucket.go:421）；<br>嵌套块内调用 `p.leafPageElement`（bucket.go:438）；<br>嵌套块内调用 `subStats.Add`（bucket.go:442）；<br>嵌套块内调用 `b.openBucket`（bucket.go:442）；<br>嵌套块内调用 `e.value`（bucket.go:442）；<br>嵌套块内调用 `p.branchPageElement`（bucket.go:448）；<br>循环：<br>`for i := uint16(0); i < p.count; i++ {`（bucket.go:437）；<br>源码顺序：<br>[状态写入] `s.BucketN += 1`（bucket.go:401） →<br>[状态写入] `s.InlineBucketN += 1`（bucket.go:403） →<br>[主干] `b.forEachPage`（bucket.go:405） →<br>[状态写入] `s.KeyN += int(p.count)`（bucket.go:407） →<br>[状态写入] `s.InlineBucketInuse += used`（bucket.go:427） →<br>[状态写入] `s.LeafPageN ++`（bucket.go:430） →<br>[状态写入] `s.LeafInuse += used`（bucket.go:431） →<br>[状态写入] `s.LeafOverflowN += int(p.overflow)`（bucket.go:432） →<br>[状态写入] `s.BranchPageN ++`（bucket.go:447） →<br>[状态写入] `s.BranchInuse += used`（bucket.go:458） →<br>[状态写入] `s.BranchOverflowN += int(p.overflow)`（bucket.go:459） →<br>[状态写入] `s.Depth = (depth + 1)`（bucket.go:464） →<br>[状态写入] `s.BranchAlloc = (s.BranchPageN + s.BranchOverflowN) * pageSize`（bucket.go:469） →<br>[状态写入] `s.LeafAlloc = (s.LeafPageN + s.LeafOverflowN) * pageSize`（bucket.go:470） →<br>[状态写入] `s.Depth += subStats.Depth`（bucket.go:473） →<br>[主干] `s.Add`(subStats)（bucket.go:475） |
-| `Bucket.spill` | `bucket.go:526` | 条件分支：<br>条件 `child.inlineable()`（bucket.go:533）；成立时调用 `child.inlineable`（bucket.go:533）、`child.free`（bucket.go:534）、`child.write`（bucket.go:535）；<br>条件 `else`（bucket.go:536）；成立时调用 `unsafe.Sizeof`(bucket{})（bucket.go:542）；<br>条件 `err != nil`（bucket.go:537）；<br>条件 `child.rootNode == nil`（bucket.go:548）；<br>条件 `!bytes.Equal([]byte(name), k)`（bucket.go:555）；成立时调用 `bytes.Equal`([]byte(name), k)（bucket.go:555）、`fmt.Sprintf`("…", []byte(name), k)（bucket.go:556）；<br>条件 `flags&bucketLeafFlag == 0`（bucket.go:558）；成立时调用 `fmt.Sprintf`("…", flags)（bucket.go:559）；<br>条件 `b.rootNode == nil`（bucket.go:565）；<br>条件 `err != nil`（bucket.go:570）；<br>条件 `b.rootNode.pgid >= b.tx.meta.pgid`（bucket.go:576）；成立时调用 `fmt.Sprintf`("…", b.rootNode.pgid, b.tx.meta.pgid)（bucket.go:577）；<br>循环：<br>`for name, child := range b.buckets`（bucket.go:528）；<br>失败路径：<br>失败返回 `return err`（bucket.go:538、bucket.go:571）；<br>失败返回 `panic(fmt.Sprintf("misplaced bucket header: %x -> %x", []byte(name), k))`（bucket.go:556）；<br>失败返回 `panic(fmt.Sprintf("unexpected bucket header flag: %x", flags))`（bucket.go:559）；<br>失败返回 `panic(fmt.Sprintf("pgid (%d) above high water mark (%d)", b.rootNode.pgid, b.tx.meta.pgid))`（bucket.go:577）；<br>恢复/清理：<br>当 `child.inlineable()` 成立时，调用 `child.free`（bucket.go:534）；<br>源码顺序：<br>[持久化] `child.spill`（bucket.go:537） →<br>[状态写入] `*bucket = *child.bucket`（bucket.go:544） →<br>[持久化] `b.rootNode.spill`（bucket.go:570） →<br>[主干] `b.rootNode.root`（bucket.go:573） →<br>[状态写入] `b.rootNode = b.rootNode.root()`（bucket.go:573） →<br>[状态写入] `b.root = b.rootNode.pgid`（bucket.go:579） |
+| `Bucket.spill` | `bucket.go:526` | 条件分支：<br>条件 `child.inlineable()`（bucket.go:533）；成立时调用 `child.inlineable`（bucket.go:533）、`child.free`（bucket.go:534）、`child.write`（bucket.go:535）；<br>条件 `else`（bucket.go:536）；成立时调用 `unsafe.Sizeof`(bucket{})（bucket.go:542）；<br>条件 `err != nil`（bucket.go:537）；<br>条件 `child.rootNode == nil`（bucket.go:548）；<br>条件 `!bytes.Equal([]byte(name), k)`（bucket.go:555）；成立时调用 `bytes.Equal`([]byte(name), k)（bucket.go:555）、`fmt.Sprintf`("misplaced bucket header: %x…", []byte(name), k)（bucket.go:556）；<br>条件 `flags&bucketLeafFlag == 0`（bucket.go:558）；成立时调用 `fmt.Sprintf`("unexpected bucket header fl…", flags)（bucket.go:559）；<br>条件 `b.rootNode == nil`（bucket.go:565）；<br>条件 `err != nil`（bucket.go:570）；<br>条件 `b.rootNode.pgid >= b.tx.meta.pgid`（bucket.go:576）；成立时调用 `fmt.Sprintf`("pgid (%d) above high water …", b.rootNode.pgid, b.tx.meta.pgid)（bucket.go:577）、`pgid`(%d)（bucket.go:577）；<br>循环：<br>`for name, child := range b.buckets`（bucket.go:528）；<br>失败路径：<br>失败返回 `return err`（bucket.go:538、bucket.go:571）；<br>失败返回 `panic(fmt.Sprintf("misplaced bucket header: %x -> %x", []byte(name), k))`（bucket.go:556）；<br>失败返回 `panic(fmt.Sprintf("unexpected bucket header flag: %x", flags))`（bucket.go:559）；<br>失败返回 `panic(fmt.Sprintf("pgid (%d) above high water mark (%d)", b.rootNode.pgid, b.tx.meta.pgid))`（bucket.go:577）；<br>恢复/清理：<br>当 `child.inlineable()` 成立时，调用 `child.free`（bucket.go:534）；<br>源码顺序：<br>[持久化] `child.spill`（bucket.go:537） →<br>[状态写入] `*bucket = *child.bucket`（bucket.go:544） →<br>[持久化] `b.rootNode.spill`（bucket.go:570） →<br>[主干] `b.rootNode.root`（bucket.go:573） →<br>[状态写入] `b.rootNode = b.rootNode.root()`（bucket.go:573） →<br>[状态写入] `b.root = b.rootNode.pgid`（bucket.go:579） |
 | `BucketStats.Add` | `bucket.go:753` | 条件分支：<br>条件 `s.Depth < other.Depth`（bucket.go:759）；<br>源码顺序：<br>[状态写入] `s.BranchPageN += other.BranchPageN`（bucket.go:754） →<br>[状态写入] `s.BranchOverflowN += other.BranchOverflowN`（bucket.go:755） →<br>[状态写入] `s.LeafPageN += other.LeafPageN`（bucket.go:756） →<br>[状态写入] `s.LeafOverflowN += other.LeafOverflowN`（bucket.go:757） →<br>[状态写入] `s.KeyN += other.KeyN`（bucket.go:758） →<br>[状态写入] `s.Depth = other.Depth`（bucket.go:760） →<br>概要：对 7 个字段逐项累加（`bucket.go:762-769`），模式为 `s.<字段> += other.<字段>`（7 项状态写入合并） |
 | `Bucket.free` | `bucket.go:676` | 条件分支：<br>条件 `b.root == 0`（bucket.go:677）；<br>嵌套块内调用 `tx.db.freelist.free`（bucket.go:684）；<br>嵌套块内调用 `n.free`（bucket.go:686）；<br>恢复/清理：<br>分支内调用 `tx.db.freelist.free`(tx.meta.txid, p)（bucket.go:684）；<br>分支内调用 `n.free`（bucket.go:686）；<br>源码顺序：<br>[主干] `b.forEachPageNode`（bucket.go:682） →<br>[状态写入] `b.root = 0`（bucket.go:689） |
 | `Bucket.rebalance` | `bucket.go:633` | 循环：<br>`for _, n := range b.nodes`（bucket.go:634）；<br>`for _, child := range b.buckets`（bucket.go:637）； |
@@ -604,7 +603,7 @@ bucket 是 4 行的包内类型/标识符声明（0 个公开方法）。
 | `Bucket.Bucket` | `bucket.go:103` | 条件分支：<br>条件 `b.buckets != nil`（bucket.go:104）；<br>条件 `!bytes.Equal(name, k) \|\| (flags&bucketLeafFlag) == 0`（bucket.go:115）；成立时调用 `bytes.Equal`(name, k)（bucket.go:115）；<br>条件 `b.buckets != nil`（bucket.go:121）；<br>源码顺序：<br>[主干] `b.Cursor`（bucket.go:111） →<br>[主干] `c.seek`(name)（bucket.go:112） →<br>[主干] `b.openBucket`(v)（bucket.go:120） →<br>[状态写入] `b.buckets[string(name)] = child`（bucket.go:122） |
 | `Bucket.node` | `bucket.go:643` | 条件分支：<br>条件 `n != nil`（bucket.go:647）；<br>条件 `parent == nil`（bucket.go:653）；<br>条件 `else`（bucket.go:655）；<br>条件 `p == nil`（bucket.go:661）；成立时调用 `b.tx.page`(pgid)（bucket.go:662）；<br>失败路径：<br>断言 `_assert(b.nodes != nil, "nodes map expected")`（bucket.go:644）；<br>源码顺序：<br>[状态写入] `b.rootNode = n`（bucket.go:654） →<br>[状态写入] `parent.children = append(parent.children, n)`（bucket.go:656） →<br>[主干] `n.read`(p)（bucket.go:666） →<br>[状态写入] `b.nodes[pgid] = n`（bucket.go:667） →<br>[状态写入] `b.tx.stats.NodeCount ++`（bucket.go:670） |
 | `Bucket._forEachPageNode` | `bucket.go:502` | 条件分支：<br>条件 `p != nil`（bucket.go:509）；成立时调用 `p.branchPageElement`(uint16(i))（bucket.go:512）、`b._forEachPageNode`(elem.pgid, depth+1, fn)（bucket.go:513）；<br>条件 `else`（bucket.go:516）；成立时调用 `b._forEachPageNode`(inode.pgid, depth+1, fn)（bucket.go:519）；<br>循环：<br>`for i := 0; i < int(p.count); i++ {`（bucket.go:511）；<br>`for _, inode := range n.inodes {`（bucket.go:518）；<br>源码顺序：<br>[主干] `b.pageNode`(pgid)（bucket.go:503） |
-| `Bucket.pageNode` | `bucket.go:705` | 条件分支：<br>条件 `b.root == 0`（bucket.go:708）；成立时调用 `fmt.Sprintf`("…", id)（bucket.go:710）；<br>条件 `id != 0`（bucket.go:709）；<br>条件 `b.nodes != nil`（bucket.go:719）；<br>失败路径：<br>失败返回 `panic(fmt.Sprintf("inline bucket non-zero page access(2): %d != 0", id))`（bucket.go:710）；<br>源码顺序：<br>[主干] `b.tx.page`(id)（bucket.go:726） |
+| `Bucket.pageNode` | `bucket.go:705` | 条件分支：<br>条件 `b.root == 0`（bucket.go:708）；成立时调用 `fmt.Sprintf`("inline bucket non-zero page…", id)（bucket.go:710）；<br>条件 `id != 0`（bucket.go:709）；<br>条件 `b.nodes != nil`（bucket.go:719）；<br>失败路径：<br>失败返回 `panic(fmt.Sprintf("inline bucket non-zero page access(2): %d != 0", id))`（bucket.go:710）；<br>源码顺序：<br>[主干] `b.tx.page`(id)（bucket.go:726） |
 
 ## 2.6 模块版图
 
@@ -808,7 +807,7 @@ bucket 是 4 行的包内类型/标识符声明（0 个公开方法）。
 ## 2.9 阅读路径
 
 
-1. 先读 `bolt` 的包入口说明与 `Bucket`，建立第2章的职责边界。2. 再读 `Bucket` 的 16 个公开入口。确认它的参数约束、返回值与项目内/外部依赖边界（依赖明细见依赖方向一节）。
+1. 先读 `bolt` 的包入口说明与 `BucketStats`，建立第2章的职责边界。2. 再读 `BucketStats` 的 1 个公开入口。确认它的参数约束、返回值与项目内/外部依赖边界（依赖明细见依赖方向一节）。
   3. 最后按 §2.7 的类型表与后续章节补读 `bolt` 的其余实现，关注容量与失败路径。
 
 第2章跨章衔接详见第3章《bolt｜Tx、TxStats：基础支撑》。
@@ -826,7 +825,7 @@ bucket 是 4 行的包内类型/标识符声明（0 个公开方法）。
 
 - **误区**（第2章）：误把第2章 4 条注释型不变量当成 `bolt` 的全部约束。
 **为什么**：清单只收录源码中可直接定位的线索。例如 `bucket.go:48` 的「This is non-persisted across transactions so it must be set in every Tx」；
-`Bucket` 的参数前置条件不会全部出现在表里。
+`BucketStats` 的参数前置条件不会全部出现在表里。
 
 ## 2.12 术语对照
 
@@ -846,7 +845,8 @@ bucket 是 4 行的包内类型/标识符声明（0 个公开方法）。
 ### 2.13.1 本章小结
 
 本章覆盖 1 个包中的 22 个核心单元，主干为 `bolt`；核心单元包括 `Bucket`（type）、`BucketStats`（type）、`bucket`（包内 type）；
-主路径围绕机制 `Stats`（`bucket.go:398`） 展开。规模上，所属包 `bolt` 的规模与 `Bucket` 的实现行见 §2.7；主机制 `Stats` 的入口、主干与落点见关键流程节。依赖与入口坐标见 §2.8。
+主路径围绕机制 `Stats`（`bucket.go:398`） 展开。规模上，所属包 `bolt` 的规模与 `BucketStats` 的实现行见 §2.7；主机制 `Stats` 的入口、主干与落点见关键流程节。
+依赖与入口坐标见 §2.8。
 
 ### 2.13.2 延伸思考
 
@@ -874,17 +874,17 @@ bucket 是 4 行的包内类型/标识符声明（0 个公开方法）。
 
 第2章给出 5 条自查项，逐条确认后再进入下一章。
 
-1. 对照 §2.8 的失败路径与不变量附录，各举一例：写出失败入口与不变量的坐标，说明二者是否来自 `Bucket` 的同一个公开入口。
+1. 对照 §2.8 的失败路径与不变量附录，各举一例：写出失败入口与不变量的坐标，说明二者是否来自 `BucketStats` 的同一个公开入口。
 
-2. 在 `bolt` 中定位 `Bucket` 的声明处（声明坐标 bucket.go:36；类型与职责列在 §2.7 类型表），并说明它与同文件 `bucket.go` 中 `BucketStats`、`bucket`、`DefaultFillPercent` 的职责分工。
+2. 在 `bolt` 中定位 `BucketStats` 的声明处（声明坐标 bucket.go:730；类型与职责列在 §2.7 类型表），并说明它与同文件 `bucket.go` 中 `Bucket`、`bucket`、`DefaultFillPercent` 的职责分工。
 
-3. 对照 §2.7 类型表的公开方法列与 §2.8 的入口坐标表：从 `Bucket`（bucket.go:36）的公开入口（如 `Bucket`）中选一个。写出它在 §2.8 入口坐标表中的源码坐标，并说明它是否改变状态；
+3. 对照 §2.7 类型表的公开方法列与 §2.8 的入口坐标表：从 `BucketStats`（bucket.go:730）的公开入口（如 `Add`）中选一个。写出它在 §2.8 入口坐标表中的源码坐标，并说明它是否改变状态；
   其余入口的源码坐标同见 §2.8。
 
-4. `bolt` 没有项目内依赖，外部/标准库导入（如 `unsafe`）在 §2.10 依赖方向一节单列。改动 `Bucket` 的公开入口时，为什么外部导入仍要核对？请指出 §2.10 依赖方向一节中的一个外部包，
+4. `bolt` 没有项目内依赖，外部/标准库导入（如 `unsafe`）在 §2.10 依赖方向一节单列。改动 `BucketStats` 的公开入口时，为什么外部导入仍要核对？请指出 §2.10 依赖方向一节中的一个外部包，
   并说明它不参与反向依赖统计。
 
-5. 在 `BucketStats`（bucket.go:730）的入口 `Add` 处。对照 §2.8 的入口坐标表写出它的源码坐标，并指出它是否改变状态。
+5. 在 `Bucket`（bucket.go:36）的入口 `Bucket` 处。对照 §2.8 的入口坐标表写出它的源码坐标，并指出它是否改变状态。
 
 ### 2.13.4 跨章索引
 

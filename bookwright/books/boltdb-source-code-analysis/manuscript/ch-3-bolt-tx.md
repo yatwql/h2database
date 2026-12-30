@@ -37,7 +37,6 @@ txid 作为字段与参数引用的内部类型，不构成对外 API 入口。
 「IMPORTANT: You must commit or rollback transactions when you are done with them.」（原文列于 §3.8.6 不变量表）；失败入口示例 `tx.go:241`：
 「managed tx rollback not allowed」（原文列于 §3.8.4 失败路径表）。
 
-以下三张图共同说明第3章的机制骨架与调用路径：先看分层和核心类型，再沿主路径核对条件分支。
 
 <!-- generated:architecture-map -->
 
@@ -266,8 +265,7 @@ type Tx struct {
 
 机制 `Commit`（`tx.go:144`）先以断言 `_assert(!tx.managed, "managed tx commit not allowed")`（`tx.go:145`） 拒绝不合法调用，
 再检查 条件 `tx.db == nil`（`tx.go:146`）成立时 `return ErrTxClosed`；条件 `!tx.writable`（`tx.go:148`）成立时 `return ErrTxNotWritable`，
-入口判断在主干之前。主干步序与条件分支已在 §3.5.2 按源码顺序列出（如图 3-3 所示），本节只补顺序因果。
-写盘顺序与失败回滚的因果与取舍见 §3.4.1（坐标 `tx.go:198`、`tx.go:221`、`tx.go:170`）。
+入口判断在主干之前。主干步序与条件分支已在 §3.5.2 按源码顺序列出（见本章调用路径表），本节只补顺序因果。写盘顺序与失败回滚的因果与取舍见 §3.4.1（坐标 `tx.go:198`、`tx.go:221`、`tx.go:170`）。
 
 本章选取 8 条代表性生产调用路径，中间跳与调用点见 §3.3.2；清单共记录 63 条调用路径，入口与落点见 §3.8.5。调用方从这些入口进入 `Tx` 所在实现单元。
 
@@ -491,12 +489,12 @@ func (f *freelist) rollback(txid txid) {
 
 - 入口坐标见 §3.8。
 - 第3章的 `bolt` 记录项目内依赖 0 个、标准库/第三方导入 16 个；反向依赖只按项目内包边统计。
-- 主单元 `Tx` 有 19 个公开入口。
+- 主单元 `TxStats` 有 1 个公开入口。
 
 ### 3.5.1 源码精读
 
 `Tx` 是类型，声明于 `tx.go:24`。实现行 517 行（不含注释与空行），公开入口 19 个。源码记录的代表入口包括 `Bucket`、`Check`、`Commit` 等 19 个。字段共 9 项，
-按声明类型分布为 bool 2 项、*DB 1 项、*meta 1 项。核心入口 `Commit` 的步骤链与条件分支已在 §3.5.2 展开（如图 3-3 所示）；本节只保留单元级增量。
+按声明类型分布为 bool 2 项、*DB 1 项、*meta 1 项。核心入口 `Commit` 的步骤链与条件分支已在 §3.5.2 展开（见本章调用路径表）；本节只保留单元级增量。
 
 只读观测：限制与分支：`Bucket`（`tx.go:97-99`）：“Returns nil if the bucket does not exist.”；
 “The bucket instance is only valid for the lifetime of the transaction.”；`Cursor`（第4章）（`tx.go:84-87`）：
@@ -872,7 +870,7 @@ Sub calculates and returns the difference between two sets of transaction stats.
 
 本章先读 `bolt` 的 1 个源码文件（所在包共 23 个生产文件），再看机制叙事里的主调用链。最后按项目内依赖与调用坐标下钻。
 
-1. 先读 `bolt` 的包入口说明与 `Tx`，建立第3章的职责边界。2. 再读 `Tx` 的 19 个公开入口，确认它的参数约束、返回值与项目内/外部依赖边界（依赖明细见依赖方向一节）。
+1. 先读 `bolt` 的包入口说明与 `TxStats`，建立第3章的职责边界。2. 再读 `TxStats` 的 1 个公开入口。确认它的参数约束、返回值与项目内/外部依赖边界（依赖明细见依赖方向一节）。
   3. 最后按 §3.7 的类型表与后续章节补读 `bolt` 的其余实现，关注容量与失败路径。
 
 第3章跨章衔接详见第4章《bolt｜Cursor、elemRef：基础支撑》。
@@ -887,10 +885,11 @@ Sub calculates and returns the difference between two sets of transaction stats.
 
 - **误区**（第3章）：容易把第3章 2 条注释型不变量当成 `bolt` 的全部约束。
 **为什么**：清单只收录源码中可直接定位的线索。
-例如 `tx.go:20` 的「IMPORTANT: You must commit or rollback transactions when you are done with them」；`Tx` 的参数前置条件不会全部出现在表里。
+例如 `tx.go:20` 的「IMPORTANT: You must commit or rollback transactions when you are done with them」；
+`TxStats` 的参数前置条件不会全部出现在表里。
 
-- **误区**（第3章）：容易把 `bolt` 的 4,541 行当成 `Tx` 一个单元的实现量。
-**为什么**：`Tx` 只占包行数的 11%（517 行）；第3章另有 2 个候选单元，全包共 23 个生产文件。最大文件 `db.go` 为 1,037 行。
+- **误区**（第3章）：容易把 `bolt` 的 4,541 行当成 `TxStats` 一个单元的实现量。
+**为什么**：`TxStats` 只占包行数的 1%（55 行）；第3章另有 2 个候选单元，全包共 23 个生产文件。最大文件 `db.go` 为 1,037 行。
 
 ## 3.12 术语对照
 
@@ -910,7 +909,7 @@ Sub calculates and returns the difference between two sets of transaction stats.
 ### 3.13.1 本章小结
 
 本章覆盖 1 个包中的 3 个核心单元，主干为 `bolt`；核心单元包括 `Tx`（type）、`TxStats`（type）、`txid`（包内 type）；主路径围绕机制 `Commit`（`tx.go:144`） 展开。规模上，
-所属包 `bolt` 的规模与 `Tx` 的实现行见 §3.7；主机制 `Commit` 的入口、主干与落点见关键流程节。依赖与入口坐标见 §3.8。
+所属包 `bolt` 的规模与 `TxStats` 的实现行见 §3.7；主机制 `Commit` 的入口、主干与落点见关键流程节。依赖与入口坐标见 §3.8。
 
 ### 3.13.2 延伸思考
 
@@ -938,11 +937,13 @@ Sub calculates and returns the difference between two sets of transaction stats.
 
 第3章给出 5 条自查项，逐条确认后再进入下一章。
 
-1. `bolt` 没有项目内依赖，外部/标准库导入（如 `unsafe`）在 §3.10 依赖方向一节单列。改动 `Tx` 的公开入口时，为什么外部导入仍要核对？请指出 §3.10 依赖方向一节中的一个外部包，并说明它不参与反向依赖统计。
+1. 对照 §3.7 类型表的公开方法列与 §3.8 的入口坐标表：从 `TxStats`（tx.go:627）的公开入口（如 `Sub`）中选一个。写出它在 §3.8 入口坐标表中的源码坐标，并说明它是否改变状态；
+  其余入口的源码坐标同见 §3.8。
 
-2. 对照 §3.8 的失败路径与不变量附录，各举一例：写出失败入口与不变量的坐标，说明二者是否来自 `Tx` 的同一个公开入口。
+2. `bolt` 没有项目内依赖，外部/标准库导入（如 `unsafe`）在 §3.10 依赖方向一节单列。改动 `TxStats` 的公开入口时，为什么外部导入仍要核对？请指出 §3.10 依赖方向一节中的一个外部包，
+  并说明它不参与反向依赖统计。
 
-3. 在 `TxStats`（tx.go:627）的入口 `Sub` 处。对照 §3.8 的入口坐标表写出它的源码坐标，并指出它是否改变状态。
+3. 对照 §3.8 的失败路径与不变量附录，各举一例：写出失败入口与不变量的坐标，说明二者是否来自 `TxStats` 的同一个公开入口。
 
 4. 在 `txid`（tx.go:14）的声明处。对照 §3.7 类型表说明它公开方法列为 0 的职责边界。
 

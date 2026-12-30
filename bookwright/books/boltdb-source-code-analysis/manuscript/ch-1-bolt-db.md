@@ -40,7 +40,7 @@ func (db *DB) Path() string {
 「IMPORTANT: You must close read-only transactions after you are finished or else the database will not reclaim old pages.」（原文列于 §1.8.6 不变量表）；
 失败入口示例 `db.go:1002`：「root bucket pgid (%d) above high water mark (%d)」（原文列于 §1.8.4 失败路径表）。
 
-以下三张图共同说明第1章的机制骨架与调用路径：先看分层和核心类型，再沿主路径核对条件分支。
+以下三张图共同说明的机制骨架与调用路径：先看分层和核心类型，再沿主路径核对条件分支。
 
 <!-- generated:architecture-map -->
 
@@ -284,10 +284,10 @@ type DB struct {
 <!-- longform:flows -->
 
 机制 `Open`（`db.go:150`）再检查 条件 `options == nil`（`db.go:154`）源码未记录成立时的显式返回或调用；
-条件 `options.ReadOnly`（`db.go:166`）源码未记录成立时的显式返回或调用，入口判断在主干之前。主干步序与条件分支已在 §1.5.2 按源码顺序列出（如图 1-3 所示），本节只补顺序因果。
+条件 `options.ReadOnly`（`db.go:166`）源码未记录成立时的显式返回或调用，入口判断在主干之前。主干步序与条件分支已在 §1.5.2 按源码顺序列出（见本章调用路径表），本节只补顺序因果。
 机制 `Open`（`db.go:150`）的源码解析路径样本为 `Open`（`db.go:150`）；→ `freelist.read`；→ `freelist.reindex`（`freelist.go:242`）。
 
-机制 `write`（`freelist.go:191`）主干步序与条件分支已在 §1.5.2 按源码顺序列出（如图 1-3 所示），本节只补顺序因果。
+机制 `write`（`freelist.go:191`）主干步序与条件分支已在 §1.5.2 按源码顺序列出（见本章调用路径表），本节只补顺序因果。
 机制 `write`（`freelist.go:191`）的源码解析路径样本为 `write`（`freelist.go:191`）；→ `freelist.copyall`；
 → `freelist.pending_count`（`freelist.go:46`）。
 
@@ -476,7 +476,7 @@ func (s *Stats) Sub(other *Stats) Stats {
 
 - `bolt` 占本章 100% 的包实现行数，公开单元 5 个；入口坐标见 §1.8。
 - 第1章的 `bolt` 记录项目内依赖 0 个、标准库/第三方导入 16 个；反向依赖只按项目内包边统计。
-- 主单元 `DB` 有 12 个公开入口。
+- 主单元 `freelist` 有 0 个公开入口。
 
 ### 1.5.1 源码精读
 
@@ -611,7 +611,7 @@ uint64 1 项。meta 是 45 行的包内类型/标识符声明（0 个公开方�
 `freelist.count` → `freelist.free_count`；路径 2：`freelist.copyall` → `freelist.pending_count`；
 `freelist.write` 的可解析路径有 3 条经过该入口或落点。`freelist.write` 代价与边界：主干 1 步、分支 3 个、2 写入、无循环。
 
-`panicked.Error`（`db.go:755`）的输入侧无参数；读取字段 `p.reason`。主干上步骤 1 调用 `fmt.Sprintf`("…", p.reason)（见 `db.go:759`）。
+`panicked.Error`（`db.go:755`）的输入侧无参数；读取字段 `p.reason`。主干上步骤 1 调用 `fmt.Sprintf`("panic: %v", p.reason)（见 `db.go:759`）。
 条件 `ok`（见 `db.go:756`）成立时调用 `err.Error`。`panicked.Error` 代价与边界：主干 1 步、分支 1 个、0 写入、无循环。
 
 `DB.allocate` 输入侧接收参数 `count`（起于 `db.go:827`）；读取字段 `db.pageSize`、`db.datasz`。
@@ -708,11 +708,11 @@ uint64 1 项。meta 是 45 行的包内类型/标识符声明（0 个公开方�
 | `Stats.Sub` | `db.go:947` | 条件分支：<br>条件 `other == nil`（db.go:948）；<br>源码顺序：<br>[状态写入] `diff.FreePageN = s.FreePageN`（db.go:952） →<br>[状态写入] `diff.PendingPageN = s.PendingPageN`（db.go:953） →<br>[状态写入] `diff.FreeAlloc = s.FreeAlloc`（db.go:954） →<br>[状态写入] `diff.FreelistInuse = s.FreelistInuse`（db.go:955） →<br>[状态写入] `diff.TxN = s.TxN - other.TxN`（db.go:956） →<br>[主干] `s.TxStats.Sub`(&other.TxStats)（db.go:957） →<br>[状态写入] `diff.TxStats = s.TxStats.Sub(&other.TxStats)`（db.go:957） |
 | `batch.run` | `db.go:704` | 条件分支：<br>条件 `b.db.batch == b`（db.go:709）；<br>条件 `err != nil`（db.go:719）；<br>条件 `failIdx >= 0`（db.go:727）；<br>循环：<br>`for len(b.calls) > 0`（db.go:715）；<br>`for i, c := range b.calls`（db.go:718）；<br>`for _, c := range b.calls`（db.go:739）；<br>失败路径：<br>失败返回 `return err`（db.go:721）；<br>源码顺序：<br>[主干] `b.db.batchMu.Lock`（db.go:705） →<br>[主干] `b.timer.Stop`（db.go:706） →<br>[状态写入] `b.db.batch = nil`（db.go:710） →<br>[清理] `b.db.batchMu.Unlock`（db.go:712） →<br>[状态写入] `b.calls = b.calls[len(b.calls)-1], b.calls[:len(b.calls)-1]`（db.go:732） |
 | `freelist.rollback` | `freelist.go:147` | 循环：<br>`for _, id := range f.pending[txid]`（freelist.go:149）；<br>源码顺序：<br>[状态写入] `f.cache delete() delete(f.cache, id)`（freelist.go:150） →<br>[状态写入] `f.pending delete() delete(f.pending, txid)`（freelist.go:154） |
-| `panicked.Error` | `db.go:755` | 条件分支：<br>条件 `ok`（db.go:756）；成立时调用 `err.Error`（db.go:757）；<br>失败路径：<br>失败返回 `func (p panicked) Error() string {`（db.go:755）；<br>失败返回 `return err.Error()`（db.go:757）；<br>失败返回 `return fmt.Sprintf("panic: %v", p.reason)`（db.go:759）；<br>源码顺序：<br>[主干] `fmt.Sprintf`("…", p.reason)（db.go:759） |
+| `panicked.Error` | `db.go:755` | 条件分支：<br>条件 `ok`（db.go:756）；成立时调用 `err.Error`（db.go:757）；<br>失败路径：<br>失败返回 `func (p panicked) Error() string {`（db.go:755）；<br>失败返回 `return err.Error()`（db.go:757）；<br>失败返回 `return fmt.Sprintf("panic: %v", p.reason)`（db.go:759）；<br>源码顺序：<br>[主干] `fmt.Sprintf`("panic: %v", p.reason)（db.go:759） |
 | `DB.allocate` | `db.go:827` | 条件分支：<br>条件 `count == 1`（db.go:830）；成立时调用 `db.pagePool.Get`（db.go:831）；<br>条件 `else`（db.go:832）；<br>条件 `p.id != 0`（db.go:839）；<br>条件 `minsz >= db.datasz`（db.go:846）；成立时调用 `db.mmap`(minsz)（db.go:847）；<br>条件 `err != nil`（db.go:847）；<br>失败路径：<br>失败返回 `return nil, fmt.Errorf("mmap allocate error: %s", err)`（db.go:848）；<br>源码顺序：<br>[状态写入] `p.overflow = uint32(count - 1)`（db.go:836） →<br>[主干] `db.freelist.allocate`(count)（db.go:839） →<br>[状态写入] `p.id = db.freelist.allocate(count); p.id != 0 {`（db.go:839） →<br>[状态写入] `db.rwtx.meta.pgid += pgid(count)`（db.go:853） |
 | `meta.copy` | `db.go:995` | 源码顺序：<br>[状态写入] `*dest = *m`（db.go:996） |
-| `freelist.free` | `freelist.go:111` | 条件分支：<br>条件 `p.id <= 1`（freelist.go:112）；成立时调用 `fmt.Sprintf`("…", p.id)（freelist.go:113）；<br>条件 `f.cache[id]`（freelist.go:120）；成立时调用 `fmt.Sprintf`("…", id)（freelist.go:121）；<br>循环：<br>`for id := p.id; id <= p.id+pgid(p.overflow); id++`（freelist.go:118）；<br>失败路径：<br>失败返回 `panic(fmt.Sprintf("cannot free page 0 or 1: %d", p.id))`（freelist.go:113）；<br>失败返回 `panic(fmt.Sprintf("page %d already freed", id))`（freelist.go:121）；<br>源码顺序：<br>[状态写入] `f.cache[id] = true`（freelist.go:126） →<br>[状态写入] `f.pending[txid] = ids`（freelist.go:128） |
-| `freelist.allocate` | `freelist.go:67` | 条件分支：<br>条件 `len(f.ids) == 0`（freelist.go:68）；<br>条件 `id <= 1`（freelist.go:74）；成立时调用 `fmt.Sprintf`("…", id)（freelist.go:75）；<br>条件 `previd == 0 \|\| id-previd != 1`（freelist.go:79）；<br>条件 `(id-initial)+1 == pgid(n)`（freelist.go:84）；成立时调用 `pgid`(n)（freelist.go:84）；<br>条件 `(i + 1) == n`（freelist.go:89）；<br>条件 `else`（freelist.go:91）；<br>循环：<br>`for i, id := range f.ids`（freelist.go:73）；<br>`for i := pgid(0); i < pgid(n); i++`（freelist.go:97）；<br>失败路径：<br>失败返回 `panic(fmt.Sprintf("invalid page allocation: %d", id))`（freelist.go:75）；<br>源码顺序：<br>[状态写入] `f.ids = f.ids[i+1:]`（freelist.go:90） →<br>[状态写入] `f.cache delete() delete(f.cache, initial+i)`（freelist.go:98） |
+| `freelist.free` | `freelist.go:111` | 条件分支：<br>条件 `p.id <= 1`（freelist.go:112）；成立时调用 `fmt.Sprintf`("cannot free page 0 or 1: %d", p.id)（freelist.go:113）；<br>条件 `f.cache[id]`（freelist.go:120）；成立时调用 `fmt.Sprintf`("page %d already freed", id)（freelist.go:121）；<br>循环：<br>`for id := p.id; id <= p.id+pgid(p.overflow); id++`（freelist.go:118）；<br>失败路径：<br>失败返回 `panic(fmt.Sprintf("cannot free page 0 or 1: %d", p.id))`（freelist.go:113）；<br>失败返回 `panic(fmt.Sprintf("page %d already freed", id))`（freelist.go:121）；<br>源码顺序：<br>[状态写入] `f.cache[id] = true`（freelist.go:126） →<br>[状态写入] `f.pending[txid] = ids`（freelist.go:128） |
+| `freelist.allocate` | `freelist.go:67` | 条件分支：<br>条件 `len(f.ids) == 0`（freelist.go:68）；<br>条件 `id <= 1`（freelist.go:74）；成立时调用 `fmt.Sprintf`("invalid page allocation: %d", id)（freelist.go:75）；<br>条件 `previd == 0 \|\| id-previd != 1`（freelist.go:79）；<br>条件 `(id-initial)+1 == pgid(n)`（freelist.go:84）；成立时调用 `pgid`(n)（freelist.go:84）；<br>条件 `(i + 1) == n`（freelist.go:89）；<br>条件 `else`（freelist.go:91）；<br>循环：<br>`for i, id := range f.ids`（freelist.go:73）；<br>`for i := pgid(0); i < pgid(n); i++`（freelist.go:97）；<br>失败路径：<br>失败返回 `panic(fmt.Sprintf("invalid page allocation: %d", id))`（freelist.go:75）；<br>源码顺序：<br>[状态写入] `f.ids = f.ids[i+1:]`（freelist.go:90） →<br>[状态写入] `f.cache delete() delete(f.cache, initial+i)`（freelist.go:98） |
 | `freelist.reload` | `freelist.go:215` | 条件分支：<br>条件 `!pcache[id]`（freelist.go:230）；<br>循环：<br>`for _, pendingIDs := range f.pending`（freelist.go:220）；<br>`for _, pendingID := range pendingIDs`（freelist.go:221）；<br>`for _, id := range f.ids`（freelist.go:229）；<br>源码顺序：<br>[主干] `f.read`(p)（freelist.go:216） →<br>[状态写入] `pcache[pendingID] = true`（freelist.go:222） →<br>[状态写入] `f.ids = a`（freelist.go:234） →<br>[主干] `f.reindex`（freelist.go:238） |
 | `freelist.read` | `freelist.go:163` | 条件分支：<br>条件 `count == 0xFFFF`（freelist.go:167）；<br>条件 `count == 0`（freelist.go:173）；<br>条件 `else`（freelist.go:175）；成立时调用 `sort.Sort`(pgids(f.ids))（freelist.go:181）、`pgids`(f.ids)（freelist.go:181）；<br>源码顺序：<br>[状态写入] `f.ids = nil`（freelist.go:174） →<br>[主干] `f.reindex`（freelist.go:185） |
 | `DB.mmap` | `db.go:245` | 条件分支：<br>条件 `err != nil`（db.go:250）；<br>条件 `int(info.Size()) < db.pageSize*2`（db.go:252）；成立时调用 `info.Size`（db.go:252）；<br>条件 `size < minsz`（db.go:258）；<br>条件 `err != nil`（db.go:262）；<br>条件 `db.rwtx != nil`（db.go:267）；成立时调用 `db.rwtx.root.dereference`（db.go:268）；<br>条件 `err != nil`（db.go:272）；<br>条件 `err != nil`（db.go:277）；<br>条件 `err0 != nil && err1 != nil`（db.go:290）；<br>失败路径：<br>失败返回 `return fmt.Errorf("mmap stat error: %s", err)`（db.go:251）；<br>失败返回 `return fmt.Errorf("file size too small")`（db.go:253）；<br>失败返回 `return err`（db.go:263、db.go:273、db.go:278）；<br>失败返回 `return err0`（db.go:291）；<br>源码顺序：<br>[主干] `db.mmaplock.Lock`（db.go:246） →<br>[主干] `db.file.Stat`（db.go:249） →<br>[实参求值] `info.Size`（db.go:257） →<br>[持久化] `db.mmapSize`(size)（db.go:261） →<br>[主干] `db.munmap`（db.go:272） →<br>[主干] `db.page`(0)（db.go:282） →<br>[状态写入] `db.meta0 = db.page(0).meta()`（db.go:282） →<br>[状态写入] `db.meta1 = db.page(1).meta()`（db.go:283） →<br>[校验] `db.meta0.validate`（db.go:288） →<br>[校验] `db.meta1.validate`（db.go:289） |
@@ -720,8 +720,8 @@ uint64 1 项。meta 是 45 行的包内类型/标识符声明（0 个公开方�
 | `freelist.count` | `freelist.go:36` | 源码顺序：<br>[主干] `f.free_count`（freelist.go:37） →<br>[主干] `f.pending_count`（freelist.go:37） |
 | `freelist.reindex` | `freelist.go:242` | 循环：<br>`for _, id := range f.ids`（freelist.go:244）；<br>`for _, pendingIDs := range f.pending`（freelist.go:247）；<br>`for _, pendingID := range pendingIDs`（freelist.go:248）；<br>源码顺序：<br>[状态写入] `f.cache = make(map[pgid]bool, len(f.ids))`（freelist.go:243） →<br>[状态写入] `f.cache[id] = true`（freelist.go:245） →<br>[状态写入] `f.cache[pendingID] = true`（freelist.go:249） |
 | `freelist.copyall` | `freelist.go:56` | 循环：<br>`for _, list := range f.pending`（freelist.go:58）；<br>源码顺序：<br>[实参求值] `f.pending_count`（freelist.go:57） →<br>[主干] `sort.Sort`(m)（freelist.go:61） |
-| `DB.meta` | `db.go:803` | 条件分支：<br>条件 `db.meta1.txid > db.meta0.txid`（db.go:809）；<br>条件 `err == nil`（db.go:815）；<br>条件 `err == nil`（db.go:817）；<br>失败路径：<br>失败返回 `panic("bolt.DB.meta(): invalid meta pages")`（db.go:823）；<br>源码顺序：<br>[校验] `metaA.validate`（db.go:815） →<br>[校验] `metaB.validate`（db.go:817） |
-| `DB.close` | `db.go:404` | 条件分支：<br>条件 `!db.opened`（db.go:405）；<br>条件 `err != nil`（db.go:417）；<br>条件 `db.file != nil`（db.go:422）；成立时调用 `funlock`(db)（db.go:426）、`log.Printf`("…", err)（db.go:427）、`db.file.Close`（db.go:432）；<br>条件 `err != nil`（db.go:432）；<br>失败路径：<br>失败返回 `return err`（db.go:418）；<br>失败返回 `return fmt.Errorf("db file close: %s", err)`（db.go:433）；<br>恢复/清理：<br>当 `db.file != nil` 成立时，调用 `db.file.Close`（db.go:432）；<br>源码顺序：<br>[状态写入] `db.opened = false`（db.go:409） →<br>[状态写入] `db.freelist = nil`（db.go:411） →<br>[状态写入] `db.ops.writeAt = nil`（db.go:414） →<br>[主干] `db.munmap`（db.go:417） →<br>[状态写入] `db.file = nil`（db.go:435） →<br>[状态写入] `db.path = "…"`（db.go:438） |
+| `DB.meta` | `db.go:803` | 条件分支：<br>条件 `db.meta1.txid > db.meta0.txid`（db.go:809）；<br>条件 `err == nil`（db.go:815）；<br>条件 `err == nil`（db.go:817）；<br>失败路径：<br>失败返回 `panic("bolt.DB.meta(): invalid meta pages")`（db.go:823）；<br>源码顺序：<br>[校验] `metaA.validate`（db.go:815） →<br>[校验] `metaB.validate`（db.go:817） →<br>[实参求值] `bolt.DB.meta`（db.go:823） |
+| `DB.close` | `db.go:404` | 条件分支：<br>条件 `!db.opened`（db.go:405）；<br>条件 `err != nil`（db.go:417）；<br>条件 `db.file != nil`（db.go:422）；成立时调用 `funlock`(db)（db.go:426）、`log.Printf`("bolt.Close(): funlock error…", err)（db.go:427）、`bolt.Close`（db.go:427）、`db.file.Close`（db.go:432）；<br>条件 `err != nil`（db.go:432）；<br>失败路径：<br>失败返回 `return err`（db.go:418）；<br>失败返回 `return fmt.Errorf("db file close: %s", err)`（db.go:433）；<br>恢复/清理：<br>当 `db.file != nil` 成立时，调用 `bolt.Close`（db.go:427）；<br>当 `db.file != nil` 成立时，调用 `db.file.Close`（db.go:432）；<br>源码顺序：<br>[状态写入] `db.opened = false`（db.go:409） →<br>[状态写入] `db.freelist = nil`（db.go:411） →<br>[状态写入] `db.ops.writeAt = nil`（db.go:414） →<br>[主干] `db.munmap`（db.go:417） →<br>[状态写入] `db.file = nil`（db.go:435） →<br>[状态写入] `db.path = ""`（db.go:438） |
 | `DB.init` | `db.go:343` | 条件分支：<br>条件 `err != nil`（db.go:379）；<br>条件 `err != nil`（db.go:382）；<br>循环：<br>`for i := 0; i < 2; i++`（db.go:349）；<br>失败路径：<br>失败返回 `return err`（db.go:380、db.go:383）；<br>源码顺序：<br>[主干] `os.Getpagesize`（db.go:345） →<br>[状态写入] `db.pageSize = os.Getpagesize()`（db.go:345） →<br>[状态写入] `p.id = pgid(i)`（db.go:351） →<br>[状态写入] `p.flags = metaPageFlag`（db.go:352） →<br>[状态写入] `m.magic = magic`（db.go:356） →<br>[状态写入] `m.version = version`（db.go:357） →<br>[状态写入] `m.pageSize = uint32(db.pageSize)`（db.go:358） →<br>[状态写入] `m.freelist = 2`（db.go:359） →<br>[状态写入] `m.root = bucket{root: 3}`（db.go:360） →<br>[状态写入] `m.pgid = 4`（db.go:361） →<br>[状态写入] `m.txid = txid(i)`（db.go:362） →<br>[状态写入] `m.checksum = m.sum64()`（db.go:363） →<br>[主干] `db.pageInBuffer`(buf[:], pgid(2))（db.go:367） →<br>[状态写入] `p.count = 0`（db.go:370） →<br>[持久化] `db.ops.writeAt`(buf, 0)（db.go:379） |
 | `meta.validate` | `db.go:983` | 条件分支：<br>条件 `m.magic != magic`（db.go:984）；<br>条件 `m.version != version`（db.go:986）；<br>条件 `m.checksum != 0 && m.checksum != m.sum64()`（db.go:988）；成立时调用 `m.sum64`（db.go:988）；<br>失败路径：<br>失败返回 `return ErrInvalid`（db.go:985）；<br>失败返回 `return ErrVersionMismatch`（db.go:987）；<br>失败返回 `return ErrChecksum`（db.go:989）； |
 | `DB.mmapSize` | `db.go:308` | 条件分支：<br>条件 `size <= 1<<i`（db.go:311）；<br>条件 `size > maxMapSize`（db.go:317）；<br>条件 `remainder > 0`（db.go:323）；<br>条件 `(sz % pageSize) != 0`（db.go:330）；<br>条件 `sz > maxMapSize`（db.go:335）；<br>循环：<br>`for i := uint(15); i <= 30; i++`（db.go:310）；<br>失败路径：<br>失败返回 `return 0, fmt.Errorf("mmap too large")`（db.go:318）； |
@@ -948,7 +948,7 @@ type meta struct {
 
 本章先读 `bolt` 的 2 个源码文件（所在包共 23 个生产文件），再看机制叙事里的主调用链。最后按项目内依赖与调用坐标下钻。
 
-1. 先读 `bolt` 的包入口说明与 `DB`，建立第1章的职责边界。2. 再读 `DB` 的 12 个公开入口，确认它的参数约束、返回值与项目内/外部依赖边界（依赖明细见依赖方向一节）。
+1. 先读 `bolt` 的包入口说明与 `freelist`，建立第1章的职责边界。2. 再读 `freelist` 的内部实现，确认字段职责、参数约束与项目内/外部依赖边界。
   3. 最后按 §1.7 的类型表与后续章节补读 `bolt` 的其余实现，关注容量与失败路径。
 
 第1章跨章衔接详见第2章《bolt｜Bucket、BucketStats：基础支撑》。
@@ -1129,7 +1129,7 @@ type meta struct {
 
 ## 1.12 常见误区
 
-- **误区**（第1章）：将 `bolt` 的 0 个项目内依赖理解成 `DB` 没有外部边界。
+- **误区**（第1章）：将 `bolt` 的 0 个项目内依赖理解成 `freelist` 没有外部边界。
 **为什么**：第1章清单仍记录 16 个标准库/第三方导入（首项 `unsafe`）；入口仍通过 import 与运行库耦合。
 
 - **误区**（第1章）：将第1章记录的 10 个失败入口当成 `bolt` 的全部失败面。
@@ -1153,7 +1153,7 @@ type meta struct {
 ### 1.14.1 本章小结
 
 本章覆盖 1 个包中的 15 个核心单元，主干为 `bolt`；核心单元包括 `DB`（type）、`freelist`（包内 type）、`Open`（function）；主路径围绕机制 `Open`（`db.go:150`） 展开。
-规模上，所属包 `bolt` 的规模与 `DB` 的实现行见 §1.7；主机制 `Open` 的入口、主干与落点见关键流程节。依赖与入口坐标见 §1.8。
+规模上，所属包 `bolt` 的规模与 `freelist` 的实现行见 §1.7；主机制 `Open` 的入口、主干与落点见关键流程节。依赖与入口坐标见 §1.8。
 
 ### 1.14.2 延伸思考
 
@@ -1181,11 +1181,12 @@ type meta struct {
 
 第1章给出 5 条自查项，逐条确认后再进入下一章。
 
-1. `bolt` 没有项目内依赖，外部/标准库导入（如 `unsafe`）在 §1.10 依赖方向一节单列。改动 `DB` 的公开入口时，为什么外部导入仍要核对？请指出 §1.10 依赖方向一节中的一个外部包，并说明它不参与反向依赖统计。
+1. `bolt` 没有项目内依赖，外部/标准库导入（如 `unsafe`）在 §1.10 依赖方向一节单列。改动 `freelist` 的内部调用入口时，为什么外部导入仍要核对？请指出 §1.10 依赖方向一节中的一个外部包，
+  并说明它不参与反向依赖统计。
 
-2. 对照 §1.8 的失败路径与不变量附录，各举一例：写出失败入口与不变量的坐标，说明二者是否来自 `DB` 的同一个公开入口。
+2. 对照 §1.8 的失败路径与不变量附录，各举一例：写出失败入口与不变量的坐标，说明二者是否来自 `freelist` 的同一个公开入口。
 
-3. 在 `bolt` 中定位 `DB` 的声明处（声明坐标 db.go:45；类型与职责列在 §1.7 类型表），并说明它与同文件 `db.go` 中 `Open`、`meta`、`Stats` 的职责分工。
+3. 在 `bolt` 中定位 `freelist` 的声明处（声明坐标 freelist.go:11；类型与职责列在 §1.7 类型表），并说明本章类型表在该文件 `freelist.go` 中只列出它这一个抽取单元的原因。
 
 4. `freelist` 的公开方法列为 0（见 §1.7 类型表）；它为什么仍出现在第1章的调用路径里，承担了哪些内部协作？
 
