@@ -418,15 +418,15 @@ def tradeoff_motivation(item: Mapping) -> str:
     else:
         boundary = any("作为进入主干前的边界检查" in bit for bit in choice_bits)
         problem = (
-            "入口条件决定调用是否进入主干写入或收束流程"
+            "入口边界条件决定调用是否进入主干写入或收束流程"
             if boundary
             else "主干收束步骤必须位于所有状态写入之后"
         )
         invariant = (
-            "边界条件先于主干写入判断，不满足时提前返回" if boundary else "收束调用位于所有写入之后"
+            "边界条件先于主干写入判断，命中时直接返回、不进入主路径" if boundary else "收束调用位于所有写入之后"
         )
         consequence = (
-            "若缺少边界判断，不满足条件的调用会继续写入或收束"
+            "若缺少边界判断，本应提前返回的调用会继续写入或收束"
             if boundary
             else "若提前执行收束调用，写入尚未完成即被释放"
         )
