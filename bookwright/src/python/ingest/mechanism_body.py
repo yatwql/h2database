@@ -94,12 +94,17 @@ PY_CONTROL_RE = re.compile(r"^(if|elif|else|for|while|try|except|with)\b(.*):")
 
 
 def clean_source_lines(text: str) -> list[str]:
+    def _clip_literal(match: re.Match[str]) -> str:
+        quote = match.group(0)[0]
+        body = match.group(1)
+        return quote + (body[:27] + "…" if len(body) > 28 else body) + quote
+
     lines = []
     for line in str(text).splitlines():
         line = line.split("//", 1)[0]
-        line = re.sub(r'"(?:[^"\\\n]|\\.)*"', '"…"', line)
-        line = re.sub(r"'(?:[^'\\\n]|\\.)*'", "'…'", line)
-        line = re.sub(r"`[^`\n]*`", "`…`", line)
+        line = re.sub(r'"((?:[^"\\\n]|\\.)*)"', _clip_literal, line)
+        line = re.sub(r"'((?:[^'\\\n]|\\.)*)'", _clip_literal, line)
+        line = re.sub(r"`([^`\n]*)`", _clip_literal, line)
         lines.append(line)
     return lines
 
