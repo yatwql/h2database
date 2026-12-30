@@ -128,7 +128,7 @@ LOOP_HEADER_COND_RE = re.compile(r"条件\s*`(?:for|while)\b[^`]*`")
 POINTER_RE = re.compile(r"(?:职责|注释|实现|明细|原文|摘要)见\s*§\d+(?:\.\d+)*")
 POINTER_TABLE_RE = re.compile(r"其余\s*(\d+)\s*条(?:可解析)?(?:调用)?路径[^。\n]*?见\s*§([\d.]+)")
 COST_FACT_RE = re.compile(
-    r"`([A-Za-z_][\w.]*)`\s*代价与边界：\s*主干\s*(\d+)\s*步\s*、\s*分支\s*(\d+)\s*个\s*、\s*(\d+)\s*写入"
+    r"`([A-Za-z_][\w.]*)`[^。\n]{0,20}?主干\s*(\d+)\s*步\s*、\s*分支\s*(\d+)\s*个\s*、\s*(\d+)\s*写入"
 )
 TERM_LINK_RE = re.compile(r"^\s*-\s+\*\*(?!误区\*\*)([^*]+)\*\*（第\d+章）：")
 GLOSSARY_REF_RE = re.compile(r"`([A-Za-z_]\w*)`（第(\d+)章）")

@@ -467,7 +467,7 @@ def body_step_paragraph(
     branch_count = mechanism_facts.branch_count(analysis)
     loop_note = f"{len(loops)} 循环" if loops else "无循环"
     sentences.append(
-        f"`{label}` 代价与边界：主干 {step_total} 步、分支 {branch_count} 个、{write_count} 写入、{loop_note}"
+        f"`{label}` 的执行代价：主干 {step_total} 步、分支 {branch_count} 个、{write_count} 写入、{loop_note}。"
     )
     if returns and not (main or conditional or changes or conditions or loops):
         return_bits: list[str] = []
