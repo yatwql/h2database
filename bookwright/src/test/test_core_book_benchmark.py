@@ -477,6 +477,28 @@ class BookBenchmarkTest(unittest.TestCase):
         self.assertIn("invalid JSON", gate["summary"])
         self.assertEqual(gate["findings"], [gate["payload_error"]])
 
+    def test_rebuild_preserves_book_settings(self):
+        module = _fixture.load_module(self.root, "book_benchmark", sub="core")
+        args = module._parser().parse_args(["--book", self.root, "--rebuild"])
+        book_toml = os.path.join(self.root, "data", "book", "book.toml")
+        style = os.path.join(self.root, "data", "config", "style.json")
+        before = (_fixture.digest(book_toml), _fixture.digest(style))
+
+        def fake_prep(_step, _command, root):
+            with open(os.path.join(root, "data", "book", "book.toml"), "w", encoding="utf-8") as fh:
+                fh.write("reset")
+            with open(os.path.join(root, "data", "config", "style.json"), "w", encoding="utf-8") as fh:
+                fh.write("{}")
+            os.makedirs(os.path.join(root, "baselines"), exist_ok=True)
+            with open(os.path.join(root, "baselines", "stability.json"), "w", encoding="utf-8") as fh:
+                fh.write("{}")
+            return {"step": "rebuild", "ok": True, "exit_code": 0, "summary": "ok"}
+
+        with mock.patch.object(module, "_prep_step", side_effect=fake_prep):
+            module._prepare(args, self.root, [])
+        self.assertEqual((_fixture.digest(book_toml), _fixture.digest(style)), before)
+        self.assertFalse(os.path.exists(os.path.join(self.root, "baselines", "stability.json")))
+
     def test_chapter_flag_scopes_preparation_and_validates_the_name(self):
         module = _fixture.load_module(self.root, "book_benchmark", sub="core")
         args = module._parser().parse_args(
