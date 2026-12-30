@@ -3,7 +3,7 @@
 > 软件：bookwright — 源码分析成书工具 v0.10-dev
 > 版本：v0.10-dev
 > 定位：**问题台账**——当前在办缺陷与已修复记录；不记设计决策（看 `technical.md`），不复述变更清单（看 `changelog.md`）。
-> **编号源**：`rf-next = 527`（新增问题提出后取此编号，写入后更新为 +1；已用最大 rf-526，递增保证唯一，归档不回收。编号与 `plan.md` 的 `plan-N` 是两套，互不占用）
+> **编号源**：`rf-next = 531`（新增问题提出后取此编号，写入后更新为 +1；已用最大 rf-530，递增保证唯一，归档不回收。编号与 `plan.md` 的 `plan-N` 是两套，互不占用）
 
 **状态词只有四个**：`待处理`（未开工；含 H1/H2/H3 分档与文件膨胀登记）、`进行中`（已有一部分落地，余下仍开放）、`已修复`（当前版本）、`归档`（`docs/archive/` 下的历史台账）。`已修复` 表按修复先后追加到表尾，不重排、不插行。
 
@@ -13,7 +13,7 @@
 
 按**风险**分档；`plan.md` 按**时机**分档（P1–P4）。新问题先取 `rf-next` 编号再入档。
 
-待处理 0 项（H1 0 项；另 H2 1 项进行中）。
+待处理 4 项（H1 0 项；H2 4 项待处理、1 项进行中）。
 
 ### H1 — 高风险：不做的风险高（尽快执行）
 
@@ -24,7 +24,11 @@
 
 | # | 问题 | 修复方向 | 依据 | 状态 |
 | --- | --- | --- | --- | --- |
-| rf-522 | BoltDB 整书级缺陷：跨节单元/常量/路径计数不一致、模板句与源码分支/清理语义相反、封面/前置页与依赖方向缺失、图引用/重复表/索引章号错位 | 首轮付费重跑自动门禁 12/12、`book_score=100`，但 2+1 盲评 47.4/72.6/67.4（中位 67.4）未通过并已回滚；按 `plan-156`→`plan-157`→`plan-158`→`plan-159` 重建事实模型/受控生成/硬门禁与单章试点后重跑 | `docs/plan/whole-book-remediation/plan.md`、`docs/plan/chapter-model/plan.md` | 进行中 |
+| rf-522 | BoltDB 整书级缺陷：跨节单元/常量/路径计数不一致、模板句与源码分支/清理语义相反、封面/前置页与依赖方向缺失、图引用/重复表/索引章号错位 | 最近付费重跑自动门禁 12/12、`book_score=100`；2+1 盲评 81.1/76.8/77.9（中位 77.9）仍未达 ≥80，已回滚；继续按 `plan-156`→`plan-157`→`plan-158`→`plan-159` 收敛离线缺陷后再重跑 | `docs/plan/whole-book-remediation/plan.md`、`docs/plan/chapter-model/plan.md` | 进行中 |
+| rf-527 | 盲评可读性/样板扣分：`问题/选择/不变量/失效后果`长句连排、`只读观测 N 个`/`公开入口行为 N 个`堆叠、跨章逐字重复模板段 | 把设计取舍与行为段改为自然句式并按章节去重；保留事实定位但仍由同一事实模型生成，补可读性/重复模板回归 | `data/tmp/plan159-paid/review/`、2+1 盲评报告、`src/python/ingest/design_choice.py`、`src/python/ingest/design_behavior.py` | 待处理 |
+| rf-528 | 机制事实表中的调用实参与条件字面量被截空（`fs.StringVar(&cmd.DstPath, , , )`、`cmd.DstPath ==`、`options.CPUProfile !=`） | 在清理/抽象表达式时保留字面量与操作数，修断句；对典型调用/条件补黄金回归 | `data/tmp/plan159-paid/review/ch-6-cmd-bolt.packet.md`、盲评评审报告、`src/python/ingest/mechanism_body.py`、`src/python/ingest/mechanism_facts.py` | 待处理 |
+| rf-529 | 第6章标题/骨架/图示主线错位：章题 `PageCommand`、主机制取 `CompactCommand.Run`、主单元写 `BenchCommand`，图 6-3 被跨类型引用；外部依赖把 `github.com/boltdb/bolt` 与内部边双算 | 由 `ChapterModel` 统一章题/主单元/主机制选择并校验一致；依赖分类按解析结果去重，图/表同源；补第6章回归 | `data/tmp/plan159-paid/review/ch-6-cmd-bolt.packet.md`、盲评评审报告、`src/python/ingest/narrative_plan.py`、`src/python/ingest/chapter_model.py` | 待处理 |
+| rf-530 | 图示/表格呈现缺陷：第5章系统地图漏核心文件 `page.go`，全书概览图与章内图高度重复，第6章核心机制事实表以 `<br>` 堆叠超长；部分图把函数 `Open` 列入核心类型 | 图示选文件/类型严格由 `ChapterModel` 派生并去重；限制单表单元格长度或拆表；核心类型仅取 type 类单元；补结构和重复检测回归 | `data/tmp/plan159-paid/review/`、盲评评审报告、`src/python/ingest/architecture.py`、`src/python/ingest/narrative_figures.py` | 待处理 |
 
 ### H3 — 持续监控：兼容残留
 
