@@ -121,7 +121,7 @@ class DesignChoiceTest(unittest.TestCase):
         }
         for lead, tokens in expected.items():
             paragraph = next(note for note in notes if lead in note)
-            for label in ("问题：", "选择：", "不变量：", "失效后果：", "坐标："):
+            for label in ("要解决的是", "做法是", "必须满足的不变量", "否则", "坐标："):
                 self.assertIn(label, paragraph)
             for token in tokens:
                 self.assertIn(token, paragraph)
@@ -144,10 +144,10 @@ class DesignChoiceTest(unittest.TestCase):
         flows = self.fallbacks.flows_fallback(evidence)
         tradeoffs = self.fallbacks.tradeoffs_fallback(evidence)
         combined = "\n\n".join([synthesis, flows, tradeoffs])
-        self.assertEqual(combined.count("写盘顺序：问题："), 1)
-        self.assertEqual(combined.count("双 meta 页轮换：问题："), 1)
-        self.assertEqual(combined.count("锁契约：问题："), 1)
-        self.assertIn("写盘顺序：问题：", tradeoffs)
+        self.assertEqual(combined.count("写盘顺序：要解决的是"), 1)
+        self.assertEqual(combined.count("双 meta 页轮换：要解决的是"), 1)
+        self.assertEqual(combined.count("锁契约：要解决的是"), 1)
+        self.assertIn("写盘顺序：要解决的是", tradeoffs)
         self.assertIn("§3.4.1", flows)
         self.assertIn("store.go:12", flows)
         self.assertIn("store.go:14", flows)
