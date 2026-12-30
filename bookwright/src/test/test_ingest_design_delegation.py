@@ -254,7 +254,7 @@ class DelegationObservationTest(unittest.TestCase):
 
     def test_delegation_and_observation_paragraph_is_source_grounded(self):
         text = design_sections.delegation_observation_paragraph(self.tx, self.info)
-        self.assertTrue(text.startswith("委托入口与只读观测："), text)
+        self.assertTrue(text.startswith("委托入口与观测："), text)
         for method in (
             "Bucket",
             "CreateBucket",
@@ -305,12 +305,12 @@ class DelegationObservationTest(unittest.TestCase):
             limit=6,
         )
         self.assertEqual(rows[0], "模型精读段落")
-        self.assertTrue(rows[1].startswith("委托入口与只读观测："), rows[1])
+        self.assertTrue(rows[1].startswith("委托入口与观测："), rows[1])
 
     def test_deterministic_walkthroughs_include_the_surface_paragraph(self):
         packages = [("demo", self.info)]
         rows = design_sections.deterministic_walkthroughs(3, packages, limit=6)
-        self.assertTrue(any(row.startswith("委托入口与只读观测：") for row in rows), rows)
+        self.assertTrue(any(row.startswith("委托入口与观测：") for row in rows), rows)
 
 
 class PromptMethodSummaryTest(unittest.TestCase):
