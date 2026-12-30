@@ -176,6 +176,7 @@ def change_line(current: str, previous: str) -> tuple[str, bool]:
     moved = summary(diff(old, new))
     return f"源码清单：已变化（{moved}{tail}）", True
 
+
 _UPDATED: dict[str, str] = {}
 
 

@@ -8,6 +8,21 @@ from collections.abc import Mapping, Sequence
 
 from ingest import mechanism_dossier, mechanism_facts
 
+UNDO_CALL_RE = re.compile(r"(?:^|[._])(?:rollback|restore|revert|undo)", re.IGNORECASE)
+PRECONDITION_RE = re.compile(
+    r"(?:\b(?:before|prior to|prerequisite|requires?|required|only if|only when|unless|"
+    r"must first|in order to)\b|之前|以前|前提|仅在|除非|需要先|先.{0,8}再)",
+    re.IGNORECASE,
+)
+
+
+def _is_undo_call(name: str) -> bool:
+    return bool(UNDO_CALL_RE.search(str(name or "")))
+
+
+def _states_precondition(text: str) -> bool:
+    return bool(PRECONDITION_RE.search(str(text or "")))
+
 
 def _format_coords(values: Sequence[object], *, limit: int = 4) -> str:
     coords: list[str] = []

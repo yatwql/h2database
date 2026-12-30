@@ -97,7 +97,9 @@ def clean_source_lines(text: str) -> list[str]:
     lines = []
     for line in str(text).splitlines():
         line = line.split("//", 1)[0]
-        line = re.sub(r"\"[^\"\n]*\"|'[^'\n]*'|`[^`\n]*`", "", line)
+        line = re.sub(r'"(?:[^"\\\n]|\\.)*"', '"…"', line)
+        line = re.sub(r"'(?:[^'\\\n]|\\.)*'", "'…'", line)
+        line = re.sub(r"`[^`\n]*`", "`…`", line)
         lines.append(line)
     return lines
 

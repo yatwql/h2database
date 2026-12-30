@@ -39,6 +39,7 @@ from lib import (
     _prose_rules,
     _sourceclass,
     book_claims,
+    consistency_checks,
     figurequality,
 )
 from lib._llm_contract import BOILERPLATE_PATTERNS, UNIVERSAL_CLEANUP_RE
@@ -671,6 +672,11 @@ def _check_generated_fragments(text: str, chapter: str, violations: list[dict]) 
         _add(violations, "empty-item", chapter, "numbered checklist item has no text")
     _check_paragraph_fragments(raw_body, chapter, violations)
     _check_half_explanations(body.splitlines(), chapter, violations)
+    for item in [
+        *consistency_checks.template_field_slot_violations(chapter, raw_body),
+        *consistency_checks.ragged_table_violations(chapter, raw_body),
+    ]:
+        _add(violations, item["code"], item["file"], item["message"])
 
 
 def _flush_paragraph(paragraphs: list[str], chapter: str, violations: list[dict]) -> bool:
@@ -898,7 +904,9 @@ def _check_diagrams(
     for chapter, section, context, generated in figurequality.diagram_blocks(rows):
         if generated:
             violations.extend(
-                figurequality.diagram_block_violations(chapter, section, context, roots, source_index)
+                figurequality.diagram_block_violations(
+                    chapter, section, context, roots, source_index
+                )
             )
         key = "\n".join(line.strip() for line in section.splitlines() if line.strip())
         if len(key) < 80:

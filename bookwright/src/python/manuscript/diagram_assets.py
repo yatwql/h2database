@@ -186,6 +186,7 @@ def audit(write_manifest: bool = True) -> int:
     states = figure_states()
     total = sum(len(entries) for entries in states.values())
     print(" ".join(f"{name} {len(entries)}" for name, entries in sorted(states.items())))
+    path = os.path.join(_config.current().book_dir(), STATE_MANIFEST)
     if write_manifest:
         manifest = {
             "total": total,
@@ -193,8 +194,14 @@ def audit(write_manifest: bool = True) -> int:
             "diagram_form": configured_form(),
             "states": states,
         }
-        path = os.path.join(_config.current().book_dir(), STATE_MANIFEST)
-        _fsutil.write_text(path, json.dumps(manifest, ensure_ascii=False, indent=1) + "\n")
+        payload = json.dumps(manifest, ensure_ascii=False, indent=1) + "\n"
+        try:
+            with open(path, encoding="utf-8") as handle:
+                current = handle.read()
+        except OSError:
+            current = None
+        if current != payload:
+            _fsutil.write_text(path, payload)
         print(f"manifest → {_config.manuscript_rel(path)}")
     unknown = [item for item in states.get("unknown", [])]
     return 1 if unknown else 0

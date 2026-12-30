@@ -8,7 +8,7 @@ dependency table are all rendered from the chapter's own facts.
 
 from __future__ import annotations
 
-from ingest import chapter_sections, design_sections, reference_brief, source_model
+from ingest import chapter_sections, reference_brief, source_model
 
 
 def reading_sections(
@@ -47,16 +47,21 @@ def reading_sections(
     else:
         last_pkg = pkgs_sorted[-1][0] if pkgs_sorted else top_pkg
         last_lines = pkgs_sorted[-1][1].get("lines", 0) if pkgs_sorted else 0
+    api_count = source_model.public_api_count(big)
     if internal:
         internal_head = next(iter(internal))
         step2 = (
-            f"2. 再读 `{big['name']}` 的 {source_model.public_api_count(big)} 个公开入口，"
+            f"2. 再读 `{big['name']}` 的 {api_count} 个公开入口，"
             f"确认它调用项目内包 `{internal_head}` 的入口与返回边界。"
+            if api_count
+            else f"2. 再读 `{big['name']}` 的内部实现，确认它调用项目内包 `{internal_head}` 的字段与边界。"
         )
     else:
         step2 = (
-            f"2. 再读 `{big['name']}` 的 {source_model.public_api_count(big)} 个公开入口，"
+            f"2. 再读 `{big['name']}` 的 {api_count} 个公开入口，"
             "确认它的参数约束、返回值与项目内/外部依赖边界（依赖明细见依赖方向一节）。"
+            if api_count
+            else f"2. 再读 `{big['name']}` 的内部实现，确认字段职责、参数约束与项目内/外部依赖边界。"
         )
     steps = [
         f"1. 先读 `{first_pkg}` 的包入口说明与 `{big['name']}`，建立第{cn}章的职责边界。",
@@ -87,23 +92,32 @@ def reading_sections(
     if cross_num and cross_name:
         L += [f"第{cn}章跨章衔接详见第{cross_num}章《{cross_name}》。", ""]
 
-    if note := design_sections.shared_dependency_note(cn, ctx):
-        lines = [f"## {cn}.{deps_no} 依赖方向", "", note, ""]
+    if ctx.get("_shared_deps") is not None:
+        shared = ctx.get("_shared_deps")
+        lines = [
+            f"## {cn}.{deps_no} 依赖方向",
+            "",
+            f"第{cn}章覆盖包的包级依赖清单与第{shared}章一致；第{cn}章涉及的包依赖如下：",
+            "",
+        ]
         bullets = 0
         for pkg, info in pkgs_sorted:
-            internal_deps = chapter_sections.internal_dependencies(info)
-            external_deps = chapter_sections.external_dependencies(info)
+            packages = ctx.get("packages") or {}
+            internal_deps = chapter_sections.internal_dependencies(info, packages)
+            external_deps = chapter_sections.external_dependencies(info, packages)
             if not internal_deps and not external_deps:
                 continue
             internal_text = "、".join(f"`{d}`" for d in list(internal_deps)[:4]) or "无"
             external_text = "、".join(f"`{d}`" for d in list(external_deps)[:6]) or "无"
             lines.append(
-                f"- `{pkg}`：项目内出边 {len(internal_deps)} 条（{internal_text}）；"
+                f"- 第{cn}章 `{pkg}`：项目内出边 {len(internal_deps)} 条（{internal_text}）；"
                 f"外部导入 {len(external_deps)} 条（{external_text}…）。"
             )
             bullets += 1
         if not bullets:
-            lines.append("本章包在本章切片内未记录项目内或外部依赖导入；依赖计数与第1章口径一致。")
+            lines.append(
+                f"第{cn}章包在本章切片内未记录项目内或外部依赖导入；依赖计数与第{shared}章口径一致。"
+            )
         lines.append("")
         return [*L, *lines], deps_no + 1
     dep_rows = []

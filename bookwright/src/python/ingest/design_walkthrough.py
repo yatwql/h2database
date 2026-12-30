@@ -739,7 +739,7 @@ def _delegation_paragraph(
             f"`{item['name']}`（`{item['decl']}`）语义为 “{item['summary']}”"
             for item in observations
         )
-        sections.append(f"只读观测 {len(observations)} 个：{entries}")
+        sections.append(f"共 {len(observations)} 项：{entries}")
     label = (
         "委托入口与只读观测"
         if delegates and observations

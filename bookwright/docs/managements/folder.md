@@ -214,6 +214,7 @@ bookwright/docs/managements/        # 管理文档；总索引在 bookwright/REA
 | --- | --- |
 | `chapter_facts.py` | 每章单元事实名录：统一读取 `chapter_units`/`key_classes`，按类型/函数/常量分组并供序言、类型表、分类计数、导读、数据模型、索引与术语表共用。 |
 | `chapter_body_tail.py` | `chapter_body` 拆出的深读与本章小结/Tail 小节构造器。 |
+| `chapter_model.py` | 每章唯一事实模型：由 `chapter_facts`/`api_surface`/路径统计导出单元、文件公开入口、路径与主单元，供渲染与门禁共用。 |
 | `chapter_map.py` | `chapter_body` 拆出的模块版图与核心类型两个表格式附录：包表（行数封顶与尾部一行）、按包类型/函数/常量分表与规模排序。 |
 | `chapter_reading.py` | `chapter_body` 拆出的阅读路径与依赖方向附录：阅读步骤、跨章指引、共享依赖提示与项目内/外部依赖表。 |
 | `design_bullets.py` | `design_sections` 的流程、权衡与风险要点列表，确定性装配且只读章节证据。 |
@@ -294,6 +295,7 @@ bookwright/docs/managements/        # 管理文档；总索引在 bookwright/REA
 | `__init__.py` | Shared infrastructure for the books toolchain. |
 | `svgfigures.py` | 图的第二个渲染器：把 ASCII 图渲染成自足的 SVG 文本（一行一个 `<text>` 运行，CJK 记两格）。 |
 | `_paths.py` | `[paths]` 的解析与越界判定（书根内或树内），`PathPlan` 由 `Config` 继承。 |
+| `consistency_checks.py` | 章节结构一致性辅助判据：模板字段槽位错配、Markdown 表格列数不齐。 |
 | `_path_counts.py` | 章节路径计数单一来源：按选中文件统计记录数、可解析数，供 outline、章节散文与一致性门禁共用。 |
 | `figurekit.py` | 确定性图示文本：由测量值画出 ASCII 框线与节点，可 diff、可门禁。 |
 | `boxgraph.py` | 把图读成盒子而不是读取角字符：位置、宽度与包含关系都在这一层。 |

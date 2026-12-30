@@ -372,14 +372,15 @@ def api_section(
             *[f"- {label} — {coord}" for _pkg, label, coord, _purpose_text in start],
         ]
     elif rows:
+        start = rows[: min(6, max(1, max_rows))]
         api_lines = [
             tpl(
                 "api_intro",
-                "下表把公开入口与源码位置对应起来，共 {rows} 条坐标。",
-                **{**facts, "rows": len(rows)},
+                "本章关键入口与源码位置共 {rows} 条坐标；下面先列 {start} 项作为阅读起点，完整清单见 {coords_ref}。",
+                **{**facts, "rows": len(rows), "start": len(start), "coords_ref": coords_ref},
             ),
             "",
-            *table(["入口", "源码坐标"], rows[:max_rows]),
+            *[f"- {label} — {coord}" for label, coord, _purpose in start],
         ]
     else:
         api_lines = ["本章没有可列出的公开入口坐标。"]

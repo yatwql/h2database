@@ -6,7 +6,7 @@ from __future__ import annotations
 import os
 from collections.abc import Mapping
 
-from ingest import chapter_facts, source_model
+from ingest import chapter_model, source_model
 from lib._lazy import config as _config
 
 EXTERNAL_DEP_GROUP = "章外依赖"
@@ -52,65 +52,8 @@ def _file_label(value: object) -> str:
 
 
 def internal_groups(info: Mapping) -> list[dict]:
-    """Single-package files from file_lines (or unit files) with their core units."""
-    units = [
-        dict(unit)
-        for unit in chapter_facts.unit_rows(info)
-        if isinstance(unit, Mapping) and str(unit.get("name") or "")
-    ]
-    surface = list(info.get("api_surface") or []) if isinstance(info, Mapping) else []
-    raw_lines = info.get("file_lines") if isinstance(info, Mapping) else None
-    file_lines = raw_lines if isinstance(raw_lines, Mapping) else {}
-    files: dict[str, dict] = {}
-    for rel, value in file_lines.items():
-        path = _file_rel(rel)
-        label = _file_label(path)
-        if not label:
-            continue
-        record = files.setdefault(label, {"label": label, "rel": path, "lines": 0, "members": []})
-        record["lines"] = max(record["lines"], _int(value))
-        if not record.get("rel"):
-            record["rel"] = path
-    for unit in units:
-        rel = _file_rel(unit.get("rel") or unit.get("file"))
-        label = _file_label(rel) if rel else str(unit.get("name") or "")
-        record = files.setdefault(label, {"label": label, "rel": rel, "lines": 0, "members": []})
-        record["members"].append(unit)
-        if rel and not record.get("rel"):
-            record["rel"] = rel
-
-    def size(record: Mapping) -> int:
-        return _int(record.get("lines")) or sum(
-            _int(unit.get("lines")) for unit in record.get("members") or []
-        )
-
-    ordered = sorted(files.values(), key=lambda item: (-size(item), item["label"]))
-    return [
-        {
-            "label": record["label"],
-            "rel": record.get("rel") or record["label"],
-            "lines": size(record),
-            "summary": (
-                f"{len(record['members'])} 个单元 · {size(record):,} 行 · "
-                f"公开入口 {sum(1 for row in surface if isinstance(row, Mapping) and _file_label(row.get('rel')) == record['label']) if surface else sum(source_model.public_api_count(dict(unit)) for unit in record['members'])} 个"
-                if record["members"]
-                else (f"{size(record):,} 行" if size(record) else "")
-            ),
-            "items": [
-                {
-                    "name": str(unit.get("name") or ""),
-                    "detail": (
-                        f"{_KIND_LABELS.get(source_model.unit_kind(dict(unit)), '单元')} · "
-                        f"{_int(unit.get('lines')):,} 行 · "
-                        f"{source_model.public_api_count(dict(unit))} 公开入口"
-                    ),
-                }
-                for unit in record["members"][:6]
-            ],
-        }
-        for record in ordered
-    ]
-
+    """Single-package files with canonical unit and public-entry counts."""
+    return chapter_model.internal_groups(info)
 
 def _tpl(key: str, fallback: str, **facts: str) -> str:
     """Diagram title/caption pattern from templates.toml, or the built-in fallback."""

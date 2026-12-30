@@ -584,7 +584,7 @@ def incremental_core_entry_note(entry: str, chapter: int) -> str:
     """Pointer for a core entry whose step chain is already told elsewhere."""
     return (
         f"核心入口 `{entry}` 的步骤链与条件分支已在 {_facts_ref(chapter)} 展开"
-        f"（如图 {chapter}-3 所示）；本节只保留单元级增量。"
+        "（见本章调用路径表）；本节只保留单元级增量。"
     )
 
 
@@ -613,7 +613,7 @@ def _mechanism_flow_paragraph(
         sentences.append(checks.rstrip("。"))
     pointer = (
         f"主干步序与条件分支已在 {_facts_ref(chapter)} 按源码顺序列出"
-        f"（如图 {chapter}-3 所示），本节只补顺序因果"
+        "（见本章调用路径表），本节只补顺序因果"
     )
     sentences.append(pointer if checks else f"机制 `{entry}`（`{anchor}`）{pointer}")
     order = design_causal.commit_order_reason(item)

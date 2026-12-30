@@ -404,11 +404,13 @@ def _consumer_contract(consumers: Sequence[Mapping], short: str) -> str:
             entry = str(consumer.get("entry") or consumer.get("symbol") or "")
             cond_text = ""
             if condition:
-                cond_text = f"条件 `{condition}`" + (f"（`{cond_anchor}`）" if cond_anchor else "") + " 成立时"
+                cond_text = (
+                    f"条件 `{condition}`"
+                    + (f"（`{cond_anchor}`）" if cond_anchor else "")
+                    + " 成立时"
+                )
             tail = (
-                f"有错时 panic 终止提交（`{panic_anchor}`）"
-                if panic_anchor
-                else "有错时终止提交"
+                f"有错时 panic 终止提交（`{panic_anchor}`）" if panic_anchor else "有错时终止提交"
             )
             note_text = f"；注释写明「{note}」" if note else ""
             return (

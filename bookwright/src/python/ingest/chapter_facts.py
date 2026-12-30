@@ -28,6 +28,8 @@ def unit_rows(info: Mapping | None) -> list[dict]:
     rows = info.get("chapter_units")
     if not isinstance(rows, list):
         rows = info.get("key_classes")
+    if not isinstance(rows, list):
+        rows = info.get("classes")
     out: list[dict] = []
     seen: set[str] = set()
     for row in rows or []:

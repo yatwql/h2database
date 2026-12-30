@@ -444,6 +444,8 @@ def _data_models(packages: Mapping[str, Mapping]) -> list[dict]:
         if not isinstance(info, Mapping):
             continue
         for unit in chapter_facts.substantive_rows(info):
+            if source_model.unit_kind(unit) not in ("type", "unknown"):
+                continue
             evidence = source_model.evidence_for_unit(unit, package=str(package))
             fields = [dict(row) for row in (evidence.get("fields") or []) if row.get("name")]
             if not fields:

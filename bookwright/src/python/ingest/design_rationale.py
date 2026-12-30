@@ -1,10 +1,8 @@
 #!/usr/bin/env python3
 """Causal sentences for deterministic mechanism and design narratives.
 
-Every sentence is derived from a fact already recorded in a mechanism dossier: the
-recovery calls in a failure branch, or an invariant attached to the same source files.
-The goal is to say why a step exists and what it protects, never to invent a reason the
-source does not show.
+Every sentence is derived from a dossier fact: recovery calls in a failure branch or
+an invariant attached to the same files; never invent a reason the source does not show.
 """
 
 from __future__ import annotations
@@ -17,27 +15,14 @@ from ingest.design_choice import (
     _design_choice_paragraph,
     _early_branch_details,
     _has_cleanup_call,
+    _is_undo_call,
     _returns_error_value,
+    _states_precondition,
     lock_release_motivation,
 )
 from ingest.design_lifecycle import close_lifecycle_notes, lifecycle_and_read_path_notes
 from ingest.languages import _syntax
 from lib import _mdutil
-
-UNDO_CALL_RE = re.compile(r"(?:^|[._])(?:rollback|restore|revert|undo)", re.IGNORECASE)
-PRECONDITION_RE = re.compile(
-    r"(?:\b(?:before|prior to|prerequisite|requires?|required|only if|only when|unless|"
-    r"must first|in order to)\b|之前|以前|前提|仅在|除非|需要先|先.{0,8}再)",
-    re.IGNORECASE,
-)
-
-
-def _is_undo_call(name: str) -> bool:
-    return bool(UNDO_CALL_RE.search(str(name or "")))
-
-
-def _states_precondition(text: str) -> bool:
-    return bool(PRECONDITION_RE.search(str(text or "")))
 
 
 def _analysis(item: Mapping) -> dict:
@@ -330,11 +315,7 @@ def tradeoff_motivation(item: Mapping) -> str:
         and not str(row.get("text") or "").lstrip().lower().startswith("panic")
         and int(row.get("line") or 0) < first_change
     ]
-    recovery = [
-        row
-        for row in errors
-        if row.get("recovery") and _returns_error_value(row)
-    ]
+    recovery = [row for row in errors if row.get("recovery") and _returns_error_value(row)]
     if not any(_has_cleanup_call(row) for row in recovery):
         recovery = []
     panics = [
@@ -368,7 +349,7 @@ def tradeoff_motivation(item: Mapping) -> str:
                 str(row.get("condition_anchor") or row.get("anchor") or "") for row in early
             )
         choice_bits.append("，".join(parts) + "，把校验放在首个状态写入之前，避免先改状态再失败")
-    elif conditions:
+    elif conditions and changes:
         first = conditions[0]
         first_main_line = min(
             (int(row.get("line") or 0) for row in main if row.get("call")),
@@ -411,7 +392,7 @@ def tradeoff_motivation(item: Mapping) -> str:
             f"另有 {len(panics)} 处以 panic 终止流程（{where or 'panic 坐标'}）{tail}"
         )
         coordinates.extend(str(row.get("anchor") or "") for row in panics)
-    if main and not choice_bits:
+    if main and not choice_bits and (changes or recovery):
         last = main[-1]
         where = f"（{last['anchor']}）" if last.get("anchor") else ""
         choice_bits.append(f"主干以 `{last.get('call')}`{where} 收束，把收束步骤放在所有写入之后")
@@ -435,9 +416,20 @@ def tradeoff_motivation(item: Mapping) -> str:
         invariant = "panic 直接终止提交流程"
         consequence = "若继续执行，可能基于不一致状态落盘"
     else:
-        problem = "主干收束步骤必须位于所有状态写入之后"
-        invariant = "收束调用位于所有写入之后"
-        consequence = "若提前执行收束调用，写入尚未完成即被释放"
+        boundary = any("作为进入主干前的边界检查" in bit for bit in choice_bits)
+        problem = (
+            "入口条件决定调用是否进入主干写入或收束流程"
+            if boundary
+            else "主干收束步骤必须位于所有状态写入之后"
+        )
+        invariant = (
+            "边界条件先于主干写入判断，不满足时提前返回" if boundary else "收束调用位于所有写入之后"
+        )
+        consequence = (
+            "若缺少边界判断，不满足条件的调用会继续写入或收束"
+            if boundary
+            else "若提前执行收束调用，写入尚未完成即被释放"
+        )
     return _design_choice_paragraph(
         lead=f"`{entry}` ",
         problem=problem,
@@ -694,14 +686,18 @@ def assertion_field_motivation(evidence: Mapping) -> str:
                 fields.append((str(field["name"]), str(field.get("anchor") or "")))
     unique_fields = list(dict.fromkeys(fields))
     sentences: list[str] = []
+    used_rows: set[tuple] = set()
     for name, _anchor in unique_fields:
         if len(name) < 3:
             continue
-        matched = [
-            row
-            for row in asserts
-            if re.search(rf"\b{re.escape(name)}\b", str(row.get("reason") or ""))
-        ]
+        matched = []
+        for row in asserts:
+            key = (str(row.get("rel") or ""), row.get("line"), str(row.get("reason") or ""))
+            if key in used_rows:
+                continue
+            if re.search(rf"\b{re.escape(name)}\b", str(row.get("reason") or "")):
+                matched.append(row)
+                used_rows.add(key)
         if not matched:
             continue
         anchors = []
@@ -715,9 +711,11 @@ def assertion_field_motivation(evidence: Mapping) -> str:
             reason = " ".join(str(row.get("reason") or "").split())
             if reason:
                 examples.append(f"`{coord}`「{reason}」" if coord else f"「{reason}」")
+        more = " 等" if len(matched) > len(examples[:3]) else ""
         sentences.append(
             f"失败入口的 {len(matched)} 条断言围绕字段 `{name}`："
             + "、".join(examples[:3])
+            + more
             + "，在调用入口处直接以断言拒绝。"
         )
     return "".join(sentences)
