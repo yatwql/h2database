@@ -144,9 +144,19 @@ def build_chapter_model(
         for unit in chapter_facts.substantive_rows(info)
     ]
     if candidates:
+        named = [
+            item
+            for item in candidates
+            if str(item[1].get("name") or "")
+            and str(item[1].get("name") or "") in str(title or "")
+        ]
         package, unit = max(
-            candidates,
-            key=lambda item: (int(item[1].get("lines") or 0), str(item[1].get("name") or "")),
+            named or candidates,
+            key=lambda item: (
+                (len(str(item[1].get("name") or "")) if named else 0),
+                int(item[1].get("lines") or 0),
+                str(item[1].get("name") or ""),
+            ),
         )
         main = {
             "package": package,

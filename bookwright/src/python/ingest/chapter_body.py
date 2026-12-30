@@ -316,7 +316,7 @@ def _sections(
     """
     pkgs_sorted = _ranked_packages(packages)
     total_lines = sum(p["lines"] for p in packages.values()) or 1
-    ctx = _chapter_context(cn, packages, pkgs_sorted, total_lines, invariant_words, source_name)
+    ctx = _chapter_context(cn, packages, pkgs_sorted, total_lines, invariant_words, source_name, title)
     if outline_path_count is not None:
         ctx["outline_path_count"] = outline_path_count
     if outline_path_parsed is not None:
@@ -492,6 +492,7 @@ def _chapter_context(
     total_lines: int,
     invariant_words: tuple[str, ...] = (),
     source_name: str = "",
+    title: str = "",
 ) -> dict:
     """The facts every section of this chapter body quotes."""
     top_pkg, top_info = (
@@ -501,7 +502,16 @@ def _chapter_context(
     )
     second_pkg, second_info = pkgs_sorted[1] if len(pkgs_sorted) > 1 else (top_pkg, top_info)
     big_units = chapter_facts.substantive_rows(top_info)
-    big = big_units[0] if big_units else {"name": "", "lines": 0, "public_methods": 0, "api": []}
+    named = [
+        unit
+        for unit in big_units
+        if str(unit.get("name") or "") and str(unit.get("name") or "") in str(title or "")
+    ]
+    big = (
+        max(named, key=lambda unit: (len(str(unit.get("name") or "")), int(unit.get("lines") or 0)))
+        if named
+        else (big_units[0] if big_units else {"name": "", "lines": 0, "public_methods": 0, "api": []})
+    )
     internal_deps = internal_dependencies(top_info)
     dep_head = next(iter(internal_deps), "—")
     dep_is_internal = bool(internal_deps)
