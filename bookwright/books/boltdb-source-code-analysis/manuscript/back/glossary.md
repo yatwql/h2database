@@ -211,7 +211,7 @@
 
 - **InfoCommand.Usage**：`InfoCommand.Usage` 是 `InfoCommand` 的公开入口，定义于 `cmd/bolt/main.go:281`；职责：Usage returns the help message（第6章 §6.8）。（第6章）
 
-- **inode**：第5章涉及的类型 `inode`，定义于 `node.go:597`，实现行 6 行（不含注释与空行）；源码注释：inode represents an internal node inside of a node。（第2章、第5章）
+- **inode**：第5章涉及的类型 `inode`，定义于 `node.go:597`，实现行 6 行（不含注释与空行）；源码注释：inode represents an internal node inside of a node。（第2章、第4章、第5章）
 
 - **inodes**：第5章涉及的类型 `inodes`，定义于 `node.go:604`，实现行 1 行（不含注释与空行）；源码未附注释，按声明为类型，1 行、0 个公开入口。（第4章、第5章）
 
@@ -249,7 +249,7 @@
 
 ## O
 
-- **Open**：第1章涉及的函数 `Open`，定义于 `db.go:150`，实现行 92 行（不含注释与空行），公开入口 1 个（如 `Open`）；源码注释：Open creates and opens a database at the given path。（第1章）
+- **Open**：第1章涉及的函数 `Open`，定义于 `db.go:150`，实现行 92 行（不含注释与空行），公开入口 1 个（如 `Open`）；源码注释：Open creates and opens a database at the given path。（第1章、第6章）
 
 - **Options**：第1章涉及的类型 `Options`，定义于 `db.go:895`，实现行 26 行（不含注释与空行）；源码注释：Options represents the options that can be set when opening a database。（第1章）
 
@@ -278,6 +278,8 @@
 - **PageError**：第6章涉及的类型 `PageError`，定义于 `cmd/bolt/main.go:1335`，实现行 7 行（不含注释与空行），公开入口 1 个（如 `Error`）；源码未附注释，按声明为类型，7 行、1 个公开入口，对外入口包括 `Error`。（第6章）
 
 - **PageError.Error**：`PageError.Error` 是 `PageError` 的公开入口，定义于 `cmd/bolt/main.go:1340`（第6章 §6.8）。（第6章）
+
+- **PageHeaderSize**：第6章涉及的常量 `PageHeaderSize`，定义于 `cmd/bolt/main.go:60`，实现行 1 行（不含注释与空行）；源码注释：PageHeaderSize represents the size of the bolt.page header。（第6章）
 
 - **PageInfo**：第5章涉及的类型 `PageInfo`，定义于 `page.go:130`，实现行 6 行（不含注释与空行）；源码注释：PageInfo represents human readable information about a page。（第3章、第5章）
 

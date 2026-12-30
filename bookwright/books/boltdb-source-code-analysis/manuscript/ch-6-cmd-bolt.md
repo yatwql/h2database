@@ -12,7 +12,7 @@
 先从 `cmd/bolt` 的 `PageCommand` 入口看起：
 
 ```go
-// cmd/bolt/main.go:433-445
+// cmd/bolt/main.go:433-460
 func (cmd *PageCommand) Run(args ...string) error {
 	// Parse flags.
 	fs := flag.NewFlagSet("", flag.ContinueOnError)
@@ -26,7 +26,22 @@ func (cmd *PageCommand) Run(args ...string) error {
 
 	// Require database path and page id.
 	path := fs.Arg(0)
-// ... 省略：其余 57 行未展示（完整块 cmd/bolt/main.go:433-502）
+	if path == "" {
+		return ErrPathRequired
+	} else if _, err := os.Stat(path); os.IsNotExist(err) {
+		return ErrFileNotFound
+	}
+
+	// Read page ids.
+	pageIDs, err := atois(fs.Args()[1:])
+	if err != nil {
+		return err
+	} else if len(pageIDs) == 0 {
+		return ErrPageIDRequired
+	}
+
+	// Open database file handler.
+// ... 省略：其余 42 行未展示（完整块 cmd/bolt/main.go:433-502）
 ```
 
 ## 6.1 机制总览
@@ -258,6 +273,32 @@ type BenchCommand struct {
 }
 ```
 
+**`cmd/bolt/main.go:417-421`**
+
+```go
+// cmd/bolt/main.go:417-421
+type PageCommand struct {
+	Stdin  io.Reader
+	Stdout io.Writer
+	Stderr io.Writer
+}
+```
+
+**`cmd/bolt/main.go:1538-1546`**
+
+```go
+// cmd/bolt/main.go:1538-1546
+type CompactCommand struct {
+	Stdin  io.Reader
+	Stdout io.Writer
+	Stderr io.Writer
+
+	SrcPath   string
+	DstPath   string
+	TxMaxSize int64
+}
+```
+
 ## 6.3 关键流程与协作机制
 
 第6章先按机制档案说明组件做什么、数据与控制如何流动、状态在哪里收束，再以 8 条代表性生产调用路径和不变量/失败坐标为据。
@@ -318,11 +359,33 @@ type BenchCommand struct {
 
 ### 6.3.3 源码摘录
 
-**`cmd/bolt/main.go:417-421`**
+**`cmd/bolt/main.go:748-752`**
 
 ```go
-// cmd/bolt/main.go:417-421
-type PageCommand struct {
+// cmd/bolt/main.go:748-752
+type StatsCommand struct {
+	Stdin  io.Reader
+	Stdout io.Writer
+	Stderr io.Writer
+}
+```
+
+**`cmd/bolt/main.go:290-294`**
+
+```go
+// cmd/bolt/main.go:290-294
+type DumpCommand struct {
+	Stdin  io.Reader
+	Stdout io.Writer
+	Stderr io.Writer
+}
+```
+
+**`cmd/bolt/main.go:654-658`**
+
+```go
+// cmd/bolt/main.go:654-658
+type PagesCommand struct {
 	Stdin  io.Reader
 	Stdout io.Writer
 	Stderr io.Writer
@@ -331,10 +394,10 @@ type PageCommand struct {
 
 ### 6.3.4 机制源码摘录
 
-**`Run（cmd/bolt/main.go:1558-1573）`**
+**`Run（cmd/bolt/main.go:1558-1585）`**
 
 ```go
-// cmd/bolt/main.go:1558-1573
+// cmd/bolt/main.go:1558-1585
 func (cmd *CompactCommand) Run(args ...string) (err error) {
 	// Parse flags.
 	fs := flag.NewFlagSet("", flag.ContinueOnError)
@@ -351,7 +414,51 @@ func (cmd *CompactCommand) Run(args ...string) (err error) {
 	}
 
 	// Require database paths.
-// ... 省略：其余 44 行未展示（完整块 cmd/bolt/main.go:1558-1617）
+	cmd.SrcPath = fs.Arg(0)
+	if cmd.SrcPath == "" {
+		return ErrPathRequired
+	}
+
+	// Ensure source file exists.
+	fi, err := os.Stat(cmd.SrcPath)
+	if os.IsNotExist(err) {
+		return ErrFileNotFound
+	} else if err != nil {
+		return err
+	}
+// ... 省略：其余 32 行未展示（完整块 cmd/bolt/main.go:1558-1617）
+```
+
+**`main（cmd/bolt/main.go:62-70）`**
+
+```go
+// cmd/bolt/main.go:62-70
+func main() {
+	m := NewMain()
+	if err := m.Run(os.Args[1:]...); err == ErrUsage {
+		os.Exit(2)
+	} else if err != nil {
+		fmt.Println(err.Error())
+		os.Exit(1)
+	}
+}
+```
+
+**`isPrintable（cmd/bolt/main.go:1345-1355）`**
+
+```go
+// cmd/bolt/main.go:1345-1355
+func isPrintable(s string) bool {
+	if !utf8.ValidString(s) {
+		return false
+	}
+	for _, ch := range s {
+		if !unicode.IsPrint(ch) {
+			return false
+		}
+	}
+	return true
+}
 ```
 
 ## 6.4 经典设计与权衡
@@ -394,34 +501,56 @@ This is not transactionally safe。
 
 ### 6.4.3 源码摘录
 
-**`cmd/bolt/main.go:1538-1546`**
+**`ReadPageSize（cmd/bolt/main.go:1399-1416）`**
 
 ```go
-// cmd/bolt/main.go:1538-1546
-type CompactCommand struct {
-	Stdin  io.Reader
-	Stdout io.Writer
-	Stderr io.Writer
+// cmd/bolt/main.go:1399-1416
+func ReadPageSize(path string) (int, error) {
+	// Open database file.
+	f, err := os.Open(path)
+	if err != nil {
+		return 0, err
+	}
+	defer f.Close()
 
-	SrcPath   string
-	DstPath   string
-	TxMaxSize int64
+	// Read 4KB chunk.
+	buf := make([]byte, 4096)
+	if _, err := io.ReadFull(f, buf); err != nil {
+		return 0, err
+	}
+
+	// Read page size from metadata.
+	m := (*meta)(unsafe.Pointer(&buf[PageHeaderSize]))
+	return int(m.pageSize), nil
 }
 ```
 
-### 6.4.4 机制源码摘录
-
-**`main（cmd/bolt/main.go:62-70）`**
+**`atois（cmd/bolt/main.go:1419-1429）`**
 
 ```go
-// cmd/bolt/main.go:62-70
-func main() {
-	m := NewMain()
-	if err := m.Run(os.Args[1:]...); err == ErrUsage {
-		os.Exit(2)
-	} else if err != nil {
-		fmt.Println(err.Error())
-		os.Exit(1)
+// cmd/bolt/main.go:1419-1429
+func atois(strs []string) ([]int, error) {
+	var a []int
+	for _, str := range strs {
+		i, err := strconv.Atoi(str)
+		if err != nil {
+			return nil, err
+		}
+		a = append(a, i)
+	}
+	return a, nil
+}
+```
+
+**`NewMain（cmd/bolt/main.go:80-86）`**
+
+```go
+// cmd/bolt/main.go:80-86
+func NewMain() *Main {
+	return &Main{
+		Stdin:  os.Stdin,
+		Stdout: os.Stdout,
+		Stderr: os.Stderr,
 	}
 }
 ```
@@ -652,11 +781,33 @@ Usage returns the help message.；返回 `string`。
 
 ### 6.5.3 源码摘录
 
-**`cmd/bolt/main.go:748-752`**
+**`cmd/bolt/main.go:146-150`**
 
 ```go
-// cmd/bolt/main.go:748-752
-type StatsCommand struct {
+// cmd/bolt/main.go:146-150
+type CheckCommand struct {
+	Stdin  io.Reader
+	Stdout io.Writer
+	Stderr io.Writer
+}
+```
+
+**`cmd/bolt/main.go:73-77`**
+
+```go
+// cmd/bolt/main.go:73-77
+type Main struct {
+	Stdin  io.Reader
+	Stdout io.Writer
+	Stderr io.Writer
+}
+```
+
+**`cmd/bolt/main.go:231-235`**
+
+```go
+// cmd/bolt/main.go:231-235
+type InfoCommand struct {
 	Stdin  io.Reader
 	Stdout io.Writer
 	Stderr io.Writer

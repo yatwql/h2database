@@ -227,6 +227,44 @@ type Bucket struct {
 }
 ```
 
+**`bucket.go:730-751`**
+
+```go
+// bucket.go:730-751
+type BucketStats struct {
+	// Page count statistics.
+	BranchPageN     int // number of logical branch pages
+	BranchOverflowN int // number of physical branch overflow pages
+	LeafPageN       int // number of logical leaf pages
+	LeafOverflowN   int // number of physical leaf overflow pages
+
+	// Tree statistics.
+	KeyN  int // number of keys/value pairs
+	Depth int // number of levels in B+tree
+
+	// Page size utilization.
+	BranchAlloc int // bytes allocated for physical branch pages
+	BranchInuse int // bytes actually used for branch data
+	LeafAlloc   int // bytes allocated for physical leaf pages
+	LeafInuse   int // bytes actually used for leaf data
+
+	// Bucket statistics
+	BucketN           int // total number of buckets including the top bucket
+	InlineBucketN     int // total number on inlined buckets
+	InlineBucketInuse int // bytes used for inlined buckets (also accounted for in LeafInuse)
+}
+```
+
+**`bucket.go:56-59`**
+
+```go
+// bucket.go:56-59
+type bucket struct {
+	root     pgid   // page id of the bucket's root-level page
+	sequence uint64 // monotonically incrementing, used by NextSequence()
+}
+```
+
 ## 2.3 关键流程与协作机制
 
 第2章先按机制档案说明组件做什么、数据与控制如何流动、状态在哪里收束，再以 8 条代表性生产调用路径和不变量/失败坐标为据。
@@ -288,31 +326,6 @@ type Bucket struct {
 
 ### 2.3.3 源码摘录
 
-**`bucket.go:730-745`**
-
-```go
-// bucket.go:730-745
-type BucketStats struct {
-	// Page count statistics.
-	BranchPageN     int // number of logical branch pages
-	BranchOverflowN int // number of physical branch overflow pages
-	LeafPageN       int // number of logical leaf pages
-	LeafOverflowN   int // number of physical leaf overflow pages
-
-	// Tree statistics.
-	KeyN  int // number of keys/value pairs
-	Depth int // number of levels in B+tree
-
-	// Page size utilization.
-	BranchAlloc int // bytes allocated for physical branch pages
-	BranchInuse int // bytes actually used for branch data
-	LeafAlloc   int // bytes allocated for physical leaf pages
-	LeafInuse   int // bytes actually used for leaf data
-// ... 省略：其余 6 行未展示（完整块 bucket.go:730-751）
-```
-
-### 2.3.4 机制源码摘录
-
 **`Stats（bucket.go:398-404）`**
 
 ```go
@@ -327,6 +340,51 @@ func (b *Bucket) Stats() BucketStats {
 // ... 省略：其余 73 行未展示（完整块 bucket.go:398-477）
 ```
 
+**`inlineable（bucket.go:586-608）`**
+
+```go
+// bucket.go:586-608
+func (b *Bucket) inlineable() bool {
+	var n = b.rootNode
+
+	// Bucket must only contain a single leaf node.
+	if n == nil || !n.isLeaf {
+		return false
+	}
+
+	// Bucket is not inlineable if it contains subbuckets or if it goes beyond
+	// our threshold for inline bucket size.
+	var size = pageHeaderSize
+	for _, inode := range n.inodes {
+		size += leafPageElementSize + len(inode.key) + len(inode.value)
+
+		if inode.flags&bucketLeafFlag != 0 {
+			return false
+		} else if size > b.maxInlineBucketSize() {
+			return false
+		}
+	}
+
+	return true
+}
+```
+
+**`Bucket.Cursor（bucket.go:89-98）`**
+
+```go
+// bucket.go:89-98
+func (b *Bucket) Cursor() *Cursor {
+	// Update transaction statistics.
+	b.tx.stats.CursorCount++
+
+	// Allocate and return a cursor.
+	return &Cursor{
+		bucket: b,
+		stack:  make([]elemRef, 0),
+	}
+}
+```
+
 ## 2.4 经典设计与权衡
 
 第2章围绕 3 个核心单元归纳机制链背后的经典设计选择、约束、代价与适用边界；依赖计数见“依赖方向”一节。
@@ -337,8 +395,8 @@ func (b *Bucket) Stats() BucketStats {
 
 本章的经典设计取舍围绕 `Bucket`、`BucketStats`、`bucket` 展开。依据来自源码注释与失败分支。
 
-`Stats` 要解决的是入口条件决定调用是否进入主干写入或收束流程。做法是把条件 `b.root == 0`（bucket.go:402）作为进入主干前的边界检查；必须满足的不变量是边界条件先于主干写入判断，不满足时提前返回。
-否则缺少边界判断，不满足条件的调用会继续写入或收束。坐标：`bucket.go:402`。
+`Stats` 要解决的是入口边界条件决定调用是否进入主干写入或收束流程。做法是把条件 `b.root == 0`（bucket.go:402）作为进入主干前的边界检查；必须满足的不变量是边界条件先于主干写入判断，命中时直接返回、
+不进入主路径。否则缺少边界判断，本应提前返回的调用会继续写入或收束。坐标：`bucket.go:402`。
 
 失败入口的 1 条断言围绕字段 `nodes`：`bucket.go:644`「nodes map expected」。在调用入口处直接以断言拒绝。
 
@@ -371,31 +429,42 @@ func (b *Bucket) Stats() BucketStats {
 
 ### 2.4.3 源码摘录
 
-**`bucket.go:56-59`**
+**`Bucket.Writable（bucket.go:82-84）`**
 
 ```go
-// bucket.go:56-59
-type bucket struct {
-	root     pgid   // page id of the bucket's root-level page
-	sequence uint64 // monotonically incrementing, used by NextSequence()
+// bucket.go:82-84
+func (b *Bucket) Writable() bool {
+	return b.tx.writable
 }
 ```
 
-### 2.4.4 机制源码摘录
-
-**`Bucket.Cursor（bucket.go:89-98）`**
+**`Bucket.maxInlineBucketSize（bucket.go:611-613）`**
 
 ```go
-// bucket.go:89-98
-func (b *Bucket) Cursor() *Cursor {
-	// Update transaction statistics.
-	b.tx.stats.CursorCount++
+// bucket.go:611-613
+func (b *Bucket) maxInlineBucketSize() int {
+	return b.tx.db.pageSize / 4
+}
+```
 
-	// Allocate and return a cursor.
-	return &Cursor{
-		bucket: b,
-		stack:  make([]elemRef, 0),
-	}
+**`Bucket.write（bucket.go:616-630）`**
+
+```go
+// bucket.go:616-630
+func (b *Bucket) write() []byte {
+	// Allocate the appropriate size.
+	var n = b.rootNode
+	var value = make([]byte, bucketHeaderSize+n.size())
+
+	// Write a bucket header.
+	var bucket = (*bucket)(unsafe.Pointer(&value[0]))
+	*bucket = *b.bucket
+
+	// Convert byte slice to a fake page and write the root node.
+	var p = (*page)(unsafe.Pointer(&value[bucketHeaderSize]))
+	n.write(p)
+
+	return value
 }
 ```
 

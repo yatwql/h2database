@@ -207,6 +207,17 @@ type Cursor struct {
 }
 ```
 
+**`cursor.go:380-384`**
+
+```go
+// cursor.go:380-384
+type elemRef struct {
+	page  *page
+	node  *node
+	index int
+}
+```
+
 ## 4.3 关键流程与协作机制
 
 第4章先按机制档案说明组件做什么、数据与控制如何流动、状态在哪里收束，再以 8 条代表性生产调用路径和不变量/失败坐标为据。
@@ -259,19 +270,6 @@ type Cursor struct {
 
 ### 4.3.3 源码摘录
 
-**`cursor.go:380-384`**
-
-```go
-// cursor.go:380-384
-type elemRef struct {
-	page  *page
-	node  *node
-	index int
-}
-```
-
-### 4.3.4 机制源码摘录
-
 **`Last（cursor.go:55-68）`**
 
 ```go
@@ -289,6 +287,54 @@ func (c *Cursor) Last() (key []byte, value []byte) {
 		return k, nil
 	}
 	return k, v
+}
+```
+
+**`Delete（cursor.go:135-150）`**
+
+```go
+// cursor.go:135-150
+func (c *Cursor) Delete() error {
+	if c.bucket.tx.db == nil {
+		return ErrTxClosed
+	} else if !c.bucket.Writable() {
+		return ErrTxNotWritable
+	}
+
+	key, _, flags := c.keyValue()
+	// Return an error if current value is a bucket.
+	if (flags & bucketLeafFlag) != 0 {
+		return ErrIncompatibleValue
+	}
+	c.node().del(key)
+
+	return nil
+}
+```
+
+**`search（cursor.go:253-272）`**
+
+```go
+// cursor.go:253-272
+func (c *Cursor) search(key []byte, pgid pgid) {
+	p, n := c.bucket.pageNode(pgid)
+	if p != nil && (p.flags&(branchPageFlag|leafPageFlag)) == 0 {
+		panic(fmt.Sprintf("invalid page type: %d: %x", p.id, p.flags))
+	}
+	e := elemRef{page: p, node: n}
+	c.stack = append(c.stack, e)
+
+	// If we're on a leaf page/node then find the specific node.
+	if e.isLeaf() {
+		c.nsearch(key)
+		return
+	}
+
+	if n != nil {
+		c.searchNode(key, n)
+		return
+	}
+	c.searchPage(key, p)
 }
 ```
 
@@ -327,6 +373,54 @@ func (c *Cursor) Last() (key []byte, value []byte) {
 <!-- /generated -->
 
 ### 4.4.3 源码摘录
+
+**`Cursor.keyValue（cursor.go:340-355）`**
+
+```go
+// cursor.go:340-355
+func (c *Cursor) keyValue() ([]byte, []byte, uint32) {
+	ref := &c.stack[len(c.stack)-1]
+	if ref.count() == 0 || ref.index >= ref.count() {
+		return nil, nil, 0
+	}
+
+	// Retrieve value from node.
+	if ref.node != nil {
+		inode := &ref.node.inodes[ref.index]
+		return inode.key, inode.value, inode.flags
+	}
+
+	// Or retrieve value from page.
+	elem := ref.page.leafPageElement(uint16(ref.index))
+	return elem.key(), elem.value(), elem.flags
+}
+```
+
+**`Cursor.nsearch（cursor.go:318-337）`**
+
+```go
+// cursor.go:318-337
+func (c *Cursor) nsearch(key []byte) {
+	e := &c.stack[len(c.stack)-1]
+	p, n := e.page, e.node
+
+	// If we have a node then search its inodes.
+	if n != nil {
+		index := sort.Search(len(n.inodes), func(i int) bool {
+			return bytes.Compare(n.inodes[i].key, key) != -1
+		})
+		e.index = index
+		return
+	}
+
+	// If we have a page then search its leaf elements.
+	inodes := p.leafPageElements()
+	index := sort.Search(int(p.count), func(i int) bool {
+		return bytes.Compare(inodes[i].key(), key) != -1
+	})
+	e.index = index
+}
+```
 
 **`_assert（db.go:1025-1025）`**
 

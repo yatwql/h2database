@@ -245,6 +245,28 @@ type node struct {
 }
 ```
 
+**`page.go:30-36`**
+
+```go
+// page.go:30-36
+type page struct {
+	id       pgid
+	flags    uint16
+	count    uint16
+	overflow uint32
+	ptr      uintptr
+}
+```
+
+**`page.go:137-139`**
+
+```go
+// page.go:137-139
+type pgids []pgid
+
+func (s pgids) Len() int           { return len(s) }
+```
+
 ## 5.3 关键流程与协作机制
 
 第5章先按机制档案说明组件做什么、数据与控制如何流动、状态在哪里收束，再以 8 条代表性生产调用路径和不变量/失败坐标为据。
@@ -312,16 +334,38 @@ type node struct {
 
 ### 5.3.3 源码摘录
 
-**`page.go:30-36`**
+**`page.go:110-115`**
 
 ```go
-// page.go:30-36
-type page struct {
-	id       pgid
-	flags    uint16
-	count    uint16
-	overflow uint32
-	ptr      uintptr
+// page.go:110-115
+type leafPageElement struct {
+	flags uint32
+	pos   uint32
+	ksize uint32
+	vsize uint32
+}
+```
+
+**`page.go:97-101`**
+
+```go
+// page.go:97-101
+type branchPageElement struct {
+	pos   uint32
+	ksize uint32
+	pgid  pgid
+}
+```
+
+**`page.go:130-135`**
+
+```go
+// page.go:130-135
+type PageInfo struct {
+	ID            int
+	Type          string
+	Count         int
+	OverflowCount int
 }
 ```
 
@@ -350,6 +394,30 @@ func (n *node) rebalance() {
 // ... 省略：其余 84 行未展示（完整块 node.go:409-508）
 ```
 
+**`free（node.go:554-559）`**
+
+```go
+// node.go:554-559
+func (n *node) free() {
+	if n.pgid != 0 {
+		n.bucket.tx.db.freelist.free(n.bucket.tx.meta.txid, n.bucket.tx.page(n.pgid))
+		n.pgid = 0
+	}
+}
+```
+
+**`node.pageElementSize（node.go:65-70）`**
+
+```go
+// node.go:65-70
+func (n *node) pageElementSize() int {
+	if n.isLeaf {
+		return leafPageElementSize
+	}
+	return branchPageElementSize
+}
+```
+
 ## 5.4 经典设计与权衡
 
 第5章围绕 6 个核心单元归纳机制链背后的经典设计选择、约束、代价与适用边界；依赖计数见“依赖方向”一节。
@@ -360,7 +428,7 @@ func (n *node) rebalance() {
 
 本章的经典设计取舍围绕 `node`、`page`、`pgids` 展开。依据来自源码注释与失败分支。
 
-`rebalance` 要解决的是入口条件决定调用是否进入主干写入或收束流程。做法是把条件 `!n.unbalanced`（node.go:410）作为进入主干前的边界检查；坐标：`node.go:410`。
+`rebalance` 要解决的是入口边界条件决定调用是否进入主干写入或收束流程。做法是把条件 `!n.unbalanced`（node.go:410）作为进入主干前的边界检查；坐标：`node.go:410`。
 
 失败入口的 6 条断言围绕字段 `key`：`node.go:140`「put: zero-length inode key」、`node.go:178`「read: zero-length inode key」、
 `node.go:184`「read: zero-length node key」 等。在调用入口处直接以断言拒绝。失败入口的 1 条断言围绕字段 `parent`：
@@ -396,26 +464,55 @@ This is an optimization to avoid calculating a large node when we only need to k
 
 ### 5.4.3 源码摘录
 
-**`page.go:137-139`**
+**`node.removeChild（node.go:512-519）`**
 
 ```go
-// page.go:137-139
-type pgids []pgid
-
-func (s pgids) Len() int           { return len(s) }
+// node.go:512-519
+func (n *node) removeChild(target *node) {
+	for i, child := range n.children {
+		if child == target {
+			n.children = append(n.children[:i], n.children[i+1:]...)
+			return
+		}
+	}
+}
 ```
 
-### 5.4.4 机制源码摘录
-
-**`free（node.go:554-559）`**
+**`node.minKeys（node.go:32-37）`**
 
 ```go
-// node.go:554-559
-func (n *node) free() {
-	if n.pgid != 0 {
-		n.bucket.tx.db.freelist.free(n.bucket.tx.meta.txid, n.bucket.tx.page(n.pgid))
-		n.pgid = 0
+// node.go:32-37
+func (n *node) minKeys() int {
+	if n.isLeaf {
+		return 1
 	}
+	return 2
+}
+```
+
+**`node.split（node.go:250-269）`**
+
+```go
+// node.go:250-269
+func (n *node) split(pageSize int) []*node {
+	var nodes []*node
+
+	node := n
+	for {
+		// Split node into two.
+		a, b := node.splitTwo(pageSize)
+		nodes = append(nodes, a)
+
+		// If we can't split then exit the loop.
+		if b == nil {
+			break
+		}
+
+		// Set node to b so it gets split on the next iteration.
+		node = b
+	}
+
+	return nodes
 }
 ```
 
@@ -569,16 +666,34 @@ PageInfo 是 6 行的包内类型/标识符声明（0 个公开方法）。
 
 ### 5.5.3 源码摘录
 
-**`page.go:110-115`**
+**`node.go:597-602`**
 
 ```go
-// page.go:110-115
-type leafPageElement struct {
+// node.go:597-602
+type inode struct {
 	flags uint32
-	pos   uint32
-	ksize uint32
-	vsize uint32
+	pgid  pgid
+	key   []byte
+	value []byte
 }
+```
+
+**`node.go:588-590`**
+
+```go
+// node.go:588-590
+type nodes []*node
+
+func (s nodes) Len() int           { return len(s) }
+```
+
+**`page.go:90-92`**
+
+```go
+// page.go:90-92
+type pages []*page
+
+func (s pages) Len() int           { return len(s) }
 ```
 
 ## 5.6 模块版图
