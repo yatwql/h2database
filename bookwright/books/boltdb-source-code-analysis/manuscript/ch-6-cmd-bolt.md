@@ -260,7 +260,7 @@ type BenchCommand struct {
 
 ## 6.3 关键流程与协作机制
 
-第6章先按机制档案说明组件做什么、数据与控制如何流动、状态在哪里收束，再以 8 条代表性生产调用路径和不变量/失败坐标为据。
+第6章先按机制档案说明组件做什么、数据与控制如何流动、状态在哪里收束，再以 6 条代表性生产调用路径和不变量/失败坐标为据。
 
 ### 6.3.1 机制综述
 
@@ -270,7 +270,7 @@ type BenchCommand struct {
 机制 `Run`（`cmd/bolt/main.go:1558`）的源码解析路径样本为 `Run`（`cmd/bolt/main.go:1558`）；→ `CompactCommand.compact`；
 → `CompactCommand.walk`；→ `CompactCommand.walkBucket`（`cmd/bolt/main.go:1702`）。
 
-本章选取 8 条代表性生产调用路径，中间跳与调用点见 §6.3.2；清单共记录 57 条调用路径，入口与落点见 §6.8.5。调用方从这些入口进入 `BenchCommand` 所在实现单元。
+本章选取 6 条代表性生产调用路径，中间跳与调用点见 §6.3.2；清单共记录 57 条调用路径，入口与落点见 §6.8.5。调用方从这些入口进入 `BenchCommand` 所在实现单元。
 
 源码清单未记录不变量。失败入口，见 §6.2.1 与 §6.8.4 失败路径表（坐标 `cmd/bolt/main.go:93`、`cmd/bolt/main.go:100`、`cmd/bolt/main.go:118`）。
 
@@ -288,8 +288,6 @@ type BenchCommand struct {
 - `compact`（`cmd/bolt/main.go:1619`） → `CompactCommand.walk` → `CompactCommand.walkBucket`（终点坐标 `cmd/bolt/main.go:1702`），2 跳
 - `runWrites`（`cmd/bolt/main.go:989`） → `BenchCommand.runWritesSequential` → `BenchCommand.runWritesWithSource`（终点坐标 `cmd/bolt/main.go:1042`），2 跳
 - `PrintBranch`（`cmd/bolt/main.go:557`） → `isPrintable`（终点坐标 `cmd/bolt/main.go:1345`），1 跳
-- `PrintLeaf`（`cmd/bolt/main.go:520`） → `isPrintable`（终点坐标 `cmd/bolt/main.go:1345`），1 跳
-- `ReadOpsPerSecond`（`cmd/bolt/main.go:1327`） → `BenchResults.ReadOpDuration`（终点坐标 `cmd/bolt/main.go:1319`），1 跳
 
 **第6章机制调用链**
 

@@ -257,7 +257,7 @@ type Tx struct {
 
 ## 3.3 关键流程与协作机制
 
-第3章先按机制档案说明组件做什么、数据与控制如何流动、状态在哪里收束，再以 8 条代表性生产调用路径和不变量/失败坐标为据。
+第3章先按机制档案说明组件做什么、数据与控制如何流动、状态在哪里收束，再以 6 条代表性生产调用路径和不变量/失败坐标为据。
 
 ### 3.3.1 机制综述
 
@@ -267,7 +267,7 @@ type Tx struct {
 再检查 条件 `tx.db == nil`（`tx.go:146`）成立时 `return ErrTxClosed`；条件 `!tx.writable`（`tx.go:148`）成立时 `return ErrTxNotWritable`，
 入口判断在主干之前。主干步序与条件分支已在 §3.5.2 按源码顺序列出（见本章调用路径表），本节只补顺序因果。写盘顺序与失败回滚的因果与取舍见 §3.4.1（坐标 `tx.go:198`、`tx.go:221`、`tx.go:170`）。
 
-本章选取 8 条代表性生产调用路径，中间跳与调用点见 §3.3.2；清单共记录 63 条调用路径，入口与落点见 §3.8.5。调用方从这些入口进入 `Tx` 所在实现单元。
+本章选取 6 条代表性生产调用路径，中间跳与调用点见 §3.3.2；清单共记录 63 条调用路径，入口与落点见 §3.8.5。调用方从这些入口进入 `Tx` 所在实现单元。
 
 不变量示例，见 §3.2.1 与 §3.8.6 不变量表（坐标 `tx.go:20`、`tx.go:239`）。失败入口，
 见 §3.2.1 与 §3.8.4 失败路径表（坐标 `tx.go:145`、`tx.go:147`、`tx.go:149`）。
@@ -286,8 +286,6 @@ type Tx struct {
 - `CreateBucketIfNotExists`（`tx.go:114`） → `Bucket.CreateBucketIfNotExists` → `Bucket.CreateBucket` → `Bucket.Cursor`（终点坐标 `bucket.go:89`），3 跳
 - `checkBucket`（`tx.go:418`） → `Tx.forEachPage` → `Tx.page` → `DB.page`（终点坐标 `db.go:792`），3 跳
 - `rollback`（`tx.go:249`） → `freelist.reload` → `freelist.read` → `freelist.reindex`（终点坐标 `freelist.go:242`），3 跳
-- `Bucket`（`tx.go:100`） → `Bucket.Bucket` → `Bucket.Cursor`（终点坐标 `bucket.go:89`），2 跳
-- `Commit`（`tx.go:144`） → `Bucket.spill` → `Bucket.Cursor`（终点坐标 `bucket.go:89`），2 跳
 
 **跨单元被调证据**（第3章）
 

@@ -229,7 +229,7 @@ type Bucket struct {
 
 ## 2.3 关键流程与协作机制
 
-第2章先按机制档案说明组件做什么、数据与控制如何流动、状态在哪里收束，再以 8 条代表性生产调用路径和不变量/失败坐标为据。
+第2章先按机制档案说明组件做什么、数据与控制如何流动、状态在哪里收束，再以 6 条代表性生产调用路径和不变量/失败坐标为据。
 
 ### 2.3.1 机制综述
 
@@ -239,7 +239,7 @@ type Bucket struct {
 主干步序与条件分支已在 §2.5.2 按源码顺序列出（见本章调用路径表），本节只补顺序因果。机制 `Stats`（`bucket.go:398`）的源码解析路径样本为 `Stats`（`bucket.go:398`）；
 → `Bucket.forEachPage`；→ `Tx.forEachPage`；→ `Tx.page`；→ `DB.page`（`db.go:792`）。
 
-本章选取 8 条代表性生产调用路径，中间跳与调用点见 §2.3.2；清单共记录 41 条调用路径，入口与落点见 §2.8.5。调用方从这些入口进入 `Bucket` 所在实现单元。
+本章选取 6 条代表性生产调用路径，中间跳与调用点见 §2.3.2；清单共记录 41 条调用路径，入口与落点见 §2.8.5。调用方从这些入口进入 `Bucket` 所在实现单元。
 
 不变量示例，见 §2.2.1 与 §2.8.6 不变量表（坐标 `bucket.go:48`、`bucket.go:283`、`bucket.go:382`）。失败入口，
 见 §2.2.1 与 §2.8.4 失败路径表（坐标 `bucket.go:219`、`bucket.go:221`、`bucket.go:230`）。
@@ -258,8 +258,6 @@ type Bucket struct {
 - `_forEachPageNode`（`bucket.go:502`） → `Bucket.pageNode` → `Tx.page` → `DB.page`（终点坐标 `db.go:792`），3 跳
 - `forEachPage`（`bucket.go:480`） → `Tx.forEachPage` → `Tx.page` → `DB.page`（终点坐标 `db.go:792`），3 跳
 - `Bucket`（`bucket.go:103`） → `Bucket.openBucket` → `newBucket`（终点坐标 `bucket.go:62`），2 跳
-- `CreateBucketIfNotExists`（`bucket.go:205`） → `Bucket.CreateBucket` → `Bucket.Cursor`（终点坐标 `bucket.go:89`），2 跳
-- `NextSequence`（`bucket.go:362`） → `Bucket.node` → `_assert`（终点坐标 `db.go:1025`），2 跳
 
 **跨单元被调证据**（第2章）
 

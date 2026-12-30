@@ -216,7 +216,7 @@ time.Duration 1 项。
 `batch`（`db.go:690`）的字段模型：`db`: *DB（`db.go:691`）；`timer`: *time.Timer（`db.go:692`）；`start`: sync.Once（`db.go:693`）；
 `calls`: []call（`db.go:694`）；类型分布 *DB 1 项、*time.Timer 1 项、[]call 1 项。sync.Once 1 项。
 
-关键流程从 `Open`（`db.go:150`）经 2 跳到 `DB.mmapSize`（`db.go:308`）。路径明细见 §1.3.2。
+关键流程从 `Batch`（`db.go:660`）经 5 跳到 `DB.meta`（`db.go:803`）。路径明细见 §1.3.2。
 
 约束示例见 `db.go:29`：「do not have a unified buffer cache (UBC) and writes must be synchronized using the msync(2) syscall」；
 失败示例见 `db.go:823`：「bolt.DB.meta(): invalid meta pages」；第1章共记录不变量 8 条、失败入口 10 条。
@@ -277,7 +277,7 @@ type DB struct {
 
 ## 1.3 关键流程与协作机制
 
-第1章先按机制档案说明组件做什么、数据与控制如何流动、状态在哪里收束，再以 8 条代表性生产调用路径和不变量/失败坐标为据。
+第1章先按机制档案说明组件做什么、数据与控制如何流动、状态在哪里收束，再以 6 条代表性生产调用路径和不变量/失败坐标为据。
 
 ### 1.3.1 机制综述
 
@@ -291,7 +291,7 @@ type DB struct {
 机制 `write`（`freelist.go:191`）的源码解析路径样本为 `write`（`freelist.go:191`）；→ `freelist.copyall`；
 → `freelist.pending_count`（`freelist.go:46`）。
 
-本章选取 8 条代表性生产调用路径，中间跳与调用点见 §1.3.2；清单共记录 57 条调用路径，入口与落点见 §1.8.5。调用方从这些入口进入 `DB` 所在实现单元。
+本章选取 6 条代表性生产调用路径，中间跳与调用点见 §1.3.2；清单共记录 57 条调用路径，入口与落点见 §1.8.5。调用方从这些入口进入 `DB` 所在实现单元。
 
 不变量示例，见 §1.2.1 与 §1.8.6 不变量表（坐标 `db.go:29`、`db.go:328`、`db.go:390`）。失败入口，
 见 §1.2.1 与 §1.8.4 失败路径表（坐标 `db.go:823`、`db.go:985`、`db.go:987`）。
@@ -310,8 +310,6 @@ type DB struct {
 - `View`（`db.go:612`） → `DB.Begin` → `DB.beginRWTx` → `Tx.init` → `DB.meta`（终点坐标 `db.go:803`），4 跳
 - `Begin`（`db.go:459`） → `DB.beginRWTx` → `Tx.init` → `DB.meta`（终点坐标 `db.go:803`），3 跳
 - `Close`（`db.go:391`） → `DB.close` → `DB.munmap`（终点坐标 `db.go:298`），2 跳
-- `Open`（`db.go:150`） → `DB.mmap` → `DB.mmapSize`（终点坐标 `db.go:308`），2 跳
-- `Open`（`db.go:150`） → `DB.close` → `DB.munmap`（终点坐标 `db.go:298`），2 跳
 
 **跨单元被调证据**（第1章）
 
