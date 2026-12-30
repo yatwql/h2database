@@ -70,10 +70,10 @@ def _behavior_lead(owner: str, core_entry: str, count: int) -> str:
         total = count + 1
         core = f"{owner}.{core_entry}" if owner else core_entry
         return (
-            f"公开入口行为 {count} 个（`{owner}` 共 {total} 个公开入口）。"
-            f"核心入口 `{core}` 已在机制流程与事实表展开，不再重复列举。"
+            f"除核心入口外还有 {count} 个公开入口行为（`{owner}` 共 {total} 个公开入口）。"
+            f"核心入口 `{core}` 已在机制流程与事实表展开，这里只补充其余入口的边界。"
         )
-    return f"公开入口行为 {count} 个："
+    return f"其余公开入口的行为边界如下（共 {count} 个）："
 
 
 def entry_behavior_paragraph(unit: Mapping, info: Mapping | None = None) -> str:
