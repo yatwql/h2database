@@ -394,10 +394,10 @@ elemRef 是 17 行的包内类型/标识符声明（0 个公开方法）。
 
 同簇入口相关路径：路径 1：`Cursor.next` → `Cursor.first` → `Bucket.pageNode` → `Tx.page` → `DB.page`；路径 2：
 `_assert`（`Cursor.First` 条件分支直达）；路径 3：`Cursor.keyValue`（`Cursor.First` 条件分支直达）；`Cursor.First` 的可解析路径有 5 条经过该入口或落点。
-`Cursor.First` 代价与边界：主干 3 步、分支 2 个、1 写入、无循环。
+`Cursor.First` 的执行代价：主干 3 步、分支 2 个、1 写入、无循环。
 
 `elemRef.count`（`cursor.go:395`）的输入侧无参数；读取字段 `r.node`、`r.node.inodes`、`r.page.count`。
-条件 `r.node != nil`（见 `cursor.go:396`）。`elemRef.count` 代价与边界：主干 0 步、分支 1 个、0 写入、无循环。
+条件 `r.node != nil`（见 `cursor.go:396`）。`elemRef.count` 的执行代价：主干 0 步、分支 1 个、0 写入、无循环。
 
 `Cursor.Last`（`cursor.go:55`）的输入侧无参数；主干上步骤 1 调用 `c.bucket.pageNode`(c.bucket.root)（见 `cursor.go:58`）；
 步骤 2 调用 `ref.count`（见 `cursor.go:60`）；步骤 3 调用 `c.last`；步骤 4 调用 `c.keyValue`。
@@ -406,7 +406,7 @@ elemRef 是 17 行的包内类型/标识符声明（0 个公开方法）。
 
 同簇入口相关路径：路径 1：`Cursor.last` → `Bucket.pageNode` → `Tx.page` → `DB.page`；路径 2：`_assert`（`Cursor.Last` 条件分支直达）；路径 3：
 `elemRef.count`（`Cursor.Last` 条件分支直达）；路径 4：`Cursor.keyValue`（`Cursor.Last` 条件分支直达）；`Cursor.Last` 的可解析路径有 5 条经过该入口或落点。
-`Cursor.Last` 代价与边界：主干 4 步、分支 1 个、2 写入、无循环。
+`Cursor.Last` 的执行代价：主干 4 步、分支 1 个、2 写入、无循环。
 
 `Cursor.Delete`（`cursor.go:135`）的输入侧无参数；读取字段 `c.bucket.tx.db`。主干上步骤 1 调用 `c.keyValue`（见 `cursor.go:142`）；
 步骤 2 调用 `c.node`（见 `cursor.go:147`）。条件 `c.bucket.tx.db == nil`（见 `cursor.go:136`）成立时返回 `ErrTxClosed`；
@@ -414,14 +414,14 @@ elemRef 是 17 行的包内类型/标识符声明（0 个公开方法）。
 `Cursor.Delete` 落点为 `_assert`（另及 `Bucket.Writable`、`Cursor.keyValue`）。同簇入口相关路径：路径 1：`Cursor.node` → `_assert`；
 
 路径 2：`Bucket.Writable`（`Cursor.Delete` 条件分支直达）；路径 3：`Cursor.keyValue`（`Cursor.Delete` 条件分支直达）；
-`Cursor.Delete` 的可解析路径有 3 条经过该入口或落点。`Cursor.Delete` 代价与边界：主干 2 步、分支 3 个、0 写入、无循环。
+`Cursor.Delete` 的可解析路径有 3 条经过该入口或落点。`Cursor.Delete` 的执行代价：主干 2 步、分支 3 个、0 写入、无循环。
 
 `Cursor.Prev`（`cursor.go:85`）的输入侧无参数；读取字段 `c.bucket.tx.db`。主干上步骤 1 调用 `c.last`（见 `cursor.go:105`）；
 步骤 2 调用 `c.keyValue`（见 `cursor.go:106`）。状态变化写入 `elem.index` --（`cursor.go:93`）；再写 `c.stack` = `c.stack[:i]`。
 条件 `elem.index > 0`（见 `cursor.go:92`）；节选 2/3 个分支条件。未列出的 1 个分支条件见核心机制事实表 `cursor.go:85` 行。
 `Cursor.Prev` 落点为 `DB.page`（另及 `_assert`、`Cursor.keyValue`）。路径 2：`_assert`（`Cursor.Prev` 条件分支直达）；
 
-路径 3：`Cursor.keyValue`（`Cursor.Prev` 条件分支直达）；`Cursor.Prev` 的可解析路径有 3 条经过该入口或落点。`Cursor.Prev` 代价与边界：主干 2 步、
+路径 3：`Cursor.keyValue`（`Cursor.Prev` 条件分支直达）；`Cursor.Prev` 的可解析路径有 3 条经过该入口或落点。`Cursor.Prev` 的执行代价：主干 2 步、
 分支 3 个、2 写入、1 循环。
 
 `Cursor.seek` 输入侧接收参数 `seek`（起于 `cursor.go:154`）；读取字段 `c.bucket.tx.db`、`c.bucket.root`、`ref.index`。
@@ -430,23 +430,23 @@ elemRef 是 17 行的包内类型/标识符声明（0 个公开方法）。
 `Cursor.seek` 落点为 `DB.page`（另及 `_assert`、`Cursor.keyValue`）。
 
 同簇入口相关路径：路径 1：`Cursor.search` → `Bucket.pageNode` → `Tx.page` → `DB.page`；路径 2：`_assert`（`Cursor.seek` 条件分支直达）；路径 3：
-`Cursor.keyValue`（`Cursor.seek` 条件分支直达）；`Cursor.seek` 的可解析路径有 3 条经过该入口或落点。`Cursor.seek` 代价与边界：主干 2 步、分支 1 个、1 写入、无循环。
+`Cursor.keyValue`（`Cursor.seek` 条件分支直达）；`Cursor.seek` 的可解析路径有 3 条经过该入口或落点。`Cursor.seek` 的执行代价：主干 2 步、分支 1 个、1 写入、无循环。
 
 `Cursor.Next`（`cursor.go:73`）的输入侧无参数；读取字段 `c.bucket.tx.db`。主干上步骤 1 调用 `c.next`（见 `cursor.go:75`）。
 条件 `(flags & uint32(bucketLeafFlag)) != 0`（见 `cursor.go:76`）。`Cursor.Next` 落点为 `DB.page`（另及 `_assert`）。路径 2：
-`_assert`（`Cursor.Next` 条件分支直达）；`Cursor.Next` 的可解析路径有 2 条经过该入口或落点。`Cursor.Next` 代价与边界：主干 1 步、分支 1 个、0 写入、无循环。
+`_assert`（`Cursor.Next` 条件分支直达）；`Cursor.Next` 的可解析路径有 2 条经过该入口或落点。`Cursor.Next` 的执行代价：主干 1 步、分支 1 个、0 写入、无循环。
 
 `Cursor.Seek` 输入侧接收参数 `seek`（起于 `cursor.go:117`）；读取字段 `c.stack`、`ref.index`。
 主干上步骤 1 调用 `c.seek`(seek)（见 `cursor.go:118`）。条件 `ref.index >= ref.count()`（见 `cursor.go:121`）成立时调用 `ref.count`、`c.next`；
 节选 2/3 个分支条件。未列出的 1 个分支条件见核心机制事实表 `cursor.go:117` 行。`Cursor.Seek` 落点为 `DB.page`（另及 `_assert`）。路径 2：
-`Cursor.seek` → `_assert`；`Cursor.Seek` 的可解析路径有 2 条经过该入口或落点。`Cursor.Seek` 代价与边界：主干 1 步、分支 3 个、0 写入、无循环。
+`Cursor.seek` → `_assert`；`Cursor.Seek` 的可解析路径有 2 条经过该入口或落点。`Cursor.Seek` 的执行代价：主干 1 步、分支 3 个、0 写入、无循环。
 
 `Cursor.last`（`cursor.go:193`）的输入侧无参数；读取字段 `ref.node`、`ref.node.inodes`、`ref.index`。
 状态变化写入 `nextRef.index` = `nextRef.count() - 1`（`cursor.go:211`）；再写 `c.stack` = `append(c.stack, nextRef)`。
 条件 `ref.isLeaf()`（见 `cursor.go:197`）成立时调用 `ref.isLeaf`；节选 2/3 个分支条件。未列出的 1 个分支条件见核心机制事实表 `cursor.go:193` 行。
 `Cursor.last` 落点为 `DB.page`（另及 `elemRef.count`）。同簇入口相关路径：路径 1：`Bucket.pageNode` → `Tx.page` → `DB.page`；
 
-路径 2：`elemRef.count`（`Cursor.last` 条件分支直达）；`Cursor.last` 的可解析路径有 2 条经过该入口或落点。`Cursor.last` 代价与边界：主干 0 步、
+路径 2：`elemRef.count`（`Cursor.last` 条件分支直达）；`Cursor.last` 的可解析路径有 2 条经过该入口或落点。`Cursor.last` 的执行代价：主干 0 步、
 分支 3 个、2 写入、1 循环。
 
 `Cursor.next`（`cursor.go:218`）的输入侧无参数。状态变化写入 `elem.index` ++（`cursor.go:226`）；再写 `c.stack` = `c.stack[:i+1]`。
@@ -454,7 +454,7 @@ elemRef 是 17 行的包内类型/标识符声明（0 个公开方法）。
 未列出的 1 个分支条件见核心机制事实表 `cursor.go:218` 行。`Cursor.next` 落点为 `DB.page`（另及 `Cursor.keyValue`）。同簇入口相关路径：路径 1：
 `Cursor.first` → `Bucket.pageNode` → `Tx.page` → `DB.page`；路径 2：`Cursor.keyValue`（`Cursor.next` 条件分支直达）；
 
-`Cursor.next` 的可解析路径有 2 条经过该入口或落点。`Cursor.next` 代价与边界：主干 0 步、分支 3 个、2 写入、2 循环。
+`Cursor.next` 的可解析路径有 2 条经过该入口或落点。`Cursor.next` 的执行代价：主干 0 步、分支 3 个、2 写入、2 循环。
 
 | 类型 | 声明坐标 | 字段 | 类型 | 字段坐标 | 注释摘要 |
 | --- | --- | --- | --- | --- | --- |

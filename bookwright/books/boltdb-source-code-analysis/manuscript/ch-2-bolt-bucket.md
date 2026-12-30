@@ -494,27 +494,27 @@ bucket 是 4 行的包内类型/标识符声明（0 个公开方法）。
 条件 `child.inlineable()`（见 `bucket.go:533`）成立时调用 `child.inlineable`、`child.free`；节选 2/9 个分支条件。
 未列出的 7 个分支条件见核心机制事实表 `bucket.go:526` 行。`Bucket.spill` 落点为 `node.split`（另及 `Bucket.Cursor`、`node.root`）。同簇入口相关路径：路径 1：
 `node.spill` → `node.split`；路径 2：`Bucket.Cursor`（`Bucket.spill` 条件分支直达）；路径 3：`node.root`（`Bucket.spill` 条件分支直达）；
-`Bucket.spill` 的可解析路径有 3 条经过该入口或落点。`Bucket.spill` 代价与边界：主干 3 步、分支 9 个、3 写入、1 循环。
+`Bucket.spill` 的可解析路径有 3 条经过该入口或落点。`Bucket.spill` 的执行代价：主干 3 步、分支 9 个、3 写入、1 循环。
 
 `BucketStats.Add` 输入侧接收参数 `other`（起于 `bucket.go:753`）；读取字段 `other.BranchPageN`、`other.BranchOverflowN`、
 `other.LeafPageN`、`other.LeafOverflowN`（共 14 个，节选前 4 个）。状态变化写入 `s.BranchPageN` += other.BranchPageN（`bucket.go:754`）；
 再写 `s.BranchOverflowN` += other.BranchOverflowN；再写 `s.LeafPageN` += other.LeafPageN；节选 3/13 项写入。
 条件 `s.Depth < other.Depth`（见 `bucket.go:759`）。未列出的 10 项写入见核心机制事实表 `bucket.go:753` 行。
 
-`BucketStats.Add` 代价与边界：主干 0 步、分支 1 个、13 写入、无循环。
+`BucketStats.Add` 的执行代价：主干 0 步、分支 1 个、13 写入、无循环。
 
 `Bucket.free`（`bucket.go:676`）的输入侧无参数；读取字段 `b.tx`、`tx.meta.txid`。主干上步骤 1 调用 `b.forEachPageNode`（见 `bucket.go:682`）。
-状态变化写入 `b.root` = 0（`bucket.go:689`）。条件 `b.root == 0`（见 `bucket.go:677`）。`Bucket.free` 代价与边界：主干 1 步、分支 1 个、1 写入、无循环。
+状态变化写入 `b.root` = 0（`bucket.go:689`）。条件 `b.root == 0`（见 `bucket.go:677`）。`Bucket.free` 的执行代价：主干 1 步、分支 1 个、1 写入、无循环。
 
 `Bucket.rebalance`（`bucket.go:633`）的输入侧无参数；读取字段 `b.nodes`、`b.buckets`。`Bucket.rebalance`（`bucket.go:633`）无主干调用。
 循环 `for _, n := range b.nodes` 时依次调用 `n.rebalance`（见 `bucket.go:635`）；
 循环 `for _, child := range b.buckets` 时依次调用 `child.rebalance`（见 `bucket.go:638`）。
-`Bucket.rebalance` 落点为 `Bucket.rebalance`。`Bucket.rebalance` 的可解析路径有 1 条经过该入口或落点。`Bucket.rebalance` 代价与边界：主干 0 步、
+`Bucket.rebalance` 落点为 `Bucket.rebalance`。`Bucket.rebalance` 的可解析路径有 1 条经过该入口或落点。`Bucket.rebalance` 的执行代价：主干 0 步、
 分支 0 个、0 写入、2 循环。
 
 `Bucket.write`（`bucket.go:616`）的输入侧无参数；读取字段 `b.rootNode`、`b.bucket`。主干上实参求值 `n.size`（不计入步序）（见 `bucket.go:619`）；
 步骤 1 调用 `n.write`(p)（见 `bucket.go:627`）。状态变化写入 `*bucket` = *b.bucket（`bucket.go:623`）。`Bucket.write` 落点为 `Bucket.write`。
-`Bucket.write` 的可解析路径有 1 条经过该入口或落点。`Bucket.write` 代价与边界：主干 1 步、分支 0 个、1 写入、无循环。
+`Bucket.write` 的可解析路径有 1 条经过该入口或落点。`Bucket.write` 的执行代价：主干 1 步、分支 0 个、1 写入、无循环。
 
 `Bucket.DeleteBucket` 输入侧接收参数 `key`（起于 `bucket.go:217`）；读取字段 `b.tx.db`。主干上步骤 1 调用 `b.Cursor`（见 `bucket.go:225`）；
 步骤 2 调用 `c.seek`(key)（见 `bucket.go:226`）；步骤 3 调用 `b.Bucket`(key)；步骤 4 调用 `child.ForEach`；节选 4/6 步。
@@ -523,7 +523,7 @@ bucket 是 4 行的包内类型/标识符声明（0 个公开方法）。
 
 条件 `!b.Writable()` 成立时调用 `b.Writable`；节选 2/6 个分支条件。未列出的 2 步、4 个分支条件见核心机制事实表 `bucket.go:217` 行。
 `Bucket.DeleteBucket` 落点为 `Bucket.Cursor`（另及 `Bucket.Writable`）。同簇入口相关路径：路径 1：`Bucket.Bucket` → `Bucket.Cursor`；路径 2：
-`Bucket.Writable`（`Bucket.DeleteBucket` 条件分支直达）；`Bucket.DeleteBucket` 的可解析路径有 3 条经过该入口或落点。`Bucket.DeleteBucket` 代价与边界：
+`Bucket.Writable`（`Bucket.DeleteBucket` 条件分支直达）；`Bucket.DeleteBucket` 的可解析路径有 3 条经过该入口或落点。`Bucket.DeleteBucket` 的执行代价：
 主干 6 步、分支 6 个、3 写入、无循环。
 
 `Bucket.Delete` 输入侧接收参数 `key`（起于 `bucket.go:317`）；读取字段 `b.tx.db`。主干上步骤 1 调用 `b.Cursor`（见 `bucket.go:325`）；
@@ -531,7 +531,7 @@ bucket 是 4 行的包内类型/标识符声明（0 个公开方法）。
 节选 2/3 个分支条件。未列出的 1 个分支条件见核心机制事实表 `bucket.go:317` 行。`Bucket.Delete` 落点为 `Bucket.Writable`（另及 `Bucket.Cursor`）。同簇入口相关路径：
 路径 1：`Bucket.Writable`（`Bucket.Delete` 条件分支直达）；
 
-路径 2：`Bucket.Cursor`（`Bucket.Delete` 条件分支直达）；`Bucket.Delete` 的可解析路径有 2 条经过该入口或落点。`Bucket.Delete` 代价与边界：主干 3 步、
+路径 2：`Bucket.Cursor`（`Bucket.Delete` 条件分支直达）；`Bucket.Delete` 的可解析路径有 2 条经过该入口或落点。`Bucket.Delete` 的执行代价：主干 3 步、
 分支 3 个、0 写入、无循环。
 
 `Bucket.Put` 输入侧接收参数 `key`、`value`（起于 `bucket.go:285`）；读取字段 `b.tx.db`。主干上步骤 1 调用 `b.Cursor`（见 `bucket.go:299`）；
@@ -540,14 +540,14 @@ bucket 是 4 行的包内类型/标识符声明（0 个公开方法）。
 同簇入口相关路径：路径 1：`Bucket.Writable`（`Bucket.Put` 条件分支直达）；
 
 路径 2：`Bucket.Cursor`（`Bucket.Put` 条件分支直达）；路径 3：`cloneBytes`（`Bucket.Put` 条件分支直达）；`Bucket.Put` 的可解析路径有 3 条经过该入口或落点。
-`Bucket.Put` 代价与边界：主干 3 步、分支 6 个、0 写入、无循环。
+`Bucket.Put` 的执行代价：主干 3 步、分支 6 个、0 写入、无循环。
 
 `Bucket.NextSequence`（`bucket.go:362`）的输入侧无参数；读取字段 `b.tx.db`、`b.rootNode`、`b.root`。
 状态变化写入 `b.bucket.sequence` ++（`bucket.go:376`）。条件 `b.tx.db == nil`（见 `bucket.go:363`）成立时返回 `0, ErrTxClosed`；
 节选 2/3 个分支条件。未列出的 1 个分支条件见核心机制事实表 `bucket.go:362` 行。`Bucket.NextSequence` 落点为 `_assert`（另及 `Bucket.Writable`）。同簇入口相关路径：
 路径 1：`Bucket.node` → `_assert`；路径 2：`Bucket.Writable`（`Bucket.NextSequence` 条件分支直达）；
 
-`Bucket.NextSequence` 的可解析路径有 2 条经过该入口或落点。`Bucket.NextSequence` 代价与边界：主干 0 步、分支 3 个、1 写入、无循环。
+`Bucket.NextSequence` 的可解析路径有 2 条经过该入口或落点。`Bucket.NextSequence` 的执行代价：主干 0 步、分支 3 个、1 写入、无循环。
 
 `Bucket.openBucket` 输入侧接收参数 `value`（起于 `bucket.go:130`）；读取字段 `b.tx`、`b.tx.writable`、`child.root`。
 状态变化写入 `child.bucket` = `&bucket{}`（`bucket.go:144`）；
@@ -556,7 +556,7 @@ bucket 是 4 行的包内类型/标识符声明（0 个公开方法）。
 节选 2/4 个分支条件。未列出的 2 个分支条件见核心机制事实表 `bucket.go:130` 行。
 
 `Bucket.openBucket` 落点为 `newBucket`（另及 `cloneBytes`）。同簇入口相关路径：路径 1：`newBucket`（`Bucket.openBucket` 条件分支直达）；路径 2：
-`cloneBytes`（`Bucket.openBucket` 条件分支直达）；`Bucket.openBucket` 的可解析路径有 2 条经过该入口或落点。`Bucket.openBucket` 代价与边界：主干 0 步、
+`cloneBytes`（`Bucket.openBucket` 条件分支直达）；`Bucket.openBucket` 的可解析路径有 2 条经过该入口或落点。`Bucket.openBucket` 的执行代价：主干 0 步、
 分支 4 个、3 写入、无循环。
 
 | 类型 | 声明坐标 | 字段 | 类型 | 字段坐标 | 注释摘要 |

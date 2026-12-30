@@ -508,7 +508,7 @@ Usage returns the help message.；返回 `string`。
 条件 `*help` 成立时调用 `fmt.Fprintln`(cmd.Stderr, cmd.Usage())；节选 2/11 个分支条件。未列出的 1 步、
 9 个分支条件见核心机制事实表 `cmd/bolt/main.go:433` 行。同簇入口相关路径：路径 1：`ReadPage` → `ReadPageSize`；路径 2：
 `PageCommand.PrintLeaf` → `isPrintable`；路径 3：`PageCommand.Usage`（`PageCommand.Run` 条件分支直达）；路径 4：
-`atois`（`PageCommand.Run` 条件分支直达）。`PageCommand.Run` 代价与边界：主干 5 步、分支 11 个、0 写入、1 循环。
+`atois`（`PageCommand.Run` 条件分支直达）。`PageCommand.Run` 的执行代价：主干 5 步、分支 11 个、0 写入、1 循环。
 
 `BenchResults.ReadOpDuration`（`cmd/bolt/main.go:1319`）的输入侧无参数；读取字段 `r.ReadOps`、`r.ReadDuration`。
 主干上步骤 1 调用 `time.Duration`(r.ReadOps)（见 `cmd/bolt/main.go:1323`）。条件 `r.ReadOps == 0`（见 `cmd/bolt/main.go:1320`）。
@@ -516,7 +516,7 @@ Usage returns the help message.；返回 `string`。
 `BenchResults.ReadOpsPerSecond` → `BenchResults.ReadOpDuration`；
 
 路径 2：`BenchResults.ReadOpDuration`（`BenchResults.ReadOpDuration` 条件分支直达）；
-`BenchResults.ReadOpDuration` 的可解析路径有 3 条经过该入口或落点。`BenchResults.ReadOpDuration` 代价与边界：主干 1 步、分支 1 个、0 写入、无循环。
+`BenchResults.ReadOpDuration` 的可解析路径有 3 条经过该入口或落点。`BenchResults.ReadOpDuration` 的执行代价：主干 1 步、分支 1 个、0 写入、无循环。
 
 `CompactCommand.compact` 输入侧接收参数 `dst`、`src`（起于 `cmd/bolt/main.go:1619`）；读取字段 `cmd.TxMaxSize`。
 主干上步骤 1 调用 `dst.Begin`(true)（见 `cmd/bolt/main.go:1622`）；步骤 2 调用 `tx.Commit`（见 `cmd/bolt/main.go:1685`）。
@@ -525,7 +525,7 @@ Usage returns the help message.；返回 `string`。
 
 未列出的 6 个分支条件见核心机制事实表 `cmd/bolt/main.go:1619` 行。`CompactCommand.compact` 落点为 `CompactCommand.walkBucket`。同簇入口相关路径：解析路径：
 `CompactCommand.compact` → `CompactCommand.walk` → `CompactCommand.walkBucket`；
-`CompactCommand.compact` 的可解析路径有 1 条经过该入口或落点。`CompactCommand.compact` 代价与边界：主干 2 步、分支 8 个、0 写入、1 循环。
+`CompactCommand.compact` 的可解析路径有 1 条经过该入口或落点。`CompactCommand.compact` 的执行代价：主干 2 步、分支 8 个、0 写入、1 循环。
 
 `BenchResults.WriteOpDuration`（`cmd/bolt/main.go:1302`）的输入侧无参数；读取字段 `r.WriteOps`、`r.WriteDuration`。
 主干上步骤 1 调用 `time.Duration`(r.WriteOps)（见 `cmd/bolt/main.go:1306`）。条件 `r.WriteOps == 0`（见 `cmd/bolt/main.go:1303`）。
@@ -533,27 +533,27 @@ Usage returns the help message.；返回 `string`。
 `BenchResults.WriteOpsPerSecond` → `BenchResults.WriteOpDuration`；
 
 路径 2：`BenchResults.WriteOpDuration`（`BenchResults.WriteOpDuration` 条件分支直达）；
-`BenchResults.WriteOpDuration` 的可解析路径有 3 条经过该入口或落点。`BenchResults.WriteOpDuration` 代价与边界：主干 1 步、分支 1 个、0 写入、无循环。
+`BenchResults.WriteOpDuration` 的可解析路径有 3 条经过该入口或落点。`BenchResults.WriteOpDuration` 的执行代价：主干 1 步、分支 1 个、0 写入、无循环。
 
 `CompactCommand.newCompactCommand` 输入侧接收参数 `m`（起于 `cmd/bolt/main.go:1549`）；读取字段 `m.Stdin`、`m.Stdout`、`m.Stderr`。
 `CompactCommand.newCompactCommand`（`cmd/bolt/main.go:1549`）无主干调用。
 `CompactCommand.newCompactCommand` 落点为 `newCompactCommand`。同簇入口相关路径：解析路径：
 `CompactCommand.newCompactCommand` → `newCompactCommand`；`CompactCommand.newCompactCommand` 的可解析路径有 1 条经过该入口或落点。
 
-`CompactCommand.newCompactCommand` 代价与边界：主干 0 步、分支 0 个、0 写入、无循环。步骤 1 返回 `&CompactCommand`（见 `cmd/bolt/main.go:1550`）。
+`CompactCommand.newCompactCommand` 的执行代价：主干 0 步、分支 0 个、0 写入、无循环。步骤 1 返回 `&CompactCommand`（见 `cmd/bolt/main.go:1550`）。
 
 `BenchResults.ReadOpsPerSecond`（`cmd/bolt/main.go:1327`）的输入侧无参数。
 主干上步骤 1 调用 `r.ReadOpDuration`（见 `cmd/bolt/main.go:1328`）。条件 `op == 0`（见 `cmd/bolt/main.go:1329`）。
 `BenchResults.ReadOpsPerSecond` 落点为 `BenchResults.ReadOpDuration`。同簇入口相关路径：解析路径：
 `BenchResults.ReadOpsPerSecond` → `BenchResults.ReadOpDuration`；`BenchResults.ReadOpsPerSecond` 的可解析路径有 1 条经过该入口或落点。
-`BenchResults.ReadOpsPerSecond` 代价与边界：主干 1 步、分支 1 个、0 写入、无循环。
+`BenchResults.ReadOpsPerSecond` 的执行代价：主干 1 步、分支 1 个、0 写入、无循环。
 
 `BenchResults.WriteOpsPerSecond`（`cmd/bolt/main.go:1310`）的输入侧无参数。
 主干上步骤 1 调用 `r.WriteOpDuration`（见 `cmd/bolt/main.go:1311`）。条件 `op == 0`（见 `cmd/bolt/main.go:1312`）。
 `BenchResults.WriteOpsPerSecond` 落点为 `BenchResults.WriteOpDuration`。同簇入口相关路径：解析路径：
 `BenchResults.WriteOpsPerSecond` → `BenchResults.WriteOpDuration`；`BenchResults.WriteOpsPerSecond` 的可解析路径有 1 条经过该入口或落点。
 
-`BenchResults.WriteOpsPerSecond` 代价与边界：主干 1 步、分支 1 个、0 写入、无循环。
+`BenchResults.WriteOpsPerSecond` 的执行代价：主干 1 步、分支 1 个、0 写入、无循环。
 
 `Main.Run` 输入侧接收参数 `args`（起于 `cmd/bolt/main.go:89`）；读取字段 `m.Stderr`。
 条件 `len(args) == 0 || strings.HasPrefix(args[0], "-")`（见 `cmd/bolt/main.go:91`）成立时调用 `strings.HasPrefix`(args[0], "-")、
@@ -561,7 +561,7 @@ Usage returns the help message.；返回 `string`。
 `newBenchCommand`（`Main.Run` 条件分支直达）；路径 3：`newCheckCommand`（`Main.Run` 条件分支直达）；路径 4：
 `newCompactCommand`（`Main.Run` 条件分支直达）。
 
-`Main.Run` 代价与边界：主干 0 步、分支 2 个、0 写入、无循环。
+`Main.Run` 的执行代价：主干 0 步、分支 2 个、0 写入、无循环。
 
 `BenchCommand.Run` 输入侧接收参数 `args`（起于 `cmd/bolt/main.go:901`）；读取字段 `options.Work`、`cmd.Stdout`、`options.Path`、
 `options.NoSync`（共 6 个，节选前 4 个）。主干上步骤 1 调用 `cmd.ParseFlags`(args)（见 `cmd/bolt/main.go:903`）；
@@ -575,7 +575,7 @@ Usage returns the help message.；返回 `string`。
 
 路径 2：`BenchResults.WriteOpsPerSecond` → `BenchResults.WriteOpDuration`；路径 3：
 `BenchResults.ReadOpsPerSecond` → `BenchResults.ReadOpDuration`；路径 4：
-`BenchCommand.ParseFlags`（`BenchCommand.Run` 条件分支直达）。`BenchCommand.Run` 代价与边界：主干 6 步、分支 6 个、1 写入、无循环。
+`BenchCommand.ParseFlags`（`BenchCommand.Run` 条件分支直达）。`BenchCommand.Run` 的执行代价：主干 6 步、分支 6 个、1 写入、无循环。
 
 `DumpCommand.Run` 输入侧接收参数 `args`（起于 `cmd/bolt/main.go:306`）；读取字段 `cmd.Stderr`、`cmd.Stdout`。
 主干上步骤 1 调用 `flag.NewFlagSet`("", flag.ContinueOnError)（见 `cmd/bolt/main.go:308`）；
@@ -585,7 +585,7 @@ Usage returns the help message.；返回 `string`。
 
 未列出的 2 步、8 个分支条件见核心机制事实表 `cmd/bolt/main.go:306` 行。同簇入口相关路径：路径 1：`DumpCommand.Usage`（`DumpCommand.Run` 条件分支直达）；路径 2：
 `atois`（`DumpCommand.Run` 条件分支直达）；路径 3：`ReadPageSize`（`DumpCommand.Run` 条件分支直达）；路径 4：
-`DumpCommand.PrintPage`（`DumpCommand.Run` 条件分支直达）。`DumpCommand.Run` 代价与边界：主干 6 步、分支 10 个、0 写入、1 循环。
+`DumpCommand.PrintPage`（`DumpCommand.Run` 条件分支直达）。`DumpCommand.Run` 的执行代价：主干 6 步、分支 10 个、0 写入、1 循环。
 
 | 类型 | 声明坐标 | 字段 | 类型 | 字段坐标 | 注释摘要 |
 | --- | --- | --- | --- | --- | --- |

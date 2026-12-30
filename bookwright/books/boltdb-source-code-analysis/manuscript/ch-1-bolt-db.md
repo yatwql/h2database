@@ -565,7 +565,7 @@ Sub calculates and returns the difference between two sets of database stats.；
 
 ### 1.5.2 核心机制事实
 
-`DB.IsReadOnly`（`db.go:890`）的输入侧无参数；读取字段 `db.readOnly`。`DB.IsReadOnly`（`db.go:890`）无主干调用。`DB.IsReadOnly` 代价与边界：主干 0 步、
+`DB.IsReadOnly`（`db.go:890`）的输入侧无参数；读取字段 `db.readOnly`。`DB.IsReadOnly`（`db.go:890`）无主干调用。`DB.IsReadOnly` 的执行代价：主干 0 步、
 分支 0 个、0 写入、无循环。步骤 1 返回 `db.readOnly`（见 `db.go:891`）。
 
 `Open.Open` 输入侧接收参数 `path`、`mode`、`options`（起于 `db.go:150`）；读取字段 `options.NoGrowSync`、`options.MmapFlags`、
@@ -578,14 +578,14 @@ Sub calculates and returns the difference between two sets of database stats.；
 `Open.Open` 落点为 `DB.munmap`（另及 `DB.pageInBuffer`、`DB.mmapSize`）。同簇入口相关路径：路径 1：`DB.close` → `DB.munmap`；路径 2：
 `DB.init` → `DB.pageInBuffer`；路径 3：`DB.mmap` → `DB.mmapSize`；路径 4：`freelist.read` → `freelist.reindex`；
 
-`Open.Open` 的可解析路径有 11 条经过该入口或落点。`Open.Open` 代价与边界：主干 4 步、分支 9 个、11 写入、无循环。
+`Open.Open` 的可解析路径有 11 条经过该入口或落点。`Open.Open` 的执行代价：主干 4 步、分支 9 个、11 写入、无循环。
 
 `Stats.Sub` 输入侧接收参数 `other`（起于 `db.go:947`）；读取字段 `s.FreePageN`、`s.PendingPageN`、`s.FreeAlloc`、
 `s.FreelistInuse`（共 7 个，节选前 4 个）。主干上步骤 1 调用 `s.TxStats.Sub`(&other.TxStats)（见 `db.go:957`）。
 状态变化写入 `diff.FreePageN` = s.FreePageN（`db.go:952`）；再写 `diff.PendingPageN` = s.PendingPageN；
 再写 `diff.FreeAlloc` = s.FreeAlloc；节选 3/6 项写入。条件 `other == nil`（见 `db.go:948`）。未列出的 3 项写入见核心机制事实表 `db.go:947` 行。
 
-同簇入口相关路径：解析路径：`Stats.Sub` → `TxStats.Sub`。`Stats.Sub` 代价与边界：主干 1 步、分支 1 个、6 写入、无循环。
+同簇入口相关路径：解析路径：`Stats.Sub` → `TxStats.Sub`。`Stats.Sub` 的执行代价：主干 1 步、分支 1 个、6 写入、无循环。
 
 `batch.run`（`db.go:704`）的输入侧无参数；读取字段 `c.fn`、`c.err`。主干上步骤 1 调用 `b.db.batchMu.Lock`（见 `db.go:705`）；
 步骤 2 调用 `b.timer.Stop`（见 `db.go:706`）；步骤 3 调用 `b.db.batchMu.Unlock`。状态变化写入 `b.db.batch` = nil（`db.go:710`）；
@@ -593,14 +593,14 @@ Sub calculates and returns the difference between two sets of database stats.；
 条件 `err != nil` 成立时返回 `err`；节选 2/3 个分支条件。未列出的 1 个分支条件见核心机制事实表 `db.go:704` 行。
 
 同簇入口相关路径：路径 1：`DB.Update` → `DB.Begin` → `DB.beginRWTx` → `Tx.init` → `DB.meta`；路径 2：`safelyCall`（`batch.run` 条件分支直达）。
-`batch.run` 代价与边界：主干 3 步、分支 3 个、2 写入、3 循环。
+`batch.run` 的执行代价：主干 3 步、分支 3 个、2 写入、3 循环。
 
 `freelist.rollback` 输入侧接收参数 `txid`（起于 `freelist.go:147`）。`freelist.rollback`（`freelist.go:147`）无主干调用。
 状态变化写入 `f.cache` delete() `delete(f.cache, id)`（`freelist.go:150`）；再写 `f.pending` delete() `delete(f.pending, txid)`。
 `freelist.rollback` 落点为 `freelist.rollback`。同簇入口相关路径：路径 1：`Tx.rollback` → `freelist.rollback`；路径 2：
 `freelist.rollback`（`freelist.rollback` 条件分支直达）；`freelist.rollback` 的可解析路径有 8 条经过该入口或落点。
 
-`freelist.rollback` 代价与边界：主干 0 步、分支 0 个、2 写入、1 循环。
+`freelist.rollback` 的执行代价：主干 0 步、分支 0 个、2 写入、1 循环。
 
 `freelist.write` 输入侧接收参数 `p`（起于 `freelist.go:191`）；读取字段 `p.ptr`。主干上步骤 1 调用 `f.count`（见 `freelist.go:199`）。
 状态变化写入 `p.flags` |= freelistPageFlag（`freelist.go:195`）；再写 `p.count` = `uint16(lenids)`。
@@ -610,17 +610,17 @@ Sub calculates and returns the difference between two sets of database stats.；
 
 `freelist.write` 落点为 `freelist.free_count`（另及 `freelist.pending_count`）。同簇入口相关路径：路径 1：
 `freelist.count` → `freelist.free_count`；路径 2：`freelist.copyall` → `freelist.pending_count`；
-`freelist.write` 的可解析路径有 3 条经过该入口或落点。`freelist.write` 代价与边界：主干 1 步、分支 3 个、2 写入、无循环。
+`freelist.write` 的可解析路径有 3 条经过该入口或落点。`freelist.write` 的执行代价：主干 1 步、分支 3 个、2 写入、无循环。
 
 `panicked.Error`（`db.go:755`）的输入侧无参数；读取字段 `p.reason`。主干上步骤 1 调用 `fmt.Sprintf`("panic: %v", p.reason)（见 `db.go:759`）。
-条件 `ok`（见 `db.go:756`）成立时调用 `err.Error`。`panicked.Error` 代价与边界：主干 1 步、分支 1 个、0 写入、无循环。
+条件 `ok`（见 `db.go:756`）成立时调用 `err.Error`。`panicked.Error` 的执行代价：主干 1 步、分支 1 个、0 写入、无循环。
 
 `DB.allocate` 输入侧接收参数 `count`（起于 `db.go:827`）；读取字段 `db.pageSize`、`db.datasz`。
 主干上步骤 1 调用 `db.freelist.allocate`(count)（见 `db.go:839`）。状态变化写入 `p.overflow` = `uint32(count - 1)`（`db.go:836`）；
 再写 `p.id` = `db.freelist.allocate(count); p.id != 0 {`；再写 `db.rwtx.meta.pgid` += `pgid(count)`。
 条件 `count == 1`（见 `db.go:830`）成立时调用 `db.pagePool.Get`；节选 2/5 个分支条件。未列出的 3 个分支条件见核心机制事实表 `db.go:827` 行。
 
-`DB.allocate` 代价与边界：主干 1 步、分支 5 个、3 写入、无循环。
+`DB.allocate` 的执行代价：主干 1 步、分支 5 个、3 写入、无循环。
 
 `freelist.free_count`（`freelist.go:41`）的输入侧无参数；读取字段 `f.ids`。`freelist.free_count`（`freelist.go:41`）无主干调用。
 `freelist.free_count` 落点为 `freelist.free_count`。同簇入口相关路径：路径 1：
@@ -628,11 +628,11 @@ Sub calculates and returns the difference between two sets of database stats.；
 `Tx.check` → `freelist.count` → `freelist.free_count`；路径 3：`freelist.size` → `freelist.count` → `freelist.free_count`；
 路径 4：`freelist.count` → `freelist.free_count`；
 
-`freelist.free_count` 的可解析路径有 12 条经过该入口或落点。`freelist.free_count` 代价与边界：主干 0 步、分支 0 个、0 写入、无循环。
+`freelist.free_count` 的可解析路径有 12 条经过该入口或落点。`freelist.free_count` 的执行代价：主干 0 步、分支 0 个、0 写入、无循环。
 步骤 1 返回 `len(f.ids)`（见 `freelist.go:42`）。
 
 `meta.copy` 输入侧接收参数 `dest`（起于 `db.go:995`）。`meta.copy`（`db.go:995`）无主干调用。状态变化写入 `*dest` = *m（`db.go:996`）。
-`meta.copy` 落点为 `meta.copy`。`meta.copy` 的可解析路径有 1 条经过该入口或落点。`meta.copy` 代价与边界：主干 0 步、分支 0 个、1 写入、无循环。
+`meta.copy` 落点为 `meta.copy`。`meta.copy` 的可解析路径有 1 条经过该入口或落点。`meta.copy` 的执行代价：主干 0 步、分支 0 个、1 写入、无循环。
 
 | 类型 | 声明坐标 | 字段 | 类型 | 字段坐标 | 注释摘要 |
 | --- | --- | --- | --- | --- | --- |

@@ -592,11 +592,11 @@ Sub calculates and returns the difference between two sets of transaction stats.
 `Tx.allocate` → `DB.allocate` → `freelist.allocate`；
 
 路径 3：`Bucket.spill` → `Bucket.Cursor`；路径 4：`Tx.rollback` → `freelist.rollback`；`Tx.Commit` 的可解析路径有 19 条经过该入口或落点。
-`Tx.Commit` 代价与边界：主干 8 步、分支 12 个、5 写入、1 循环。
+`Tx.Commit` 的执行代价：主干 8 步、分支 12 个、5 写入、1 循环。
 
 `TxStats.Sub` 输入侧接收参数 `other`（起于 `tx.go:671`）；读取字段 `s.PageCount`、`other.PageCount`、`s.PageAlloc`、
 `other.PageAlloc`（共 24 个，节选前 4 个）。`TxStats.Sub`（`tx.go:671`）无主干调用。状态变化写入：对 12 个字段逐项求差（`tx.go:673-684`）。
-模式为 `diff.<字段> = s.<字段> - other.<字段>`；节选 1/12 项写入（逐项赋值从略）。`TxStats.Sub` 代价与边界：主干 0 步、分支 0 个、12 写入、无循环。
+模式为 `diff.<字段> = s.<字段> - other.<字段>`；节选 1/12 项写入（逐项赋值从略）。`TxStats.Sub` 的执行代价：主干 0 步、分支 0 个、12 写入、无循环。
 
 `Tx.rollback`（`tx.go:249`）的输入侧无参数；读取字段 `tx.db`、`tx.writable`、`tx.meta.txid`。主干上步骤 1 调用 `tx.close`（见 `tx.go:257`）。
 条件 `tx.db == nil`（见 `tx.go:250`）；条件 `tx.writable` 成立时调用 `tx.db.freelist.rollback`(tx.meta.txid)。
@@ -604,25 +604,25 @@ Sub calculates and returns the difference between two sets of transaction stats.
 `freelist.reload` → `freelist.read` → `freelist.reindex`；路径 2：`Tx.close` → `freelist.free_count`；
 
 路径 3：`freelist.rollback`（`Tx.rollback` 条件分支直达）；路径 4：`DB.page`（`Tx.rollback` 条件分支直达）；`Tx.rollback` 的可解析路径有 5 条经过该入口或落点。
-`Tx.rollback` 代价与边界：主干 1 步、分支 2 个、0 写入、无循环。
+`Tx.rollback` 的执行代价：主干 1 步、分支 2 个、0 写入、无循环。
 
 `Tx.allocate` 输入侧接收参数 `count`（起于 `tx.go:457`）；读取字段 `tx.pages`、`p.id`、`tx.db.pageSize`。
 主干上步骤 1 调用 `tx.db.allocate`(count)（见 `tx.go:458`）。状态变化写入 `tx.pages[p.id]` = p（`tx.go:464`）；再写 `tx.stats.PageCount` ++；
 再写 `tx.stats.PageAlloc` += count * tx.db.pageSize。条件 `err != nil`（见 `tx.go:459`）成立时返回 `nil, err`。
 `Tx.allocate` 落点为 `freelist.allocate`。同簇入口相关路径：解析路径：`Tx.allocate` → `DB.allocate` → `freelist.allocate`；
 
-`Tx.allocate` 的可解析路径有 1 条经过该入口或落点。`Tx.allocate` 代价与边界：主干 1 步、分支 1 个、3 写入、无循环。
+`Tx.allocate` 的可解析路径有 1 条经过该入口或落点。`Tx.allocate` 的执行代价：主干 1 步、分支 1 个、3 写入、无循环。
 
 `Tx.writeMeta`（`tx.go:547`）的输入侧无参数；读取字段 `tx.db.pageSize`、`p.id`、`tx.db.NoSync`、`tx.db`。
 主干上步骤 1 调用 `tx.db.pageInBuffer`(buf, 0)（见 `tx.go:550`）；步骤 2 调用 `tx.meta.write`(p)（见 `tx.go:551`）；
 步骤 3 调用 `tx.db.ops.writeAt`(buf, int64(p.id)*int64(tx.db.pageSize))。状态变化写入 `tx.stats.Write` ++（`tx.go:564`）。
 条件 `err != nil`（见 `tx.go:554`）成立时返回 `err`；条件 `!tx.db.NoSync || IgnoreNoSync` 成立时调用 `fdatasync`(tx.db)；节选 2/3 个分支条件。
 
-未列出的 1 个分支条件见核心机制事实表 `tx.go:547` 行。`Tx.writeMeta` 代价与边界：主干 3 步、分支 3 个、1 写入、无循环。
+未列出的 1 个分支条件见核心机制事实表 `tx.go:547` 行。`Tx.writeMeta` 的执行代价：主干 3 步、分支 3 个、1 写入、无循环。
 
 `Tx.Rollback`（`tx.go:240`）的输入侧无参数；读取字段 `tx.managed`、`tx.db`。主干上步骤 1 调用 `tx.rollback`（见 `tx.go:245`）。
 条件 `tx.db == nil`（见 `tx.go:242`）成立时返回 `ErrTxClosed`。`Tx.Rollback` 落点为 `freelist.rollback`（另及 `_assert`）。路径 2：
-`_assert`（`Tx.Rollback` 条件分支直达）；`Tx.Rollback` 的可解析路径有 2 条经过该入口或落点。`Tx.Rollback` 代价与边界：主干 1 步、分支 1 个、0 写入、无循环。
+`_assert`（`Tx.Rollback` 条件分支直达）；`Tx.Rollback` 的可解析路径有 2 条经过该入口或落点。`Tx.Rollback` 的执行代价：主干 1 步、分支 1 个、0 写入、无循环。
 
 `Tx.WriteTo` 输入侧接收参数 `w`（起于 `tx.go:304`）；读取字段 `tx.db.path`、`tx.WriteFlag`、`tx.db.pageSize`、`tx.meta`。
 主干上步骤 1 调用 `os.OpenFile`(tx.db.path, os.O_RDONLY|tx.WriteFlag, 0)（见 `tx.go:306`）；步骤 2 调用 `page.meta`（见 `tx.go:316`）；
@@ -631,18 +631,18 @@ Sub calculates and returns the difference between two sets of transaction stats.
 
 条件 `err != nil`（见 `tx.go:307`）成立时返回 `0, err`、`n, fmt.Errorf("meta 0 copy: %s", err)`；节选 2/5 个分支条件。未列出的 2 步、
 3 个分支条件见核心机制事实表 `tx.go:304` 行。`Tx.WriteTo` 落点为 `Tx.Size`。同簇入口相关路径：解析路径：`Tx.WriteTo` → `Tx.Size`；
-`Tx.WriteTo` 的可解析路径有 1 条经过该入口或落点。`Tx.WriteTo` 代价与边界：主干 6 步、分支 5 个、2 写入、无循环。
+`Tx.WriteTo` 的可解析路径有 1 条经过该入口或落点。`Tx.WriteTo` 的执行代价：主干 6 步、分支 5 个、2 写入、无循环。
 
 `Tx.write`（`tx.go:474`）的输入侧无参数；读取字段 `p.overflow`、`tx.db.pageSize`、`p.id`、`tx.db.NoSync`（共 5 个，节选前 4 个）。
 主干上步骤 1 调用 `sort.Sort`(pages)（见 `tx.go:482`）；步骤 2 调用 `tx.db.ops.writeAt`(buf, offset)（见 `tx.go:500`）。
 状态变化写入 `tx.pages` = `make(map[pgid]*page)`（`tx.go:481`）；再写 `tx.stats.Write` ++；再写 `buf[i]` = 0。
 条件 `sz > maxAllocSize-1`（见 `tx.go:494`）；条件 `err != nil` 成立时返回 `err`；节选 2/6 个分支条件。未列出的 4 个分支条件见核心机制事实表 `tx.go:474` 行。
 
-`Tx.write` 落点为 `fdatasync`。同簇入口相关路径：解析路径：`Tx.write` → `fdatasync`；`Tx.write` 的可解析路径有 1 条经过该入口或落点。`Tx.write` 代价与边界：
+`Tx.write` 落点为 `fdatasync`。同簇入口相关路径：解析路径：`Tx.write` → `fdatasync`；`Tx.write` 的可解析路径有 1 条经过该入口或落点。`Tx.write` 的执行代价：
 主干 2 步、分支 6 个、3 写入、5 循环。
 
 `Tx.OnCommit` 输入侧接收参数 `fn`（起于 `tx.go:137`）。`Tx.OnCommit`（`tx.go:137`）无主干调用。
-状态变化写入 `tx.commitHandlers` = `append(tx.commitHandlers, fn)`（`tx.go:138`）。`Tx.OnCommit` 代价与边界：主干 0 步、分支 0 个、1 写入、无循环。
+状态变化写入 `tx.commitHandlers` = `append(tx.commitHandlers, fn)`（`tx.go:138`）。`Tx.OnCommit` 的执行代价：主干 0 步、分支 0 个、1 写入、无循环。
 
 `Tx.check` 输入侧接收参数 `ch`（起于 `tx.go:383`）；读取字段 `tx.meta.freelist`、`tx.root`、`tx.meta.pgid`。
 主干上实参求值 `tx.db.freelist.count`（不计入步序）（见 `tx.go:386`）；步骤 1 调用 `tx.db.freelist.copyall`(all)（见 `tx.go:387`）；
@@ -651,7 +651,7 @@ Sub calculates and returns the difference between two sets of transaction stats.
 
 未列出的 1 项写入见核心机制事实表 `tx.go:383` 行。`Tx.check` 落点为 `DB.page`（另及 `freelist.free_count`、`freelist.pending_count`）。同簇入口相关路径：
 路径 1：`Tx.checkBucket` → `Tx.forEachPage` → `Tx.page` → `DB.page`；路径 2：`freelist.count` → `freelist.free_count`；路径 3：
-`freelist.copyall` → `freelist.pending_count`；`Tx.check` 的可解析路径有 7 条经过该入口或落点。`Tx.check` 代价与边界：主干 3 步、分支 2 个、4 写入、3 循环。
+`freelist.copyall` → `freelist.pending_count`；`Tx.check` 的可解析路径有 7 条经过该入口或落点。`Tx.check` 的执行代价：主干 3 步、分支 2 个、4 写入、3 循环。
 
 | 类型 | 声明坐标 | 字段 | 类型 | 字段坐标 | 注释摘要 |
 | --- | --- | --- | --- | --- | --- |

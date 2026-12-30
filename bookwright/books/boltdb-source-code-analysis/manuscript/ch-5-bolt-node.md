@@ -452,7 +452,7 @@ PageInfo 是 6 行的包内类型/标识符声明（0 个公开方法）。
 ### 5.5.2 核心机制事实
 
 `leafPageElement.key`（`page.go:118`）的输入侧无参数；读取字段 `n.pos`、`n.ksize`。`leafPageElement.key`（`page.go:118`）无主干调用。
-`leafPageElement.key` 代价与边界：主干 0 步、分支 0 个、0 写入、无循环。
+`leafPageElement.key` 的执行代价：主干 0 步、分支 0 个、0 写入、无循环。
 步骤 1 返回 `(*[maxAllocSize]byte)(unsafe.Pointer(&buf[n.pos]))[:n.ksize:n.ksize]`（见 `page.go:120`）。
 
 `node.rebalance`（`node.go:409`）的输入侧无参数；读取字段 `n.bucket.tx.db.pageSize`、`n.parent`、`child.isLeaf`、
@@ -467,21 +467,21 @@ PageInfo 是 6 行的包内类型/标识符声明（0 个公开方法）。
 `node.size` → `node.pageElementSize`；路径 2：`Bucket.node` → `_assert`；路径 3：`node.free` → `freelist.free`；路径 4：
 `node.nextSibling` → `node.childIndex`；
 
-`node.rebalance` 的可解析路径有 18 条经过该入口或落点。`node.rebalance` 代价与边界：主干 1 步、分支 8 个、9 写入、3 循环。
+`node.rebalance` 的可解析路径有 18 条经过该入口或落点。`node.rebalance` 的执行代价：主干 1 步、分支 8 个、9 写入、3 循环。
 
-`nodes.Len`（`node.go:590`）的输入侧无参数。`nodes.Len`（`node.go:590`）无主干调用。`nodes.Len` 代价与边界：主干 0 步、分支 0 个、0 写入、无循环。
+`nodes.Len`（`node.go:590`）的输入侧无参数。`nodes.Len`（`node.go:590`）无主干调用。`nodes.Len` 的执行代价：主干 0 步、分支 0 个、0 写入、无循环。
 步骤 1 返回 `len(s)`（见 `node.go:590`）。
 
 `page.branchPageElement` 输入侧接收参数 `index`（起于 `page.go:72`）；读取字段 `p.ptr`。`page.branchPageElement`（`page.go:72`）无主干调用。
-`page.branchPageElement` 代价与边界：主干 0 步、分支 0 个、0 写入、无循环。
+`page.branchPageElement` 的执行代价：主干 0 步、分支 0 个、0 写入、无循环。
 步骤 1 返回 `&((*[0x7FFFFFF]branchPageElement)(unsafe.Pointer(&p.ptr)))[index]`（见 `page.go:73`）。
 
 `pgids.merge` 输入侧接收参数 `b`（起于 `page.go:144`）。条件 `len(a) == 0`（见 `page.go:146`）。`pgids.merge` 落点为 `mergepgids`。同簇入口相关路径：
-解析路径：`pgids.merge` → `mergepgids`；`pgids.merge` 的可解析路径有 1 条经过该入口或落点。`pgids.merge` 代价与边界：主干 0 步、分支 2 个、0 写入、无循环。
+解析路径：`pgids.merge` → `mergepgids`；`pgids.merge` 的可解析路径有 1 条经过该入口或落点。`pgids.merge` 的执行代价：主干 0 步、分支 2 个、0 写入、无循环。
 
 `node.free`（`node.go:554`）的输入侧无参数；读取字段 `n.bucket.tx.meta.txid`。状态变化写入 `n.pgid` = 0（`node.go:557`）。
 条件 `n.pgid != 0`（见 `node.go:555`）成立时调用 `n.bucket.tx.db.freelist.free`(n.bucket.tx.meta.txid, n.bucket.tx.page(n.pgid))、
-`n.bucket.tx.page`(n.pgid)。`node.free` 代价与边界：主干 0 步、分支 1 个、1 写入、无循环。
+`n.bucket.tx.page`(n.pgid)。`node.free` 的执行代价：主干 0 步、分支 1 个、1 写入、无循环。
 
 `node.write` 输入侧接收参数 `p`（起于 `node.go:191`）；读取字段 `n.isLeaf`、`n.inodes`、`p.id`、`p.ptr`（共 8 个，节选前 4 个）。
 主干上步骤 1 调用 `n.pageElementSize`（见 `node.go:210`）。状态变化写入 `p.flags` |= leafPageFlag（`node.go:194`）；
@@ -492,7 +492,7 @@ PageInfo 是 6 行的包内类型/标识符声明（0 个公开方法）。
 未列出的 4 项写入、6 个分支条件见核心机制事实表 `node.go:191` 行。`node.write` 落点为 `node.pageElementSize`（另及 `_assert`、`page.leafPageElement`）。
 同簇入口相关路径：路径 1：`node.pageElementSize`（`node.write` 条件分支直达）；路径 2：`_assert`（`node.write` 条件分支直达）；路径 3：
 `page.leafPageElement`（`node.write` 条件分支直达）；路径 4：`page.branchPageElement`（`node.write` 条件分支直达）；
-`node.write` 的可解析路径有 5 条经过该入口或落点。`node.write` 代价与边界：主干 1 步、分支 8 个、7 写入、1 循环。
+`node.write` 的可解析路径有 5 条经过该入口或落点。`node.write` 的执行代价：主干 1 步、分支 8 个、7 写入、1 循环。
 
 `node.read` 输入侧接收参数 `p`（起于 `node.go:161`）；读取字段 `p.id`、`p.flags`、`p.count`、`elem.flags`（共 5 个，节选前 4 个）。
 状态变化写入 `n.pgid` = p.id（`node.go:162`）；再写 `n.isLeaf` = `((p.flags & leafPageFlag) != 0)`；
@@ -502,7 +502,7 @@ PageInfo 是 6 行的包内类型/标识符声明（0 个公开方法）。
 
 `node.read` 落点为 `page.leafPageElement`（另及 `page.branchPageElement`、`_assert`）。同簇入口相关路径：路径 1：
 `page.leafPageElement`（`node.read` 条件分支直达）；路径 2：`page.branchPageElement`（`node.read` 条件分支直达）；路径 3：
-`_assert`（`node.read` 条件分支直达）；`node.read` 的可解析路径有 4 条经过该入口或落点。`node.read` 代价与边界：主干 0 步、分支 5 个、8 写入、1 循环。
+`_assert`（`node.read` 条件分支直达）；`node.read` 的可解析路径有 4 条经过该入口或落点。`node.read` 的执行代价：主干 0 步、分支 5 个、8 写入、1 循环。
 
 `node.spill`（`node.go:339`）的输入侧无参数；读取字段 `n.bucket.tx`、`n.spilled`、`tx.db.pageSize`、`tx.meta.txid`（共 10 个，节选前 4 个）。
 主干上步骤 1 调用 `sort.Sort`(n.children)（见 `node.go:348`）；步骤 2 调用 `n.split`(tx.db.pageSize)（见 `node.go:359`）。
@@ -511,10 +511,10 @@ PageInfo 是 6 行的包内类型/标识符声明（0 个公开方法）。
 
 未列出的 2 项写入、6 个分支条件见核心机制事实表 `node.go:339` 行。`node.spill` 落点为 `node.split`（另及 `_assert`）。同簇入口相关路径：路径 1：
 `node.split`（`node.spill` 条件分支直达）；路径 2：`_assert`（`node.spill` 条件分支直达）；`node.spill` 的可解析路径有 2 条经过该入口或落点。
-`node.spill` 代价与边界：主干 2 步、分支 8 个、5 写入、2 循环。
+`node.spill` 的执行代价：主干 2 步、分支 8 个、5 写入、2 循环。
 
 `node.split` 输入侧接收参数 `pageSize`（起于 `node.go:250`）。条件 `b == nil`（见 `node.go:260`）。`node.split` 落点为 `node.split`。路径 2：
-`node.split`（`node.split` 条件分支直达）；`node.split` 的可解析路径有 2 条经过该入口或落点。`node.split` 代价与边界：主干 0 步、分支 1 个、0 写入、1 循环。
+`node.split`（`node.split` 条件分支直达）；`node.split` 的可解析路径有 2 条经过该入口或落点。`node.split` 的执行代价：主干 0 步、分支 1 个、0 写入、1 循环。
 
 | 类型 | 声明坐标 | 字段 | 类型 | 字段坐标 | 注释摘要 |
 | --- | --- | --- | --- | --- | --- |
