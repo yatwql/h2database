@@ -107,10 +107,11 @@ def _design_choice_paragraph(
     consequence: str,
     coordinates: Sequence[object] = (),
 ) -> str:
-    """One source-event paragraph framed as problem, choice, invariant, consequence and coordinates."""
+    """One source-event paragraph framing the problem, choice, invariant and risk."""
+    risk = consequence[1:] if consequence.startswith("若") else consequence
     return (
-        f"{lead}问题：{problem}；选择：{choice}；不变量：{invariant}；"
-        f"失效后果：{consequence}；坐标：{_format_coords(coordinates)}。"
+        f"{lead}要解决的是{problem}。做法是{choice}；必须满足的不变量是{invariant}。"
+        f"否则{risk}。坐标：{_format_coords(coordinates)}。"
     )
 
 
