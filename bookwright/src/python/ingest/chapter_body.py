@@ -397,9 +397,10 @@ def _chapter_figures(cn: int, ctx: dict) -> list[str]:
     ext = not ctx.get("_shared_deps")
     bridge = tpl(
         "diagram_bridge_lead",
-        "以下三张图共同说明第{num}章的机制骨架与调用路径：先看分层和核心类型，再沿主路径核对条件分支。",
+        "以下三张图共同说明机制骨架与调用路径：先看分层和核心类型，再沿主路径核对条件分支。",
         num=cn,
     )
+    bridge = " ".join(bridge.replace(f"第{cn}章", "").split())
     out = [bridge, ""]
     out += _figure_section(
         cn,
