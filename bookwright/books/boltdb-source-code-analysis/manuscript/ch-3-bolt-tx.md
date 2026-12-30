@@ -230,12 +230,12 @@ time.Duration 3 项。
 
 ### 3.2.5 源码摘录
 
-以下摘录对应 `tx.go:24-41`，用于核对实现与注释摘要是否一致：
+以下摘录对应 `tx.go:24-39`，用于核对实现与注释摘要是否一致：
 
 `Tx` 的`struct` 处如下：
 
 ```go
-// tx.go:24-41
+// tx.go:24-39
 type Tx struct {
 	writable       bool
 	managed        bool
@@ -252,46 +252,7 @@ type Tx struct {
 	// By default, the flag is unset, which works well for mostly in-memory
 	// workloads. For databases that are much larger than available RAM,
 	// set the flag to syscall.O_DIRECT to avoid trashing the page cache.
-	WriteFlag int
-}
-```
-
-**`tx.go:627-651`**
-
-```go
-// tx.go:627-651
-type TxStats struct {
-	// Page statistics.
-	PageCount int // number of page allocations
-	PageAlloc int // total bytes allocated
-
-	// Cursor statistics.
-	CursorCount int // number of cursors created
-
-	// Node statistics
-	NodeCount int // number of node allocations
-	NodeDeref int // number of node dereferences
-
-	// Rebalance statistics.
-	Rebalance     int           // number of node rebalances
-	RebalanceTime time.Duration // total time spent rebalancing
-
-	// Split/Spill statistics.
-	Split     int           // number of nodes split
-	Spill     int           // number of nodes spilled
-	SpillTime time.Duration // total time spent spilling
-
-	// Write statistics.
-	Write     int           // number of writes performed
-	WriteTime time.Duration // total time spent writing to disk
-}
-```
-
-**`tx.go:14-14`**
-
-```go
-// tx.go:14-14
-type txid uint64
+// ... 省略：其余 2 行未展示（完整块 tx.go:24-41）
 ```
 
 ## 3.3 关键流程与协作机制
@@ -352,10 +313,34 @@ type txid uint64
 
 ### 3.3.3 源码摘录
 
-**`Commit（tx.go:144-170）`**
+**`tx.go:627-641`**
 
 ```go
-// tx.go:144-170
+// tx.go:627-641
+type TxStats struct {
+	// Page statistics.
+	PageCount int // number of page allocations
+	PageAlloc int // total bytes allocated
+
+	// Cursor statistics.
+	CursorCount int // number of cursors created
+
+	// Node statistics
+	NodeCount int // number of node allocations
+	NodeDeref int // number of node dereferences
+
+	// Rebalance statistics.
+	Rebalance     int           // number of node rebalances
+	RebalanceTime time.Duration // total time spent rebalancing
+// ... 省略：其余 9 行未展示（完整块 tx.go:627-651）
+```
+
+### 3.3.4 机制源码摘录
+
+**`Commit（tx.go:144-159）`**
+
+```go
+// tx.go:144-159
 func (tx *Tx) Commit() error {
 	_assert(!tx.managed, "managed tx commit not allowed")
 	if tx.db == nil {
@@ -372,75 +357,7 @@ func (tx *Tx) Commit() error {
 	if tx.stats.Rebalance > 0 {
 		tx.stats.RebalanceTime += time.Since(startTime)
 	}
-
-	// spill data onto dirty pages.
-	startTime = time.Now()
-	if err := tx.root.spill(); err != nil {
-		tx.rollback()
-		return err
-	}
-	tx.stats.SpillTime += time.Since(startTime)
-
-	// Free the old root bucket.
-	tx.meta.root.root = tx.root.root
-// ... 省略：其余 65 行未展示（完整块 tx.go:144-236）
-```
-
-**`Page（tx.go:601-624）`**
-
-```go
-// tx.go:601-624
-func (tx *Tx) Page(id int) (*PageInfo, error) {
-	if tx.db == nil {
-		return nil, ErrTxClosed
-	} else if pgid(id) >= tx.meta.pgid {
-		return nil, nil
-	}
-
-	// Build the page info.
-	p := tx.db.page(pgid(id))
-	info := &PageInfo{
-		ID:            id,
-		Count:         int(p.count),
-		OverflowCount: int(p.overflow),
-	}
-
-	// Determine the type (or if it's free).
-	if tx.db.freelist.freed(pgid(id)) {
-		info.Type = "free"
-	} else {
-		info.Type = p.typ()
-	}
-
-	return info, nil
-}
-```
-
-**`writeMeta（tx.go:547-567）`**
-
-```go
-// tx.go:547-567
-func (tx *Tx) writeMeta() error {
-	// Create a temporary buffer for the meta page.
-	buf := make([]byte, tx.db.pageSize)
-	p := tx.db.pageInBuffer(buf, 0)
-	tx.meta.write(p)
-
-	// Write the meta page to file.
-	if _, err := tx.db.ops.writeAt(buf, int64(p.id)*int64(tx.db.pageSize)); err != nil {
-		return err
-	}
-	if !tx.db.NoSync || IgnoreNoSync {
-		if err := fdatasync(tx.db); err != nil {
-			return err
-		}
-	}
-
-	// Update statistics.
-	tx.stats.Write++
-
-	return nil
-}
+// ... 省略：其余 77 行未展示（完整块 tx.go:144-236）
 ```
 
 ## 3.4 经典设计与权衡
@@ -553,31 +470,6 @@ func (tx *Tx) writeMeta() error {
 
 ### 3.4.3 源码摘录
 
-**`init（tx.go:44-62）`**
-
-```go
-// tx.go:44-62
-func (tx *Tx) init(db *DB) {
-	tx.db = db
-	tx.pages = nil
-
-	// Copy the meta page since it can be changed by the writer.
-	tx.meta = &meta{}
-	db.meta().copy(tx.meta)
-
-	// Copy over the root bucket.
-	tx.root = newBucket(tx)
-	tx.root.bucket = &bucket{}
-	*tx.root.bucket = tx.meta.root
-
-	// Increment the transaction id and add a page cache for writable transactions.
-	if tx.writable {
-		tx.pages = make(map[pgid]*page)
-		tx.meta.txid += txid(1)
-	}
-}
-```
-
 **`freelist.rollback（freelist.go:147-155）`**
 
 ```go
@@ -590,31 +482,6 @@ func (f *freelist) rollback(txid txid) {
 
 	// Remove pages from pending list.
 	delete(f.pending, txid)
-}
-```
-
-**`freelist.free（freelist.go:111-129）`**
-
-```go
-// freelist.go:111-129
-func (f *freelist) free(txid txid, p *page) {
-	if p.id <= 1 {
-		panic(fmt.Sprintf("cannot free page 0 or 1: %d", p.id))
-	}
-
-	// Free page and all its overflow pages.
-	var ids = f.pending[txid]
-	for id := p.id; id <= p.id+pgid(p.overflow); id++ {
-		// Verify that page is not already free.
-		if f.cache[id] {
-			panic(fmt.Sprintf("page %d already freed", id))
-		}
-
-		// Add to the freelist and cache.
-		ids = append(ids, id)
-		f.cache[id] = true
-	}
-	f.pending[txid] = ids
 }
 ```
 

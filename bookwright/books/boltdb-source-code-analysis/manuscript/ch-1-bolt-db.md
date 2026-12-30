@@ -250,12 +250,12 @@ time.Duration 1 项。
 
 ### 1.2.5 源码摘录
 
-以下摘录对应 `db.go:45-72`，用于核对实现与注释摘要是否一致：
+以下摘录对应 `db.go:45-60`，用于核对实现与注释摘要是否一致：
 
 `DB` 的`struct` 处如下：
 
 ```go
-// db.go:45-72
+// db.go:45-60
 type DB struct {
 	// When enabled, the database will perform a Check() after every commit.
 	// A panic is issued if the database is in an inconsistent state. This
@@ -272,65 +272,7 @@ type DB struct {
 	// If the package global IgnoreNoSync constant is true, this value is
 	// ignored.  See the comment on that constant for more details.
 	//
-	// THIS IS UNSAFE. PLEASE USE WITH CAUTION.
-	NoSync bool
-
-	// When true, skips the truncate call when growing the database.
-	// Setting this to true is only safe on non-ext3/ext4 systems.
-	// Skipping truncation avoids preallocation of hard drive space and
-	// bypasses a truncate() and fsync() syscall on remapping.
-	//
-	// https://github.com/boltdb/bolt/issues/284
-	NoGrowSync bool
-
-	// If you want to read the entire database fast, you can set MmapFlag to
-// ... 省略：其余 58 行未展示（完整块 db.go:45-130）
-```
-
-**`freelist.go:11-15`**
-
-```go
-// freelist.go:11-15
-type freelist struct {
-	ids     []pgid          // all free and available free page ids.
-	pending map[txid][]pgid // mapping of soon-to-be free page ids by tx.
-	cache   map[pgid]bool   // fast lookup of all free and pending page ids.
-}
-```
-
-**`db.go:150-177`**
-
-```go
-// db.go:150-177
-func Open(path string, mode os.FileMode, options *Options) (*DB, error) {
-	var db = &DB{opened: true}
-
-	// Set default options if no options are provided.
-	if options == nil {
-		options = DefaultOptions
-	}
-	db.NoGrowSync = options.NoGrowSync
-	db.MmapFlags = options.MmapFlags
-
-	// Set default values for later DB operations.
-	db.MaxBatchSize = DefaultMaxBatchSize
-	db.MaxBatchDelay = DefaultMaxBatchDelay
-	db.AllocSize = DefaultAllocSize
-
-	flag := os.O_RDWR
-	if options.ReadOnly {
-		flag = os.O_RDONLY
-		db.readOnly = true
-	}
-
-	// Open data file and separate sync handler for metadata writes.
-	db.path = path
-	var err error
-	if db.file, err = os.OpenFile(db.path, flag|os.O_CREATE, mode); err != nil {
-		_ = db.close()
-		return nil, err
-	}
-// ... 省略：其余 64 行未展示（完整块 db.go:150-241）
+// ... 省略：其余 70 行未展示（完整块 db.go:45-130）
 ```
 
 ## 1.3 关键流程与协作机制
@@ -408,125 +350,40 @@ func Open(path string, mode os.FileMode, options *Options) (*DB, error) {
 
 ### 1.3.3 源码摘录
 
-**`db.go:690-695`**
+**`freelist.go:11-15`**
 
 ```go
-// db.go:690-695
-type batch struct {
-	db    *DB
-	timer *time.Timer
-	start sync.Once
-	calls []call
-}
-```
-
-**`db.go:970-980`**
-
-```go
-// db.go:970-980
-type meta struct {
-	magic    uint32
-	version  uint32
-	pageSize uint32
-	flags    uint32
-	root     bucket
-	freelist pgid
-	pgid     pgid
-	txid     txid
-	checksum uint64
-}
-```
-
-**`db.go:930-942`**
-
-```go
-// db.go:930-942
-type Stats struct {
-	// Freelist stats
-	FreePageN     int // total number of free pages on the freelist
-	PendingPageN  int // total number of pending pages on the freelist
-	FreeAlloc     int // total bytes allocated in free pages
-	FreelistInuse int // total bytes used by the freelist
-
-	// Transaction stats
-	TxN     int // total number of started read transactions
-	OpenTxN int // number of currently open read transactions
-
-	TxStats TxStats // global, ongoing stats.
+// freelist.go:11-15
+type freelist struct {
+	ids     []pgid          // all free and available free page ids.
+	pending map[txid][]pgid // mapping of soon-to-be free page ids by tx.
+	cache   map[pgid]bool   // fast lookup of all free and pending page ids.
 }
 ```
 
 ### 1.3.4 机制源码摘录
 
-**`Batch（db.go:660-683）`**
+**`Open（db.go:150-165）`**
 
 ```go
-// db.go:660-683
-func (db *DB) Batch(fn func(*Tx) error) error {
-	errCh := make(chan error, 1)
+// db.go:150-165
+func Open(path string, mode os.FileMode, options *Options) (*DB, error) {
+	var db = &DB{opened: true}
 
-	db.batchMu.Lock()
-	if (db.batch == nil) || (db.batch != nil && len(db.batch.calls) >= db.MaxBatchSize) {
-		// There is no existing batch, or the existing batch is full; start a new one.
-		db.batch = &batch{
-			db: db,
-		}
-		db.batch.timer = time.AfterFunc(db.MaxBatchDelay, db.batch.trigger)
+	// Set default options if no options are provided.
+	if options == nil {
+		options = DefaultOptions
 	}
-	db.batch.calls = append(db.batch.calls, call{fn: fn, err: errCh})
-	if len(db.batch.calls) >= db.MaxBatchSize {
-		// wake up batch, it's ready to run
-		go db.batch.trigger()
-	}
-	db.batchMu.Unlock()
+	db.NoGrowSync = options.NoGrowSync
+	db.MmapFlags = options.MmapFlags
 
-	err := <-errCh
-	if err == trySolo {
-		err = db.Update(fn)
-	}
-	return err
-}
-```
+	// Set default values for later DB operations.
+	db.MaxBatchSize = DefaultMaxBatchSize
+	db.MaxBatchDelay = DefaultMaxBatchDelay
+	db.AllocSize = DefaultAllocSize
 
-**`Sub（db.go:947-959）`**
-
-```go
-// db.go:947-959
-func (s *Stats) Sub(other *Stats) Stats {
-	if other == nil {
-		return *s
-	}
-	var diff Stats
-	diff.FreePageN = s.FreePageN
-	diff.PendingPageN = s.PendingPageN
-	diff.FreeAlloc = s.FreeAlloc
-	diff.FreelistInuse = s.FreelistInuse
-	diff.TxN = s.TxN - other.TxN
-	diff.TxStats = s.TxStats.Sub(&other.TxStats)
-	return diff
-}
-```
-
-**`write（db.go:1000-1015）`**
-
-```go
-// db.go:1000-1015
-func (m *meta) write(p *page) {
-	if m.root.root >= m.pgid {
-		panic(fmt.Sprintf("root bucket pgid (%d) above high water mark (%d)", m.root.root, m.pgid))
-	} else if m.freelist >= m.pgid {
-		panic(fmt.Sprintf("freelist pgid (%d) above high water mark (%d)", m.freelist, m.pgid))
-	}
-
-	// Page id is either going to be 0 or 1 which we can determine by the transaction ID.
-	p.id = pgid(m.txid % 2)
-	p.flags |= metaPageFlag
-
-	// Calculate the checksum.
-	m.checksum = m.sum64()
-
-	m.copy(p.meta())
-}
+	flag := os.O_RDWR
+// ... 省略：其余 76 行未展示（完整块 db.go:150-241）
 ```
 
 ## 1.4 经典设计与权衡
@@ -583,62 +440,36 @@ it's safe to shorten b.calls here because db.batch no longer points to us. and w
 
 ### 1.4.3 源码摘录
 
-**`write（freelist.go:191-212）`**
+**`db.go:690-695`**
 
 ```go
-// freelist.go:191-212
-func (f *freelist) write(p *page) error {
-	// Combine the old free pgids and pgids waiting on an open transaction.
-
-	// Update the header flag.
-	p.flags |= freelistPageFlag
-
-	// The page.count can only hold up to 64k elements so if we overflow that
-	// number then we handle it by putting the size in the first element.
-	lenids := f.count()
-	if lenids == 0 {
-		p.count = uint16(lenids)
-	} else if lenids < 0xFFFF {
-		p.count = uint16(lenids)
-		f.copyall(((*[maxAllocSize]pgid)(unsafe.Pointer(&p.ptr)))[:])
-	} else {
-		p.count = 0xFFFF
-		((*[maxAllocSize]pgid)(unsafe.Pointer(&p.ptr)))[0] = pgid(lenids)
-		f.copyall(((*[maxAllocSize]pgid)(unsafe.Pointer(&p.ptr)))[1:])
-	}
-
-	return nil
+// db.go:690-695
+type batch struct {
+	db    *DB
+	timer *time.Timer
+	start sync.Once
+	calls []call
 }
 ```
 
-**`copyall（freelist.go:56-63）`**
+### 1.4.4 机制源码摘录
+
+**`Sub（db.go:947-959）`**
 
 ```go
-// freelist.go:56-63
-func (f *freelist) copyall(dst []pgid) {
-	m := make(pgids, 0, f.pending_count())
-	for _, list := range f.pending {
-		m = append(m, list...)
+// db.go:947-959
+func (s *Stats) Sub(other *Stats) Stats {
+	if other == nil {
+		return *s
 	}
-	sort.Sort(m)
-	mergepgids(dst, f.ids, m)
-}
-```
-
-**`freelist.reindex（freelist.go:242-252）`**
-
-```go
-// freelist.go:242-252
-func (f *freelist) reindex() {
-	f.cache = make(map[pgid]bool, len(f.ids))
-	for _, id := range f.ids {
-		f.cache[id] = true
-	}
-	for _, pendingIDs := range f.pending {
-		for _, pendingID := range pendingIDs {
-			f.cache[pendingID] = true
-		}
-	}
+	var diff Stats
+	diff.FreePageN = s.FreePageN
+	diff.PendingPageN = s.PendingPageN
+	diff.FreeAlloc = s.FreeAlloc
+	diff.FreelistInuse = s.FreelistInuse
+	diff.TxN = s.TxN - other.TxN
+	diff.TxStats = s.TxStats.Sub(&other.TxStats)
+	return diff
 }
 ```
 
@@ -904,54 +735,20 @@ Sub calculates and returns the difference between two sets of database stats.；
 
 ### 1.5.3 源码摘录
 
-**`db.go:895-920`**
+**`db.go:970-980`**
 
 ```go
-// db.go:895-920
-type Options struct {
-	// Timeout is the amount of time to wait to obtain a file lock.
-	// When set to zero it will wait indefinitely. This option is only
-	// available on Darwin and Linux.
-	Timeout time.Duration
-
-	// Sets the DB.NoGrowSync flag before memory mapping the file.
-	NoGrowSync bool
-
-	// Open database in read-only mode. Uses flock(..., LOCK_SH |LOCK_NB) to
-	// grab a shared lock (UNIX).
-	ReadOnly bool
-
-	// Sets the DB.MmapFlags flag before memory mapping the file.
-	MmapFlags int
-
-	// InitialMmapSize is the initial mmap size of the database
-	// in bytes. Read transactions won't block write transaction
-	// if the InitialMmapSize is large enough to hold database mmap
-	// size. (See DB.Begin for more information)
-	//
-	// If <=0, the initial map size is 0.
-	// If initialMmapSize is smaller than the previous database size,
-	// it takes no effect.
-	InitialMmapSize int
-}
-```
-
-**`db.go:751-753`**
-
-```go
-// db.go:751-753
-type panicked struct {
-	reason interface{}
-}
-```
-
-**`db.go:965-968`**
-
-```go
-// db.go:965-968
-type Info struct {
-	Data     uintptr
-	PageSize int
+// db.go:970-980
+type meta struct {
+	magic    uint32
+	version  uint32
+	pageSize uint32
+	flags    uint32
+	root     bucket
+	freelist pgid
+	pgid     pgid
+	txid     txid
+	checksum uint64
 }
 ```
 

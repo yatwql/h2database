@@ -116,10 +116,10 @@
   "max_walkthrough_units": 6,
   "max_flow_paths": 8,
   "max_mechanism_overviews": 3,
-  "max_section_excerpts": 3,
+  "max_section_excerpts": 1,
   "max_data_structures": 8,
   "max_mechanism_dossiers": 5,
-  "max_excerpt_lines": 28
+  "max_excerpt_lines": 16
  },
  "thresholds": {
   "exercises_min_total": 50,
@@ -204,9 +204,7 @@
   "_note": "glossary_ignore ships empty: the book lists the words its glossary must not demand.",
   "glossary_min_uses": 60,
   "excerpt_lines": 6,
-  "glossary_ignore": [
-   "Writer"
-  ]
+  "glossary_ignore": []
  },
  "claims": {
   "_note": "Strong assertions need evidence (a coordinate, a Class.method call, or a backticked class).",
