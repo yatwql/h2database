@@ -364,3 +364,59 @@ def main(argv: list[str] | None = None) -> int:
 
 if __name__ == "__main__":
     sys.exit(_errors.run(main, sys.argv[1:]))
+
+
+def preserved_settings_paths(root: str) -> list[str]:
+    cfg = _config.Config(root)
+    paths = [
+        cfg.book_toml,
+        cfg.template_dir(),
+        cfg.base_policy_path,
+        cfg.style_policy_path,
+        cfg.language_dir,
+        os.path.join(cfg.root, "baselines"),
+        os.path.join(cfg.root, "meta", "baselines"),
+    ]
+    return list(dict.fromkeys(path for path in paths if path))
+
+
+
+SettingsSnapshot = tuple[str, list[tuple[str, str | None, str]]]
+
+
+def snapshot_book_settings(root: str) -> SettingsSnapshot:
+    """Keep book-level declarations intact across a destructive rebuild."""
+    tmp = tempfile.mkdtemp(prefix="book-bench-settings-")
+    records: list[tuple[str, str | None, str]] = []
+    for idx, src in enumerate(preserved_settings_paths(root)):
+        rel = f"item-{idx}"
+        if os.path.isdir(src):
+            kind = "dir"
+            shutil.copytree(src, os.path.join(tmp, rel))
+        elif os.path.isfile(src):
+            kind = "file"
+            os.makedirs(os.path.dirname(os.path.join(tmp, rel)), exist_ok=True)
+            shutil.copy2(src, os.path.join(tmp, rel))
+        else:
+            kind = None
+        records.append((src, kind, rel))
+    return tmp, records
+
+
+def restore_book_settings(root: str, snapshot: SettingsSnapshot) -> None:
+    tmp, records = snapshot
+    try:
+        for dst, kind, rel in records:
+            if os.path.isdir(dst):
+                shutil.rmtree(dst)
+            elif os.path.exists(dst):
+                os.remove(dst)
+            if kind == "dir":
+                shutil.copytree(os.path.join(tmp, rel), dst)
+            elif kind == "file":
+                os.makedirs(os.path.dirname(dst), exist_ok=True)
+                shutil.copy2(os.path.join(tmp, rel), dst)
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
+
+

@@ -40,7 +40,7 @@ from lib import (
 from lib._benchcoverage import coverage_summary as _coverage_summary
 from lib._version import TOOL_VERSION
 
-from core import scaffold
+from core import rebuild_book, scaffold
 
 PY_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 CLI = os.path.join(PY_ROOT, "app", "cli.py")
@@ -282,13 +282,17 @@ def _set_ingest_prose(root: str, enabled: bool) -> bool | None:
 
 def _prepare(args, root: str, steps: list[dict]) -> None:
     if args.rebuild:
-        steps.append(
-            _prep_step(
-                "rebuild",
-                [sys.executable, CLI, "rebuild-book", "--book", root, "--force"],
-                root,
+        settings = rebuild_book.snapshot_book_settings(root)
+        try:
+            steps.append(
+                _prep_step(
+                    "rebuild",
+                    [sys.executable, CLI, "rebuild-book", "--book", root, "--force"],
+                    root,
+                )
             )
-        )
+        finally:
+            rebuild_book.restore_book_settings(root, settings)
     if args.sync_templates:
         steps.append(
             _prep_step(
