@@ -223,7 +223,7 @@ def _figure(
 ) -> Figure:
     body = [*lines]
     if meta:
-        body.extend(_wrap("数据源：源码清单（packages / depends_on / paths）", width))
+        body.extend(_wrap("数据源：源码清单", width))
     return Figure(
         kind=kind,
         title=title,
