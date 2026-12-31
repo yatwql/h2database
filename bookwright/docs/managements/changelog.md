@@ -9,6 +9,7 @@
 
 ## [0.10-dev]
 
+- **plan-160 缺陷分流与迭代方案收紧**：混合渲染把图标题/条件说明/取舍/误区/练习留给 LLM 写、管线只注入事实与硬约束；缺陷按 LLM 可修/管线必修分流，管线缺陷不再进盲循环；新增人工抽检与有限轮对照要求，并登记 rf-532/rf-533。
 - **LLM 路由默认切到 opencode-go 订阅栈**：`llm_provider.json` 的 `default_provider` 与四个场景路由由 `deepseek-main` 改为 `opencode-go / deepseek-v4.1-flash`，与 provider `priority` 保持一致。
 - **plan-160 混合作者原型与无人值守章节循环**：新增结构化章节作者契约与上下文（`ingest/chapter_author.py`、`ingest/chapter_author_context.py`）、核心作者工作流（`core/author_chapter.py`）与无人值守批次循环（`core/chapter_loop.py`、`scripts/run-chapter-loop.sh`）；循环在隔离书副本中自动完成写作、门禁、评审包、双盲评与反馈修订，状态/预算落 `--out/status.json`，不改正式手稿；章节渲染拆分为模型叙事与程序生成的图/表/坐标/练习，并扩展 `llm_settings` 章节起草/评审的 token 与超时预算；同步修正模型公开入口计数措辞、条件入口调用归属去重与归档索引去重。
 - **plan-154 A2 路径记录/解析/保留三数同源**：新增 `lib/_path_counts.py`，`outline.chapter_path_total`、`book_claims` 路径门禁与 `risk_sections` 调用路径块共用同一统计；H2 章节重新生成后明确区分记录数、可解析数、保留数与未列数，修正 ch9 记录 93 < 保留 161 一类倒挂。
