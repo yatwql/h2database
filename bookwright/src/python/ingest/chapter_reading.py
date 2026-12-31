@@ -63,10 +63,13 @@ def reading_sections(
             if api_count
             else f"2. 再读 `{big['name']}` 的内部实现，确认字段职责、参数约束与项目内/外部依赖边界。"
         )
-    steps = [
-        f"1. 先读 `{first_pkg}` 的包入口说明与 `{big['name']}`，建立第{cn}章的职责边界。",
-        step2,
-    ]
+    big_name = str(big.get("name") or "")
+    first_step = (
+        f"1. 先读 `{first_pkg}` 的包入口说明，建立第{cn}章的职责边界。"
+        if big_name == first_pkg or not big_name
+        else f"1. 先读 `{first_pkg}` 的包入口说明与 `{big_name}`，建立第{cn}章的职责边界。"
+    )
+    steps = [first_step, step2]
     if len(pkgs_sorted) > 1:
         steps.append(
             f"3. 最后读 `{last_pkg}`（本章最小包，{last_lines:,} 行）的实现，关注容量与失败路径。"
