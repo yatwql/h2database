@@ -1,5 +1,5 @@
 > 涵盖版本：0.10
-> 归档时间：2026-12-29
+> 归档时间：2026-12-31
 ## [0.10-dev]（已归档）
 
 - **归档索引数值排序**：`## 归档` 索引按版本号数值升序排列并去重，`audit/doc_archive.py` 增加顺序与重复判据，补回归测试。
@@ -272,3 +272,6 @@
 - **rf-502/rf-503/rf-504 H2 重建与快照**：H2 重新生成并校验全部产物（MD/HTML/EPUB/PDF/印刷 PDF），刷新成对快照与逐章薄节/长句比基线；BoltDB 同步模板缺失配置。
 - **plan-102 文档口径与结构对齐**：testplan、requirements、technical、benchmark-rubric、folder、DESIGN-TUI、archive/README 与各手册按代码实际行为校正；拆分超长模块并同步文件夹地图与基线。
 - **plan-121 工具链自身语料自审收口**：Python owner 归属、公开入口计数符号边界、折行符号校验、单包分层图与附录小节编号单一来源修复；两次自书确定性基准一致、11/11 门禁、`book_consistency` 0 违反。
+- **plan-155 与 rf-524 产物呈现收敛**：HTML 页面按钮改为事件委托，去掉内联 `onclick`；PDF 打印样式避免标题与清单分页孤行；段落统计按列表/引用拆开，H2 MD 超长段 62 → 46；`pdf_split` 前置页缩放提示降为 INFO，避免 `content-report` 把门禁不判的非章节版式提示报成 finding。
+- **rf-525 摘录修复写回保留换行与结束围栏**：`manuscript/excerpt.py --repair` 不再因 `read_lines` 自带换行插入空行或丢失围栏结尾，并补回归。
+- **plan-93 多语言适配器能力矩阵与注册表治理**：六个语言适配器在 `Capabilities` 声明包/可见性/依赖/失败/不变量/调用/文档七维能力，`languages.capability_matrix()` 从注册表汇总并在测试按黄金夹具实测核对；共享语言测试改为注册表/配置/黄金驱动，`digest` 与架构门禁去掉语言特判与硬编码；能力矩阵结果纳入 `plan-153` M5 多语言矩阵。

@@ -419,7 +419,7 @@ sources、paths、logging、budgets、阈值、术语、limits 与自定义值�
    `Capabilities` 行（包/可见性/依赖/失败/不变量/调用/文档七个维度），
    `languages.capability_matrix()` 从注册表汇总；新增一门语言＝加一个声明了矩阵的模块 +
    注册表一行，`detect()` 的后缀映射从注册表推导，测试按注册表自动发现并核对矩阵
-   （语言清单与结果见 `docs/plan/adapter-matrix/plan.md`）。
+   （语言清单与结果见 `docs/archive/v0.10/adapter-matrix/plan.md`）。
    C 没有包声明，包按目录切（头文件与同名 `.c` 同包），只有引号形式 `#include` 成为包级依赖，
    头文件声明过的类型/原型及 `.c` 中非 `static` 的顶层函数定义（外部链接）算 public，`static` 函数与
    `.c` 专有类型算私有；类型/typedef/原型/函数单元的 `lines` 取声明跨度，文件摘要只取首个代码前的

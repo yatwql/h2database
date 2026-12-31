@@ -1,5 +1,5 @@
 > 涵盖版本：0.10
-> 归档时间：2026-12-29
+> 归档时间：2026-12-31
 ### 本版本已完成（0.10）
 
 | # | 项 | 验收 |
@@ -62,3 +62,5 @@
 | plan-92 | 通用文档块与事实语义契约（`docs/archive/v0.10/fact-contract/`） | `failure_row`/`invariant_row` 统一事实行 schema 与截断，六个语言适配器复用共享文档摘要形状；`doc-present`/`doc-missing` 黄金夹具、共享底座单测与多语言事实契约矩阵断言全绿（230 passed / 301 subtests） |
 | plan-100 | Java 解析保障与共享词法基座（`docs/archive/v0.10/java-foundation/`） | Java 文档块/失败原因抽取沉淀为可配置共享底座；六语言适配器共用词法/契约；真实树与黄金锁 35 项 / 271 子测试稳定通过，无语言硬编码 |
 | plan-121 | 工具链自身语料自审缺陷整改（`docs/archive/v0.10/self-corpus-fixes/`） | 自书 `src/python` 两次确定性基准 metrics/gaps 逐键一致；9 章/crossrefs/覆盖 100%/得分 92.5、11/11 门禁；`book_consistency` 0 违反、`source_refs` 0 失败、`check_architecture` 0 发现；质量缺口已记录 |
+| plan-93 | 多语言适配器能力矩阵与注册表治理（`docs/archive/v0.10/adapter-matrix/`） | 六语言七维能力矩阵登记在适配器 `Capabilities`，测试按注册表与黄金自动核对实测；digest/共享测试无语言特判，架构门禁布局目录名从配置派生；能力矩阵结果纳入 M5 多语言矩阵 |
+| plan-155 | 产物与呈现质量残留收敛（`docs/archive/v0.10/artifact-quality/`） | HTML 内联事件 2 → 0；MD 超长段按真实段落统计 62 → 46；重复句 24、超宽块 11、PDF 空白页 2/0 形成基线（人工参考框/源码摘录保真/分页取舍，不强改源码文本）；补内联事件、指标与摘录修复回归 |

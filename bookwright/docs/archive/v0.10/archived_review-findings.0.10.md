@@ -1,5 +1,5 @@
 > 涵盖版本：0.10
-> 归档时间：2026-12-29
+> 归档时间：2026-12-31
 ### 本版本已修复（0.10）
 
 | # | 问题 | 修复方向 | 证据 |
@@ -126,3 +126,7 @@
 | rf-519 | 长句切分后的事实从句脱离条件/入口/坐标：跨节重复批量赋值模式句、跨机制重复分支返回与落点碎片、跨入口重复签名，BoltDB 第 3 章 `repeated_fact_sentences` 4 处 | 条件分支效果并入带坐标的条件句；落点条目收进所属机制句；公开入口行为段的批量赋值只留结论与坐标，模式只在核心机制事实展开；重复签名补坐标；补回归 | `src/python/ingest/design_behavior.py`、`src/python/ingest/design_fallbacks.py`、`src/test/test_ingest_fact_sentence_dedupe.py`、`src/test/test_ingest_design_delegation.py` | 已修复：第 3 章 `repeated_fact_sentences` 归零，`book_quality`/`book_consistency` 与 11 项基准门禁通过，相关 336 项测试通过 |
 | rf-520 | 隔离嵌套树下 `book_choice.cleanup_stale()` 误删外层仓库的 `book-*-content.yml` workflow，破坏陌生库/脚手架隔离验证 | workflow 清理仅处理当前树容器内的遗留，不向上误删外层工作流；补两条回归测试 | `src/python/core/book_choice.py`、`src/test/test_core_scaffold_branches.py`、本地临时验证记录 | 已修复：脚手架/启动契约 136 项与 56 子测试通过，M4 隔离 Caddy 双跑一致 |
 | rf-521 | `longform_rounds` 门禁在全拒收/零审稿时仍判 ok=true，报告 calls 少计契约修复调用，`llm_metrics` 将拒收行错归类；`BOOK_LLM_OFFLINE=1` 无拦截且默认 longform 路径无界 | 收紧门禁判据与 ledger 计数归类、加离线拦截与有界默认，补回归 | `src/python/lib/_benchmetrics.py`、`src/python/core/book_benchmark.py`、`src/python/lib/_llm_contract.py`、`src/python/lib/_llm.py`、`src/python/core/longform_rounds.py`、`src/test/test_core_book_benchmark.py`、`src/test/test_lib_llm_contract.py`、`src/test/test_core_longform_rounds.py`、`src/test/test_llm_offline.py`、本地临时验证记录 | 已修复：门禁要求 errors=0、calls>0、accepted_drafts>0 且 review_calls>0；契约修复调用计入报告与 counts；ledger 条目带 kind 且 `llm_metrics` 兼容旧行按 task 归类；`BOOK_LLM_OFFLINE=1` 在网络 provider 前拦截；默认 CLI 应用有界章节/任务上限；定向 223 项测试与架构检查通过 |
+| rf-523 | TUI 按 1/2 时先按上次保存的库存对显示“源码清单与上次一致”，`git pull` 后源码已变仍报旧身份，误导运行判断 | 预览改为计算当前源码树内容身份（与 digest 同 discover/tree_digest）再与已存 `source_digest` 比较；`preview_line` 区分一致/已变化，无法取身份才回退旧比较 | `src/python/ingest/digest.py`、`src/python/lib/_source_state.py`、`src/python/core/actions.py`、`src/test/test_lib_source_state.py` | 已修复 |
+| rf-524 | 印刷版前置 31 页被缩到 82.8% 时 `pdf_split` 打 WARNING，`content-report` 将这条非章节主体（门禁明确不判）的版式提示计为唯一 finding | `pdf_split` 对前置页缩放降为 INFO，仅章节分部保持 WARNING；补日志级别回归，content-report 不再把非行动告警计成 finding | `src/python/render/pdf_split.py`、`src/test/test_render_part_scale.py` | 已修复 |
+| rf-525 | `manuscript/excerpt.py --repair` 将 `_fsutil.read_lines` 带换行的行用 `"\n".join` 写回，重定位摘录时把整篇手稿插成双空行且吞掉围栏结束行 | 读入后去掉行尾换行再统一写入；替换头部与正文时保留结束围栏；补回归测试确认换行与围栏不被破坏 | `src/python/manuscript/excerpt.py`、`src/test/test_manuscript_excerpt.py` | 已修复 |
+| rf-526 | `book_updated` 只看 `git log` 提交日期，工作区未提交的手稿修改或新产物在封面仍显示旧日期 | `book_updated` 改为取手稿目录与产物目录的最新本地 mtime（与 git 提交无关）；`_last_change` 对工具链等路径在 dirty 时也取本地 mtime；补回归 | `src/python/lib/_book_versions.py`、`src/test/test_lib_config_edges.py` | 已修复 |

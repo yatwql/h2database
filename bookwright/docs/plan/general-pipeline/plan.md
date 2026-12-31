@@ -46,7 +46,7 @@
 
 ### M5 多语言与多书稳定性
 
-**现状**：固定语料清单已扩充为 14 条目（2 本既有书、Go/Python/Java/Rust/C/Kotlin 六语言真实树代表、六语言确定性夹具）；条目级 `generate` 区分夹具确定性分析与书/真实树只读脚手架（书条目只允许 `none`）；两次 `book_eval` 均 14/14 条目一致、`outcome=ok`、语言黄金夹具通过、LLM 用量未变，`books/` 保持零写入（2803 文件快照一致），两次 `book_eval` 14/14 条目一致、`outcome=ok`、语言黄金夹具通过、LLM 用量未变，`books/` 保持零写入（2803 文件快照一致）。多语言能力矩阵已登记到六个适配器的 `Capabilities` 并由测试按注册表核对（包/可见性/依赖/失败/不变量/调用/文档），结果纳入本 M5 语言矩阵，见 `docs/plan/adapter-matrix/plan.md`。多语言适配器边界补齐后六语言真实树双次确定性读数一致（Python 调用路径 1→526、Rust 210→292、Java 342→346、C 86，Go/Kotlin 不变），边界与产品限制见 `docs/plan/adapter-boundaries/plan.md`。
+**现状**：固定语料清单已扩充为 14 条目（2 本既有书、Go/Python/Java/Rust/C/Kotlin 六语言真实树代表、六语言确定性夹具）；条目级 `generate` 区分夹具确定性分析与书/真实树只读脚手架（书条目只允许 `none`）；两次 `book_eval` 均 14/14 条目一致、`outcome=ok`、语言黄金夹具通过、LLM 用量未变，`books/` 保持零写入（2803 文件快照一致），两次 `book_eval` 14/14 条目一致、`outcome=ok`、语言黄金夹具通过、LLM 用量未变，`books/` 保持零写入（2803 文件快照一致）。多语言能力矩阵已登记到六个适配器的 `Capabilities` 并由测试按注册表核对（包/可见性/依赖/失败/不变量/调用/文档），结果纳入本 M5 语言矩阵，见 `docs/archive/v0.10/adapter-matrix/plan.md`。多语言适配器边界补齐后六语言真实树双次确定性读数一致（Python 调用路径 1→526、Rust 210→292、Java 342→346、C 86，Go/Kotlin 不变），边界与产品限制见 `docs/plan/adapter-boundaries/plan.md`。
 
 - 语言矩阵覆盖 Go/Python/Java/Rust/C/Kotlin 的夹具与真实树代表语料；
   多书隔离、章节规划、配置/模板同步与基线行为一致；已知边界列为明确产品限制。

@@ -27,4 +27,4 @@ H2 最新产物 `content-report` 显示：MD 重复句 24、超长段 62、超�
 
 ## 事实位
 
-`docs/plan/artifact-quality/`。
+`docs/archive/v0.10/artifact-quality/`。
