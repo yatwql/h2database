@@ -204,6 +204,9 @@ def _flow_diagram(item: Mapping | None) -> dict | None:
             }
         )
         previous = node_id
+    first_main_line = min(
+        (int(row.get("line") or 0) for row in main_rows if row.get("line")), default=0
+    )
     for index, site in enumerate(branch_nodes, start=1):
         condition = " ".join(str(site.get("condition") or "").split())
         calls = [
@@ -229,24 +232,28 @@ def _flow_diagram(item: Mapping | None) -> dict | None:
             anchor = cond_anchor if call_line == cond_line else call_anchor
         else:
             anchor = cond_anchor or call_anchor
+        site_line = int(site.get("line") or 0)
+        entry_guard = bool(first_main_line and site_line and site_line < first_main_line)
+        scope = "入口拦截" if entry_guard else "主干条件/失败分支"
         if condition:
-            detail = f"仅条件或失败路径进入：{condition}"
+            detail = f"{scope}：{condition}"
         else:
-            detail = "仅条件或失败路径进入"
+            detail = scope
         other_calls = [row for row in calls if str(row.get("call") or "") != label]
         if other_calls:
             detail += "；另调用 " + "、".join(
                 f"`{row['call']}`（{row.get('anchor') or anchor}）" for row in other_calls
             )
-        elif not calls:
-            detail = "仅条件路径进入（无调用）" + (f"：{condition}" if condition else "")
+        elif not calls and not entry_guard:
+            detail = f"{scope}（无调用）" + (f"：{condition}" if condition else "")
         node_id = f"call:conditional:{index}:{label}"
         nodes.append(
             {
                 "id": node_id,
                 "label": label,
                 "kind": "conditional",
-                "group": "条件/失败分支",
+                "group": scope,
+                "category": "entry-guard" if entry_guard else "main-branch",
                 "detail": detail,
                 "anchor": anchor,
             }

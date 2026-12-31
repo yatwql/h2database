@@ -121,7 +121,7 @@ FALLBACKS = {
     "chapter-author": (
         "你在为一本源码分析书写第{number}章《{chapter}》的完整章节稿。只使用下面给出的"
         "章节模型、证据、源码摘录与事实约束，不得编造数字、坐标、符号或外部概念；"
-        "程序会另行渲染图、表格、坐标清单与练习，你只负责面向读者的自然叙事、解释、取舍与问题。\n\n"
+        "程序会另行渲染图内箱线、表格与坐标清单，并提供事实与硬约束；你负责面向读者的自然叙事、解释、取舍、问题、图标题/图注/引导句与练习文案。\n\n"
         "章节模型：\n{model}\n\n"
         "可选主机制候选与机制档案：\n{mechanisms}\n\n"
         "源码证据：\n{evidence}\n\n"
@@ -136,7 +136,7 @@ FALLBACKS = {
         "可用符号：{symbols}\n"
         "可用数字：{numbers}\n\n"
         "输出要求：只输出一个 JSON 对象，不要 Markdown 代码围栏或额外说明；字段固定为 "
-        "schema、chapter、guide、goals、summary、outline、main_mechanisms、paragraphs、tradeoffs、questions。\n"
+        "schema、chapter、guide、goals、summary、outline、main_mechanisms、paragraphs、tradeoffs、questions、figure_notes、exercises。\n"
         '1. schema 为 1；chapter 为 {{"file": "{chapter_file}", '
         '"number": {number}, "title": "{chapter}"}}。\n'
         "2. guide 为 1-2 句本章导读，说明本章解决什么问题、读完能回答什么；"
@@ -176,7 +176,14 @@ FALLBACKS = {
         "正文不要写完整代码表达式或函数调用语法，只写标识符、字段名、坐标与自然语言解释。\n"
         "11. 句子以短句为主（平均每句不超过 38 字，避免一连串分号堆叠）；公开入口数量及分配只由程序表格呈现，"
         "正文不要写“某类型贡献 N 个公开入口/合计 N 个公开入口”这类计数句；不要用一条一句的流水账罗列所有方法，"
-        "围绕 2-3 条主机制组织因果叙述；每个核心方法/阶段要交代输入、状态变化、失败分支与设计后果，重复的观点只在一节展开。"
+        "围绕 2-3 条主机制组织因果叙述；每个核心方法/阶段要交代输入、状态变化、失败分支与设计后果，重复的观点只在一节展开。\n"
+        "12. figure_notes 为 0-3 条，每项 "
+        '{{"kind": "architecture|data-model|call-flow", "title": "...", "caption": "...", "lead": "..."}}；'
+        "kind 对应系统架构/核心类型/主路径三张图，为你领会的图写自然标题、图注与读图引导句，"
+        "不得套固定句式；lead 说明图的主线、关键边、入口拦截与主干失败分支的区别，必要时引用可用坐标与符号（图号由程序填入）。\n"
+        "13. exercises 为 3-4 条，每项 "
+        '{{"prompt": "...", "hint": "...", "review": "..."}}；'
+        "写围绕具体坐标/机制的分析练习，提示与回顾指向具体事实，不要重复“先看…再核对”式固定句式。\n"
     ),
     "plan": (
         "Plan the chapters of a source-analysis book from the bounded source evidence "

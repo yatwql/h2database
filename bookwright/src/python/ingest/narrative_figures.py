@@ -110,9 +110,9 @@ def _render_file_edges(edges: list[Mapping], width: int, *, indent: str = "") ->
         entry = str(edge.get("entry") or "")
         sink = str(edge.get("sink") or "")
         if entry and sink:
-            text += f"：{entry} → {sink}"
+            text += f"；示例路径：{entry} → {sink}"
         if anchor:
-            text += f"（{anchor}）"
+            text += f"（示例坐标：{anchor}）"
         wrapped = _wrap(text, width)
         if wrapped:
             lines.append(wrapped[0])
@@ -666,18 +666,26 @@ def _render_flow(diagram: Mapping, width: int) -> architecture.Figure:
         if isinstance(node, Mapping) and node.get("kind") == "conditional"
     ]
     if branches:
-        lines.append("")
-        _wrapped(lines, f"条件/失败分支（不进入主干）：共 {len(branches)} 处", width)
-        for node in branches[:20]:
-            anchor = str(node.get("anchor") or "")
-            slot = f"（{anchor}）" if anchor else "（无源码坐标）"
-            _wrapped(
-                lines,
-                f"  ├─ [{node.get('detail') or ''}] {node.get('label')}{slot}",
-                width,
-            )
-        if len(branches) > 20:
-            _wrapped(lines, f"  └─ 另 {len(branches) - 20} 条分支见机制事实表", width)
+        entry_guards = [n for n in branches if n.get("category") == "entry-guard"]
+        main_branches = [n for n in branches if n.get("category") != "entry-guard"]
+        sections = []
+        if entry_guards:
+            sections.append(("入口拦截（不进入主干）", entry_guards))
+        if main_branches:
+            sections.append(("主干条件/失败分支（不进入主干）", main_branches))
+        for heading, items in sections:
+            lines.append("")
+            _wrapped(lines, f"{heading}：共 {len(items)} 处", width)
+            for node in items[:20]:
+                anchor = str(node.get("anchor") or "")
+                slot = f"（{anchor}）" if anchor else "（无源码坐标）"
+                _wrapped(
+                    lines,
+                    f"  ├─ [{node.get('detail') or ''}] {node.get('label')}{slot}",
+                    width,
+                )
+            if len(items) > 20:
+                _wrapped(lines, f"  └─ 另 {len(items) - 20} 条分支见机制事实表", width)
     return architecture._figure(
         "call-flow",
         str(diagram.get("title") or "主路径与条件分支"),

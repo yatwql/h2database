@@ -90,6 +90,15 @@ def normalize_draft(raw: object) -> object:
             elif isinstance(item, dict):
                 cleaned.append(dict(item))
         draft[key] = cleaned
+    if isinstance(draft.get("figure_notes"), dict):
+        draft["figure_notes"] = [
+            {"kind": kind, **value} if isinstance(value, dict) else {"kind": kind, "lead": value}
+            for kind, value in draft["figure_notes"].items()
+        ]
+    if isinstance(draft.get("exercises"), list):
+        draft["exercises"] = [
+            {"prompt": item} if isinstance(item, str) else item for item in draft["exercises"]
+        ]
     return draft
 
 
@@ -574,6 +583,71 @@ def _prose_shape_problems(draft: dict) -> list[str]:
     return problems
 
 
+FIGURE_KINDS = {"architecture", "data-model", "call-flow", "data_model", "call_flow"}
+
+
+def _check_figure_notes(draft: dict, context: dict, state: dict) -> list[str]:
+    rows = draft.get("figure_notes")
+    if rows is None:
+        return []
+    if not isinstance(rows, list):
+        return ["figure_notes must be a list"]
+    problems: list[str] = []
+    seen: set[str] = set()
+    for index, row in enumerate(rows, start=1):
+        if not isinstance(row, dict):
+            problems.append(f"figure note {index} must be an object")
+            continue
+        kind = str(row.get("kind") or "").strip()
+        if kind not in FIGURE_KINDS:
+            problems.append(f"figure note {index} has unknown kind: {kind!r}")
+        elif kind in seen:
+            problems.append(f"duplicate figure note kind: {kind}")
+        else:
+            seen.add(kind)
+        texts = 0
+        for key in ("title", "caption", "lead"):
+            if key not in row:
+                continue
+            value = str(row.get(key) or "").strip()
+            if not value:
+                problems.append(f"figure note {index} {key} must be non-empty")
+                continue
+            texts += 1
+            problems += [
+                f"figure note {index} {key}: {item}"
+                for item in _text_problems(value, context, state)
+            ]
+        if not texts:
+            problems.append(f"figure note {index} needs title, caption or lead")
+    return _unique(problems)
+
+
+def _check_exercises(draft: dict, context: dict, state: dict) -> list[str]:
+    rows = draft.get("exercises")
+    if rows is None:
+        return []
+    if not isinstance(rows, list):
+        return ["exercises must be a list"]
+    problems: list[str] = []
+    for index, row in enumerate(rows, start=1):
+        if not isinstance(row, dict):
+            problems.append(f"exercise {index} must be an object")
+            continue
+        prompt = str(row.get("prompt") or "").strip()
+        if not prompt:
+            problems.append(f"exercise {index} missing prompt")
+        for key in ("prompt", "hint", "review"):
+            value = str(row.get(key) or "").strip()
+            if not value:
+                continue
+            problems += [
+                f"exercise {index} {key}: {item}"
+                for item in _text_problems(value, context, state)
+            ]
+    return _unique(problems)
+
+
 def validate_chapter_draft(draft: object, context: dict) -> list[str]:
     """Deterministic contract violations; empty means the structured draft is usable."""
     normalized = normalize_draft(draft)
@@ -588,6 +662,8 @@ def validate_chapter_draft(draft: object, context: dict) -> list[str]:
     problems += _check_paragraphs(normalized, context, headings, state)
     problems += _check_tradeoffs(normalized, context, state)
     problems += _check_questions(normalized, context, state)
+    problems += _check_figure_notes(normalized, context, state)
+    problems += _check_exercises(normalized, context, state)
     problems += _check_mechanism_evidence(normalized, context)
     problems += _prose_shape_problems(normalized)
     return _unique(problems)

@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import os
 import sys
+from typing import Any
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
@@ -63,7 +64,41 @@ def _append_failure_exits(lines: list[str], facts: dict, number: int) -> list[st
     return [*lines, *extra]
 
 
-def _figure_blocks(context: dict) -> list[str]:
+def _figure_overrides(draft: dict | None) -> dict[str, dict]:
+    rows = (draft or {}).get("figure_notes")
+    if not isinstance(rows, list):
+        return {}
+    mapping: dict[str, dict] = {}
+    for row in rows:
+        if not isinstance(row, dict):
+            continue
+        kind = str(row.get("kind") or "").strip()
+        if kind:
+            mapping[kind] = row
+    return mapping
+
+
+def _apply_figure_override(
+    figure: Any, override: dict | None, cn: int, number: int
+) -> tuple[Any, str]:
+    from dataclasses import replace
+
+    if not override:
+        caption = str(getattr(figure, "caption", ""))
+        return figure, _figure_lead(cn, number, caption)
+    updates = {}
+    if str(override.get("title") or "").strip():
+        updates["title"] = str(override["title"]).strip()
+    if str(override.get("caption") or "").strip():
+        updates["caption"] = str(override["caption"]).strip()
+    if updates:
+        figure = replace(figure, **updates)
+    caption = str(getattr(figure, "caption", ""))
+    lead = str(override.get("lead") or "").strip() or _figure_lead(cn, number, caption)
+    return figure, lead
+
+
+def _figure_blocks(context: dict, draft: dict | None = None) -> list[str]:
     from ingest import architecture, narrative_figures
 
     packages = context.get("packages") or {}
@@ -102,6 +137,7 @@ def _figure_blocks(context: dict) -> list[str]:
     )
     blocks: list[str] = []
     number = 0
+    overrides = _figure_overrides(draft)
     for build in builders:
         try:
             figure = build()
@@ -110,7 +146,9 @@ def _figure_blocks(context: dict) -> list[str]:
         if not getattr(figure, "has_data", False):
             continue
         number += 1
-        lead = _figure_lead(cn, number, figure.caption)
+        kind = str(getattr(figure, "kind", ""))
+        override = overrides.get(kind) or overrides.get(kind.replace("-", "_"))
+        figure, lead = _apply_figure_override(figure, override, cn, number)
         lines = architecture.block_lines(
             figure, chapter=cn, number=number, lead=lead, namespace=f"ch-{cn}"
         )
@@ -472,7 +510,7 @@ def _outline_body_lines(lines: list[str], draft: dict, context: dict, cn: int) -
         text = str(row.get("text") or "").strip()
         if section and text:
             by_section.setdefault(section, []).append(text)
-    figures = _figure_blocks(context)
+    figures = _figure_blocks(context, draft)
     for index, row in enumerate(outline, start=1):
         heading = str(row.get("heading") or "").strip()
         if not heading:
@@ -497,7 +535,7 @@ def _tradeoff_lines(lines: list[str], draft: dict, cn: int, next_no: int) -> int
             if str(row.get(key) or "").strip()
         )
         if text:
-            lines += ["取舍上，" + text, ""]
+            lines += [text, ""]
     return next_no + 1
 
 
@@ -537,11 +575,40 @@ def _fact_section_lines(
     return type_no, fact_no, next_no
 
 
+def _draft_exercise_lines(draft: dict) -> list[str]:
+    rows = draft.get("exercises")
+    if not isinstance(rows, list):
+        return []
+    lines: list[str] = []
+    for index, row in enumerate(rows, start=1):
+        if not isinstance(row, dict):
+            continue
+        prompt = str(row.get("prompt") or "").strip()
+        if not prompt:
+            continue
+        lines += [f"**{index}. {prompt}**", ""]
+        hint = str(row.get("hint") or "").strip()
+        review = str(row.get("review") or "").strip()
+        if hint:
+            lines.append(f"> 提示：{hint}")
+        if review:
+            lines.append(f"> 回顾：{review}")
+        if hint or review:
+            lines.append("")
+    return lines
+
+
 def _closing_lines(
-    lines: list[str], context: dict, cn: int, next_no: int, type_no: int, fact_no: int
+    lines: list[str],
+    draft: dict,
+    context: dict,
+    cn: int,
+    next_no: int,
+    type_no: int,
+    fact_no: int,
 ) -> list[str]:
     lines += [f"## {cn}.{next_no} 延伸思考", ""]
-    lines += _exercise_lines(context, cn, type_no, fact_no)
+    lines += _draft_exercise_lines(draft) or _exercise_lines(context, cn, type_no, fact_no)
     next_no += 1
     lines += [f"## {cn}.{next_no} 延展阅读", ""]
     lines += [*_further_lines(context, cn), ""]
@@ -557,7 +624,7 @@ def render_hybrid_chapter(draft: dict, context: dict) -> str:
     next_no = _tradeoff_lines(lines, draft, cn, next_no)
     next_no = _question_lines(lines, draft, cn, next_no)
     type_no, fact_no, next_no = _fact_section_lines(lines, draft, context, cn, next_no)
-    lines = _closing_lines(lines, context, cn, next_no, type_no, fact_no)
+    lines = _closing_lines(lines, draft, context, cn, next_no, type_no, fact_no)
     return "\n".join(lines).rstrip() + "\n"
 
 
