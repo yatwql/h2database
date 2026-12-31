@@ -896,6 +896,20 @@ class MechanismFactContractRegressionTest(unittest.TestCase):
         self.assertIn("[实参求值] `tx.db.freelist.size`", order)
         self.assertNotIn("[清理] `tx.db.freelist.free`", order)
 
+    def test_batch_state_writes_compress_through_rendered_section(self):
+        dossier = importlib.import_module("ingest.mechanism_dossier")
+        fallbacks = importlib.import_module("ingest.design_fallbacks")
+        body = "func (s *S) run() {\n  if s.ready {\n    s.ok()\n  }\n" + "".join(
+            f"  s.{leaf} = {leaf}\n" for leaf in "abcdef"
+        ) + "}\n"
+        analysis = dossier.analyze_body(body, "a.go:1")
+        evidence = {"mechanisms": [{"entry": "S.run", "entry_anchor": "a.go:1", "body_analysis": analysis}]}
+        section = "\n".join(fallbacks.core_mechanism_section(1, 5, evidence))
+        self.assertIn("（概要）", section)
+        self.assertIn("项状态写入合并", section)
+        self.assertNotIn("源码顺序：概要：", section)
+        self.assertNotIn("s.a = a", section)
+
     def test_batch_state_writes_compress_in_real_cell(self):
         dossier = importlib.import_module("ingest.mechanism_dossier")
         facts = importlib.import_module("ingest.mechanism_facts")
@@ -907,7 +921,7 @@ class MechanismFactContractRegressionTest(unittest.TestCase):
         evidence = {"mechanisms": [{"entry": "S.run", "entry_anchor": "a.go:1", "body_analysis": analysis}]}
         detail = facts.core_evidence_rows(evidence)[0][3]
         compressed = behavior._compress_fact_detail(detail)
-        self.assertIn("概要：", compressed)
+        self.assertIn("（概要）", compressed)
         self.assertIn("项状态写入合并", compressed)
         self.assertNotIn("s.a = a", compressed)
 
