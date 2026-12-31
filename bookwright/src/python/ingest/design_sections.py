@@ -702,7 +702,7 @@ def longform_sections(
         "num": cn,
         "paths": shown_paths or _int(counts.get("paths")),
         "total_paths": _int(counts.get("paths")),
-        "units": _int(counts.get("units")),
+        "units": _int((ctx.get("facts") or {}).get("units")) or _int(counts.get("units")),
         "deps": _int(counts.get("dependencies")),
         "pkgs": _int(counts.get("packages")),
         "lines": ctx.get("facts", {}).get("lines", "0"),
