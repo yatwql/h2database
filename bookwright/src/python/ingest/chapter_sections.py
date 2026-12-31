@@ -385,12 +385,11 @@ def _aspect_sections(cn: int, ctx: dict, cn_summary: int) -> list[str]:
 
 def _evidence_checklist(cn: int, ctx: dict) -> str:
     top_pkg = ctx["top_pkg"]
-    big_name = str(ctx["big"].get("name") or top_pkg)
     api_ref = reference_brief.section_ref("api_coords", cn)
     failure = _failure_sample(ctx["top_info"])
     invariant = _invariant_sample(ctx["top_info"])
     if failure and invariant:
-        return f"对照 {api_ref} 的失败路径与不变量附录，各举一例：写出失败入口与不变量的坐标，说明二者是否来自 `{big_name}` 的同一个公开入口。"
+        return f"对照 {api_ref} 的失败路径与不变量附录，各举一例：写出失败入口与不变量的坐标，说明二者是否受同一前置条件约束。"
     if failure:
         return f"对照 {api_ref} 的失败路径附录：写出一个失败入口的坐标与触发条件，并说明不变量记录为空意味着什么。"
     if invariant:

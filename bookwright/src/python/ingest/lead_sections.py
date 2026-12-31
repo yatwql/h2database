@@ -65,6 +65,8 @@ def goals_block(
     if len(goals) < 3:
         for pkg, info in sorted(packages.items(), key=lambda kv: -kv[1]["lines"]):
             for cls in chapter_facts.substantive_rows(info)[:2]:
+                if source_model.public_api_count(cls) == 0:
+                    continue
                 goals.append(
                     render(
                         "goals_type",
