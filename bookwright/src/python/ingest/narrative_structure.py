@@ -450,6 +450,16 @@ def _structure_edges(
                     and not anchor_rel.endswith("/" + owner_rel)
                 ):
                     caller = ""
+            head = call.split(".", 1)[0].lstrip("*&(")
+            expression = str(step.get("expression") or "")
+            if (
+                callee
+                and head == callee
+                and head in names
+                and head != owner
+                and f".{callee}." in expression
+            ):
+                caller = callee
             edge_rel = anchor.rpartition(":")[0]
             in_scope_anchor = scope is None or _in_scope(edge_rel, scope)
             if caller and callee and caller != callee and ":" in anchor and in_scope_anchor:

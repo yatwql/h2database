@@ -10,9 +10,10 @@ stop assembling prose directly from package statistics.
 
 from __future__ import annotations
 
+import re
 from collections.abc import Mapping
 
-from ingest import chapter_facts, mechanism_dossier, outline, source_model
+from ingest import chapter_facts, mechanism_body, mechanism_dossier, outline, source_model
 from ingest.narrative_layers import (
     _anchor,
     _in_scope,
@@ -68,6 +69,40 @@ def _path_sink_call_anchor(row: Mapping) -> str:
     return _path_anchor(steps[-1], "anchor")
 
 
+def _assertion_guard_nodes(
+    entry_body: str, entry_anchor: str, first_main_line: int
+) -> list[dict]:
+    """Leading assert/panic-style guards as entry-branch nodes (not main calls)."""
+    guards: list[dict] = []
+    for index, line in enumerate(str(entry_body or "").splitlines()):
+        if first_main_line and index >= first_main_line:
+            continue
+        match = re.match(
+            r"^\s*(?:_assert|assert)\s*\(\s*(.+?)\s*,\s*[\"']([^\"']+)[\"']", line
+        )
+        if not match:
+            match = re.match(r"^\s*assert\s+(.+?)\s*,\s*[\"']([^\"']+)[\"']", line)
+        if not match:
+            continue
+        condition = " ".join(str(match.group(1)).split())
+        message = str(match.group(2)).strip()
+        anchor = mechanism_body.offset_anchor(entry_anchor, index)
+        if not condition or not anchor:
+            continue
+        guards.append(
+            {
+                "id": f"call:conditional:assert:{len(guards) + 1}:{condition}",
+                "label": condition,
+                "kind": "conditional",
+                "group": "入口拦截",
+                "category": "entry-guard",
+                "detail": f"入口拦截断言：{condition}（{message}）",
+                "anchor": anchor,
+            }
+        )
+    return guards
+
+
 def _flow_diagram(item: Mapping | None) -> dict | None:
     if not item:
         return None
@@ -86,6 +121,10 @@ def _flow_diagram(item: Mapping | None) -> dict | None:
     # Without a resolved body analysis, do not turn a path sample into a linear main
     # sequence: chain rows carry no branch context and may end at a declaration anchor.
     main_rows = [row for row in main_rows if row.get("call")][: MAX_FLOW_CALLS * 2]
+    first_main_line = min(
+        (int(row.get("line") or 0) for row in main_rows if row.get("line")), default=0
+    )
+    assertion_guards = _assertion_guard_nodes(entry_body, entry_anchor, first_main_line)
     branch_nodes, _nested = mechanism_dossier.branch_sites(analysis)
     nodes: list[dict] = [
         {
@@ -98,6 +137,7 @@ def _flow_diagram(item: Mapping | None) -> dict | None:
         }
     ]
     edges: list[dict] = []
+    nodes.extend(assertion_guards)
     if not main_rows and not branch_nodes:
         # No body excerpt: draw only the chapter's recorded path samples (entry -> sink),
         # never an invented linear main sequence from chain rows.
@@ -204,9 +244,6 @@ def _flow_diagram(item: Mapping | None) -> dict | None:
             }
         )
         previous = node_id
-    first_main_line = min(
-        (int(row.get("line") or 0) for row in main_rows if row.get("line")), default=0
-    )
     for index, site in enumerate(branch_nodes, start=1):
         condition = " ".join(str(site.get("condition") or "").split())
         calls = [

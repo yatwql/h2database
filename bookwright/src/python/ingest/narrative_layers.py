@@ -298,7 +298,7 @@ def _file_collaborations(info: Mapping, paths: list[dict] | None) -> list[dict]:
             }
         )
     edges.sort(key=lambda edge: (-edge["count"], edge["from"], edge["to"]))
-    return edges[:MAX_FILE_COLLABORATIONS]
+    return edges
 
 
 def _layers_diagram(
@@ -385,7 +385,9 @@ def _layers_diagram(
     groups = internal_groups(info) if single else []
     file_total = _package_file_total(info, groups) if single else 0
     single_file = single and file_total == 1 and len(groups) == 1
-    file_edges = _file_collaborations(info, paths) if single and not single_file else []
+    all_file_edges = _file_collaborations(info, paths) if single and not single_file else []
+    file_edge_total = len(all_file_edges)
+    file_edges = all_file_edges[:MAX_FILE_COLLABORATIONS]
     external_deps: list[tuple[str, int]] = []
     if single:
         raw_deps = info.get("depends_on") if isinstance(info, Mapping) else None
@@ -427,6 +429,7 @@ def _layers_diagram(
         "single_file": single_file,
         "file_total": file_total,
         "file_edges": file_edges,
+        "file_edge_total": file_edge_total,
         "external_deps": external_deps,
         "legend": legend,
         "evidence": sorted(
