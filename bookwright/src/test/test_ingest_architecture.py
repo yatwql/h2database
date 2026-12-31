@@ -558,6 +558,7 @@ class OverviewFigureTest(unittest.TestCase):
             "chains": [],
             "entry_body": (
                 "func (tx *Tx) Commit() {\n"
+                "  _assert(!tx.managed, \"managed tx commit not allowed\")\n"
                 "  if tx.db == nil {\n    return\n  }\n"
                 "  tx.write()\n"
                 "  if tx.failed { tx.rollback() }\n"
@@ -569,10 +570,12 @@ class OverviewFigureTest(unittest.TestCase):
         guards = [n for n in diagram["nodes"] if n.get("category") == "entry-guard"]
         branches = [n for n in diagram["nodes"] if n.get("category") == "main-branch"]
         self.assertTrue(guards, diagram["nodes"])
+        self.assertTrue(any(n.get("anchor") == "tx.go:145" for n in guards), guards)
         self.assertTrue(branches, diagram["nodes"])
         fig = narrative_figures._render_flow(diagram, 90)
         text = "\n".join(fig.ascii)
         self.assertIn("入口拦截（不进入主干）", text)
+        self.assertIn("入口拦截断言：!tx.managed", text)
         self.assertIn("主干条件/失败分支（不进入主干）", text)
 
 

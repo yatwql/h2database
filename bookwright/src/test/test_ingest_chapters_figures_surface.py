@@ -760,6 +760,7 @@ class MultiFileLayersTest(unittest.TestCase):
         self.assertFalse(layers["single_file"])
         self.assertEqual(len(layers["internal_groups"]), len(file_lines))
         self.assertEqual(len(layers["file_edges"]), 5)
+        self.assertEqual(layers["file_edge_total"], 6)
         self.assertEqual(
             (
                 layers["file_edges"][0]["from"],
@@ -776,6 +777,7 @@ class MultiFileLayersTest(unittest.TestCase):
         self.assertNotIn("核心类型（tx.go", text)
         self.assertIn("另 2 个文件未列出（共 8 个文件）", text)
         self.assertIn("tx.go ──3 条路径──▶ freelist.go", text)
+        self.assertIn("另 1 条跨文件协作未列出（共 6 条）", text)
         self.assertLessEqual(
             max(sum(2 if ord(c) > 0x2E7F else 1 for c in line) for line in fig.ascii), 90
         )
