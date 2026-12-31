@@ -805,8 +805,8 @@ def core_evidence_rows(evidence: Mapping) -> list[tuple[str, str, str, str]]:
     """(mechanism, anchor, first fact kind, detailed cell) rows, one per mechanism.
 
     Keeping one row per mechanism avoids splitting a mechanism across table chunks
-    (which repeats the table header) and every long cell breaks each entry onto its
-    own Markdown line.
+    (which repeats the table header); entries in the cell are separated by plain
+    clauses (and `→` for source order).
     """
     rows: list[tuple[str, str, str, str]] = []
     for label, item in _mechanism_rows(evidence):

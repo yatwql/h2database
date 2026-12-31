@@ -174,7 +174,12 @@ def _compress_fact_detail(detail: str) -> str:
     sep = " → " if " → " in detail else "；"
     if sep not in detail:
         return detail
+    prefix = ""
     parts = detail.split(sep)
+    if parts and "源码顺序：" in parts[0] and not parts[0].lstrip().startswith(("[状态写入]", "`")):
+        before, _, rest = parts[0].partition("源码顺序：")
+        prefix = before + "源码顺序："
+        parts[0] = rest
     out: list[str] = []
     changed = False
     index = 0
@@ -190,13 +195,15 @@ def _compress_fact_detail(detail: str) -> str:
         if len(run) >= _FIELD_BATCH_MIN:
             batch = assignment_batch_summary(run)
             if batch is not None:
-                out.append(f"概要：{assignment_batch_text(batch)}（{len(run)} 项状态写入合并）")
+                out.append(f"（概要）{assignment_batch_text(batch)}（{len(run)} 项状态写入合并）")
                 changed = True
                 index = cursor
                 continue
         out.append(parts[index])
         index += 1
-    return sep.join(out) if changed else detail
+    if not changed:
+        return detail
+    return prefix + sep.join(out)
 
 
 def assignment_batch_summary(changes: Sequence[Mapping]) -> dict | None:
