@@ -896,13 +896,16 @@ class MechanismFactContractRegressionTest(unittest.TestCase):
         self.assertIn("[实参求值] `tx.db.freelist.size`", order)
         self.assertNotIn("[清理] `tx.db.freelist.free`", order)
 
-    def test_batch_state_writes_compress_without_br_separator(self):
+    def test_batch_state_writes_compress_in_real_cell(self):
+        dossier = importlib.import_module("ingest.mechanism_dossier")
+        facts = importlib.import_module("ingest.mechanism_facts")
         behavior = importlib.import_module("ingest.design_behavior")
-        leaves = ["a", "b", "c", "d", "e", "f"]
-        detail = "；".join(
-            f"[状态写入] `s.{leaf} = {leaf}`（a.go:{index}）"
-            for index, leaf in enumerate(leaves, start=1)
-        )
+        body = "func (s *S) run(){\n" + "".join(
+            f"  s.{leaf} = {leaf}\n" for leaf in "abcdef"
+        ) + "}\n"
+        analysis = dossier.analyze_body(body, "a.go:1")
+        evidence = {"mechanisms": [{"entry": "S.run", "entry_anchor": "a.go:1", "body_analysis": analysis}]}
+        detail = facts.core_evidence_rows(evidence)[0][3]
         compressed = behavior._compress_fact_detail(detail)
         self.assertIn("概要：", compressed)
         self.assertIn("项状态写入合并", compressed)
