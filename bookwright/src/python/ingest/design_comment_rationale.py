@@ -308,8 +308,10 @@ def tradeoff_points(
         context = _group_context(group, facts)
         if _is_substantive(quote):
             frame = _rationale_frame(quote, context=context)
-            points.append(f"- **取舍结论**（`{anchor}`）：{frame}。")
-            continue
+            conclusion = frame.split("；", 1)[0]
+            if not re.search(r"[A-Za-z]{5,}(?:\s+[A-Za-z]{3,}){2,}", conclusion):
+                points.append(f"- **取舍结论**（`{anchor}`）：{frame}。")
+                continue
         note = _context_note(context).rstrip("。")
         suffix = f"；{note}" if note else ""
         points.append(f"- **约束注释**（`{anchor}`）：源码注释写明「{quote}」{suffix}。")
