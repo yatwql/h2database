@@ -732,7 +732,7 @@ def _merge_same_action(items: list[str]) -> list[str]:
     return out
 
 
-_FACT_LINE_BREAK = "<br>"
+_FACT_SEP = "；"
 _RECOVERY_PREFIX_RE = re.compile(r"^条件 `([^`]*)` 下调用")
 
 
@@ -770,7 +770,7 @@ def _section_lines(label: str, kind: str, values: list[str]) -> list[str]:
 
 
 def _mechanism_fact_cell(label: str, analysis: Mapping) -> tuple[str, str] | None:
-    """First kind and cell detail; each fact entry sits on its own `<br>` line."""
+    """First kind and cell detail; fact entries are separated by plain clauses."""
     sections = (
         ("条件分支", _branch_lines(label, analysis)),
         ("循环", _loop_lines(label, analysis)),
@@ -788,16 +788,16 @@ def _mechanism_fact_cell(label: str, analysis: Mapping) -> tuple[str, str] | Non
         if not items:
             continue
         if kind == "源码顺序":
-            body = f" →{_FACT_LINE_BREAK}".join(items)
+            body = " → ".join(items)
         else:
-            body = _FACT_LINE_BREAK.join(f"{item}；" for item in items)
+            body = _FACT_SEP.join(items)
         blocks.append((kind, body))
     if not blocks:
         return None
     first_kind, first_body = blocks[0]
-    detail = _FACT_LINE_BREAK + first_body
+    detail = first_body
     for kind, body in blocks[1:]:
-        detail += _FACT_LINE_BREAK + f"{kind}：{_FACT_LINE_BREAK}{body}"
+        detail += f"{_FACT_SEP}{kind}：{body}"
     return first_kind, detail
 
 
