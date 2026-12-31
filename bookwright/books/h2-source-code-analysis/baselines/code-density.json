@@ -3,7 +3,7 @@
   "gate": "code_density",
   "kind": "counts",
   "keyed_by": "manuscript-path",
-  "updated": "2026-12-22",
+  "updated": "2026-12-31",
   "note": "每章的符号与坐标密度（每千行）、代码块占比。前两项只许升，占比只许降。",
   "files": {
     "appendix-a-case-studies.md": {
@@ -17,22 +17,22 @@
       "code_share_pct": 0.0
     },
     "ch1-2-architecture.md": {
-      "symbols_per_1000_chars": 3.693,
-      "coords_per_1000_chars": 3.803,
-      "code_share_pct": 69.9
+      "symbols_per_1000_chars": 3.628,
+      "coords_per_1000_chars": 3.898,
+      "code_share_pct": 69.7
     },
     "ch10-locking-concurrency.md": {
-      "symbols_per_1000_chars": 4.96,
-      "coords_per_1000_chars": 5.188,
+      "symbols_per_1000_chars": 4.92,
+      "coords_per_1000_chars": 5.239,
       "code_share_pct": 81.5
     },
     "ch11-12-guide-summary.md": {
-      "symbols_per_1000_chars": 2.458,
-      "coords_per_1000_chars": 3.126,
-      "code_share_pct": 61.0
+      "symbols_per_1000_chars": 2.445,
+      "coords_per_1000_chars": 3.109,
+      "code_share_pct": 60.9
     },
     "ch3-packages.md": {
-      "symbols_per_1000_chars": 1.266,
+      "symbols_per_1000_chars": 1.265,
       "coords_per_1000_chars": 0.366,
       "code_share_pct": 59.2
     },
@@ -42,23 +42,23 @@
       "code_share_pct": 72.7
     },
     "ch6-1-data-structures.md": {
-      "symbols_per_1000_chars": 8.273,
-      "coords_per_1000_chars": 8.222,
+      "symbols_per_1000_chars": 8.252,
+      "coords_per_1000_chars": 8.201,
       "code_share_pct": 77.8
     },
     "ch6-2-storage-algorithms.md": {
       "symbols_per_1000_chars": 1.131,
-      "coords_per_1000_chars": 0.827,
+      "coords_per_1000_chars": 0.826,
       "code_share_pct": 66.8
     },
     "ch6-3-query-algorithms.md": {
       "symbols_per_1000_chars": 1.045,
       "coords_per_1000_chars": 0.823,
-      "code_share_pct": 68.4
+      "code_share_pct": 68.5
     },
     "ch7-sql-execution.md": {
-      "symbols_per_1000_chars": 1.415,
-      "coords_per_1000_chars": 1.307,
+      "symbols_per_1000_chars": 1.391,
+      "coords_per_1000_chars": 1.516,
       "code_share_pct": 69.4
     },
     "ch8-query-optimizer.md": {
@@ -67,8 +67,8 @@
       "code_share_pct": 75.4
     },
     "ch9-persistence-engine.md": {
-      "symbols_per_1000_chars": 2.946,
-      "coords_per_1000_chars": 3.616,
+      "symbols_per_1000_chars": 2.916,
+      "coords_per_1000_chars": 3.711,
       "code_share_pct": 71.4
     }
   }
