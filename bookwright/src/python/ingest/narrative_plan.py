@@ -233,8 +233,11 @@ def _flow_diagram(item: Mapping | None) -> dict | None:
             detail = f"仅条件或失败路径进入：{condition}"
         else:
             detail = "仅条件或失败路径进入"
-        if len(calls) > 1:
-            detail += "；调用 " + "、".join(f"`{row['call']}`" for row in calls)
+        other_calls = [row for row in calls if str(row.get("call") or "") != label]
+        if other_calls:
+            detail += "；另调用 " + "、".join(
+                f"`{row['call']}`（{row.get('anchor') or anchor}）" for row in other_calls
+            )
         elif not calls:
             detail = "仅条件路径进入（无调用）" + (f"：{condition}" if condition else "")
         node_id = f"call:conditional:{index}:{label}"

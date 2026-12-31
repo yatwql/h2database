@@ -223,6 +223,7 @@ def ensure_index(text: str, entries: list[str]) -> str:
     """Keep one ``## 归档`` section listing every archived version."""
     if not entries:
         return text
+    entries = list(dict.fromkeys(entries))
     block = INDEX_HEADING + "\n" + "\n".join(entries) + "\n"
     pattern = re.compile(r"^## 归档\n(?:(?!^## ).*\n)*", re.M)
     if pattern.search(text):

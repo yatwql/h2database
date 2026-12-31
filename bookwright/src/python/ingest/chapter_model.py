@@ -79,7 +79,7 @@ def internal_groups(info: Mapping | None) -> list[dict]:
                 "public_entries": count,
                 "units": len(members),
                 "summary": (
-                    f"{len(members)} 个单元 · {size(record):,} 行 · 公开入口 {count} 个"
+                    f"{len(members)} 个单元 · {size(record):,} 行 · 单元合计公开入口 {count} 个"
                     if members
                     else (f"{size(record):,} 行" if size(record) else "")
                 ),
@@ -147,8 +147,7 @@ def build_chapter_model(
         named = [
             item
             for item in candidates
-            if str(item[1].get("name") or "")
-            and str(item[1].get("name") or "") in str(title or "")
+            if str(item[1].get("name") or "") and str(item[1].get("name") or "") in str(title or "")
         ]
         package, unit = max(
             named or candidates,
