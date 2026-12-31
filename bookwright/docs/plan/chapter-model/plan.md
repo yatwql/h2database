@@ -16,11 +16,7 @@
 
 ## 前置
 
-无（复用 `chapter_facts`/`outline`/`chapter_units`）。
-
-## 运行方式
-
-先在隔离副本导出 `ChapterModel` JSON 并核对跨节计数等式，再验证模型变化时各节同步；模型改动配套负例测试与重建对照。
+`plan-160` L1 架构目标；复用 `chapter_facts`/`outline`/`chapter_units`。
 
 ## 角色
 
