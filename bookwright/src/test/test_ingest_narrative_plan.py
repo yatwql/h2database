@@ -825,7 +825,6 @@ class NarrativeFiguresTest(unittest.TestCase):
         main = next(node for node in diagram["nodes"] if node["kind"] == "main")
         self.assertEqual(main["anchor"], "tx.go:146")
 
-
     def test_flow_with_recorded_paths_renders_path_samples_not_main_steps(self):
         item = {
             "entry": "Commit",
@@ -914,6 +913,7 @@ class NarrativeFiguresTest(unittest.TestCase):
         conditional = [node["label"] for node in diagram["nodes"] if node["kind"] == "conditional"]
         self.assertNotIn("for _, fn := range tx.commitHandlers", conditional)
 
+
     def test_flow_render_separates_conditional_branch_from_main_sequence(self):
         item = {
             "entry": "Commit",
@@ -939,7 +939,6 @@ class NarrativeFiguresTest(unittest.TestCase):
         self.assertIn("tx.write", main_part)
         self.assertNotIn("tx.rollback", main_part)
         self.assertIn("tx.rollback", branch_part)
-
 
     def test_flow_path_sample_anchor_is_the_sink_call_site_not_declaration(self):
         item = {

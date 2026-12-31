@@ -135,6 +135,60 @@ class ChapterModelTest(unittest.TestCase):
         self.assertEqual(grouped, model["counts"]["all_units"])
         self.assertEqual(sum(row["public_entries"] for row in model["files"]), 1)
 
+    def test_file_detail_and_summary_count_public_entries_from_the_shared_surface(self):
+        tx = {
+            **_unit("Tx", "type", 80),
+            "rel": "pkg/tx.go",
+            "api": ["Commit", "Rollback", "Check"],
+            "api_lines": {"Commit": 10, "Rollback": 40, "Check": 60},
+            "public_methods": 3,
+        }
+        stats = {
+            **_unit("TxStats", "type", 15),
+            "rel": "pkg/tx.go",
+            "api": ["Add"],
+            "api_lines": {"Add": 90},
+        }
+        txid = {
+            **_unit("txid", "type", 1, public=False),
+            "rel": "pkg/tx.go",
+        }
+        package = {
+            "lines": 100,
+            "files": 1,
+            "file_lines": {"pkg/tx.go": 100},
+            "classes": [tx, stats, txid],
+            "api_surface": [
+                {"unit": "Tx", "api": "Commit", "rel": "pkg/tx.go"},
+                {"unit": "Tx", "api": "Commit", "rel": "pkg/tx.go"},
+                {"unit": "Tx", "api": "Rollback", "rel": "pkg/tx.go"},
+                {"unit": "TxStats", "api": "Add", "rel": "pkg/tx.go"},
+            ],
+        }
+        model = chapter_model.build_chapter_model({"bolt": package})
+        group = model["files"][0]
+        self.assertEqual(group["label"], "tx.go")
+        self.assertEqual(group["public_entries"], 3)
+        self.assertIn("单元合计公开入口 3 个", group["summary"])
+        self.assertEqual(
+            [(item["name"], item["public_entries"]) for item in group["items"]],
+            [("Tx", 2), ("TxStats", 1), ("txid", 0)],
+        )
+        self.assertIn("2 公开入口", group["items"][0]["detail"])
+        self.assertEqual(model["counts"]["public_entries"], group["public_entries"])
+        self.assertEqual(model["main_unit"]["public_entries"], 2)
+
+    def test_fallback_file_summary_equals_displayed_unit_entries(self):
+        package = _package(types=2, constants=1)
+        model = chapter_model.build_chapter_model({"pkg": package})
+        const_group = next(row for row in model["files"] if row["label"] == "Const00.java")
+        self.assertEqual(const_group["items"][0]["public_entries"], 1)
+        self.assertEqual(const_group["public_entries"], 1)
+        self.assertIn("单元合计公开入口 1 个", const_group["summary"])
+        self.assertIn("1 公开入口", const_group["items"][0]["detail"])
+        self.assertEqual(model["counts"]["public_entries"], 3)
+        self.assertEqual(sum(row["public_entries"] for row in model["files"]), 3)
+
     def test_model_is_json_serializable(self):
         import json
 

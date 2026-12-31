@@ -558,7 +558,7 @@ class OverviewFigureTest(unittest.TestCase):
             "chains": [],
             "entry_body": (
                 "func (tx *Tx) Commit() {\n"
-                "  _assert(!tx.managed, \"managed tx commit not allowed\")\n"
+                '  _assert(!tx.managed, "managed tx commit not allowed")\n'
                 "  if tx.db == nil {\n    return\n  }\n"
                 "  tx.write()\n"
                 "  if tx.failed { tx.rollback() }\n"

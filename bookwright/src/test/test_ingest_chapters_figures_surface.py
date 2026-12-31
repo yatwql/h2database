@@ -775,7 +775,17 @@ class MultiFileLayersTest(unittest.TestCase):
             (fig.title, fig.caption), ("系统地图与协作边界", "标注系统位置、协作方向与依赖边界")
         )
         self.assertNotIn("核心类型（tx.go", text)
+        self.assertIn("源码文件方框（节选依据：按行数降序取前 6 个）：", text)
         self.assertIn("另 2 个文件未列出（共 8 个文件）", text)
+        groups = {group["label"]: group for group in layers["internal_groups"]}
+        self.assertEqual(
+            groups["tx.go"]["relations"],
+            "协作：→ freelist.go×3、→ bucket.go×2、→ db.go×2、← db.go×1、另 1 条",
+        )
+        self.assertEqual(groups["freelist.go"]["relations"], "协作：← tx.go×3")
+        self.assertIn(groups["tx.go"]["relations"], text)
+        self.assertIn(groups["freelist.go"]["relations"], text)
+        self.assertIn("每框至多列 4 条", text)
         self.assertIn("tx.go ──3 条路径──▶ freelist.go", text)
         self.assertIn("另 1 条跨文件协作未列出（共 6 条）", text)
         self.assertLessEqual(
@@ -815,6 +825,7 @@ class MultiFileLayersTest(unittest.TestCase):
         text = "\n".join(narrative_figures.architecture_figure({"core": info}, width=90).ascii)
         self.assertNotIn("核心类型（engine.go", text)
         self.assertIn("另 1 个文件未列出（共 2 个文件）", text)
+        self.assertIn("协作：未记录跨文件路径", text)
 
 
 class EntryBehaviorCountTest(unittest.TestCase):
@@ -824,7 +835,9 @@ class EntryBehaviorCountTest(unittest.TestCase):
         self.assertIn("其余公开入口行为见下", lead)
         self.assertIn("共 19 个公开入口", lead)
         self.assertIn("核心入口 `Tx.Commit`", lead)
-        self.assertEqual(module._behavior_lead("", "", 3), "其余公开入口的行为边界如下（共 3 个）：")
+        self.assertEqual(
+            module._behavior_lead("", "", 3), "其余公开入口的行为边界如下（共 3 个）："
+        )
 
     def test_tradeoff_failure_bullets_are_labelled_as_failure_entries(self):
         bullets = importlib.import_module("ingest.design_bullets")
@@ -840,6 +853,124 @@ class EntryBehaviorCountTest(unittest.TestCase):
         text = "\n".join(lines)
         self.assertIn("- **失败入口**：共 1 条", text)
         self.assertNotIn("- **失效后果**：", text)
+
+
+class FlowBranchStepTest(unittest.TestCase):
+    def test_flow_step_and_argument_anchors_follow_body_line_offsets(self):
+        item = {
+            "entry": "Commit",
+            "entry_anchor": "tx.go:144",
+            "path_count": 1,
+            "chains": [
+                [
+                    {"call": "Commit", "anchor": "tx.go:144"},
+                    {"call": "tx.db.freelist.free", "anchor": "tx.go:999"},
+                    {"call": "tx.allocate", "anchor": "tx.go:998"},
+                ]
+            ],
+            "body_analysis": {
+                "main": [
+                    {"call": "tx.root.rebalance", "line": 12},
+                    {"call": "tx.root.spill", "line": 19},
+                    {"call": "tx.db.freelist.free", "line": 32},
+                    {"call": "tx.db.page", "line": 32, "argument": True},
+                    {"call": "tx.allocate", "line": 33},
+                    {"call": "tx.db.freelist.size", "line": 33, "argument": True},
+                ],
+                "conditional": [],
+                "conditions": [],
+                "loops": [],
+                "errors": [],
+            },
+        }
+        diagram = narrative_plan._flow_diagram(item)
+        assert diagram is not None
+        main = {node["label"]: node for node in diagram["nodes"] if node["kind"] == "main"}
+        self.assertEqual(
+            {label: node["anchor"] for label, node in main.items()},
+            {
+                "tx.root.rebalance": "tx.go:156",
+                "tx.root.spill": "tx.go:163",
+                "tx.db.freelist.free": "tx.go:176",
+                "tx.allocate": "tx.go:177",
+            },
+        )
+        page = next(node for node in diagram["nodes"] if node["label"] == "tx.db.page")
+        size = next(node for node in diagram["nodes"] if node["label"] == "tx.db.freelist.size")
+        self.assertEqual(page["anchor"], "tx.go:176")
+        self.assertEqual(page["for"], main["tx.db.freelist.free"]["id"])
+        self.assertEqual(size["anchor"], "tx.go:177")
+        self.assertEqual(size["for"], main["tx.allocate"]["id"])
+
+    def test_flow_does_not_attach_argument_note_across_lines(self):
+        item = {
+            "entry": "Commit",
+            "entry_anchor": "tx.go:144",
+            "path_count": 1,
+            "chains": [],
+            "entry_body": (
+                "func (tx *Tx) Commit() {\n"
+                "  tx.write()\n"
+                "  tx.write(tx.db.page(tx.meta))\n"
+                "  tx.close()\n"
+                "}\n"
+            ),
+        }
+        diagram = narrative_plan._flow_diagram(item)
+        assert diagram is not None
+        self.assertEqual(
+            [node["label"] for node in diagram["nodes"] if node["kind"] == "main"],
+            ["tx.write", "tx.close"],
+        )
+        self.assertFalse([node for node in diagram["nodes"] if node["kind"] == "argument"])
+
+    def test_flow_branch_detail_names_the_main_step_it_follows(self):
+        item = {
+            "entry": "Commit",
+            "entry_anchor": "tx.go:144",
+            "path_count": 1,
+            "chains": [],
+            "entry_body": (
+                "func (tx *Tx) Commit() error {\n"
+                "  if tx.db == nil {\n"
+                "    return ErrTxClosed\n"
+                "  }\n"
+                "  tx.root.rebalance()\n"
+                "  if err := tx.root.spill(); err != nil {\n"
+                "    tx.rollback()\n"
+                "    return err\n"
+                "  }\n"
+                "  tx.db.freelist.free(tx.meta.txid, tx.db.page(tx.meta.freelist))\n"
+                "  p, err := tx.allocate((tx.db.freelist.size() / tx.db.pageSize) + 1)\n"
+                "  if err != nil {\n"
+                "    tx.rollback()\n"
+                "    return err\n"
+                "  }\n"
+                "  tx.db.freelist.write(p)\n"
+                "  tx.close()\n"
+                "}\n"
+            ),
+        }
+        diagram = narrative_plan._flow_diagram(item)
+        assert diagram is not None
+        branches = [node for node in diagram["nodes"] if node["kind"] == "conditional"]
+        guard = next(node for node in branches if node["anchor"] == "tx.go:145")
+        self.assertEqual(guard["category"], "entry-guard")
+        self.assertNotIn("main_step", guard)
+        self.assertNotIn("对应主干", guard["detail"])
+        by_anchor = {
+            node["anchor"]: node for node in branches if node.get("category") == "main-branch"
+        }
+        spill_branch = by_anchor["tx.go:150"]
+        allocate_branch = by_anchor["tx.go:156"]
+        self.assertEqual(spill_branch["main_step"], 2)
+        self.assertIn("对应主干第 2 步", spill_branch["detail"])
+        self.assertEqual(allocate_branch["main_step"], 4)
+        self.assertIn("对应主干第 4 步", allocate_branch["detail"])
+        fig = narrative_figures._render_flow(diagram, 160)
+        text = "\n".join(fig.ascii)
+        self.assertIn("对应主干第 2 步", text)
+        self.assertIn("对应主干第 4 步", text)
 
 
 if __name__ == "__main__":

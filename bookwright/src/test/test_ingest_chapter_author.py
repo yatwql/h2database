@@ -157,6 +157,19 @@ class ChapterAuthorContextTest(unittest.TestCase):
         self.assertIn("Engine.start", prompt)
         self.assertIn("org/example/core/Engine.java:8", prompt)
         self.assertIn("main_mechanisms", prompt)
+        for phrase in (
+            "每个自然段只聚焦一个机制、一个方法或一个阶段",
+            "多个方法必须分节或分段交代",
+            "完整调用序列只在首次详细叙述的正文自然段展开一次",
+            "禁止在 summary、questions、tradeoffs、exercises 中再次完整列出",
+            "不得复述正文已完整给出的调用序列",
+            "不得复述正文已完整的调用序列",
+            "不得把正文已完整的调用序列再列一遍",
+            "不得编造数字、坐标、符号或外部概念",
+            "评审对事实错误零容忍",
+        ):
+            with self.subTest(phrase=phrase):
+                self.assertIn(phrase, prompt)
 
     def test_fallback_draft_is_deterministic_and_passes_its_own_validation(self):
         ctx = self.mod.build_chapter_context("ch1-test.md")
@@ -331,6 +344,26 @@ class ChapterAuthorContextTest(unittest.TestCase):
         self.assertNotIn("取舍上，", rendered)
         state = self.mod._state(ctx)
         self.assertEqual(self.mod._text_problems("每个失败点都要重复一段回滚", ctx, state), [])
+
+    def test_repeated_sentence_across_summary_tradeoffs_questions_is_rejected(self):
+        ctx = self.mod.build_chapter_context("ch1-test.md")
+        draft = copy.deepcopy(ctx["fallback_draft"])
+        sentence = "Engine.start 与 Job.run 协作并记录状态变化。"
+        draft["summary"] = sentence
+        draft["tradeoffs"][0]["choice"] = sentence
+        draft["questions"][0]["answer"] = sentence
+        problems = self.mod.validate_chapter_draft(draft, ctx)
+        self.assertTrue(any("repeated sentence across sections" in p for p in problems), problems)
+
+    def test_repeated_sentence_across_exercises_is_rejected(self):
+        ctx = self.mod.build_chapter_context("ch1-test.md")
+        draft = copy.deepcopy(ctx["fallback_draft"])
+        sentence = "Engine.start 与 Job.run 协作并记录状态变化。"
+        draft["exercises"] = [
+            {"prompt": sentence, "hint": sentence, "review": sentence} for _ in range(3)
+        ]
+        problems = self.mod.validate_chapter_draft(draft, ctx)
+        self.assertTrue(any("repeated sentence across sections" in p for p in problems), problems)
 
 
 if __name__ == "__main__":
