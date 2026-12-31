@@ -1,0 +1,304 @@
+#!/usr/bin/env python3
+"""Chapter author seam: grounded context, structured draft contract, rejection, fallback."""
+
+from __future__ import annotations
+
+import copy
+import json
+import os
+import tempfile
+import unittest
+
+import _fixture
+
+TAGS = ("layer:ingest", "tier:fast")
+
+_fixture.ensure_tools_path()
+
+
+def _package() -> dict:
+    return {
+        "lines": 400,
+        "files": 3,
+        "summary": "入口与核心引擎",
+        "depends_on": {},
+        "invariants": [
+            {
+                "kind": "assert",
+                "text": "count > 0",
+                "rel": "org/example/core/Engine.java",
+                "line": 22,
+            }
+        ],
+        "failures": [
+            {
+                "type": "panic",
+                "mode": "panic",
+                "reason": "checksum mismatch",
+                "rel": "org/example/core/Engine.java",
+                "line": 20,
+            }
+        ],
+        "paths": [
+            {
+                "entry": "Engine.start",
+                "entry_rel": "org/example/core/Engine.java",
+                "entry_line": 8,
+                "sink": "Job.run",
+                "sink_rel": "org/example/core/Job.java",
+                "sink_line": 4,
+                "hops": 2,
+                "broken_at": "",
+                "steps": [
+                    {
+                        "call": "Engine.allocate",
+                        "rel": "org/example/core/Alloc.java",
+                        "line": 15,
+                    }
+                ],
+            },
+            {
+                "entry": "Job.run",
+                "entry_rel": "org/example/core/Job.java",
+                "entry_line": 4,
+                "sink": "Alloc.alloc",
+                "sink_rel": "org/example/core/Alloc.java",
+                "sink_line": 15,
+                "hops": 1,
+                "broken_at": "",
+                "steps": [],
+            },
+        ],
+        "key_classes": [
+            {
+                "name": "Engine",
+                "kind": "type",
+                "public": True,
+                "lines": 90,
+                "summary": "核心引擎",
+                "public_methods": 4,
+                "rel": "org/example/core/Engine.java",
+                "api": ["start"],
+                "api_lines": {"start": 8},
+            },
+            {
+                "name": "Job",
+                "kind": "type",
+                "public": True,
+                "lines": 70,
+                "summary": "任务执行",
+                "public_methods": 3,
+                "rel": "org/example/core/Job.java",
+                "api": ["run"],
+                "api_lines": {"run": 4},
+            },
+        ],
+        "file_lines": {
+            "org/example/core/Engine.java": 90,
+            "org/example/core/Job.java": 70,
+        },
+    }
+
+
+def _outline(package: dict | None = None) -> dict:
+    return {
+        "chapters": [
+            {
+                "file": "ch1-test.md",
+                "packages": {"org.example": _package() if package is None else package},
+                "missing_packages": [],
+                "source_lines": 400,
+                "invariant_words": ["assert"],
+            }
+        ]
+    }
+
+
+class ChapterAuthorContextTest(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.root = _fixture.build_book(self.tmp.name)
+        self._write_outline(_outline())
+        self.mod = _fixture.load_module(self.root, "chapter_author", sub="ingest")
+
+    def _write_outline(self, payload: dict) -> None:
+        state = os.path.join(self.root, "data", "state")
+        os.makedirs(state, exist_ok=True)
+        with open(os.path.join(state, "outline.json"), "w", encoding="utf-8") as fh:
+            json.dump(payload, fh, ensure_ascii=False)
+
+    def test_context_exposes_grounded_constraints_and_renders_prompt_facts(self):
+        ctx = self.mod.build_chapter_context("ch1-test.md")
+        self.assertEqual(ctx["schema"], 1)
+        self.assertEqual(
+            ctx["chapter"],
+            {"file": "ch1-test.md", "number": 1, "title": "示例总览"},
+        )
+        anchors = ctx["constraints"]["anchors"]
+        self.assertIn("org/example/core/Engine.java:8", anchors)
+        self.assertIn("org/example/core/Alloc.java:15", anchors)
+        symbols = ctx["constraints"]["symbols"]
+        self.assertIn("Engine.start", symbols)
+        self.assertIn("Job.run", symbols)
+        self.assertIn(400, ctx["constraints"]["numbers"])
+        self.assertEqual(ctx["constraints"]["suffixes"], [".java"])
+        self.assertEqual(ctx["constraints"]["file_lines"]["org/example/core/Job.java"], 70)
+        self.assertEqual(ctx["facts"]["counts"]["packages"], 1)
+        self.assertEqual(ctx["facts"]["counts"]["total_lines"], 400)
+        self.assertEqual(
+            [row["entry"] for row in ctx["facts"]["mechanism_candidates"]],
+            ["Engine.start", "Job.run"],
+        )
+        from lib import _llm_prompts
+
+        prompt = _llm_prompts.render("chapter-author", ctx["prompt_facts"])
+        self.assertIn("示例总览", prompt)
+        self.assertIn("Engine.start", prompt)
+        self.assertIn("org/example/core/Engine.java:8", prompt)
+        self.assertIn("main_mechanisms", prompt)
+
+    def test_fallback_draft_is_deterministic_and_passes_its_own_validation(self):
+        ctx = self.mod.build_chapter_context("ch1-test.md")
+        draft = ctx["fallback_draft"]
+        self.assertEqual(self.mod.validate_chapter_draft(draft, ctx), [])
+        self.assertEqual(draft, self.mod.fallback_draft(ctx))
+        self.assertGreaterEqual(len(draft["main_mechanisms"]), 2)
+        self.assertEqual(
+            [item["section"] for item in draft["paragraphs"]],
+            [item["heading"] for item in draft["outline"]],
+        )
+        rendered = self.mod.render_chapter_draft(draft)
+        self.assertIn("## 主机制", rendered)
+        self.assertIn("## 取舍", rendered)
+        self.assertIn("事实引用", rendered)
+
+    def test_fallback_fills_mechanisms_from_path_endpoints_for_sparse_evidence(self):
+        sparse = _package()
+        sparse["paths"] = sparse["paths"][:1]
+        sparse["key_classes"] = sparse["key_classes"][:1]
+        self._write_outline(_outline(sparse))
+        self.mod = _fixture.load_module(self.root, "chapter_author", sub="ingest")
+        ctx = self.mod.build_chapter_context("ch1-test.md")
+        draft = self.mod.fallback_draft(ctx)
+        self.assertEqual(self.mod.validate_chapter_draft(draft, ctx), [])
+        self.assertEqual(
+            [item["entry"] for item in draft["main_mechanisms"]],
+            ["Engine.start", "Job.run"],
+        )
+
+    def test_validation_rejects_ungrounded_facts_and_references(self):
+        ctx = self.mod.build_chapter_context("ch1-test.md")
+        base = ctx["fallback_draft"]
+
+        bad_coord = copy.deepcopy(base)
+        bad_coord["paragraphs"][0]["text"] = (
+            "源码证据见 `org/example/core/Engine.java:999`，这里记录了一个核心单元与公开入口，"
+            "并说明了职责边界和调用顺序。"
+        )
+        problems = self.mod.validate_chapter_draft(bad_coord, ctx)
+        self.assertTrue(
+            any(
+                "unknown source coordinate: org/example/core/Engine.java:999" in p for p in problems
+            ),
+            problems,
+        )
+
+        invented = copy.deepcopy(base)
+        invented["paragraphs"][0]["text"] += "此外另有 777 个公开入口需要核对。"
+        problems = self.mod.validate_chapter_draft(invented, ctx)
+        self.assertTrue(any("numbers absent from the facts: 777" in p for p in problems), problems)
+
+        foreign = copy.deepcopy(base)
+        foreign["paragraphs"][0]["text"] += "其中 `GhostWidget` 参与了调用。"
+        problems = self.mod.validate_chapter_draft(foreign, ctx)
+        self.assertTrue(any("GhostWidget" in p for p in problems), problems)
+
+        ungrounded = copy.deepcopy(base)
+        ungrounded["paragraphs"][0]["fact_refs"] = []
+        problems = self.mod.validate_chapter_draft(ungrounded, ctx)
+        self.assertIn("paragraph 1: missing grounded fact_refs", problems)
+
+        unknown_ref = copy.deepcopy(base)
+        unknown_ref["paragraphs"][0]["fact_refs"] = ["GhostWidget"]
+        problems = self.mod.validate_chapter_draft(unknown_ref, ctx)
+        self.assertIn("paragraph 1: unknown symbol reference: GhostWidget", problems)
+
+    def test_validation_rejects_structured_contract_violations(self):
+        ctx = self.mod.build_chapter_context("ch1-test.md")
+        base = ctx["fallback_draft"]
+
+        cases = {
+            "schema": (lambda d: d.update({"schema": 2}), "schema must be 1"),
+            "chapter file": (
+                lambda d: d["chapter"].update({"file": "ch2-test.md"}),
+                "chapter file mismatch",
+            ),
+            "mechanism count": (
+                lambda d: d.update({"main_mechanisms": d["main_mechanisms"][:1]}),
+                "main_mechanisms must contain between",
+            ),
+            "mechanism anchor": (
+                lambda d: d["main_mechanisms"][0].update(
+                    {"anchor": "org/example/core/Engine.java:999"}
+                ),
+                "unknown source coordinate",
+            ),
+            "unknown section": (
+                lambda d: d["paragraphs"][0].update({"section": "不存在的大纲"}),
+                "references unknown outline section",
+            ),
+            "empty section": (
+                lambda d: d.update({"paragraphs": d["paragraphs"][:3]}),
+                "empty outline section",
+            ),
+            "duplicate paragraph": (
+                lambda d: d["paragraphs"][1].update({"text": d["paragraphs"][0]["text"]}),
+                "duplicates an earlier paragraph",
+            ),
+            "list marker": (
+                lambda d: d["paragraphs"][0].update({"text": "- " + d["paragraphs"][0]["text"]}),
+                "contains heading, table, code fence or list marker",
+            ),
+            "tradeoffs missing": (
+                lambda d: d.update({"tradeoffs": []}),
+                "tradeoffs must be a non-empty list",
+            ),
+            "tradeoff field": (
+                lambda d: d["tradeoffs"][0].update({"cost": ""}),
+                "tradeoff 1 missing cost",
+            ),
+            "question answer": (
+                lambda d: d["questions"][0].update({"answer": ""}),
+                "question 1 missing answer",
+            ),
+        }
+        for name, (mutate, expected) in cases.items():
+            with self.subTest(name=name):
+                draft = copy.deepcopy(base)
+                mutate(draft)
+                problems = self.mod.validate_chapter_draft(draft, ctx)
+                self.assertTrue(any(expected in p for p in problems), (name, problems))
+
+        self.assertEqual(
+            self.mod.validate_chapter_draft(["not", "an", "object"], ctx),
+            ["draft is not a JSON object"],
+        )
+        normalized = self.mod.normalize_draft(
+            {
+                "outline": ["标题"],
+                "main_mechanisms": ["Engine.start"],
+                "paragraphs": ["正文"],
+                "tradeoffs": ["取舍"],
+                "questions": ["问题"],
+            }
+        )
+        self.assertEqual(normalized["outline"], [{"heading": "标题"}])
+        self.assertEqual(normalized["main_mechanisms"], [{"entry": "Engine.start"}])
+        self.assertEqual(normalized["paragraphs"], [{"text": "正文"}])
+        self.assertEqual(normalized["tradeoffs"], [{"choice": "取舍"}])
+        self.assertEqual(normalized["questions"], [{"question": "问题"}])
+
+
+if __name__ == "__main__":
+    unittest.main()
