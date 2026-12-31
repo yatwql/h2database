@@ -171,9 +171,10 @@ def _assignment_from_fact_item(item: str) -> dict | None:
 
 def _compress_fact_detail(detail: str) -> str:
     """Replace a homogeneous field-assignment run in a fact cell with its summary."""
-    if "；" not in detail:
+    sep = " → " if " → " in detail else "；"
+    if sep not in detail:
         return detail
-    parts = detail.split("；")
+    parts = detail.split(sep)
     out: list[str] = []
     changed = False
     index = 0
@@ -195,7 +196,7 @@ def _compress_fact_detail(detail: str) -> str:
                 continue
         out.append(parts[index])
         index += 1
-    return "；".join(out) if changed else detail
+    return sep.join(out) if changed else detail
 
 
 def assignment_batch_summary(changes: Sequence[Mapping]) -> dict | None:
