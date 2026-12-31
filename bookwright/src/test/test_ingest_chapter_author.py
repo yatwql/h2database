@@ -299,6 +299,37 @@ class ChapterAuthorContextTest(unittest.TestCase):
         self.assertEqual(normalized["tradeoffs"], [{"choice": "取舍"}])
         self.assertEqual(normalized["questions"], [{"question": "问题"}])
 
+    def test_figure_notes_and_exercises_are_writable_slots_and_validated(self):
+        ctx = self.mod.build_chapter_context("ch1-test.md")
+        draft = copy.deepcopy(ctx["fallback_draft"])
+        draft["figure_notes"] = [
+            {
+                "kind": "call-flow",
+                "title": "Engine.start 主路径",
+                "caption": "展示 Engine.start 到 Job.run 的调用主线",
+                "lead": "先看主干调用，再对照入口拦截分支",
+            }
+        ]
+        draft["exercises"] = [
+            {
+                "prompt": "对照 org/example/core/Engine.java:22 说明失败分支",
+                "hint": "关注 Job.run 的调用落点",
+                "review": "复核 org/example/core/Engine.java:22 与 Job.run",
+            }
+        ]
+        self.assertEqual(self.mod.validate_chapter_draft(draft, ctx), [])
+        bad = copy.deepcopy(draft)
+        bad["figure_notes"][0]["kind"] = "unknown"
+        bad["figure_notes"][0]["title"] = "Engine.start 有 999 条路径"
+        bad["exercises"][0]["prompt"] = ""
+        problems = self.mod.validate_chapter_draft(bad, ctx)
+        self.assertTrue(any("unknown kind" in p for p in problems), problems)
+        self.assertTrue(any("numbers absent from the facts: 999" in p for p in problems), problems)
+        self.assertTrue(any("exercise 1 missing prompt" in p for p in problems), problems)
+        rendered = self.mod.render_chapter_draft(draft)
+        self.assertIn("## 取舍", rendered)
+        self.assertNotIn("取舍上，", rendered)
+
 
 if __name__ == "__main__":
     unittest.main()

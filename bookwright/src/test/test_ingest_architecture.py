@@ -13,7 +13,7 @@ TAGS = ("layer:ingest", "tier:fast")
 
 _fixture.ensure_tools_path()
 
-from ingest import architecture  # noqa: E402
+from ingest import architecture, narrative_figures, narrative_plan  # noqa: E402
 from lib import _asciilayout, _mdfigures, _mdutil  # noqa: E402
 
 
@@ -549,6 +549,31 @@ class OverviewFigureTest(unittest.TestCase):
         self.assertIn("**图 1-4: 展示模块分层与包依赖关系**", "\n".join(lines))
         self.assertIn("<!-- 围栏 ch1:1-4 -->", "\n".join(lines))
         self.assertIn("<!-- 示意：", "\n".join(lines))
+
+    def test_flow_separates_entry_guard_from_main_branch(self):
+        item = {
+            "entry": "Tx.Commit",
+            "entry_anchor": "tx.go:144",
+            "path_count": 1,
+            "chains": [],
+            "entry_body": (
+                "func (tx *Tx) Commit() {\n"
+                "  if tx.db == nil {\n    return\n  }\n"
+                "  tx.write()\n"
+                "  if tx.failed { tx.rollback() }\n"
+                "}\n"
+            ),
+        }
+        diagram = narrative_plan._flow_diagram(item)
+        assert diagram is not None
+        guards = [n for n in diagram["nodes"] if n.get("category") == "entry-guard"]
+        branches = [n for n in diagram["nodes"] if n.get("category") == "main-branch"]
+        self.assertTrue(guards, diagram["nodes"])
+        self.assertTrue(branches, diagram["nodes"])
+        fig = narrative_figures._render_flow(diagram, 90)
+        text = "\n".join(fig.ascii)
+        self.assertIn("入口拦截（不进入主干）", text)
+        self.assertIn("主干条件/失败分支（不进入主干）", text)
 
 
 if __name__ == "__main__":

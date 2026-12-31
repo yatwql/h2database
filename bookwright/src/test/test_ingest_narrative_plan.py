@@ -940,6 +940,7 @@ class NarrativeFiguresTest(unittest.TestCase):
         self.assertNotIn("tx.rollback", main_part)
         self.assertIn("tx.rollback", branch_part)
 
+
     def test_flow_path_sample_anchor_is_the_sink_call_site_not_declaration(self):
         item = {
             "entry": "Commit",
