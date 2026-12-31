@@ -896,7 +896,19 @@ class MechanismFactContractRegressionTest(unittest.TestCase):
         self.assertIn("[实参求值] `tx.db.freelist.size`", order)
         self.assertNotIn("[清理] `tx.db.freelist.free`", order)
 
-    def test_mechanism_fact_cells_break_lines_and_keep_one_table_header(self):
+    def test_batch_state_writes_compress_without_br_separator(self):
+        behavior = importlib.import_module("ingest.design_behavior")
+        leaves = ["a", "b", "c", "d", "e", "f"]
+        detail = "；".join(
+            f"[状态写入] `s.{leaf} = {leaf}`（a.go:{index}）"
+            for index, leaf in enumerate(leaves, start=1)
+        )
+        compressed = behavior._compress_fact_detail(detail)
+        self.assertIn("概要：", compressed)
+        self.assertIn("项状态写入合并", compressed)
+        self.assertNotIn("s.a = a", compressed)
+
+    def test_mechanism_fact_cells_separate_clauses_and_keep_one_table_header(self):
         dossier = importlib.import_module("ingest.mechanism_dossier")
         fallbacks = importlib.import_module("ingest.design_fallbacks")
         facts = importlib.import_module("ingest.mechanism_facts")
@@ -931,8 +943,8 @@ class MechanismFactContractRegressionTest(unittest.TestCase):
         self.assertEqual([row[0] for row in rows], [f"M{i}.Run" for i in range(12)])
         self.assertEqual(len(rows), len(set(rows)))
         first_detail = rows[0][3]
-        self.assertIn("<br>", first_detail)
-        self.assertGreaterEqual(first_detail.count("<br>"), 4)
+        self.assertNotIn("<br>", first_detail)
+        self.assertGreaterEqual(first_detail.count("；"), 4)
         write_checks = fallbacks.write_checks
         with mock.patch.object(write_checks, "table_row_budget", return_value=20):
             section = "\n".join(fallbacks.core_mechanism_section(1, 5, evidence))
