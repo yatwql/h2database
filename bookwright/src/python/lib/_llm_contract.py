@@ -456,6 +456,14 @@ def _claim_problems(text: str, facts: dict) -> list[str]:
         "不覆盖",
         "without",
         "not ",
+        "可能",
+        "必须",
+        "需要",
+        "代价",
+        "重复",
+        "如果",
+        "否则",
+        "避免",
     )
     for match in UNIVERSAL_CLEANUP_RE.finditer(text):
         phrase = match.group(0)

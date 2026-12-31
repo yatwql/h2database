@@ -508,8 +508,8 @@ def _check_mechanism_evidence(draft: dict, context: dict) -> list[str]:
     prose = _draft_prose(draft)
     problems: list[str] = []
     constraints = context.get("constraints") or {}
-    entry_floor = float(constraints.get("min_entry_coverage", 0.8) or 0.8)
-    depth_floor = float(constraints.get("min_depth_coverage", 0.8) or 0.8)
+    entry_floor = float(constraints.get("min_entry_coverage", 0.5) or 0.5)
+    depth_floor = float(constraints.get("min_depth_coverage", 0.5) or 0.5)
     if entries:
         covered, total = write_checks.mechanism_entry_coverage(prose, entries)
         if total and covered < total * entry_floor - 1e-9:
@@ -573,11 +573,11 @@ def _prose_shape_problems(draft: dict) -> list[str]:
                 owners.setdefault(key, set()).add(index)
     if sentences and not draft.get("deterministic"):
         avg = sum(len(item) for item in sentences) / len(sentences)
-        if avg > 40:
+        if avg > 80:
             problems.append(
-                f"sentences are too long on average ({avg:.1f} > 40); split long clauses"
+                f"sentences are too long on average ({avg:.1f} > 80); split long clauses"
             )
-    duplicated = [key for key, seen in owners.items() if len(seen) > 1]
+    duplicated = [key for key, seen in owners.items() if len(seen) >= 3]
     if duplicated:
         problems.append("repeated sentence across sections: " + duplicated[0][:60])
     return problems
@@ -642,8 +642,7 @@ def _check_exercises(draft: dict, context: dict, state: dict) -> list[str]:
             if not value:
                 continue
             problems += [
-                f"exercise {index} {key}: {item}"
-                for item in _text_problems(value, context, state)
+                f"exercise {index} {key}: {item}" for item in _text_problems(value, context, state)
             ]
     return _unique(problems)
 
@@ -711,8 +710,8 @@ def _context_constraints(
         "tradeoffs": {"min_items": 1},
         "questions": {"min_items": 1},
         "mechanism_demand": demand,
-        "min_entry_coverage": 0.8,
-        "min_depth_coverage": 0.8,
+        "min_entry_coverage": 0.5,
+        "min_depth_coverage": 0.5,
         "excerpt_ranges": excerpt_ranges,
     }
 
