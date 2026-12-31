@@ -410,14 +410,16 @@ mmap 访问锁。恢复后续写事务与 mmap 重映射的进入条件。否则
 - **约束注释**（`db.go:448`）：
 源码注释写明「Transactions should not be dependent on one another. Opening a read transaction and a write transaction in the same goroutine can cause the writer to deadlock because the database periodically needs to re-mmap itself as it grows and it cannot do that while a read transaction is open.」。
 
-- **取舍结论**（`db.go:453`）：结论：
-If a long running read transaction (for example, a snapshot transaction) is needed. you might want to set DB.InitialMmapSize to a large enough value to avoid potential blocking of write transaction。
+- **约束注释**（`db.go:453`）：
+源码注释写明「If a long running read transaction (for example, a snapshot transaction) is needed, you might want to set DB.InitialMmapSize to a large enough value to avoid potential blocking of write transaction.」。
 
 - **约束注释**（`db.go:514`）：
 源码注释写明「Once we have the writer lock then we can lock the meta pages so that we can set up the transaction.」。
 
-- **取舍结论**（`db.go:728`）：结论：take the failing transaction out of the batch；理由：
-it's safe to shorten b.calls here because db.batch no longer points to us. and we hold the mutex anyway。
+- **约束注释**（`db.go:728`）：
+源码注释写明「take the failing transaction out of the batch. it's safe to shorten b.calls here because db.batch no longer points to us, and we hold the mutex anyway.」。
+
+  
 
 约束与失败边界的坐标见相应事实表。
 

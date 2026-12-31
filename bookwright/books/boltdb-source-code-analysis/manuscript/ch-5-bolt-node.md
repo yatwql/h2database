@@ -364,10 +364,8 @@ func (n *node) rebalance() {
 `node.go:184`「read: zero-length node key」 等。在调用入口处直接以断言拒绝。失败入口的 1 条断言围绕字段 `parent`：
 `node.go:460`「parent must have at least 2 children」。在调用入口处直接以断言拒绝。
 
-- **取舍结论**（`node.go:49`）：结论：sizeLessThan returns true if the node is less than a given size；理由：
-This is an optimization to avoid calculating a large node when we only need to know if it fits inside a certain page size。
-
-  
+- **约束注释**（`node.go:49`）：
+源码注释写明「sizeLessThan returns true if the node is less than a given size. This is an optimization to avoid calculating a large node when we only need to know if it fits inside a certain page size.」。
 
 - **约束注释**（`node.go:274`）：源码注释写明「Ignore the split if the page doesn't have at least enough nodes for two pages or if the nodes can fit in a single page.」；该注释紧邻条件 `len(n.inodes) <= (minKeysPerPage*2) || n.sizeLessThan(pageSize)`（`node.go:276`） 与调用 `n.sizeLessThan`（`node.go:276`）：条件成立时才执行该调用。
 

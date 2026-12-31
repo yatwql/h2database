@@ -368,10 +368,10 @@ func (cmd *CompactCommand) Run(args ...string) (err error) {
 
 - **约束注释**（`cmd/bolt/main.go:908`）：源码注释写明「Remove path if "-work" is not set. Otherwise keep path.」；该注释紧邻条件 `options.Work`（`cmd/bolt/main.go:909`） 与调用 `fmt.Fprintf`（`cmd/bolt/main.go:910`）：条件成立时才执行该调用。
 
-- **取舍结论**（`cmd/bolt/main.go:1357`）：结论：ReadPage reads page info & full page data from a path；理由：
-This is not transactionally safe。
+- **约束注释**（`cmd/bolt/main.go:1357`）：
+源码注释写明「ReadPage reads page info & full page data from a path. This is not transactionally safe.」。
 
-- **取舍结论**（`cmd/bolt/main.go:1397`）：结论：ReadPageSize reads page size a path；
+- **约束注释**（`cmd/bolt/main.go:1397`）：源码注释写明「ReadPageSize reads page size a path. This is not transactionally safe.」。
 
 - **约束注释**（`cmd/bolt/main.go:1679`）：源码注释写明「Otherwise treat it as a key/value pair.」。
 
