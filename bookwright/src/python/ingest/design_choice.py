@@ -110,7 +110,7 @@ def _design_choice_paragraph(
     """One source-event paragraph framing the problem, choice, invariant and risk."""
     risk = consequence[1:] if consequence.startswith("若") else consequence
     return (
-        f"{lead}要解决的是{problem}。做法是{choice}；必须满足的不变量是{invariant}。"
+        f"{lead}要解决的是：{problem}。做法是：{choice}；必须满足的不变量是：{invariant}。"
         f"否则{risk}。坐标：{_format_coords(coordinates)}。"
     )
 
