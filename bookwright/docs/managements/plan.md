@@ -184,9 +184,9 @@
 **事实位**：`docs/plan/pilot-validation/`、`data/tmp/`。
 
 #### `plan-160` 混合作者管线与自适应成书架构
-**状态**：待办
+**状态**：进行中
 
-**现状**：自动门禁与覆盖已稳定，但模板/事实表组装导致独立盲评长期低于 80；LLM 被限制在填槽与局部改句，未承担章节阅读、叙事与取舍；`plan-156`–`plan-159` 已提供模型、校验、预检骨架，缺乏 LLM 主导章节作者工作流与结构化章节稿契约。
+**现状**：自动门禁与覆盖已稳定，但模板/事实表组装导致独立盲评长期低于 80；已接入结构化章节稿契约、章节作者工作流与无人值守循环脚本（`ingest/chapter_author*.py`、`core/author_chapter.py`、`core/chapter_loop.py`、`scripts/run-chapter-loop.sh`），当前单章盲评仍未达 ≥80，事实准确性与叙事深度待收紧；`plan-156`–`plan-159` 提供模型、校验、预检骨架。
 
 **动作**：按 `docs/plan/hybrid-authoring/plan.md` 实施 L1–L5：`RepoModel` 事实层、章节计划（LLM+覆盖约束）、章节作者多轮工作流、确定性校验/定点修复、自适应呈现；M0 冻结基线 → M1 单章原型（第3章回归参考）→ M2 第5/6章与全6章离线预检 → M3 双仓库/语言验证 → M4 付费整书重跑与 2+1 盲评。
 
@@ -194,7 +194,7 @@
 
 **前置**：`plan-156`/`plan-157`/`plan-158`/`plan-159` 骨架可用；`rf-531` 已修复；书级配置/评审包/回滚流程可用；预算闸门按 `plan-149`。
 
-**运行方式**：按 `docs/plan/hybrid-authoring/plan.md` §7 在 `data/tmp/` 隔离副本执行 RepoModel/门禁 → LLM 章节作者 → 事实校验/定点修复 → 评审包 → 2 名盲评；单章 ≥80 后扩全章，全章预检 ≥80 后才运行付费 `book_benchmark --rebuild --generate llm`；长命令走 `scripts/run-long.sh`，单批单变量、按域提交。
+**运行方式**：按 `docs/plan/hybrid-authoring/plan.md` §7 用 `scripts/run-chapter-loop.sh` 在 `data/tmp/` 隔离副本循环执行作者→门禁→事实校验/定点修复→评审包→2 名盲评，或手工按同节步骤执行；单章 ≥80 后扩全章，全章预检 ≥80 后才运行付费 `book_benchmark --rebuild --generate llm`；长命令走 `scripts/run-long.sh` 或后台，单批单变量、按域提交。
 
 **事实位**：`docs/plan/hybrid-authoring/`、`src/python/ingest/`、`src/python/audit/`、`src/python/core/book_benchmark.py`、`data/config/`、`data/templates/`。
 

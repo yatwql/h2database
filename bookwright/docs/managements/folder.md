@@ -28,7 +28,7 @@ bookwright/                      # 工具链树：通用代码 + 树共享配置
     snapshots/                   # 只读历史快照（入库）：<书 slug>/<日期>-<标签>/{manifest.json,manuscript/}
     archive/                     # 手稿与 dist 产物的滚动副本（自动、保留窗口取配置、gitignored）
     tmp/                         # 树级（工具链）临时目录：不针对某本书的脚本与临时文件（gitignored）
-  scripts/                       # 薄封装：bookctl、launch、check、check-book、check-content-edit、check-churn、check-realtree、new-book、bootstrap、run-long、install-hooks、release、python、_python（除 python 外均有 .ps1 孪生）
+  scripts/                       # 薄封装：bookctl、launch、check、check-book、check-content-edit、check-churn、check-realtree、new-book、bootstrap、run-long、run-chapter-loop、install-hooks、release、python、_python（除 python 外均有 .ps1 孪生）
   src/python/                    # 工具链：lib/ core/ ingest/ manuscript/ audit/ render/ app/ + make.py（单入口）、check_runner.py（档位编排）、release.py
   src/test/                      # unittest 测试套件（单元 + 集成 + 真实书稿回归）
   docs/                          # 文档树（本书 book.toml [paths].docs 指向这里）
@@ -183,6 +183,8 @@ bookwright/docs/managements/        # 管理文档；总索引在 bookwright/REA
 | `install_hooks.py` | Point git at `.githooks` (`core.hooksPath`), print or install; `scripts/install-hooks.*` are thin wrappers. |
 | `run_long.py` | Detached long step (`start/status/stop`) with pid/log/verdict under `logs/run/`; process creation and group stop reuse `lib._proc`; `scripts/run-long.*` are thin wrappers. |
 | `apply_proposal.py` | Apply a drafted paragraph only after three checks pass — the valve for LLM output. |
+| `author_chapter.py` | 结构化章节作者工作流：从章节事实上下文组装提示词，多轮起草/校验修复并保留确定性回退；产物只落 `--out`，不改正式手稿。 |
+| `chapter_loop.py` | 无人值守章节批次：隔离副本作者→门禁→评审包→双盲评→反馈修订循环，状态/预算/断点落 `--out`，可重复执行续跑。 |
 | `commit_domain.py` | 一次提交只落在一个域里：跨域即拒绝并点名两侧的文件。 |
 | `docs_archive.py` | Move finished material into ``docs/archive``: while it finishes, or whole. |
 | `draft_paragraph.py` | Draft one paragraph with the model and leave it as a proposal — never as manuscript. |
@@ -213,6 +215,10 @@ bookwright/docs/managements/        # 管理文档；总索引在 bookwright/REA
 | 文件 | 作用 |
 | --- | --- |
 | `chapter_facts.py` | 每章单元事实名录：统一读取 `chapter_units`/`key_classes`，按类型/函数/常量分组并供序言、类型表、分类计数、导读、数据模型、索引与术语表共用。 |
+| `chapter_author.py` | 结构化章节作者缝：章节草稿契约、校验与 CLI，导出回退与混合渲染入口。 |
+| `chapter_author_context.py` | 章节作者事实上下文：从大纲与源码证据派生约束、完整源码摘录、公开接口/字段、机制需求与渲染输入。 |
+| `chapter_author_fallback.py` | 章节作者确定性回退稿：只用源码证据与坐标生成可通过校验的结构化草稿。 |
+| `chapter_author_render.py` | 章节混合渲染：将结构化稿渲染为自然叙事与模型生成的图/表/坐标/练习。 |
 | `chapter_body_tail.py` | `chapter_body` 拆出的深读与本章小结/Tail 小节构造器。 |
 | `chapter_model.py` | 每章唯一事实模型：由 `chapter_facts`/`api_surface`/路径统计导出单元、文件公开入口、路径与主单元，供渲染与门禁共用。 |
 | `chapter_map.py` | `chapter_body` 拆出的模块版图与核心类型两个表格式附录：包表（行数封顶与尾部一行）、按包类型/函数/常量分表与规模排序。 |
@@ -459,7 +465,7 @@ bookwright/docs/managements/        # 管理文档；总索引在 bookwright/REA
 
 夹具与工具以 `_` 开头，其余是测试模块；目的取模块 docstring 首行。
 
-共 371 个测试模块、8 个夹具/工具模块。每个测试模块的 `TAGS` 声明两维分类：`layer:<lib|core|ingest|manuscript|audit|render|app|pipeline|infra>` 与 `tier:<fast|slow>`（取值见 `_tags.py`，声明合法与命名规则由 `test_meta_taxonomy.py` 判）；按层/按档的套件分布写进 `test-coverage.md`，`tier:fast` 不拉起浏览器、pandoc 或网络。
+共 372 个测试模块、8 个夹具/工具模块。每个测试模块的 `TAGS` 声明两维分类：`layer:<lib|core|ingest|manuscript|audit|render|app|pipeline|infra>` 与 `tier:<fast|slow>`（取值见 `_tags.py`，声明合法与命名规则由 `test_meta_taxonomy.py` 判）；按层/按档的套件分布写进 `test-coverage.md`，`tier:fast` 不拉起浏览器、pandoc 或网络。
 
 ### 夹具与工具
 
@@ -651,6 +657,7 @@ bookwright/docs/managements/        # 管理文档；总索引在 bookwright/REA
 | `test_ingest_chapters_helpers.py` | Chapter-rendering helpers: the small rules that decide what a rendered page says. |
 | `test_ingest_chapters_prose.py` | Chapter prose: deterministic by default, LLM-drafted only on request; flows/tradeoffs task scenarios and prompt citations. |
 | `test_ingest_chapters_refresh.py` | Fact-block refresh: only the marked blocks move, prose stays byte-identical. |
+| `test_ingest_chapter_author.py` | 章节作者缝：事实约束上下文、结构化稿校验/确定性回退与渲染输出。 |
 | `test_ingest_chapter_facts.py` | 章节单元名册同源：完整 `chapter_units`、类型表封顶余项、分类计数、API 行与索引/术语表集合一致。 |
 | `test_ingest_chapter_consistency.py` | Chapter consistency: separate type/function/constant tables, no placeholder wording, chapter-specific misreading text, global dependency roles/reverse deps in evidence and generated chapters. |
 | `test_ingest_chapter_path_refs.py` | Re-export contract for the source-unit and call-path reference helpers. |

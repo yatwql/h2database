@@ -1,6 +1,6 @@
 # 混合作者管线与自适应成书架构（plan-160）
 
-> 状态：待办
+> 状态：进行中
 > 归属：P1（当前主线；与 `plan-154` 验收目标一致）
 > 适用范围：通用源码分析成书工具链；不绑定任何仓库、语言、书名或章节词汇。
 
@@ -45,7 +45,7 @@
 - 自动门禁：BoltDB 重建稿 `book_score=100`、覆盖 100%、`book_quality`/`book_consistency` 零违规；H2 内容门禁已通过基线同步恢复。
 - 盲评：最新 BoltDB 稿 2 名独立评审约 66.3/66.3，仍未达 ≥80；主要短板是可读性、样板、架构叙事与设计取舍深度。
 - 现有基础：`chapter_model`、事实校验/一致性门禁、`rf-531` 基准保留书级配置、`review_packet` 隔离评审包、`book_benchmark` 预算账本可用；`plan-156/157/158/159` 提供模型/校验/预检骨架。
-- 关键缺口：没有 LLM 主导的章节作者工作流与结构化章节稿契约；仍以模板段落+巨型事实表组装正文；缺少按章自评/修订与多仓库自适应验证。
+- 关键缺口：LLM 主导的章节作者工作流与结构化章节稿契约已接入（`ingest/chapter_author*.py`、`core/author_chapter.py`），无人值守循环脚本（`scripts/run-chapter-loop.sh`）可自动写作、门禁、双盲评与修订；当前单章盲评仍未达 ≥80，事实准确性与叙事深度待收紧；多仓库自适应验证未开始。
 
 ## 4. 前置条件
 
@@ -91,6 +91,10 @@
 
 ```bash
 cd /lzcapp/document/codebase/h2db/bookwright
+# 无人值守循环（推荐；状态与产物落 data/tmp/<批次>，可断点续跑）
+scripts/run-chapter-loop.sh --book books/boltdb-source-code-analysis \
+  --chapter ch-3-bolt-tx.md --out data/tmp/<批次> --max-iterations 6 --max-cost 10
+
 TAG=plan160-$(date +%m%d-%H%M)
 DEST=data/tmp/$TAG/books
 mkdir -p "$DEST"

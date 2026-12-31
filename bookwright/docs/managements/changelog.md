@@ -9,6 +9,7 @@
 
 ## [0.10-dev]
 
+- **plan-160 混合作者原型与无人值守章节循环**：新增结构化章节作者契约与上下文（`ingest/chapter_author.py`、`ingest/chapter_author_context.py`）、核心作者工作流（`core/author_chapter.py`）与无人值守批次循环（`core/chapter_loop.py`、`scripts/run-chapter-loop.sh`）；循环在隔离书副本中自动完成写作、门禁、评审包、双盲评与反馈修订，状态/预算落 `--out/status.json`，不改正式手稿；章节渲染拆分为模型叙事与程序生成的图/表/坐标/练习，并扩展 `llm_settings` 章节起草/评审的 token 与超时预算；同步修正模型公开入口计数措辞、条件入口调用归属去重与归档索引去重。
 - **plan-154 A2 路径记录/解析/保留三数同源**：新增 `lib/_path_counts.py`，`outline.chapter_path_total`、`book_claims` 路径门禁与 `risk_sections` 调用路径块共用同一统计；H2 章节重新生成后明确区分记录数、可解析数、保留数与未列数，修正 ch9 记录 93 < 保留 161 一类倒挂。
 - **plan-154 B1/B2 分支与清理语义**：入口条件句改报真实成立分支动作（含 return/调用/未记录）；错误清理句仅在分支确有 `return <值>` 且记录清理调用时输出，排除无返回值/help 分支。
 - **书籍更新时间取手稿/产物本地文件时间**：`book_updated` 取手稿目录与产物目录最新 mtime，不再依赖 git 是否提交；`_last_change` 对工具链等路径在 dirty 时取本地最新 mtime。H2 手稿本地更新或产物重建后封面日期同步为当天。

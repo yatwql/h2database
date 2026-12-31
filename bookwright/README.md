@@ -44,6 +44,7 @@ bookwright/scripts/bookctl doctor        # 依赖与环境
 
 bookwright/scripts/launch.sh             # TUI：1 源码→手稿 · 2 MD+HTML · 3 EPUB+PDF · 4 一次出全部 · 5 书籍管理 · 6 配置 · 7 质量
 bookwright/scripts/launch.sh web         # Web 控制台
+bookwright/scripts/run-chapter-loop.sh --book books/<书标识> --chapter <章文件> --out data/tmp/<批次>  # 无人值守章节批次（写作→门禁→双盲评→修订，状态落 --out/status.json，可断点续跑）
 ```
 
 `bookctl`、`launch.sh` 与 `scripts/python` 都走 `scripts/_python.sh`：`$PYTHON` 可显式覆盖，否则优先

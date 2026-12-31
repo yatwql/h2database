@@ -40,6 +40,7 @@
 | `scripts/check-churn.sh` | 封装 | 列出格式 churn（空白差异，或 `.py` 语法树相等）的文件，提交前复原 |
 | `scripts/check-realtree.sh` / `.ps1` | 封装 | 真实树 digest 快照：首次记录归一化 inventory 与哈希，之后比对并列出字段级差异（`--book` / `--root` / `--snapshot` / `--update`） |
 | `scripts/run-long.sh` | 封装 | 长命令后台化：`start` / `status` / `stop` |
+| `scripts/run-chapter-loop.sh` | 封装 | 无人值守章节批次：隔离副本里循环写作→门禁→评审包→双盲评→修订，`--out` 落状态与产物，可断点续跑 |
 | `scripts/release.sh` | 封装 | 发布：`status` / `gate` / `publish` / `manifest` |
 | `scripts/install-hooks.sh` | 封装 | 把 `core.hooksPath` 指到 `.githooks/`（pre-commit=P0，pre-push=P1） |
 | `src/python/check_runner.py` | 编排 | 档位编排器，本地与 CI 共用；日记与 JSON 摘要 |
@@ -59,6 +60,8 @@
 | `src/python/core/controlled_run.py` | 领域 | 受控单章批次：离线付费闸门→单章 LLM 基准→12/12 门禁检查→评审包→报告/账目（`data/tmp/controlled-runs/`），`run-long` 兼容 |
 | `src/python/core/draft_paragraph.py` | 领域 | 按读者侧读数挑最弱章节，起草一段并写成提案 |
 | `src/python/core/apply_proposal.py` | 领域 | 提案落稿闸门（契约 + 事实位 + 读者侧不降） |
+| `src/python/core/author_chapter.py` | 领域 | 结构化章节作者工作流：组装提示词、多轮写作/修复、校验拒收与确定性回退，产物只落 `--out` |
+| `src/python/core/chapter_loop.py` | 领域 | 无人值守章节循环：隔离副本→作者→门禁→评审包→双盲评→反馈修订，状态/预算/断点任务落 `--out` |
 | `src/python/ingest/digest.py` | 生成 | 源码树 → `state/source-inventory.json` |
 | `src/python/ingest/outline.py` | 生成 | 清单 → 章节大纲 |
 | `src/python/ingest/chapters.py` | 生成 | 大纲 → 手稿（`--force` 覆盖正文） |
@@ -112,6 +115,7 @@
 | `check-churn.sh` / `.ps1` | 列出被格式化器改过、没有人做过决定的文件，用于提交前复原：空白差异，以及 `.py` 两版语法树逐字相等（引号归一化也算） |
 | `check-content-edit.sh` / `.ps1` | 改手稿后提交前的四问：事实没丢、术语定义没被拆走、图与引用一致、没有新增无据断言 |
 | `run-long.sh` / `.ps1` | 长命令后台化：`start <标签> -- <命令>` 起一个带日志与 pid 的步骤，`status` 读结论、`stop` 停进程组 |
+| `run-chapter-loop.sh` | 无人值守章节批次：`--book <目录> --chapter <章文件> --out <批次目录> [--max-iterations N] [--max-cost CN] [--max-calls N]`；每轮隔离副本作者→一致性/质量门禁→单章评审包→2 名独立盲评→反馈修订，状态写 `<out>/status.json`、通过写 `<out>/PASSED`，重复运行从下一轮续跑；**默认不设迭代/费用/调用上限（0=不限）**，只在盲评通过或显式传入上限时停；建议用 `nohup`/tmux 脱离对话运行 |
 | `check.sh` / `check.ps1` | 唯一档位入口：`p0`、`p1`、`p2`（或 `fast`、`full`、`release`）与 `docs`、`manuscript`、`config`、`tests`、`code`、`quick`，其余参数透传 |
 | `release.sh` / `.ps1` | 发布流程：`status` / `gate`（P2）/ `publish --title`（P2 + 写发布清单）/ `manifest` |
 | `install-hooks.sh` / `.ps1` | 把 `core.hooksPath` 指到仓库内的 `.githooks/`（pre-commit=P0，pre-push=P1） |
@@ -244,6 +248,8 @@ bookwright/scripts/install-hooks.sh     # core.hooksPath=.githooks
 | `core/rebuild_book.py --force [--json]` | 当前活动书按打包默认重建为占位书（保留书名/目录/源码与 `srcref` 克隆，失败回滚） |
 | `core/draft_paragraph.py --weakest \| --chapter <文件> [--section <标题>] [--task lead\|summary]` | 按读者侧读数挑最弱的一章（或指定章/小节），把事实交给模型起草一段，回稿过 `[llm_tasks]` 契约后写成提案，不碰手稿；下一步用 `apply_proposal.py` 过闸 |
 | `core/apply_proposal.py <提案.json> [--dry-run] [--json]` | LLM 起草的落稿闸门：`[llm_tasks]` 契约、事实位（坐标或符号）、读者侧读数不降，三闸都过才写手稿（只替换一段），并备份到 `books/<书标识>/tmp/proposal-backup/`；`--dry-run` 只打印替换 |
+| `core/author_chapter.py --chapter <章节文件> [--out <目录>] [--rounds N] [--max-calls N] [--feedback <文件>] [--dry-run] [--json]` | 结构化章节作者工作流：经 `ingest/chapter_author.py` 子进程取得章节事实上下文，多轮写作/修复并逐轮校验拒收，校验全过才出结构化稿与渲染章，失败回退确定性稿；不改正式手稿，产物落 `--out`（默认书 `tmp/author/<stem>/`） |
+| `core/chapter_loop.py --book <书目录> --chapter <章节文件> --out <批次目录> [--max-iterations N] [--max-cost CN] [--max-calls N] [--rounds N]` | 无人值守章节批次：复制隔离书，循环写作→一致性/质量门禁→自包含评审包→2 名独立盲评→反馈修订；状态、预算、每轮草稿/评审/摘要落 `--out`，通过写 `PASSED`，重复执行从下一轮续跑；不改源书，不替人做发布判定；默认迭代/费用/调用上限均为 0（不限），显式传参才启用上限 |
 | `fetch_source.py` | 按 `[sources] repo` 克隆/更新被分析仓库（`--update`、`--all`、`--branch`、`--ref`、`--depth`、`--ff-only`、`--prune`、`--tags`、`--dir`、`--dry-run`、`--json`） |
 
 ## 6. 源码 → 手稿 `src/python/ingest/`
@@ -253,6 +259,8 @@ bookwright/scripts/install-hooks.sh     # core.hooksPath=.githooks
 | `ingest/digest.py` | 源码树 → `books/<书标识>/state/source-inventory.json`（`--json`） |
 | `ingest/outline.py` | 清单 → 章节大纲 `books/<书标识>/state/outline.json`（`--json`） |
 | `ingest/chapter_plan.py` | 首次分析规划 `book.toml` 章节映射（确定性或 `--llm`），按包/单元规模缩放章数、小仓库保持下限，`--dry-run` 只预览 |
+| `ingest/chapter_author.py --chapter <文件> \| --context <JSON> [--validate] [--draft <JSON>] [--fallback] [--render] [--render-chapter] [--json]` | 结构化章节稿契约与渲染缝：构建章节事实上下文、校验草稿（坐标/数字/符号/机制深度与覆盖、空壳节/重复段/表列表堆叠）并回退确定性稿；`--render-chapter` 把结构化稿渲染为含模型生成的图/表/坐标/练习的完整候选章 |
+| `ingest/chapter_author_context.py` | 章节作者上下文（库）：从大纲与源码证据派生允许坐标/符号/数字、完整核心方法源码摘录、公开接口/字段与机制需求，供作者提示词与校验共用 |
 | `ingest/longform_evidence.py --chapter <文件> [--json]` | 长文编排的证据上下文缝：读 outline（或由清单只读构建）并经 `design_sections` 输出任务提示词事实、确定性回退、符号/坐标与草稿任务 |
 | `ingest/chapters.py` | 大纲 → 手稿；`--only FILE`、`--dry-run`、`--llm`（导读/小结/源码精读交给 LLM）、`--force`（覆盖已有正文；默认跳过）。正文的装配在 `ingest/chapter_body.py`（库，不单独运行） |
 | `ingest/source_model.py` | 语言无关 Source Model（库）：包/单元节点、调用与依赖边、测试分类与确定性重要性排序 |
