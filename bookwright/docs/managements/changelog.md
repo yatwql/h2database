@@ -9,6 +9,7 @@
 
 ## [0.10-dev]
 
+- **rf-532 混合渲染缺陷与 LLM 可写槽**：主路径图把入口拦截与主干条件/失败分支分组展示；跨文件路径箭头明确标注示例路径与示例坐标；结构化稿新增 `figure_notes`（图标题/图注/引导句）与 `exercises`（提示/回顾）可写槽并纳入事实校验，去掉「取舍上，」固定前缀，提示词同步要求模型填写。
 - **plan-160 缺陷分流与迭代方案收紧**：混合渲染把图标题/条件说明/取舍/误区/练习留给 LLM 写、管线只注入事实与硬约束；缺陷按 LLM 可修/管线必修分流，管线缺陷不再进盲循环；新增人工抽检与有限轮对照要求，并登记 rf-532/rf-533。
 - **LLM 路由默认切到 opencode-go 订阅栈**：`llm_provider.json` 的 `default_provider` 与四个场景路由由 `deepseek-main` 改为 `opencode-go / deepseek-v4.1-flash`，与 provider `priority` 保持一致。
 - **plan-160 混合作者原型与无人值守章节循环**：新增结构化章节作者契约与上下文（`ingest/chapter_author.py`、`ingest/chapter_author_context.py`）、核心作者工作流（`core/author_chapter.py`）与无人值守批次循环（`core/chapter_loop.py`、`scripts/run-chapter-loop.sh`）；循环在隔离书副本中自动完成写作、门禁、评审包、双盲评与反馈修订，状态/预算落 `--out/status.json`，不改正式手稿；章节渲染拆分为模型叙事与程序生成的图/表/坐标/练习，并扩展 `llm_settings` 章节起草/评审的 token 与超时预算；同步修正模型公开入口计数措辞、条件入口调用归属去重与归档索引去重。
