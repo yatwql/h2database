@@ -312,4 +312,3 @@
 - [`archived_plan.0.8.md`](../archive/v0.8/archived_plan.0.8.md) — 0.8
 - [`archived_plan.0.9.md`](../archive/v0.9/archived_plan.0.9.md) — 0.9
 - [`archived_plan.0.10.md`](../archive/v0.10/archived_plan.0.10.md) — 0.10
-- [`archived_plan.0.10.md`](../archive/v0.10/archived_plan.0.10.md) — 0.10
