@@ -329,6 +329,8 @@ class ChapterAuthorContextTest(unittest.TestCase):
         rendered = self.mod.render_chapter_draft(draft)
         self.assertIn("## 取舍", rendered)
         self.assertNotIn("取舍上，", rendered)
+        state = self.mod._state(ctx)
+        self.assertEqual(self.mod._text_problems("每个失败点都要重复一段回滚", ctx, state), [])
 
 
 if __name__ == "__main__":
