@@ -51,14 +51,65 @@ def _chain_anchor_map(item: Mapping, entry: str) -> dict[str, str]:
     return anchors
 
 
+def _anchor_coord(anchor: object) -> tuple[str, int]:
+    """Split a `rel:line` source anchor into its file and positive line number."""
+    rel, sep, raw = str(anchor or "").rpartition(":")
+    if sep and raw.isdigit():
+        return rel, int(raw)
+    return "", 0
+
+
+def _row_source_line(row: Mapping, anchor: str, entry_anchor: str) -> tuple[str, int]:
+    """Absolute source coordinate of one analysis row, derived from its body offset."""
+    rel, line = _anchor_coord(anchor)
+    if line:
+        return rel, line
+    entry_rel, entry_line = _anchor_coord(entry_anchor)
+    raw_line = row.get("line")
+    if not entry_line or raw_line is None:
+        return "", 0
+    try:
+        return entry_rel, entry_line + int(raw_line)
+    except (TypeError, ValueError):
+        return "", 0
+
+
 def _flow_step_anchor(
     row: Mapping, call: str, chain_anchors: Mapping[str, str], entry_anchor: str
 ) -> str:
     anchor = str(row.get("anchor") or "")
     if anchor:
         return anchor
+    rel, line = _row_source_line(row, "", entry_anchor)
+    if line:
+        return f"{rel}:{line}"
     fallback = chain_anchors.get(call) or chain_anchors.get(call.rsplit(".", 1)[-1]) or ""
     return "" if fallback == entry_anchor else fallback
+
+
+def _branch_main_step(
+    main_steps: list[tuple[str, int, int]],
+    branch_anchor: str,
+    entry_anchor: str,
+    site_line: int,
+) -> int:
+    """Main step whose source line is the latest at or before a branch's line."""
+    rel, line = _anchor_coord(branch_anchor)
+    if not line and site_line > 0:
+        entry_rel, entry_line = _anchor_coord(entry_anchor)
+        if entry_line:
+            rel, line = entry_rel, entry_line + site_line
+    if not line:
+        return 0
+    matched = 0
+    for step_rel, step_line, step_no in main_steps:
+        if step_line <= 0:
+            continue
+        if rel and step_rel and rel != step_rel:
+            continue
+        if step_line <= line:
+            matched = step_no
+    return matched
 
 
 def _path_sink_call_anchor(row: Mapping) -> str:
@@ -69,17 +120,13 @@ def _path_sink_call_anchor(row: Mapping) -> str:
     return _path_anchor(steps[-1], "anchor")
 
 
-def _assertion_guard_nodes(
-    entry_body: str, entry_anchor: str, first_main_line: int
-) -> list[dict]:
+def _assertion_guard_nodes(entry_body: str, entry_anchor: str, first_main_line: int) -> list[dict]:
     """Leading assert/panic-style guards as entry-branch nodes (not main calls)."""
     guards: list[dict] = []
     for index, line in enumerate(str(entry_body or "").splitlines()):
         if first_main_line and index >= first_main_line:
             continue
-        match = re.match(
-            r"^\s*(?:_assert|assert)\s*\(\s*(.+?)\s*,\s*[\"']([^\"']+)[\"']", line
-        )
+        match = re.match(r"^\s*(?:_assert|assert)\s*\(\s*(.+?)\s*,\s*[\"']([^\"']+)[\"']", line)
         if not match:
             match = re.match(r"^\s*assert\s+(.+?)\s*,\s*[\"']([^\"']+)[\"']", line)
         if not match:
@@ -186,19 +233,23 @@ def _flow_diagram(item: Mapping | None) -> dict | None:
     main_index = 0
     cursor = 0
     pending_arguments: list[dict] = []
+    main_steps: list[tuple[str, int, int]] = []
     while cursor < len(main_rows):
         row = main_rows[cursor]
         if row.get("argument"):
             pending_arguments.append(row)
             cursor += 1
             continue
-        arguments = pending_arguments
+        row_line = row.get("line")
+        arguments = [
+            arg for arg in pending_arguments if row_line is None or arg.get("line") == row_line
+        ]
         pending_arguments = []
         follow = cursor + 1
         while (
             follow < len(main_rows)
             and main_rows[follow].get("argument")
-            and main_rows[follow].get("line") == row.get("line")
+            and (row_line is None or main_rows[follow].get("line") == row_line)
         ):
             arguments.append(main_rows[follow])
             follow += 1
@@ -207,6 +258,8 @@ def _flow_diagram(item: Mapping | None) -> dict | None:
         anchor = _flow_step_anchor(row, call, chain_anchors, entry_anchor)
         step_no += 1
         main_index += 1
+        step_rel, step_line = _row_source_line(row, anchor, entry_anchor)
+        main_steps.append((step_rel, step_line, step_no))
         node_id = f"call:main:{main_index}:{call}"
         # Argument evaluation is a note on its call step: Go evaluates arguments
         # before entering the call, but it is never a numbered main-path step.
@@ -257,13 +310,9 @@ def _flow_diagram(item: Mapping | None) -> dict | None:
         # line or the next; a call deeper in the body keeps its own call-site anchor.
         cond_anchor = str(site.get("anchor") or "")
         call_anchor = str(first_call.get("anchor") or "")
-
-        def _line_of(value: str) -> int:
-            _rel, _sep, raw = value.rpartition(":")
-            return int(raw) if raw.isdigit() else 0
-
         if cond_anchor and call_anchor:
-            cond_line, call_line = _line_of(cond_anchor), _line_of(call_anchor)
+            cond_line = _anchor_coord(cond_anchor)[1]
+            call_line = _anchor_coord(call_anchor)[1]
             # A call on its own line (the line after the `if`) is cited at the call line:
             # the condition line is the gate, the call line is where the call happens.
             anchor = cond_anchor if call_line == cond_line else call_anchor
@@ -283,18 +332,24 @@ def _flow_diagram(item: Mapping | None) -> dict | None:
             )
         elif not calls and not entry_guard:
             detail = f"{scope}（无调用）" + (f"：{condition}" if condition else "")
-        node_id = f"call:conditional:{index}:{label}"
-        nodes.append(
-            {
-                "id": node_id,
-                "label": label,
-                "kind": "conditional",
-                "group": scope,
-                "category": "entry-guard" if entry_guard else "main-branch",
-                "detail": detail,
-                "anchor": anchor,
-            }
+        main_step = (
+            0 if entry_guard else _branch_main_step(main_steps, anchor, entry_anchor, site_line)
         )
+        if main_step:
+            detail += f"；对应主干第 {main_step} 步"
+        node_id = f"call:conditional:{index}:{label}"
+        branch_node: dict = {
+            "id": node_id,
+            "label": label,
+            "kind": "conditional",
+            "group": scope,
+            "category": "entry-guard" if entry_guard else "main-branch",
+            "detail": detail,
+            "anchor": anchor,
+        }
+        if main_step:
+            branch_node["main_step"] = main_step
+        nodes.append(branch_node)
         edges.append(
             {
                 "from": f"call:{entry}",

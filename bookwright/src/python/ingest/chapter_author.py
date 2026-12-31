@@ -534,8 +534,11 @@ def _check_mechanism_evidence(draft: dict, context: dict) -> list[str]:
     return problems
 
 
-def _prose_shape_problems(draft: dict) -> list[str]:
+def _prose_pieces(draft: dict) -> list[str]:
     pieces: list[str] = []
+    summary = draft.get("summary")
+    if isinstance(summary, str) and summary.strip():
+        pieces.append(summary.strip())
     for row in draft.get("paragraphs") or []:
         if isinstance(row, dict) and str(row.get("text") or "").strip():
             pieces.append(str(row["text"]).strip())
@@ -559,6 +562,21 @@ def _prose_shape_problems(draft: dict) -> list[str]:
                 if str(row.get(key) or "").strip()
             )
         )
+    for row in draft.get("exercises") or []:
+        if not isinstance(row, dict):
+            continue
+        pieces.append(
+            " ".join(
+                str(row.get(key) or "").strip()
+                for key in ("prompt", "hint", "review")
+                if str(row.get(key) or "").strip()
+            )
+        )
+    return pieces
+
+
+def _prose_shape_problems(draft: dict) -> list[str]:
+    pieces = _prose_pieces(draft)
     problems: list[str] = []
     sentences: list[str] = []
     owners: dict[str, set[int]] = {}

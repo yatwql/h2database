@@ -28,16 +28,65 @@ def _file_label(value: object) -> str:
     return os.path.basename(path) if path else ""
 
 
-def _public_entry_count(info: Mapping, label: str, members: list[dict]) -> int:
+def _unit_public_entry_counts(info: Mapping, units: list[dict]) -> dict[str, int]:
+    """Per-unit public entry counts from the same source as the chapter total.
+
+    When the outline carries deduplicated `api_surface` rows, each unit counts its
+    distinct `(unit, api)` entries there (the same keys `chapter_facts` sums for the
+    package total); otherwise each unit's `public_api_count` is the fallback.
+    """
+    names = [str(unit.get("name") or "") for unit in units]
     surface = info.get("api_surface")
     if isinstance(surface, list) and surface:
-        keys = {
-            (str(row.get("unit") or ""), str(row.get("api") or ""))
-            for row in surface
-            if isinstance(row, Mapping) and row.get("api") and _file_label(row.get("rel")) == label
-        }
-        return len(keys)
-    return sum(public_api_count(unit) for unit in members if unit_kind(unit) != "const")
+        apis: dict[str, set[str]] = {name: set() for name in names if name}
+        for row in surface:
+            if not isinstance(row, Mapping):
+                continue
+            name = str(row.get("unit") or "")
+            api = str(row.get("api") or "")
+            if api and name in apis:
+                apis[name].add(api)
+        return {name: len(found) for name, found in apis.items()}
+    counts: dict[str, int] = {}
+    for unit in units:
+        name = str(unit.get("name") or "")
+        if name and name not in counts:
+            counts[name] = public_api_count(unit)
+    return counts
+
+
+def _public_entry_count(
+    info: Mapping,
+    label: str,
+    members: list[dict],
+    counts: Mapping[str, int] | None = None,
+) -> int:
+    """Public entries for one file group, summed from its units' shared counts."""
+    if not label or not members:
+        return 0
+    per_unit = counts if counts is not None else _unit_public_entry_counts(info, members)
+    return sum(int(per_unit.get(str(unit.get("name") or ""), 0)) for unit in members)
+
+
+def _group_items(
+    members: list[dict], unit_counts: Mapping[str, int]
+) -> list[dict]:
+    items: list[dict] = []
+    for unit in members[:6]:
+        name = str(unit.get("name") or "")
+        kind = unit_kind(unit)
+        lines = int(unit.get("lines") or 0)
+        entries = int(unit_counts.get(name, 0))
+        items.append(
+            {
+                "name": name,
+                "kind": kind,
+                "lines": lines,
+                "public_entries": entries,
+                "detail": f"{_KIND_LABELS.get(kind, '单元')} · {lines:,} 行 · {entries} 公开入口",
+            }
+        )
+    return items
 
 
 def internal_groups(info: Mapping | None) -> list[dict]:
@@ -45,6 +94,7 @@ def internal_groups(info: Mapping | None) -> list[dict]:
     if not isinstance(info, Mapping):
         return []
     units = chapter_facts.unit_rows(info)
+    unit_counts = _unit_public_entry_counts(info, units)
     raw_lines = info.get("file_lines")
     file_lines = raw_lines if isinstance(raw_lines, Mapping) else {}
     files: dict[str, dict] = {}
@@ -70,7 +120,10 @@ def internal_groups(info: Mapping | None) -> list[dict]:
     out: list[dict] = []
     for record in ordered:
         members = list(record.get("members") or [])
-        count = _public_entry_count(info, str(record["label"]), members) if members else 0
+        count = (
+            _public_entry_count(info, str(record["label"]), members, unit_counts) if members else 0
+        )
+        items = _group_items(members, unit_counts)
         out.append(
             {
                 "label": record["label"],
@@ -83,20 +136,7 @@ def internal_groups(info: Mapping | None) -> list[dict]:
                     if members
                     else (f"{size(record):,} 行" if size(record) else "")
                 ),
-                "items": [
-                    {
-                        "name": str(unit.get("name") or ""),
-                        "kind": unit_kind(unit),
-                        "lines": int(unit.get("lines") or 0),
-                        "public_entries": public_api_count(unit),
-                        "detail": (
-                            f"{_KIND_LABELS.get(unit_kind(unit), '单元')} · "
-                            f"{int(unit.get('lines') or 0):,} 行 · "
-                            f"{public_api_count(unit)} 公开入口"
-                        ),
-                    }
-                    for unit in members[:6]
-                ],
+                "items": items,
             }
         )
     return out
@@ -157,9 +197,11 @@ def build_chapter_model(
                 str(item[1].get("name") or ""),
             ),
         )
+        unit_name = str(unit.get("name") or "")
+        main_counts = _unit_public_entry_counts(clean[package], [unit])
         main = {
             "package": package,
-            "name": str(unit.get("name") or ""),
+            "name": unit_name,
             "kind": unit_kind(unit),
             "anchor": (
                 f"{_file_rel(unit.get('rel') or unit.get('file'))}:{int(unit.get('line') or 0)}"
@@ -167,7 +209,7 @@ def build_chapter_model(
                 else ""
             ),
             "lines": int(unit.get("lines") or 0),
-            "public_entries": public_api_count(unit),
+            "public_entries": int(main_counts.get(unit_name, 0)),
         }
     path_stats = _path_counts.chapter_path_stats(clean)
     counts = {

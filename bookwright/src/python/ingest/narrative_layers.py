@@ -12,6 +12,8 @@ from lib._lazy import config as _config
 EXTERNAL_DEP_GROUP = "章外依赖"
 INBOUND_DEP_GROUP = "入向依赖"
 MAX_FILE_COLLABORATIONS = 5
+MAX_FILE_BOXES = 6
+MAX_BOX_RELATIONS = 4
 _KIND_LABELS = {"type": "类型", "function": "函数", "const": "常量", "unknown": "单元"}
 
 
@@ -54,6 +56,7 @@ def _file_label(value: object) -> str:
 def internal_groups(info: Mapping) -> list[dict]:
     """Single-package files with canonical unit and public-entry counts."""
     return chapter_model.internal_groups(info)
+
 
 def _tpl(key: str, fallback: str, **facts: str) -> str:
     """Diagram title/caption pattern from templates.toml, or the built-in fallback."""
@@ -301,6 +304,29 @@ def _file_collaborations(info: Mapping, paths: list[dict] | None) -> list[dict]:
     return edges
 
 
+def _file_relation_row(label: str, edges: list[dict]) -> str:
+    """In-box collaboration summary for one file, aggregated from recorded edges."""
+    if not label:
+        return ""
+    rows: list[tuple[int, str]] = []
+    for edge in edges:
+        count = _int(edge.get("count"))
+        source = str(edge.get("from") or "")
+        target = str(edge.get("to") or "")
+        if source == label and target:
+            rows.append((count, f"→ {target}×{count}"))
+        elif target == label and source:
+            rows.append((count, f"← {source}×{count}"))
+    if not rows:
+        return "协作：未记录跨文件路径"
+    rows.sort(key=lambda item: (-item[0], item[1]))
+    shown = [text for _, text in rows[:MAX_BOX_RELATIONS]]
+    rest = len(rows) - len(shown)
+    if rest > 0:
+        shown.append(f"另 {rest} 条")
+    return "协作：" + "、".join(shown)
+
+
 def _layers_diagram(
     packages: Mapping[str, Mapping], paths: list[dict] | None = None
 ) -> dict | None:
@@ -388,6 +414,14 @@ def _layers_diagram(
     all_file_edges = _file_collaborations(info, paths) if single and not single_file else []
     file_edge_total = len(all_file_edges)
     file_edges = all_file_edges[:MAX_FILE_COLLABORATIONS]
+    if single and not single_file:
+        groups = [
+            {
+                **group,
+                "relations": _file_relation_row(str(group.get("label") or ""), all_file_edges),
+            }
+            for group in groups
+        ]
     external_deps: list[tuple[str, int]] = []
     if single:
         raw_deps = info.get("depends_on") if isinstance(info, Mapping) else None
@@ -400,9 +434,10 @@ def _layers_diagram(
         title = _tpl("diagram_layers_single_title", "系统地图与协作边界")
         caption = _tpl("diagram_layers_single_caption", "标注系统位置、协作方向与依赖边界")
         legend = [
-            "包行下缩进的方框为节选的源码文件（按行数排序），标注行数与核心单元；"
-            "未列出的文件数见图内说明",
-            "文件间箭头为跨文件协作（按调用路径聚合，数字为路径条数），"
+            f"包行下缩进的方框为源码文件，按行数降序节选至多 {MAX_FILE_BOXES} 个入框"
+            f"（共 {file_total} 个文件）；框内“协作”行：→ 表示调用去向、← 表示被调来源，"
+            f"×N 为路径条数，每框至多列 {MAX_BOX_RELATIONS} 条",
+            "方框下方逐条列出跨文件协作（按调用路径聚合，数字为路径条数，附示例路径与源码坐标）；"
             "包外箭头为项目内包依赖（数字为引用次数）",
         ]
     elif single:

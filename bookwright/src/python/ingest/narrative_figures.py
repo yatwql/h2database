@@ -61,24 +61,27 @@ def _chapter_package_count(diagram: Mapping) -> int:
 def _render_internal_groups(groups: list[Mapping], width: int, total: int = 0) -> list[str]:
     """Single-package map: one card per source file with its size and core units."""
     lines: list[str] = []
-    shown = groups[:6]
-    for group in shown:
-        names = "、".join(str(item.get("name") or "") for item in group.get("items") or [])
-        lines += _pack_boxes(
-            [
-                _card(
-                    str(group.get("label") or ""),
-                    [str(group.get("summary") or ""), names],
-                    width,
-                    max_width=width,
-                )
-            ],
-            width,
-        )
+    shown = groups[: narrative_layers.MAX_FILE_BOXES]
     try:
         file_total = max(int(total or 0), len(groups))
     except (TypeError, ValueError):
         file_total = len(groups)
+    if shown:
+        if file_total > len(shown):
+            header = f"源码文件方框（节选依据：按行数降序取前 {len(shown)} 个）："
+        else:
+            header = f"源码文件方框（按行数降序列出全部 {len(shown)} 个）："
+        _wrapped(lines, header, width)
+    for group in shown:
+        names = "、".join(str(item.get("name") or "") for item in group.get("items") or [])
+        details = [str(group.get("summary") or ""), names]
+        relations = str(group.get("relations") or "")
+        if relations:
+            details.append(relations)
+        lines += _pack_boxes(
+            [_card(str(group.get("label") or ""), details, width, max_width=width)],
+            width,
+        )
     omitted = file_total - len(shown)
     if omitted > 0:
         _wrapped(lines, f"另 {omitted} 个文件未列出（共 {file_total} 个文件）", width)
@@ -93,7 +96,9 @@ def _render_file_edges(
         return []
     lines: list[str] = []
     wrapped = _wrap(
-        f"{indent}跨文件协作（按调用路径聚合，箭头为调用方向，数字为路径条数）：", width
+        f"{indent}跨文件协作（按调用路径聚合，箭头为调用方向，数字为路径条数；"
+        "框内协作行为按文件汇总）：",
+        width,
     )
     if wrapped:
         lines.append(wrapped[0])
