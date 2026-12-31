@@ -601,8 +601,6 @@ def validation_report(draft: object, context: dict) -> dict:
 # ---- deterministic fallback ------------------------------------------------
 
 
-
-
 def _excerpt_ranges(prompt_facts: dict) -> list[list[object]]:
     ranges: list[list[object]] = []
     try:
@@ -690,7 +688,6 @@ def build_chapter_context(chapter_file: str) -> dict:
     }
     context["fallback_draft"] = fallback_draft(context)
     return context
-
 
 
 # ---- CLI -------------------------------------------------------------------

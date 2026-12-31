@@ -723,6 +723,7 @@ def _run_iteration(
     }
     return _conclude_iteration(ctx, iter_dir, fallback_streak, outcome)
 
+
 def _write_iteration_feedback(
     ctx: dict,
     iter_dir: str,
@@ -743,16 +744,12 @@ def _write_iteration_feedback(
                 "LLM draft was rejected and fallback was used:",
                 *attempt_problems,
             ]
-    next_feedback = _feedback_text(
-        validation_for_feedback, gate_results, reviews, draft, scores
-    )
+    next_feedback = _feedback_text(validation_for_feedback, gate_results, reviews, draft, scores)
     _write_json(os.path.join(iter_dir, "feedback-next.txt"), {"text": next_feedback})
     _write_text(ctx["feedback_path"], next_feedback)
 
 
-def _write_iteration_summary(
-    ctx: dict, iter_dir: str, outcome: dict, passed: bool
-) -> None:
+def _write_iteration_summary(ctx: dict, iter_dir: str, outcome: dict, passed: bool) -> None:
     author = outcome["author"]
     iteration = ctx["iteration"]
     summary = {
@@ -788,10 +785,7 @@ def _conclude_iteration(
     iteration = ctx["iteration"]
     gates_ok = all(result.get("returncode") == 0 for result in gate_results.values())
     passed = (
-        gates_ok
-        and bool(validation.get("ok"))
-        and bool(scores.get("passed"))
-        and not fallback_used
+        gates_ok and bool(validation.get("ok")) and bool(scores.get("passed")) and not fallback_used
     )
     _write_iteration_feedback(
         ctx,

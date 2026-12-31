@@ -319,7 +319,9 @@ def _exercise_type_lines(cn: int, type_no: int, units: list[dict]) -> list[str]:
     ]
 
 
-def _exercise_api_lines(cn: int, fact_no: int, units: list[dict], api_rows: list[dict]) -> list[str]:
+def _exercise_api_lines(
+    cn: int, fact_no: int, units: list[dict], api_rows: list[dict]
+) -> list[str]:
     first = units[0] if units else {}
     api = api_rows[0] if api_rows else {}
     unit = api.get("unit") or first.get("name") or "单元"
@@ -461,9 +463,7 @@ def _chapter_header_lines(draft: dict, context: dict) -> tuple[list[str], int, s
     return lines, cn, title
 
 
-def _outline_body_lines(
-    lines: list[str], draft: dict, context: dict, cn: int
-) -> int:
+def _outline_body_lines(lines: list[str], draft: dict, context: dict, cn: int) -> int:
     outline = [row for row in draft.get("outline") or [] if isinstance(row, dict)]
     paragraphs = [row for row in draft.get("paragraphs") or [] if isinstance(row, dict)]
     by_section: dict[str, list[str]] = {}
