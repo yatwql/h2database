@@ -166,6 +166,29 @@ def term_pair(term: str) -> str:
     return term
 
 
+def _term_lines(cn: int, hit_terms: list[str], packages: dict, definitions, evidence, pattern) -> list[str]:
+    lines: list[str] = []
+    seen_terms: set[str] = set()
+    for term in hit_terms:
+        key = str(term)
+        if key in seen_terms:
+            continue
+        line = lead_terms.term_line(
+            term_pair(term), cn, packages=packages, definitions=definitions,
+            evidence=evidence, pattern=pattern,
+        )
+        if not line:
+            continue
+        other = re.search(r"第(\d+)章涉及", line)
+        if other and int(other.group(1)) != cn:
+            continue
+        seen_terms.add(key)
+        lines.append(line)
+        if len(lines) >= 8:
+            break
+    return lines
+
+
 def term_sections(
     cn: int,
     packages: dict,
@@ -195,20 +218,7 @@ def term_sections(
         definitions = lead_terms.glossary_definitions()
         evidence = lead_terms.evidence_index(packages)
         pattern = lead_terms.template_pattern()
-        lines: list[str] = []
-        for term in hit_terms:
-            line = lead_terms.term_line(
-                term_pair(term),
-                cn,
-                packages=packages,
-                definitions=definitions,
-                evidence=evidence,
-                pattern=pattern,
-            )
-            if line:
-                lines.append(line)
-            if len(lines) >= 8:
-                break
+        lines = _term_lines(cn, hit_terms, packages, definitions, evidence, pattern)
         if not lines:
             return L, number
         L += [
