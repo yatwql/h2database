@@ -25,7 +25,7 @@
 
 - **bolt**：第1、2、3、4、5章主责源码包，包含 23 个生产文件、4,541 行实现，清单列出 11 个公开单元、58 个公开入口。源码注释：Package bolt implements a low-level key/value store in pure Go（第1章、第2章、第3章、第4章、第5章、第6章）
 
-- **branchPageElement**：第5章涉及的类型 `branchPageElement`，定义于 `page.go:97`，实现行 9 行（不含注释与空行）；源码注释：branchPageElement represents a node on a branch page。（第3章、第4章、第5章）
+- **branchPageElement**：第5章涉及的类型 `branchPageElement`，定义于 `page.go:97`，实现行 9 行（不含注释与空行）；源码注释：branchPageElement represents a node on a branch page。（第5章）
 
 - **Bucket**：第2章涉及的类型 `Bucket`，定义于 `bucket.go:36`，实现行 593 行（不含注释与空行），公开入口 16 个（如 `Bucket`、`CreateBucket`、`CreateBucketIfNotExists`、`Cursor`）；源码注释：Bucket represents a collection of key/value pairs inside the database。（第1章、第2章、第3章、第4章、第5章、第6章）
 

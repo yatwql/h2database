@@ -666,13 +666,13 @@ elemRef 是 17 行的包内类型/标识符声明（0 个公开方法）。
 第4章出现的专业术语与书末术语表的对应关系：
 
 - **bolt**（第4章）：第 1、2、3、4、5 章主责源码包，包含 23 个生产文件、4,541 行实现。清单列出 11 个公开单元、58 个公开入口（[术语表](back/glossary.md)）。
-- **Bucket**（第4章）：第2章涉及的类型 `Bucket`。定义于 `bucket.go:36`，实现行 593 行（不含注释与空行）（[术语表](back/glossary.md)）。
-- **bucket**（第4章）：第2章涉及的类型 `bucket`。定义于 `bucket.go:56`，实现行 4 行（不含注释与空行）（[术语表](back/glossary.md)）。
 - **Cursor**（第4章）：第4章涉及的类型 `Cursor`。定义于 `cursor.go:18`，实现行 314 行（不含注释与空行）（[术语表](back/glossary.md)）。
 - **elemRef**（第4章）：第4章涉及的类型 `elemRef`。定义于 `cursor.go:380`，实现行 17 行（不含注释与空行）（[术语表](back/glossary.md)）。
-- **node**（第4章）：第5章涉及的类型 `node`。定义于 `node.go:11`，实现行 495 行（不含注释与空行）（[术语表](back/glossary.md)）。
-- **page**（第4章）：第5章涉及的类型 `page`。定义于 `page.go:30`，实现行 45 行（不含注释与空行）；源码未附注释，按声明为类型，45 行、0 个公开入口（[术语表](back/glossary.md)）。
-- **branchPageElement**（第4章）：第5章涉及的类型 `branchPageElement`。定义于 `page.go:97`，实现行 9 行（不含注释与空行）（[术语表](back/glossary.md)）。
+- **Bucket.Writable**（第4章）：`Bucket.Writable` 是 `Bucket` 的公开入口。定义于 `bucket.go:82`（[术语表](back/glossary.md)）。
+- **cmd/bolt**（第4章）：第6章主责源码包，包含 1 个生产文件、1,740 行实现。清单列出 15 个公开单元、32 个公开入口（[术语表](back/glossary.md)）。
+- **Cursor.Bucket**（第4章）：`Cursor.Bucket` 是 `Cursor` 的公开入口。定义于 `cursor.go:24`（[术语表](back/glossary.md)）。
+- **Cursor.Delete**（第4章）：`Cursor.Delete` 是 `Cursor` 的公开入口。定义于 `cursor.go:135`（[术语表](back/glossary.md)）。
+- **Cursor.First**（第4章）：`Cursor.First` 是 `Cursor` 的公开入口。定义于 `cursor.go:31`（[术语表](back/glossary.md)）。
 
 ## 4.13 回顾与导航
 

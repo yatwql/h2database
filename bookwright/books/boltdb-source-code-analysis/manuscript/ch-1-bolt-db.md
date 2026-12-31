@@ -1145,7 +1145,7 @@ type meta struct {
 - **meta**（第1章）：第1章涉及的类型 `meta`。定义于 `db.go:970`，实现行 45 行（不含注释与空行）；源码未附注释，按声明为类型，45 行、0 个公开入口（[术语表](back/glossary.md)）。
 - **Open**（第1章）：第1章涉及的函数 `Open`。定义于 `db.go:150`，实现行 92 行（不含注释与空行）。公开入口 1 个（如 `Open`）（[术语表](back/glossary.md)）。
 - **Options**（第1章）：第1章涉及的类型 `Options`。定义于 `db.go:895`，实现行 26 行（不含注释与空行）（[术语表](back/glossary.md)）。
-- **pages**（第1章）：第5章涉及的类型 `pages`。定义于 `page.go:90`，实现行 4 行（不含注释与空行）。公开入口 3 个（如 `Len`、`Less`、`Swap`）（[术语表](back/glossary.md)）。
+- **panicked**（第1章）：第1章涉及的类型 `panicked`。定义于 `db.go:751`，实现行 9 行（不含注释与空行）。公开入口 1 个（如 `Error`）（[术语表](back/glossary.md)）。
 
 ## 1.14 回顾与导航
 

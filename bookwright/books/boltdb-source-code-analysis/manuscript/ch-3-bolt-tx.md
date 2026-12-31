@@ -897,10 +897,10 @@ Sub calculates and returns the difference between two sets of transaction stats.
 - **Tx**（第3章）：第3章涉及的类型 `Tx`。定义于 `tx.go:24`，实现行 517 行（不含注释与空行）（[术语表](back/glossary.md)）。
 - **txid**（第3章）：第3章涉及的类型 `txid`。定义于 `tx.go:14`，实现行 1 行（不含注释与空行）（[术语表](back/glossary.md)）。
 - **TxStats**（第3章）：第3章涉及的类型 `TxStats`。定义于 `tx.go:627`，实现行 55 行（不含注释与空行）。公开入口 1 个（如 `Sub`）（[术语表](back/glossary.md)）。
-- **branchPageElement**（第3章）：第5章涉及的类型 `branchPageElement`。定义于 `page.go:97`，实现行 9 行（不含注释与空行）（[术语表](back/glossary.md)）。
-- **Bucket**（第3章）：第2章涉及的类型 `Bucket`。定义于 `bucket.go:36`，实现行 593 行（不含注释与空行）（[术语表](back/glossary.md)）。
-- **bucket**（第3章）：第2章涉及的类型 `bucket`。定义于 `bucket.go:56`，实现行 4 行（不含注释与空行）（[术语表](back/glossary.md)）。
 - **Bucket.CreateBucket**（第3章）：`Bucket.CreateBucket` 是 `Bucket` 的公开入口。定义于 `bucket.go:161`（[术语表](back/glossary.md)）。
+- **Bucket.CreateBucketIfNotExists**（第3章）：`Bucket.CreateBucketIfNotExists` 是 `Bucket` 的公开入口。定义于 `bucket.go:205`（[术语表](back/glossary.md)）。
+- **Bucket.Cursor**（第3章）：`Bucket.Cursor` 是 `Bucket` 的公开入口。定义于 `bucket.go:89`（[术语表](back/glossary.md)）。
+- **Bucket.DeleteBucket**（第3章）：`Bucket.DeleteBucket` 是 `Bucket` 的公开入口。定义于 `bucket.go:217`（[术语表](back/glossary.md)）。
 
 ## 3.13 回顾与导航
 

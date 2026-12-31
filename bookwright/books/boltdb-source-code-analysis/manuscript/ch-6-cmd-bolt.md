@@ -918,7 +918,7 @@ type StatsCommand struct {
 - **CompactCommand**（第6章）：第6章涉及的类型 `CompactCommand`。定义于 `cmd/bolt/main.go:1538`。实现行 181 行（不含注释与空行）（[术语表](back/glossary.md)）。
 - **DumpCommand**（第6章）：第6章涉及的类型 `DumpCommand`。定义于 `cmd/bolt/main.go:290`。实现行 110 行（不含注释与空行）（[术语表](back/glossary.md)）。
 - **Main**（第6章）：第6章涉及的类型 `Main`。定义于 `cmd/bolt/main.go:73`。实现行 58 行（不含注释与空行），公开入口 2 个（如 `Run`、`Usage`）（[术语表](back/glossary.md)）。
-- **page**（第6章）：第5章涉及的类型 `page`。定义于 `page.go:30`，实现行 45 行（不含注释与空行）；源码未附注释，按声明为类型，45 行、0 个公开入口（[术语表](back/glossary.md)）。
+- **PageCommand**（第6章）：第6章涉及的类型 `PageCommand`。定义于 `cmd/bolt/main.go:417`。实现行 212 行（不含注释与空行）（[术语表](back/glossary.md)）。
 
 ## 6.13 回顾与导航
 
