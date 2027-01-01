@@ -44,7 +44,7 @@ chapter_title_package = "{scope}：{lead}的{theme}"
 chapter_title_package_plain = "{scope}：{theme}"
 
 # 机制图题与图例模式：图题写主题/结论，不写「展示…」。
-diagram_bridge_lead = "以下三张图共同说明第{num}章的机制骨架与调用路径：先看分层和核心类型，再沿主路径核对条件分支。"
+diagram_bridge_lead = "下面三张图分别勾勒第{num}章的系统骨架、核心类型与调用路径：它们各回答一个问题，先从整体位置落到协作关系，再沿主干观察条件与失败分支。"
 diagram_layers_title = "模块分层与依赖方向"
 diagram_layers_caption = "标注模块分层与依赖方向"
 diagram_structure_title = "核心类型与协作关系"
@@ -55,7 +55,7 @@ diagram_flow_caption = "梳理{entry} 主路径与条件分支"
 # 章首条目的文案：学习目标、源码围栏导语、术语对照行（占位符是事实，改文案不改占位符）
 goals_package = "说清{scope} `{pkg}` 中本章 {units} 个单元的职责边界（{files} 个文件、{lines} 行实现）"
 goals_type = "说清{scope} `{cls}` 的 {entries} 个公开入口（{lines} 行实现）与它在 `{pkg}` 里的位置"
-fence_lead = "先从 `{pkg}` 的 `{cls}` 入口看起："
+fence_lead = "下面这段 `{cls}` 的入口代码，为后面的讨论提供了具体锚点："
 
 # 术语对照：一行一个术语，括号里是术语表登记的英文原名
 terms_intro = "第{num}章出现的专业术语与书末术语表的对应关系："
