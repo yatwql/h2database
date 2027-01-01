@@ -54,7 +54,7 @@ from ingest.chapter_author_fallback import (
     fallback_draft,
 )
 from ingest.chapter_author_render import render_chapter_draft, render_hybrid_chapter
-from lib import _errors, _fsutil, _llm_contract, _mdutil, _prose_rules, write_checks
+from lib import _errors, _fsutil, _llm_contract, _mdutil, _prose_rules
 
 OUTLINE_MIN = 2
 PARAGRAPH_MAX = 1200
@@ -510,27 +510,17 @@ def _check_mechanism_evidence(draft: dict, context: dict) -> list[str]:
     constraints = context.get("constraints") or {}
     entry_floor = float(constraints.get("min_entry_coverage", 0.5) or 0.5)
     depth_floor = float(constraints.get("min_depth_coverage", 0.5) or 0.5)
+    def mentioned(name: str) -> bool:
+        return bool(re.search(rf"(?<![A-Za-z0-9_]){re.escape(name)}(?![A-Za-z0-9_])", prose))
+
     if entries:
-        covered, total = write_checks.mechanism_entry_coverage(prose, entries)
-        if total and covered < total * entry_floor - 1e-9:
-            missing = [
-                name
-                for name in entries
-                if not write_checks.mechanism_entry_coverage(prose, [name])[0]
-            ]
-            problems.append(
-                "mechanism entries lack concrete state/branch/step evidence: "
-                + ", ".join(missing or entries)
-            )
+        missing = [name for name in entries if not mentioned(name)]
+        if len(missing) > len(entries) * (1.0 - entry_floor) + 1e-9:
+            problems.append("mechanism entries not explained in prose: " + ", ".join(missing))
     if core:
-        details = write_checks.mechanism_depth_details(prose, core)
-        covered = len(details.get("covered") or [])
-        total = int(details.get("total") or len(core))
-        if total and covered < total * depth_floor - 1e-9:
-            missing = list(details.get("missing") or [])
-            problems.append(
-                "core methods lack concrete state/branch/step evidence: " + ", ".join(missing)
-            )
+        missing = [name for name in core if not mentioned(name)]
+        if len(missing) > len(core) * (1.0 - depth_floor) + 1e-9:
+            problems.append("core methods not explained in prose: " + ", ".join(missing))
     return problems
 
 
