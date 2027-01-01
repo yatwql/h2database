@@ -877,14 +877,8 @@ def main(argv: list[str] | None = None) -> int:
         return early
     assert ctx is not None
     progress = ctx.get("progress") or {}
-    patience = int(ctx["args"].stall_patience)
-    if patience > 0 and int(progress.get("stall_streak") or 0) >= patience:
-        return _stalled_score(
-            ctx,
-            int(progress.get("last_iteration") or max(1, ctx["iteration"] - 1)),
-            progress.get("last_scores") or {},
-            0,
-        )[0]
+    progress["stall_streak"] = 0
+    ctx["progress"] = progress
     last_scores: dict = progress.get("last_scores") or {}
     fallback_streak = 0
     while True:
