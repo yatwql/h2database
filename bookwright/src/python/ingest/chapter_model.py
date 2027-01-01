@@ -68,9 +68,7 @@ def _public_entry_count(
     return sum(int(per_unit.get(str(unit.get("name") or ""), 0)) for unit in members)
 
 
-def _group_items(
-    members: list[dict], unit_counts: Mapping[str, int]
-) -> list[dict]:
+def _group_items(members: list[dict], unit_counts: Mapping[str, int]) -> list[dict]:
     items: list[dict] = []
     for unit in members[:6]:
         name = str(unit.get("name") or "")

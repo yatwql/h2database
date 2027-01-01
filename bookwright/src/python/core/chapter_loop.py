@@ -31,10 +31,13 @@ _SRC_PY = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 if _SRC_PY not in sys.path:
     sys.path.insert(0, _SRC_PY)
 
+from core import chapter_digest  # noqa: E402
+
 DEFAULT_MAX_ITERATIONS = 0  # 0 = run until PASSED or explicitly capped
 DEFAULT_MAX_COST = 0.0  # 0 = no spend ceiling unless passed explicitly
 DEFAULT_MAX_CALLS = 0  # 0 = no call ceiling unless passed explicitly
 STALL_FALLBACK_LIMIT = 0  # 0 = disabled by default; only an explicit flag stops on fallbacks
+DEFAULT_STALL_PATIENCE = 5  # consecutive no-best-score iterations before agent triage
 GATES = ("book_consistency", "book_quality")
 WEIGHTS = {
     "architecture": 20,
@@ -123,6 +126,12 @@ def _parse_args(argv: list[str] | None) -> argparse.Namespace:
         type=int,
         default=STALL_FALLBACK_LIMIT,
         help="optional fallback-stall stop (0 = disabled; default keeps running)",
+    )
+    parser.add_argument(
+        "--stall-patience",
+        type=int,
+        default=DEFAULT_STALL_PATIENCE,
+        help="stop after N iterations with no new best blind score (0 disables)",
     )
     parser.add_argument("--rounds", type=int, default=3, help="author validation repair rounds")
     return parser.parse_args(argv)
@@ -405,7 +414,6 @@ def _prepare_loop(args: argparse.Namespace) -> tuple[dict | None, int | None]:
     work_book = os.path.join(out_dir, "work", "books", os.path.basename(source_book.rstrip(os.sep)))
     os.environ["BOOK_ROOT"] = work_book
     from lib import _fsutil, _llm  # noqa: PLC0415
-
     _fsutil.ensure_dir(work_book)
     if not os.path.isdir(work_book):
         shutil.copytree(source_book, work_book)
@@ -450,6 +458,7 @@ def _prepare_loop(args: argparse.Namespace) -> tuple[dict | None, int | None]:
         "llm": _llm,
         "iteration": len(existing) + 1,
         "totals": _load_totals(out_dir),
+        "progress": chapter_digest.load_progress(out_dir),
     }, None
 
 
@@ -641,10 +650,42 @@ def _finish_passed(
     return 0
 
 
+def _stalled_score(
+    ctx: dict, iteration: int, scores: dict, fallback_streak: int
+) -> tuple[int, int]:
+    progress = ctx.get("progress") or {}
+    try:
+        digest_paths = chapter_digest.write_digest(ctx, iteration, scores, progress)
+    except Exception as exc:  # digest failure must not hide the stop reason
+        digest_paths = {"error": str(exc)}
+    status = {
+        "phase": "stalled-score",
+        "iteration": iteration,
+        "updated_at": _now(),
+        "scores": scores,
+        "best_score": progress.get("best_score"),
+        "best_iteration": progress.get("best_iteration"),
+        "stall_streak": progress.get("stall_streak"),
+        "digest": digest_paths,
+        "usage": ctx["totals"],
+        "reason": (
+            "no blind-score improvement for consecutive iterations; "
+            "triage defect_digest.md before resuming"
+        ),
+    }
+    _write_json(ctx["status_path"], status)
+    print(json.dumps(status, ensure_ascii=False))
+    return 5, fallback_streak
+
+
 def _stall_or_exhausted(
     ctx: dict, iteration: int, fallback_streak: int, scores: dict, last_scores: dict
 ) -> tuple[int | None, int]:
     args = ctx["args"]
+    if int(args.stall_patience) > 0 and int(
+        (ctx.get("progress") or {}).get("stall_streak") or 0
+    ) >= int(args.stall_patience):
+        return _stalled_score(ctx, iteration, scores, fallback_streak)
     if int(args.stall_fallbacks) > 0 and fallback_streak >= int(args.stall_fallbacks):
         status = {
             "phase": "stalled-validation",
@@ -805,6 +846,8 @@ def _conclude_iteration(
             _finish_passed(ctx, iteration, iter_dir, scores, gates_ok_map, outcome["author"]),
             fallback_streak,
         )
+    progress = chapter_digest.update_progress(ctx.get("progress") or {}, iteration, scores)
+    ctx["progress"] = progress
     status = {
         "phase": "revise",
         "iteration": iteration,
@@ -815,6 +858,9 @@ def _conclude_iteration(
         "validation": validation,
         "gates": gates_ok_map,
         "scores": scores,
+        "best_score": progress.get("best_score"),
+        "best_iteration": progress.get("best_iteration"),
+        "stall_streak": progress.get("stall_streak"),
         "usage": ctx["totals"],
         "last_scores": ctx.get("last_scores", {}),
     }
@@ -830,7 +876,16 @@ def main(argv: list[str] | None = None) -> int:
     if early is not None:
         return early
     assert ctx is not None
-    last_scores: dict = {}
+    progress = ctx.get("progress") or {}
+    patience = int(ctx["args"].stall_patience)
+    if patience > 0 and int(progress.get("stall_streak") or 0) >= patience:
+        return _stalled_score(
+            ctx,
+            int(progress.get("last_iteration") or max(1, ctx["iteration"] - 1)),
+            progress.get("last_scores") or {},
+            0,
+        )[0]
+    last_scores: dict = progress.get("last_scores") or {}
     fallback_streak = 0
     while True:
         iteration = ctx["iteration"]
