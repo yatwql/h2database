@@ -115,7 +115,7 @@
 | `check-churn.sh` / `.ps1` | 列出被格式化器改过、没有人做过决定的文件，用于提交前复原：空白差异，以及 `.py` 两版语法树逐字相等（引号归一化也算） |
 | `check-content-edit.sh` / `.ps1` | 改手稿后提交前的四问：事实没丢、术语定义没被拆走、图与引用一致、没有新增无据断言 |
 | `run-long.sh` / `.ps1` | 长命令后台化：`start <标签> -- <命令>` 起一个带日志与 pid 的步骤，`status` 读结论、`stop` 停进程组 |
-| `run-chapter-loop.sh` | 无人值守章节批次：`--book <目录> --chapter <章文件> --out <批次目录> [--max-iterations N] [--max-cost CN] [--max-calls N]`；每轮隔离副本作者→一致性/质量门禁→单章评审包→2 名独立盲评→反馈修订，状态写 `<out>/status.json`、通过写 `<out>/PASSED`，重复运行从下一轮续跑；**默认不设迭代/费用/调用上限（0=不限）**，只在盲评通过或显式传入上限时停；建议用 `nohup`/tmux 脱离对话运行 |
+| `run-chapter-loop.sh` | 无人值守章节批次：`--book <目录> --chapter <章文件> --out <批次目录> [--max-iterations N] [--max-cost CN] [--max-calls N] [--stall-patience N]`；每轮隔离副本作者→一致性/质量门禁→单章评审包→2 名独立盲评→反馈修订，状态写 `<out>/status.json`、通过写 `<out>/PASSED`，重复运行从下一轮续跑；连续 `--stall-patience`（默认 5，0=关闭）轮无最佳分提升时写 `defect_digest.json/md` 并以 `stalled-score` 停机等 agent 介入；不含预算/调用上限时默认不限；建议用 `nohup`/tmux 脱离对话运行 |
 | `check.sh` / `check.ps1` | 唯一档位入口：`p0`、`p1`、`p2`（或 `fast`、`full`、`release`）与 `docs`、`manuscript`、`config`、`tests`、`code`、`quick`，其余参数透传 |
 | `release.sh` / `.ps1` | 发布流程：`status` / `gate`（P2）/ `publish --title`（P2 + 写发布清单）/ `manifest` |
 | `install-hooks.sh` / `.ps1` | 把 `core.hooksPath` 指到仓库内的 `.githooks/`（pre-commit=P0，pre-push=P1） |

@@ -184,7 +184,8 @@ bookwright/docs/managements/        # 管理文档；总索引在 bookwright/REA
 | `run_long.py` | Detached long step (`start/status/stop`) with pid/log/verdict under `logs/run/`; process creation and group stop reuse `lib._proc`; `scripts/run-long.*` are thin wrappers. |
 | `apply_proposal.py` | Apply a drafted paragraph only after three checks pass — the valve for LLM output. |
 | `author_chapter.py` | 结构化章节作者工作流：从章节事实上下文组装提示词，多轮起草/校验修复并保留确定性回退；产物只落 `--out`，不改正式手稿。 |
-| `chapter_loop.py` | 无人值守章节批次：隔离副本作者→门禁→评审包→双盲评→反馈修订循环，状态/预算/断点落 `--out`，可重复执行续跑。 |
+| `chapter_loop.py` | 无人值守章节批次：隔离副本作者→门禁→评审包→双盲评→反馈修订循环，状态/预算/断点落 `--out`，连续无提升自动停机并产出缺陷摘要。 |
+| `chapter_digest.py` | 章节循环停滞进度与缺陷摘要：记录最佳分/连续无提升次数，按 pipeline/llm/mixed 分类缺陷并写 `defect_digest.json/md` 供 agent 介入。 |
 | `commit_domain.py` | 一次提交只落在一个域里：跨域即拒绝并点名两侧的文件。 |
 | `docs_archive.py` | Move finished material into ``docs/archive``: while it finishes, or whole. |
 | `draft_paragraph.py` | Draft one paragraph with the model and leave it as a proposal — never as manuscript. |
@@ -465,7 +466,7 @@ bookwright/docs/managements/        # 管理文档；总索引在 bookwright/REA
 
 夹具与工具以 `_` 开头，其余是测试模块；目的取模块 docstring 首行。
 
-共 372 个测试模块、8 个夹具/工具模块。每个测试模块的 `TAGS` 声明两维分类：`layer:<lib|core|ingest|manuscript|audit|render|app|pipeline|infra>` 与 `tier:<fast|slow>`（取值见 `_tags.py`，声明合法与命名规则由 `test_meta_taxonomy.py` 判）；按层/按档的套件分布写进 `test-coverage.md`，`tier:fast` 不拉起浏览器、pandoc 或网络。
+共 373 个测试模块、8 个夹具/工具模块。每个测试模块的 `TAGS` 声明两维分类：`layer:<lib|core|ingest|manuscript|audit|render|app|pipeline|infra>` 与 `tier:<fast|slow>`（取值见 `_tags.py`，声明合法与命名规则由 `test_meta_taxonomy.py` 判）；按层/按档的套件分布写进 `test-coverage.md`，`tier:fast` 不拉起浏览器、pandoc 或网络。
 
 ### 夹具与工具
 
@@ -633,6 +634,7 @@ bookwright/docs/managements/        # 管理文档；总索引在 bookwright/REA
 | `test_core_book_benchmark.py` | Unfamiliar-repository benchmark protocol: metrics, gates, LLM usage, longform report, exit codes, missing artifacts, no-source graceful behavior and scaffold/deterministic generation. |
 | `test_core_book_eval.py` | 统一离线评估入口：manifest 校验与 sha256、一致/不一致 diff 与哈希、缺失条目与报告、黄金夹具失败、LLM 用量零变化与 JSON 输出。 |
 | `test_core_controlled_run.py` | 受控单章运行：章作用域与预算/失败前置拒绝零调用、单次失败不重试、作用域/受影响文件记录、批次报告/评审包/账目/退出码一致与可重复。 |
+| `test_core_chapter_digest.py` | 章节循环停滞：最佳分/无提升次数统计、缺陷分流摘要与 agent 恢复入口。 |
 | `test_core_longform_integration.py` | LLM ingest post-pass integration: 1-1 placeholder/confirm and 1-3 paths, deterministic modes unaffected, toggle/rounds, non-fatal failures, standalone `longform-review` action. |
 | `test_core_wrappers.py` | The core modules behind the thin wrappers: bootstrap plan/install/epubcheck, long-run start/status/stop, content-edit and check-book gates, hook installer, detached-process helpers. |
 | `test_core_scaffold.py` | Core scaffold generator: generated files, derived style, sources block and CLI output. |

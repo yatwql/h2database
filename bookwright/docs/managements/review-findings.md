@@ -31,7 +31,7 @@
 | rf-530 | 图示/表格呈现缺陷：第5章系统地图漏核心文件 `page.go`，全书概览图与章内图高度重复，第6章核心机制事实表以 `<br>` 堆叠超长；部分图把函数 `Open` 列入核心类型 | 图示选文件/类型严格由 `ChapterModel` 派生并去重；限制单表单元格长度或拆表；核心类型仅取 type 类单元；补结构和重复检测回归 | `data/tmp/plan159-paid/review/`、盲评评审报告、`src/python/ingest/architecture.py`、`src/python/ingest/narrative_figures.py` | 待处理 |
 | rf-531 | 基准 `--rebuild` 调用破坏性 `rebuild-book` 重置书级 `book.toml`/配置/模板/基线，使基准重建覆盖书级配置/模板/基线，候选与对照不可比 | 在 `book_benchmark` 重建前后快照并恢复书级配置/模板/基线，仅刷新生成状态；补回归确保基准不覆写书级声明 | `src/python/core/book_benchmark.py`、`src/python/core/rebuild_book.py` | 进行中 |
 | rf-532 | 混合渲染/生成缺陷（管线必修）：图 3-1 跨文件路径数/示例坐标与入口计数口径不一致、图 3-3 条件分支未区分入口拦截与主干失败、图标题及「取舍上/提示…回顾」等正文句式模板化 | 图示计数与分组严格由 `ChapterModel` 派生并补回归；图标题/条件说明/取舍/误区/练习给 LLM 留可写槽，管线只注入事实与硬约束，不写死句式 | `data/tmp/plan160-m1-auto/iter-124/`、盲评缺陷、`src/python/ingest/chapter_author_render.py`、`src/python/ingest/narrative_figures.py` | 进行中 |
-| rf-533 | 无人值守章节循环无效：无上限盲跑 121+ 轮后单章盲评停在 73.7–75.8，产物在少数版本间重复（iter-113=iter-117、iter-120=iter-121），缺陷未按可修面分流而反复重试 | 缺陷先标 LLM 可修/管线必修；管线缺陷先改渲染器与契约，LLM 缺陷进提示/校验；有限轮对照加人工抽检，禁止无上限盲跑 | `data/tmp/plan160-m1-auto/status.json`、`iter-124/summary.json`、`src/python/core/chapter_loop.py` | 待处理 |
+| rf-533 | 无人值守章节循环无效：无上限盲跑 121+ 轮后单章盲评停在 73.7–75.8，产物在少数版本间重复（iter-113=iter-117、iter-120=iter-121），缺陷未按可修面分流而反复重试 | 缺陷先标 LLM 可修/管线必修；管线缺陷先改渲染器与契约，LLM 缺陷进提示/校验；循环加入 `--stall-patience` 连续无提升停机与 `defect_digest.json/md`，agent 按摘要分流修代码/提示后从最佳样稿续跑 | `data/tmp/plan160-m1-auto/status.json`、`iter-124/summary.json`、`src/python/core/chapter_loop.py`、`src/python/core/chapter_digest.py` | 进行中 |
 
 ### H3 — 持续监控：兼容残留
 

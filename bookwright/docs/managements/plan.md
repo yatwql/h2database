@@ -186,7 +186,7 @@
 #### `plan-160` 混合作者管线与自适应成书架构
 **状态**：进行中
 
-**现状**：自动门禁与覆盖已稳定，但模板/事实表组装导致独立盲评长期低于 80；已接入结构化章节稿契约、章节作者工作流与无人值守循环脚本（`ingest/chapter_author*.py`、`core/author_chapter.py`、`core/chapter_loop.py`、`scripts/run-chapter-loop.sh`）。无人值守盲循环持续运行后单章盲评停在 73.7–75.8（最新均值 75.8、事实错误 0、各维最低 3），产物出现重复输出；缺陷分化为 LLM 可修（模板句、机制细节与坐标）与管线必修（图示跨文件计数/条件分支分组/图标题），盲循环无法越过管线渲染层；`plan-156`–`plan-159` 提供模型、校验、预检骨架。
+**现状**：自动门禁与覆盖已稳定，但模板/事实表组装导致独立盲评长期低于 80；已接入结构化章节稿契约、章节作者工作流与无人值守循环脚本（`ingest/chapter_author*.py`、`core/author_chapter.py`、`core/chapter_loop.py`、`scripts/run-chapter-loop.sh`）。无人值守盲循环持续运行后单章盲评停在 73.7–75.8（最近均值 74.8、事实错误 0–2、各维最低 3），产物出现重复输出；缺陷分化为 LLM 可修（模板句、机制细节与坐标）与管线必修（入口断言/跨文件计数与边数/协作摘要/步骤坐标），已接入入口计数同源、流程分支对应主干步骤、系统地图协作摘要、提示契约去重复与按机制分段；循环加入 `--stall-patience` 停滞闸门与 `defect_digest.json/md` 供 agent 分流续跑；`plan-156`–`plan-159` 提供模型、校验、预检骨架。
 
 **动作**：按 `docs/plan/hybrid-authoring/plan.md` 实施 L1–L5：`RepoModel` 事实层、章节计划（LLM+覆盖约束）、章节作者多轮工作流、确定性校验/定点修复、自适应呈现；先按缺陷可修面分流（LLM 可修进提示/校验，管线必修改渲染器与契约），以人工抽检加小轮对照验证，停止无上限盲跑；M0 冻结基线 → M1 单章原型（第3章回归参考）→ M2 第5/6章与全6章离线预检 → M3 双仓库/语言验证 → M4 付费整书重跑与 2+1 盲评。
 
@@ -194,7 +194,7 @@
 
 **前置**：`plan-156`/`plan-157`/`plan-158`/`plan-159` 骨架可用；`rf-531` 已修复；书级配置/评审包/回滚流程可用；预算闸门按 `plan-149`。
 
-**运行方式**：按 `docs/plan/hybrid-authoring/plan.md` §7 先人工抽检缺陷并按 LLM 可修/管线必修分流，管线缺陷直接改渲染器与契约，LLM 缺陷进提示与校验；再用 `scripts/run-chapter-loop.sh` 在 `data/tmp/` 隔离副本做小轮对照（固定轮数、评估通过即停），或手工按同节步骤执行；单章 ≥80 后扩全章，全章预检 ≥80 后才运行付费 `book_benchmark --rebuild --generate llm`；长命令走 `scripts/run-long.sh` 或后台，单批单变量、按域提交。
+**运行方式**：按 `docs/plan/hybrid-authoring/plan.md` §7 先人工抽检缺陷并按 LLM 可修/管线必修分流，管线缺陷直接改渲染器与契约，LLM 缺陷进提示与校验；再用 `scripts/run-chapter-loop.sh` 在 `data/tmp/` 隔离副本运行，连续无最佳分提升时由 `--stall-patience` 自动停机并产出 `defect_digest.json/md`，agent 按摘要并行修代码/提示后从最佳样稿续跑；单章 ≥80 后扩全章，全章预检 ≥80 后才运行付费 `book_benchmark --rebuild --generate llm`；长命令走 `scripts/run-long.sh` 或后台，单批单变量、按域提交。
 
 **事实位**：`docs/plan/hybrid-authoring/`、`src/python/ingest/`、`src/python/audit/`、`src/python/core/book_benchmark.py`、`data/config/`、`data/templates/`。
 

@@ -77,7 +77,7 @@ bookwright/scripts/run-chapter-loop.sh \
   --book books/<书标识> --chapter <章文件> --out data/tmp/<批次>
 ```
 
-默认不设迭代、费用或调用上限，自动循环到盲评通过（`PASSED`）或被明确停止；只有显式传入 `--max-iterations` / `--max-cost` / `--max-calls` 才启用对应上限。
+默认不设迭代、费用或调用上限，但连续 `--stall-patience`（默认 5，0=关闭）轮没有新的最佳盲评分时自动停为 `stalled-score`，并写 `--out/defect_digest.json` 与 `defect_digest.md`（最佳样稿、最新读数、按管线/LLM 分流的缺陷与恢复命令）；agent 按摘要修代码/提示后再执行同一命令从最佳样稿续跑。只有显式传入 `--max-iterations` / `--max-cost` / `--max-calls` 才启用对应上限。
 
 - 脚本在 `--out/work/books/` 的隔离副本里写作与验证，不改 `books/` 正式手稿；每轮产物落 `--out/iter-NN/`（结构化草稿、候选章、门禁日志、评审包、两名独立评审与分数）。
 - 进度看 `--out/status.json`（阶段、迭代序号、累计费用），通过时生成 `--out/PASSED` 并把最终章与评分复制到 `--out/final/`；未过则把评审/门禁缺陷写回反馈后重试。
