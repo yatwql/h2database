@@ -123,7 +123,7 @@ def source_fence(
                     seen.add(key)
                 lead = (tpl or _plain)(
                     "fence_lead",
-                    "先从 `{pkg}` 的 `{cls}` 入口看起：",
+                    "下面这段 `{cls}` 的入口代码，为后面的讨论提供了具体锚点：",
                     pkg=str(_pkg or ""),
                     cls=str(cls.get("name") or ""),
                 )

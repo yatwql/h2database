@@ -400,6 +400,15 @@ def _load_totals(out_dir: str) -> dict:
     return totals
 
 
+def _restore_feedback(out_dir: str, existing: list[str]) -> str:
+    feedback_path = os.path.join(out_dir, "feedback.txt")
+    if not os.path.isfile(feedback_path) and existing:
+        previous = _read_json(os.path.join(out_dir, existing[-1], "feedback-next.txt"))
+        if isinstance(previous, dict) and previous.get("text"):
+            _write_text(feedback_path, str(previous["text"]))
+    return feedback_path
+
+
 def _prepare_loop(args: argparse.Namespace) -> tuple[dict | None, int | None]:
     repo = os.path.dirname(
         os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -414,6 +423,7 @@ def _prepare_loop(args: argparse.Namespace) -> tuple[dict | None, int | None]:
     work_book = os.path.join(out_dir, "work", "books", os.path.basename(source_book.rstrip(os.sep)))
     os.environ["BOOK_ROOT"] = work_book
     from lib import _fsutil, _llm  # noqa: PLC0415
+
     _fsutil.ensure_dir(work_book)
     if not os.path.isdir(work_book):
         shutil.copytree(source_book, work_book)
@@ -432,11 +442,7 @@ def _prepare_loop(args: argparse.Namespace) -> tuple[dict | None, int | None]:
     env = dict(os.environ)
     env["BOOK_ROOT"] = work_book
     existing = _existing_iterations(out_dir)
-    feedback_path = os.path.join(out_dir, "feedback.txt")
-    if not os.path.isfile(feedback_path) and existing:
-        previous = _read_json(os.path.join(out_dir, existing[-1], "feedback-next.txt"))
-        if isinstance(previous, dict) and previous.get("text"):
-            _write_text(feedback_path, str(previous["text"]))
+    feedback_path = _restore_feedback(out_dir, existing)
     return {
         "args": args,
         "repo": repo,
