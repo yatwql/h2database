@@ -602,13 +602,20 @@ def _source_excerpts(packages: dict, demand: dict, limit: int = 16) -> list[dict
     out: list[dict] = []
     fetched: set[str] = set()
 
-    def fetch(name: str, rel: str, line: int) -> None:
+    def fetch(name: str, rel: str, line: int, *, helper: bool = False) -> None:
         try:
             block = _excerpt.complete_block(rel, line)
         except Exception:
             block = ""
         if isinstance(block, str) and block:
-            out.append({"method": name, "anchor": f"{rel}:{line}", "code": block[:5000]})
+            row: dict[str, object] = {
+                "method": name,
+                "anchor": f"{rel}:{line}",
+                "code": block[:5000],
+            }
+            if helper:
+                row["helper"] = True
+            out.append(row)
             fetched.add(name)
 
     for name in wanted:
@@ -621,7 +628,7 @@ def _source_excerpts(packages: dict, demand: dict, limit: int = 16) -> list[dict
         if len(out) >= limit:
             break
         if name not in fetched:
-            fetch(name, rel, line)
+            fetch(name, rel, line, helper=True)
     return out
 
 

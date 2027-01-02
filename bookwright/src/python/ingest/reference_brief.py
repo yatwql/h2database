@@ -923,7 +923,7 @@ def format_overview(
         "其中可解析路径要求解析没有中断，保留路径还会按入口与落点去重，并剔除异常工厂或纯工具终点，最终成为表中可读的行；"
         "同一机制聚合起来的入口称为同簇入口，其中可以包含内部入口，公开入口则另见关键 API 与源码坐标。"
         "此外，跳数指跨函数调用边数，主干指入口顶层语句的调用步骤，"
-        "实参求值只作步骤注记、不计入步序，分支指条件头与失败分支，落点指路径终点。",
+        "实参求值并入所属主干步骤行、不计入步序，分支指条件头与失败分支，落点指路径终点。",
         _overview_flows(brief, mechanisms, max_mechanisms, cn),
     ]
     paragraphs.append(_overview_risks(brief.get("risks") or [], cn, appendix_refs=appendix_refs))

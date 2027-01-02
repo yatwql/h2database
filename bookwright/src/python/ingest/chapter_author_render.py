@@ -37,8 +37,8 @@ def _md_table(headers: list[str], rows: list[list[object]]) -> list[str]:
 def _figure_lead(cn: int, number: int, caption: str) -> str:
     if number == 1:
         return (
-            f"如图 {cn}-{number} 所示，{caption}；箭头数字为该方向聚合的调用路径条数，"
-            "括号内为其中一条示例坐标，文件框的公开入口为本章核心单元合计。"
+            f"如图 {cn}-{number} 所示，{caption}；箭头为调用方→被调方，"
+            "括号内为示例坐标，系统地图只画到文件级协作方向。"
         )
     if number == 2:
         return (
@@ -49,7 +49,7 @@ def _figure_lead(cn: int, number: int, caption: str) -> str:
     return (
         f"如图 {cn}-{number} 所示，{caption}；主干按源码顺序列出，"
         "入口拦截与主干条件/失败分支分列，失败分支与非失败条件分支按各自条件区分，"
-        "panic 出口单列计数，各调用点坐标已标出；步骤注记是所属步骤的实参求值，不是独立主干步骤，"
+        "panic 出口单列计数，各调用点坐标已标出；步骤行内的实参求值不是独立主干步骤，"
         "不计入主干步序（求值可能的副作用计入所属步骤），失败返回与 panic 出口可与失败路径表对照。"
     )
 
@@ -578,6 +578,18 @@ def _fact_section_lines(
     return type_no, fact_no, next_no
 
 
+EXERCISE_MARKERS = ("🟢★", "🟢★★", "🔵★★★", "🟠★★★★")
+
+
+def _exercise_prompt(index: int, prompt: str) -> str:
+    """Ensure the rendered lead carries the type emoji and difficulty stars."""
+    text = prompt.strip()
+    if text[:1] in "🟢🔵🟠":
+        return text
+    marker = EXERCISE_MARKERS[(index - 1) % len(EXERCISE_MARKERS)]
+    return f"{marker} {text}"
+
+
 def _draft_exercise_lines(draft: dict) -> list[str]:
     rows = draft.get("exercises")
     if not isinstance(rows, list):
@@ -589,7 +601,7 @@ def _draft_exercise_lines(draft: dict) -> list[str]:
         prompt = str(row.get("prompt") or "").strip()
         if not prompt:
             continue
-        lines += [f"**{index}. {prompt}**", ""]
+        lines += [f"**{index}. {_exercise_prompt(index, prompt)}**", ""]
         hint = str(row.get("hint") or "").strip()
         review = str(row.get("review") or "").strip()
         if hint:

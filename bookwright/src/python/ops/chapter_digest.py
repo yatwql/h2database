@@ -224,6 +224,12 @@ def _digest_payload(
         (summary for number, summary in reversed(summaries) if number == iteration),
         {},
     )
+    focus_scores = scores
+    latest_dims = _dimension_min(scores)
+    if not any(value > 0 for value in latest_dims.values()):
+        best_dims = progress.get("best_dimensions") or {}
+        if best_dims:
+            focus_scores = {"dimension_min": best_dims}
     payload = {
         "schema": 1,
         "generated_at": _now(),
@@ -245,7 +251,7 @@ def _digest_payload(
         },
         "stall_streak": int(progress.get("stall_streak") or 0),
         "patience": int(getattr(ctx.get("args"), "stall_patience", 0) or 0),
-        "focus_dimensions": weak_dimensions(scores),
+        "focus_dimensions": weak_dimensions(focus_scores),
         "best_dimensions": progress.get("best_dimensions") or {},
         "defects": defects[:40],
         "factual_errors": factual[:20],

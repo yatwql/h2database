@@ -54,6 +54,14 @@ from ingest.chapter_author_fallback import (
     SCHEMA,
     fallback_draft,
 )
+from ingest.chapter_author_prose import (
+    _draft_prose,
+    _prompt_helper_methods,
+    _prose_pieces,
+    _prose_shape_problems,
+    _repeated_coordinate_problems,
+    _tradeoff_shape_problems,
+)
 from ingest.chapter_author_render import render_chapter_draft, render_hybrid_chapter
 from lib import _errors, _fsutil, _llm_contract, _mdutil, _prose_rules
 
@@ -507,6 +515,14 @@ def _check_front(draft: dict, context: dict, state: dict) -> list[str]:
             problems.append("guide must be a non-empty string")
         else:
             problems += [f"guide: {item}" for item in _text_problems(guide.strip(), context, state)]
+    summary = draft.get("summary")
+    if summary is not None:
+        if not isinstance(summary, str) or not summary.strip():
+            problems.append("summary must be a non-empty string")
+        else:
+            problems += [
+                f"summary: {item}" for item in _text_problems(summary.strip(), context, state)
+            ]
     goals = draft.get("goals")
     if goals is not None:
         if not isinstance(goals, list) or not goals:
@@ -546,31 +562,6 @@ def _check_questions(draft: dict, context: dict, state: dict) -> list[str]:
     return _unique(problems)
 
 
-def _draft_prose(draft: dict) -> str:
-    parts: list[str] = []
-    guide = draft.get("guide")
-    if isinstance(guide, str) and guide.strip():
-        parts.append(guide.strip())
-    for row in draft.get("paragraphs") or []:
-        if isinstance(row, dict) and str(row.get("text") or "").strip():
-            parts.append(str(row["text"]).strip())
-    for row in draft.get("tradeoffs") or []:
-        if not isinstance(row, dict):
-            continue
-        text = " ".join(
-            str(row.get(key) or "").strip() for key in ("constraint", "choice", "cost")
-        ).strip()
-        if text:
-            parts.append(text)
-    for row in draft.get("questions") or []:
-        if not isinstance(row, dict):
-            continue
-        text = " ".join(str(row.get(key) or "").strip() for key in ("question", "answer")).strip()
-        if text:
-            parts.append(text)
-    return "\n\n".join(parts)
-
-
 def _check_mechanism_evidence(draft: dict, context: dict) -> list[str]:
     """Reject drafts whose prose never explains a demanded method with concrete evidence."""
     demand = (context.get("constraints") or {}).get("mechanism_demand") or {}
@@ -595,89 +586,108 @@ def _check_mechanism_evidence(draft: dict, context: dict) -> list[str]:
         missing = [name for name in core if not mentioned(name)]
         if len(missing) > len(core) * (1.0 - depth_floor) + 1e-9:
             problems.append("core methods not explained in prose: " + ", ".join(missing))
-    return problems
-
-
-def _prose_pieces(draft: dict) -> list[str]:
-    pieces: list[str] = []
-    summary = draft.get("summary")
-    if isinstance(summary, str) and summary.strip():
-        pieces.append(summary.strip())
-    for row in draft.get("paragraphs") or []:
-        if isinstance(row, dict) and str(row.get("text") or "").strip():
-            pieces.append(str(row["text"]).strip())
-    for row in draft.get("tradeoffs") or []:
-        if not isinstance(row, dict):
-            continue
-        pieces.append(
-            " ".join(
-                str(row.get(key) or "").strip()
-                for key in ("constraint", "choice", "cost")
-                if str(row.get(key) or "").strip()
-            )
-        )
-    for row in draft.get("questions") or []:
-        if not isinstance(row, dict):
-            continue
-        pieces.append(
-            " ".join(
-                str(row.get(key) or "").strip()
-                for key in ("question", "answer")
-                if str(row.get(key) or "").strip()
-            )
-        )
-    for row in draft.get("exercises") or []:
-        if not isinstance(row, dict):
-            continue
-        pieces.append(
-            " ".join(
-                str(row.get(key) or "").strip()
-                for key in ("prompt", "hint", "review")
-                if str(row.get(key) or "").strip()
-            )
-        )
-    return pieces
-
-
-def _prose_shape_problems(draft: dict) -> list[str]:
-    pieces = _prose_pieces(draft)
-    problems: list[str] = []
-    sentences: list[str] = []
-    owners: dict[str, set[int]] = {}
-    for index, piece in enumerate(pieces):
-        for raw in re.split(r"[。！？!?]+", piece):
-            sentence = raw.strip()
-            if len(sentence) < 2:
-                continue
-            sentences.append(sentence)
-            key = re.sub(r"\s+", "", sentence)
-            if len(key) >= 16:
-                owners.setdefault(key, set()).add(index)
-    if sentences and not draft.get("deterministic"):
-        avg = sum(len(item) for item in sentences) / len(sentences)
-        if avg > 80:
+    helpers = _prompt_helper_methods(context)
+    if helpers:
+        missing = [name for name in helpers if not mentioned(name)]
+        if len(missing) > len(helpers) * (1.0 - depth_floor) + 1e-9:
             problems.append(
-                f"sentences are too long on average ({avg:.1f} > 80); split long clauses"
+                "mechanism helper methods not explained in prose: " + ", ".join(missing)
             )
-    duplicated = [key for key, seen in owners.items() if len(seen) >= 3]
-    if duplicated:
-        problems.append("repeated sentence across sections: " + duplicated[0][:60])
-    paragraph_owners: dict[str, set[int]] = {}
-    for index, row in enumerate(draft.get("paragraphs") or []):
-        if not isinstance(row, dict):
-            continue
-        text = str(row.get("text") or "")
-        for raw in re.split(r"[。！？!?]+", text):
-            key = re.sub(r"\s+", "", raw.strip())
-            if len(key) >= 24:
-                paragraph_owners.setdefault(key, set()).add(index)
-    repeated_paragraphs = [key for key, seen in paragraph_owners.items() if len(seen) >= 2]
-    if repeated_paragraphs:
-        problems.append("repeated sentence across paragraphs: " + repeated_paragraphs[0][:60])
     return problems
 
 
 FIGURE_KINDS = {"architecture", "data-model", "call-flow", "data_model", "call_flow"}
+_FIELD_COUNT_RE = re.compile(r"(?:\d+|[一二两三四五六七八九十百]+)\s*个字段")
+_UNIT_COUNT_RE = re.compile(r"公开单元|公开入口|包内类型|个单元")
+_SYNC_CONDITION_RE = re.compile(r"fdatasync")
+_SYNC_IMPLICIT_RE = re.compile(r"按条件|条件(?:决定)?是否|同样按条件")
+
+
+def _flow_step_order(context: dict) -> tuple[dict[int, str], list[tuple[str, int, str]]]:
+    """Main-step labels and branch positions from the chapter's planned flow diagram."""
+    from ingest import narrative_plan  # noqa: PLC0415
+
+    packages = context.get("packages") or {}
+    if not isinstance(packages, dict) or not packages:
+        return {}, []
+    facts = context.get("facts") or {}
+    try:
+        plan = narrative_plan.build_narrative_plan(
+            packages,
+            paths=facts.get("paths") or None,
+            invariants=facts.get("invariants") or None,
+            failures=facts.get("failures") or None,
+            max_mechanisms=1,
+        )
+    except Exception:
+        return {}, []
+    diagram = next((row for row in plan.get("diagrams") or [] if row.get("kind") == "flow"), None)
+    if not isinstance(diagram, dict):
+        return {}, []
+    steps: dict[int, str] = {}
+    for node in diagram.get("nodes") or []:
+        if not isinstance(node, dict) or node.get("kind") != "main":
+            continue
+        match = re.search(r"第\s*(\d+)\s*步", str(node.get("detail") or ""))
+        if match and node.get("label"):
+            steps[int(match.group(1))] = str(node["label"])
+    branches: list[tuple[str, int, str]] = []
+    for node in diagram.get("nodes") or []:
+        if not isinstance(node, dict) or node.get("kind") != "conditional":
+            continue
+        detail = str(node.get("detail") or "")
+        match = re.search(r"位于主干第\s*(\d+)\s*步与第\s*(\d+)\s*步之间", detail)
+        if match and node.get("label"):
+            branches.append((str(node["label"]), int(match.group(2)), detail))
+    return steps, branches
+
+
+def _branch_order_problems(draft: dict, context: dict, state: dict) -> list[str]:
+    """Reject prose placing a positioned branch after a main step it precedes."""
+    if state.get("deterministic"):
+        return []
+    steps, branches = _flow_step_order(context)
+    if not steps or not branches:
+        return []
+    last_step = max(steps)
+    pieces = _prose_pieces(draft)
+    problems: list[str] = []
+    for label, before_step, detail in branches:
+        short = label.rsplit(".", 1)[-1]
+        names = {label, short} - {""}
+        later_steps = [
+            steps[number].rsplit(".", 1)[-1]
+            for number in range(before_step, last_step + 1)
+            if number in steps and steps[number].rsplit(".", 1)[-1]
+        ]
+        if not names or not later_steps:
+            continue
+        branch_alt = "|".join(re.escape(name) for name in sorted(names, key=len, reverse=True))
+        for text in pieces:
+            for sentence in re.split(r"[。！？!?；;]+", text):
+                if not any(name in sentence for name in names):
+                    continue
+                wrong = False
+                for step_short in later_steps:
+                    step = re.escape(step_short)
+                    if re.search(
+                        rf"{step}[^。；]{{0,24}}?(?:之后|以后|写完|完成后|已(?:经)?执行)",
+                        sentence,
+                    ) or re.search(
+                        rf"(?:{branch_alt})[^。；]{{0,30}}?{step}[^。；]{{0,6}}?"
+                        r"(?:之后|以后)",
+                        sentence,
+                    ):
+                        wrong = True
+                        break
+                if wrong:
+                    problems.append(
+                        "branch order contradicts source order: "
+                        f"{short} precedes step {before_step} ({detail}); "
+                        "do not place it after a later main step"
+                    )
+                    break
+    return _unique(problems)
 
 
 def _check_figure_notes(draft: dict, context: dict, state: dict) -> list[str]:
@@ -712,8 +722,38 @@ def _check_figure_notes(draft: dict, context: dict, state: dict) -> list[str]:
                 f"figure note {index} {key}: {item}"
                 for item in _text_problems(value, context, state)
             ]
+            if kind.replace("_", "-") == "data-model" and _FIELD_COUNT_RE.search(value):
+                problems.append(
+                    f"figure note {index} {key}: data-model figure only draws reference "
+                    "fields; do not claim a total field count"
+                )
+            if kind.replace("_", "-") == "architecture" and _UNIT_COUNT_RE.search(value):
+                problems.append(
+                    f"figure note {index} {key}: system map only shows file-level "
+                    "collaboration; do not claim unit or public-entry counts"
+                )
         if not texts:
             problems.append(f"figure note {index} needs title, caption or lead")
+    return _unique(problems)
+
+
+def _sync_condition_problems(draft: dict, state: dict) -> list[str]:
+    """Require the concrete NoSync/IgnoreNoSync condition whenever fdatasync is mentioned."""
+    if state.get("deterministic"):
+        return []
+    problems: list[str] = []
+    for text in _prose_pieces(draft):
+        for sentence in re.split(r"[。！？!?；;]+", text):
+            if not _SYNC_CONDITION_RE.search(sentence):
+                continue
+            if not _SYNC_IMPLICIT_RE.search(sentence):
+                continue
+            if "NoSync" in sentence and "IgnoreNoSync" in sentence:
+                continue
+            problems.append(
+                "fdatasync condition must name both NoSync and IgnoreNoSync "
+                "(the source checks !NoSync || IgnoreNoSync)"
+            )
     return _unique(problems)
 
 
@@ -741,51 +781,6 @@ def _check_exercises(draft: dict, context: dict, state: dict) -> list[str]:
     return _unique(problems)
 
 
-def _coordinate_set(text: str, state: dict) -> set[str]:
-    if not state.get("suffixes"):
-        return set()
-    regex = _mdutil.source_span_re(state["suffixes"])
-    keys: set[str] = set()
-    for match in regex.finditer(text):
-        path = _normalise_path(match.group("path"))
-        start = _int(match.group("start"))
-        if path and start > 0:
-            keys.add(f"{os.path.basename(path)}:{start}")
-    return keys
-
-
-def _repeated_coordinate_problems(draft: dict, state: dict) -> list[str]:
-    """Keep exercises/延伸思考 from re-listing the same coordinate set already in body prose."""
-    if draft.get("deterministic") or not state.get("suffixes"):
-        return []
-    body = "\n".join(
-        str(row.get("text") or "") for row in draft.get("paragraphs") or [] if isinstance(row, dict)
-    )
-    body_coords = _coordinate_set(body, state)
-    sections = (
-        ("exercises", "exercise", ("prompt", "hint", "review")),
-        ("questions", "question", ("question", "answer")),
-        ("tradeoffs", "tradeoff", ("constraint", "choice", "cost")),
-    )
-    problems: list[str] = []
-    for field, label, keys in sections:
-        for index, row in enumerate(draft.get(field) or [], start=1):
-            if not isinstance(row, dict):
-                continue
-            text = "；".join(str(row.get(key) or "") for key in keys)
-            coords = _coordinate_set(text, state)
-            if len(coords) < 3:
-                continue
-            overlap = coords & body_coords
-            if len(overlap) / len(coords) >= 0.75:
-                problems.append(
-                    f"{label} {index} repeats coordinates already listed in body: "
-                    + ", ".join(sorted(overlap)[:4])
-                    + "; cross-reference the section instead"
-                )
-    return problems
-
-
 def validate_chapter_draft(draft: object, context: dict) -> list[str]:
     """Deterministic contract violations; empty means the structured draft is usable."""
     normalized = normalize_draft(draft)
@@ -800,11 +795,14 @@ def validate_chapter_draft(draft: object, context: dict) -> list[str]:
     problems += _check_mechanisms(normalized, context, state)
     problems += _check_paragraphs(normalized, context, headings, state)
     problems += _check_tradeoffs(normalized, context, state)
+    problems += _tradeoff_shape_problems(normalized, state)
     problems += _check_questions(normalized, context, state)
     problems += _check_figure_notes(normalized, context, state)
     problems += _check_exercises(normalized, context, state)
     problems += _repeated_coordinate_problems(normalized, state)
     problems += _check_mechanism_evidence(normalized, context)
+    problems += _branch_order_problems(normalized, context, state)
+    problems += _sync_condition_problems(normalized, state)
     problems += _prose_shape_problems(normalized)
     return _unique(problems)
 

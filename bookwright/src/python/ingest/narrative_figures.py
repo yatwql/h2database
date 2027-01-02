@@ -73,14 +73,13 @@ def _render_internal_groups(groups: list[Mapping], width: int, total: int = 0) -
             header = f"源码文件方框（按行数降序列出全部 {len(shown)} 个）："
         _wrapped(lines, header, width)
     for group in shown:
-        names = "、".join(
-            f"{item.get('name')}（{kind}）"
-            if (kind := str(item.get("detail") or "").split(" · ", 1)[0]).startswith("包内")
-            else str(item.get("name") or "")
-            for item in group.get("items") or []
-            if isinstance(item, Mapping)
-        )
-        details = [str(group.get("summary") or ""), names]
+        details = []
+        try:
+            group_lines = int(group.get("lines") or 0)
+        except (TypeError, ValueError):
+            group_lines = 0
+        if group_lines > 0:
+            details.append(f"文件 {group_lines:,} 行")
         relations = str(group.get("relations") or "")
         if relations:
             details.append(relations)
@@ -88,9 +87,6 @@ def _render_internal_groups(groups: list[Mapping], width: int, total: int = 0) -
             [_card(str(group.get("label") or ""), details, width, max_width=width)],
             width,
         )
-    omitted = file_total - len(shown)
-    if omitted > 0:
-        _wrapped(lines, f"另 {omitted} 个文件未列出（共 {file_total} 个文件）", width)
     return lines
 
 
@@ -107,8 +103,7 @@ def _render_file_edges(
         return []
     lines: list[str] = []
     wrapped = _wrap(
-        f"{indent}跨文件协作（按调用路径聚合，箭头为调用方向，数字为路径条数；"
-        "框内协作行为按文件汇总）：",
+        f"{indent}跨文件协作（按调用路径聚合，箭头由调用方指向被调方）：",
         width,
     )
     if wrapped:
@@ -174,11 +169,8 @@ def _render_external_deps(
     ]
     show_external = bool(external_deps) and (include_external or single_file)
     if show_external:
-        shown = external_deps[:6]
-        listed = "、".join(f"{name}（{weight}）" for name, weight in shown)
-        rest = len(external_deps) - len(shown)
-        suffix = f"，另 {rest} 个" if rest > 0 else ""
-        _wrapped(lines, f"外部依赖（引用次数）：{listed}{suffix}", width)
+        listed = "、".join(f"{name}（{weight}）" for name, weight in external_deps)
+        _wrapped(lines, f"外部依赖（引用次数）：{listed}", width)
     elif external_deps:
         _wrapped(lines, "外部依赖见前文章节图示。", width)
     return show_external
@@ -217,7 +209,10 @@ def _render_layers(diagram: Mapping, width: int, include_external: bool) -> arch
         if isinstance(node, Mapping)
     }
     single_file = bool(diagram.get("single_file"))
-    show_external = _render_external_deps(lines, diagram, width, include_external, single_file)
+    if groups and not single_file:
+        show_external = False
+    else:
+        show_external = _render_external_deps(lines, diagram, width, include_external, single_file)
     _render_package_edges(lines, edges, labels, width)
     if not include_external and not show_external:
         _wrapped(lines, "（外部依赖已在首次出现的章节图示中列出）", width)
@@ -603,11 +598,10 @@ def _append_flow_edges(
         _wrapped(lines, f"  │ {edge.get('label') or default_label}", width)
         anchor = str(node.get("anchor") or "")
         slot = f"（{anchor}）" if anchor else "（无源码坐标）"
-        _wrapped(
-            lines, f"  ▼ [{node.get('detail') or default_detail}] {node.get('label')}{slot}", width
-        )
+        step = f"  ▼ [{node.get('detail') or default_detail}] {node.get('label')}{slot}"
         for note in (notes or {}).get(target, []):
-            _wrapped(lines, f"     步骤注记：{note}", width)
+            step += f"；{note}"
+        _wrapped(lines, step, width)
 
 
 def _argument_notes(diagram: Mapping) -> dict[str, list[str]]:
@@ -622,10 +616,7 @@ def _argument_notes(diagram: Mapping) -> dict[str, list[str]]:
         anchor = str(node.get("anchor") or "")
         slot = f"（{anchor}）" if anchor else "（无源码坐标）"
         expression = str(node.get("expression") or node.get("label") or "")
-        notes.setdefault(target, []).append(
-            f"实参求值 {expression}{slot}（步骤注记，非独立主干步骤；"
-            "求值可能的副作用计入所属步骤，不单独计入步序）"
-        )
+        notes.setdefault(target, []).append(f"实参 {expression}{slot}")
     return notes
 
 
@@ -680,6 +671,13 @@ def _render_flow(diagram: Mapping, width: int) -> architecture.Figure:
         default_label="顺序调用",
         notes=_argument_notes(diagram),
     )
+    if any(node.get("kind") == "argument" for node in nodes.values()):
+        lines.append("")
+        _wrapped(
+            lines,
+            "读图：主干步骤行内的“实参 …”是调用前求值，不单独计步，求值可能的副作用计入所属步骤。",
+            width,
+        )
     path_edges = [
         dict(e)
         for e in (diagram.get("edges") or [])
@@ -723,13 +721,13 @@ def _render_flow(diagram: Mapping, width: int) -> architecture.Figure:
         ]
         sections = []
         if entry_guards:
-            sections.append(("入口拦截（不进入主干）", entry_guards))
+            sections.append(("入口拦截（主干之前）", entry_guards))
         if failure_branches:
-            sections.append(("主干失败分支（不进入主干）", failure_branches))
+            sections.append(("主干失败分支（离开主干）", failure_branches))
         if panic_branches:
-            sections.append(("主干 panic 出口（不进入主干）", panic_branches))
+            sections.append(("主干 panic 出口（终止提交）", panic_branches))
         if condition_branches:
-            sections.append(("主干条件分支（不进入主干）", condition_branches))
+            sections.append(("主干条件步骤（位于主干，条件执行）", condition_branches))
         for heading, items in sections:
             lines.append("")
             _wrapped(lines, f"{heading}：共 {len(items)} 处", width)

@@ -313,6 +313,16 @@ def _relation_side_rows(rows: list[tuple[int, str]]) -> list[str]:
     return shown
 
 
+def _relation_side_entries(rows: list[tuple[int, str]]) -> list[str]:
+    """Box relation names only; path counts live in the cross-file list below."""
+    rows.sort(key=lambda item: (-item[0], item[1]))
+    shown = [text for _, text in rows[:MAX_BOX_RELATIONS]]
+    hidden = [text for _, text in rows[MAX_BOX_RELATIONS:]]
+    if hidden:
+        shown.append(f"另 {len(hidden)} 个文件（{'、'.join(hidden)}）")
+    return shown
+
+
 def _file_relation_row(label: str, edges: list[dict]) -> str:
     """In-box collaboration summary for one file, split into outbound and inbound."""
     if not label:
@@ -324,16 +334,16 @@ def _file_relation_row(label: str, edges: list[dict]) -> str:
         source = str(edge.get("from") or "")
         target = str(edge.get("to") or "")
         if source == label and target:
-            outbound.append((count, f"→ {target}×{count}"))
+            outbound.append((count, f"→ {target}"))
         elif target == label and source:
-            inbound.append((count, f"← {source}×{count}"))
+            inbound.append((count, f"← {source}"))
     if not outbound and not inbound:
         return ""
     parts: list[str] = []
     if outbound:
-        parts.append("出向 " + "、".join(_relation_side_rows(outbound)))
+        parts.append("出向 " + "、".join(_relation_side_entries(outbound)))
     if inbound:
-        parts.append("入向 " + "、".join(_relation_side_rows(inbound)))
+        parts.append("入向 " + "、".join(_relation_side_entries(inbound)))
     return "协作：" + "；".join(parts)
 
 
@@ -449,13 +459,14 @@ def _layers_diagram(
         title = _tpl("diagram_layers_single_title", "系统地图与协作边界")
         caption = _tpl("diagram_layers_single_caption", "标注系统位置、协作方向与依赖边界")
         legend = [
-            f"包行下缩进的方框为源码文件，按行数降序节选有跨文件协作的至多 {MAX_FILE_BOXES} 个入框"
-            f"（共 {file_total} 个文件）；框内“协作”行分“出向”（→ 调用去向）与“入向”"
-            f"（← 被调来源），×N 为路径条数，每向至多列 {MAX_BOX_RELATIONS} 个文件，"
-            "其余标“另 N 个文件”",
-            "方框下方逐条列出跨文件协作（按调用路径聚合，仅统计跨文件调用路径，"
-            "不含同文件类型/字段边，数字为路径条数，附示例路径与源码坐标）；"
-            "包外箭头为项目内包依赖（数字为引用次数）",
+            f"方框列出有跨文件协作的文件（按行数降序节选至多 {MAX_FILE_BOXES} 个）；"
+            f"框内“协作”只标文件与方向（每向至多列 {MAX_BOX_RELATIONS} 个，"
+            "其余标“另 N 个文件”）；方框行数为源码文件总行数，"
+            "不等于图中核心类型卡片的单元实现行数",
+            "方框下方按调用路径聚合跨文件协作（箭头由调用方指向被调方，数字为路径条数，"
+            "是跨文件调用路径聚合而非依赖边数，附示例路径与源码坐标；"
+            "仅统计跨文件调用路径，不含同文件类型/字段边；同一对文件可因不同调用而双向均有路径，"
+            "不表示循环依赖）；包外箭头为项目内包依赖（数字为引用次数）",
         ]
     elif single:
         title = _tpl("diagram_layers_single_title", "单包内部单元与依赖关系")

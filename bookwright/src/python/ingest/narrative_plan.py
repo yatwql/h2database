@@ -91,7 +91,7 @@ _BRANCH_SCOPES = {
     "entry-guard": "入口拦截",
     "failure-branch": "主干失败分支",
     "panic-branch": "主干 panic 出口",
-    "condition-branch": "主干条件分支",
+    "condition-branch": "主干条件步骤",
 }
 
 
@@ -335,6 +335,38 @@ def _flow_diagram(item: Mapping | None) -> dict | None:
             }
         )
         previous = node_id
+    change_rows = [dict(row) for row in (analysis.get("changes") or []) if isinstance(row, Mapping)]
+    boundary_lines = [line for _rel, line, _step in main_steps if line > 0] + [
+        _row_source_line(site, str(site.get("anchor") or ""), entry_anchor)[1]
+        for site in branch_nodes
+        if isinstance(site, Mapping)
+    ]
+
+    def _branch_changes(site_line: int) -> list[str]:
+        if site_line <= 0:
+            return []
+        later = [line for line in boundary_lines if line > site_line]
+        boundary = min(later) if later else site_line + 4
+        texts: list[str] = []
+        for row in change_rows:
+            line = _int(row.get("line"))
+            if line < site_line or line >= boundary:
+                continue
+            target = str(row.get("target") or "").strip()
+            operator = str(row.get("operator") or "").strip()
+            value = str(row.get("value") or "").strip()
+            if not target or not operator:
+                continue
+            if operator in ("++", "--"):
+                text = f"{target}{operator}"
+            elif value:
+                text = f"{target} {operator} {value}"
+            else:
+                text = f"{target} {operator}"
+            if text not in texts:
+                texts.append(text)
+        return texts[:2]
+
     resolved_branches: list[dict] = []
     for index, site in enumerate(branch_nodes, start=1):
         condition = " ".join(str(site.get("condition") or "").split())
@@ -357,10 +389,11 @@ def _flow_diagram(item: Mapping | None) -> dict | None:
             anchor = cond_anchor if call_line == cond_line else call_anchor
         else:
             anchor = cond_anchor or call_anchor
-        site_line = int(site.get("line") or 0)
+        site_line = _int(site.get("line"))
         entry_guard = bool(first_main_line and site_line and site_line < first_main_line)
         category = _branch_category(entry_guard, site)
         scope = _BRANCH_SCOPES[category]
+        local_condition = category == "condition-branch" and not entry_guard and not calls
         if condition:
             detail = f"{scope}：{condition}"
         else:
@@ -370,6 +403,10 @@ def _flow_diagram(item: Mapping | None) -> dict | None:
             detail += "；另调用 " + "、".join(
                 f"`{row['call']}`（{row.get('anchor') or anchor}）" for row in other_calls
             )
+        elif local_condition:
+            changes = _branch_changes(site_line)
+            if changes:
+                detail += "；分支体 " + "、".join(changes)
         elif not calls and not entry_guard:
             detail = f"{scope}（无调用）" + (f"：{condition}" if condition else "")
         resolved_branches.append(
@@ -381,6 +418,7 @@ def _flow_diagram(item: Mapping | None) -> dict | None:
                 "entry_guard": entry_guard,
                 "category": category,
                 "scope": scope,
+                "local_condition": local_condition,
                 "detail": detail,
             }
         )
@@ -398,6 +436,7 @@ def _flow_diagram(item: Mapping | None) -> dict | None:
         detail = branch["detail"]
         site_line = branch["site_line"]
         entry_guard = branch["entry_guard"]
+        local_condition = bool(branch.get("local_condition"))
         main_step, next_step, strictly_between = (
             (0, 0, False)
             if entry_guard
@@ -431,11 +470,15 @@ def _flow_diagram(item: Mapping | None) -> dict | None:
                 owner = max(candidates, key=lambda item: item[0])[1]
         if owner:
             detail += f"；对应主干条件分支 `{owner['label']}`（{owner['anchor']}）"
+        elif main_step and local_condition:
+            detail += f"；主干第 {main_step} 步之后执行（不改变主干顺序）"
         elif main_step:
             if category == "condition-branch" and next_step and strictly_between:
                 detail += f"；位于主干第 {main_step} 步与第 {next_step} 步之间"
             else:
                 detail += f"；对应主干第 {main_step} 步"
+        elif local_condition:
+            detail += "（不改变主干顺序）"
         node_id = f"call:conditional:{index}:{label}"
         branch_node: dict = {
             "id": node_id,
@@ -473,7 +516,7 @@ def _flow_diagram(item: Mapping | None) -> dict | None:
                 "label": call,
                 "kind": "loop",
                 "group": "循环",
-                "detail": "循环内调用（不进入主干）",
+                "detail": "循环内调用",
                 "anchor": anchor,
             }
         )

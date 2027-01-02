@@ -107,10 +107,14 @@ ABSOLUTE_CLAIM_RE = re.compile(
 # only true when the source shows every branch doing it; a single close call on one path
 # does not prove the others, so the claim is rejected unless the facts state it verbatim.
 UNIVERSAL_CLEANUP_RE = re.compile(
-    r"(?:(?:所有|全部|每一|每个|各个?|任一|任一步|无论哪一).{0,14}(?:失败|出错|分支|路径)"
-    r".{0,18}(?:close|cleanup|close\(|关闭|清理|释放|回滚)|"
-    r"(?:各步|每一步|全部)(?:失败|出错).{0,18}(?:close|关闭|清理|释放)|"
-    r"all\s+(?:failure\s+)?(?:branches?|paths?)\s+.{0,12}(?:close|cleanup))",
+    r"(?:(?:所有|全部|每一|每个|各个?|任一|任一步|无论哪一).{0,14}"
+    r"(?:失败|出错|分支|路径|返回错误|err\s*!=\s*nil)"
+    r".{0,24}(?:close|cleanup|close\(|关闭|清理|释放|回滚|rollback)|"
+    r"(?:各步|每一步|每一步骤|每个步骤|全部|所有步骤|全部步骤)"
+    r".{0,24}(?:失败|出错|返回错误|err\s*!=\s*nil)?"
+    r".{0,24}(?:close|关闭|清理|释放|回滚|rollback)|"
+    r"all\s+(?:failure\s+)?(?:branches?|paths?)\s+.{0,12}(?:close|cleanup)|"
+    r"every\s+(?:main\s+)?(?:step|branch|failure)[^.;]{0,24}(?:rollback|close|cleanup))",
     re.IGNORECASE,
 )
 # A mechanism claim that asserts a design guarantee (`这保证了…`, `因此一定…`) the
