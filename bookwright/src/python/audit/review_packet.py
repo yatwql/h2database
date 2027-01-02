@@ -48,6 +48,7 @@ GATE_PACKET_BYTES = 120000
 CHAPTER_PACKET_BYTES = 0  # single-chapter packets are complete by default; 0 = no cap
 SOURCE_CONTEXT_LINES = 3
 SOURCE_LIST_LIMIT = 200
+BARE_SOURCE_MAX_LINES = 40
 SKIP_DIRS = frozenset(
     {
         ".git",
@@ -517,6 +518,111 @@ def _source_tree_listing(roots: list[tuple[str, str]]) -> list[str]:
     return lines
 
 
+def _rel_matches(left: str, right: str) -> bool:
+    """Whether two root-relative source paths name the same file (exact or suffix)."""
+    a = str(left or "").replace("\\", "/").lstrip("./")
+    b = str(right or "").replace("\\", "/").lstrip("./")
+    if not a or not b:
+        return False
+    return a == b or a.endswith("/" + b) or b.endswith("/" + a)
+
+
+def _call_step_targets(cfg) -> dict[tuple[str, int], list[str]]:
+    """Cited call site `(file, line)` -> declared callee coordinates from the inventory.
+
+    A chapter often cites the call site in the calling file (for example `tx.go:386`)
+    but not the declaration of the callee it relies on; the reviewer then cannot verify
+    the claim against the snapshot. The package's own call-path inventory already records
+    each step's declaration anchor, so the packet includes those declaration windows.
+    """
+    target = cfg.state_path("source-inventory.json")
+    if not os.path.isfile(target):
+        return {}
+    try:
+        with open(target, encoding="utf-8") as handle:
+            inventory = json.load(handle)
+    except (OSError, ValueError):
+        return {}
+    packages = inventory.get("packages") if isinstance(inventory, dict) else None
+    found: dict[tuple[str, int], list[str]] = {}
+    for info in (packages or {}).values():
+        if not isinstance(info, dict):
+            continue
+        for row in info.get("paths") or []:
+            if not isinstance(row, dict) or str(row.get("broken_at") or "").strip():
+                continue
+            steps = [step for step in (row.get("steps") or []) if isinstance(step, dict)]
+            sink_rel = str(row.get("sink_rel") or "")
+            sink_line = row.get("sink_line")
+            for step in steps:
+                rel = str(step.get("rel") or "").replace("\\", "/")
+                line = step.get("line")
+                if not rel or not isinstance(line, int) or line <= 0:
+                    continue
+                anchors: list[str] = []
+                decl_rel = str(step.get("decl_rel") or "").replace("\\", "/")
+                decl_line = step.get("decl_line")
+                if decl_rel and isinstance(decl_line, int) and decl_line > 0:
+                    anchors.append(f"{decl_rel}:{decl_line}")
+                if sink_rel and isinstance(sink_line, int) and sink_line > 0:
+                    anchors.append(f"{sink_rel}:{sink_line}")
+                found.setdefault((rel, line), []).extend(anchors)
+    return found
+
+
+def _include_bare_source_files(
+    target_text: str,
+    suffixes: tuple[str, ...],
+    keys: list[tuple[str, str]],
+    index: dict[tuple[str, str], str],
+    groups: dict[tuple[str, str], list[tuple[int, int]]],
+) -> None:
+    """Include short files named in figures whole when they carry no cited window.
+
+    Bare file names named in a figure (`bolt_linux.go`) are not line citations, so the
+    coordinate scan misses them; larger files stay out of the packet.
+    """
+    suffix_alt = "|".join(re.escape(item) for item in sorted(suffixes, key=len, reverse=True))
+    bare = re.compile(
+        r"(?<![A-Za-z0-9_./-])((?:[A-Za-z0-9_.-]+/)*[A-Za-z0-9_.-]+(?:"
+        + suffix_alt
+        + r"))(?![A-Za-z0-9_.-])"
+    )
+    for match in bare.finditer(target_text):
+        for key in _match_source(match.group(1), keys):
+            if key in groups:
+                continue
+            lines = _fsutil.read_lines(index[key])
+            if 0 < len(lines) <= BARE_SOURCE_MAX_LINES:
+                groups[key] = [(1, len(lines))]
+
+
+def _include_step_targets(
+    cfg,
+    groups: dict[tuple[str, str], list[tuple[int, int]]],
+    keys: list[tuple[str, str]],
+) -> None:
+    """Resolve cited call sites to callee declarations recorded in the call-path inventory."""
+    step_targets = _call_step_targets(cfg)
+    for key, ranges in list(groups.items()):
+        rel = key[1]
+        for (step_rel, step_line), anchors in step_targets.items():
+            if not _rel_matches(rel, step_rel):
+                continue
+            if not any(start <= step_line <= end for start, end in ranges):
+                continue
+            for anchor in anchors:
+                anchor_rel, _sep, anchor_line = anchor.rpartition(":")
+                if not anchor_rel or not anchor_line.isdigit():
+                    continue
+                try:
+                    line_no = int(anchor_line)
+                except ValueError:
+                    continue
+                for target_key in _match_source(anchor_rel, keys):
+                    groups.setdefault(target_key, []).append((line_no, line_no))
+
+
 def _source_section(cfg, target_text: str) -> tuple[str, list[dict]]:
     """Source snapshots for the `file:line` coordinates the target chapter cites."""
     suffixes = tuple(cfg.source_suffixes())
@@ -543,6 +649,8 @@ def _source_section(cfg, target_text: str) -> tuple[str, list[dict]]:
             continue
         for key in matched:
             groups.setdefault(key, []).append((start, end))
+    _include_bare_source_files(target_text, suffixes, keys, index, groups)
+    _include_step_targets(cfg, groups, keys)
     records: list[dict] = []
     blocks: list[str] = []
     for key in sorted(groups):

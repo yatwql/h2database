@@ -43,8 +43,9 @@ def _figure_lead(cn: int, number: int, caption: str) -> str:
     if number == 2:
         return (
             f"如图 {cn}-{number} 所示，{caption}；箭头区分字段类型边与可证方法调用点，"
-            "图中只列指针/map/slice/func 与核心类型引用字段，不绘制 bool/int 等标量字段，"
-            "字段与入口数量按核心类型清单口径统计。"
+            "经本类型直接字段转调的调用归并到字段边，图中只列指针/map/slice/func 与核心类型引用字段，"
+            "不绘制 bool/int 等标量字段，字段与入口数量按核心类型清单口径统计；"
+            "卡片行数为实现行口径，跨核心单元的方法引用见调用路径样本。"
         )
     return (
         f"如图 {cn}-{number} 所示，{caption}；主干按源码顺序列出，"
@@ -438,7 +439,7 @@ def _cross_index_lines(context: dict) -> list[str]:
     return ["### 跨章索引", "", *_md_table(["包", "关系"], rows), ""]
 
 
-def _further_lines(context: dict, cn: int) -> list[str]:
+def _further_lines(context: dict, cn: int, draft: dict | None = None) -> list[str]:
     lines: list[str] = []
     try:
         numbers = _config.chapter_numbering()
@@ -453,9 +454,22 @@ def _further_lines(context: dict, cn: int) -> list[str]:
         later = [row for row in ordered if row[0] > cn]
         if later:
             next_no, next_title = later[0]
-            lines.append(
-                f"- 读完第{cn}章后，详见第{next_no}章《{next_title}》，对照本章的调用终点查看下一层的实现与边界。"
-            )
+            anchor_rows = [
+                (str(row.get("entry") or ""), str(row.get("anchor") or ""))
+                for row in (draft or {}).get("main_mechanisms") or []
+                if isinstance(row, dict) and str(row.get("entry") or "")
+            ]
+            if anchor_rows:
+                entry, anchor = anchor_rows[0]
+                where = f"（{anchor}）" if anchor else ""
+                lines.append(
+                    f"- 读完第{cn}章后，可继续读第{next_no}章《{next_title}》；"
+                    f"回头对照本章 {entry}{where} 的步骤顺序与状态写入是否与后续章节的叙述一致。"
+                )
+            else:
+                lines.append(
+                    f"- 读完第{cn}章后，详见第{next_no}章《{next_title}》，对照本章的调用终点查看下一层的实现与边界。"
+                )
         else:
             earlier = [row for row in ordered if row[0] < cn]
             if earlier:
@@ -626,7 +640,7 @@ def _closing_lines(
     lines += _draft_exercise_lines(draft) or _exercise_lines(context, cn, type_no, fact_no)
     next_no += 1
     lines += [f"## {cn}.{next_no} 延展阅读", ""]
-    lines += [*_further_lines(context, cn), ""]
+    lines += [*_further_lines(context, cn, draft), ""]
     lines += _cross_index_lines(context)
     return lines
 
@@ -640,7 +654,12 @@ def render_hybrid_chapter(draft: dict, context: dict) -> str:
     next_no = _question_lines(lines, draft, cn, next_no)
     type_no, fact_no, next_no = _fact_section_lines(lines, draft, context, cn, next_no)
     lines = _closing_lines(lines, draft, context, cn, next_no, type_no, fact_no)
-    return "\n".join(lines).rstrip() + "\n"
+    from lib import _prose_dedupe, _prose_format  # noqa: PLC0415
+
+    rendered = _prose_format.normalize_markdown("\n".join(lines))
+    final_lines = _prose_dedupe.dedupe_markdown_lines(rendered.splitlines())
+    final_lines = _prose_dedupe.dedupe_cross_section_clauses(final_lines)
+    return "\n".join(final_lines).rstrip() + "\n"
 
 
 def render_chapter_draft(draft: dict) -> str:

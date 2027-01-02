@@ -338,6 +338,19 @@ def _structure_edges(
         global_names = set(_prereq.owner_map())
     except Exception:
         global_names = set()
+    known_types = names | set(related) | set(global_names)
+    field_by_type: dict[tuple[str, str], str] = {}
+    for unit in units:
+        owner_name = str(unit.get("name") or "")
+        if not owner_name:
+            continue
+        for field in unit.get("fields") or []:
+            if not isinstance(field, Mapping):
+                continue
+            field_name = str(field.get("name") or "")
+            for token in _field_type_tokens(str(field.get("type") or ""), known_types):
+                if field_name and token != owner_name:
+                    field_by_type.setdefault((owner_name, token), field_name)
     # Field-type references are the structural edges (`Tx —字段类型→ meta`): a mechanism
     # such as Commit goes through `tx.meta` and `tx.db.freelist`, and a diagram that omits
     # them reads as an incomplete map.
@@ -462,7 +475,21 @@ def _structure_edges(
                 caller = callee
             edge_rel = anchor.rpartition(":")[0]
             in_scope_anchor = scope is None or _in_scope(edge_rel, scope)
-            if caller and callee and caller != callee and ":" in anchor and in_scope_anchor:
+            # A call whose receiver is a direct field of the caller (`tx.db.page`) adds
+            # no new structural fact beyond the field-type edge `Tx --字段 db--> DB`;
+            # keeping it as a second `方法调用` edge misreads a field access as a
+            # direct type-to-type call. Longer field chains (`tx.db.freelist.count`)
+            # still name the collaborator at the end of the chain, so only a direct
+            # owner-field match is folded into the field edge.
+            direct_field = field_by_type.get((caller, callee)) if caller and callee else ""
+            if (
+                caller
+                and callee
+                and caller != callee
+                and ":" in anchor
+                and in_scope_anchor
+                and not direct_field
+            ):
                 key = (caller, callee)
                 if key not in edges:
                     edges[key] = {
@@ -635,7 +662,8 @@ def _structure_diagram(
         "legend": [
             "分组为所属包",
             "节点为真实类型/函数；字段引用节点标记为字段类型引用",
-            "箭头为可证源码调用点",
+            "卡片中的 N 行为该类型/单元的实现行数（不含注释与空行），文件方框中的行数为文件总行数，两者口径不同",
+            "箭头为可证源码调用点与字段类型边；经本类型直接字段转调的调用已归并到字段边，跨核心单元的方法引用见调用路径样本",
         ],
         "evidence": sorted(
             {node["anchor"] for node in nodes if node["anchor"]}

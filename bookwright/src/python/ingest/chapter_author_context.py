@@ -632,6 +632,16 @@ def _source_excerpts(packages: dict, demand: dict, limit: int = 16) -> list[dict
     return out
 
 
+def _depth_coverage_floor() -> float:
+    """Validation floor aligned with the book-quality mechanism-depth gate."""
+    try:
+        quality = _config.STYLE_POLICY.get("quality") or {}
+        value = float(quality.get("min_mechanism_depth_pct") or 0) / 100.0
+    except (AttributeError, TypeError, ValueError):
+        value = 0.0
+    return max(0.5, min(1.0, value)) if value > 0 else 0.5
+
+
 def _same_source_file(left: str, right: str) -> bool:
     left, right = _normalise_path(left), _normalise_path(right)
     if not left or not right:

@@ -80,6 +80,8 @@ def _render_internal_groups(groups: list[Mapping], width: int, total: int = 0) -
             group_lines = 0
         if group_lines > 0:
             details.append(f"文件 {group_lines:,} 行")
+        if group.get("platform_adapter"):
+            details.append("平台适配文件（按目标平台后缀区分）")
         relations = str(group.get("relations") or "")
         if relations:
             details.append(relations)
@@ -121,11 +123,13 @@ def _render_file_edges(
         arrow = f"──{count} 条路径──▶" if anchor else f"──{count}──▶"
         text = f"{indent}{source} {arrow} {target}"
         entry = str(edge.get("entry") or "")
-        sink = str(edge.get("sink") or "")
+        sink = str(edge.get("call") or edge.get("sink") or "")
         if entry and sink:
             text += f"；示例路径：{entry} → {sink}"
         if anchor:
             text += f"（示例坐标：{anchor}）"
+        if edge.get("platform"):
+            text += "（平台适配文件，非业务协作边）"
         wrapped = _wrap(text, width)
         if wrapped:
             lines.append(wrapped[0])
@@ -394,7 +398,13 @@ def _render_structure_edges(edges: list[dict], labels: Mapping[str, str], width:
     for position, edge in enumerate(flattened):
         branch = "  └─ " if position == len(flattened) - 1 else "  ├─ "
         _wrapped(lines, branch + _edge_text(edge, labels), width)
-    _wrapped(lines, "图例：字段＝字段类型边；方法调用＝可证调用点；方法引用＝调用协作者", width)
+    _wrapped(
+        lines,
+        "图例：字段＝字段类型边；方法调用＝可证调用点；方法引用＝调用协作者；"
+        "卡片中的 N 行为该类型/单元的实现行数（不含注释与空行），与术语表实现行同口径；"
+        "跨核心单元的方法引用（见调用路径样本）不在本图展开",
+        width,
+    )
     return lines
 
 

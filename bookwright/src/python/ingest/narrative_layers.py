@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import os
+import re
 from collections.abc import Mapping
 
 from ingest import chapter_model, source_model
@@ -15,6 +16,16 @@ MAX_FILE_COLLABORATIONS = 5
 MAX_FILE_BOXES = 6
 MAX_BOX_RELATIONS = 4
 _KIND_LABELS = {"type": "类型", "function": "函数", "const": "常量", "unknown": "单元"}
+_PLATFORM_FILE_RE = re.compile(
+    r"_(?:aix|android|darwin|dragonfly|freebsd|illumos|ios|linux|netbsd|openbsd|plan9|"
+    r"solaris|unix|windows|386|amd64|arm|arm64|loong64|mips|mips64|ppc64|ppc64le|"
+    r"riscv64|s390x|wasm)(?:\.[A-Za-z0-9]+)?$"
+)
+
+
+def _is_platform_file(label: object) -> bool:
+    """Whether a source file name is a per-platform build variant (e.g. `bolt_linux.go`)."""
+    return bool(_PLATFORM_FILE_RE.search(_file_label(label)))
 
 
 def _int(value: object, default: int = 0) -> int:
@@ -298,6 +309,7 @@ def _file_collaborations(info: Mapping, paths: list[dict] | None) -> list[dict]:
                 "sink": str(representative.get("sink") or ""),
                 "call": call,
                 "anchor": anchor,
+                "platform": _is_platform_file(source) or _is_platform_file(target),
             }
         )
     edges.sort(key=lambda edge: (-edge["count"], edge["from"], edge["to"]))
@@ -314,9 +326,9 @@ def _relation_side_rows(rows: list[tuple[int, str]]) -> list[str]:
 
 
 def _relation_side_entries(rows: list[tuple[int, str]]) -> list[str]:
-    """Box relation names only; path counts live in the cross-file list below."""
+    """Box relation lines carry the direction, target file and path count."""
     rows.sort(key=lambda item: (-item[0], item[1]))
-    shown = [text for _, text in rows[:MAX_BOX_RELATIONS]]
+    shown = [f"{text}（{count}）" for count, text in rows[:MAX_BOX_RELATIONS]]
     hidden = [text for _, text in rows[MAX_BOX_RELATIONS:]]
     if hidden:
         shown.append(f"另 {len(hidden)} 个文件（{'、'.join(hidden)}）")
@@ -444,6 +456,7 @@ def _layers_diagram(
             {
                 **group,
                 "relations": _file_relation_row(str(group.get("label") or ""), all_file_edges),
+                "platform_adapter": _is_platform_file(group.get("label")),
             }
             for group in groups
         ]
@@ -460,13 +473,15 @@ def _layers_diagram(
         caption = _tpl("diagram_layers_single_caption", "标注系统位置、协作方向与依赖边界")
         legend = [
             f"方框列出有跨文件协作的文件（按行数降序节选至多 {MAX_FILE_BOXES} 个）；"
-            f"框内“协作”只标文件与方向（每向至多列 {MAX_BOX_RELATIONS} 个，"
+            f"框内“协作”列文件、方向与路径条数（每向至多列 {MAX_BOX_RELATIONS} 个，"
             "其余标“另 N 个文件”）；方框行数为源码文件总行数，"
             "不等于图中核心类型卡片的单元实现行数",
             "方框下方按调用路径聚合跨文件协作（箭头由调用方指向被调方，数字为路径条数，"
-            "是跨文件调用路径聚合而非依赖边数，附示例路径与源码坐标；"
+            "来自包内静态调用路径索引的聚合计数，同一对文件按不同入口/调用点分别计数，"
+            "示例只给出一条代表路径，是跨文件调用路径聚合而非依赖边数，附示例路径与源码坐标；"
             "仅统计跨文件调用路径，不含同文件类型/字段边；同一对文件可因不同调用而双向均有路径，"
-            "不表示循环依赖）；包外箭头为项目内包依赖（数字为引用次数）",
+            "不表示循环依赖；文件名带 `_linux`、`_windows` 等平台后缀的文件只作平台适配落点，"
+            "不表示业务模块协作）；包外箭头为项目内包依赖（数字为引用次数）",
         ]
     elif single:
         title = _tpl("diagram_layers_single_title", "单包内部单元与依赖关系")

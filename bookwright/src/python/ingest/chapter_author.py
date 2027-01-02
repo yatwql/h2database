@@ -37,6 +37,7 @@ from ingest.chapter_author_context import (
     _collect_numbers,
     _collect_symbols,
     _coordinate_ownership_problems,
+    _depth_coverage_floor,
     _evidence_for,
     _file_lines_map,
     _int,
@@ -63,7 +64,7 @@ from ingest.chapter_author_prose import (
     _tradeoff_shape_problems,
 )
 from ingest.chapter_author_render import render_chapter_draft, render_hybrid_chapter
-from lib import _errors, _fsutil, _llm_contract, _mdutil, _prose_rules
+from lib import _errors, _fsutil, _llm_contract, _mdutil, _prose_rules, write_checks
 
 OUTLINE_MIN = 2
 PARAGRAPH_MAX = 1200
@@ -586,6 +587,14 @@ def _check_mechanism_evidence(draft: dict, context: dict) -> list[str]:
         missing = [name for name in core if not mentioned(name)]
         if len(missing) > len(core) * (1.0 - depth_floor) + 1e-9:
             problems.append("core methods not explained in prose: " + ", ".join(missing))
+        elif not draft.get("deterministic"):
+            details = write_checks.mechanism_depth_details(prose, core)
+            covered = len(details["covered"])
+            if covered / max(1, len(core)) < depth_floor - 1e-9:
+                problems.append(
+                    f"core mechanism depth coverage {covered}/{len(core)} below {depth_floor:.0%}: "
+                    + ", ".join(details["missing"])
+                )
     helpers = _prompt_helper_methods(context)
     if helpers:
         missing = [name for name in helpers if not mentioned(name)]
@@ -850,7 +859,7 @@ def _context_constraints(
         "questions": {"min_items": 1},
         "mechanism_demand": demand,
         "min_entry_coverage": 0.5,
-        "min_depth_coverage": 0.5,
+        "min_depth_coverage": _depth_coverage_floor(),
         "excerpt_ranges": excerpt_ranges,
     }
 
