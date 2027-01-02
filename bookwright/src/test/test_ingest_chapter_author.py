@@ -386,6 +386,15 @@ class ChapterAuthorContextTest(unittest.TestCase):
             "Engine.orphan 位于 `org/example/core/Job.java:4`。", ctx, state
         )
         self.assertFalse(any("belongs to" in item for item in missing_range), missing_range)
+        cross_sentence = self.mod._text_problems(
+            "Engine.start 调用 Engine.run。失败返回在 `org/example/core/Engine.java:22`。",
+            ctx,
+            state,
+        )
+        self.assertIn(
+            "source coordinate org/example/core/Engine.java:22 belongs to run, not start",
+            cross_sentence,
+        )
 
         draft = copy.deepcopy(ctx["fallback_draft"])
         draft.pop("deterministic", None)
@@ -414,7 +423,9 @@ class ChapterAuthorContextTest(unittest.TestCase):
         call_flow = render._figure_lead(1, 3, "主路径图")
         self.assertIn("入口拦截", call_flow)
         self.assertIn("失败分支与非失败条件分支", call_flow)
-        self.assertIn("步骤注记为实参求值，不计入主干步序", call_flow)
+        self.assertIn("步骤注记是所属步骤的实参求值，不是独立主干步骤", call_flow)
+        self.assertIn("求值可能的副作用计入所属步骤", call_flow)
+        self.assertNotIn("只读且无副作用", call_flow)
 
     def test_repeated_sentence_across_summary_tradeoffs_questions_is_rejected(self):
         ctx = self.mod.build_chapter_context("ch1-test.md")
@@ -425,6 +436,111 @@ class ChapterAuthorContextTest(unittest.TestCase):
         draft["questions"][0]["answer"] = sentence
         problems = self.mod.validate_chapter_draft(draft, ctx)
         self.assertTrue(any("repeated sentence across sections" in p for p in problems), problems)
+
+    def test_exercise_repeating_body_coordinates_is_rejected(self):
+        ctx = self.mod.build_chapter_context("ch1-test.md")
+        draft = copy.deepcopy(ctx["fallback_draft"])
+        draft.pop("deterministic", None)
+        coords = (
+            "`org/example/core/Engine.java:8`、`org/example/core/Engine.java:20`、"
+            "`org/example/core/Engine.java:22`"
+        )
+        draft["paragraphs"][0]["text"] = (
+            "Engine.start 在 " + coords + " 依次触发分配、失败断言与返回检查，形成可核验的主线。"
+        )
+        draft["exercises"] = [
+            {
+                "prompt": "对照 " + coords + " 说明主线。",
+                "hint": "仍是这组坐标。",
+                "review": "复核 " + coords + "。",
+            }
+        ]
+        problems = self.mod.validate_chapter_draft(draft, ctx)
+        self.assertTrue(
+            any("repeats coordinates already listed in body" in item for item in problems),
+            problems,
+        )
+
+    def test_source_excerpts_include_same_file_callee_helper(self):
+        from unittest import mock
+
+        from ingest import chapter_author_context
+
+        packages = {
+            "demo": {
+                "key_classes": [
+                    {
+                        "name": "Engine",
+                        "rel": "org/example/core/Engine.java",
+                        "api_lines": {"start": 8, "helper": 12},
+                        "method_lines": {"start": 8, "helper": 12},
+                    }
+                ],
+                "api_surface": [
+                    {
+                        "api": "start",
+                        "rel": "org/example/core/Engine.java",
+                        "line": 8,
+                    }
+                ],
+            }
+        }
+        blocks = {
+            ("org/example/core/Engine.java", 8): (
+                "```java\n// org/example/core/Engine.java:8-10\nvoid start() { helper(); }\n```"
+            ),
+            ("org/example/core/Engine.java", 12): (
+                "```java\n// org/example/core/Engine.java:12-16\nvoid helper() { run(); }\n```"
+            ),
+        }
+        with mock.patch.object(
+            chapter_author_context._excerpt,
+            "complete_block",
+            side_effect=lambda rel, line: blocks.get((rel, line), ""),
+        ):
+            excerpts = chapter_author_context._source_excerpts(
+                packages, {"entries": ["Engine.start"], "core_methods": ["start"]}, limit=4
+            )
+        self.assertEqual([row["method"] for row in excerpts], ["start", "helper"])
+
+    def test_repeated_long_sentence_across_two_paragraphs_is_rejected(self):
+        ctx = self.mod.build_chapter_context("ch1-test.md")
+        draft = copy.deepcopy(ctx["fallback_draft"])
+        draft.pop("deterministic", None)
+        sentence = "init 在构造事务时先复制一份元数据，再复制根桶，只有可写时才建立 pages 映射。"
+        for row in draft.get("paragraphs") or []:
+            if isinstance(row, dict):
+                row["text"] = sentence + row["text"]
+        problems = self.mod.validate_chapter_draft(draft, ctx)
+        self.assertTrue(
+            any("repeated sentence across paragraphs" in item for item in problems), problems
+        )
+
+    def test_question_and_tradeoff_repeating_body_coordinates_are_rejected(self):
+        ctx = self.mod.build_chapter_context("ch1-test.md")
+        draft = copy.deepcopy(ctx["fallback_draft"])
+        draft.pop("deterministic", None)
+        coords = (
+            "`org/example/core/Engine.java:8`、`org/example/core/Engine.java:20`、"
+            "`org/example/core/Engine.java:22`"
+        )
+        draft["paragraphs"][0]["text"] = (
+            "Engine.start 在 " + coords + " 依次触发分配、失败断言与返回检查，形成可核验的主线。"
+        )
+        draft["questions"] = [
+            {"question": "回顾 " + coords, "answer": "仍是这组坐标。", "fact_refs": []}
+        ]
+        draft["tradeoffs"] = [
+            {
+                "constraint": "取舍 " + coords,
+                "choice": "保持顺序。",
+                "cost": "代价可控。",
+                "fact_refs": [],
+            }
+        ]
+        problems = self.mod.validate_chapter_draft(draft, ctx)
+        self.assertTrue(any(p.startswith("question 1 repeats coordinates") for p in problems))
+        self.assertTrue(any(p.startswith("tradeoff 1 repeats coordinates") for p in problems))
 
     def test_repeated_sentence_across_exercises_is_rejected(self):
         ctx = self.mod.build_chapter_context("ch1-test.md")

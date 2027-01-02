@@ -758,7 +758,8 @@ class MultiFileLayersTest(unittest.TestCase):
             if row["kind"] == "layers"
         )
         self.assertFalse(layers["single_file"])
-        self.assertEqual(len(layers["internal_groups"]), len(file_lines))
+        self.assertEqual(len(layers["internal_groups"]), len(file_lines) - 1)
+        self.assertNotIn("errors.go", {group["label"] for group in layers["internal_groups"]})
         self.assertEqual(len(layers["file_edges"]), 5)
         self.assertEqual(layers["file_edge_total"], 6)
         self.assertEqual(
@@ -775,21 +776,22 @@ class MultiFileLayersTest(unittest.TestCase):
             (fig.title, fig.caption), ("系统地图与协作边界", "标注系统位置、协作方向与依赖边界")
         )
         self.assertNotIn("核心类型（tx.go", text)
-        self.assertIn("源码文件方框（节选依据：按行数降序取前 6 个）：", text)
+        self.assertIn("源码文件方框（按行数降序节选 6 个）：", text)
         self.assertIn("另 2 个文件未列出（共 8 个文件）", text)
         groups = {group["label"]: group for group in layers["internal_groups"]}
         self.assertEqual(
             groups["tx.go"]["relations"],
-            "协作：→ freelist.go×3、→ bucket.go×2、→ db.go×2、← db.go×1、"
-            "另 1 条（→ bolt_linux.go×1）",
+            "协作：出向 → freelist.go×3、→ bucket.go×2、→ db.go×2、→ bolt_linux.go×1；"
+            "入向 ← db.go×1",
         )
-        self.assertEqual(groups["freelist.go"]["relations"], "协作：← tx.go×3")
-        self.assertIn("另 1 条（→", text)
-        self.assertIn("bolt_linux.go×1）", text)
+        self.assertEqual(groups["freelist.go"]["relations"], "协作：入向 ← tx.go×3")
+        self.assertNotIn("另 1 条", text)
         self.assertIn(groups["freelist.go"]["relations"], text)
-        self.assertIn("每框至多列 4 条", text)
+        self.assertIn("每向至多列 4", text)
         self.assertIn("tx.go ──3 条路径──▶ freelist.go", text)
-        self.assertIn("另 1 条跨文件协作未列出（共 6 条）", text)
+        self.assertIn("另 1 组跨文件协作未列出（共 6 组）", text)
+        self.assertIn("tx.go → bolt_linux.go", text)
+        self.assertIn("仅统计跨文件调用路径，不含同文件类型/字段边", text)
         self.assertLessEqual(
             max(sum(2 if ord(c) > 0x2E7F else 1 for c in line) for line in fig.ascii), 90
         )
@@ -827,7 +829,17 @@ class MultiFileLayersTest(unittest.TestCase):
         text = "\n".join(narrative_figures.architecture_figure({"core": info}, width=90).ascii)
         self.assertNotIn("核心类型（engine.go", text)
         self.assertIn("另 1 个文件未列出（共 2 个文件）", text)
-        self.assertIn("协作：未记录跨文件路径", text)
+        self.assertNotIn("本章未展开其跨文件协作", text)
+
+    def test_relation_row_splits_directions_and_counts_hidden_files(self):
+        module = importlib.import_module("ingest.narrative_layers")
+        edges = [{"from": "tx.go", "to": f"f{index}.go", "count": 10 - index} for index in range(5)]
+        edges.append({"from": "db.go", "to": "tx.go", "count": 2})
+        row = module._file_relation_row("tx.go", edges)
+        self.assertTrue(row.startswith("协作：出向 "))
+        self.assertIn("；入向 ← db.go×2", row)
+        self.assertIn("另 1 个文件（→ f4.go×6）", row)
+        self.assertNotIn("另 1 条", row)
 
 
 class EntryBehaviorCountTest(unittest.TestCase):
@@ -1011,6 +1023,76 @@ class FlowBranchStepTest(unittest.TestCase):
         self.assertIn("tx.sync", failure_part)
         self.assertIn("tx.special", condition_part)
         self.assertNotIn("tx.special", failure_part)
+
+    def test_flow_failure_inside_conditional_call_names_that_condition_branch(self):
+        item = {
+            "entry": "Commit",
+            "entry_anchor": "tx.go:144",
+            "path_count": 1,
+            "chains": [],
+            "entry_body": (
+                "func (tx *Tx) Commit() error {\n"
+                "  tx.db.freelist.write(nil)\n"
+                "  if tx.meta.pgid > opgid {\n"
+                "    if err := tx.db.grow(1); err != nil {\n"
+                "      tx.rollback()\n"
+                "      return err\n"
+                "    }\n"
+                "  }\n"
+                "  tx.write()\n"
+                "}\n"
+            ),
+        }
+        diagram = narrative_plan._flow_diagram(item)
+        assert diagram is not None
+        branches = [node for node in diagram["nodes"] if node["kind"] == "conditional"]
+        grow = next(node for node in branches if node["label"] == "tx.db.grow")
+        rollback = next(node for node in branches if node["label"] == "tx.rollback")
+        self.assertEqual(grow["category"], "condition-branch")
+        self.assertEqual(rollback["category"], "failure-branch")
+        self.assertIn("对应主干条件分支 `tx.db.grow`", rollback["detail"])
+        self.assertNotIn("对应主干第", rollback["detail"])
+        self.assertNotIn("main_step", rollback)
+
+    def test_flow_panic_exit_is_counted_apart_from_rollback_failure_branches(self):
+        item = {
+            "entry": "Commit",
+            "entry_anchor": "tx.go:144",
+            "path_count": 1,
+            "chains": [],
+            "entry_body": (
+                "func (tx *Tx) Commit() error {\n"
+                "  tx.write()\n"
+                "  if err := tx.check(); err != nil {\n"
+                "    tx.rollback()\n"
+                "    return err\n"
+                "  }\n"
+                "  if len(errs) > 0 {\n"
+                '    panic("check fail")\n'
+                "  }\n"
+                "}\n"
+            ),
+        }
+        diagram = narrative_plan._flow_diagram(item)
+        assert diagram is not None
+        branches = [node for node in diagram["nodes"] if node["kind"] == "conditional"]
+        panic = next(node for node in branches if node["category"] == "panic-branch")
+        self.assertEqual(panic["label"], "len(errs) > 0")
+        self.assertEqual(diagram["branch_counts"].get("panic-branch"), 1)
+        fig = narrative_figures._render_flow(diagram, 160)
+        text = "\n".join(fig.ascii)
+        self.assertIn("主干 panic 出口（不进入主干）", text)
+        failure_part, panic_part = text.split("主干 panic 出口（不进入主干）", 1)
+        self.assertIn("主干失败分支（不进入主干）", failure_part)
+        self.assertIn("len(errs) > 0", panic_part)
+
+    def test_evidence_row_lists_all_five_coordinates_without_misleading_suffix(self):
+        anchors = [f"tx.go:{line}" for line in (144, 156, 176, 190, 221)]
+        lines = narrative_figures._evidence_row({"evidence": anchors}, 200)
+        text = "\n".join(lines)
+        for anchor in anchors:
+            self.assertIn(anchor, text)
+        self.assertNotIn("等 5 处", text)
 
 
 if __name__ == "__main__":

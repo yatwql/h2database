@@ -169,7 +169,9 @@ class ChapterModelTest(unittest.TestCase):
         group = model["files"][0]
         self.assertEqual(group["label"], "tx.go")
         self.assertEqual(group["public_entries"], 3)
-        self.assertIn("单元合计公开入口 3 个", group["summary"])
+        self.assertIn("2 个公开单元（Tx 2、TxStats 1）+ 1 个包内类型 txid", group["summary"])
+        self.assertIn("文件 100 行", group["summary"])
+        self.assertIn("公开入口合计 3 个", group["summary"])
         self.assertEqual(
             [(item["name"], item["public_entries"]) for item in group["items"]],
             [("Tx", 2), ("TxStats", 1), ("txid", 0)],
@@ -184,7 +186,8 @@ class ChapterModelTest(unittest.TestCase):
         const_group = next(row for row in model["files"] if row["label"] == "Const00.java")
         self.assertEqual(const_group["items"][0]["public_entries"], 1)
         self.assertEqual(const_group["public_entries"], 1)
-        self.assertIn("单元合计公开入口 1 个", const_group["summary"])
+        self.assertIn("公开入口合计 1 个", const_group["summary"])
+        self.assertIn("文件 ", const_group["summary"])
         self.assertIn("1 公开入口", const_group["items"][0]["detail"])
         self.assertEqual(model["counts"]["public_entries"], 3)
         self.assertEqual(sum(row["public_entries"] for row in model["files"]), 3)

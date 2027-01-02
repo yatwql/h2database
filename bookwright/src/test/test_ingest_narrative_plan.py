@@ -903,10 +903,15 @@ class NarrativeFiguresTest(unittest.TestCase):
             [node["label"] for node in diagram["nodes"] if node["kind"] == "main"],
             ["tx.db.freelist.free"],
         )
-        fig = narrative_figures._render_flow(diagram, 90)
+        fig = narrative_figures._render_flow(diagram, 200)
         text = "\n".join(fig.ascii)
-        self.assertIn("步骤注记：实参求值 tx.db.page", text)
-        self.assertIn("（实参求值，不计入主干步骤）", text)
+        self.assertIn("步骤注记：实参求值 tx.db.page(tx.meta.freelist)", text)
+        self.assertIn("tx.db.freelist.free", text)
+        self.assertIn("非独立主干步骤", text)
+        self.assertIn("副作用计入所属步骤", text)
+        self.assertNotIn("只读无副作用", text)
+        self.assertNotIn("求值先于被调方法执行", text)
+        self.assertNotIn("（实参求值，不计入主干步骤）", text)
         self.assertNotIn("▼ [实参求值]", text)
         self.assertEqual(fig.stats["steps"], 1)
         loop_nodes = [node["label"] for node in diagram["nodes"] if node["kind"] == "loop"]

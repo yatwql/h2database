@@ -74,6 +74,37 @@ class ChapterDigestTest(unittest.TestCase):
         self.assertEqual(progress["stall_streak"], 2)
         self.assertEqual(progress["last_iteration"], 4)
 
+    def test_progress_counts_dimension_gain_and_focus_dimensions(self):
+        base_dims = {
+            "architecture": 4.0,
+            "coverage": 4.0,
+            "diagrams": 2.0,
+            "traceability": 4.0,
+            "depth": 4.0,
+            "readability": 4.0,
+            "boilerplate": 3.0,
+        }
+        better_dims = dict(base_dims, diagrams=3.0)
+        progress = chapter_digest.update_progress({}, 1, {"mean": 75.0, "dimension_min": base_dims})
+        self.assertEqual(
+            chapter_digest.weak_dimensions({"dimension_min": base_dims}),
+            ["diagrams", "boilerplate", "architecture"],
+        )
+        progress = chapter_digest.update_progress(
+            progress, 2, {"mean": 74.8, "dimension_min": better_dims}
+        )
+        self.assertEqual(progress["stall_streak"], 0)
+        self.assertEqual(progress["best_score"], 75.0)
+        self.assertEqual(progress["best_dimensions"]["diagrams"], 3.0)
+        self.assertEqual(
+            chapter_digest.weak_dimensions({"dimension_min": better_dims}),
+            ["boilerplate", "diagrams", "architecture"],
+        )
+        progress = chapter_digest.update_progress(
+            progress, 3, {"mean": 74.8, "dimension_min": better_dims}
+        )
+        self.assertEqual(progress["stall_streak"], 1)
+
     def test_write_digest_classifies_defects_and_names_best_sample(self):
         defects = [
             {
@@ -109,6 +140,7 @@ class ChapterDigestTest(unittest.TestCase):
         self.assertTrue(os.path.isfile(paths["markdown"]))
         payload = json.load(open(paths["json"], encoding="utf-8"))
         self.assertEqual(payload["best"]["iteration"], 1)
+        self.assertIn("focus_dimensions", payload)
         surfaces = {row["dimension"]: row["surface"] for row in payload["defects"]}
         self.assertEqual(surfaces, {"diagrams": "pipeline", "depth": "llm"})
         self.assertIn("--stall-patience", payload["agent_entry"]["resume_command"])

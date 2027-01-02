@@ -121,6 +121,21 @@ class ChapterPacketTest(Base):
         self.assertEqual(code, 0, out)
         self.assertNotIn("围栏 ch2:2-1", out)
 
+    def test_packet_expands_cited_line_to_complete_enclosing_method(self):
+        lines = [f"// line {number}" for number in range(1, 17)]
+        lines[0] = "public class MVStore {"
+        lines[1] = "  void bump() {"
+        lines[8] = "    int a = 1;"
+        lines[9] = "    // SENTINEL_SOURCE_LINE_10"
+        lines[12] = "    return;"
+        lines[14] = "  }"
+        lines[15] = "}"
+        self.write("source/MVStore.java", "\n".join(lines) + "\n")
+        code, out = self.packet()
+        self.assertEqual(code, 0, out)
+        self.assertIn("SENTINEL_SOURCE_LINE_10", out)
+        self.assertIn("int a = 1;", out)
+        self.assertIn("return;", out)
     def test_unknown_chapter_is_rejected_with_exit_two(self):
         code, out = self.run_script("audit/review_packet.py", "--chapter", "ch-missing.md")
         self.assertEqual(code, 2)
