@@ -82,6 +82,7 @@ bookwright/scripts/run-chapter-loop.sh \
 - 脚本在 `--out/work/books/` 的隔离副本里写作与验证，不改 `books/` 正式手稿；每轮产物落 `--out/iter-NN/`（结构化草稿、候选章、门禁日志、评审包、两名独立评审与分数）。
 - 进度看 `--out/status.json`（阶段、迭代序号、累计费用），通过时生成 `--out/PASSED` 并把最终章与评分复制到 `--out/final/`；未过则把评审/门禁缺陷写回反馈后重试。
 - 长跑用 `nohup`/tmux 或交给后台，不要占着当前终端；重复执行同一条命令会续跑现有批次。通过后仍需按正常流程把候选章合入手稿并跑 `check.sh` / `make.py check`，批次脚本不代替交付验收。
+- 需要 agent 在停滞时自动介入修复并重启时，可用 `bookwright/scripts/run-chapter-supervisor.sh --book ... --chapter <章文件> --out data/tmp/<批次> --max-cycles 5`：循环退出 `stalled-score` 后读取 `defect_digest` 调用 `pi -p` 调查改代码/提示，成功后再启动下一轮。
 
 ## 4. 交付一版
 

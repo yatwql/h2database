@@ -94,8 +94,8 @@
 ```bash
 cd /lzcapp/document/codebase/h2db/bookwright
 # 无人值守循环（推荐；状态与产物落 data/tmp/<批次>，可断点续跑）
-scripts/run-chapter-loop.sh --book books/boltdb-source-code-analysis \
-  --chapter ch-3-bolt-tx.md --out data/tmp/<批次>
+scripts/run-chapter-supervisor.sh --book books/boltdb-source-code-analysis \
+  --chapter ch-3-bolt-tx.md --out data/tmp/<批次> --max-cycles 5
 
 TAG=plan160-$(date +%m%d-%H%M)
 DEST=data/tmp/$TAG/books
@@ -117,7 +117,7 @@ BOOK_ROOT="$PWD/$DEST/boltdb-source-code-analysis" \
 ```
 
 - 隔离副本、评审包、修复记录均落 `data/tmp/`；正式 `books/` 只由预算闸门与最终构建写入。
-- 循环批次默认带 `--stall-patience`（连续无最佳分提升即停）；停止后写 `defect_digest.json/md`，agent 按 `surface`（pipeline/llm/mixed）分流修代码与提示，再从最佳样稿续跑；禁止无提升盲跑。
+- 循环批次默认带 `--stall-patience`（连续无最佳分提升即停）；停止后写 `defect_digest.json/md`，`run-chapter-supervisor.sh` 调用 `pi -p` 读摘要，按 `surface`（pipeline/llm/mixed）分流修代码与提示，再从最佳样稿续跑；禁止无提升盲跑。
 - 最多 5 个并发任务只用于互不重叠的独立修复子任务或独立章节批次；同一 `--out` 只开一个进程。
 - 每轮只改一类变量，保留同快照 A/B 与回滚点；失败回滚 `before-manuscript`。
 - 付费命令沿用 `plan-154` 的预算/账本/保留书级配置约束；长命令走 `scripts/run-long.sh`。

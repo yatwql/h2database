@@ -194,7 +194,7 @@
 
 **前置**：`plan-156`/`plan-157`/`plan-158`/`plan-159` 骨架可用；`rf-531` 已修复；书级配置/评审包/回滚流程可用；预算闸门按 `plan-149`。
 
-**运行方式**：按 `docs/plan/hybrid-authoring/plan.md` §7 先人工抽检缺陷并按 LLM 可修/管线必修分流，管线缺陷直接改渲染器与契约，LLM 缺陷进提示与校验；再用 `scripts/run-chapter-loop.sh` 在 `data/tmp/` 隔离副本运行，连续无最佳分提升时由 `--stall-patience` 自动停机并产出 `defect_digest.json/md`，agent 按摘要并行修代码/提示后从最佳样稿续跑；单章 ≥80 后扩全章，全章预检 ≥80 后才运行付费 `book_benchmark --rebuild --generate llm`；长命令走 `scripts/run-long.sh` 或后台，单批单变量、按域提交。
+**运行方式**：按 `docs/plan/hybrid-authoring/plan.md` §7 先人工抽检缺陷并按 LLM 可修/管线必修分流，管线缺陷直接改渲染器与契约，LLM 缺陷进提示与校验；再用 `scripts/run-chapter-supervisor.sh`（或 `scripts/run-chapter-loop.sh`）在 `data/tmp/` 隔离副本运行，连续无最佳分提升时由 `--stall-patience` 自动停机并产出 `defect_digest.json/md`，监督脚本调用 `pi -p` 按摘要并行修代码/提示后从最佳样稿续跑；单章 ≥80 后扩全章，全章预检 ≥80 后才运行付费 `book_benchmark --rebuild --generate llm`；长命令走 `scripts/run-long.sh` 或后台，单批单变量、按域提交。
 
 **事实位**：`docs/plan/hybrid-authoring/`、`src/python/ingest/`、`src/python/audit/`、`src/python/core/book_benchmark.py`、`data/config/`、`data/templates/`。
 

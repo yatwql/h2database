@@ -41,6 +41,7 @@
 | `scripts/check-realtree.sh` / `.ps1` | 封装 | 真实树 digest 快照：首次记录归一化 inventory 与哈希，之后比对并列出字段级差异（`--book` / `--root` / `--snapshot` / `--update`） |
 | `scripts/run-long.sh` | 封装 | 长命令后台化：`start` / `status` / `stop` |
 | `scripts/run-chapter-loop.sh` | 封装 | 无人值守章节批次：隔离副本里循环写作→门禁→评审包→双盲评→修订，`--out` 落状态与产物，可断点续跑 |
+| `scripts/run-chapter-supervisor.sh` | 封装 | agent-in-the-loop 章节监督：循环停滞→缺陷摘要→`pi -p` 调查修复→重启下一轮，`--max-cycles` 限制修复轮数 |
 | `scripts/release.sh` | 封装 | 发布：`status` / `gate` / `publish` / `manifest` |
 | `scripts/install-hooks.sh` | 封装 | 把 `core.hooksPath` 指到 `.githooks/`（pre-commit=P0，pre-push=P1） |
 | `src/python/check_runner.py` | 编排 | 档位编排器，本地与 CI 共用；日记与 JSON 摘要 |
@@ -115,6 +116,7 @@
 | `check-churn.sh` / `.ps1` | 列出被格式化器改过、没有人做过决定的文件，用于提交前复原：空白差异，以及 `.py` 两版语法树逐字相等（引号归一化也算） |
 | `check-content-edit.sh` / `.ps1` | 改手稿后提交前的四问：事实没丢、术语定义没被拆走、图与引用一致、没有新增无据断言 |
 | `run-long.sh` / `.ps1` | 长命令后台化：`start <标签> -- <命令>` 起一个带日志与 pid 的步骤，`status` 读结论、`stop` 停进程组 |
+| `run-chapter-supervisor.sh` | agent-in-the-loop 监督：`--book <目录> --chapter <章文件> --out <批次目录> [--max-cycles 5] [--stall-patience 5] [--agent-command 'pi']`；循环返回 `stalled-score`(5) 后调用 `pi -p` 读 `defect_digest.json/md` 并按 pipeline/llm/mixed 改代码/提示，运行定向测试后自动重启循环；状态写 `<out>/supervisor_status.json`、agent 日志写 `<out>/agent-cycle-N.log` |
 | `run-chapter-loop.sh` | 无人值守章节批次：`--book <目录> --chapter <章文件> --out <批次目录> [--max-iterations N] [--max-cost CN] [--max-calls N] [--stall-patience N]`；每轮隔离副本作者→一致性/质量门禁→单章评审包→2 名独立盲评→反馈修订，状态写 `<out>/status.json`、通过写 `<out>/PASSED`，重复运行从下一轮续跑；连续 `--stall-patience`（默认 5，0=关闭）轮无最佳分提升时写 `defect_digest.json/md` 并以 `stalled-score` 停机等 agent 介入；不含预算/调用上限时默认不限；建议用 `nohup`/tmux 脱离对话运行 |
 | `check.sh` / `check.ps1` | 唯一档位入口：`p0`、`p1`、`p2`（或 `fast`、`full`、`release`）与 `docs`、`manuscript`、`config`、`tests`、`code`、`quick`，其余参数透传 |
 | `release.sh` / `.ps1` | 发布流程：`status` / `gate`（P2）/ `publish --title`（P2 + 写发布清单）/ `manifest` |

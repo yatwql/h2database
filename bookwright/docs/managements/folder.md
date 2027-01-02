@@ -28,7 +28,7 @@ bookwright/                      # 工具链树：通用代码 + 树共享配置
     snapshots/                   # 只读历史快照（入库）：<书 slug>/<日期>-<标签>/{manifest.json,manuscript/}
     archive/                     # 手稿与 dist 产物的滚动副本（自动、保留窗口取配置、gitignored）
     tmp/                         # 树级（工具链）临时目录：不针对某本书的脚本与临时文件（gitignored）
-  scripts/                       # 薄封装：bookctl、launch、check、check-book、check-content-edit、check-churn、check-realtree、new-book、bootstrap、run-long、run-chapter-loop、install-hooks、release、python、_python（除 python 外均有 .ps1 孪生）
+  scripts/                       # 薄封装：bookctl、launch、check、check-book、check-content-edit、check-churn、check-realtree、new-book、bootstrap、run-long、run-chapter-loop、run-chapter-supervisor、install-hooks、release、python、_python（除 python 外均有 .ps1 孪生）
   src/python/                    # 工具链：lib/ core/ ingest/ manuscript/ audit/ render/ app/ + make.py（单入口）、check_runner.py（档位编排）、release.py
   src/test/                      # unittest 测试套件（单元 + 集成 + 真实书稿回归）
   docs/                          # 文档树（本书 book.toml [paths].docs 指向这里）
@@ -186,6 +186,7 @@ bookwright/docs/managements/        # 管理文档；总索引在 bookwright/REA
 | `author_chapter.py` | 结构化章节作者工作流：从章节事实上下文组装提示词，多轮起草/校验修复并保留确定性回退；产物只落 `--out`，不改正式手稿。 |
 | `chapter_loop.py` | 无人值守章节批次：隔离副本作者→门禁→评审包→双盲评→反馈修订循环，状态/预算/断点落 `--out`，连续无提升自动停机并产出缺陷摘要。 |
 | `chapter_digest.py` | 章节循环停滞进度与缺陷摘要：记录最佳分/连续无提升次数，按 pipeline/llm/mixed 分类缺陷并写 `defect_digest.json/md` 供 agent 介入。 |
+| `chapter_supervisor.py` | agent-in-the-loop 章节监督：运行循环→停滞读摘要→调用 `pi -p` 调查修复→重启下一轮，状态写 `supervisor_status.json`。 |
 | `commit_domain.py` | 一次提交只落在一个域里：跨域即拒绝并点名两侧的文件。 |
 | `docs_archive.py` | Move finished material into ``docs/archive``: while it finishes, or whole. |
 | `draft_paragraph.py` | Draft one paragraph with the model and leave it as a proposal — never as manuscript. |
