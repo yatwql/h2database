@@ -9,6 +9,8 @@
 
 ## [0.10-dev]
 
+- **plan-160 监督循环按维度优先修补**：章节进度判定在均值之外纳入各维最小分之和，均值不降而维度改善同样计为提升并重置停滞计数；`defect_digest.json/md` 输出 `focus_dimensions`（最弱三个维度）与 `best_dimensions`，监督 agent 提示改为先修最弱维度再追均值。
+- **plan-160 监督第四轮管线与契约修复**：实参注记改为“非独立主干步骤、副作用计入所属步骤”并标包内类型；子系统地图列完整协作明细与省略边；章节计划区分失败/panic/条件分支并关联主干条件；单元摘要改为“公开单元 + 包内类型 + 文件行数”口径；章节作者上下文补同文件辅助方法摘录与坐标归属校验，提示契约增加辅助方法交互、统计口径、字段名与 nil 断言约束。
 - **监督首轮管线修复**：主路径分支细分为入口拦截/主干失败/主干条件三类，协作行截断时列出剩余边名称与计数，图注只描述图中实际出现的边并补坐标防重复，章节作者增加坐标归属校验与提示约束。
 - **长跑编排迁入 `ops/` 层**：`run_long.py`、`chapter_loop.py`、`chapter_digest.py`、`chapter_supervisor.py` 从 `core/` 迁到 `src/python/ops/`，`core/` 只保留书领域动作；`scripts/*` 薄封装指向新路径，架构层矩阵新增 `ops → {lib,core}`。
 - **章节监督 agent-in-the-loop**：新增 `core/chapter_supervisor.py` 与 `scripts/run-chapter-supervisor.sh`：循环 `stalled-score` 后读 `defect_digest`，调用 `pi -p` 按 pipeline/llm/mixed 调查修代码或提示，跑定向测试后再重启下一轮，`--max-cycles` 限制自动修复次数。

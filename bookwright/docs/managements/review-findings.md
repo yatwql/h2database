@@ -45,7 +45,7 @@
 | `src/python/manuscript/diagram_assets.py` 900 行 | 围栏定位/锚回与 SVG/ascii 两种装配形态耦合；可把写 asset 的两种形态拆出 |
 | `src/python/ingest/chapter_body.py` 853 行 | 尾部小节/模块版图已拆至 `chapter_body_tail.py`/`chapter_map.py`；可继续拆表格式小节包装 |
 | `src/python/audit/style.py` 609 行 | 句式规则与行扫描/围栏判定分散在 `lib/_mdutil`；可按规则族拆分 |
-| `src/python/audit/review_packet.py` 674 行 | 单章评审包与通用门禁复核包共用；可将单章收集与渲染拆出 |
+| `src/python/audit/review_packet.py` 725 行 | 单章评审包与通用门禁复核包共用；可将单章收集与渲染拆出 |
 | `src/python/lib/_config.py` 920 行 | `Config` 本体与书目发现/策略加载（`lib/_config_load.py`）可继续分拆 |
 
 ## 已修复
