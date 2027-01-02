@@ -325,11 +325,14 @@ def _relation_side_rows(rows: list[tuple[int, str]]) -> list[str]:
     return shown
 
 
-def _relation_side_entries(rows: list[tuple[int, str]]) -> list[str]:
+def _relation_side_entries(rows: list[tuple[int, str, bool]]) -> list[str]:
     """Box relation lines carry the direction, target file and path count."""
     rows.sort(key=lambda item: (-item[0], item[1]))
-    shown = [f"{text}（{count}）" for count, text in rows[:MAX_BOX_RELATIONS]]
-    hidden = [text for _, text in rows[MAX_BOX_RELATIONS:]]
+    shown = [
+        f"{text}（{count}{'，平台适配，非业务协作' if platform else ''}）"
+        for count, text, platform in rows[:MAX_BOX_RELATIONS]
+    ]
+    hidden = [text for _, text, _platform in rows[MAX_BOX_RELATIONS:]]
     if hidden:
         shown.append(f"另 {len(hidden)} 个文件（{'、'.join(hidden)}）")
     return shown
@@ -339,16 +342,17 @@ def _file_relation_row(label: str, edges: list[dict]) -> str:
     """In-box collaboration summary for one file, split into outbound and inbound."""
     if not label:
         return ""
-    outbound: list[tuple[int, str]] = []
-    inbound: list[tuple[int, str]] = []
+    outbound: list[tuple[int, str, bool]] = []
+    inbound: list[tuple[int, str, bool]] = []
     for edge in edges:
         count = _int(edge.get("count"))
         source = str(edge.get("from") or "")
         target = str(edge.get("to") or "")
+        platform = bool(edge.get("platform"))
         if source == label and target:
-            outbound.append((count, f"→ {target}"))
+            outbound.append((count, f"→ {target}", platform))
         elif target == label and source:
-            inbound.append((count, f"← {source}"))
+            inbound.append((count, f"← {source}", platform))
     if not outbound and not inbound:
         return ""
     parts: list[str] = []

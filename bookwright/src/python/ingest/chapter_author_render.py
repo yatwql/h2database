@@ -244,6 +244,34 @@ def _api_table(context: dict) -> list[str]:
     return _md_table(["单元", "公开入口", "坐标"], [row[:3] for row in rows])
 
 
+def _behavior_lines(context: dict) -> list[str]:
+    """Deterministic behavior/boundary coverage for non-core public entries."""
+    from ingest import design_behavior
+
+    packages = context.get("packages") or {}
+    paragraphs: list[str] = []
+    for info in packages.values() if isinstance(packages, dict) else []:
+        if not isinstance(info, dict):
+            continue
+        for unit in info.get("key_classes") or info.get("classes") or []:
+            if not isinstance(unit, dict):
+                continue
+            if len(unit.get("api") or []) <= 1:
+                continue
+            try:
+                text = design_behavior.entry_behavior_paragraph(unit, info)
+            except Exception:
+                text = ""
+            if text:
+                paragraphs.append(text)
+    if not paragraphs:
+        return []
+    lines = ["### 其余公开入口行为", ""]
+    for paragraph in paragraphs:
+        lines += [paragraph, ""]
+    return lines
+
+
 def _risk_tables(context: dict) -> list[str]:
     facts = context.get("facts") or {}
     lines: list[str] = []
@@ -582,6 +610,7 @@ def _fact_section_lines(
     fact_no = next_no
     lines += [f"## {cn}.{fact_no} 公开入口与源码坐标", ""]
     lines += [*_api_table(context), ""]
+    lines += _behavior_lines(context)
     lines += _risk_tables(context)
     next_no += 1
     summary = str(draft.get("summary") or "").strip()

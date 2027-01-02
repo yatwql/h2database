@@ -180,7 +180,7 @@ def _fallback_question_text(context: dict) -> tuple[str, list[str]]:
 def _fallback_demand_paragraph(context: dict) -> str:
     demand = (context.get("constraints") or {}).get("mechanism_demand") or {}
     names: list[str] = []
-    for key in ("entries", "core_methods"):
+    for key in ("entries", "core_methods", "helpers"):
         for name in demand.get(key) or []:
             text = str(name or "").strip()
             if text and text not in names:

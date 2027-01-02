@@ -81,7 +81,7 @@ def _render_internal_groups(groups: list[Mapping], width: int, total: int = 0) -
         if group_lines > 0:
             details.append(f"文件 {group_lines:,} 行")
         if group.get("platform_adapter"):
-            details.append("平台适配文件（按目标平台后缀区分）")
+            details.append("平台适配文件（按目标平台后缀区分，非业务协作边）")
         relations = str(group.get("relations") or "")
         if relations:
             details.append(relations)

@@ -25,10 +25,11 @@ import json
 import os
 import re
 import sys
+from functools import lru_cache
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from ingest import design_sections, longform_evidence, mechanism_facts, outline
+from ingest import design_sections, languages, longform_evidence, mechanism_facts, outline
 from lib import _config, _excerpt, _mdutil, write_checks
 
 SCHEMA = 1
@@ -596,9 +597,129 @@ def _same_file_callees(
     return callees
 
 
+@lru_cache(maxsize=512)
+def _file_declarations(path: str) -> tuple[tuple[str, str, int], ...]:
+    """(owner, name, line) declarations in one source file, including private helpers."""
+    try:
+        lang = _excerpt.lang_of(path)
+        if not lang:
+            return ()
+        adapter = languages.get(lang)
+        fragment = adapter.parse(path)
+    except Exception:
+        return ()
+    rows: list[tuple[str, str, int]] = []
+    for row in getattr(fragment, "declarations", None) or []:
+        if not isinstance(row, dict):
+            continue
+        owner = str(row.get("owner") or "")
+        name = str(row.get("name") or "")
+        line = _int(row.get("line"))
+        if name and line > 0:
+            rows.append((owner, name, line))
+    for unit in getattr(fragment, "units", None) or []:
+        name = str(getattr(unit, "name", "") or "")
+        line = _int(getattr(unit, "line", 0))
+        if name and line > 0:
+            rows.append(("", name, line))
+        for method, raw_line in (getattr(unit, "method_lines", None) or {}).items():
+            method_line = _int(raw_line)
+            if method and method_line > 0:
+                rows.append((name, str(method), method_line))
+    return tuple(rows)
+
+
+def _qualified_targets(packages: dict) -> dict[str, tuple[str, int]]:
+    """Map lowercase qualified/short call names to their declaration coordinates."""
+    found: dict[str, tuple[str, int]] = {}
+    for info in packages.values():
+        if not isinstance(info, dict):
+            continue
+        for row in info.get("api_surface") or []:
+            if not isinstance(row, dict):
+                continue
+            api = str(row.get("api") or "")
+            rel = _normalise_path(row.get("rel") or row.get("file") or "")
+            line = _int(row.get("line"))
+            if api and rel and line > 0:
+                found.setdefault(api.lower(), (rel, line))
+        for unit in info.get("key_classes") or info.get("classes") or []:
+            if not isinstance(unit, dict):
+                continue
+            unit_name = str(unit.get("name") or "")
+            rel = _normalise_path(unit.get("rel") or unit.get("file") or "")
+            if not rel:
+                continue
+            for key in ("api_lines", "method_lines"):
+                for api, raw_line in (unit.get(key) or {}).items():
+                    line = _int(raw_line)
+                    short = str(api).rsplit(".", 1)[-1]
+                    if not short or line <= 0:
+                        continue
+                    if unit_name:
+                        found.setdefault(f"{unit_name}.{short}".lower(), (rel, line))
+                    found.setdefault(short.lower(), (rel, line))
+        file_lines = info.get("file_lines")
+        for rel in file_lines if isinstance(file_lines, dict) else []:
+            rel_norm = _normalise_path(rel)
+            if not rel_norm:
+                continue
+            try:
+                path = _excerpt.locate(rel_norm)
+            except (FileNotFoundError, OSError):
+                continue
+            for owner, name, line in _file_declarations(path):
+                if owner:
+                    found.setdefault(f"{owner}.{name}".lower(), (rel_norm, line))
+                found.setdefault(name.lower(), (rel_norm, line))
+    return found
+
+
+_CALL_EXPR_RE = re.compile(r"\b([A-Za-z_]\w*)\.([A-Za-z_]\w*)\s*\(")
+
+
+def _cross_file_callees(code: str, rel: str, targets: dict[str, tuple[str, int]]) -> list[dict]:
+    """Cross-file call sites visible in a source excerpt, with their coordinates."""
+    rel_norm = _normalise_path(rel)
+    rows: list[dict] = []
+    seen: set[str] = set()
+    for match in _CALL_EXPR_RE.finditer(code):
+        receiver, method = match.group(1), match.group(2)
+        target = targets.get(f"{receiver}.{method}".lower())
+        if not target:
+            continue
+        target_rel = _normalise_path(target[0])
+        if not target_rel or target_rel == rel_norm:
+            continue
+        anchor = f"{target[0]}:{target[1]}"
+        if anchor in seen:
+            continue
+        seen.add(anchor)
+        rows.append({"call": f"{receiver}.{method}", "anchor": anchor})
+    return rows[:4]
+
+
+def _source_excerpt_helpers(prompt_facts: dict) -> list[str]:
+    try:
+        rows = json.loads(str((prompt_facts or {}).get("source_excerpts") or "[]"))
+    except (TypeError, ValueError):
+        return []
+    if not isinstance(rows, list):
+        return []
+    names: list[str] = []
+    for row in rows:
+        if not isinstance(row, dict) or not row.get("helper"):
+            continue
+        name = str(row.get("method") or "").strip()
+        if name and name not in names:
+            names.append(name)
+    return names
+
+
 def _source_excerpts(packages: dict, demand: dict, limit: int = 16) -> list[dict]:
     wanted = _wanted_excerpt_names(packages, demand)
     found = _excerpt_targets(packages)
+    targets = _qualified_targets(packages)
     out: list[dict] = []
     fetched: set[str] = set()
 
@@ -629,7 +750,33 @@ def _source_excerpts(packages: dict, demand: dict, limit: int = 16) -> list[dict
             break
         if name not in fetched:
             fetch(name, rel, line, helper=True)
+    snippets: dict[str, str] = {}
+    for row in out:
+        anchor = str(row.get("anchor") or "")
+        rel = _normalise_path(anchor.rpartition(":")[0])
+        callees = _cross_file_callees(str(row.get("code") or ""), rel, targets)
+        if not callees:
+            continue
+        for item in callees:
+            snippet = _callee_snippet(item.get("anchor"), snippets)
+            if snippet:
+                item["snippet"] = snippet
+        row["callees"] = callees
     return out
+
+
+def _callee_snippet(anchor: object, cache: dict[str, str]) -> str:
+    target_anchor = str(anchor or "")
+    target_rel, _, target_line = target_anchor.rpartition(":")
+    if not target_rel or not target_line.isdigit():
+        return ""
+    if target_anchor not in cache:
+        try:
+            block = _excerpt.complete_block(target_rel, int(target_line))
+        except Exception:
+            block = ""
+        cache[target_anchor] = (block or "")[:1200]
+    return cache[target_anchor]
 
 
 def _depth_coverage_floor() -> float:
@@ -640,138 +787,6 @@ def _depth_coverage_floor() -> float:
     except (AttributeError, TypeError, ValueError):
         value = 0.0
     return max(0.5, min(1.0, value)) if value > 0 else 0.5
-
-
-def _same_source_file(left: str, right: str) -> bool:
-    left, right = _normalise_path(left), _normalise_path(right)
-    if not left or not right:
-        return False
-    if left == right:
-        return True
-    if "/" in left and "/" in right:
-        return False
-    return os.path.basename(left) == os.path.basename(right)
-
-
-def _excerpt_contains(entry: dict, line: int) -> bool:
-    return entry["start"] <= line <= entry["end"] or entry["declaration"] == line
-
-
-_CALL_VERBS = ("调用", "转调", "委托", "启动", "执行", "call ", "Call ")
-
-
-def _method_mentions(sentence: str, names: list[str]) -> list[tuple[int, int, str]]:
-    scan = re.sub(r'"[^"]*"|\'[^\']*\'', lambda match: " " * len(match.group(0)), sentence)
-    mentions: list[tuple[int, int, str]] = []
-    for name in names:
-        pattern = rf"(?<![A-Za-z0-9_]){re.escape(name)}(?![A-Za-z0-9_])"
-        for match in re.finditer(pattern, scan):
-            mentions.append((match.start(), match.end(), name))
-    return mentions
-
-
-def _mention_subjects(
-    sentence: str, mentions: list[tuple[int, int, str]]
-) -> list[tuple[int, int, str]]:
-    # A name introduced as the object of a call verb ("调用 checkBucket") or used
-    # as a call expression (`tx.page(...)`) is a callee reference; the coordinate
-    # belongs to the caller, not to that method.
-    return [
-        item
-        for item in mentions
-        if not any(verb in sentence[max(0, item[0] - 16) : item[0]] for verb in _CALL_VERBS)
-        and not sentence[item[1] :].lstrip().startswith("(")
-    ]
-
-
-def _sentence_subject(
-    sentence: str,
-    mentions: list[tuple[int, int, str]],
-    subjects: list[tuple[int, int, str]],
-    active_subject: str | None,
-) -> str:
-    subject_names = {item[2] for item in subjects}
-    all_names = {item[2] for item in mentions}
-    if len(all_names) > 1:
-        return ""
-    if not all_names:
-        return active_subject or ""
-    only = next(iter(all_names))
-    first = next(item for item in mentions if item[2] == only)
-    if only not in subject_names:
-        return active_subject or ""
-    if re.fullmatch(r"[A-Za-z0-9_.]*", sentence[: first[0]]):
-        return only
-    return ""
-
-
-def _ownership_hits(
-    sentence: str,
-    name: str,
-    subjects: list[tuple[int, int, str]],
-    entries: list[dict],
-    regex: re.Pattern,
-) -> list[str]:
-    subject_names = {item[2] for item in subjects}
-    problems: list[str] = []
-    for match in regex.finditer(sentence):
-        start = _int(match.group("start"))
-        path = match.group("path")
-        if not path or start <= 0:
-            continue
-        if name in subject_names:
-            near = any(
-                (end <= match.start() and match.start() - end <= 80)
-                or (match.end() <= begin and begin - match.end() <= 80)
-                for begin, end, mention_name in subjects
-                if mention_name == name
-            )
-            if not near:
-                continue
-        same_file = [entry for entry in entries if _same_source_file(entry["rel"], path)]
-        named = [entry for entry in same_file if entry["name"] == name]
-        if not named or any(_excerpt_contains(entry, start) for entry in named):
-            continue
-        others = [
-            entry
-            for entry in same_file
-            if entry["name"] != name and _excerpt_contains(entry, start)
-        ]
-        if others:
-            problems.append(
-                f"source coordinate {match.group(0)} belongs to {others[0]['name']}, not {name}"
-            )
-    return problems
-
-
-def _coordinate_ownership_problems(text: str, state: dict) -> list[str]:
-    """Reject a coordinate attributed to a method when it lies in another method's excerpt."""
-    if state.get("deterministic") or not state["suffixes"]:
-        return []
-    entries = state.get("excerpt_methods") or []
-    if not entries:
-        return []
-    names = sorted({str(entry["name"]) for entry in entries})
-    regex = _mdutil.source_span_re(state["suffixes"])
-    problems: list[str] = []
-    active_subject: str | None = None
-    for sentence in re.split(r"[。！？!?；;\n]+", text):
-        if not sentence.strip():
-            continue
-        mentions = _method_mentions(sentence, names)
-        subjects = _mention_subjects(sentence, mentions)
-        leading = [
-            item for item in subjects if re.fullmatch(r"[A-Za-z0-9_.]*", sentence[: item[0]])
-        ]
-        if leading:
-            # Only a sentence led by its method name changes the active subject; a
-            # trailing mention ("……最后 writeMeta 写元数据页") does not.
-            active_subject = min(leading, key=lambda item: item[0])[2]
-        name = _sentence_subject(sentence, mentions, subjects, active_subject)
-        if not name:
-            continue
-        problems += _ownership_hits(sentence, name, subjects, entries, regex)
-    return _unique(problems)
 
 
 def _mechanism_truth(evidence: dict) -> dict:

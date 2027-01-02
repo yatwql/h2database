@@ -36,7 +36,6 @@ from ingest.chapter_author_context import (
     _collect_anchors,
     _collect_numbers,
     _collect_symbols,
-    _coordinate_ownership_problems,
     _depth_coverage_floor,
     _evidence_for,
     _file_lines_map,
@@ -45,6 +44,7 @@ from ingest.chapter_author_context import (
     _mechanism_demand,
     _normalise_path,
     _prompt_facts,
+    _source_excerpt_helpers,
     _suffixes,
     _unique,
 )
@@ -56,11 +56,14 @@ from ingest.chapter_author_fallback import (
     fallback_draft,
 )
 from ingest.chapter_author_prose import (
+    _architecture_unit_names,
+    _branch_order_problems,
+    _coordinate_ownership_problems,
     _draft_prose,
     _prompt_helper_methods,
-    _prose_pieces,
     _prose_shape_problems,
     _repeated_coordinate_problems,
+    _sync_condition_problems,
     _tradeoff_shape_problems,
 )
 from ingest.chapter_author_render import render_chapter_draft, render_hybrid_chapter
@@ -297,6 +300,7 @@ def _text_problems(text: str, context: dict, state: dict) -> list[str]:
         token
         for token in _llm_contract._unknown_identifiers(text, contract)
         if " ".join(str(token).split()) not in norm_excerpts
+        and not any(mark in str(token) for mark in ("(", " ", '"', "'"))
     ]
     if unknown:
         problems.append("identifiers absent from facts/excerpts: " + ", ".join(unknown[:5]))
@@ -596,7 +600,7 @@ def _check_mechanism_evidence(draft: dict, context: dict) -> list[str]:
                     + ", ".join(details["missing"])
                 )
     helpers = _prompt_helper_methods(context)
-    if helpers:
+    if helpers and not draft.get("deterministic"):
         missing = [name for name in helpers if not mentioned(name)]
         if len(missing) > len(helpers) * (1.0 - depth_floor) + 1e-9:
             problems.append(
@@ -608,95 +612,6 @@ def _check_mechanism_evidence(draft: dict, context: dict) -> list[str]:
 FIGURE_KINDS = {"architecture", "data-model", "call-flow", "data_model", "call_flow"}
 _FIELD_COUNT_RE = re.compile(r"(?:\d+|[一二两三四五六七八九十百]+)\s*个字段")
 _UNIT_COUNT_RE = re.compile(r"公开单元|公开入口|包内类型|个单元")
-_SYNC_CONDITION_RE = re.compile(r"fdatasync")
-_SYNC_IMPLICIT_RE = re.compile(r"按条件|条件(?:决定)?是否|同样按条件")
-
-
-def _flow_step_order(context: dict) -> tuple[dict[int, str], list[tuple[str, int, str]]]:
-    """Main-step labels and branch positions from the chapter's planned flow diagram."""
-    from ingest import narrative_plan  # noqa: PLC0415
-
-    packages = context.get("packages") or {}
-    if not isinstance(packages, dict) or not packages:
-        return {}, []
-    facts = context.get("facts") or {}
-    try:
-        plan = narrative_plan.build_narrative_plan(
-            packages,
-            paths=facts.get("paths") or None,
-            invariants=facts.get("invariants") or None,
-            failures=facts.get("failures") or None,
-            max_mechanisms=1,
-        )
-    except Exception:
-        return {}, []
-    diagram = next((row for row in plan.get("diagrams") or [] if row.get("kind") == "flow"), None)
-    if not isinstance(diagram, dict):
-        return {}, []
-    steps: dict[int, str] = {}
-    for node in diagram.get("nodes") or []:
-        if not isinstance(node, dict) or node.get("kind") != "main":
-            continue
-        match = re.search(r"第\s*(\d+)\s*步", str(node.get("detail") or ""))
-        if match and node.get("label"):
-            steps[int(match.group(1))] = str(node["label"])
-    branches: list[tuple[str, int, str]] = []
-    for node in diagram.get("nodes") or []:
-        if not isinstance(node, dict) or node.get("kind") != "conditional":
-            continue
-        detail = str(node.get("detail") or "")
-        match = re.search(r"位于主干第\s*(\d+)\s*步与第\s*(\d+)\s*步之间", detail)
-        if match and node.get("label"):
-            branches.append((str(node["label"]), int(match.group(2)), detail))
-    return steps, branches
-
-
-def _branch_order_problems(draft: dict, context: dict, state: dict) -> list[str]:
-    """Reject prose placing a positioned branch after a main step it precedes."""
-    if state.get("deterministic"):
-        return []
-    steps, branches = _flow_step_order(context)
-    if not steps or not branches:
-        return []
-    last_step = max(steps)
-    pieces = _prose_pieces(draft)
-    problems: list[str] = []
-    for label, before_step, detail in branches:
-        short = label.rsplit(".", 1)[-1]
-        names = {label, short} - {""}
-        later_steps = [
-            steps[number].rsplit(".", 1)[-1]
-            for number in range(before_step, last_step + 1)
-            if number in steps and steps[number].rsplit(".", 1)[-1]
-        ]
-        if not names or not later_steps:
-            continue
-        branch_alt = "|".join(re.escape(name) for name in sorted(names, key=len, reverse=True))
-        for text in pieces:
-            for sentence in re.split(r"[。！？!?；;]+", text):
-                if not any(name in sentence for name in names):
-                    continue
-                wrong = False
-                for step_short in later_steps:
-                    step = re.escape(step_short)
-                    if re.search(
-                        rf"{step}[^。；]{{0,24}}?(?:之后|以后|写完|完成后|已(?:经)?执行)",
-                        sentence,
-                    ) or re.search(
-                        rf"(?:{branch_alt})[^。；]{{0,30}}?{step}[^。；]{{0,6}}?"
-                        r"(?:之后|以后)",
-                        sentence,
-                    ):
-                        wrong = True
-                        break
-                if wrong:
-                    problems.append(
-                        "branch order contradicts source order: "
-                        f"{short} precedes step {before_step} ({detail}); "
-                        "do not place it after a later main step"
-                    )
-                    break
-    return _unique(problems)
 
 
 def _check_figure_notes(draft: dict, context: dict, state: dict) -> list[str]:
@@ -736,33 +651,23 @@ def _check_figure_notes(draft: dict, context: dict, state: dict) -> list[str]:
                     f"figure note {index} {key}: data-model figure only draws reference "
                     "fields; do not claim a total field count"
                 )
-            if kind.replace("_", "-") == "architecture" and _UNIT_COUNT_RE.search(value):
-                problems.append(
-                    f"figure note {index} {key}: system map only shows file-level "
-                    "collaboration; do not claim unit or public-entry counts"
-                )
+            if kind.replace("_", "-") == "architecture":
+                if _UNIT_COUNT_RE.search(value):
+                    problems.append(
+                        f"figure note {index} {key}: system map only shows file-level "
+                        "collaboration; do not claim unit or public-entry counts"
+                    )
+                listing_words = r"列出|包含|含|张|卡片|方框|计数|数量|个数"
+                if key in ("caption", "lead") and re.search(listing_words, value):
+                    for name in _architecture_unit_names(context):
+                        if re.search(rf"(?<![A-Za-z0-9_]){re.escape(name)}(?![A-Za-z0-9_])", value):
+                            problems.append(
+                                f"figure note {index} {key}: system map only shows file-level "
+                                f"collaboration; describe files and dependencies instead of `{name}`"
+                            )
+                            break
         if not texts:
             problems.append(f"figure note {index} needs title, caption or lead")
-    return _unique(problems)
-
-
-def _sync_condition_problems(draft: dict, state: dict) -> list[str]:
-    """Require the concrete NoSync/IgnoreNoSync condition whenever fdatasync is mentioned."""
-    if state.get("deterministic"):
-        return []
-    problems: list[str] = []
-    for text in _prose_pieces(draft):
-        for sentence in re.split(r"[。！？!?；;]+", text):
-            if not _SYNC_CONDITION_RE.search(sentence):
-                continue
-            if not _SYNC_IMPLICIT_RE.search(sentence):
-                continue
-            if "NoSync" in sentence and "IgnoreNoSync" in sentence:
-                continue
-            problems.append(
-                "fdatasync condition must name both NoSync and IgnoreNoSync "
-                "(the source checks !NoSync || IgnoreNoSync)"
-            )
     return _unique(problems)
 
 
@@ -787,6 +692,12 @@ def _check_exercises(draft: dict, context: dict, state: dict) -> list[str]:
             problems += [
                 f"exercise {index} {key}: {item}" for item in _text_problems(value, context, state)
             ]
+            if key == "review" and not state.get("deterministic") and state.get("suffixes"):
+                if _mdutil.source_span_re(state["suffixes"]).search(value):
+                    problems.append(
+                        f"exercise {index} review: cross-reference sections/figures or tables "
+                        "instead of listing source coordinates"
+                    )
     return _unique(problems)
 
 
@@ -882,6 +793,16 @@ def build_chapter_context(chapter_file: str) -> dict:
     prompt_facts, contract_facts = _prompt_facts(
         evidence, model, cn, title, anchors, symbols, numbers, candidates, file_name, packages
     )
+    helpers = _source_excerpt_helpers(prompt_facts)
+    if helpers:
+        demand = {**demand, "helpers": helpers}
+        prompt_facts["demand"] = json.dumps(demand, ensure_ascii=False, indent=1)
+        for name in helpers:
+            if name not in symbols:
+                symbols.append(name)
+        if symbols:
+            prompt_facts["symbols"] = "、".join(symbols)
+            contract_facts["symbols"] = prompt_facts["symbols"]
     brief = _brief(evidence, model, packages)
     constraints = _context_constraints(
         anchors, symbols, numbers, file_lines, demand, _excerpt_ranges(prompt_facts)

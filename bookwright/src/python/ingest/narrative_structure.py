@@ -610,7 +610,7 @@ def _structure_diagram(
                 "kind": kind if kind in ("type", "function") else "type",
                 "group": package,
                 "detail": (
-                    f"{_int(unit.get('lines')):,} 行 · "
+                    f"实现行 {_int(unit.get('lines')):,} 行 · "
                     f"{source_model.public_api_count(unit)} 个公开入口"
                 ),
                 "anchor": _unit_anchor(unit),
