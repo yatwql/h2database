@@ -90,6 +90,7 @@ def _flow_step_anchor(
 _BRANCH_SCOPES = {
     "entry-guard": "入口拦截",
     "failure-branch": "主干失败分支",
+    "panic-branch": "主干 panic 出口",
     "condition-branch": "主干条件分支",
 }
 
@@ -99,7 +100,9 @@ def _branch_category(entry_guard: bool, site: Mapping) -> str:
     if entry_guard:
         return "entry-guard"
     effect = " ".join(str(site.get("returns") or "").split()).rstrip(";")
-    if effect or site.get("failure") or site.get("panic"):
+    if site.get("panic") or re.match(r"^(?:panic|raise|throw)\b", effect.lower()):
+        return "panic-branch"
+    if effect or site.get("failure"):
         return "failure-branch"
     return "condition-branch"
 
@@ -294,30 +297,34 @@ def _flow_diagram(item: Mapping | None) -> dict | None:
         node_id = f"call:main:{main_index}:{call}"
         # Argument evaluation is a note on its call step: Go evaluates arguments
         # before entering the call, but it is never a numbered main-path step.
+        call_expression = str(row.get("expression") or call)
         for note_index, arg in enumerate(arguments, start=1):
             arg_call = str(arg.get("call") or "")
             arg_anchor = _flow_step_anchor(arg, arg_call, chain_anchors, entry_anchor)
-            nodes.append(
-                {
-                    "id": f"call:argument:{main_index}:{note_index}:{arg_call}",
-                    "label": arg_call,
-                    "kind": "argument",
-                    "group": "步骤注记",
-                    "detail": "实参求值",
-                    "anchor": arg_anchor,
-                    "for": node_id,
-                }
-            )
-        nodes.append(
-            {
-                "id": node_id,
-                "label": call,
-                "kind": "main",
-                "group": "可证主干",
-                "detail": f"第 {step_no} 步",
-                "anchor": anchor,
+            arg_node: dict = {
+                "id": f"call:argument:{main_index}:{note_index}:{arg_call}",
+                "label": arg_call,
+                "kind": "argument",
+                "group": "步骤注记",
+                "detail": "实参求值",
+                "anchor": arg_anchor,
+                "for": node_id,
             }
-        )
+            arg_expression = str(arg.get("expression") or "")
+            if arg_expression and arg_expression != arg_call:
+                arg_node["expression"] = arg_expression
+            nodes.append(arg_node)
+        main_node: dict = {
+            "id": node_id,
+            "label": call,
+            "kind": "main",
+            "group": "可证主干",
+            "detail": f"第 {step_no} 步",
+            "anchor": anchor,
+        }
+        if call_expression and call_expression != call:
+            main_node["expression"] = call_expression
+        nodes.append(main_node)
         edges.append(
             {
                 "from": previous,
@@ -328,6 +335,7 @@ def _flow_diagram(item: Mapping | None) -> dict | None:
             }
         )
         previous = node_id
+    resolved_branches: list[dict] = []
     for index, site in enumerate(branch_nodes, start=1):
         condition = " ".join(str(site.get("condition") or "").split())
         calls = [
@@ -364,12 +372,66 @@ def _flow_diagram(item: Mapping | None) -> dict | None:
             )
         elif not calls and not entry_guard:
             detail = f"{scope}（无调用）" + (f"：{condition}" if condition else "")
+        resolved_branches.append(
+            {
+                "index": index,
+                "label": label,
+                "anchor": anchor,
+                "site_line": site_line,
+                "entry_guard": entry_guard,
+                "category": category,
+                "scope": scope,
+                "detail": detail,
+            }
+        )
+    condition_anchors = [
+        branch
+        for branch in resolved_branches
+        if branch["category"] == "condition-branch" and not branch["entry_guard"]
+    ]
+    for branch in resolved_branches:
+        index = branch["index"]
+        label = branch["label"]
+        anchor = branch["anchor"]
+        category = branch["category"]
+        scope = branch["scope"]
+        detail = branch["detail"]
+        site_line = branch["site_line"]
+        entry_guard = branch["entry_guard"]
         main_step, next_step, strictly_between = (
             (0, 0, False)
             if entry_guard
             else _branch_main_span(main_steps, anchor, entry_anchor, site_line)
         )
-        if main_step:
+        b_rel, b_line = _anchor_coord(anchor)
+        if not b_line and site_line > 0:
+            entry_rel, entry_line = _anchor_coord(entry_anchor)
+            if entry_line:
+                b_rel, b_line = entry_rel, entry_line + site_line
+        owner = {}
+        if category in ("failure-branch", "panic-branch") and not entry_guard and b_line:
+            candidates = []
+            for condition_branch in condition_anchors:
+                if condition_branch is branch:
+                    continue
+                c_rel, c_line = _anchor_coord(condition_branch["anchor"])
+                if not c_line or (b_rel and c_rel and c_rel != b_rel):
+                    continue
+                if c_line >= b_line:
+                    continue
+                crossed = any(
+                    c_line < step_line <= b_line
+                    and (not b_rel or not step_rel or step_rel == b_rel)
+                    and (not c_rel or not step_rel or step_rel == c_rel)
+                    for step_rel, step_line, _step_no in main_steps
+                )
+                if not crossed:
+                    candidates.append((c_line, condition_branch))
+            if candidates:
+                owner = max(candidates, key=lambda item: item[0])[1]
+        if owner:
+            detail += f"；对应主干条件分支 `{owner['label']}`（{owner['anchor']}）"
+        elif main_step:
             if category == "condition-branch" and next_step and strictly_between:
                 detail += f"；位于主干第 {main_step} 步与第 {next_step} 步之间"
             else:
@@ -384,7 +446,7 @@ def _flow_diagram(item: Mapping | None) -> dict | None:
             "detail": detail,
             "anchor": anchor,
         }
-        if main_step:
+        if main_step and not owner:
             branch_node["main_step"] = main_step
         nodes.append(branch_node)
         edges.append(
@@ -425,6 +487,11 @@ def _flow_diagram(item: Mapping | None) -> dict | None:
             }
         )
     branch_count = len(branch_nodes)
+    branch_counts: dict[str, int] = {}
+    for node in nodes:
+        if node.get("kind") == "conditional":
+            key = str(node.get("category") or "condition-branch")
+            branch_counts[key] = branch_counts.get(key, 0) + 1
     return {
         "kind": "flow",
         "title": _tpl("diagram_flow_title", "{entry} 主路径与条件分支", entry=entry),
@@ -438,6 +505,7 @@ def _flow_diagram(item: Mapping | None) -> dict | None:
         "legend": ["入口节点", "顺序实线为可证主干", "分支线为条件或失败路径"],
         "step_count": step_no,
         "branch_count": branch_count,
+        "branch_counts": branch_counts,
         "loop_count": len(loop_calls),
         "path_count": len(edges) if not main_rows and not branch_nodes and not loop_calls else 0,
         "sample_path_count": len([e for e in edges if e.get("kind") == "path"]),

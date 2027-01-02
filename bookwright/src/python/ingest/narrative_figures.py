@@ -27,8 +27,8 @@ def _evidence_row(diagram: Mapping, width: int) -> list[str]:
     evidence = [str(anchor) for anchor in (diagram.get("evidence") or []) if anchor]
     if not evidence:
         return []
-    shown = evidence[:3]
-    suffix = f" 等 {len(evidence)} 处" if len(evidence) > len(shown) else ""
+    shown = evidence[:5]
+    suffix = f" 等（共 {len(evidence)} 处）" if len(evidence) > len(shown) else ""
     return ["", *_wrap("源码参考：" + "、".join(shown) + suffix, width)]
 
 
@@ -68,12 +68,18 @@ def _render_internal_groups(groups: list[Mapping], width: int, total: int = 0) -
         file_total = len(groups)
     if shown:
         if file_total > len(shown):
-            header = f"源码文件方框（节选依据：按行数降序取前 {len(shown)} 个）："
+            header = f"源码文件方框（按行数降序节选 {len(shown)} 个）："
         else:
             header = f"源码文件方框（按行数降序列出全部 {len(shown)} 个）："
         _wrapped(lines, header, width)
     for group in shown:
-        names = "、".join(str(item.get("name") or "") for item in group.get("items") or [])
+        names = "、".join(
+            f"{item.get('name')}（{kind}）"
+            if (kind := str(item.get("detail") or "").split(" · ", 1)[0]).startswith("包内")
+            else str(item.get("name") or "")
+            for item in group.get("items") or []
+            if isinstance(item, Mapping)
+        )
         details = [str(group.get("summary") or ""), names]
         relations = str(group.get("relations") or "")
         if relations:
@@ -89,7 +95,12 @@ def _render_internal_groups(groups: list[Mapping], width: int, total: int = 0) -
 
 
 def _render_file_edges(
-    edges: list[Mapping], width: int, *, indent: str = "", total: int = 0
+    edges: list[Mapping],
+    width: int,
+    *,
+    indent: str = "",
+    total: int = 0,
+    omitted_edges: list[Mapping] | None = None,
 ) -> list[str]:
     """Aggregated cross-file call paths under the file blocks."""
     if not edges:
@@ -126,7 +137,15 @@ def _render_file_edges(
             lines.extend(wrapped[1:])
     omitted = max(0, int(total or 0) - len(edges))
     if omitted:
-        _wrapped(lines, f"{indent}另 {omitted} 条跨文件协作未列出（共 {total} 条）", width)
+        note = f"{indent}另 {omitted} 组跨文件协作未列出（共 {total} 组）"
+        hidden = [
+            f"{edge.get('from') or ''} → {edge.get('to') or ''}"
+            for edge in (omitted_edges or [])[:5]
+            if isinstance(edge, Mapping) and edge.get("from") and edge.get("to")
+        ]
+        if hidden:
+            note += "：" + "、".join(hidden)
+        _wrapped(lines, note, width)
     return lines
 
 
@@ -226,6 +245,9 @@ def _render_layer_groups(diagram: Mapping, groups: list[Mapping], width: int) ->
     single_file = bool(diagram.get("single_file")) and len(groups) == 1
     file_total = int(diagram.get("file_total") or 0)
     file_edges = [edge for edge in (diagram.get("file_edges") or []) if isinstance(edge, Mapping)]
+    omitted_edges = [
+        edge for edge in (diagram.get("file_edges_omitted") or []) if isinstance(edge, Mapping)
+    ]
     file_edge_total = int(diagram.get("file_edge_total") or 0)
     for group, nodes in _nodes_by_group(diagram):
         if groups and any(str(node.get("id") or "").startswith("pkg:") for node in nodes):
@@ -244,7 +266,11 @@ def _render_layer_groups(diagram: Mapping, groups: list[Mapping], width: int) ->
                         lines.append("  " + file_line)
                     lines.extend(
                         _render_file_edges(
-                            file_edges, width - 2, indent="  ", total=file_edge_total
+                            file_edges,
+                            width - 2,
+                            indent="  ",
+                            total=file_edge_total,
+                            omitted_edges=omitted_edges,
                         )
                     )
                 placed_files = True
@@ -260,7 +286,9 @@ def _render_layer_groups(diagram: Mapping, groups: list[Mapping], width: int) ->
             lines += _render_single_file_group(groups[0], width)
         else:
             lines += _render_internal_groups(groups, width, file_total)
-            lines += _render_file_edges(file_edges, width, total=file_edge_total)
+            lines += _render_file_edges(
+                file_edges, width, total=file_edge_total, omitted_edges=omitted_edges
+            )
     return lines
 
 
@@ -593,8 +621,10 @@ def _argument_notes(diagram: Mapping) -> dict[str, list[str]]:
             continue
         anchor = str(node.get("anchor") or "")
         slot = f"（{anchor}）" if anchor else "（无源码坐标）"
+        expression = str(node.get("expression") or node.get("label") or "")
         notes.setdefault(target, []).append(
-            f"实参求值 {node.get('label')}{slot}（实参求值，不计入主干步骤）"
+            f"实参求值 {expression}{slot}（步骤注记，非独立主干步骤；"
+            "求值可能的副作用计入所属步骤，不单独计入步序）"
         )
     return notes
 
@@ -685,14 +715,19 @@ def _render_flow(diagram: Mapping, width: int) -> architecture.Figure:
     if branches:
         entry_guards = [n for n in branches if n.get("category") == "entry-guard"]
         failure_branches = [n for n in branches if n.get("category") == "failure-branch"]
+        panic_branches = [n for n in branches if n.get("category") == "panic-branch"]
         condition_branches = [
-            n for n in branches if n.get("category") not in ("entry-guard", "failure-branch")
+            n
+            for n in branches
+            if n.get("category") not in ("entry-guard", "failure-branch", "panic-branch")
         ]
         sections = []
         if entry_guards:
             sections.append(("入口拦截（不进入主干）", entry_guards))
         if failure_branches:
             sections.append(("主干失败分支（不进入主干）", failure_branches))
+        if panic_branches:
+            sections.append(("主干 panic 出口（不进入主干）", panic_branches))
         if condition_branches:
             sections.append(("主干条件分支（不进入主干）", condition_branches))
         for heading, items in sections:

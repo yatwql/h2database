@@ -36,6 +36,7 @@ from ingest.chapter_author_context import (
     _collect_anchors,
     _collect_numbers,
     _collect_symbols,
+    _coordinate_ownership_problems,
     _evidence_for,
     _file_lines_map,
     _int,
@@ -135,6 +136,42 @@ def _excerpt_method_ranges(prompt_facts: object) -> list[dict]:
     return entries
 
 
+def _all_method_ranges(context: dict, file_lines: dict[str, int]) -> list[dict]:
+    entries = _excerpt_method_ranges(context.get("prompt_facts"))
+    seen = {(entry["name"], entry["rel"], entry["start"]) for entry in entries}
+    packages = context.get("packages") or {}
+    if not isinstance(packages, dict):
+        return entries
+    for info in packages.values():
+        if not isinstance(info, dict):
+            continue
+        for unit in info.get("key_classes") or info.get("classes") or []:
+            if not isinstance(unit, dict):
+                continue
+            rel = _normalise_path(unit.get("rel") or unit.get("file") or "")
+            method_lines = unit.get("method_lines") or {}
+            if not rel or not isinstance(method_lines, dict):
+                continue
+            points = sorted(
+                (_int(line), str(name))
+                for name, line in method_lines.items()
+                if str(name) and _int(line) > 0
+            )
+            limit = file_lines.get(rel) or file_lines.get(os.path.basename(rel)) or 0
+            for position, (line, name) in enumerate(points):
+                end = points[position + 1][0] - 1 if position + 1 < len(points) else limit
+                if end < line:
+                    end = line
+                key = (name, rel, line)
+                if key in seen:
+                    continue
+                seen.add(key)
+                entries.append(
+                    {"name": name, "rel": rel, "start": line, "end": end, "declaration": line}
+                )
+    return entries
+
+
 def _state(context: dict) -> dict:
     index: set[str] = set()
     for anchor in context.get("constraints", {}).get("anchors") or []:
@@ -167,7 +204,7 @@ def _state(context: dict) -> dict:
         "file_lines": file_lines,
         "suffixes": tuple(context.get("constraints", {}).get("suffixes") or ()),
         "symbols": set(context.get("constraints", {}).get("symbols") or []),
-        "excerpt_methods": _excerpt_method_ranges(context.get("prompt_facts")),
+        "excerpt_methods": _all_method_ranges(context, file_lines),
         "deterministic": False,
     }
 
@@ -213,72 +250,6 @@ def _coordinate_problems(text: str, state: dict) -> list[str]:
             limit = state["file_lines"].get(rel) or state["file_lines"].get(os.path.basename(rel))
             if not limit or end_line > limit:
                 problems.append(f"source coordinate out of range: {match.group(0)}")
-    return _unique(problems)
-
-
-def _same_source_file(left: str, right: str) -> bool:
-    left, right = _normalise_path(left), _normalise_path(right)
-    if not left or not right:
-        return False
-    if left == right:
-        return True
-    if "/" in left and "/" in right:
-        return False
-    return os.path.basename(left) == os.path.basename(right)
-
-
-def _excerpt_contains(entry: dict, line: int) -> bool:
-    return entry["start"] <= line <= entry["end"] or entry["declaration"] == line
-
-
-def _coordinate_ownership_problems(text: str, state: dict) -> list[str]:
-    """Reject a coordinate attributed to a method when it lies in another method's excerpt."""
-    if state.get("deterministic") or not state["suffixes"]:
-        return []
-    entries = state.get("excerpt_methods") or []
-    if not entries:
-        return []
-    names = sorted({str(entry["name"]) for entry in entries})
-    regex = _mdutil.source_span_re(state["suffixes"])
-    problems: list[str] = []
-    for sentence in re.split(r"[。！？!?\n]+", text):
-        if not sentence.strip():
-            continue
-        mentions: list[tuple[int, int, str]] = []
-        for name in names:
-            pattern = rf"(?<![A-Za-z0-9_]){re.escape(name)}(?![A-Za-z0-9_])"
-            for match in re.finditer(pattern, sentence):
-                mentions.append((match.start(), match.end(), name))
-        mentioned = {item[2] for item in mentions}
-        if len(mentioned) != 1:
-            continue
-        name = next(iter(mentioned))
-        for match in regex.finditer(sentence):
-            start = _int(match.group("start"))
-            path = match.group("path")
-            if not path or start <= 0:
-                continue
-            near = any(
-                (end <= match.start() and match.start() - end <= 80)
-                or (match.end() <= begin and begin - match.end() <= 80)
-                for begin, end, mention_name in mentions
-                if mention_name == name
-            )
-            if not near:
-                continue
-            same_file = [entry for entry in entries if _same_source_file(entry["rel"], path)]
-            named = [entry for entry in same_file if entry["name"] == name]
-            if not named or any(_excerpt_contains(entry, start) for entry in named):
-                continue
-            others = [
-                entry
-                for entry in same_file
-                if entry["name"] != name and _excerpt_contains(entry, start)
-            ]
-            if others:
-                problems.append(
-                    f"source coordinate {match.group(0)} belongs to {others[0]['name']}, not {name}"
-                )
     return _unique(problems)
 
 
@@ -691,6 +662,18 @@ def _prose_shape_problems(draft: dict) -> list[str]:
     duplicated = [key for key, seen in owners.items() if len(seen) >= 3]
     if duplicated:
         problems.append("repeated sentence across sections: " + duplicated[0][:60])
+    paragraph_owners: dict[str, set[int]] = {}
+    for index, row in enumerate(draft.get("paragraphs") or []):
+        if not isinstance(row, dict):
+            continue
+        text = str(row.get("text") or "")
+        for raw in re.split(r"[。！？!?]+", text):
+            key = re.sub(r"\s+", "", raw.strip())
+            if len(key) >= 24:
+                paragraph_owners.setdefault(key, set()).add(index)
+    repeated_paragraphs = [key for key, seen in paragraph_owners.items() if len(seen) >= 2]
+    if repeated_paragraphs:
+        problems.append("repeated sentence across paragraphs: " + repeated_paragraphs[0][:60])
     return problems
 
 
@@ -758,6 +741,51 @@ def _check_exercises(draft: dict, context: dict, state: dict) -> list[str]:
     return _unique(problems)
 
 
+def _coordinate_set(text: str, state: dict) -> set[str]:
+    if not state.get("suffixes"):
+        return set()
+    regex = _mdutil.source_span_re(state["suffixes"])
+    keys: set[str] = set()
+    for match in regex.finditer(text):
+        path = _normalise_path(match.group("path"))
+        start = _int(match.group("start"))
+        if path and start > 0:
+            keys.add(f"{os.path.basename(path)}:{start}")
+    return keys
+
+
+def _repeated_coordinate_problems(draft: dict, state: dict) -> list[str]:
+    """Keep exercises/延伸思考 from re-listing the same coordinate set already in body prose."""
+    if draft.get("deterministic") or not state.get("suffixes"):
+        return []
+    body = "\n".join(
+        str(row.get("text") or "") for row in draft.get("paragraphs") or [] if isinstance(row, dict)
+    )
+    body_coords = _coordinate_set(body, state)
+    sections = (
+        ("exercises", "exercise", ("prompt", "hint", "review")),
+        ("questions", "question", ("question", "answer")),
+        ("tradeoffs", "tradeoff", ("constraint", "choice", "cost")),
+    )
+    problems: list[str] = []
+    for field, label, keys in sections:
+        for index, row in enumerate(draft.get(field) or [], start=1):
+            if not isinstance(row, dict):
+                continue
+            text = "；".join(str(row.get(key) or "") for key in keys)
+            coords = _coordinate_set(text, state)
+            if len(coords) < 3:
+                continue
+            overlap = coords & body_coords
+            if len(overlap) / len(coords) >= 0.75:
+                problems.append(
+                    f"{label} {index} repeats coordinates already listed in body: "
+                    + ", ".join(sorted(overlap)[:4])
+                    + "; cross-reference the section instead"
+                )
+    return problems
+
+
 def validate_chapter_draft(draft: object, context: dict) -> list[str]:
     """Deterministic contract violations; empty means the structured draft is usable."""
     normalized = normalize_draft(draft)
@@ -775,6 +803,7 @@ def validate_chapter_draft(draft: object, context: dict) -> list[str]:
     problems += _check_questions(normalized, context, state)
     problems += _check_figure_notes(normalized, context, state)
     problems += _check_exercises(normalized, context, state)
+    problems += _repeated_coordinate_problems(normalized, state)
     problems += _check_mechanism_evidence(normalized, context)
     problems += _prose_shape_problems(normalized)
     return _unique(problems)

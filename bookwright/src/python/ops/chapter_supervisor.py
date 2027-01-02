@@ -69,7 +69,8 @@ def agent_prompt(out_dir: str) -> str:
     return (
         "你是负责改进本源码分析工具链的 pi agent。章节循环因连续无最佳盲评提升停止，"
         f"请先读取缺陷摘要 {digest_json} 与 {digest_md}，以及最佳样稿 {best.get('chapter', '')}。\n"
-        "任务：调查并定位本质缺陷，按 surface 把缺陷分为 llm/pipeline/mixed：先修管线和契约缺陷，"
+        "任务：按 focus_dimensions 先修最弱维度，再追均值；调查并定位本质缺陷，"
+        "按 surface 把缺陷分为 llm/pipeline/mixed：先修管线和契约缺陷，"
         "再改提示/校验；最多可开 5 个互不重叠的并行代码修复子任务；不要修改 books/ 正式手稿，"
         "不要启动章节循环；修改后运行定向 pytest，说明改动文件、验证命令与结果。"
     )

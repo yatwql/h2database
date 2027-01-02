@@ -304,29 +304,37 @@ def _file_collaborations(info: Mapping, paths: list[dict] | None) -> list[dict]:
     return edges
 
 
+def _relation_side_rows(rows: list[tuple[int, str]]) -> list[str]:
+    rows.sort(key=lambda item: (-item[0], item[1]))
+    shown = [text for _, text in rows[:MAX_BOX_RELATIONS]]
+    hidden = [text for _, text in rows[MAX_BOX_RELATIONS:]]
+    if hidden:
+        shown.append(f"另 {len(hidden)} 个文件（{'、'.join(hidden)}）")
+    return shown
+
+
 def _file_relation_row(label: str, edges: list[dict]) -> str:
-    """In-box collaboration summary for one file, aggregated from recorded edges."""
+    """In-box collaboration summary for one file, split into outbound and inbound."""
     if not label:
         return ""
-    rows: list[tuple[int, str]] = []
+    outbound: list[tuple[int, str]] = []
+    inbound: list[tuple[int, str]] = []
     for edge in edges:
         count = _int(edge.get("count"))
         source = str(edge.get("from") or "")
         target = str(edge.get("to") or "")
         if source == label and target:
-            rows.append((count, f"→ {target}×{count}"))
+            outbound.append((count, f"→ {target}×{count}"))
         elif target == label and source:
-            rows.append((count, f"← {source}×{count}"))
-    if not rows:
-        return "协作：未记录跨文件路径"
-    rows.sort(key=lambda item: (-item[0], item[1]))
-    shown = [text for _, text in rows[:MAX_BOX_RELATIONS]]
-    hidden = [text for _, text in rows[MAX_BOX_RELATIONS:]]
-    if hidden:
-        listed = hidden[:MAX_BOX_RELATIONS]
-        extra = "等" if len(hidden) > len(listed) else ""
-        shown.append(f"另 {len(hidden)} 条（{'、'.join(listed)}{extra}）")
-    return "协作：" + "、".join(shown)
+            inbound.append((count, f"← {source}×{count}"))
+    if not outbound and not inbound:
+        return ""
+    parts: list[str] = []
+    if outbound:
+        parts.append("出向 " + "、".join(_relation_side_rows(outbound)))
+    if inbound:
+        parts.append("入向 " + "、".join(_relation_side_rows(inbound)))
+    return "协作：" + "；".join(parts)
 
 
 def _layers_diagram(
@@ -417,6 +425,11 @@ def _layers_diagram(
     file_edge_total = len(all_file_edges)
     file_edges = all_file_edges[:MAX_FILE_COLLABORATIONS]
     if single and not single_file:
+        collaborators = {str(edge.get("from") or "") for edge in all_file_edges} | {
+            str(edge.get("to") or "") for edge in all_file_edges
+        }
+        if collaborators:
+            groups = [group for group in groups if str(group.get("label") or "") in collaborators]
         groups = [
             {
                 **group,
@@ -436,10 +449,12 @@ def _layers_diagram(
         title = _tpl("diagram_layers_single_title", "系统地图与协作边界")
         caption = _tpl("diagram_layers_single_caption", "标注系统位置、协作方向与依赖边界")
         legend = [
-            f"包行下缩进的方框为源码文件，按行数降序节选至多 {MAX_FILE_BOXES} 个入框"
-            f"（共 {file_total} 个文件）；框内“协作”行：→ 表示调用去向、← 表示被调来源，"
-            f"×N 为路径条数，每框至多列 {MAX_BOX_RELATIONS} 条",
-            "方框下方逐条列出跨文件协作（按调用路径聚合，数字为路径条数，附示例路径与源码坐标）；"
+            f"包行下缩进的方框为源码文件，按行数降序节选有跨文件协作的至多 {MAX_FILE_BOXES} 个入框"
+            f"（共 {file_total} 个文件）；框内“协作”行分“出向”（→ 调用去向）与“入向”"
+            f"（← 被调来源），×N 为路径条数，每向至多列 {MAX_BOX_RELATIONS} 个文件，"
+            "其余标“另 N 个文件”",
+            "方框下方逐条列出跨文件协作（按调用路径聚合，仅统计跨文件调用路径，"
+            "不含同文件类型/字段边，数字为路径条数，附示例路径与源码坐标）；"
             "包外箭头为项目内包依赖（数字为引用次数）",
         ]
     elif single:
@@ -466,6 +481,7 @@ def _layers_diagram(
         "single_file": single_file,
         "file_total": file_total,
         "file_edges": file_edges,
+        "file_edges_omitted": all_file_edges[MAX_FILE_COLLABORATIONS:],
         "file_edge_total": file_edge_total,
         "external_deps": external_deps,
         "legend": legend,

@@ -75,16 +75,66 @@ def _group_items(members: list[dict], unit_counts: Mapping[str, int]) -> list[di
         kind = unit_kind(unit)
         lines = int(unit.get("lines") or 0)
         entries = int(unit_counts.get(name, 0))
+        kind_label = _KIND_LABELS.get(kind, "单元")
+        if not chapter_facts.is_public_unit(unit):
+            kind_label = f"包内{kind_label}"
         items.append(
             {
                 "name": name,
                 "kind": kind,
                 "lines": lines,
                 "public_entries": entries,
-                "detail": f"{_KIND_LABELS.get(kind, '单元')} · {lines:,} 行 · {entries} 公开入口",
+                "detail": f"{kind_label} · {lines:,} 行 · {entries} 公开入口",
             }
         )
     return items
+
+
+def _entry_bits(members: list[dict], unit_counts: Mapping[str, int]) -> list[str]:
+    bits: list[str] = []
+    for unit in members:
+        name = str(unit.get("name") or "")
+        entries = int(unit_counts.get(name, 0))
+        if name and entries > 0:
+            bits.append(f"{name} {entries}")
+    return bits
+
+
+def _record_size(record: Mapping) -> int:
+    return int(record.get("lines") or 0) or sum(
+        int(unit.get("lines") or 0) for unit in record.get("members") or []
+    )
+
+
+def _group_summary(
+    members: list[dict],
+    unit_counts: Mapping[str, int],
+    count: int,
+    size: int,
+) -> str:
+    size_text = f"文件 {size:,} 行"
+    if not members:
+        return size_text if size else ""
+    public_members = [unit for unit in members if chapter_facts.is_public_unit(unit)]
+    internal_members = [unit for unit in members if not chapter_facts.is_public_unit(unit)]
+    public_bits = _entry_bits(public_members, unit_counts)
+    public_desc = f"（{'、'.join(public_bits)}）" if public_bits else ""
+    if not internal_members:
+        return f"{len(members)} 个单元 · {size_text} · 公开入口合计 {count} 个{public_desc}"
+    internal_bits = _entry_bits(internal_members, unit_counts)
+    internal_label = (
+        "包内类型" if all(unit_kind(unit) == "type" for unit in internal_members) else "包内单元"
+    )
+    internal_names = "、".join(
+        str(unit.get("name") or "") for unit in internal_members if str(unit.get("name") or "")
+    )
+    unit_part = (
+        f"{len(public_members)} 个公开单元{public_desc}+ "
+        f"{len(internal_members)} 个{internal_label} {internal_names}".rstrip()
+    )
+    if internal_bits:
+        unit_part += f"（{'、'.join(internal_bits)}）"
+    return f"{unit_part} · {size_text} · 公开入口合计 {count} 个"
 
 
 def internal_groups(info: Mapping | None) -> list[dict]:
@@ -109,12 +159,7 @@ def internal_groups(info: Mapping | None) -> list[dict]:
         record = files.setdefault(label, {"label": label, "rel": rel, "lines": 0, "members": []})
         record["members"].append(unit)
 
-    def size(record: Mapping) -> int:
-        return int(record.get("lines") or 0) or sum(
-            int(unit.get("lines") or 0) for unit in record.get("members") or []
-        )
-
-    ordered = sorted(files.values(), key=lambda item: (-size(item), item["label"]))
+    ordered = sorted(files.values(), key=lambda item: (-_record_size(item), item["label"]))
     out: list[dict] = []
     for record in ordered:
         members = list(record.get("members") or [])
@@ -122,18 +167,16 @@ def internal_groups(info: Mapping | None) -> list[dict]:
             _public_entry_count(info, str(record["label"]), members, unit_counts) if members else 0
         )
         items = _group_items(members, unit_counts)
+        size = _record_size(record)
+        summary = _group_summary(members, unit_counts, count, size)
         out.append(
             {
                 "label": record["label"],
                 "rel": record.get("rel") or record["label"],
-                "lines": size(record),
+                "lines": size,
                 "public_entries": count,
                 "units": len(members),
-                "summary": (
-                    f"{len(members)} 个单元 · {size(record):,} 行 · 单元合计公开入口 {count} 个"
-                    if members
-                    else (f"{size(record):,} 行" if size(record) else "")
-                ),
+                "summary": summary,
                 "items": items,
             }
         )

@@ -10,6 +10,8 @@ import shlex
 from datetime import UTC, datetime
 
 IMPROVE_EPSILON = 0.05
+MEAN_TOLERANCE = 0.5
+DIMENSION_TARGET = 3.0
 PIPELINE_DIMENSIONS = {"diagrams"}
 LLM_DIMENSIONS = {"coverage", "depth", "readability", "boilerplate"}
 
@@ -63,6 +65,8 @@ def load_progress(out_dir: str) -> dict:
         "stall_streak": 0,
         "last_iteration": 0,
         "last_scores": {},
+        "best_dimension_sum": 0.0,
+        "best_dimensions": {},
     }
     for number, name in _numbered_iterations(out_dir):
         summary = _read_json(os.path.join(out_dir, name, "summary.json"))
@@ -72,14 +76,38 @@ def load_progress(out_dir: str) -> dict:
     return progress
 
 
+def _dimension_min(scores: dict) -> dict[str, float]:
+    dims = scores.get("dimension_min") or {}
+    return {
+        str(key): float(value) for key, value in dims.items() if isinstance(value, (int, float))
+    }
+
+
+def weak_dimensions(scores: dict) -> list[str]:
+    """Three weakest dimensions, with below-target dimensions ranked first."""
+    dims = _dimension_min(scores)
+    ordered = sorted(dims.items(), key=lambda item: (item[1] >= DIMENSION_TARGET, item[1], item[0]))
+    return [name for name, _ in ordered[:3]]
+
+
 def update_progress(progress: dict, iteration: int, scores: dict) -> dict:
     updated = dict(progress)
     mean = float(scores.get("mean") or 0.0)
+    best_mean = float(updated.get("best_score") or 0.0)
+    dims = _dimension_min(scores)
+    dim_sum = sum(dims.values())
+    best_dim_sum = float(updated.get("best_dimension_sum") or 0.0)
     updated["last_iteration"] = iteration
     updated["last_scores"] = dict(scores)
-    if mean > float(updated.get("best_score") or 0.0) + IMPROVE_EPSILON:
+    mean_improved = mean > best_mean + IMPROVE_EPSILON
+    dim_improved = dim_sum > best_dim_sum + IMPROVE_EPSILON and mean >= best_mean - MEAN_TOLERANCE
+    if mean_improved:
         updated["best_score"] = mean
         updated["best_iteration"] = iteration
+    if dim_sum > best_dim_sum + IMPROVE_EPSILON:
+        updated["best_dimension_sum"] = dim_sum
+        updated["best_dimensions"] = dims
+    if mean_improved or dim_improved:
         updated["stall_streak"] = 0
     else:
         updated["stall_streak"] = int(updated.get("stall_streak") or 0) + 1
@@ -217,11 +245,14 @@ def _digest_payload(
         },
         "stall_streak": int(progress.get("stall_streak") or 0),
         "patience": int(getattr(ctx.get("args"), "stall_patience", 0) or 0),
+        "focus_dimensions": weak_dimensions(scores),
+        "best_dimensions": progress.get("best_dimensions") or {},
         "defects": defects[:40],
         "factual_errors": factual[:20],
         "agent_entry": {
             "instruction": (
-                "按 surface 将缺陷分为 llm/pipeline/mixed：先修 pipeline 缺陷与契约，"
+                "按维度优先修补：先修最弱维度（focus_dimensions，尤其 diagrams/boilerplate/readability/depth），"
+                "再看均值；按 surface 将缺陷分为 llm/pipeline/mixed：先修 pipeline 缺陷与契约，"
                 "再修 llm 提示/校验，跑定向测试后用 resume_command 从最佳样稿批次继续。"
             ),
             "resume_command": _resume_command(ctx),
@@ -240,6 +271,7 @@ def _digest_markdown(payload: dict, defects: list[dict]) -> str:
         f"- 最佳轮次：{payload['best']['iteration']}，均值 {payload['best']['mean']}",
         f"- 最新轮次：{payload['latest']['iteration']}，均值 {payload['latest']['mean']}",
         f"- 连续无提升：{payload['stall_streak']} / {payload['patience']}",
+        f"- 焦点维度：{', '.join(payload.get('focus_dimensions') or []) or '（无）'}",
         f"- 恢复命令：`{payload['agent_entry']['resume_command']}`",
         "",
         "## 缺陷",

@@ -38,7 +38,7 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from lib import _config, _errors, _fsutil, _log, _mdfigures, _mdutil
+from lib import _config, _errors, _excerpt, _fsutil, _log, _mdfigures, _mdutil
 
 LOG = _log.get_logger("review_packet")
 TOOLS_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -432,6 +432,57 @@ def _merge_ranges(ranges: list[tuple[int, int]]) -> list[tuple[int, int]]:
     return merged
 
 
+def _declaration_header(line: str) -> bool:
+    """Whether a brace-opening line starts a declaration/function rather than a block."""
+    text = str(line or "").strip()
+    if not text:
+        return False
+    if re.match(
+        r"^(?:if|else|for|while|switch|catch|do|try|finally|synchronized|lock|case)\b",
+        text,
+    ):
+        return False
+    if re.match(r"^(?:func|def|fn|function|class|interface|struct|enum|type)\b", text):
+        return True
+    return "(" in text and "{" in text
+
+
+def _enclosing_blocks(lines: list[str]) -> list[tuple[int, int]]:
+    """Brace-delimited blocks as 1-based inclusive (start, end) line pairs."""
+    stack: list[int] = []
+    blocks: list[tuple[int, int]] = []
+    for number, raw in enumerate(lines, start=1):
+        code = _excerpt._strip_code_line(raw)
+        for char in code:
+            if char == "{":
+                stack.append(number)
+            elif char == "}" and stack:
+                blocks.append((stack.pop(), number))
+    return blocks
+
+
+def _expand_cited_ranges(lines: list[str], ranges) -> list[tuple[int, int]]:
+    """Broaden cited line windows to the complete enclosing declaration when present.
+    A reviewer needs the full method body behind a cited statement (for example the
+    freelist counters read before a lock is released), not a three-line fragment whose
+    intervening lines are missing.
+    """
+    expanded = [(int(start), int(end)) for start, end in ranges]
+    blocks = [
+        (start, end, str(lines[start - 1] if 0 < start <= len(lines) else ""))
+        for start, end in _enclosing_blocks(lines)
+    ]
+    for start, end in list(expanded):
+        covering = [
+            (block_start, block_end)
+            for block_start, block_end, header in blocks
+            if block_start <= start and block_end >= end and _declaration_header(header)
+        ]
+        if covering:
+            expanded.append(min(covering, key=lambda item: item[1] - item[0]))
+    return expanded
+
+
 def _source_snapshot(label: str, rel: str, path: str, ranges, lines) -> tuple[str, dict]:
     """One source file snapshot: digest, line count and the cited line windows."""
     record = _input_record("source", f"{label}/{rel}", path)
@@ -442,7 +493,7 @@ def _source_snapshot(label: str, rel: str, path: str, ranges, lines) -> tuple[st
     ]
     windows = [
         (max(1, start - SOURCE_CONTEXT_LINES), min(len(lines), end + SOURCE_CONTEXT_LINES))
-        for start, end in ranges
+        for start, end in _expand_cited_ranges(lines, ranges)
     ]
     for start, end in _merge_ranges(windows):
         for number in range(start, end + 1):
