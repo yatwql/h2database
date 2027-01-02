@@ -62,7 +62,7 @@
 | `src/python/core/draft_paragraph.py` | 领域 | 按读者侧读数挑最弱章节，起草一段并写成提案 |
 | `src/python/core/apply_proposal.py` | 领域 | 提案落稿闸门（契约 + 事实位 + 读者侧不降） |
 | `src/python/core/author_chapter.py` | 领域 | 结构化章节作者工作流：组装提示词、多轮写作/修复、校验拒收与确定性回退，产物只落 `--out` |
-| `src/python/core/chapter_loop.py` | 领域 | 无人值守章节循环：隔离副本→作者→门禁→评审包→双盲评→反馈修订，状态/预算/断点任务落 `--out` |
+| `src/python/ops/chapter_loop.py` | 领域 | 无人值守章节循环：隔离副本→作者→门禁→评审包→双盲评→反馈修订，状态/预算/断点任务落 `--out` |
 | `src/python/ingest/digest.py` | 生成 | 源码树 → `state/source-inventory.json` |
 | `src/python/ingest/outline.py` | 生成 | 清单 → 章节大纲 |
 | `src/python/ingest/chapters.py` | 生成 | 大纲 → 手稿（`--force` 覆盖正文） |
@@ -251,7 +251,7 @@ bookwright/scripts/install-hooks.sh     # core.hooksPath=.githooks
 | `core/draft_paragraph.py --weakest \| --chapter <文件> [--section <标题>] [--task lead\|summary]` | 按读者侧读数挑最弱的一章（或指定章/小节），把事实交给模型起草一段，回稿过 `[llm_tasks]` 契约后写成提案，不碰手稿；下一步用 `apply_proposal.py` 过闸 |
 | `core/apply_proposal.py <提案.json> [--dry-run] [--json]` | LLM 起草的落稿闸门：`[llm_tasks]` 契约、事实位（坐标或符号）、读者侧读数不降，三闸都过才写手稿（只替换一段），并备份到 `books/<书标识>/tmp/proposal-backup/`；`--dry-run` 只打印替换 |
 | `core/author_chapter.py --chapter <章节文件> [--out <目录>] [--rounds N] [--max-calls N] [--feedback <文件>] [--dry-run] [--json]` | 结构化章节作者工作流：经 `ingest/chapter_author.py` 子进程取得章节事实上下文，多轮写作/修复并逐轮校验拒收，校验全过才出结构化稿与渲染章，失败回退确定性稿；不改正式手稿，产物落 `--out`（默认书 `tmp/author/<stem>/`） |
-| `core/chapter_loop.py --book <书目录> --chapter <章节文件> --out <批次目录> [--max-iterations N] [--max-cost CN] [--max-calls N] [--rounds N]` | 无人值守章节批次：复制隔离书，循环写作→一致性/质量门禁→自包含评审包→2 名独立盲评→反馈修订；状态、预算、每轮草稿/评审/摘要落 `--out`，通过写 `PASSED`，重复执行从下一轮续跑；不改源书，不替人做发布判定；默认迭代/费用/调用上限均为 0（不限），显式传参才启用上限 |
+| `ops/chapter_loop.py --book <书目录> --chapter <章节文件> --out <批次目录> [--max-iterations N] [--max-cost CN] [--max-calls N] [--rounds N]` | 无人值守章节批次：复制隔离书，循环写作→一致性/质量门禁→自包含评审包→2 名独立盲评→反馈修订；状态、预算、每轮草稿/评审/摘要落 `--out`，通过写 `PASSED`，重复执行从下一轮续跑；不改源书，不替人做发布判定；默认迭代/费用/调用上限均为 0（不限），显式传参才启用上限 |
 | `fetch_source.py` | 按 `[sources] repo` 克隆/更新被分析仓库（`--update`、`--all`、`--branch`、`--ref`、`--depth`、`--ff-only`、`--prune`、`--tags`、`--dir`、`--dry-run`、`--json`） |
 
 ## 6. 源码 → 手稿 `src/python/ingest/`

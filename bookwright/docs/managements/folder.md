@@ -29,7 +29,7 @@ bookwright/                      # 工具链树：通用代码 + 树共享配置
     archive/                     # 手稿与 dist 产物的滚动副本（自动、保留窗口取配置、gitignored）
     tmp/                         # 树级（工具链）临时目录：不针对某本书的脚本与临时文件（gitignored）
   scripts/                       # 薄封装：bookctl、launch、check、check-book、check-content-edit、check-churn、check-realtree、new-book、bootstrap、run-long、run-chapter-loop、run-chapter-supervisor、install-hooks、release、python、_python（除 python 外均有 .ps1 孪生）
-  src/python/                    # 工具链：lib/ core/ ingest/ manuscript/ audit/ render/ app/ + make.py（单入口）、check_runner.py（档位编排）、release.py
+  src/python/                    # 工具链：lib/ core/ ops/ ingest/ manuscript/ audit/ render/ app/ + make.py（单入口）、check_runner.py（档位编排）、release.py
   src/test/                      # unittest 测试套件（单元 + 集成 + 真实书稿回归）
   docs/                          # 文档树（本书 book.toml [paths].docs 指向这里）
     managements/                 # 管理与规范文档（见 §2）
@@ -181,12 +181,8 @@ bookwright/docs/managements/        # 管理文档；总索引在 bookwright/REA
 | `check_book.py` | One book's content gates: build unless `--no-build`, then the content category, streaming through `actions._make`; `scripts/check-book.*` are thin wrappers. |
 | `check_content_edit.py` | Manuscript-edit check before commit: `compare_prose` then the reader/figure/claims gates, via `actions._run`; `scripts/check-content-edit.*` are thin wrappers. |
 | `install_hooks.py` | Point git at `.githooks` (`core.hooksPath`), print or install; `scripts/install-hooks.*` are thin wrappers. |
-| `run_long.py` | Detached long step (`start/status/stop`) with pid/log/verdict under `logs/run/`; process creation and group stop reuse `lib._proc`; `scripts/run-long.*` are thin wrappers. |
 | `apply_proposal.py` | Apply a drafted paragraph only after three checks pass — the valve for LLM output. |
 | `author_chapter.py` | 结构化章节作者工作流：从章节事实上下文组装提示词，多轮起草/校验修复并保留确定性回退；产物只落 `--out`，不改正式手稿。 |
-| `chapter_loop.py` | 无人值守章节批次：隔离副本作者→门禁→评审包→双盲评→反馈修订循环，状态/预算/断点落 `--out`，连续无提升自动停机并产出缺陷摘要。 |
-| `chapter_digest.py` | 章节循环停滞进度与缺陷摘要：记录最佳分/连续无提升次数，按 pipeline/llm/mixed 分类缺陷并写 `defect_digest.json/md` 供 agent 介入。 |
-| `chapter_supervisor.py` | agent-in-the-loop 章节监督：运行循环→停滞读摘要→调用 `pi -p` 调查修复→重启下一轮，状态写 `supervisor_status.json`。 |
 | `commit_domain.py` | 一次提交只落在一个域里：跨域即拒绝并点名两侧的文件。 |
 | `docs_archive.py` | Move finished material into ``docs/archive``: while it finishes, or whole. |
 | `draft_paragraph.py` | Draft one paragraph with the model and leave it as a proposal — never as manuscript. |
@@ -211,6 +207,15 @@ bookwright/docs/managements/        # 管理文档；总索引在 bookwright/REA
 | `settings.py` | Safe, validated edits of the handful of settings users change often. |
 | `snapshots.py` | Snapshot service for the current book: list, create (three kinds), delete into the trash, list the trash, restore from it, empty it. Every surface calls these; none of them decides a path or a name. |
 | `snapshot_compare.py` | Compare the current book with one snapshot, on the side that snapshot carries: a manuscript snapshot on its manuscript, an artifacts one on its artifacts, a pair on both. |
+
+### `src/python/ops`
+
+| 文件 | 作用 |
+| --- | --- |
+| `run_long.py` | Detached long step (`start/status/stop`) with pid/log/verdict under `logs/run/`; process creation and group stop reuse `lib._proc`; `scripts/run-long.*` are thin wrappers. |
+| `chapter_loop.py` | 无人值守章节批次：隔离副本作者→门禁→评审包→双盲评→反馈修订循环，状态/预算/断点落 `--out`，连续无提升自动停机并产出缺陷摘要。 |
+| `chapter_digest.py` | 章节循环停滞进度与缺陷摘要：记录最佳分/连续无提升次数，按 pipeline/llm/mixed 分类缺陷并写 `defect_digest.json/md` 供 agent 介入。 |
+| `chapter_supervisor.py` | agent-in-the-loop 章节监督：运行循环→停滞读摘要→调用 `pi -p` 调查修复→重启下一轮，状态写 `supervisor_status.json`。 |
 
 ### `src/python/ingest` 
 

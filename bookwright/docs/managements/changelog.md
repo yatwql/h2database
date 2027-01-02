@@ -9,6 +9,8 @@
 
 ## [0.10-dev]
 
+- **监督首轮管线修复**：主路径分支细分为入口拦截/主干失败/主干条件三类，协作行截断时列出剩余边名称与计数，图注只描述图中实际出现的边并补坐标防重复，章节作者增加坐标归属校验与提示约束。
+- **长跑编排迁入 `ops/` 层**：`run_long.py`、`chapter_loop.py`、`chapter_digest.py`、`chapter_supervisor.py` 从 `core/` 迁到 `src/python/ops/`，`core/` 只保留书领域动作；`scripts/*` 薄封装指向新路径，架构层矩阵新增 `ops → {lib,core}`。
 - **章节监督 agent-in-the-loop**：新增 `core/chapter_supervisor.py` 与 `scripts/run-chapter-supervisor.sh`：循环 `stalled-score` 后读 `defect_digest`，调用 `pi -p` 按 pipeline/llm/mixed 调查修代码或提示，跑定向测试后再重启下一轮，`--max-cycles` 限制自动修复次数。
 - **章节作者可读性提升**：提示契约从“短句为主/逐方法交代”改为自然讲解：每段先问题与铺垫再解释原因与后果，句式长短错落、禁止“读图时先看/先看…再打开坐标/本章主责/本章口径”等指令式模板句与目录式列举，字段/入口清单交给表格，练习要求读者视角问题；编辑风格提示放入语言包 `zh.json prompts.chapter-author`，入口导语/图示导语放入 `templates.toml`（含书级副本），源码入口默认句与路径计数说明改为自然叙述，并在 `how-to-write.md` 固定“叙事与编辑风格”约定；章节作者校验改为检查机制入口/核心方法是否在正文被解释，不再用僵硬的关键词正则把自然叙事稿强退为回退稿。
 - **章节循环停滞闸门与缺陷摘要**：`chapter_loop` 新增 `--stall-patience`（默认 5），连续无最佳盲评分提升时写入 `defect_digest.json/md`（最佳样稿、最新读数、按 pipeline/llm/mixed 分类缺陷与恢复命令）并以 `stalled-score` 停机，供 agent 分流修复后从最佳样稿续跑；重启时保留历史最佳分但重新计连续无提升次数，避免修复后仍被旧计数立即拦停。
