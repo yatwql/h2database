@@ -510,6 +510,7 @@ def _check_mechanism_evidence(draft: dict, context: dict) -> list[str]:
     constraints = context.get("constraints") or {}
     entry_floor = float(constraints.get("min_entry_coverage", 0.5) or 0.5)
     depth_floor = float(constraints.get("min_depth_coverage", 0.5) or 0.5)
+
     def mentioned(name: str) -> bool:
         return bool(re.search(rf"(?<![A-Za-z0-9_]){re.escape(name)}(?![A-Za-z0-9_])", prose))
 

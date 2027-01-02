@@ -168,7 +168,9 @@ def term_pair(term: str) -> str:
     return term
 
 
-def _term_lines(cn: int, hit_terms: list[str], packages: dict, definitions, evidence, pattern) -> list[str]:
+def _term_lines(
+    cn: int, hit_terms: list[str], packages: dict, definitions, evidence, pattern
+) -> list[str]:
     lines: list[str] = []
     seen_terms: set[str] = set()
     for term in hit_terms:
@@ -176,8 +178,12 @@ def _term_lines(cn: int, hit_terms: list[str], packages: dict, definitions, evid
         if key in seen_terms:
             continue
         line = lead_terms.term_line(
-            term_pair(term), cn, packages=packages, definitions=definitions,
-            evidence=evidence, pattern=pattern,
+            term_pair(term),
+            cn,
+            packages=packages,
+            definitions=definitions,
+            evidence=evidence,
+            pattern=pattern,
         )
         if not line:
             continue
