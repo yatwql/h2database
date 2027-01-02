@@ -105,6 +105,32 @@ class ChapterDigestTest(unittest.TestCase):
         )
         self.assertEqual(progress["stall_streak"], 1)
 
+    def test_digest_focus_falls_back_to_best_dimensions_when_latest_is_zero(self):
+        base_dims = {
+            "architecture": 4.0,
+            "coverage": 4.0,
+            "diagrams": 2.0,
+            "traceability": 4.0,
+            "depth": 4.0,
+            "readability": 4.0,
+            "boilerplate": 3.0,
+        }
+        progress = chapter_digest.update_progress({}, 1, {"mean": 78.0, "dimension_min": base_dims})
+        zero = dict.fromkeys(base_dims, 0.0)
+        ctx = {
+            "out_dir": self.out,
+            "chapter_file": "ch1-test.md",
+            "args": argparse.Namespace(
+                book="books/demo",
+                chapter="ch1-test.md",
+                stall_patience=1,
+            ),
+        }
+        paths = chapter_digest.write_digest(ctx, 2, {"mean": 0.0, "dimension_min": zero}, progress)
+        payload = json.load(open(paths["json"], encoding="utf-8"))
+        self.assertEqual(payload["focus_dimensions"][:2], ["diagrams", "boilerplate"])
+        self.assertNotEqual(payload["focus_dimensions"][0], "architecture")
+
     def test_write_digest_classifies_defects_and_names_best_sample(self):
         defects = [
             {

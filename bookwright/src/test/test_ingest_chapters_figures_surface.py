@@ -777,21 +777,31 @@ class MultiFileLayersTest(unittest.TestCase):
         )
         self.assertNotIn("核心类型（tx.go", text)
         self.assertIn("源码文件方框（按行数降序节选 6 个）：", text)
-        self.assertIn("另 2 个文件未列出（共 8 个文件）", text)
+        self.assertNotIn("无跨文件协作路径", text)
+        self.assertNotIn("公开单元", text)
+        self.assertNotIn("公开入口合计", text)
+        self.assertNotIn("外部依赖（引用次数）", text)
         groups = {group["label"]: group for group in layers["internal_groups"]}
         self.assertEqual(
             groups["tx.go"]["relations"],
-            "协作：出向 → freelist.go×3、→ bucket.go×2、→ db.go×2、→ bolt_linux.go×1；"
-            "入向 ← db.go×1",
+            "协作：出向 → freelist.go、→ bucket.go、→ db.go、→ bolt_linux.go；入向 ← db.go",
         )
-        self.assertEqual(groups["freelist.go"]["relations"], "协作：入向 ← tx.go×3")
+        self.assertEqual(groups["freelist.go"]["relations"], "协作：入向 ← tx.go")
         self.assertNotIn("另 1 条", text)
         self.assertIn(groups["freelist.go"]["relations"], text)
         self.assertIn("每向至多列 4", text)
         self.assertIn("tx.go ──3 条路径──▶ freelist.go", text)
         self.assertIn("另 1 组跨文件协作未列出（共 6 组）", text)
         self.assertIn("tx.go → bolt_linux.go", text)
-        self.assertIn("仅统计跨文件调用路径，不含同文件类型/字段边", text)
+        self.assertIn("仅统计跨文件调用路径", text)
+        self.assertIn("不含同文件类型/字段边", text)
+        self.assertIn("箭头由调用方指向被调方", text)
+        flat = "".join(text.split())
+        self.assertIn("方框行数为源码文件总行数", flat)
+        self.assertIn("不等于图中核心类型卡片的单元实现行数", flat)
+        self.assertIn("是跨文件调用路径聚合而非依赖边数", flat)
+        self.assertIn("同一对文件可因不同调用而双向均有路径", flat)
+        self.assertIn("不表示循环依赖", flat)
         self.assertLessEqual(
             max(sum(2 if ord(c) > 0x2E7F else 1 for c in line) for line in fig.ascii), 90
         )
@@ -828,7 +838,7 @@ class MultiFileLayersTest(unittest.TestCase):
         self.assertFalse(layers["single_file"])
         text = "\n".join(narrative_figures.architecture_figure({"core": info}, width=90).ascii)
         self.assertNotIn("核心类型（engine.go", text)
-        self.assertIn("另 1 个文件未列出（共 2 个文件）", text)
+        self.assertNotIn("无跨文件协作路径", text)
         self.assertNotIn("本章未展开其跨文件协作", text)
 
     def test_relation_row_splits_directions_and_counts_hidden_files(self):
@@ -837,8 +847,9 @@ class MultiFileLayersTest(unittest.TestCase):
         edges.append({"from": "db.go", "to": "tx.go", "count": 2})
         row = module._file_relation_row("tx.go", edges)
         self.assertTrue(row.startswith("协作：出向 "))
-        self.assertIn("；入向 ← db.go×2", row)
-        self.assertIn("另 1 个文件（→ f4.go×6）", row)
+        self.assertIn("；入向 ← db.go", row)
+        self.assertIn("另 1 个文件（→ f4.go）", row)
+        self.assertNotIn("×", row)
         self.assertNotIn("另 1 条", row)
 
 
@@ -985,8 +996,8 @@ class FlowBranchStepTest(unittest.TestCase):
         text = "\n".join(fig.ascii)
         self.assertIn("对应主干第 2 步", text)
         self.assertIn("对应主干第 4 步", text)
-        self.assertIn("主干失败分支（不进入主干）", text)
-        self.assertNotIn("主干条件分支（不进入主干）", text)
+        self.assertIn("主干失败分支（离开主干）", text)
+        self.assertNotIn("主干条件步骤（位于主干，条件执行）", text)
 
     def test_flow_places_condition_branch_between_main_steps(self):
         item = {
@@ -1017,9 +1028,9 @@ class FlowBranchStepTest(unittest.TestCase):
         self.assertIn("对应主干第 2 步", failure["detail"])
         fig = narrative_figures._render_flow(diagram, 160)
         text = "\n".join(fig.ascii)
-        self.assertIn("主干条件分支（不进入主干）", text)
-        self.assertIn("主干失败分支（不进入主干）", text)
-        failure_part, condition_part = text.split("主干条件分支（不进入主干）", 1)
+        self.assertIn("主干条件步骤（位于主干，条件执行）", text)
+        self.assertIn("主干失败分支（离开主干）", text)
+        failure_part, condition_part = text.split("主干条件步骤（位于主干，条件执行）", 1)
         self.assertIn("tx.sync", failure_part)
         self.assertIn("tx.special", condition_part)
         self.assertNotIn("tx.special", failure_part)
@@ -1081,9 +1092,9 @@ class FlowBranchStepTest(unittest.TestCase):
         self.assertEqual(diagram["branch_counts"].get("panic-branch"), 1)
         fig = narrative_figures._render_flow(diagram, 160)
         text = "\n".join(fig.ascii)
-        self.assertIn("主干 panic 出口（不进入主干）", text)
-        failure_part, panic_part = text.split("主干 panic 出口（不进入主干）", 1)
-        self.assertIn("主干失败分支（不进入主干）", failure_part)
+        self.assertIn("主干 panic 出口（终止提交）", text)
+        failure_part, panic_part = text.split("主干 panic 出口（终止提交）", 1)
+        self.assertIn("主干失败分支（离开主干）", failure_part)
         self.assertIn("len(errs) > 0", panic_part)
 
     def test_evidence_row_lists_all_five_coordinates_without_misleading_suffix(self):

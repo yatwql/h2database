@@ -65,7 +65,7 @@ class PromptResolutionTest(FixtureCase):
         for phrase in (
             "只能描述生成图实际呈现的内容",
             "不得声称图中包含未绘制的标量字段",
-            "步骤注记",
+            "实参求值",
             "不计入步序",
             "区分入口拦截、失败分支、panic 出口与非失败条件分支",
             "方法入口引用方法声明行",
@@ -73,6 +73,10 @@ class PromptResolutionTest(FixtureCase):
             "必须给出对应检查或使用位置的坐标并说明实际行为",
             "同一组坐标只在一节展开",
             "交叉引用",
+            "方框行数是源码文件总行数",
+            "跨文件调用路径聚合而非依赖边数",
+            "不改变主干顺序的条件累加",
+            "三条及以上不要都以“若…”反事实句收尾",
         ):
             with self.subTest(phrase=phrase):
                 self.assertIn(phrase, prompt)

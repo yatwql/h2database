@@ -574,10 +574,10 @@ class OverviewFigureTest(unittest.TestCase):
         self.assertTrue(branches, diagram["nodes"])
         fig = narrative_figures._render_flow(diagram, 90)
         text = "\n".join(fig.ascii)
-        self.assertIn("入口拦截（不进入主干）", text)
+        self.assertIn("入口拦截（主干之前）", text)
         self.assertIn("入口拦截断言：!tx.managed", text)
-        self.assertIn("主干条件分支（不进入主干）", text)
-        self.assertNotIn("主干失败分支（不进入主干）", text)
+        self.assertIn("主干条件步骤（位于主干，条件执行）", text)
+        self.assertNotIn("主干失败分支（离开主干）", text)
 
 
 if __name__ == "__main__":

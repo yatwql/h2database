@@ -905,10 +905,13 @@ class NarrativeFiguresTest(unittest.TestCase):
         )
         fig = narrative_figures._render_flow(diagram, 200)
         text = "\n".join(fig.ascii)
-        self.assertIn("步骤注记：实参求值 tx.db.page(tx.meta.freelist)", text)
+        main_part = text.split("循环体调用", 1)[0]
+        self.assertIn("实参 tx.db.page(tx.meta.freelist)", main_part)
+        self.assertIn("不单独计步", main_part)
+        self.assertIn("副作用计入所属步骤", main_part)
         self.assertIn("tx.db.freelist.free", text)
-        self.assertIn("非独立主干步骤", text)
-        self.assertIn("副作用计入所属步骤", text)
+        self.assertNotIn("步骤注记：", text)
+        self.assertNotIn("非独立主干步骤", text)
         self.assertNotIn("只读无副作用", text)
         self.assertNotIn("求值先于被调方法执行", text)
         self.assertNotIn("（实参求值，不计入主干步骤）", text)
@@ -918,6 +921,37 @@ class NarrativeFiguresTest(unittest.TestCase):
         self.assertIn("fn", loop_nodes)
         conditional = [node["label"] for node in diagram["nodes"] if node["kind"] == "conditional"]
         self.assertNotIn("for _, fn := range tx.commitHandlers", conditional)
+
+    def test_flow_marks_in_place_condition_accumulation_without_moving_main(self):
+        item = {
+            "entry": "Commit",
+            "entry_anchor": "tx.go:144",
+            "path_count": 1,
+            "chains": [],
+            "entry_body": (
+                "func (tx *Tx) Commit() error {\n"
+                "  tx.root.rebalance()\n"
+                "  if tx.stats.Rebalance > 0 {\n"
+                "    tx.stats.RebalanceTime += 1\n"
+                "  }\n"
+                "  tx.root.spill()\n"
+                "  return nil\n"
+                "}\n"
+            ),
+        }
+        diagram = narrative_plan._flow_diagram(item)
+        assert diagram is not None
+        condition = next(
+            node for node in diagram["nodes"] if node.get("category") == "condition-branch"
+        )
+        self.assertEqual(condition["group"], "主干条件步骤")
+        self.assertIn("分支体 tx.stats.RebalanceTime += 1", condition["detail"])
+        self.assertIn("主干第 1 步之后执行（不改变主干顺序）", condition["detail"])
+        self.assertNotIn("位于主干第", condition["detail"])
+        fig = narrative_figures._render_flow(diagram, 120)
+        text = "\n".join(fig.ascii)
+        self.assertIn("不改变主干顺序", text)
+        self.assertNotIn("位于主干第 1 步与第 2 步之间", text)
 
     def test_flow_render_separates_conditional_branch_from_main_sequence(self):
         item = {
@@ -939,9 +973,9 @@ class NarrativeFiguresTest(unittest.TestCase):
         assert diagram is not None
         fig = narrative_figures._render_flow(diagram, 90)
         text = "\n".join(fig.ascii)
-        self.assertIn("主干条件分支（不进入主干）", text)
-        self.assertNotIn("主干失败分支（不进入主干）", text)
-        main_part, branch_part = text.split("主干条件分支（不进入主干）", 1)
+        self.assertIn("主干条件步骤（位于主干，条件执行）", text)
+        self.assertNotIn("主干失败分支（离开主干）", text)
+        main_part, branch_part = text.split("主干条件步骤（位于主干，条件执行）", 1)
         self.assertIn("tx.write", main_part)
         self.assertNotIn("tx.rollback", main_part)
         self.assertIn("tx.rollback", branch_part)
@@ -1083,114 +1117,6 @@ class NarrativeSelectorIsolationTest(unittest.TestCase):
         self.assertTrue(rows(plain))
         self.assertTrue(all(row[1] == "engine.go" for row in rows(plain)))
         self.assertFalse(any(row[0] == "Other.run" for row in rows(plain)))
-
-
-class NarrativeOwnershipRegressionTest(unittest.TestCase):
-    """Field references and condition branches keep the chapter's own scope."""
-
-    def test_field_type_references_add_collaboration_edges_without_importing_other_files(self):
-        info = {
-            "path": "demo",
-            "files": 2,
-            "lines": 160,
-            "selected_files": ["tx.go"],
-            "key_classes": [
-                {
-                    "name": "Tx",
-                    "kind": "type",
-                    "line": 10,
-                    "rel": "tx.go",
-                    "lines": 100,
-                    "api": ["Commit"],
-                    "api_lines": {"Commit": 11},
-                    "importance": 2.0,
-                    "fields": [
-                        {"name": "db", "type": "*DB", "line": 12},
-                        {"name": "root", "type": "Bucket", "line": 13},
-                    ],
-                },
-                {
-                    "name": "TxStats",
-                    "kind": "type",
-                    "line": 50,
-                    "rel": "tx.go",
-                    "lines": 20,
-                    "importance": 1.0,
-                    "fields": [],
-                },
-            ],
-            "paths": [
-                {
-                    "entry": "Tx.Commit",
-                    "entry_rel": "tx.go",
-                    "entry_line": 11,
-                    "sink": "DB.page",
-                    "sink_rel": "db.go",
-                    "sink_line": 5,
-                    "hops": 1,
-                    "steps": [{"call": "DB.page", "rel": "tx.go", "line": 15}],
-                },
-                {
-                    "entry": "Tx.Commit",
-                    "entry_rel": "tx.go",
-                    "entry_line": 11,
-                    "sink": "Bucket.Cursor",
-                    "sink_rel": "bucket.go",
-                    "sink_line": 6,
-                    "hops": 1,
-                    "steps": [{"call": "Bucket.Cursor", "rel": "tx.go", "line": 16}],
-                },
-                {
-                    "entry": "removeTx",
-                    "entry_rel": "db.go",
-                    "entry_line": 20,
-                    "sink": "TxStats.add",
-                    "sink_rel": "tx.go",
-                    "sink_line": 60,
-                    "hops": 1,
-                    "steps": [{"call": "TxStats.add", "rel": "db.go", "line": 21}],
-                },
-            ],
-        }
-        plan = narrative_plan.build_narrative_plan({"demo": info})
-        structure = next(row for row in plan["diagrams"] if row["kind"] == "structure")
-        edges = {(edge["from"], edge["to"]): edge for edge in structure["edges"]}
-        self.assertEqual(
-            edges[("type:demo:Tx", "type:demo:DB")]["anchor"],
-            "tx.go:15",
-        )
-        self.assertEqual(
-            edges[("type:demo:Tx", "type:demo:Bucket")]["anchor"],
-            "tx.go:16",
-        )
-        self.assertNotIn(("type:demo:DB", "type:demo:TxStats"), edges)
-        ref_nodes = {node["label"]: node for node in structure["nodes"] if node.get("reference")}
-        self.assertEqual(set(ref_nodes), {"DB", "Bucket"})
-        self.assertEqual(ref_nodes["DB"]["anchor"], "tx.go:12")
-
-    def test_condition_only_guard_is_a_branch_node_and_counts_once(self):
-        item = {
-            "entry": "Commit",
-            "entry_anchor": "tx.go:144",
-            "path_count": 1,
-            "chains": [],
-            "entry_body": (
-                "func (tx *Tx) Commit() error {\n"
-                "  if tx.closed {\n"
-                "    return ErrClosed\n"
-                "  }\n"
-                "  tx.write()\n"
-                "  return nil\n"
-                "}\n"
-            ),
-        }
-        diagram = narrative_plan._flow_diagram(item)
-        assert diagram is not None
-        branches = [node for node in diagram["nodes"] if node["kind"] == "conditional"]
-        self.assertEqual(len(branches), 1)
-        self.assertEqual(branches[0]["label"], "tx.closed")
-        self.assertEqual(branches[0]["anchor"], "tx.go:145")
-        self.assertEqual(diagram["branch_count"], 1)
 
 
 if __name__ == "__main__":

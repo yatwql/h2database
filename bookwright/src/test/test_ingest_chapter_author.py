@@ -423,9 +423,29 @@ class ChapterAuthorContextTest(unittest.TestCase):
         call_flow = render._figure_lead(1, 3, "主路径图")
         self.assertIn("入口拦截", call_flow)
         self.assertIn("失败分支与非失败条件分支", call_flow)
-        self.assertIn("步骤注记是所属步骤的实参求值，不是独立主干步骤", call_flow)
+        self.assertIn("步骤行内的实参求值不是独立主干步骤", call_flow)
         self.assertIn("求值可能的副作用计入所属步骤", call_flow)
         self.assertNotIn("只读且无副作用", call_flow)
+
+    def test_tradeoffs_sharing_fixed_counterfactual_tail_are_rejected(self):
+        ctx = self.mod.build_chapter_context("ch1-test.md")
+        draft = copy.deepcopy(ctx["fallback_draft"])
+        draft.pop("deterministic", None)
+        base = dict(draft["tradeoffs"][0])
+        draft["tradeoffs"] = [
+            {
+                **base,
+                "constraint": f"约束 {index} 需要核对证据。",
+                "choice": f"选择 {index} 落在可用坐标上。",
+                "cost": f"代价 {index} 各有取舍；若改为另一方案，行为会变化。",
+            }
+            for index in range(1, 4)
+        ]
+        problems = self.mod.validate_chapter_draft(draft, ctx)
+        self.assertTrue(
+            any("tradeoffs share the same fixed counterfactual tail" in p for p in problems),
+            problems,
+        )
 
     def test_repeated_sentence_across_summary_tradeoffs_questions_is_rejected(self):
         ctx = self.mod.build_chapter_context("ch1-test.md")
@@ -502,6 +522,49 @@ class ChapterAuthorContextTest(unittest.TestCase):
                 packages, {"entries": ["Engine.start"], "core_methods": ["start"]}, limit=4
             )
         self.assertEqual([row["method"] for row in excerpts], ["start", "helper"])
+        self.assertTrue(excerpts[1].get("helper"))
+        self.assertNotIn("helper", excerpts[0])
+
+    def test_helper_excerpt_must_be_explained_in_prose(self):
+        ctx = self.mod.build_chapter_context("ch1-test.md")
+        draft = copy.deepcopy(ctx["fallback_draft"])
+        draft.pop("deterministic", None)
+        rows = json.loads(ctx["prompt_facts"]["source_excerpts"])
+        rows.append(
+            {
+                "method": "recursiveCheck",
+                "anchor": "org/example/core/Engine.java:40",
+                "code": "// org/example/core/Engine.java:40-44\nvoid recursiveCheck() {}",
+                "helper": True,
+            }
+        )
+        ctx["prompt_facts"]["source_excerpts"] = json.dumps(rows, ensure_ascii=False)
+        problems = self.mod.validate_chapter_draft(draft, ctx)
+        self.assertTrue(
+            any(
+                "mechanism helper methods not explained in prose: recursiveCheck" in p
+                for p in problems
+            ),
+            problems,
+        )
+
+    def test_exercise_repeating_another_exercise_coordinates_is_rejected(self):
+        ctx = self.mod.build_chapter_context("ch1-test.md")
+        draft = copy.deepcopy(ctx["fallback_draft"])
+        draft.pop("deterministic", None)
+        coords = (
+            "`org/example/core/Engine.java:8`、`org/example/core/Engine.java:20`、"
+            "`org/example/core/Engine.java:22`"
+        )
+        draft["exercises"] = [
+            {"prompt": "第一题 " + coords, "hint": "看源码。", "review": "对照主路径。"},
+            {"prompt": "第二题 " + coords, "hint": "看源码。", "review": "对照主路径。"},
+        ]
+        problems = self.mod.validate_chapter_draft(draft, ctx)
+        self.assertTrue(
+            any("exercise 2 repeats coordinates listed in exercise 1" in p for p in problems),
+            problems,
+        )
 
     def test_repeated_long_sentence_across_two_paragraphs_is_rejected(self):
         ctx = self.mod.build_chapter_context("ch1-test.md")
@@ -542,6 +605,39 @@ class ChapterAuthorContextTest(unittest.TestCase):
         self.assertTrue(any(p.startswith("question 1 repeats coordinates") for p in problems))
         self.assertTrue(any(p.startswith("tradeoff 1 repeats coordinates") for p in problems))
 
+    def test_figure_note_universal_rollback_claim_is_rejected(self):
+        ctx = self.mod.build_chapter_context("ch1-test.md")
+        draft = copy.deepcopy(ctx["fallback_draft"])
+        draft.pop("deterministic", None)
+        draft["figure_notes"] = [
+            {
+                "kind": "call-flow",
+                "title": "Engine.start 主路径",
+                "caption": "主干上每个返回错误的步骤都有一条指向 rollback 的边。",
+                "lead": "先看主干调用，再对照入口拦截分支",
+            }
+        ]
+        problems = self.mod.validate_chapter_draft(draft, ctx)
+        self.assertTrue(
+            any("unproven failure-branch cleanup claim" in p for p in problems), problems
+        )
+
+    def test_exercise_review_repeating_body_sentence_is_rejected(self):
+        ctx = self.mod.build_chapter_context("ch1-test.md")
+        draft = copy.deepcopy(ctx["fallback_draft"])
+        draft.pop("deterministic", None)
+        sentence = "Engine.start 先分配页再写入元数据并记录统计。"
+        draft["paragraphs"][0]["text"] = sentence + draft["paragraphs"][0]["text"]
+        draft["exercises"] = [
+            {
+                "prompt": "对照 Engine.start 说明主线。",
+                "hint": "看调用落点。",
+                "review": sentence,
+            }
+        ]
+        problems = self.mod.validate_chapter_draft(draft, ctx)
+        self.assertTrue(any("repeated sentence across sections" in p for p in problems), problems)
+
     def test_repeated_sentence_across_exercises_is_rejected(self):
         ctx = self.mod.build_chapter_context("ch1-test.md")
         draft = copy.deepcopy(ctx["fallback_draft"])
@@ -552,6 +648,94 @@ class ChapterAuthorContextTest(unittest.TestCase):
         problems = self.mod.validate_chapter_draft(draft, ctx)
         self.assertTrue(any("repeated sentence across sections" in p for p in problems), problems)
 
+    def test_summary_universal_cleanup_claim_is_rejected(self):
+        ctx = self.mod.build_chapter_context("ch1-test.md")
+        draft = copy.deepcopy(ctx["fallback_draft"])
+        draft.pop("deterministic", None)
+        draft["summary"] = "主干任一步出错就转入 rollback 并关闭事务。"
+        problems = self.mod.validate_chapter_draft(draft, ctx)
+        self.assertTrue(
+            any(p.startswith("summary:") and "cleanup claim" in p for p in problems), problems
+        )
+
+    def test_architecture_figure_note_cannot_claim_unit_or_entry_counts(self):
+        ctx = self.mod.build_chapter_context("ch1-test.md")
+        draft = copy.deepcopy(ctx["fallback_draft"])
+        draft.pop("deterministic", None)
+        draft["figure_notes"] = [
+            {
+                "kind": "architecture",
+                "title": "系统地图",
+                "caption": "Engine 含 2 个公开单元、公开入口合计 20 个。",
+            }
+        ]
+        problems = self.mod.validate_chapter_draft(draft, ctx)
+        self.assertTrue(
+            any("do not claim unit or public-entry counts" in p for p in problems), problems
+        )
+
+    def test_fdatasync_condition_must_name_nosync_and_ignorenosync(self):
+        ctx = self.mod.build_chapter_context("ch1-test.md")
+        draft = copy.deepcopy(ctx["fallback_draft"])
+        draft.pop("deterministic", None)
+        draft["paragraphs"][0]["text"] = "Engine.start 按条件调用 fdatasync，然后再写元页。"
+        problems = self.mod.validate_chapter_draft(draft, ctx)
+        self.assertTrue(
+            any(
+                "fdatasync condition must name both NoSync and IgnoreNoSync" in p for p in problems
+            ),
+            problems,
+        )
+
+    def test_data_model_figure_note_cannot_claim_total_field_count(self):
+        ctx = self.mod.build_chapter_context("ch1-test.md")
+        draft = copy.deepcopy(ctx["fallback_draft"])
+        draft.pop("deterministic", None)
+        draft["figure_notes"] = [
+            {
+                "kind": "data-model",
+                "title": "Tx 与 TxStats 的字段分工",
+                "caption": "TxStats 的十二个字段记录开销。",
+            }
+        ]
+        problems = self.mod.validate_chapter_draft(draft, ctx)
+        self.assertTrue(any("do not claim a total field count" in p for p in problems), problems)
+
+    def test_branch_order_claim_against_planned_position_is_rejected(self):
+        from unittest import mock
+
+        ctx = self.mod.build_chapter_context("ch1-test.md")
+        draft = copy.deepcopy(ctx["fallback_draft"])
+        draft.pop("deterministic", None)
+        draft["paragraphs"][0]["text"] = "tx.write 之后调用 tx.Check，此时 tx.writeMeta 已经执行。"
+        steps = {1: "tx.root.rebalance", 2: "tx.write", 3: "tx.writeMeta"}
+        branches = [
+            (
+                "tx.Check",
+                3,
+                "主干条件分支：tx.db.StrictMode；位于主干第 2 步与第 3 步之间",
+            )
+        ]
+        with mock.patch.object(self.mod, "_flow_step_order", return_value=(steps, branches)):
+            problems = self.mod.validate_chapter_draft(draft, ctx)
+        self.assertTrue(
+            any("branch order contradicts source order" in p for p in problems), problems
+        )
+
+    def test_exercise_render_adds_type_and_difficulty_markers(self):
+        render = _fixture.load_module(self.root, "chapter_author_render", sub="ingest")
+        lines = render._draft_exercise_lines(
+            {
+                "exercises": [
+                    {"prompt": "说明 Commit 的主干。", "hint": "看坐标。", "review": "见 §3.3。"},
+                    {"prompt": "说明 Check 的顺序。", "hint": "看坐标。", "review": "见 §3.4。"},
+                ]
+            }
+        )
+        self.assertTrue(lines[0].startswith("**1. 🟢★ 说明 Commit"), lines[0])
+        self.assertTrue(any(line.startswith("**2. 🟢★★ ") for line in lines), lines)
+
 
 if __name__ == "__main__":
+    unittest.main()
     unittest.main()
