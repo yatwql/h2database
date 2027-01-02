@@ -16,7 +16,7 @@ narrative_plan = importlib.import_module("ingest.narrative_plan")
 
 
 class NarrativeOwnershipRegressionTest(unittest.TestCase):
-    """Field references and condition branches keep the chapter's own scope."""
+    """Field references keep the chapter's scope; direct field calls fold into field edges."""
 
     def test_field_type_references_add_collaboration_edges_without_importing_other_files(self):
         info = {
@@ -85,14 +85,10 @@ class NarrativeOwnershipRegressionTest(unittest.TestCase):
         plan = narrative_plan.build_narrative_plan({"demo": info})
         structure = next(row for row in plan["diagrams"] if row["kind"] == "structure")
         edges = {(edge["from"], edge["to"]): edge for edge in structure["edges"]}
-        self.assertEqual(
-            edges[("type:demo:Tx", "type:demo:DB")]["anchor"],
-            "tx.go:15",
-        )
-        self.assertEqual(
-            edges[("type:demo:Tx", "type:demo:Bucket")]["anchor"],
-            "tx.go:16",
-        )
+        tx_db = edges[("type:demo:Tx", "type:demo:DB")]
+        tx_bucket = edges[("type:demo:Tx", "type:demo:Bucket")]
+        self.assertEqual((tx_db["kind"], tx_db["anchor"]), ("field", "tx.go:12"))
+        self.assertEqual((tx_bucket["kind"], tx_bucket["anchor"]), ("field", "tx.go:13"))
         self.assertNotIn(("type:demo:DB", "type:demo:TxStats"), edges)
         ref_nodes = {node["label"]: node for node in structure["nodes"] if node.get("reference")}
         self.assertEqual(set(ref_nodes), {"DB", "Bucket"})

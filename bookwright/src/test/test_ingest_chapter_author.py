@@ -4,10 +4,12 @@
 from __future__ import annotations
 
 import copy
+import importlib
 import json
 import os
 import tempfile
 import unittest
+from unittest import mock
 
 import _fixture
 
@@ -734,6 +736,22 @@ class ChapterAuthorContextTest(unittest.TestCase):
         )
         self.assertTrue(lines[0].startswith("**1. 🟢★ 说明 Commit"), lines[0])
         self.assertTrue(any(line.startswith("**2. 🟢★★ ") for line in lines), lines)
+
+
+class FurtherReadingTest(unittest.TestCase):
+    def test_further_reading_names_the_chapter_mechanism(self):
+        module = importlib.import_module("ingest.chapter_author_render")
+        draft = {"main_mechanisms": [{"entry": "Commit", "anchor": "tx.go:144"}]}
+        numbering = {"ch1.md": [1], "ch2.md": [2]}
+        titles = {"ch1.md": ["一"], "ch2.md": ["二"]}
+        with (
+            mock.patch.object(module._config, "chapter_numbering", return_value=numbering),
+            mock.patch.object(module._config, "chapter_titles", return_value=titles),
+        ):
+            lines = module._further_lines({}, 1, draft)
+        text = "\n".join(lines)
+        self.assertIn("Commit（tx.go:144）", text)
+        self.assertNotIn("对照本章的调用终点", text)
 
 
 if __name__ == "__main__":

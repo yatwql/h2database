@@ -784,9 +784,9 @@ class MultiFileLayersTest(unittest.TestCase):
         groups = {group["label"]: group for group in layers["internal_groups"]}
         self.assertEqual(
             groups["tx.go"]["relations"],
-            "协作：出向 → freelist.go、→ bucket.go、→ db.go、→ bolt_linux.go；入向 ← db.go",
+            "协作：出向 → freelist.go（3）、→ bucket.go（2）、→ db.go（2）、→ bolt_linux.go（1）；入向 ← db.go（1）",
         )
-        self.assertEqual(groups["freelist.go"]["relations"], "协作：入向 ← tx.go")
+        self.assertEqual(groups["freelist.go"]["relations"], "协作：入向 ← tx.go（3）")
         self.assertNotIn("另 1 条", text)
         self.assertIn(groups["freelist.go"]["relations"], text)
         self.assertIn("每向至多列 4", text)
@@ -1104,6 +1104,25 @@ class FlowBranchStepTest(unittest.TestCase):
         for anchor in anchors:
             self.assertIn(anchor, text)
         self.assertNotIn("等 5 处", text)
+
+
+class FileEdgeSamplePathTest(unittest.TestCase):
+    def test_sample_path_prefers_qualified_call_expression(self):
+        module = importlib.import_module("ingest.narrative_figures")
+        edges = [
+            {
+                "from": "tx.go",
+                "to": "freelist.go",
+                "count": 18,
+                "entry": "Commit",
+                "sink": "freelist.free",
+                "call": "tx.db.freelist.free",
+                "anchor": "tx.go:176",
+            }
+        ]
+        text = "\n".join(module._render_file_edges(edges, 160))
+        self.assertIn("Commit → tx.db.freelist.free", text)
+        self.assertNotIn("→ freelist.free", text.replace("tx.db.freelist.free", ""))
 
 
 if __name__ == "__main__":
