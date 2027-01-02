@@ -1,4 +1,4 @@
-# Thin wrapper over src/python/core/run_long.py (start / status / stop).
+# Thin wrapper over src/python/ops/run_long.py (start / status / stop).
 param(
     [Parameter(Position=0)][string]$Action = 'status',
     [Parameter(Position=1)][string]$Label = '',
@@ -7,7 +7,7 @@ param(
 $ErrorActionPreference = 'Stop'
 $BookDir = Split-Path -Parent $PSScriptRoot
 . (Join-Path $PSScriptRoot '_python.ps1')
-$Module = Join-Path $BookDir 'src/python/core/run_long.py'
+$Module = Join-Path $BookDir 'src/python/ops/run_long.py'
 $Forward = @($Action)
 if ($Label) { $Forward += $Label }
 if ($Action -eq 'start') { $Forward += '--' }

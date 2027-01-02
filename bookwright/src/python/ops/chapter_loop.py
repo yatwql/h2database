@@ -13,7 +13,7 @@ never modified. Re-running the same command resumes from the next iteration and
 reuses the existing isolated copy.
 
 Usage:
-  python core/chapter_loop.py --book books/<id> --chapter <chapter file> --out data/tmp/<batch>
+  python ops/chapter_loop.py --book books/<id> --chapter <chapter file> --out data/tmp/<batch>
 """
 
 from __future__ import annotations
@@ -31,7 +31,7 @@ _SRC_PY = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 if _SRC_PY not in sys.path:
     sys.path.insert(0, _SRC_PY)
 
-from core import chapter_digest  # noqa: E402
+from ops import chapter_digest  # noqa: E402
 
 DEFAULT_MAX_ITERATIONS = 0  # 0 = run until PASSED or explicitly capped
 DEFAULT_MAX_COST = 0.0  # 0 = no spend ceiling unless passed explicitly

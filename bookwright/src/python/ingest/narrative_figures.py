@@ -593,7 +593,9 @@ def _argument_notes(diagram: Mapping) -> dict[str, list[str]]:
             continue
         anchor = str(node.get("anchor") or "")
         slot = f"（{anchor}）" if anchor else "（无源码坐标）"
-        notes.setdefault(target, []).append(f"实参求值 {node.get('label')}{slot}")
+        notes.setdefault(target, []).append(
+            f"实参求值 {node.get('label')}{slot}（实参求值，不计入主干步骤）"
+        )
     return notes
 
 
@@ -682,12 +684,17 @@ def _render_flow(diagram: Mapping, width: int) -> architecture.Figure:
     ]
     if branches:
         entry_guards = [n for n in branches if n.get("category") == "entry-guard"]
-        main_branches = [n for n in branches if n.get("category") != "entry-guard"]
+        failure_branches = [n for n in branches if n.get("category") == "failure-branch"]
+        condition_branches = [
+            n for n in branches if n.get("category") not in ("entry-guard", "failure-branch")
+        ]
         sections = []
         if entry_guards:
             sections.append(("入口拦截（不进入主干）", entry_guards))
-        if main_branches:
-            sections.append(("主干条件/失败分支（不进入主干）", main_branches))
+        if failure_branches:
+            sections.append(("主干失败分支（不进入主干）", failure_branches))
+        if condition_branches:
+            sections.append(("主干条件分支（不进入主干）", condition_branches))
         for heading, items in sections:
             lines.append("")
             _wrapped(lines, f"{heading}：共 {len(items)} 处", width)

@@ -3,4 +3,4 @@
 set -euo pipefail
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "$HERE/_python.sh"
-exec "$PYTHON" "$HERE/../src/python/core/chapter_supervisor.py" "$@"
+exec "$PYTHON" "$HERE/../src/python/ops/chapter_supervisor.py" "$@"

@@ -102,6 +102,39 @@ def normalize_draft(raw: object) -> object:
     return draft
 
 
+def _excerpt_method_ranges(prompt_facts: object) -> list[dict]:
+    if not isinstance(prompt_facts, dict):
+        return []
+    try:
+        rows = json.loads(str(prompt_facts.get("source_excerpts") or "[]"))
+    except (ValueError, TypeError):
+        return []
+    if not isinstance(rows, list):
+        return []
+    entries: list[dict] = []
+    for row in rows:
+        if not isinstance(row, dict):
+            continue
+        name = str(row.get("method") or "").strip()
+        code = str(row.get("code") or "")
+        match = re.search(r"//\s*(\S+):(\d+)-(\d+)", code)
+        if not name or not match:
+            continue
+        rel = _normalise_path(match.group(1))
+        start, end = int(match.group(2)), int(match.group(3))
+        if not rel or start <= 0 or end < start:
+            continue
+        declaration: int | None = None
+        anchor = str(row.get("anchor") or "").strip()
+        arel, sep, aline = anchor.rpartition(":")
+        if sep and aline.isdigit() and _normalise_path(arel) == rel:
+            declaration = int(aline)
+        entries.append(
+            {"name": name, "rel": rel, "start": start, "end": end, "declaration": declaration}
+        )
+    return entries
+
+
 def _state(context: dict) -> dict:
     index: set[str] = set()
     for anchor in context.get("constraints", {}).get("anchors") or []:
@@ -134,6 +167,8 @@ def _state(context: dict) -> dict:
         "file_lines": file_lines,
         "suffixes": tuple(context.get("constraints", {}).get("suffixes") or ()),
         "symbols": set(context.get("constraints", {}).get("symbols") or []),
+        "excerpt_methods": _excerpt_method_ranges(context.get("prompt_facts")),
+        "deterministic": False,
     }
 
 
@@ -181,6 +216,72 @@ def _coordinate_problems(text: str, state: dict) -> list[str]:
     return _unique(problems)
 
 
+def _same_source_file(left: str, right: str) -> bool:
+    left, right = _normalise_path(left), _normalise_path(right)
+    if not left or not right:
+        return False
+    if left == right:
+        return True
+    if "/" in left and "/" in right:
+        return False
+    return os.path.basename(left) == os.path.basename(right)
+
+
+def _excerpt_contains(entry: dict, line: int) -> bool:
+    return entry["start"] <= line <= entry["end"] or entry["declaration"] == line
+
+
+def _coordinate_ownership_problems(text: str, state: dict) -> list[str]:
+    """Reject a coordinate attributed to a method when it lies in another method's excerpt."""
+    if state.get("deterministic") or not state["suffixes"]:
+        return []
+    entries = state.get("excerpt_methods") or []
+    if not entries:
+        return []
+    names = sorted({str(entry["name"]) for entry in entries})
+    regex = _mdutil.source_span_re(state["suffixes"])
+    problems: list[str] = []
+    for sentence in re.split(r"[。！？!?\n]+", text):
+        if not sentence.strip():
+            continue
+        mentions: list[tuple[int, int, str]] = []
+        for name in names:
+            pattern = rf"(?<![A-Za-z0-9_]){re.escape(name)}(?![A-Za-z0-9_])"
+            for match in re.finditer(pattern, sentence):
+                mentions.append((match.start(), match.end(), name))
+        mentioned = {item[2] for item in mentions}
+        if len(mentioned) != 1:
+            continue
+        name = next(iter(mentioned))
+        for match in regex.finditer(sentence):
+            start = _int(match.group("start"))
+            path = match.group("path")
+            if not path or start <= 0:
+                continue
+            near = any(
+                (end <= match.start() and match.start() - end <= 80)
+                or (match.end() <= begin and begin - match.end() <= 80)
+                for begin, end, mention_name in mentions
+                if mention_name == name
+            )
+            if not near:
+                continue
+            same_file = [entry for entry in entries if _same_source_file(entry["rel"], path)]
+            named = [entry for entry in same_file if entry["name"] == name]
+            if not named or any(_excerpt_contains(entry, start) for entry in named):
+                continue
+            others = [
+                entry
+                for entry in same_file
+                if entry["name"] != name and _excerpt_contains(entry, start)
+            ]
+            if others:
+                problems.append(
+                    f"source coordinate {match.group(0)} belongs to {others[0]['name']}, not {name}"
+                )
+    return _unique(problems)
+
+
 def _number_problems(text: str, context: dict, state: dict) -> list[str]:
     scanned = text
     if state["suffixes"]:
@@ -197,6 +298,7 @@ def _text_problems(text: str, context: dict, state: dict) -> list[str]:
     contract = context.get("contract_facts") or {}
     problems: list[str] = []
     problems += _coordinate_problems(text, state)
+    problems += _coordinate_ownership_problems(text, state)
     problems += _number_problems(text, context, state)
     problems += _llm_contract._boilerplate_problems(text)
     problems += _llm_contract._claim_problems(text, contract)
@@ -662,6 +764,7 @@ def validate_chapter_draft(draft: object, context: dict) -> list[str]:
     if not isinstance(normalized, dict):
         return ["draft is not a JSON object"]
     state = _state(context)
+    state["deterministic"] = bool(normalized.get("deterministic"))
     problems = _check_header(normalized, context)
     problems += _check_front(normalized, context, state)
     headings, outline_problems = _check_outline(normalized, context)

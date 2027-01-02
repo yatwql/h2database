@@ -11,8 +11,8 @@ render the self-contained review packet, and write `report.json` plus an append-
 
 For a long run, start it detached and read the result once:
 
-  python core/run_long.py start controlled-<label> -- python src/python/core/controlled_run.py --book <书> --chapter <章>
-  python core/run_long.py status controlled-<label>
+  python ops/run_long.py start controlled-<label> -- python src/python/core/controlled_run.py --book <书> --chapter <章>
+  python ops/run_long.py status controlled-<label>
 
 Usage:
   python core/controlled_run.py --book <book-root> --chapter <chapter-file>

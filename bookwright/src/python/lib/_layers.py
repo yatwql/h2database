@@ -23,6 +23,9 @@ AUDIT = "audit"
 RENDER = "render"
 """The domain layers, `core` first: it is the one the channel may reach."""
 
+OPS = "ops"
+"""Orchestration: long-running jobs, batch loops and process wrappers."""
+
 APP = "app"
 """The channel: it renders, and calls the domain through `core` only."""
 
@@ -30,7 +33,7 @@ DOMAIN = (CORE, INGEST, MANUSCRIPT, AUDIT, RENDER)
 SIBLINGS = (INGEST, MANUSCRIPT, AUDIT, RENDER)
 """The domain layers that stand beside each other: no sibling imports."""
 
-LAYERS = DOMAIN + (APP,)
+LAYERS = DOMAIN + (OPS, APP)
 """Every layer above `lib`, in dependency order."""
 
 ALL = (LIB,) + LAYERS

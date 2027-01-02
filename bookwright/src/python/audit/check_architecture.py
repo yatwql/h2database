@@ -60,6 +60,7 @@ CHANNEL_FORBIDDEN_CALLS = ("subprocess", "write_text", "'w'", '"w"')
 DEPENDENCY_MATRIX: dict[str, frozenset[str]] = {
     "lib": frozenset(),
     "core": frozenset({"lib"}),
+    "ops": frozenset({"lib", "core"}),
     "ingest": frozenset({"lib"}),
     "manuscript": frozenset({"lib"}),
     "audit": frozenset({"lib"}),
@@ -172,7 +173,9 @@ def _layer_problems(path: str, rel: str, layer: str) -> list[str]:
     problems: list[str] = []
     for module in imports_of(path):
         head = module.split(".")[0]
-        allowed_up = layer == _layers.APP and head == _layers.CORE
+        allowed_up = layer == _layers.APP and head == _layers.CORE or (
+            layer == _layers.OPS and head == _layers.CORE
+        )
         if head in LAYERS and head != layer and not allowed_up:
             problems.append(f'{rel}: imports sibling layer "{module}"')
         if head == _layers.RENDER and layer in below_render:

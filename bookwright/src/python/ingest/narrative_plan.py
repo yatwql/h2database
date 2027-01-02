@@ -87,6 +87,52 @@ def _flow_step_anchor(
     return "" if fallback == entry_anchor else fallback
 
 
+_BRANCH_SCOPES = {
+    "entry-guard": "入口拦截",
+    "failure-branch": "主干失败分支",
+    "condition-branch": "主干条件分支",
+}
+
+
+def _branch_category(entry_guard: bool, site: Mapping) -> str:
+    """Classify a branch by its recorded failure evidence, not by enclosing block."""
+    if entry_guard:
+        return "entry-guard"
+    effect = " ".join(str(site.get("returns") or "").split()).rstrip(";")
+    if effect or site.get("failure") or site.get("panic"):
+        return "failure-branch"
+    return "condition-branch"
+
+
+def _branch_main_span(
+    main_steps: list[tuple[str, int, int]],
+    branch_anchor: str,
+    entry_anchor: str,
+    site_line: int,
+) -> tuple[int, int, bool]:
+    """Nearest main steps before/after a branch and whether its line sits strictly between."""
+    rel, line = _anchor_coord(branch_anchor)
+    if not line and site_line > 0:
+        entry_rel, entry_line = _anchor_coord(entry_anchor)
+        if entry_line:
+            rel, line = entry_rel, entry_line + site_line
+    if not line:
+        return 0, 0, False
+    before = before_line = after = after_line = 0
+    for step_rel, step_line, step_no in main_steps:
+        if step_line <= 0:
+            continue
+        if rel and step_rel and rel != step_rel:
+            continue
+        if step_line <= line:
+            if step_no > before:
+                before, before_line = step_no, step_line
+        elif not after or step_no < after:
+            after, after_line = step_no, step_line
+    between = bool(before and after and before_line < line < after_line)
+    return before, after, between
+
+
 def _branch_main_step(
     main_steps: list[tuple[str, int, int]],
     branch_anchor: str,
@@ -94,22 +140,7 @@ def _branch_main_step(
     site_line: int,
 ) -> int:
     """Main step whose source line is the latest at or before a branch's line."""
-    rel, line = _anchor_coord(branch_anchor)
-    if not line and site_line > 0:
-        entry_rel, entry_line = _anchor_coord(entry_anchor)
-        if entry_line:
-            rel, line = entry_rel, entry_line + site_line
-    if not line:
-        return 0
-    matched = 0
-    for step_rel, step_line, step_no in main_steps:
-        if step_line <= 0:
-            continue
-        if rel and step_rel and rel != step_rel:
-            continue
-        if step_line <= line:
-            matched = step_no
-    return matched
+    return _branch_main_span(main_steps, branch_anchor, entry_anchor, site_line)[0]
 
 
 def _path_sink_call_anchor(row: Mapping) -> str:
@@ -320,7 +351,8 @@ def _flow_diagram(item: Mapping | None) -> dict | None:
             anchor = cond_anchor or call_anchor
         site_line = int(site.get("line") or 0)
         entry_guard = bool(first_main_line and site_line and site_line < first_main_line)
-        scope = "入口拦截" if entry_guard else "主干条件/失败分支"
+        category = _branch_category(entry_guard, site)
+        scope = _BRANCH_SCOPES[category]
         if condition:
             detail = f"{scope}：{condition}"
         else:
@@ -332,18 +364,23 @@ def _flow_diagram(item: Mapping | None) -> dict | None:
             )
         elif not calls and not entry_guard:
             detail = f"{scope}（无调用）" + (f"：{condition}" if condition else "")
-        main_step = (
-            0 if entry_guard else _branch_main_step(main_steps, anchor, entry_anchor, site_line)
+        main_step, next_step, strictly_between = (
+            (0, 0, False)
+            if entry_guard
+            else _branch_main_span(main_steps, anchor, entry_anchor, site_line)
         )
         if main_step:
-            detail += f"；对应主干第 {main_step} 步"
+            if category == "condition-branch" and next_step and strictly_between:
+                detail += f"；位于主干第 {main_step} 步与第 {next_step} 步之间"
+            else:
+                detail += f"；对应主干第 {main_step} 步"
         node_id = f"call:conditional:{index}:{label}"
         branch_node: dict = {
             "id": node_id,
             "label": label,
             "kind": "conditional",
             "group": scope,
-            "category": "entry-guard" if entry_guard else "main-branch",
+            "category": category,
             "detail": detail,
             "anchor": anchor,
         }

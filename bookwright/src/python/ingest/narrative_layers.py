@@ -321,9 +321,11 @@ def _file_relation_row(label: str, edges: list[dict]) -> str:
         return "协作：未记录跨文件路径"
     rows.sort(key=lambda item: (-item[0], item[1]))
     shown = [text for _, text in rows[:MAX_BOX_RELATIONS]]
-    rest = len(rows) - len(shown)
-    if rest > 0:
-        shown.append(f"另 {rest} 条")
+    hidden = [text for _, text in rows[MAX_BOX_RELATIONS:]]
+    if hidden:
+        listed = hidden[:MAX_BOX_RELATIONS]
+        extra = "等" if len(hidden) > len(listed) else ""
+        shown.append(f"另 {len(hidden)} 条（{'、'.join(listed)}{extra}）")
     return "协作：" + "、".join(shown)
 
 

@@ -43,11 +43,14 @@ def _figure_lead(cn: int, number: int, caption: str) -> str:
     if number == 2:
         return (
             f"如图 {cn}-{number} 所示，{caption}；箭头区分字段类型边与可证方法调用点，"
+            "图中只列指针/map/slice/func 与核心类型引用字段，不绘制 bool/int 等标量字段，"
             "字段与入口数量按核心类型清单口径统计。"
         )
     return (
         f"如图 {cn}-{number} 所示，{caption}；主干按源码顺序列出，"
-        "条件与失败分支标出条件和各调用点坐标，失败返回与 panic 出口可与失败路径表对照。"
+        "入口拦截与主干条件/失败分支分列，失败分支与非失败条件分支按各自条件区分，"
+        "各调用点坐标已标出；步骤注记为实参求值，不计入主干步序，"
+        "失败返回与 panic 出口可与失败路径表对照。"
     )
 
 

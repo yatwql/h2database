@@ -8,8 +8,8 @@ Policy (data/config/llm_settings.json -> policy):
 - everything factual stays deterministic: gates, coordinates, cross refs,
   links, duplicates, metrics, captions, index, glossary, tables.
 
-The check is structural: only the app layer (and ingest chapter rendering)
-may import ``lib._llm``; audit/ gates must never do so.
+The check is structural: only core, ops and ingest chapter rendering may import
+``lib._llm``; audit/ gates must never do so.
 
 Usage:
   python llm_policy.py            # report + exit code
@@ -34,7 +34,7 @@ SUBCOMMAND_TIMEOUT = 20
 
 
 PY_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-ALLOWED_LAYERS = (_layers.CORE, _layers.INGEST)
+ALLOWED_LAYERS = (_layers.CORE, _layers.OPS, _layers.INGEST)
 IMPORT_RE = re.compile(
     r"^\s*(?:from\s+lib\s+import\s+[^\n]*\b_llm\b|import\s+lib\._llm)", re.MULTILINE
 )
