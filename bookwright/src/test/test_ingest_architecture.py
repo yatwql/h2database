@@ -568,7 +568,7 @@ class OverviewFigureTest(unittest.TestCase):
         diagram = narrative_plan._flow_diagram(item)
         assert diagram is not None
         guards = [n for n in diagram["nodes"] if n.get("category") == "entry-guard"]
-        branches = [n for n in diagram["nodes"] if n.get("category") == "main-branch"]
+        branches = [n for n in diagram["nodes"] if n.get("category") == "condition-branch"]
         self.assertTrue(guards, diagram["nodes"])
         self.assertTrue(any(n.get("anchor") == "tx.go:145" for n in guards), guards)
         self.assertTrue(branches, diagram["nodes"])
@@ -576,7 +576,8 @@ class OverviewFigureTest(unittest.TestCase):
         text = "\n".join(fig.ascii)
         self.assertIn("入口拦截（不进入主干）", text)
         self.assertIn("入口拦截断言：!tx.managed", text)
-        self.assertIn("主干条件/失败分支（不进入主干）", text)
+        self.assertIn("主干条件分支（不进入主干）", text)
+        self.assertNotIn("主干失败分支（不进入主干）", text)
 
 
 if __name__ == "__main__":

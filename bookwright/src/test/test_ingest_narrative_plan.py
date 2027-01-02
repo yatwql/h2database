@@ -906,13 +906,13 @@ class NarrativeFiguresTest(unittest.TestCase):
         fig = narrative_figures._render_flow(diagram, 90)
         text = "\n".join(fig.ascii)
         self.assertIn("步骤注记：实参求值 tx.db.page", text)
+        self.assertIn("（实参求值，不计入主干步骤）", text)
         self.assertNotIn("▼ [实参求值]", text)
         self.assertEqual(fig.stats["steps"], 1)
         loop_nodes = [node["label"] for node in diagram["nodes"] if node["kind"] == "loop"]
         self.assertIn("fn", loop_nodes)
         conditional = [node["label"] for node in diagram["nodes"] if node["kind"] == "conditional"]
         self.assertNotIn("for _, fn := range tx.commitHandlers", conditional)
-
 
     def test_flow_render_separates_conditional_branch_from_main_sequence(self):
         item = {
@@ -934,8 +934,9 @@ class NarrativeFiguresTest(unittest.TestCase):
         assert diagram is not None
         fig = narrative_figures._render_flow(diagram, 90)
         text = "\n".join(fig.ascii)
-        self.assertIn("条件/失败分支", text)
-        main_part, branch_part = text.split("条件/失败分支（不进入主干）", 1)
+        self.assertIn("主干条件分支（不进入主干）", text)
+        self.assertNotIn("主干失败分支（不进入主干）", text)
+        main_part, branch_part = text.split("主干条件分支（不进入主干）", 1)
         self.assertIn("tx.write", main_part)
         self.assertNotIn("tx.rollback", main_part)
         self.assertIn("tx.rollback", branch_part)

@@ -781,7 +781,7 @@ class BatchSuccessTest(ControlledBase):
         import io
 
         module = _fixture.load_module(self.root, "controlled_run", sub="core")
-        run_long = _fixture.load_module(self.root, "run_long", sub="core")
+        run_long = _fixture.load_module(self.root, "run_long", sub="ops")
         reports = (
             {
                 "outcome": "ok",

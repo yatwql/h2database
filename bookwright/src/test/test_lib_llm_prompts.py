@@ -60,6 +60,23 @@ class PromptResolutionTest(FixtureCase):
         self.assertIn("plan", self.template_with({}, {}, kind="plan").lower())
         self.assertIn("architectural narrative", self.template_with({}, {}, kind="plan"))
 
+    def test_the_chapter_author_fallback_states_figure_and_coordinate_contracts(self):
+        prompt = self.template_with({}, {}, kind="chapter-author")
+        for phrase in (
+            "只能描述生成图实际呈现的内容",
+            "不得声称图中包含未绘制的标量字段",
+            "步骤注记",
+            "不计入步序",
+            "区分入口拦截、失败分支与非失败条件分支",
+            "方法入口引用方法声明行",
+            "不得把另一方法的返回行当作当前方法的失败坐标",
+            "必须给出对应检查或使用位置的坐标并说明实际行为",
+            "同一组坐标只在一节展开",
+            "交叉引用",
+        ):
+            with self.subTest(phrase=phrase):
+                self.assertIn(phrase, prompt)
+
     def test_facts_are_filled_in_and_an_unknown_one_is_kept(self):
         module = self.module("_llm_prompts")
         book = types.SimpleNamespace(

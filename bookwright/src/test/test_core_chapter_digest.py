@@ -15,7 +15,7 @@ TAGS = ("layer:core", "tier:fast")
 
 _fixture.ensure_tools_path()
 
-from core import chapter_digest, chapter_supervisor  # noqa: E402
+from ops import chapter_digest, chapter_supervisor  # noqa: E402
 
 
 def _write(path: str, payload: object) -> None:

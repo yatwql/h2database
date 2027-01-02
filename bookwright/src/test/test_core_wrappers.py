@@ -297,7 +297,7 @@ class BootstrapTest(unittest.TestCase):
 
 class RunLongTest(unittest.TestCase):
     def setUp(self):
-        self.mod = loaded("run_long")
+        self.mod = __import__("ops.run_long", fromlist=["run_long"])
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
         self.runs = os.path.join(self.tmp.name, "logs", "run")
@@ -537,7 +537,7 @@ class InstallHooksTest(unittest.TestCase):
 
 class RunLongPathsTest(unittest.TestCase):
     def test_runs_dir_sits_under_the_toolchain_logs(self):
-        mod = loaded("run_long")
+        mod = __import__("ops.run_long", fromlist=["run_long"])
         with tempfile.TemporaryDirectory() as tmp, mock.patch.object(
             mod, "toolchain_root", return_value=tmp
         ):

@@ -780,10 +780,12 @@ class MultiFileLayersTest(unittest.TestCase):
         groups = {group["label"]: group for group in layers["internal_groups"]}
         self.assertEqual(
             groups["tx.go"]["relations"],
-            "协作：→ freelist.go×3、→ bucket.go×2、→ db.go×2、← db.go×1、另 1 条",
+            "协作：→ freelist.go×3、→ bucket.go×2、→ db.go×2、← db.go×1、"
+            "另 1 条（→ bolt_linux.go×1）",
         )
         self.assertEqual(groups["freelist.go"]["relations"], "协作：← tx.go×3")
-        self.assertIn(groups["tx.go"]["relations"], text)
+        self.assertIn("另 1 条（→", text)
+        self.assertIn("bolt_linux.go×1）", text)
         self.assertIn(groups["freelist.go"]["relations"], text)
         self.assertIn("每框至多列 4 条", text)
         self.assertIn("tx.go ──3 条路径──▶ freelist.go", text)
@@ -959,7 +961,7 @@ class FlowBranchStepTest(unittest.TestCase):
         self.assertNotIn("main_step", guard)
         self.assertNotIn("对应主干", guard["detail"])
         by_anchor = {
-            node["anchor"]: node for node in branches if node.get("category") == "main-branch"
+            node["anchor"]: node for node in branches if node.get("category") == "failure-branch"
         }
         spill_branch = by_anchor["tx.go:150"]
         allocate_branch = by_anchor["tx.go:156"]
@@ -971,6 +973,44 @@ class FlowBranchStepTest(unittest.TestCase):
         text = "\n".join(fig.ascii)
         self.assertIn("对应主干第 2 步", text)
         self.assertIn("对应主干第 4 步", text)
+        self.assertIn("主干失败分支（不进入主干）", text)
+        self.assertNotIn("主干条件分支（不进入主干）", text)
+
+    def test_flow_places_condition_branch_between_main_steps(self):
+        item = {
+            "entry": "Commit",
+            "entry_anchor": "tx.go:144",
+            "path_count": 1,
+            "chains": [],
+            "entry_body": (
+                "func (tx *Tx) Commit() error {\n"
+                "  tx.write()\n"
+                "  if tx.flag {\n"
+                "    tx.special()\n"
+                "  }\n"
+                "  if err := tx.sync(); err != nil {\n"
+                "    return err\n"
+                "  }\n"
+                "  tx.close()\n"
+                "}\n"
+            ),
+        }
+        diagram = narrative_plan._flow_diagram(item)
+        assert diagram is not None
+        branches = [node for node in diagram["nodes"] if node["kind"] == "conditional"]
+        condition = next(node for node in branches if node["category"] == "condition-branch")
+        failure = next(node for node in branches if node["category"] == "failure-branch")
+        self.assertIn("位于主干第 1 步与第 2 步之间", condition["detail"])
+        self.assertNotIn("对应主干第 1 步", condition["detail"])
+        self.assertIn("对应主干第 2 步", failure["detail"])
+        fig = narrative_figures._render_flow(diagram, 160)
+        text = "\n".join(fig.ascii)
+        self.assertIn("主干条件分支（不进入主干）", text)
+        self.assertIn("主干失败分支（不进入主干）", text)
+        failure_part, condition_part = text.split("主干条件分支（不进入主干）", 1)
+        self.assertIn("tx.sync", failure_part)
+        self.assertIn("tx.special", condition_part)
+        self.assertNotIn("tx.special", failure_part)
 
 
 if __name__ == "__main__":

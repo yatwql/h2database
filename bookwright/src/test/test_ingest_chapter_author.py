@@ -345,6 +345,77 @@ class ChapterAuthorContextTest(unittest.TestCase):
         state = self.mod._state(ctx)
         self.assertEqual(self.mod._text_problems("每个失败点都要重复一段回滚", ctx, state), [])
 
+    def test_source_coordinate_must_belong_to_the_named_method(self):
+        ctx = self.mod.build_chapter_context("ch1-test.md")
+        ctx["prompt_facts"]["source_excerpts"] = json.dumps(
+            [
+                {
+                    "method": "start",
+                    "anchor": "org/example/core/Engine.java:8",
+                    "code": "```java\n// org/example/core/Engine.java:8-16\nvoid start() {}\n```",
+                },
+                {
+                    "method": "run",
+                    "anchor": "org/example/core/Engine.java:18",
+                    "code": "```java\n// org/example/core/Engine.java:18-30\nvoid run() {}\n```",
+                },
+                {
+                    "method": "orphan",
+                    "anchor": "org/example/core/Job.java:4",
+                    "code": "void orphan() {}",
+                },
+            ]
+        )
+        state = self.mod._state(ctx)
+        wrong = self.mod._text_problems(
+            "Engine.start 的失败返回在 `org/example/core/Engine.java:22`。", ctx, state
+        )
+        self.assertIn(
+            "source coordinate org/example/core/Engine.java:22 belongs to run, not start",
+            wrong,
+        )
+        declared = self.mod._text_problems(
+            "Engine.start 的入口坐标是 `org/example/core/Engine.java:8`。", ctx, state
+        )
+        self.assertFalse(any("belongs to" in item for item in declared), declared)
+        multi = self.mod._text_problems(
+            "Engine.start 与 Engine.run 在 `org/example/core/Engine.java:22` 汇合。", ctx, state
+        )
+        self.assertFalse(any("belongs to" in item for item in multi), multi)
+        missing_range = self.mod._text_problems(
+            "Engine.orphan 位于 `org/example/core/Job.java:4`。", ctx, state
+        )
+        self.assertFalse(any("belongs to" in item for item in missing_range), missing_range)
+
+        draft = copy.deepcopy(ctx["fallback_draft"])
+        draft.pop("deterministic", None)
+        draft["figure_notes"] = [
+            {
+                "kind": "call-flow",
+                "title": "Engine.start 主路径",
+                "caption": "展示 Engine.start 到 Job.run 的调用主线",
+                "lead": "Engine.start 的失败返回在 `org/example/core/Engine.java:22`。",
+            }
+        ]
+        problems = self.mod.validate_chapter_draft(draft, ctx)
+        self.assertTrue(
+            any(
+                item.startswith("figure note 1 lead:") and "belongs to run, not start" in item
+                for item in problems
+            ),
+            problems,
+        )
+
+    def test_default_figure_leads_describe_reference_fields_and_branch_kinds(self):
+        render = _fixture.load_module(self.root, "chapter_author_render", sub="ingest")
+        data_model = render._figure_lead(1, 2, "核心类型图")
+        self.assertIn("只列指针/map/slice/func 与核心类型引用字段", data_model)
+        self.assertIn("不绘制 bool/int 等标量字段", data_model)
+        call_flow = render._figure_lead(1, 3, "主路径图")
+        self.assertIn("入口拦截", call_flow)
+        self.assertIn("失败分支与非失败条件分支", call_flow)
+        self.assertIn("步骤注记为实参求值，不计入主干步序", call_flow)
+
     def test_repeated_sentence_across_summary_tradeoffs_questions_is_rejected(self):
         ctx = self.mod.build_chapter_context("ch1-test.md")
         draft = copy.deepcopy(ctx["fallback_draft"])
