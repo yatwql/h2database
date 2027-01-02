@@ -263,6 +263,7 @@ bookwright/scripts/install-hooks.sh     # core.hooksPath=.githooks
 | `ingest/chapter_plan.py` | 首次分析规划 `book.toml` 章节映射（确定性或 `--llm`），按包/单元规模缩放章数、小仓库保持下限，`--dry-run` 只预览 |
 | `ingest/chapter_author.py --chapter <文件> \| --context <JSON> [--validate] [--draft <JSON>] [--fallback] [--render] [--render-chapter] [--json]` | 结构化章节稿契约与渲染缝：构建章节事实上下文、校验草稿（坐标/数字/符号/机制深度与覆盖、空壳节/重复段/表列表堆叠）并回退确定性稿；`--render-chapter` 把结构化稿渲染为含模型生成的图/表/坐标/练习的完整候选章 |
 | `ingest/chapter_author_context.py` | 章节作者上下文（库）：从大纲与源码证据派生允许坐标/符号/数字、完整核心方法源码摘录、公开接口/字段与机制需求，供作者提示词与校验共用 |
+| `ingest/chapter_author_prose.py` | 章节稿文风与重复校验（库）：句子形态、重复句、坐标去重与取舍尾句模板检查 |
 | `ingest/longform_evidence.py --chapter <文件> [--json]` | 长文编排的证据上下文缝：读 outline（或由清单只读构建）并经 `design_sections` 输出任务提示词事实、确定性回退、符号/坐标与草稿任务 |
 | `ingest/chapters.py` | 大纲 → 手稿；`--only FILE`、`--dry-run`、`--llm`（导读/小结/源码精读交给 LLM）、`--force`（覆盖已有正文；默认跳过）。正文的装配在 `ingest/chapter_body.py`（库，不单独运行） |
 | `ingest/source_model.py` | 语言无关 Source Model（库）：包/单元节点、调用与依赖边、测试分类与确定性重要性排序 |
