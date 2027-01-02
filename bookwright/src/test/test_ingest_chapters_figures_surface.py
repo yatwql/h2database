@@ -689,6 +689,38 @@ class CombinedPathTotalTest(SectionsCase):
 
 
 class MultiFileLayersTest(unittest.TestCase):
+    def test_platform_adapter_file_and_edge_are_labeled_non_business(self):
+        boxes = narrative_figures._render_internal_groups(
+            [
+                {
+                    "label": "bolt_linux.go",
+                    "lines": 10,
+                    "platform_adapter": True,
+                    "relations": "协作：入向 ← tx.go（3，平台适配，非业务协作）",
+                }
+            ],
+            100,
+            1,
+        )
+        box_text = "".join("".join(boxes).split())
+        self.assertIn("平台适配文件（按目标平台后缀区分，非业务协作边）", box_text)
+        edges = narrative_figures._render_file_edges(
+            [
+                {
+                    "from": "tx.go",
+                    "to": "bolt_linux.go",
+                    "count": 3,
+                    "entry": "write",
+                    "call": "fdatasync",
+                    "anchor": "tx.go:521",
+                    "platform": True,
+                }
+            ],
+            120,
+        )
+        edge_text = "".join("".join(edges).split())
+        self.assertIn("平台适配文件，非业务协作边", edge_text)
+
     def test_multi_file_package_uses_file_blocks_and_caps_collaboration_edges(self):
         file_lines = {
             "tx.go": 300,
@@ -784,7 +816,7 @@ class MultiFileLayersTest(unittest.TestCase):
         groups = {group["label"]: group for group in layers["internal_groups"]}
         self.assertEqual(
             groups["tx.go"]["relations"],
-            "协作：出向 → freelist.go（3）、→ bucket.go（2）、→ db.go（2）、→ bolt_linux.go（1）；入向 ← db.go（1）",
+            "协作：出向 → freelist.go（3）、→ bucket.go（2）、→ db.go（2）、→ bolt_linux.go（1，平台适配，非业务协作）；入向 ← db.go（1）",
         )
         self.assertEqual(groups["freelist.go"]["relations"], "协作：入向 ← tx.go（3）")
         self.assertNotIn("另 1 条", text)
@@ -793,6 +825,8 @@ class MultiFileLayersTest(unittest.TestCase):
         self.assertIn("tx.go ──3 条路径──▶ freelist.go", text)
         self.assertIn("另 1 组跨文件协作未列出（共 6 组）", text)
         self.assertIn("tx.go → bolt_linux.go", text)
+        self.assertIn("平台适配，非业务协作", "".join(text.split()))
+        self.assertIn("来自包内静态调用路径索引的聚合计数", "".join(text.split()))
         self.assertIn("仅统计跨文件调用路径", text)
         self.assertIn("不含同文件类型/字段边", text)
         self.assertIn("箭头由调用方指向被调方", text)
@@ -854,6 +888,35 @@ class MultiFileLayersTest(unittest.TestCase):
 
 
 class EntryBehaviorCountTest(unittest.TestCase):
+    def test_structure_card_reports_implementation_line_basis(self):
+        info = {
+            "path": ".",
+            "files": 1,
+            "lines": 120,
+            "file_lines": {"tx.go": 120},
+            "selected_files": ["tx.go"],
+            "paths": [],
+            "key_classes": [
+                {
+                    "name": "Tx",
+                    "kind": "type",
+                    "line": 10,
+                    "rel": "tx.go",
+                    "lines": 517,
+                    "public_methods": 19,
+                    "api": ["Commit"],
+                    "importance": 2.0,
+                }
+            ],
+        }
+        structure = next(
+            row
+            for row in narrative_plan.build_narrative_plan({"bolt": info})["diagrams"]
+            if row["kind"] == "structure"
+        )
+        node = next(item for item in structure["nodes"] if item["label"] == "Tx")
+        self.assertTrue(node["detail"].startswith("实现行 517 行"))
+
     def test_core_entry_is_named_so_public_entry_counts_close(self):
         module = importlib.import_module("ingest.design_behavior")
         lead = module._behavior_lead("Tx", "Commit", 18)

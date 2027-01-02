@@ -527,6 +527,111 @@ class ChapterAuthorContextTest(unittest.TestCase):
         self.assertTrue(excerpts[1].get("helper"))
         self.assertNotIn("helper", excerpts[0])
 
+    def test_cross_file_callees_resolve_private_package_declarations(self):
+        from unittest import mock
+
+        from ingest import chapter_author_context
+
+        packages = {
+            "demo": {
+                "file_lines": {"tx.go": 120, "db.go": 900},
+                "key_classes": [],
+                "api_surface": [],
+            }
+        }
+
+        def fake_locate(rel: str) -> str:
+            if rel == "db.go":
+                return "/tmp/db.go"
+            raise FileNotFoundError(rel)
+
+        with (
+            mock.patch.object(chapter_author_context._excerpt, "locate", side_effect=fake_locate),
+            mock.patch.object(
+                chapter_author_context,
+                "_file_declarations",
+                return_value=(("DB", "allocate", 827),),
+            ),
+        ):
+            targets = chapter_author_context._qualified_targets(packages)
+            self.assertEqual(targets.get("db.allocate"), ("db.go", 827))
+            rows = chapter_author_context._cross_file_callees(
+                "func (tx *Tx) allocate(count int) { tx.db.allocate(count) }", "tx.go", targets
+            )
+        self.assertIn({"call": "db.allocate", "anchor": "db.go:827"}, rows)
+
+    def test_cross_file_callee_snippets_include_callee_body(self):
+        from ingest import chapter_author_context
+
+        packages = {
+            "demo": {
+                "key_classes": [
+                    {
+                        "name": "Tx",
+                        "rel": "tx.go",
+                        "api_lines": {"writeMeta": 10},
+                        "method_lines": {"writeMeta": 10},
+                    }
+                ],
+                "api_surface": [{"api": "writeMeta", "rel": "tx.go", "line": 10}],
+            }
+        }
+        blocks = {
+            ("tx.go", 10): (
+                "```go\n// tx.go:10-13\nfunc (tx *Tx) writeMeta() { tx.meta.write(p) }\n```"
+            ),
+            ("db.go", 1000): (
+                "```go\n// db.go:1000-1012\n"
+                "func (m *meta) write(p *page) { p.id = pgid(m.txid % 2) }\n```"
+            ),
+        }
+        with (
+            mock.patch.object(
+                chapter_author_context,
+                "_qualified_targets",
+                return_value={"meta.write": ("db.go", 1000)},
+            ),
+            mock.patch.object(
+                chapter_author_context._excerpt,
+                "complete_block",
+                side_effect=lambda rel, line: blocks.get((rel, line), ""),
+            ),
+        ):
+            excerpts = chapter_author_context._source_excerpts(
+                packages,
+                {"entries": ["writeMeta"], "core_methods": ["writeMeta"]},
+                limit=4,
+            )
+        callees = excerpts[0].get("callees") or []
+        self.assertEqual(callees[0]["anchor"], "db.go:1000")
+        self.assertIn("p.id = pgid(m.txid % 2)", callees[0]["snippet"])
+
+    def test_exercise_review_cannot_list_source_coordinates(self):
+        ctx = self.mod.build_chapter_context("ch1-test.md")
+        draft = copy.deepcopy(ctx["fallback_draft"])
+        draft.pop("deterministic", None)
+        draft["exercises"] = [
+            {
+                "prompt": "对照 Engine.start 说明主线。",
+                "hint": "看调用落点。",
+                "review": "Commit 在 `org/example/core/Engine.java:8` 先写页再写元页。",
+            }
+        ]
+        problems = self.mod.validate_chapter_draft(draft, ctx)
+        self.assertTrue(any("exercise 1 review:" in p for p in problems), problems)
+
+    def test_hybrid_public_api_section_covers_non_core_entry_behaviors(self):
+        render = _fixture.load_module(self.root, "chapter_author_render", sub="ingest")
+        ctx = self.mod.build_chapter_context("ch1-test.md")
+        ctx["packages"]["org.example"]["key_classes"][0]["api"] = ["start", "stop"]
+        with mock.patch(
+            "ingest.design_behavior.entry_behavior_paragraph",
+            return_value="`Engine.stop`（`org/example/core/Engine.java:30`）：边界说明",
+        ):
+            lines = render._behavior_lines(ctx)
+        self.assertIn("### 其余公开入口行为", lines)
+        self.assertTrue(any("Engine.stop" in line for line in lines))
+
     def test_helper_excerpt_must_be_explained_in_prose(self):
         ctx = self.mod.build_chapter_context("ch1-test.md")
         draft = copy.deepcopy(ctx["fallback_draft"])
@@ -676,6 +781,39 @@ class ChapterAuthorContextTest(unittest.TestCase):
             any("do not claim unit or public-entry counts" in p for p in problems), problems
         )
 
+    def test_architecture_figure_note_cannot_describe_single_unit(self):
+        ctx = self.mod.build_chapter_context("ch1-test.md")
+        draft = copy.deepcopy(ctx["fallback_draft"])
+        draft.pop("deterministic", None)
+        draft["figure_notes"] = [
+            {
+                "kind": "architecture",
+                "title": "系统地图",
+                "caption": "图中列出 Engine 与 Job 两张卡片。",
+            }
+        ]
+        problems = self.mod.validate_chapter_draft(draft, ctx)
+        self.assertTrue(
+            any("describe files and dependencies instead of `Engine`" in p for p in problems),
+            problems,
+        )
+
+    def test_architecture_figure_note_may_name_units_without_claiming_boxes(self):
+        ctx = self.mod.build_chapter_context("ch1-test.md")
+        draft = copy.deepcopy(ctx["fallback_draft"])
+        draft.pop("deterministic", None)
+        draft["figure_notes"] = [
+            {
+                "kind": "architecture",
+                "title": "系统地图",
+                "caption": "Engine 负责调度主路径，调用落在 Job.run 上。",
+            }
+        ]
+        problems = self.mod.validate_chapter_draft(draft, ctx)
+        self.assertFalse(
+            any("describe files and dependencies instead of" in p for p in problems), problems
+        )
+
     def test_fdatasync_condition_must_name_nosync_and_ignorenosync(self):
         ctx = self.mod.build_chapter_context("ch1-test.md")
         draft = copy.deepcopy(ctx["fallback_draft"])
@@ -718,7 +856,8 @@ class ChapterAuthorContextTest(unittest.TestCase):
                 "主干条件分支：tx.db.StrictMode；位于主干第 2 步与第 3 步之间",
             )
         ]
-        with mock.patch.object(self.mod, "_flow_step_order", return_value=(steps, branches)):
+        prose = importlib.import_module("ingest.chapter_author_prose")
+        with mock.patch.object(prose, "_flow_step_order", return_value=(steps, branches)):
             problems = self.mod.validate_chapter_draft(draft, ctx)
         self.assertTrue(
             any("branch order contradicts source order" in p for p in problems), problems
