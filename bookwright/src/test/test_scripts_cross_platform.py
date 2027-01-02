@@ -89,6 +89,7 @@ class WrapperParityTest(unittest.TestCase):
             "install_hooks.py",
             "run_long.py",
             "chapter_loop.py",
+            "chapter_supervisor.py",
             "realtree.py",
         )
         real = [n for n in self.shells() if n != "bookctl.sh"] + self.powershells()

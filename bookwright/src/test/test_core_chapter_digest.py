@@ -15,7 +15,7 @@ TAGS = ("layer:core", "tier:fast")
 
 _fixture.ensure_tools_path()
 
-from core import chapter_digest  # noqa: E402
+from core import chapter_digest, chapter_supervisor  # noqa: E402
 
 
 def _write(path: str, payload: object) -> None:
@@ -116,6 +116,10 @@ class ChapterDigestTest(unittest.TestCase):
         markdown = open(paths["markdown"], encoding="utf-8").read()
         self.assertIn("图示缺陷", markdown)
         self.assertIn("Agent 介入", markdown)
+        prompt = chapter_supervisor.agent_prompt(self.out)
+        self.assertIn("defect_digest.json", prompt)
+        self.assertIn("最多可开 5 个互不重叠", prompt)
+        self.assertIn("iter-01", prompt)
 
 
 if __name__ == "__main__":
